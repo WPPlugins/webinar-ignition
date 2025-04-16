@@ -38,7 +38,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <?php require_once WEBINARIGNITION_PATH . 'inc/lp/partials/powered_by.php'; ?>
 
 <!--Extra code-->
-<?php echo wp_kses_post( $webinar_data->footer_code ); ?>
+<?php webinarignition_footer($webinar_data); ?>
 <?php wp_footer(); ?>
 </body>
 </html>

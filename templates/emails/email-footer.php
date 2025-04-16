@@ -26,13 +26,13 @@
 									<?php endif; ?>
 										
 									<tr id="webinarignition_email_signature">
-									<td style="padding-top:30px;">
+									<td style="padding-top:5px;">
 										<?php $email_signature = get_option( 'webinarignition_email_signature', '' ); $safe_email_signature = wp_kses_post( $email_signature ); echo wp_kses_post( wpautop( $safe_email_signature ) );?>
 										</td>
 									</tr>                                        
 
 									<tr id="credit"> 
-										<td style="padding:30px;text-align:center;font-size:12px;">
+										<td style="padding:5px;text-align:center;font-size:12px;">
 											<?php echo wp_kses_post( wpautop( wptexturize( apply_filters( 'webinarignition_email_footer_text', get_option( 'webinarignition_footer_text', '{site_title} | © Copyright {year} All rights reserved. {imprint} - {privacy_policy} {site_description}' ) ) ) ) ); ?>
 										</td>
 									</tr>

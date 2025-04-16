@@ -407,6 +407,7 @@ class WebinarignitionPowerupsShortcodes {
 			}
 
 			$template_array = self::webinarignition_get_available_shortcodes();
+
 			$webinar_type = 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live';
 
 			if (
@@ -435,6 +436,7 @@ class WebinarignitionPowerupsShortcodes {
 	}
 
 	public static function webinarignition_get_shortcode_description( $path, $webinar_data ) {//phpcs:ignore
+	// echo "Path is ".$path;
 		if ( ! file_exists( WEBINARIGNITION_PATH . "UI/shortcodes_descriptions/{$path}.php" ) ) {
 			return '';
 		}
@@ -1374,13 +1376,14 @@ class WebinarignitionPowerupsShortcodes {
 			'autoVideoLength' 		=> isset( $webinar_data->auto_video_length ) ? absint( $webinar_data->auto_video_length ) : 0,
 			'ajaxurl' 				=> admin_url( 'admin-ajax.php' ),
 			'additionalAutoactions' => $additional_autoactions_js,
-			'additionalCTA'         => unserialize($webinar_data->additional_autoactions),
+			'additionalCTA'         => maybe_unserialize($webinar_data->additional_autoactions),
 			'trackingTags'			=> $tracking_tags_timeouts,
 			'leadId' 				=> esc_html( $lead_id ),
 			'webinarType' 			=> esc_html( $webinar_type ),
 			'webinarId' 			=> absint( $webinar_id ),
 			'webinar'               => $webinar_data,
-			'globalOffset'          => $globalOffset
+			'globalOffset'          => $globalOffset,
+            'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 		));
 		wp_add_inline_script( 'webinarignition_after_footer_js',
 			webinarignition_inline_js_file( $after_footer_js, $webinar_data ),
@@ -1754,13 +1757,14 @@ class WebinarignitionPowerupsShortcodes {
 			'autoVideoLength' 		=> isset( $webinar_data->auto_video_length ) ? absint( $webinar_data->auto_video_length ) : 0,
 			'ajaxurl' 				=> admin_url( 'admin-ajax.php' ),
 			'additionalAutoactions' => $additional_autoactions_js,
-			'additionalCTA'         => unserialize($webinar_data->additional_autoactions),
+			'additionalCTA'         => maybe_unserialize($webinar_data->additional_autoactions),
 			'trackingTags'			=> $tracking_tags_timeouts,
 			'leadId' 				=> esc_html( $lead_id ),
 			'webinarType' 			=> esc_html( $webinar_type ),
 			'webinarId' 			=> absint( $webinar_id ),
 			'webinar'               => $webinar_data,
-			'globalOffset'          => $globalOffset
+			'globalOffset'          => $globalOffset,
+            'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 		));
 
 		if ( 'AUTO' === $webinar_data->webinar_date ) {

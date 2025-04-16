@@ -3,15 +3,21 @@
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
+// Exit if accessed directly
+/**
+ * @var $webinar_data
+ * @var $assets
+ * @var $paid_check
+ */
+if ( class_exists( 'NextendSocialLogin' ) ) {
+    $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
+} else {
+    $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '' );
+}
 ?>
 		<!-- EVENT DATE -->
 		<?php 
 webinarignition_get_lp_event_dates( $webinar_data, true );
-//check if the nextendsociallogin plugin is active
-if ( class_exists( 'NextendSocialLogin' ) ) {
-    $social_login = do_shortcode( '[nextend_social_login]' );
-    echo wp_kses_post( $social_login );
-}
 ?>
 		<!-- EVENT DATE - Finish -->
 		<?php 
@@ -166,8 +172,6 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 			
 			<?php 
     }
-    ?>
-				<?php 
     webinarignition_generate_optin_form( $webinar_data, true );
     ?>
 	

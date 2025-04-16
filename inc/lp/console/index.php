@@ -66,6 +66,7 @@
 					<a
 						style="text-decoration:none;padding-left: 1em; padding: 0.38em 1em; border: none;font-weight: normal;"
 						href="<?php echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id ); ?>" class="button button-primary"
+						target="_blank"
 					>
 						<i class="icon-wp"></i><?php esc_html_e( 'Settings', 'webinar-ignition' ); ?>
 					</a>
@@ -90,6 +91,8 @@
 						<a
 							style="text-decoration:none;padding-left: 1em; padding: 0.38em 1em; border: none;font-weight: normal;"
 							href="<?php echo esc_url( $webinar_preview_url ); ?>" class="button button-primary"
+							target="_blank"
+
 						>
 							<i class="icon-wp"></i><?php esc_html_e( 'Webinar', 'webinar-ignition' ); ?>
 						</a>

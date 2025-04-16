@@ -272,6 +272,18 @@ function webinarignition_create_callback() {
     $emailSetup .= '</strong></p><p>';
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'Click the following link to join.', 'webinar-ignition' ) : 'Click the following link to join.' );
     $emailSetup .= '</p><p></p><p style="text-align:center;">{LINK}</p><p></p>';
+    $emailSetup_replay = '';
+    $emailSetup_replay .= '<p>';
+    $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Hi', 'webinar-ignition' ) : 'Hi' );
+    $emailSetup_replay .= ' {FIRSTNAME}.</p><p>%%INTRO%%</p><p>';
+    $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Webinar Topic', 'webinar-ignition' ) : 'Webinar Topic' );
+    $emailSetup_replay .= ': {TITLE}</p><p>';
+    $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Hosts', 'webinar-ignition' ) : 'Hosts' );
+    $emailSetup_replay .= ': {HOST}</p><p><strong>';
+    $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'How To Join The Webinar', 'webinar-ignition' ) : 'How To Join The Webinar' );
+    $emailSetup_replay .= '</strong></p><p>';
+    $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Click the following link to join.', 'webinar-ignition' ) : 'Click the following link to join.' );
+    $emailSetup_replay .= '</p><p></p><p style="text-align:center;">{LINK}</p><p></p>';
     $systemRequirements = '<p style="font-size: 14px;">';
     $systemRequirements .= ( !empty( $statusCheck->account_url ) ? __( 'You will be connected to video via your browser using your computer, tablet, or mobile phone\'s microphone and speakers. A headset is recommended.', 'webinar-ignition' ) : 'You will be connected to video via your browser using your computer, tablet, or mobile phone\'s microphone and speakers. A headset is recommended.' );
     $systemRequirements .= '</p><p style="font-size: 14px;"><strong>';
@@ -361,12 +373,12 @@ function webinarignition_create_callback() {
             'email_notiff_time_4'                        => $notification_times['hourafter']['time'],
             'email_notiff_status_4'                      => 'queued',
             'email_notiff_sbj_4'                         => $email_notiff_sbj_4,
-            'email_notiff_body_4'                        => str_replace( '%%INTRO%%', $email_notiff_body_4, $emailSetup ),
+            'email_notiff_body_4'                        => str_replace( '%%INTRO%%', $email_notiff_body_4, $emailSetup_replay ),
             'email_notiff_date_5'                        => $notification_times['dayafter']['date'],
             'email_notiff_time_5'                        => $notification_times['dayafter']['time'],
             'email_notiff_status_5'                      => 'queued',
             'email_notiff_sbj_5'                         => $email_notiff_sbj_5 . " {$desc}",
-            'email_notiff_body_5'                        => str_replace( '%%INTRO%%', $email_notiff_body_5, $emailSetup ),
+            'email_notiff_body_5'                        => str_replace( '%%INTRO%%', $email_notiff_body_5, $emailSetup_replay ),
             'email_twilio_date'                          => $notification_times['live']['date'],
             'email_twilio_time'                          => $notification_times['hourbefore']['time'],
             'email_twilio_status'                        => 'queued',
@@ -564,8 +576,8 @@ function webinarignition_create_callback() {
             'email_notiff_1'                             => '',
             'email_notiff_2'                             => '',
             'email_notiff_3'                             => '',
-            'email_notiff_4'                             => '',
-            'email_notiff_5'                             => '',
+            'email_notiff_4'                             => 'off',
+            'email_notiff_5'                             => 'off',
             'twilio_id'                                  => '',
             'twilio_token'                               => '',
             'twilio_number'                              => '',
@@ -958,6 +970,7 @@ function webinarignition_create_callback() {
         $cloneParent->webinar_desc = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
         $cloneParent->lp_metashare_title = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
         $cloneParent->lp_metashare_desc = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
+        $cloneParent->default_registration_page = '';
         $cloneParent->lp_main_headline = "<h4 class='subheader'>" . $lp_main_headline . ' ' . $cloneParent->webinar_host . "</h4><h2 style='margin-top: -10px;'>" . $desc . '</h2>';
         update_option( 'webinarignition_campaign_' . $campaignID, $cloneParent );
     }
@@ -966,7 +979,7 @@ function webinarignition_create_callback() {
     $campaignID = intval( $campaignID );
     // Assuming $campaignID is an integer
     $table_options = esc_sql( $wpdb->options );
-    $webinar = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table_options}` WHERE option_name LIKE %s", "webinarignition_campaign_{$campaignID}%" ), ARRAY_A );
+    $webinar = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table_options}` WHERE option_name LIKE %s", "webinarignition_campaign_{$campaignID}" . '%' ), ARRAY_A );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery
     $webinar_settings_string = $webinar['option_id'] . $webinar['option_value'];
     $webinar_hashed_id = sha1( $webinar_settings_string );
@@ -1092,7 +1105,8 @@ function webinarignition_edit_callback() {
             unset($data[$key]);
         }
     }
-    //end foreach
+    $post_input['video_integration'] = 'embeded_video';
+    $data['video_integration'] = 'embeded_video';
     if ( !empty( $auto_action_time_array ) ) {
         $auto_action_time = '';
         if ( !empty( $auto_action_time_array['min'] ) ) {
@@ -1140,7 +1154,11 @@ function webinarignition_edit_callback() {
     if ( empty( $additional_autoactions ) && isset( $post_input['additional_autoactions_serialise'] ) ) {
         $data['additional_autoactions'] = $post_input['additional_autoactions_serialise'];
     } else {
-        $data['additional_autoactions'] = serialize( $additional_autoactions );
+        /**
+         * First normalize data and then serialize to proper data serialization without any loss
+         */
+        $normalized_data = wi_normalize_data( $additional_autoactions );
+        $data['additional_autoactions'] = maybe_serialize( $normalized_data );
     }
     $data['auto_action_time'] = $auto_action_time;
     $data['auto_action_time_end'] = $auto_action_time_end;
@@ -1170,6 +1188,18 @@ function webinarignition_edit_callback() {
     if ( isset( $post_input['webinar_source_toggle'] ) && 'iframe' === $post_input['webinar_source_toggle'] ) {
         $data['webinar_live_overlay'] = $post_input['webinar_live_overlay1'];
         unset($data['webinar_live_overlay1']);
+    }
+    if ( isset( $_POST['notify_current_user'] ) && $_POST['notify_current_user'] === 'yes' ) {
+        $data['notify_current_user'] = 'yes';
+    } else {
+        $data['notify_current_user'] = 'no';
+    }
+    if ( isset( $_POST['wi_live_previous_date'] ) && !empty( $_POST['wi_live_previous_date'] ) ) {
+        // Save the actual previous_date value in the $data array
+        $data['wi_live_previous_date'] = $_POST['wi_live_previous_date'];
+    } else {
+        // Handle the case where the previous_date is not set
+        $data['wi_live_previous_date'] = '';
     }
     foreach ( $data as $key => $value ) {
         // Check if the value is not null and is not an array before calling stripslashes()
@@ -1215,6 +1245,11 @@ function webinarignition_edit_callback() {
     $object->date_format_custom = $post_input['date_format_custom'];
     $object->date_format_custom_new = $post_input['date_format_custom_new'];
     $object->time_format = $post_input['time_format'];
+    $live_video_data = ( isset( $object->webinar_live_video ) ? $object->webinar_live_video : '' );
+    if ( $live_video_data == '' ) {
+        $object->email_notiff_4 = 'off';
+        $object->email_notiff_5 = 'off';
+    }
     if ( 'AUTO' === $live_date ) {
         $object->wi_show_day = ( isset( $post_input['wi_show_day'] ) && !empty( $post_input['wi_show_day'] ) ? 1 : 0 );
         $object->day_string = ( isset( $post_input['day_string'] ) && !empty( $post_input['day_string'] ) ? sanitize_text_field( $post_input['day_string'] ) : 'D' );

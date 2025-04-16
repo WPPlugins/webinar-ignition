@@ -59,7 +59,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 			} else {
 				echo 'microphone ';
 			}
-			?>icon-3x "></i>
+			?>icon-2x "></i>
 		</div>
 
 		<div class="apptopTitle">
@@ -98,7 +98,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 
 <div class="editNav wi-edit-nav">
 
-	<div class="editItem editSelected editItemFirst" tab="tab1">
+	<div class="editItem editItemFirst" tab="tab1">
 		<i class="icon-home icon-3x"></i>
 		<?php esc_html_e( 'Dashboard', 'webinar-ignition' ); ?>
 	</div>

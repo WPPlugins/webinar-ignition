@@ -1,4 +1,7 @@
 (function ($) {
+
+
+
 	$(document).on("ready", function () {
 
 		// js code here
@@ -9,6 +12,18 @@
 		var webinarignitionTranslations = WEBINARIGNITION.translations;
 		if (WEBINARIGNITION.hasOwnProperty("webinar")) {
 			webinar_id = WEBINARIGNITION.webinar.id;
+		}
+		
+		var $date_change_message = '';
+		if(webinarignitionTranslations){
+			$date_change_message = `<p id="date-change-message" style="color: black; margin-top: 5px;">`+webinarignitionTranslations.future_date_message_line_1+`
+			<br>`+webinarignitionTranslations.future_date_message_line_2+`<br>
+			`+webinarignitionTranslations.future_date_message_line_3+`<br>
+			`+webinarignitionTranslations.future_date_message_line_4+`<br>
+			`+webinarignitionTranslations.future_date_message_line_5+`<br>
+			`+webinarignitionTranslations.future_date_message_line_6+`<br>
+			<button id="notify-no" style="margin-right: 2px;">`+webinarignitionTranslations.future_date_NO_text+`</button> | <button id="notify-yes" style="margin-left: 2px;">`+webinarignitionTranslations.future_date_Yes_text+`</button>
+			</p>`;
 		}
 
 		$('input[id^="additional-autoaction__cta_position__"]').on(
@@ -75,11 +90,19 @@
 				date_format_custom_new = $("input[name='date_format_custom_new']").val(),
 				time_format = $("input[name='time_format']:checked").val(),
 				wi_show_day = $("input[name='wi_show_day']").is(":checked"),
-				day_string = $("input[name='day_string']:checked").val();
+				day_string = $("input[name='day_string']:checked").val(),
+				webinar_timezone_field =  $("#webinar_timezone").val();
 
 			if ($appname === "") {
 				$("#appname").addClass("invalid");
 			}
+			
+			if($("#cloneapp").val() === "new") {
+				if (webinar_timezone_field === "") {
+					$("#webinar_timezone").addClass("invalid");
+				}
+			}
+			
 			if ($("#webinar_date").is(":visible") && webinar_date === "") {
 				$("#webinar_date").addClass("invalid");
 			}
@@ -125,6 +148,35 @@
 
 			return false;
 		});
+
+
+		const wiStorageUtil = {
+			set: (key, value) => {
+			  try {
+				localStorage.setItem(key, JSON.stringify(value));
+			  } catch (e) {
+				console.error(`Error setting ${key} in localStorage:`, e);
+			  }
+			},
+			get: (key) => {
+			  try {
+				const value = localStorage.getItem(key);
+				return value ? JSON.parse(value) : null;
+			  } catch (e) {
+				console.error(`Error getting ${key} from localStorage:`, e);
+				return null;
+			  }
+			},
+			remove: (key) => {
+			  try {
+				localStorage.removeItem(key);
+			  } catch (e) {
+				console.error(`Error removing ${key} from localStorage:`, e);
+			  }
+			}
+		  };
+
+
 
 		// Populate AR fields
 
@@ -396,7 +448,17 @@
 						}
 					});
 
-					var formData = $("#editApp").serializeArray();
+					/**
+					 * its important to not include select elements inside #additional_auto_time_template div
+					 * because each time when user saves if we will not add the .not it will save an additional entry of this template
+					 * because with out .not jquery works even on our templates.
+					 */
+					
+					var formData = $("#editApp")
+					.find("select, input, textarea") // Find all form elements
+					.not("#additional_auto_time_template select") // Exclude select elements inside #additional_auto_time_template div
+					.serializeArray();
+
 
 					var webinarStatus = $("#webinar_status").prop("checked")
 						? "published"
@@ -423,7 +485,13 @@
 							};
 
 							location.reload();
-							window.location.href = window.location.href;
+							/**
+							 * After saving when reload the page add an identifier 
+							 * that will help us to notice that user have clicked on the save button on webinar dashboard page.
+							 */
+							const currentUrl = new URL(window.location.href);
+							currentUrl.searchParams.set('webinar_saved', 'true');
+							window.location.href = currentUrl.toString();
 						}
 					});
 				});
@@ -444,16 +512,105 @@
 
 		// Tabs For Editing App
 		$(".editItem").on("click", function () {
-			$tab = $(this).attr("tab");
+			$tab_id = $(this).attr("tab");
 
-			$(".editItem").removeClass("editSelected");
-			$(this).addClass("editSelected");
-
-			$(".tabber").hide();
-			$("#" + $tab + "").show();
-
+			wi_showTab($tab_id);
+			/**
+			 * Save the active tab information in localStorage
+			 * webinarignition own wrapper function for centralize error handling, key management, and serialization logic. 
+			 */
+			if(isLocalStorageAvailable()){
+				wiStorageUtil.set("wi_LastOpenedTab", $tab_id);
+				wiStorageUtil.remove("wi_lastOpenedSection")
+			}
+				
 			return false;
 		});
+
+		function wi_showTab(tabId){
+			$(".editItem").removeClass("editSelected");
+			$(`[tab="${tabId}"]`).addClass('editSelected');
+			$(".tabber").hide();
+			$("#" + tabId + "").show();
+		}
+
+		const wi_clearUrlParam = (param) =>{
+			 // Create a URL object from the current URL
+			var url = new URL(window.location.href);
+
+			// Check if the "webinar_saved" parameter exists
+			if(url.searchParams.has(`${param}`)){
+				// Remove the parameter
+				url.searchParams.delete(`${param}`);
+
+				// Update the URL in the browser's address bar without reloading the page
+				window.history.replaceState({}, document.title, url.toString());
+ 			 }
+		}
+		const wi_ShowLastOpenedTab = () => {
+			var urlParams = new URLSearchParams(window.location.search);
+
+			if (urlParams.get("webinar_saved") === "true") {
+				var lastOpenedTab = wiStorageUtil.get("wi_LastOpenedTab");
+				if (lastOpenedTab) {
+					wi_showTab(lastOpenedTab);
+					wi_lastOpenedSection();
+					wi_clearUrlParam("webinar_saved");
+				}
+			}else{
+				$('[tab="tab1"]').addClass('editSelected');
+			}
+		};
+		wi_ShowLastOpenedTab();
+
+
+
+		/**
+		 * Date And Time Preview Tabs JavaScript
+		 */
+			let wi_activeDateTimePreviewTab = null;
+
+			function wi_showDateAndTimePreview(wi_tabNumber) {
+				let wi_newTab = $('#wi_tab' + wi_tabNumber);
+
+				if (wi_activeDateTimePreviewTab === wi_newTab[0]) return;
+
+				if (wi_activeDateTimePreviewTab) {
+					$(wi_activeDateTimePreviewTab).slideUp(500, function () {
+						wi_activeDateTimePreviewTab = wi_newTab[0];
+						wi_slideDateAndTimePreviewDown(wi_newTab);
+					});
+				} else {
+					wi_activeDateTimePreviewTab = wi_newTab[0];
+					wi_slideDateAndTimePreviewDown(wi_newTab);
+				}
+			}
+
+			function wi_slideDateAndTimePreviewDown(element) {
+				$(element).slideDown(500);
+			}
+
+			$('.wi_tab').click(function () {
+				let wi_tabNumber = $(this).data('tab');
+				wi_showDateAndTimePreview(wi_tabNumber);
+			});
+
+
+
+
+
+		
+		function isLocalStorageAvailable() {
+			try {
+			  const testKey = '__storage_test__';
+			  localStorage.setItem(testKey, testKey);
+			  localStorage.removeItem(testKey);
+			  return true;
+			} catch (e) {
+			  return false;
+			}
+		}
+
 
 		function phpToPickadate(str) {
 			// First convert to Moment format using existing phpToMoment function
@@ -481,12 +638,101 @@
 			return momentFormat;
 		}
 
+		$(document).on("change", "#webinar_timezone", function (event) {
+			$("#date-change-message").show();
+			 // Check if the #notify_current_user field exists
+			 if ($("#notify_current_user").length > 0) {
+
+				// Add or update the message below the date field
+				let messageContainer = $("#date-change-message");
+				if (!messageContainer.length) {
+					// If the message container doesn't exist, create it
+					$("#webinar_timezone").after(
+						$date_change_message
+					);
+				} else {
+					// Update the message if it already exists
+					messageContainer.html($date_change_message);
+				}
+			}
+				
+		});
+
+		$(document).on("click", "#notify-no", function (event) {
+			event.preventDefault(); // Prevent the default button action (e.g., form submission or redirect)
+
+			// Show a confirmation dialog with "OK" and "Cancel"
+			if (confirm("Are you sure you want to proceed?")) {
+				
+				// User clicked "OK," perform the AJAX call
+				$.ajax({
+					url: ajaxurl,
+					type: 'POST',
+					data: {
+						action: "date_change_on_no",
+						security: wp_nonce,
+						wi_webinar_id_resend_mail: $("#wi_webinar_id_resend_mail").val(),
+					},
+					success: function(response) {
+						// Handle the successful response from the server
+						console.log("Server response:", response);
+						$("#date-change-message").hide();
+						// Trigger the click event of the "save" button
+						$("#saveIt").click(); // Automatically click the save button
+						
+					},
+					error: function(xhr, status, error) {
+						// Handle errors
+						console.error("Error:", error);
+						alert("An error occurred while updating the date.");
+					}
+				});
+			} else {
+				// User clicked "Cancel"
+				console.log("Action cancelled.");
+			}
+		});
+
+		$(document).on("click", "#notify-yes", function (event) {
+			event.preventDefault(); // Prevent the default button action (e.g., form submission or redirect)
+			$("#notify_current_user").val("yes"); // Set hidden input value to "yes"
+			// Get the hidden field value
+			$("#wi_webinar_id_resend_mail").val();
+		
+			// Perform an AJAX call
+			$.ajax({
+				url: ajaxurl, 
+				type: 'POST', 
+				data: {
+					action: "notification_current_user",
+					security: wp_nonce,
+					notify_current_user: $("#notify_current_user").val(),
+					wi_webinar_date_resent_mail: $("#webinar_date").val(),
+					wi_webinar_id_resend_mail: $("#wi_webinar_id_resend_mail").val(),
+				},
+				success: function(response) {
+					// Handle the successful response from the server
+					console.log("Server response:", response);
+					$("#date-change-message").hide();
+					// Trigger the click event of the "save" button
+					$("#saveIt").click(); // Automatically click the save button
+					
+				},
+				error: function(xhr, status, error) {
+					// Handle errors
+					console.error("Error:", error);
+					alert("An error occurred while updating the notification preference.");
+				}
+			});
+		});
 		if ( $(".dp-date").length ) { 
 			// var dateFormat = WEBINARIGNITION.webinar_date_js_format.replace(/^D\s*/, "");
 			var dateFormat = $("input[name='date_format_custom_new']:checked").val();
 			if(dateFormat){
 				var pickadateFormat = phpToPickadate(dateFormat);
 			}
+			// Variable to store the previously selected date
+
 			$(".dp-date").pickadate({
 				format: pickadateFormat,
 				formatSubmit: "mm-dd-yyyy",
@@ -499,38 +745,97 @@
 				monthsFull: webinarignitionTranslations.monthsArray,
 				weekdaysFull: webinarignitionTranslations.weekdaysFull,
 				weekdaysShort: webinarignitionTranslations.weekdaysShort,
+				onOpen: function() {
+					previous_date = this.get("select");
+					previous_d_only = $("input[name='webinar_date_submit']").val();
+
+				  },
 				onSet: function () {
 					var chosenDate = this.get("select"),
 						elementId = this.get("id");
+					if (chosenDate) {
+						var selectedDate = new Date(chosenDate.obj.getTime());
+							if(typeof previous_date !== "undefined" && previous_date) {
+								var previous_Date = new Date(previous_date.obj.getTime());
+								console.log("Previous Date:", previous_date);
+								// Check if the selected date is before the current date
+								if (selectedDate < previous_Date) {
+									// Show the message for selecting a past date
+									$("#date-change-message").html("Please select a webinar start in the future.").show();
+									return; // Exit the function to prevent further execution
+								}
+
+
+								// Check if previousDate exists and if the selected date is after it
+								if (previous_Date && selectedDate > previous_Date) {
+									// Automatically click the ".webinarStatus" button
+									$(".webinarStatusFirst[data='countdown']").trigger("click");
+									$("#date-change-message").show();
+									
+									// Check if the #notify_current_user field exists
+									if ($("#notify_current_user").length > 0) {
+
+										// Add or update the message below the date field
+										let messageContainer = $("#date-change-message");
+										if (!messageContainer.length) {
+											// If the message container doesn't exist, create it
+											$("#webinar_timezone").after(
+												$date_change_message
+											);
+										} else {
+											// Update the message if it already exists
+											messageContainer.html($date_change_message);
+										}
+									}
+									
+
+									// Add click event listener for the "NO" button
+									$(document).on("click", "#notify-no", function (event) {
+										event.preventDefault(); // Prevent the default button action
+										
+									});
+									// Save previous_Date to the hidden input field
+									if (previous_Date) {
+										$("#wi_live_previous_date").val(previous_d_only);
+									}
+									// Optional: Use SweetAlert for a better popup
+									// Swal.fire({
+									//     title: "Date Updated!",
+									//     text: "The new date is after the previously selected date.",
+									//     icon: "info",
+									//     confirmButtonText: "OK",
+									// });
+								}
+
+								// Update the previousDate to the newly selected date
+								previous_Date = selectedDate;
+							}
+					}
+
 					var $picker_1_elem = $("#email_notiff_date_1");
 
 					if ($picker_1_elem.length && elementId === "webinar_date") {
-						//day-before
+						// day-before
 						var $picker_1 = $picker_1_elem.pickadate("picker");
 						var dateObject_1 = new Date(chosenDate.obj.getTime());
 						dateObject_1.setDate(dateObject_1.getDate() - 1);
 						$picker_1.set("select", dateObject_1);
 
-						//date of hour-before
+						// date of hour-before
 						var $picker_2 = $("#email_notiff_date_2").pickadate("picker");
 						$picker_2.set("select", new Date(chosenDate.obj.getTime()));
 
-						//live date
+						// live date
 						var $picker_3 = $("#email_notiff_date_3").pickadate("picker");
 						$picker_3.set("select", new Date(chosenDate.obj.getTime()));
 
-						var textNotificationDate =
-							$("#email_twilio_date").pickadate("picker");
-						textNotificationDate.set(
-							"select",
-							new Date(chosenDate.obj.getTime())
-						);
+						
 
-						//date of hour-after
+						// date of hour-after
 						var $picker_4 = $("#email_notiff_date_4").pickadate("picker");
 						$picker_4.set("select", new Date(chosenDate.obj.getTime()));
 
-						//day-after
+						// day-after
 						var $picker_5 = $("#email_notiff_date_5").pickadate("picker");
 						var dateObject_5 = new Date(chosenDate.obj.getTime());
 						dateObject_5.setDate(dateObject_5.getDate() + 1);
@@ -538,6 +843,8 @@
 					}
 				},
 			});
+
+
 		}
 
 		if ( $(".timepicker").length ) {
@@ -613,13 +920,37 @@
 				.find(".toggleIcon")
 				.toggleClass("icon-chevron-up icon-chevron-down");
 
-			if ( $(this).hasClass('editableSectionHeading_open') ) {
-				var section = $(this).attr('editsection');
+			// if ( $(this).hasClass('editableSectionHeading_open') ) {
+			var section = $(this).attr('editsection');
+			if ($(this).hasClass('editableSectionHeading_open') && $('#' + section + ' .optionSelector.userSelected').length > 0) {
 				$('#' + section + ' .optionSelector.optionSelectorSelected').trigger('click');
 			}
 
+			if(isLocalStorageAvailable)
+				wiStorageUtil.set("wi_lastOpenedSection", section);
 			return false;
 		});
+
+		function wi_lastOpenedSection() {
+			// Select the element that has an editsection attribute equal to sectionId
+			const sectionId = wiStorageUtil.get("wi_lastOpenedSection");
+			if(!isLocalStorageAvailable || !sectionId) return;
+
+			const section = $('[editsection="' + sectionId + '"]');
+
+			$("#" + sectionId).slideToggle();
+			section.addClass("editableSectionHeading_open");
+			// tackle icon
+			section
+			  .find(".toggleIcon")
+			  .toggleClass("icon-chevron-up icon-chevron-down");
+
+			  $('html, body').animate({
+				scrollTop: $(`#${sectionId}`).offset().top - 200
+			  }, 1000);
+
+		  }
+		
 		var paid_pay_url_clone = $("#paid_pay_url").clone();
 		var paid_pay_url_parent = $("#wi_checkout_url_field").find(".inputSection");
 
@@ -669,7 +1000,8 @@
 		// Option Selector
 		$(document).on("click", ".optionSelector", function (e) {
 			e.preventDefault();
-
+			// class userSelected will point out that user have made a selection 
+			$(this).addClass("userSelected"); // Mark as changed
 			$getID = $(this).attr("data-id");
 			$getVALUE = $(this).attr("data-value");
 
@@ -685,10 +1017,6 @@
 					paid_pay_url_parent.empty().append(paid_pay_url_clone);
 				}
 			}
-
-			$("#wi_checkout_url_field")
-				.find(".inputTitleHelp")
-				.html(paid_pay_url_clone.data("help-" + $getVALUE));
 
 			if ($getVALUE === "paypal") {
 				$("#paid_pay_url")
@@ -2700,10 +3028,22 @@
 		
 			// Update the date format preview
 			var custom_value = $('input[name="date_format_custom"]').val();
+			var timezone = $("#apptz").val();
 
+			// Check if the timezone is a numeric offset
+			if (/^[+-]?\d{1,2}$/.test(timezone)) {
+				// Convert to valid offset format like "+11:00"
+				timezone = moment().utcOffset(parseInt(timezone) * 60).format('Z');
+			}
+
+			// Convert "+11:00" or "-05:00" into UTC
+			if (/^[+-]\d{2}:\d{2}$/.test(timezone)) {
+				var utcTime = moment().utcOffset(timezone).format('YYYY-MM-DD HH:mm:ss');
+				console.log(`UTC Time: ${utcTime}`);
+			}
 			$("#date_format_preview").text(
 				moment()
-					.tz($("#apptz").val())
+					.tz('UTC')
 					.locale($("#applang").val())
 					.format(phpToMoment(custom_value))
 			);

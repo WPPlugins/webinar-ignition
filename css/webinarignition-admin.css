@@ -24,11 +24,13 @@
 	--wi-color-light-black-bg: #363538;
 	--wi-color-link: #0F52BA;
 	--wi-color-input-gray-bg: #f0f0f1;
+	--wi-color-input-border: #dfdfdf;
 	/* --wi-bg-color: #7A8B9A; */
-
+	--wi-input-shadow: 0 2px 3px rgba(0,0,0,0.05);
 	/* Drop Shadow Basic */
 	--wi-filter-drop-shadow: drop-shadow(0px 1px 1px rgba(182, 185, 191, 0.3));
 	--wi-admin-box-shadow: 0 1px 2px 0 rgba(190, 190, 215, 0.2);
+	--wi-heading-font: "Roboto";
 
 	/* Borders */
 }
@@ -2968,6 +2970,12 @@ th {
 }
 
 @media screen and (max-width: 767px) {
+	.weDashLeft{
+		padding: 0;
+	}
+	.weDashRight{
+		width: 100%;
+	}
 	.table-responsive {
 		width: 100%;
 		margin-bottom: 15px;
@@ -8344,7 +8352,6 @@ button.close {
 	font-style: normal;
 	text-decoration: inherit;
 	-webkit-font-smoothing: antialiased;
-	margin-right: 0.3em;
 }
 
 [class^="icon-"]:before,
@@ -11026,8 +11033,7 @@ a .icon-flip-vertical:before {
 
 #container {
 	background-color: #353337;
-	padding: 20px;
-	padding-top: 20px;
+	padding: 10px 10px 10px 10px;
 	background-image: url(../images/noise.png) !important;
 	border-bottom: 5px solid #202226;
 	border-bottom-right-radius: 5px;
@@ -11190,7 +11196,7 @@ table.free_license_table.license_registration_table.free a {
 	/* float: left; */
 	/* width: 715px; */
 	border-radius: 5px;
-	margin-top: 25px;
+	/* margin-top: 25px; */
 }
 
 #dashinfo {
@@ -11515,7 +11521,6 @@ table.free_license_table.license_registration_table.free a {
 	font-size: 14px;
 	border-radius: 3px;
 	cursor: pointer;
-	margin-right: 8px;
 	background: white;
 	padding: 12px 18px;
 	border: 1px solid var(--wi-color-border-basic);
@@ -11654,7 +11659,7 @@ table.free_license_table.license_registration_table.free a {
 }
 
 .editArea {
-	padding: 20px;
+	padding: 0 0 20px 0;
 	background-color: var(--wi-bg-color);
 	/* border-bottom: 5px solid #d9d5d5; */
 	border-bottom-right-radius: 5px;
@@ -11745,7 +11750,7 @@ table.free_license_table.license_registration_table.free a {
 	float: left;
 	font-size: 14px;
 	font-weight: 700;
-	width: 260px;
+	width: 25%;
 	padding-right: 20px;
 	margin-right: 20px;
 	border-right: 1px dotted #e5e5e5;
@@ -11753,7 +11758,7 @@ table.free_license_table.license_registration_table.free a {
 
 .inputSection {
 	float: left;
-	width: 550px;
+	width: 45%;
 }
 
 .inputField:not(.multiSelectField) {
@@ -11844,13 +11849,7 @@ table.free_license_table.license_registration_table.free a {
 }
 
 .titleBar {
-	margin-top: -20px;
-	margin-left: -20px;
-	margin-right: -20px;
-	padding-left: 40px;
-	padding-right: 40px;
-	padding-top: 10px;
-	padding-bottom: 15px;
+	padding: 15px 20px 15px 30px;
 	border-bottom: 2px solid #f2efe9;
 	background-color: #fcf9f4;
 	background-image: url(../images/watermarklogo.png), url(../images/noise.png);
@@ -11862,6 +11861,7 @@ table.free_license_table.license_registration_table.free a {
 	color: #393635;
 	font-size: 24px;
 	font-weight: bold;
+	margin-bottom: 17px;
 }
 
 .titleBar p {
@@ -11974,6 +11974,9 @@ table.free_license_table.license_registration_table.free a {
 #leads_paginate {
 	float: right;
 	margin-top: 10px;
+}
+#createnewappBTN:hover{
+	color: #fff;
 }
 
 .paginate_disabled_previous {
@@ -12205,13 +12208,13 @@ table.free_license_table.license_registration_table.free a {
 }
 
 .dub_select_image img {
-	padding: 3px;
-	width: 240px;
+	padding: 2px;
+	width: 260px;
 	float: left;
 }
 
 .dub_select_image_selected {
-	background-color: #e54e1c;
+	background-color: #353337;
 	border-radius: 5px;
 	-webkit-box-shadow: 0 1px 5px rgba(0, 0, 0, 0.29);
 	-moz-box-shadow: 0 1px 5px rgba(0, 0, 0, 0.29);
@@ -12268,7 +12271,7 @@ table.free_license_table.license_registration_table.free a {
 
 .editableSectionHeadingDASH>a span.editableSectionTitleDash span.editableSectionWebinarTitle {
 	display: block;
-	width: 350px;
+	width: 400px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
@@ -12277,8 +12280,6 @@ table.free_license_table.license_registration_table.free a {
 	color: #f0ede2;
 	padding-top: 20px;
 	padding-bottom: 20px;
-	margin-left: -20px;
-	margin-right: -20px;
 	padding-left: 30px;
 	padding-right: 30px;
 	font-weight: 700;
@@ -12378,14 +12379,9 @@ table.free_license_table.license_registration_table.free a {
 		width: 70px;
 } */
 .editableSectionIcon {
-	/* float: left; */
-	/* text-align: center; */
 	background-color: rgba(0, 0, 0, 0.25);
-	/* margin: -20px; */
-	/* margin-left: -30px; */
-	padding: 20px;
+	padding: 20px 30px;
 	color: #51504e;
-	width: 10%;
 	display: flex;
 	justify-content: center;
 }
@@ -12453,8 +12449,7 @@ table.free_license_table.license_registration_table.free a {
 	color: #51504e;
 	font-size: 16px;
 	background-color: rgba(0, 0, 0, 0.1);
-	padding: 20px;
-	width: 10%;
+	padding: 20px 30px;
 	display: flex;
 	justify-content: center;
 }
@@ -12500,18 +12495,15 @@ table.free_license_table.license_registration_table.free a {
 }
 
 .we_edit_area {
-	padding: 20px 15px;
+	padding: 20px 20px;
 	display: none;
 }
 
 .bottomSaveArea {
 	border-top: 4px solid rgba(0, 0, 0, 0.1);
-	padding-bottom: 37px;
-	padding-top: 15px;
-	margin-left: -20px;
-	margin-right: -20px;
-	padding-left: 20px;
+	padding-bottom: 35px;
 	padding-right: 20px;
+ 	padding-top: 10px;
 }
 
 .bottomSaveArea i {
@@ -12575,7 +12567,7 @@ table.free_license_table.license_registration_table.free a {
 	background-color: #f6f6f6;
 	border: 1px dashed #ddd;
 	border-bottom: 3px solid #d3d3d3;
-	padding-top: 15px;
+	padding: 15px 20px 0 20px;
 	background-image: url(../images/watermarklogo.png), url(../images/noise.png);
 	background-repeat: no-repeat, repeat;
 	background-position: right -20px, top;
@@ -12595,13 +12587,18 @@ table.free_license_table.license_registration_table.free a {
 
 .infoSection i {
 	margin-right: 5px;
+	color: grey;
 }
 
 .infoSection p {
 	font-size: 12px;
 	margin-top: -8px;
 	color: #616161;
-	width: 500px;
+	width: 100%;
+}
+
+.infoSection > *:first-child {
+	margin-top: 0;
 }
 
 .viewTutorial {
@@ -12713,13 +12710,11 @@ table.free_license_table.license_registration_table.free a {
 	float: left;
 	color: #51504e;
 	background-color: #202020;
-	padding-left: 10px;
-	padding-right: 10px;
 	border-radius: 6px;
-	margin-top: 4px;
-	margin-bottom: -5px;
-	padding-top: 5px;
-	padding-bottom: 5px;
+	padding: 5px 10px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
 }
 
 .apptopTitle {
@@ -12729,16 +12724,15 @@ table.free_license_table.license_registration_table.free a {
 
 .weDashLeft {
 	float: left;
-	width: 45%;
-	margin-top: 20px;
-	margin-right: 20px;
+	width: 50%;
+	padding: 20px;
 	filter: var(--wi-filter-drop-shadow);
 }
 
 .weDashRight {
 	float: left;
 	margin-top: 20px;
-	width: 350px;
+	width: 30%;
 	border-radius: 5px;
 }
 
@@ -12753,10 +12747,14 @@ table.free_license_table.license_registration_table.free a {
 	-moz-border-radius-topright: 5px;
 	border-top-left-radius: 5px;
 	border-top-right-radius: 5px;
+	display: flex;
+	gap: 10px;
+	min-height: 90px;
 }
 
 .dashWebinarTitleCopy h2 {
 	color: white;
+	line-height: 1;
 }
 
 .weDashDateInner {
@@ -12768,30 +12766,41 @@ table.free_license_table.license_registration_table.free a {
 	-moz-border-radius-bottomleft: 5px;
 	border-bottom-right-radius: 5px;
 	border-bottom-left-radius: 5px;
-	padding: 20px 5px;
+	padding: 20px;
 	filter: var(--wi-filter-drop-shadow);
+}
+.date-radio-wrap{
+	display: grid;
+	grid-template-columns: 1fr;
+	row-gap: 10px;
+  	margin: 20px 0;
 }
 
 .weDashWebinarInner {
 	background-color: #faf7f2;
 	background-image: url(../images/noise.png) !important;
-	/* border-left: 1px solid #51504e;
-		border-right: 1px solid #51504e;
-		border-bottom: 1px solid #51504e; */
 	-webkit-border-bottom-right-radius: 5px;
 	-webkit-border-bottom-left-radius: 5px;
 	-moz-border-radius-bottomright: 5px;
 	-moz-border-radius-bottomleft: 5px;
 	border-bottom-right-radius: 5px;
 	border-bottom-left-radius: 5px;
-	padding: 15px 10px 30px 10px;
 	background: white;
-	border: 1px solid rgba(0, 0, 0, 0.1);
-	padding-bottom: 30px;
+	margin-bottom: 20px;
+	border-bottom-right-radius: 5px;
+	border-bottom-left-radius: 5px;
+	overflow: hidden;
 }
-
+ul.webinarStatusGroup{
+	margin-bottom: 0;
+	display: flex;
+	justify-content: center;
+}
+ul.webinarStatusGroup li{
+	margin-bottom: 0;
+}
 .weDashSection {
-	padding: 10px 15px;
+	margin-top: 20px;
 	line-height: initial;
 }
 
@@ -12803,7 +12812,7 @@ table.free_license_table.license_registration_table.free a {
 .weDashSectionTitle {
 	display: block;
 	font-size: 16px;
-	font-weight: 700;
+	font-weight: 600;
 	color: rgba(0, 0, 0, 0.9);
 	margin-bottom: 5px;
 }
@@ -12826,6 +12835,8 @@ table.free_license_table.license_registration_table.free a {
 	color: #fff;
 	text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2);
 	filter: dropshadow(color=rgba(0, 0, 0, 0.2), offx=1, offy=1);
+	display: flex;
+  	gap: 10px;
 }
 
 .weDashWebinarTitle h2,
@@ -12844,7 +12855,6 @@ table.free_license_table.license_registration_table.free a {
 
 .dashWebinarTitleIcon {
 	float: left;
-	margin-right: 10px;
 }
 
 .dashWebinarTitleCopy {
@@ -12862,7 +12872,6 @@ table.free_license_table.license_registration_table.free a {
 	text-decoration: none;
 	font-weight: 700;
 	padding: 10px;
-	border-bottom: 4px solid rgba(0, 0, 0, 0.1);
 	float: left;
 	padding-right: 20px;
 	padding-left: 20px;
@@ -12904,10 +12913,8 @@ table.free_license_table.license_registration_table.free a {
 
 .webinarURLArea {
 	/*margin: -15px;*/
-	padding: 15px;
-	padding-top: 20px;
-	background-color: #51504e;
-	border-bottom: 1px dashed #51504e;
+	padding: 20px;
+	background-color: white;
 }
 
 .webinarURLArea .inputFieldDash {
@@ -12962,9 +12969,26 @@ table.free_license_table.license_registration_table.free a {
 	color: #e94f1c;
 }
 
-.webinarPreviewLinkEmptyHolder{
-	color: #3a383c !important;
+
+.wi-design .webinarPreviewItem {
+    margin-bottom: 10px;
+    margin-left: auto;
+    width: fit-content;
+    background: var(--wi-color-primary);
+    padding: 8px 10px;
 }
+
+.wi-design .webinarPreviewItem a {
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+
+
+/* .webinarPreviewLinkEmptyHolder{
+	color: #3a383c !important;
+} */
 
 .webinarPreviewItemTop {
 	margin-top: 20px;
@@ -13001,7 +13025,10 @@ table.free_license_table.license_registration_table.free a {
 	background-color: #fbf8f8;
 	cursor: pointer;
 }
-
+.wi-design .webinarPreviewItem:hover{
+	background-color: black;
+	transition: 0.3s;
+}
 .webinarPreviewIcon {
 	float: left;
 	margin-right: 5px;
@@ -13112,12 +13139,13 @@ table.free_license_table.license_registration_table.free a {
 
 .weCreateLeft {
 	float: left;
-	width: 530px;
+	width: 50%;
 }
 
 .weCreateRight {
 	float: right;
-	width: 350px;
+	width: 30%;
+	min-width: 370px;
 }
 
 .weCreateTitle {
@@ -13135,7 +13163,7 @@ table.free_license_table.license_registration_table.free a {
 
 .weCreateTitleHeadline {
 	display: block;
-	font-size: 24px;
+	font-size: 30px;
 	color: #fff;
 	font-weight: 600;
 }
@@ -13163,12 +13191,16 @@ table.free_license_table.license_registration_table.free a {
 	font-weight: 700;
 	color: var(--wi-color-black-light);
 	margin-top: 15px;
+	margin-bottom: 7px;
+	font-family: 'Roboto';
+  	font-weight: 600;
 }
 
 .createTitleCopy2 {
-	font-size: 12px;
-	color: #c5c2b7;
+	font-size: 13px;
+	color: rgba(0,0,0,0.7);
 	margin-top: 5px;
+	font-family: Helvetica;
 }
 
 .dashViews {
@@ -13178,9 +13210,20 @@ table.free_license_table.license_registration_table.free a {
 
 .timezoneRef {
 	font-size: 14px;
-	padding-top: 0px;
-	padding-left: 5px;
-	margin-bottom: 25px;
+	display: flex;
+	justify-content: end;
+}
+.timezoneRef .wi-title{
+	font-family: var(--wi-heading-font);
+	font-size: 16px;
+	color: var(--wi-color-black-light);
+	font-weight: 600;
+}
+.wi-create-time-format{
+	display: grid;
+  grid-template-columns: 1fr;
+  row-gap: 10px;
+  margin: 20px 0;
 }
 
 .timezoneRefZ {
@@ -13370,6 +13413,8 @@ table.free_license_table.license_registration_table.free a {
 	cursor: pointer;
 	position: relative;
 	padding-right: 55px;
+	background: white;
+    border: 1px solid rgba(0,0,0,0.05);
 }
 
 .auto_action_header .icon-arrow-up,
@@ -13396,15 +13441,20 @@ table.free_license_table.license_registration_table.free a {
 .auto_action_item_active .auto_action_header .icon-arrow-down {
 	display: none;
 }
-
-.auto_action_item {
-	border-bottom: 4px double #e4e4e4;
+.auto_action_body{
+	padding: 40px 20px;
+}
+.additional_auto_action_control{
+	padding-top: 20px;
 }
 
-.auto_action_item:last-child {
-	border-bottom: 1px dotted #e4e4e4;
+.auto_action_header i{
+	color: black;
+  font-size: 16px;
 }
-
+.additional_auto_action_control {
+	gap: 10px;
+}
 .default_auto_action_container .auto_action_body .editSection:last-child {
 	border-bottom: none !important;
 }
@@ -13485,7 +13535,7 @@ body.webinarignition_page_webinarignition_welcome {
 	font-size: 12px;
 	top: 50%;
 	transform: translateY(-50%);
-	right: 6px;
+	right: 17px;
 	position: absolute;
 	line-height: 1;
 	cursor: pointer;
@@ -13520,9 +13570,7 @@ body.webinarignition_page_webinarignition_welcome {
 	position: relative;
 }
 
-.additional_auto_time_item .editSection {
-	padding: 20px 45px 20px 20px;
-}
+
 
 .additional_auto_time_item .deleteAutoTime {
 	position: absolute;
@@ -13759,9 +13807,7 @@ CORE STYLES BELOW - NO TOUCHY
 }
 
 .weCreateLeft .locale_formats {
-	background-color: #f9f6f6;
 	border-radius: 4px;
-	padding: 20px 20px;
 }
 
 .weCreateLeft .date_formats {
@@ -13782,16 +13828,18 @@ CORE STYLES BELOW - NO TOUCHY
 }
 
 .createWebinar .weDashDateInner {
-	padding-bottom: 20px;
+	padding: 20px 25px 50px 25px;
 }
 
 .createWebinar #createnewappBTN {
 	display: block;
-	width: 70%;
+	width: 100%;
 	margin: 0 auto;
 	margin-top: 20px;
 }
-
+#createnewapp{
+	text-decoration: none;
+}
 .createWebinar select {
 	max-width: initial;
 }
@@ -14341,8 +14389,11 @@ a.wi-dashboard-link:hover {
 	flex-direction: column;
 	gap: 2px;
 	background-color: #ecebeb;
-	padding: 10px;
+	padding: 0px;
 	border-radius: 5px;
+	margin-top: 30px;
+	border-radius: 4px;
+	overflow: hidden;
 }
 
 .wi_webinar_preview_box input[type="radio"] {
@@ -14352,7 +14403,7 @@ a.wi-dashboard-link:hover {
 
 .wi_webinar_preview_box {
 	flex: 0 50%;
-	padding: 10px 15px;
+	padding: 20px 15px;
 	box-shadow: 0 0 0 1px #e1dfdf;
 	cursor: pointer;
 }
@@ -14650,6 +14701,7 @@ a.wi-dashboard-link:hover {
 
 .editableSectionHeading .editableSectionIcon i {
 	color: var(--wi-color-bone-white);
+	width: 30px;
 }
 
 .editableSectionHeading .wi-icon-title-wrap {
@@ -14696,6 +14748,7 @@ a.wi-dashboard-link:hover {
 	display: flex;
 	justify-content: left;
 	flex-direction: column;
+	padding: 20px;
 }
 
 .wi-edit-sec .webinarPreviewLinkEmptyHolder {
@@ -14737,7 +14790,7 @@ a.wi-dashboard-link:hover {
 }
 
 .wi-dash-webinar-inner .wi-input-wrap {
-	padding: 0 15px 15px 15px;
+	padding: 0 20px 20px 20px;
 	margin: 15px 0;
 }
 
@@ -14777,6 +14830,56 @@ a.wi-dashboard-link:hover {
 	background: var(--wi-bg-color);
 }
 
+
+/* Date and time preview tabs style */
+.wi-date-and-time-preview-tab-wrap{
+	margin-top: 30px;
+}
+
+.wi-date-and-time-preview-tab-wrap .wi_tabs {
+	display: flex;
+	width: 100%;
+}
+
+.wi-date-and-time-preview-tab-wrap .wi_tab {
+	width: 50%;
+	padding: 10px;
+	text-align: center;
+	cursor: pointer;
+	background: var(--wi-color-input-gray-bg) !important;
+	border: 1px solid var(--wi-color-input-border);
+	transition: background 0.3s;
+	min-height: 50px;
+	align-content: center;
+	font-size: 16px;
+	font-weight: bold;
+	font-family: Helvetica;
+	display: flex;
+  	flex-direction: column;
+	font-family: var(--wi-heading-font);
+}
+.wi-date-and-time-preview-tab-wrap .wi-title{
+	font-size: 12px;
+	font-weight: normal;
+	margin-bottom: 3px;
+}
+
+.wi-date-and-time-preview-tab-wrap .wi_tab:hover {
+	background: #bbb;
+}
+
+.wi-date-and-time-preview-tab-wrap .wi_tab_content {
+	width: 100%;
+	display: none;
+	padding: 20px;
+	border: 1px solid #ccc;
+	background: white;
+}
+
+.wi-date-and-time-preview-tab-wrap .wi-tabs-wrap {
+	max-width: 100%;
+}
+
 .wi-create-content-wrapper {
 	max-width: 940px;
 	background: var(--wi-bg-color);
@@ -14795,7 +14898,7 @@ a.wi-dashboard-link:hover {
 .wi-create-webinar {
 	display: flex;
 	justify-content: left;
-	gap: 20px;
+	gap: 15px;
 }
 
 .wi-create-extra-settings {
@@ -14804,8 +14907,9 @@ a.wi-dashboard-link:hover {
 }
 
 .wi-create-left-form-wrap {
-	padding: 20px 25px;
+	padding: 20px 25px 50px 25px;
 	background: var(--wi-color-white);
+	margin-bottom: 10px;
 }
 
 .wi-create-wrapper input,
@@ -14814,7 +14918,7 @@ a.wi-dashboard-link:hover {
 }
 
 .wi-create-title-sub-headline {
-	margin-top: 0px;
+	
 	font-weight: normal;
 	color: var(--wi-color-off-white);
 	font-size: 14px;
@@ -14825,12 +14929,12 @@ a.wi-dashboard-link:hover {
 	display: flex;
 	justify-content: left;
 	gap: 12px;
+	align-items: center;
+	min-height: 90px;
 }
 
 
-.wi-btn-create-wb {
-	width: 350px !important;
-}
+
 
 .wi-time-zone-ref {
 	color: var(--wi-color-black-light);
@@ -14872,10 +14976,265 @@ a.wi-dashboard-link:hover {
 	margin-top: 7px;
 }
 
+/* Some Tailwind style classes */
+.flex{
+	display: flex;
+}
+.flex-col{
+	flex-direction: column;
+}
+.p-12{
+	padding: 12px;
+}
+.bg-white{
+	background: white;
+}
+.px-20{
+	padding-right: 20px;
+	padding-left: 20px;
+}
+.py-25{
+	padding-top: 25px;
+	padding-bottom: 25px;
+}
+.grid-col-start{
+	grid-column-start: 1;
+}
+.text-md{
+	font-size: 18px;
+}
+.mb-10{
+	margin-bottom: 10px;
+}
+.mb-15{
+	margin-bottom: 15px;
+}
+.mt-5{
+	margin-top: 5px;
+}
+.mt-0{
+	margin-top: 0 !important;
+}
+.mt-15{
+	margin-top: 15px;
+}
+.h-25{
+	height: 25px;
+}
+.cursor-pointer{
+	cursor: pointer;
+}
+.mt-10{
+	margin-top: 10px;
+}
+.justify-between{
+	justify-content: space-between;
+}
+.items-center{
+	align-items: center;
+}
+.gap-1{
+	gap: 1px;
+}
+.mt-7{
+	margin-top: 7px;
+}
+.bg-sales-copy{
+	border: 1px solid #ddd;
+	background-color: #eee;
+	padding: 5px 10px;
+	margin-bottom: 10px;
+}
+.text-base{
+	font-size: 14px;
+}
+.text-sm{
+	font-size: 12px;
+}
+.w-400{
+	width: 400px;
+}
+.w-full{
+	width: 100%;
+}
+.flex-row{
+	flex-direction: row;
+}
+.w-half{
+	width: 50%;
+}
+.gap-20{
+	gap: 20px;
+}
+.mt-20{
+	margin-top: 20px;
+}
+.ml-5{
+	margin-left: 20px;
+}
+.gap-5{
+	gap: 5px;
+}
+.p-0{
+	padding: 0;
+}
+.text-light{
+	color: #747474;
+}
+.grid-col-end-3{
+	grid-column-end: 3;
+}
+.wi-design .wi-grid{
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	column-gap: 20px;
+}
+.absolute{
+	position: absolute;
+}
+
+.wi-help-content {
+	width: 350px;
+	right: 12px;
+	background: white;
+	padding: 15px;
+	display: none;
+	transition: opacity 0.5s ease-in-out;
+	visibility: hidden;
+	opacity: 0;
+	box-shadow: 0 10px 10px rgba(0,0,0,0.05);
+	border: 1px solid rgba(0,0,0,0.1);
+	border-radius: 5px;
+	top: 11px;
+}
+.wi-help-content a{
+	font-size: 15px;
+  font-family: Helvetica;
+  text-decoration: none;
+  padding-bottom: 2px;
+}
+.relative{
+	position: relative;
+}
+.wi-help-icon-wrap:hover .wi-help-content{
+	display: block;
+	transition: 0.3s;
+	visibility: visible;
+	opacity: 1;
+	transition: 0.4s ease-in-out;
+}
+
+.wi-global-shortcodes .code-example{
+	filter: initial;
+	border: 1px solid rgba(0,0,0,0.2);
+	border-radius: 3px;
+	margin-bottom: 3px;
+	background: var(--wi-color-input-gray-bg);
+	box-shadow: var(--wi-input-shadow);
+}
+
+.wi-design .wi-desc-bottom span{
+	color: black;
+	font-weight: bold;
+	font-family: Arial;
+}
+.wi-design .wi-code-example-wrap .reg-optin-wrap{
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	column-gap: 20px;
+}
+.wi-design .wi_design_custom_thankyou_page, 
+.wi-design .wi_design_custom_webinar_page,
+.wi-design .wi_design_custom_countdown_page,
+.wi-design .wi_design_custom_replay_page {
+	display: grid;
+ 	grid-template-columns: 1fr 1fr;
+	column-gap: 20px;
+}
+.wi-design .wi-countdown-headline{
+	border: 1px solid rgba(0,0,0,0.4);
+  background-color: white;
+  padding: 15px 20px;
+  margin-bottom: 20px;
+}
+.wi-design .wi-countdown-headline .subheader{
+	text-align: center;
+	margin-bottom: 20px;
+}
+.wi-design .wi-countdown-headline  h2{
+	margin-top: 0;
+	margin-bottom: 30px;
+	font-size: 25px;
+	text-align: center;
+}
+.wi-design .wi_design_custom_thankyou_page hr{
+	display: none;
+}
+.wi-gift-bg{
+	border: 1px solid #ddd;
+	padding: 10px 20px;
+	margin-bottom: 10px;
+	height: 100px;
+	margin-top: 20px;
+	background: #fafafa;
+}
+
+.wi-desc-bottom{
+	display: none;
+}
+.wi-design .inputTitle,.wi-design .inputSection{
+	width: 100%;
+}
+.wi-design .wi_register_page_preview_box{
+	height: 45px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	background: var(--wi-color-primary);
+	color: white;
+	font-weight: bold;
+	font-size: 16px;
+	border: none;
+	margin-left: 1px;
+}
+.wi-design .wi_register_page_preview_box + select{
+	font-size: 16px;
+	min-height: 200px;
+}
+.wi-design .wi_register_page_preview_box a{
+	color: white;
+  text-decoration: none;
+}
+.wi-design .shortcodesList.wi_design_custom_registration_page{
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	column-gap: 20px;
+}
+.wi-design .shortcodesList hr{
+	display: none;
+}
+.wi-design .code-example{
+	filter: initial;
+	border: 1px solid rgba(0,0,0,0.2);
+	border-radius: 3px;
+	margin-bottom: 3px;
+	background: var(--wi-color-input-gray-bg);
+	box-shadow: var(--wi-input-shadow);
+}
+.wi-design .wi-desc-bottom{
+	display: block;
+}
+.wi-desc-top{
+	display: none;
+}
+/* .wi-design .wi-code-example-wrap {
+	grid-row-start: 5;
+} */
 /* .wi-tab-one .wi-dash-right{
 	margin-left: 15px;
 } */
 /* media77 */
+
 @media only screen and (max-width: 767px) {
 	#opt-in-box .wi-content-wrap{
 		flex-direction: column;
@@ -14948,9 +15307,9 @@ a.wi-dashboard-link:hover {
 
 	.editableSectionIcon {
 		background-color: rgba(0, 0, 0, 0.25);
-		padding: 3rem 1rem;
+		padding: 2rem 1rem;
 		color: #51504e;
-		width: 60px;
+		width: 90px;
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -14959,7 +15318,7 @@ a.wi-dashboard-link:hover {
 	.editableSectionTitle {
 		padding: 0 1rem;
 		flex-direction: column;
-		gap: 0.5rem !important;
+		gap: 3px !important;
 		align-items: flex-start;
 		border-left: 1px dotted rgba(255, 255, 255, 0.05);
 	}
@@ -14968,7 +15327,7 @@ a.wi-dashboard-link:hover {
 		color: #51504e;
 		font-size: 16px;
 		background-color: rgba(0, 0, 0, 0.1);
-		padding: 3rem 1rem;
+		padding: 1.5rem 2rem;
 	}
 
 	.editableSectionWebinarTitle,
@@ -15038,6 +15397,7 @@ a.wi-dashboard-link:hover {
 
 	.wi-webinar-detail-left {
 		width: 100%;
+		padding: 0;
 	}
 
 	.wi-webinar-detail-left .wi-dash-webinar-title {
@@ -15047,7 +15407,7 @@ a.wi-dashboard-link:hover {
 	}
 
 	.wi-edit-area {
-		padding: 20px 15px;
+		padding: 20px 0px;
 		border-bottom: 0;
 	}
 
@@ -15057,6 +15417,8 @@ a.wi-dashboard-link:hover {
 
 	.wi-tab-one {
 		padding-bottom: 20px;
+		padding-right: 12px;
+    	padding-left: 12px;
 	}
 
 	.wi-tab-one .wi-bottom-btns-wrap {
@@ -15064,6 +15426,7 @@ a.wi-dashboard-link:hover {
 		justify-content: center;
 		flex-direction: column;
 		gap: 5px;
+		padding: 0;
 	}
 
 	.wi-tab-one .wi-bottom-btns-wrap span {
@@ -15078,6 +15441,7 @@ a.wi-dashboard-link:hover {
 	.wi-tab-one .wi-dash-right {
 		margin-left: 0px;
 		max-width: 100%;
+		width: 100%;
 	}
 
 	.wi-tab-design-and-shortcodes .wi-edit-section {
@@ -15137,6 +15501,10 @@ a.wi-dashboard-link:hover {
 
 	.wi-tab-design-and-shortcodes .dub_select_image {
 		margin: 10px 0;
+		width: 100%
+	}
+	.dub_select_image img{
+		width: 100%;
 	}
 
 	.titleBar {
@@ -15290,9 +15658,12 @@ a.wi-dashboard-link:hover {
 	}
 
 	.wi-tab-register .we_edit_area {
-		padding: 20px 0px;
+		padding: 20px 20px;
 	}
 
+	.inputTitle{
+		width: 100%;
+	}
 	.icon-2x {
 		font-size: 1.5rem;
 	}
@@ -15335,7 +15706,7 @@ a.wi-dashboard-link:hover {
 	}
 
 	.we_edit_area {
-		padding: 20px 0;
+		padding: 20px 20px;
 	}
 }
 #opt-in-box .wi-content-wrap p{
@@ -15353,6 +15724,7 @@ a.wi-dashboard-link:hover {
     overflow-wrap: break-word; /* Ensures long words break onto the next line */
     white-space: normal; /* Allows wrapping of content */
 }
+
 
 @media only screen and (min-width: 767px) and (max-width: 1200px) {
     #opt-in-box .wi-content-wrap{
@@ -15464,4 +15836,291 @@ a.wi-dashboard-link:hover {
 
 .toplevel_page_webinarignition-dashboard .mce-widget.mce-notification.mce-notification-error {
 	display: none !important;
+}
+.wi-bottom-btns-wrap{
+	padding: 0 20px;
+}
+.wi-create-dash-right{
+	width: 100%;
+}
+
+
+@media screen and (max-width: 1170x){
+	.weDashLeft{
+		width: 100%;
+		min-width: auto;
+	}
+	.weDashRight{
+		padding: 20px;
+	}
+}
+
+
+
+/* Global Style for Laptops & Desktops devices */
+@media only screen and (min-width: 1025px) and (max-width: 1440px) {
+	.weDashLeft.wi-webinar-detail-left{
+		width: 60%;
+		padding: 12px;
+	}
+    .weDashRight.wi-dash-right{
+		width: calc(40% - 12px);
+		max-width: 400px;
+		
+		margin-top: 0;
+    	padding-top: 12px;
+	}
+	.wi-create-webinar{
+		flex-direction: row !important;
+	}
+}
+
+/* Global Style for tablet Devices */
+@media only screen and (min-width: 768px) and (max-width: 1024px) {
+	.weCreateRight{
+		width: 100%;
+	}
+	.weCreateLeft{
+		width: 100%;
+	}
+	.wi-create-webinar{
+		flex-direction: column !important;
+	}
+	.weDashLeft.wi-webinar-detail-left{
+		padding: 12px;
+		width: calc(60% - 12px);
+		
+	}
+	.weDashRight.wi-dash-right{
+		width: 40%;
+		padding-top: 12px;
+		margin-top: 0;
+	}
+	ul.webinarStatusGroup li{
+		border-radius: 5px;
+  		overflow: hidden;
+	}
+	ul.webinarStatusGroup{
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		row-gap: 5px;
+		column-gap: 5px;
+		
+	}
+	.webinarStatus{
+		width: 100%;
+	}
+	.md-flex-col{
+		flex-direction: column;
+	}
+	.md-w-full{
+		width: 100%;
+	}
+	.wi-design .wi_design_custom_thankyou_page,
+	.wi-design .wi_design_custom_webinar_page,
+	.wi-design .wi_design_custom_countdown_page,
+	.wi-design .wi_design_custom_replay_page,
+	.wi-design .shortcodesList.wi_design_custom_registration_page,
+	.wi-design .wi-grid{
+		display: flex;
+		flex-direction: column;
+	}
+	
+}
+/* Global Style for Mobile Devices */
+@media only screen and (max-width: 768px){
+	.weDashLeft.wi-webinar-detail-left{
+		padding: 0;
+	}
+	.weDashRight.wi-dash-right{
+		width: 100%;
+	}
+	.webinarURLArea{
+		padding: 20px 12px;
+	}
+	.webinarURLArea li{
+		margin-bottom: 0;
+	}
+	.webinarURLArea li a{
+		display: flex;
+	}
+	ul.webinarStatusGroup li{
+		border-radius: 5px;
+  		overflow: hidden;
+	}
+	ul.webinarStatusGroup{
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		row-gap: 5px;
+		column-gap: 5px;
+		
+	}
+	.webinarStatus{
+		width: 100%;
+	}
+	.sm-flex-col{
+		flex-direction: column;
+	}
+	.sm-w-full{
+		width: 100%;
+	}
+
+	.wi-design .wi_design_custom_thankyou_page,
+	.wi-design .wi_design_custom_webinar_page,
+	.wi-design .wi_design_custom_countdown_page,
+	.wi-design .wi_design_custom_replay_page{
+		display: flex;
+		flex-direction: column;
+	}
+	.wi-design .shortcodesList.wi_design_custom_registration_page,
+	.wi-design .wi-grid{
+		display: flex;
+		flex-direction: column;
+	}
+	
+	
+}
+
+
+/* ======================================================= */
+/* Accordeon styles
+/* ======================================================= */
+.wi_section_title {
+	padding-left: 15px;
+	padding-right: 15px;
+	border-bottom: 3px solid #e4e4e4;
+}
+.wi_section_subcontent {
+	padding: 10px 15px 0 15px;
+	background-color: #f9f9f9;
+}
+.wi_section_subcontent .editSection {
+	padding: 10px 0 5px 0;
+}
+.wi_section_subcontent .editSection:last-child {
+	border-bottom: none;
+}
+.wi_section_subcontent .optionSelector {
+	color: #ccc;
+	font-size: 14px;
+	padding: 6px 10px;
+}
+.wi_section_subcontent .optionSelector:hover {
+	color: white!important;
+}
+.wi_section_subcontent .optionSelector.optionSelectorSelected {
+	color: white!important;
+	cursor: default;
+}
+.wi_section_subcontent .optionSelector.optionSelectorSelected.option-no,
+.wi_section_subcontent .optionSelector.option-no:hover
+{
+	background-color: #bf000f;
+}
+.wi_section_subcontent .optionSelector.optionSelectorSelected.option-yes,
+.wi_section_subcontent .optionSelector.option-yes:hover {
+	background-color: #008000;
+}
+.wi_accordeon_section {
+	display: flex;
+	flex-direction: row;
+	gap: 1rem; /* optional gap between columns */
+}
+.wi_accordeon_control {
+	flex: 0 0 250px;
+	max-width: 250px;
+	padding: 1rem 0;
+}
+.wi_accordeon_content {
+	flex: 1;
+	padding: 1rem 0;
+	min-width: 0;
+}
+.wi_accordeon_control_items li {
+	cursor: pointer;
+	display: block;
+	margin-bottom: 3px;
+	font-size: 16px;
+	text-decoration: none;
+	font-weight: 700;
+	margin-right: 10px;
+	border-radius: 6px;
+	border: 1px solid var(--wi-color-border-basic);
+	background: white;
+	padding: 11px 20px;
+	color: var(--wi-color-black-light);
+}
+.wi_accordeon_control_items li.wi_accordeon_control_active,
+.wi_accordeon_control_items li:hover {
+	background-color: #e64f1d;
+	text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2);
+	filter: dropshadow(color=rgba(0, 0, 0, 0.2), offx=1, offy=1);
+	color: var(--wi-color-white) !important;
+}
+.wi_accordeon_control_items li.wi_accordeon_control_active {
+	cursor: default;
+}
+.wi_accordeon_content .editSection:first-child{
+	padding-top: 0;
+}
+.wi_accordeon_item {
+	display: none;
+}
+@media (min-width: 961px) and (max-width: 1200px) {
+	.wi_accordeon_content .editSection {
+		flex-direction: column;
+		gap: 1rem; /* optional gap between columns */
+	}
+	.wi_accordeon_content .editSection .inputTitle {
+		float: none;
+		width: 100%;
+	}
+}
+
+/* Stack in one column when screen width is 960px or less */
+@media (max-width: 960px) {
+	.wi_accordeon_section {
+		flex-direction: column;
+	}
+	.wi_accordeon_control {
+		flex: 1;
+		max-width: 100%;
+	}
+	.wi_accordeon_control_items li {
+		display: inline-block;
+	}
+}
+
+.wi_editable_list {
+	margin-bottom: 15px;
+}
+
+.wi_editable_list li {
+	position: relative;
+	padding: 8px 25px 8px 8px;
+	font-size: 16px;
+	transition: all 0.3s;
+}
+.wi_editable_list li:hover {
+	font-weight: 900;
+	background-color: #eee;
+}
+.wi_editable_list li .wi_editable_item_remove {
+	display: inline-block;
+	height: 20px;
+	width: 20px;
+	position: absolute;
+	right: 5px;
+	top: 50%;
+	transform: translateY(-50%);
+	font-size: 20px;
+	color: #ddd;
+}
+.wi_editable_list li:hover .wi_editable_item_remove {
+	color: #b60000;
+	cursor: pointer;
+}
+
+#videoSdkUsersList {
+	margin-bottom: 15px;
 }

@@ -13,7 +13,10 @@ var ajaxurl = webinarParams.ajaxurl;
     var lid = webinarParams.lid;
     var videoResumeTime = $.cookie('videoResumeTime-' + lid);
     var auto_video_length = webinarParams.auto_video_length;
-
+	var urlParams = new URLSearchParams(window.location.search);
+	if (urlParams.get('preview') === 'true') {
+		videoResumeTime = sessionStorage.getItem('videoResumeTime-' + lid);
+	}
     if ((is_auto_login_enabled && webinarParams.is_user_logged_in) || true) {
         $(document).on('wi_player_play', function (e) {
             $.ajax({
@@ -170,7 +173,9 @@ var ajaxurl = webinarParams.ajaxurl;
                             }
 
                             $.cookie('videoResumeTime-' + lid, videoResumeTime);
-
+							if (urlParams.get('preview') === 'true') {
+								sessionStorage.setItem('videoResumeTime-' + lid, videoResumeTime);
+							}
                             var num = myPlayer.currentTime();
                             num = Math.floor(num);
                             var minutes = Math.floor(num / 60);

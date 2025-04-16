@@ -71,23 +71,58 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		$translated_date      = webinarignition_get_localized_date( $webinar_data );
 		$webinarTZ			  = isset($webinar_data->webinar_timezone) ? webinarignition_convert_utc_to_tzid($webinar_data->webinar_timezone) : '';
 		$timeonly             = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
-		$body                 = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ), $getBodyEmail );
+		if($num == 5 || $num == 4){
+			$body = str_replace( 'Date: Join us live on {DATE}', '', $getBodyEmail );
+			
+		}else{
+			$body = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ), $getBodyEmail );
+		}
 		$errs                 = 0;
 		$mesg                 = '';
 
 		webinarignition_test_smtp_options();
 
 	foreach ( $list as $lead ) {
+		$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails'.$lead->email, false );
+		$webinar_restricted_emails = get_option( 'webinar_data_restricted_mails'.$ID, array() );
+		
+
+		if($is_unsubscribed_to_all || in_array($lead->email, $webinar_restricted_emails)){
+			continue;
+		}
 		$bdy = $body;
 		$bdy = str_replace( '{FIRSTNAME}', $lead->name, $bdy );
 		$additional_params = ( ( $webinar_data->paid_status == 'paid' ) ? md5( $webinar_data->paid_code ) : '' );
+		$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
+								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
+								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+							</p>';
+		
+		$webinarignition_unsubscribe_links					= absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
+
+		// Check if the setting value is 1
+		if (1 === absint($webinarignition_unsubscribe_links)) {
+			$bdy .= $unsubscribe_text;
+		}
 		$bdy = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $bdy, $additional_params );
+		
+		// Add Unsubscribe Text
+		
 		$mesg = "Added {$lead->name} ({$lead->email}) to email recipient list\n";
 
 		WebinarIgnition_Logs::add( $mesg, $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 
-		$headers          = array( 'Content-Type: text/html; charset=UTF-8', 'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>' );
-
+		$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
+		$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
+		$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
+		$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
+	
+		$headers = array(
+		'Content-Type: text/html; charset=UTF-8',
+		'From: ' . get_option('webinarignition_email_templates_from_name', get_option('blogname')) . ' <' . get_option('webinarignition_email_templates_from_email', get_option('admin_email')) . '>',
+		'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+		'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
+		);
 		try {
 			if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers ) ) {
 				WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
@@ -179,7 +214,11 @@ function webinarignition_send_txt( $results ) {
 function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $TIMEZONE ) {
 	// Setup Info
 	$webinar_data   = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
-
+	$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails'.$EMAIL, false );
+	$webinar_restricted_emails = get_option( 'webinar_data_restricted_mails'.$ID, array() );
+	if($is_unsubscribed_to_all || in_array($EMAIL, $webinar_restricted_emails)){
+		return;
+	}
 	$is_instant_lead = false;
 	$is_watched_lead = false;
 	if ( ! empty( $LEADID ) ) {
@@ -245,8 +284,17 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	$getSBJ   = 'email_notiff_sbj_' . $num;
 	$Subject  = $webinar_data->$getSBJ;
 	$Subject  = str_replace( '{TITLE}', $webinar_data->webinar_desc, $Subject );
-	$headers = array( 'Content-Type: text/html; charset=UTF-8', 'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>' );
+	$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
+	$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
+	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
+	$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
 
+	$headers = array(
+	'Content-Type: text/html; charset=UTF-8',
+	'From: ' . get_option('webinarignition_email_templates_from_name', get_option('blogname')) . ' <' . get_option('webinarignition_email_templates_from_email', get_option('admin_email')) . '>',
+	'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+	'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
+	);
 	$additional_params = 'event=OI3shBXlqsw';
 	$watch_type = 'live';
 	if ( $num === 3 || $num === 5 ) {
@@ -254,7 +302,18 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	}
 	$additional_params .= "&watch_type={$watch_type}";
 	$additional_params .= ( ( $webinar_data->paid_status == 'paid' ) ? '&' . md5( $webinar_data->paid_code ) : '' );
+	// Add Unsubscribe Text
+	$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
+	<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
+	<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+	</p>';
 
+	$webinarignition_unsubscribe_links					= absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
+
+	// Check if the setting value is 1
+	if (1 === absint($webinarignition_unsubscribe_links)) {
+		$getBodyEmail .= $unsubscribe_text;
+	}
 	$getBodyEmail = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $getBodyEmail, $additional_params );
 	if($getBodyEmail === 'send_mail_wp'){
 		$email_sent = wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers);
@@ -332,4 +391,28 @@ function webinarignition_send_txt_auto( $ID, $PHONE, $LEADID ) {
 		WebinarIgnition_Logs::add( __( 'Error sending TXT to', 'webinar-ignition' ) . " {$PHONE}: Credentials are required to create a Client.", $ID, WebinarIgnition_Logs::AUTO_SMS );
 
 	}//end if
+}
+function renotification_url($webinar_id = null, $lead_id = null) {
+    $webinar_landing_page = '';
+	$webinar_data               = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    
+	if (!empty($webinar_id)) {
+        $webinar_post_status = get_post_status($webinar_id);
+        if (wp_validate_boolean($webinar_post_status)) { // post exists
+            $webinar_landing_page = get_the_permalink($webinar_id);
+        }
+    }
+
+    if (!empty($lead_id)) {
+        $webinar_landing_page = add_query_arg('confirmed', '', $webinar_landing_page);
+        $webinar_landing_page = add_query_arg('lid', $lead_id, $webinar_landing_page);
+    }
+
+    if (WebinarignitionManager::webinarignition_is_paid_webinar($webinar_data)) {
+        $webinar_landing_page = add_query_arg($webinar_data->paid_code, '', $webinar_landing_page);
+    }
+
+    $webinar_landing_page .= '&webinar';
+
+    return $webinar_landing_page;
 }

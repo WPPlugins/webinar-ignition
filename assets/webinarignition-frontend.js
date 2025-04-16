@@ -795,6 +795,39 @@
 				saveAirCTA(true);
 			});
 
+			$(".copy-code").css("cursor", "pointer"); // Set pointer cursor
+
+			
+			$(".copy-code").click(function() {
+				var textToCopy = $(this).data("code");
+		
+				// Copy text to clipboard
+				var tempInput = $("<input>");
+				$("body").append(tempInput);
+				tempInput.val(textToCopy).select();
+				document.execCommand("copy");
+				tempInput.remove();
+		
+				// Change text & style
+				$(this).html("Copied!");
+				$(this).css({
+					"color": "#ffffff",
+					"background": "#4CAF50",
+					"transition": "background 0.3s ease-in"
+				});
+		
+				// Restore original text after timeout
+				var element = $(this);
+				setTimeout(function() {
+					element.css({
+						"background": "#ededed",
+						"color": "#4c4c4c",
+						"transition": "background 0.2s ease-in"
+					});
+					element.html(element.data("code")); // Restore original text
+				}, 1300);
+			});
+
 			function saveAirCTA(show_success_message) {
 				$("#saveAirText").text(WEBINARIGNITION.translations.text_saving);
 
@@ -815,55 +848,88 @@
 				// Check if content contains any shortcode using a generic regex
 				var isAdvanceOn = $("#airAmeliaToggle").val();
 				var isAdvancePluginActive = $("#isAdvaceIframeActive").val();
-				if (/\[([a-zA-Z_]+)([^\]]*)\]/.test(contenta)) {
-					console.log("The content contains a shortcode.");
-					if(isAdvancePluginActive === "0"){
+				var show_alert = true;
+				let contenta_lower = contenta.toLowerCase();
+
+				// Extract all shortcodes
+				let shortcodes = [...contenta_lower.matchAll(/\[([a-z_]+)[^\]]*\]/g)].map(match => match[1]);
+
+				// Check for <iframe> tag
+				let contains_iframe = /<iframe\b[^>]*>/i.test(contenta_lower);
+
+				// Allowed shortcodes
+				let allowed = ['advanced_iframe', 'embedded'];
+
+				// Check if ALL found shortcodes are allowed
+				let only_allowed_shortcodes = shortcodes.every(shortcode => allowed.includes(shortcode));
+
+				// Set show_alert based on conditions
+				show_alert = !(only_allowed_shortcodes && (contains_iframe || shortcodes.length > 0));
+				console.log("show_alert: ",show_alert);
+
+				if (shortcodes.includes("advanced_iframe") && shortcodes.length > 1) {
+					var message = WEBINARIGNITION.translations.adv_ifram_plus_another_shortcode;
+					$("#wi-notification-message").text(message);
+					$("#wi-notification-message").css("color", "red");
+					$("#wi-close-notification").css("background-color", "red");
+					$("#wi-close-notification").css("color", "#fff");
+		
+					$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
+					$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
+					$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
+					return;
+				}
+
+				if (show_alert) {
+					
+				
+					if (isAdvancePluginActive === "0") {
 						var message = WEBINARIGNITION.translations.adv_iframe_activate;
-						$("#wi-notification-message").text(message+" ");
-						$("#wi-notification-message").css("color","red");
+						$("#wi-notification-message").text(message + " ");
+						$("#wi-notification-message").css("color", "red");
 						$("#wi-close-notification").css("background-color", "red");
 						$("#wi-close-notification").css("color", "#fff");
-
+				
 						$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-
 						$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
+				
 						var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-						var pluginLink = WEBINARIGNITION.home_url+'/wp-admin/plugin-install.php?tab=plugin-information&plugin=advanced-iframe';
-						 // Create the anchor tag dynamically
+						var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/plugin-install.php?tab=plugin-information&plugin=advanced-iframe';
+				
 						var anchor = $('<a></a>')
-							.attr('href', pluginLink)             // Set the href attribute
-							.text(link)                           // Set the text content
-							.attr('target', '_blank')             // Open link in a new tab
-							.attr('rel', 'noopener noreferrer');  // Add security best practice attributes
-
+							.attr('href', pluginLink)
+							.text(link)
+							.attr('target', '_blank')
+							.attr('rel', 'noopener noreferrer');
+				
 						$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
 						$("#wi-notification-message").append(anchor);
 						return;
-
-					}else{
-						if(isAdvanceOn !== 'on'){
-							// alert("Please set the option Display CTA in iFrame to 'on'");
+				
+					} else {
+						if (isAdvanceOn !== 'on') {
 							var message = WEBINARIGNITION.translations.adv_iframe_on;
 							$("#wi-notification-message").text(message);
 							$("#wi-notification-message").css("color", "red");
 							$("#wi-close-notification").css("background-color", "red");
 							$("#wi-close-notification").css("color", "#fff");
-
+				
 							$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-
 							$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 							$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
 							return;
 						}
 					}
-					
 				} else {
-					console.log("No shortcode found in the content.");
+						$("#airAmeliaToggle").val("off");
+						$(".ameliaSwitch .cb-disable").click();
 				}
 
 				var tabName = $("#air_tab_copy").val();
-				var isTabNameAvailable = $("#isTabNameAvailable").val();
-				if(isTabNameAvailable === "1" && (!tabName || tabName.trim() === '')){
+				var ctaPositionTab = $(
+					".live_webinar_ctas_position_radios:checked"
+				).val()
+				if(ctaPositionTab === "outer" && (!tabName || tabName.trim() === '')){
 					var message = WEBINARIGNITION.translations.tabName_required;
 
 					$("#wi-notification-message").text(message);

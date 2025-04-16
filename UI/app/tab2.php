@@ -9,6 +9,7 @@ if ( !defined( 'ABSPATH' ) ) {
  */
 $is_too_late_lockout_enabled = WebinarignitionPowerups::webinarignition_is_too_late_lockout_enabled( $webinar_data );
 $webinar_template = ( !empty( $webinar_data->webinar_template ) ? esc_html( $webinar_data->webinar_template ) : 'classic' );
+$print_cta_cast = wp_kses_post( __( 'This is the copy that is shown above the main CTA button... <br> WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license.', 'webinar-ignition' ) . '<a href="' . esc_url( admin_url( "admin.php?page=webinarignition-dashboard-pricing" ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
 if ( WebinarignitionPowerups::webinarignition_is_modern_template_enabled( $webinar_data ) ) {
     $webinar_template = 'modern';
 }
@@ -29,16 +30,27 @@ esc_html_e( 'Webinar Settings', 'webinar-ignition' );
 esc_html_e( 'Here you can edit & manage your webinar settings', 'webinar-ignition' );
 ?>...</p>
 	</div>
-	<div class="launchConsole" style="margin-right: -20px;">
-		<a
-				href="<?php 
+	<div class="launchConsole">
+		
+		<a href="<?php 
+$console_link = webinarignition_fixPerma( $data->postID );
+if ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] == 'on' ) {
+    $console_link = str_replace( 'http://', 'https://', $console_link );
+}
+echo esc_url( $console_link );
+?>console#/dashboard" target="_blank"><i
+					class="icon-external-link-sign"></i> <?php 
+esc_html_e( 'Show Live Console', 'webinar-ignition' );
+?>
+		</a>
+		<a  href="<?php 
 echo esc_url( $webinar_preview_url );
 ?>"
-				target="_blank"
-				data-default-href="<?php 
+			target="_blank"
+			data-default-href="<?php 
 echo esc_url( $webinar_preview_url );
 ?>"
-				class="custom_webinar_page-webinarPreviewLinkDefaultHolder"
+			class="custom_webinar_page-webinarPreviewLinkDefaultHolder"
 		>
 			<i class="icon-external-link-sign"></i>
 			<?php 
@@ -487,39 +499,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
     if ( !WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
         ?></div><?php 
     }
-    webinarignition_display_option(
-        $input_get['id'],
-        $webinar_data->privacy_status,
-        esc_html__( 'Video Privacy Status', 'webinar-ignition' ),
-        'privacy_status',
-        esc_html__( 'Choose Privacy Status for your Youtube Broadcasts', 'webinar-ignition' ),
-        esc_html__( 'Unlisted', 'webinar-ignition' ) . ' [unlisted], ' . esc_html__( 'Public', 'webinar-ignition' ) . ' [public]'
-    );
-    webinarignition_display_textarea(
-        $input_get['id'],
-        $webinar_data->webinar_live_video,
-        esc_html__( 'Live Video Embed Code', 'webinar-ignition' ),
-        'webinar_live_video',
-        esc_html__( 'This is the embed code for the live streaming for the webinar, can be Youtube, Vimeo, YouStream, etc...', 'webinar-ignition' ),
-        esc_html__( 'Live video embed code...', 'webinar-ignition' )
-    );
-    webinarignition_display_option(
-        $input_get['id'],
-        $webinar_data->webinar_live_overlay,
-        esc_html__( 'Video Controls', 'webinar-ignition' ),
-        'webinar_live_overlay',
-        esc_html__( "Choose whether or not to disable video player's left and right click functionality on the live page. Enabling this option will prevent users from being able to click any of the player controls. NB: This feature won't work with Zoom since users may need to sign in.", 'webinar-ignition' ),
-        esc_html__( 'Enabled', 'webinar-ignition' ) . ' [0], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [1]'
-    );
-    webinarignition_display_color(
-        $input_get['id'],
-        $webinar_data->webinar_live_bgcolor,
-        esc_html__( 'Live Video Background Color', 'webinar-ignition' ),
-        'webinar_live_bgcolor',
-        esc_html__( 'This is the color for the area around the video...', 'webinar-ignition' ),
-        '#000000'
-    );
-    webinarignition_display_info( esc_html__( 'Note: Live Embed Code', 'webinar-ignition' ), esc_html__( 'This is the embed code the live streaming service gives you, it is automatically resized to fit: 920px by 518px...', 'webinar-ignition' ) );
+    include_once WEBINARIGNITION_PATH . 'UI/app/parts/tab2-embedded_video_settings.php';
 }
 //end if
 ?>
@@ -612,7 +592,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
             '',
             esc_html__( 'CTA Headline Copy', 'webinar-ignition' ),
             'additional-autoaction__auto_action_copy__',
-            esc_html__( 'This is the copy that is shown above the main CTA button...', 'webinar-ignition' ),
+            $print_cta_cast,
             ''
         );
         if ( class_exists( 'advancediFrame' ) ) {
@@ -722,7 +702,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     //end if
     ?>
 	<div id="we_edit_auto_actions" class="we_edit_area">
-		<div class="additional_auto_action_control editSection" style="border-bottom: 3px solid #e4e4e4;padding-top: 20px;">
+		<div class="additional_auto_action_control editSection">
 			<h3 style="margin: 0;"><?php 
     esc_html_e( 'Call-To-Actions Settings', 'webinar-ignition' );
     ?></h3>
@@ -768,7 +748,8 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     );
     ?>
 
-		<div class="default_auto_action_container auto_action_container auto_action_item_active auto_action_item">
+		<!--<div class="default_auto_action_container auto_action_container auto_action_item_active auto_action_item">-->
+		<div class="default_auto_action_container auto_action_container auto_action_item">
 			<?php 
     $additional_text = '';
     if ( WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
@@ -883,7 +864,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
         $webinar_data->auto_action_copy,
         esc_html__( 'CTA Headline Copy', 'webinar-ignition' ),
         'auto_action_copy',
-        esc_html__( 'This is the copy that is shown above the main CTA button...', 'webinar-ignition' )
+        $print_cta_cast
     );
     if ( class_exists( 'advancediFrame' ) ) {
         $no_option_label = esc_html__( 'No', 'webinar-ignition' );
@@ -1030,6 +1011,8 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 			<div id="additional_auto_action_container" class="auto_action auto_action_time_visible additional_auto_action_container auto_action_container">
 				<?php 
     if ( !empty( $webinar_data->additional_autoactions ) ) {
+        $additional_autoactions = $webinar_data->additional_autoactions;
+        //var_dump($webinar_data->additional_autoactions);
         $additional_autoactions = maybe_unserialize( $webinar_data->additional_autoactions );
     } else {
         $additional_autoactions = array();
@@ -1135,7 +1118,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
                 ( isset( $additional_autoaction['auto_action_copy'] ) ? $additional_autoaction['auto_action_copy'] : '' ),
                 esc_html__( 'CTA Headline Copy', 'webinar-ignition' ),
                 'additional-autoaction__auto_action_copy__' . $index,
-                esc_html__( 'This is the copy that is shown above the main CTA button...', 'webinar-ignition' )
+                $print_cta_cast
             );
             if ( class_exists( 'advancediFrame' ) ) {
                 $no_option_label = esc_html__( 'No', 'webinar-ignition' );

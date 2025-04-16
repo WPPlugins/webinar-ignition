@@ -51,7 +51,7 @@ function webinarignition_display_field(
     ?>" value="<?php 
     echo ( !empty( $data ) ? esc_attr( stripcslashes( $data ) ) : '' );
     ?>" <?php 
-    echo esc_attr( $attr_string );
+    echo wp_kses_post( $attr_string );
     ?>>
 		</div>
 		<br clear="left" >
@@ -506,7 +506,7 @@ function webinarignition_display_option(
     ?>
 	<div class="editSection">
 		<div class="inputTitle">
-			<div class="inputTitleCopy" ><?php 
+			<div class="inputTitleCopy w-400 text-md" ><?php 
     echo esc_html( $title );
     ?></div>
 			<div class="inputTitleHelp" ><?php 
@@ -523,6 +523,7 @@ function webinarignition_display_option(
         $item = explode( '[', $item );
         $item[0] = trim( $item[0] );
         $item[1] = str_replace( ']', '', $item[1] );
+        $item1Class = 'option-' . str_replace( ' ', '_', $item[1] );
         if ( $data == '' && $i == '0' ) {
             // Is First Element && Data is null
             $selectedClass = 'optionSelectorSelected';
@@ -532,10 +533,11 @@ function webinarignition_display_option(
         $icon_class = ( strtolower( trim( $data ) ) == strtolower( trim( $item[1] ) ) ? 'icon-circle' : 'icon-circle-blank' );
         $selected_class = ( strtolower( trim( $data ) ) == strtolower( trim( $item[1] ) ) ? 'optionSelectorSelected' : '' );
         $css_class = sprintf(
-            'opts-grp-%1$s optionSelector %2$s %3$s',
+            'opts-grp-%1$s optionSelector %2$s %3$s %4$s',
             esc_attr( $id ),
             $selected_class,
-            $selectedClass
+            $selectedClass,
+            $item1Class
         );
         ?>
 				<a

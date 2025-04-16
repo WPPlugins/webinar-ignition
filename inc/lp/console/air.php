@@ -81,7 +81,7 @@ esc_html_e( 'Display CTA in iFrame', 'webinar-ignition' );
 ?></span>
 					<?php 
 // check if the iframe plugin is activated or not to display message to user.
-if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) ) {
+if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) || is_plugin_active( 'advanced-iframe-pro/advanced-iframe-pro.php' ) ) {
     ?>
 				<span class="airSwitchInfo"><?php 
     esc_html_e( 'Display your CTA contents in Iframe using Advanced Iframe plugin.', 'webinar-ignition' );
@@ -112,7 +112,7 @@ if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) ) {
 					
 				</div>
 			<?php 
-if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) ) {
+if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) || is_plugin_active( 'advanced-iframe-pro/advanced-iframe-pro.php' ) ) {
     ?>
 				<div class="airSwitchRight">
 					<p class="field switch ameliaSwitch">
@@ -221,8 +221,35 @@ $settings = array(
     'quicktags'     => true,
 );
 // Generate the editor
+?>
+				<div class="airExtraOptions">
+					<span class="airSwitchTitle">
+						<?php 
+echo esc_html__( 'CTA Content', 'webinar-ignition' );
+?>
+					</span>
+					<span class="airSwitchInfo">
+						<?php 
+/* translators: %s is a link to the WebinarIgnition buy page */
+printf( esc_html__( 'WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license. %s', 'webinar-ignition' ), '<a href="' . esc_url( admin_url( "admin.php?page=webinarignition-dashboard-pricing" ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
+?>
+					</span>
+					<span class="airSwitchInfo code-display">
+						<p>External services examples:</p>
+						<code class="copy-code" data-code='[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+							<br>
+							<br>
+						<code class="copy-code" data-code='[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&plan=1186021&hide_plans=true" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&plan=1186021&hide_plans=true" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+							<br><br>
+						<code class="copy-code" data-code='[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+					</span>
+					<span class="airSwitchInfo code-display">
+						<a href="https://webinarignition.tawk.help/article/sell-anything-inside-webinar" target="_blank" >WooCommerce sales inside Webinar</a>
+					</span>
+					<?php 
 wp_editor( $content, $editor_id, $settings );
 ?>
+				</div>
 				<div class="airExtraOptions">
 					<span class="airSwitchTitle">
 						<?php 

@@ -51,7 +51,7 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 
 	if ( ! empty( $additional_autoaction['auto_action_title'] ) ) {
 		$auto_action_title = $additional_autoaction['auto_action_title'];
-	} elseif ( $additional_autoaction['auto_action_btn_copy'] ) {
+	} elseif ( isset($additional_autoaction['auto_action_btn_copy']) && $additional_autoaction['auto_action_btn_copy'] ) {
 		$auto_action_title = $additional_autoaction['auto_action_btn_copy'];
 	}
 	?>

@@ -25,15 +25,21 @@
                 delete_btn.show();
             }).open();
         });
+        /**
+         * When set this on click listner outside of jQuery document.ready function
+         * it do not works properly so best paractice would be first we should let the page loads properly 
+         * and then set this click listner on Delete button
+         */
+        $(document.body).on('click', '.wi_delete_media_btn', function() {
+            var btn = $(this);
+            var container = btn.parents('.inputSection');
+            var input = container.find('.inputField');
+    
+            btn.hide();
+            input.val('');
+        });
     });
-    $(document.body).on('click', '.wi_delete_media_btn', function() {
-        var btn = $(this);
-        var container = btn.parents('.inputSection');
-        var input = container.find('.inputField');
-
-        btn.hide();
-        input.val('');
-    });
+    
 
     $(document.body).on('click', '.wi_upload_image_btn', function() {
         var btn = $(this);
@@ -262,3 +268,102 @@
         });
     }
 })( jQuery );
+
+document.addEventListener('DOMContentLoaded', async function() {
+    const accordions = document.querySelectorAll('.wi_accordeon_section');
+
+    accordions.forEach((accordion) => {
+        const controlItems = accordion.querySelectorAll('.wi_accordeon_control_items li');
+        const contentItems = accordion.querySelectorAll('.wi_accordeon_item');
+        controlItems.forEach((item) => {
+            item.addEventListener('click', function() {
+                controlItems.forEach((li) => li.classList.remove('wi_accordeon_control_active'));
+                this.classList.add('wi_accordeon_control_active');
+
+                const inputTargetId = this.getAttribute('data-input-target');
+                const inputElem = accordion.querySelector(`#${inputTargetId}`);
+                if (inputElem) {
+                    inputElem.value = this.getAttribute('data-value') || '';
+                }
+
+                const targetId = this.getAttribute('data-target');
+                contentItems.forEach((content) => {
+                    content.style.display = content.id === targetId ? 'block' : 'none';
+                });
+            });
+        });
+
+        const initialItem = accordion.querySelector('.wi_accordeon_control_active') || controlItems[0];
+        if (initialItem) {
+            initialItem.click();
+        }
+    });
+
+    const selectElement = document.getElementById("videoSdkUsersList");
+    const hostList = document.getElementById("videoSdkHosts");
+    const hiddenInput = document.querySelector("input[name='video_sdk_hosts']");
+
+    function updateHiddenInput() {
+		if(hostList){
+			const ids = Array.from(hostList.querySelectorAll("li span")).map(
+				(span) => span.dataset.id
+			);
+			hiddenInput.value = ids.join("|");
+		}
+    }
+
+    function checkRemoveButtonState() {
+		if(hostList){
+			const removeButtons = hostList.querySelectorAll(".wi_editable_item_remove");
+			removeButtons.forEach((btn) => {
+				btn.style.pointerEvents = removeButtons.length === 1 ? "none" : "auto";
+				btn.style.opacity = removeButtons.length === 1 ? "0.5" : "1";
+			});
+		}
+    }
+	if(selectElement){
+		selectElement.addEventListener("change", function () {
+			const selectedOption = selectElement.options[selectElement.selectedIndex];
+			const userId = selectedOption.value;
+			const userName = selectedOption.textContent.trim();
+	
+			if (userId && !hostList.querySelector(`span[data-id="${userId}"]`)) {
+				// Create new LI element
+				const newListItem = document.createElement("li");
+				newListItem.innerHTML = `
+					${userName}
+					<span class="wi_editable_item_remove" data-id="${userId}">×</span>
+				`;
+	
+				hostList.appendChild(newListItem);
+				selectedOption.disabled = true;
+	
+				updateHiddenInput();
+				checkRemoveButtonState();
+			}
+	
+			selectElement.selectedIndex = 0; // Reset selection
+		});
+	}
+	if(hostList){
+		hostList.addEventListener("click", function (event) {
+			if (event.target.classList.contains("wi_editable_item_remove")) {
+				const userId = event.target.dataset.id;
+				event.target.parentElement.remove();
+	
+				// Enable option back in the select list
+				const optionToEnable = selectElement.querySelector(`option[value="${userId}"]`);
+				if (optionToEnable) {
+					optionToEnable.disabled = false;
+				}
+	
+				updateHiddenInput();
+				checkRemoveButtonState();
+			}
+		});
+	}
+
+    // Initialize remove button state on load
+    checkRemoveButtonState();
+});
+

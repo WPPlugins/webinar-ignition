@@ -54,12 +54,14 @@ class WebinarignitionEmailManager {
 			$webinar_landing_page = add_query_arg( $additional_params, '', $webinar_landing_page );
 		}
 		$webinar_landing_page = $webinar_landing_page.'&webinar';
+		$webinar_landing_link = $webinar_landing_page.'&webinar';
 
 		if ( empty( $args['is_sms'] ) ) {
 			$webinar_landing_page = sprintf( '<a target="_blank" href="%s">%s</a>', $webinar_landing_page, __( 'Join the webinar!', 'webinar-ignition' ) );
 		}
 
 		$email_body = str_replace( '{LINK}', $webinar_landing_page, $email_body );
+		$email_body = str_replace( '{SUBLINK}', $webinar_landing_link, $email_body );
 
 		WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
 
@@ -194,4 +196,29 @@ class WebinarignitionEmailManager {
 		<?php
 		return ob_get_clean();
 	}
+}
+
+function generate_webinar_url($webinar_id = null, $lead_id = null, $additional_params = array()) {
+    $webinar_landing_page = '';
+	$webinar_data               = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    
+	if ( ! empty( $webinar_data->preview_url ) && ( $webinar_data->preview_url || $webinar_data->preview_url) ) {
+		$webinar_data->preview_url = get_option( 'preview_url' );
+	}
+
+    if (!empty($lead_id)) {
+        $webinar_landing_page = add_query_arg('confirmed', '', $webinar_landing_page);
+        $webinar_landing_page = add_query_arg('lid', $lead_id, $webinar_landing_page);
+    }
+
+    // Assuming $webinar_data is accessible and contains the necessary paid_code
+    if (WebinarignitionManager::webinarignition_is_paid_webinar($webinar_data)) {
+        $webinar_landing_page = add_query_arg($webinar_data->paid_code, '', $webinar_landing_page);
+    }
+
+    
+
+    $webinar_landing_page .= '&webinar';
+
+    return $webinar_landing_page;
 }

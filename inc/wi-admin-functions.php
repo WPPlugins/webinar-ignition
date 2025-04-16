@@ -159,3 +159,23 @@ function webinarignition_test_smtp_options() {
 	}
 }
 
+/**
+ * Description why this function is used in callback2
+ * Explaination: when we were serializing data and saving in db new lines that user enters in textarea (CTA Headline Copy)
+ * were causing issue. and while unserialize the data were lost but solution is fixing that problem
+ */
+if(!function_exists(('wi_normalize_data'))){
+	function wi_normalize_data($data) {
+		if (is_array($data) || is_object($data)) {
+			// Recursively normalize arrays and objects
+			foreach ($data as $key => $value) {
+				$data[$key] = wi_normalize_data($value);
+			}
+		} elseif (is_string($data)) {
+			// Replace newlines with a placeholder
+			$data = str_replace("\n", "<span style='color:white;'><span>", $data);
+		}
+	
+		return $data;
+	}
+}

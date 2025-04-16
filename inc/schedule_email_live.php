@@ -64,6 +64,12 @@ if ( ! isset( $campaignID ) ) {
 	$webinar_utc = trim( webinarignition_get_time_tz( $time, $time_format, $webinar_timezone, true, $timeonly ) );
 
 	for ( $num = 5; $num > 0; $num-- ) {
+		if($num == 5 || $num == 4){
+			$live_video_data = isset($webinar_data->webinar_live_video) ? $webinar_data->webinar_live_video : '';
+			if($live_video_data == ''){
+				continue;
+			}
+		}
 
 		if ( isset( $webinar_data->{"email_notiff_date_{$num}"} ) && isset( $webinar_data->{"email_notiff_time_{$num}"} ) ) {
 			$notification_date = webinarignition_build_time( $webinar_data->{"email_notiff_date_{$num}"}, $webinar_data->{"email_notiff_time_{$num}"} );

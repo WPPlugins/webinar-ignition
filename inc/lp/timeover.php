@@ -97,7 +97,7 @@ require_once WEBINARIGNITION_PATH . 'inc/lp/partials/tw_share_js.php';
 
 <!--Extra code-->
 <?php 
-echo esc_html( $webinar_data->footer_code );
+webinarignition_footer( $webinar_data );
 ?>
 
 <?php 

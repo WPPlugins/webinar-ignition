@@ -746,6 +746,34 @@ class WebinarignitionAjax {
         return $webinar_created_timestamp < $plugin_updated_timestamp;
     }
 
+    public static function webinarignition_update_videosdk_limit() {
+        if ( empty( $_POST['nonce'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'wi_videosdk_nonce' ) ) {
+            wp_send_json_error( array(
+                'message' => __( 'Invalid nonce', 'webinar-ignition' ),
+            ) );
+            exit;
+        }
+        $webinar_id = ( !empty( $_POST['webinarId'] ) ? sanitize_text_field( $_POST['webinarId'] ) : 0 );
+        $time_used = ( !empty( $_POST['timeUsed'] ) ? (int) sanitize_text_field( $_POST['timeUsed'] ) : 0 );
+        $participant_id = ( !empty( $_POST['participantId'] ) ? sanitize_text_field( $_POST['participantId'] ) : 0 );
+        if ( empty( $webinar_id ) || empty( $time_used ) || empty( $participant_id ) ) {
+            $params = array(
+                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
+                'reload'  => 0,
+            );
+            self::error_response( $params );
+        }
+        $videosdk_limit_used_webinar = get_option( 'wi_videosdk_limit_used_' . $webinar_id, array() );
+        $participant_limit_used = (( isset( $videosdk_limit_used_webinar[$participant_id] ) ? (int) $videosdk_limit_used_webinar[$participant_id] : 0 )) + $time_used;
+        $videosdk_limit_used_webinar[$participant_id] = $participant_limit_used;
+        update_option( 'wi_videosdk_limit_used_' . $webinar_id, $videosdk_limit_used_webinar );
+        $response = array(
+            'limit_updated' => true,
+            'reload'        => 0,
+        );
+        self::webinarignition_success_response( $params );
+    }
+
     public static function webinarignition_hide_popup_for_free_plan_on_webinar_save() {
         if ( empty( $_POST['nonce'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'webinarignition_ajax_nonce' ) ) {
             wp_send_json_error( array(
@@ -796,3 +824,5 @@ add_action( 'wp_ajax_nopriv_webinarignition_check_email_is_of_non_subscriber', a
 add_action( 'wp_ajax_webinarignition_verify_user_email', array('WebinarignitionAjax', 'webinarignition_verify_user_email') );
 add_action( 'wp_ajax_nopriv_webinarignition_verify_user_email', array('WebinarignitionAjax', 'webinarignition_verify_user_email') );
 add_action( 'wp_ajax_webinarignition/hide_popup_for_free_plan', array('WebinarignitionAjax', 'webinarignition_hide_popup_for_free_plan_on_webinar_save') );
+add_action( 'wp_ajax_webinarignition_update_videosdk_limit', array('WebinarignitionAjax', 'webinarignition_update_videosdk_limit') );
+add_action( 'wp_ajax_nopriv_webinarignition_update_videosdk_limit', array('WebinarignitionAjax', 'webinarignition_update_videosdk_limit') );

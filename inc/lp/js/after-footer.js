@@ -118,7 +118,11 @@ jQuery.expr.pseudos.parents = function (a, i, m) {
     }
     
     var ajaxurl = webinarData.ajaxurl;
+    var webinar_type = webinarData.webinar_type || webinarData.webinarType;
+    var lead_id = webinarData.lead_id || webinarData.leadId;
+    var webinar_id = webinarData.webinar_id || webinarData.webinarId;
     var additional_autoactions = webinarData.additionalAutoactions;
+    var security = webinarData.nonce;
     var trackingTags = webinarData.trackingTags;
 
     $(document.body).on('wi_player_play', function(e) {
@@ -165,19 +169,18 @@ jQuery.expr.pseudos.parents = function (a, i, m) {
                             var pixel_html = $(pixel);
                             $('#tracking_pixel_holder').html(pixel_html);
                         }
+
                         var data = {
                             action: 'webinarignition_tracking_tags',
-                            time: time,
-                            name: name,
-                            slug: slug,
-                            lead_id: webinarData.lead_id,
-                            webinar_type: webinarData.webinar_type,
-                            webinar_id: webinarData.webinar_id,
-                            security: webinarData.nonce,
+                            time,
+                            name,
+                            slug,
+                            lead_id,
+                            webinar_type,
+                            webinar_id,
+                            security,
                         };
-                        $.post(ajaxurl, data, function(results) {
-                            console.log(results);
-                        });
+                        $.post(ajaxurl, data, function(results) {});
                     }, timeout);
                 }
             });

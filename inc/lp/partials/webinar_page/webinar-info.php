@@ -14,7 +14,7 @@ $uid = wp_unique_id( $prefix );
 		<?php webinarignition_display( $webinar_data->webinar_info_block_title, __( 'Webinar Information', 'webinar-ignition' ) ); ?>
 	</div>
 
-	<div class="webinarInner" style="padding-top:0px;">
+	<div class="webinarInner">
 		<div class="webinarTitleBar"><i class="icon-microphone"></i>
 			<?php webinarignition_display( $webinar_data->webinar_info_block_host, __( 'Your Host:', 'webinar-ignition' ) ); ?>
 		</div>

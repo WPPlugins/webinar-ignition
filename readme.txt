@@ -6,13 +6,18 @@ Tags: webinar, stream, live, zoom, seminar
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.2.5
-Stable tag: 4.00.0
+Stable tag: 4.01.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
 Convert your visitors into customers. Run webinars on your website with your design. With a fully extendable attendee experience inside the webinar.
 
 == Description ==
+
+Inside Webinar:
+Mid webinar sales, polls, group chat...
+
+https://videopress.com/v/0Sph1vAw
 
 = Highlight or fake? Woocommerce sells in the middle of the webinar. = 
 
@@ -406,7 +411,78 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= If all goes right, next week new version, with the upcoming features  =
+= 4.01.0 2025.03.19 =
+
+= The missing features in the 4.0 version release =
+
+* Our own meeting integration, 
+10.000 minutes free/month after pay per minute and participant. (Unlimited plus and free Trial)
+see it live every Thursday in the your idea and Q&A webinar: 
+register here https://webinarignition.com/qa-webinar-2/
+meet with 300+ users, directly in the webinar
+Not settings for the attendee
+You can allow one attendee to screen share
+noice canceling
+Stunning video quality
+Settings to hide features for participants
+Settings to add hosts
+https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution
+For streaming integration, with unlimited users, see upcoming below
+* Social registration with 22+ providers
+One plugin by default, but can do/add any other plugin.
+https://webinarignition.tawk.help/article/social-webinar-registration
+* Remind registered live webinar leads for next webinar, with one click.
+Re-notify paid webinars (Later as need to change WooCommerce integration)
+* Unsubscribe from next webinar or all types of this webinar
+With unsubscribe header, links in all mails, pages and status shown in live console > participants
+For live webinars with the re-notification function makes most sense.
+For Evergreen can stop the current notification sending.
+
+* Sell mid Webinars made easy, with advanced iframe examples where you just replace the URL. (Unlimited plus and free Trial)
+https://webinarignition.tawk.help/article/sell-anything-inside-webinar
+see demos: https://demo.webinarignition.com/
+* On save plugin, plugin now remembers which settings where open last and open and scroll to it after reload.
+
+= Fixed =
+
+* #2835 solved paid webinar settings issues
+secret token now nicely created and updated in every link
+removed not working link
+* #2832 made the social registration shortcode working after the webinar is paid
+And hide on paid webinar registration page as nothing to fill out.
+* #2828 resolved live closed status not working (redirect on switch upcoming)
+* solved cloning webinar issue
+* Card#2670 Sorted Leads in live console by registered
+* live console buttons open in _blank, so often i forgot to hold the key to open in new tab
+* top bar right, do open links in _blank, so often i forgot to hold the key to open in new tab
+* In webinar room: title, host use full space to show host and webinar name nicely
+* Fix: Only on real changes let browser ask "leave" and not ask when just via the settings
+
+= Updated =
+
+* Registration page video now continues when reload the page 
+or when register via social registration, which does an reload and would start video again.
+see in upcoming what we will add.
+* languages so all new features are in your language
+* Design/shortcode tab add accordeon styles
+* #2787 turned off the replay notification button 
+on new and existing webinar if there is no video
+
+
+
+= upcoming and in development = 
+
+* add ical file in most of the mails, so attendee can add to calendar
+So in calendar there is also an reminder
+* unlimited live CTAs
+and trigger them directly inside the webinar
+so prepare all CTAs and trigger then when you need them
+* several fixed: UI, functionality, speed
+Please write us what we missed to make working after secured the webinar plugin
+* streaming integration for unlimited participants
+* live closed status redirect on switch
+* Registration page video now continues when reload the page 
+We will add on the right side of the video a restart video button.
 
 = 4.00.0 2025.03.04 =
 
@@ -470,9 +546,17 @@ In development and we will meet inside soon. (RC13)
 One plugin by default, but can do any other plugin. (RC13)
 * Remind registered live webinar leads for next webinar
 Done and will be released with below.
-* Re-notify paid webinars coming soon. (RC13)
+* Re-notify paid webinars coming soon. (Later as need to change WooCommerce integration)
 * Unsubscribe from next webinar or all types of this webinar
 In development (RC13)
+
+Example of interaction
+
+https://videopress.com/v/0Sph1vAw
+
+= Highlight or fake? Woocommerce sells in the middle of the webinar. = 
+
+https://www.youtube.com/watch?v=QYkDt0v3hhs
 
 = 4.00.0-rc.12 2025.02.22 =
 

@@ -85,6 +85,10 @@
 
     $(window).on('scroll', function (event) {});
 
+    $(document).on('update_videosdk_limit', function (e) {
+        ajaxRequest(e.originalEvent.detail);
+    });
+
     function loadChatMessages() {
         var chatQArea = $('#chatQArea');
         if (!chatQArea.length) return true;
@@ -187,6 +191,10 @@
                     decoded = false;
                 }
 
+                if (data.action === 'webinarignition_update_videosdk_limit') {
+                    console.log(data, decoded);
+                }
+
                 if (decoded) {
                     if (decoded.success) {
                         if (decoded.message) {
@@ -283,3 +291,112 @@
 
     }
 })(jQuery);
+
+// Countdown timer
+function createCountdownTimer() {
+  return {
+    FULL_DASH_ARRAY: 283,
+    COLOR_CODES: {
+      info: { color: 'green' },
+      warning: { color: 'orange', threshold: 10 },
+      alert: { color: 'red', threshold: 5 },
+    },
+    timerContainer: null,
+    totalTime: 0,
+    timeLeft: 0,
+    timerInterval: null,
+    timeUpCb: null,
+
+    init: function (containerId, initialValue, maxValue, timeUpCb = null) {
+      this.timerContainer = document.getElementById(containerId);
+      this.totalTime = maxValue;
+      this.timeLeft = initialValue;
+      this.timeUpCb = timeUpCb;
+      this.createTimer();
+      this.updateTimerDisplay();
+    },
+
+    start: function () {
+      console.log('Timer starts');
+      if (this.timerContainer) this.timerContainer.style.display = 'block';
+
+      this.timerInterval = setInterval(() => {
+        if (this.timeLeft > 0) {
+          this.timeLeft--;
+          this.updateTimerDisplay();
+        } else {
+          this.handleTimeUp();
+        }
+      }, 1000);
+    },
+
+    stop: function () {
+      clearInterval(this.timerInterval);
+    },
+
+    createTimer: function () {
+      this.timerContainer.innerHTML = `
+        <div class="wi_base-timer">
+          <svg class="wi_base-timer__svg" viewBox="0 0 100 100">
+            <g class="wi_base-timer__circle">
+              <circle class="wi_base-timer__path-elapsed" cx="50" cy="50" r="45"></circle>
+              <path id="wi_base-timer-path-remaining" stroke-dasharray="${
+                this.FULL_DASH_ARRAY
+              }" class="wi_base-timer__path-remaining ${
+        this.COLOR_CODES.info.color
+      }" d="M 50, 50 m -45, 0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0"></path>
+            </g>
+          </svg>
+          <span id="wi_base-timer-label" class="wi_base-timer__label">${this.formatTime(this.timeLeft)}</span>
+        </div>`;
+    },
+
+    formatTime: function (time) {
+      const minutes = Math.floor(time / 60);
+      const seconds = String(time % 60).padStart(2, '0');
+      return `${minutes}:${seconds}`;
+    },
+
+    calculateTimeFraction: function () {
+      return this.timeLeft / this.totalTime;
+    },
+
+    setCircleDasharray: function () {
+      const circleDasharray = `${(this.calculateTimeFraction() * this.FULL_DASH_ARRAY).toFixed(0)} 283`;
+      const element = document.getElementById('wi_base-timer-path-remaining');
+      if (element) element.setAttribute('stroke-dasharray', circleDasharray);
+    },
+
+    setRemainingPathColor: function () {
+      const path = document.getElementById('wi_base-timer-path-remaining');
+      if (!path) return;
+
+      path.classList.remove(this.COLOR_CODES.info.color, this.COLOR_CODES.warning.color, this.COLOR_CODES.alert.color);
+
+      if (this.timeLeft <= this.COLOR_CODES.alert.threshold) {
+        path.classList.add(this.COLOR_CODES.alert.color);
+      } else if (this.timeLeft <= this.COLOR_CODES.warning.threshold) {
+        path.classList.add(this.COLOR_CODES.warning.color);
+      } else {
+        path.classList.add(this.COLOR_CODES.info.color);
+      }
+    },
+
+    updateTimerDisplay: function () {
+      const label = document.getElementById('wi_base-timer-label');
+      if (label) label.innerHTML = this.formatTime(this.timeLeft);
+      this.setCircleDasharray();
+      this.setRemainingPathColor();
+    },
+
+    handleTimeUp: function () {
+      clearInterval(this.timerInterval);
+      if (this.timeUpCb) this.timeUpCb();
+    },
+  };
+}
+
+// Make available globally
+window.createCountdownTimer = createCountdownTimer;
+
+

@@ -166,3 +166,61 @@ img.aligncenter {display: block; margin-left: auto; margin-right: auto}
 a img.alignright {float:right; margin:0 0 1em 1em}
 a img.alignleft {float:left; margin:0 1em 1em 0}
 a img.aligncenter {display: block; margin-left: auto; margin-right: auto}
+
+/* Countdown */
+.wi_base-timer {
+    position: relative;
+    width: 150px;
+    height: 150px;
+}
+
+.wi_base-timer__svg {
+    transform: scaleX(-1); /* Flip to make the animation run clockwise */
+    width: 100%;
+    height: 100%;
+}
+
+.wi_base-timer__circle {
+    fill: none;
+    stroke: none;
+}
+
+.wi_base-timer__path-elapsed {
+    stroke-width: 7px;
+    stroke: #eee; /* Grey background for the elapsed time */
+}
+
+.wi_base-timer__path-remaining {
+    stroke-width: 7px;
+    stroke-linecap: round;
+    transform: rotate(90deg);
+    transform-origin: center;
+    transition: 1s linear all; /* Smooth animation */
+    fill-rule: nonzero;
+}
+
+.wi_base-timer__label {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: #fff;
+    font-weight: bold;
+}
+
+/* Colors based on remaining time */
+.wi_base-timer__path-remaining.green {
+    stroke: green;
+}
+
+.wi_base-timer__path-remaining.orange {
+    stroke: orange;
+}
+
+.wi_base-timer__path-remaining.red {
+    stroke: red;
+}

@@ -51,4 +51,13 @@ $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
 $webinar_id = absint( $webinar_data->id );
+$cta_content = apply_filters( 'webinarignition_additional_cta_content', $cta_content );
+if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe ) {
+    $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
+    $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
+}
+// Remove <iframe> tags for security purpose
+$cta_content = preg_replace( '/<iframe[^>]*>.*?<\\/iframe>/is', '', $cta_content );
+// Remove [advanced_iframe] shortcode for security purpose
+$cta_content = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $cta_content );
 echo do_shortcode( $cta_content );

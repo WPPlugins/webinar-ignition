@@ -15,6 +15,6 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 <?php require_once WEBINARIGNITION_PATH . 'inc/lp/partials/powered_by.php'; ?>
 <?php wp_footer(); ?>
-<?php echo isset($webinar_data->footer_code) ? esc_html( $webinar_data->footer_code ) : ''; ?>
+<?php webinarignition_footer($webinar_data); ?>
 </body>
 </html>

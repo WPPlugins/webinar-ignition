@@ -1187,7 +1187,34 @@
             HTMLFormElement.prototype.submit.call(target_form[0]);
         }
     };
+	var playerElement = document.getElementById('wi_ctaVideoPlayer');
+if (playerElement) {
+    var myPlayer = videojs('wi_ctaVideoPlayer');
+} else {
+	var myPlayer = null;
 
+}
+
+if (myPlayer) {
+    // When player is ready
+    myPlayer.ready(function() {
+        // Check if there's a saved time in localStorage
+        var savedTime = localStorage.getItem('wi_ctaVideoPlayer_time');
+        if (savedTime) {
+            myPlayer.currentTime(parseFloat(savedTime));
+        }
+
+        // Listen for timeupdate and save the current time
+        myPlayer.on('timeupdate', function() {
+            localStorage.setItem('wi_ctaVideoPlayer_time', myPlayer.currentTime());
+        });
+
+        // Optional: Clear the saved time when video ends
+        myPlayer.on('ended', function() {
+            localStorage.removeItem('wi_ctaVideoPlayer_time');
+        });
+    });
+}
     /*
     * |--------------------------------------------------------------------------
     * | INITIALIZE

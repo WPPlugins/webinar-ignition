@@ -108,7 +108,7 @@ if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) >
 					if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) > 0 ) {
 						$i = 1;
 						?>
-							<ul class="wi-nav wi-nav-tabs wi-bg-light wi-px-1 wi-pt-1" id="webinarTabs" role="tablist">
+							<ul class="wi-nav wi-nav-tabs wi-bg-light wi-pt-1" id="webinarTabs" role="tablist">
 							<?php
 								$auto_actions = $webinar_cta_by_position['outer'] ?? array();
 

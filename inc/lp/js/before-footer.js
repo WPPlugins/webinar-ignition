@@ -158,30 +158,41 @@
 			});
 	}
 
-	$(document).ready(function () {
-			var iframeBlocks = $("#vidBox").find("iframe");
+	function webinarignition_iframe_init() {
+		var iframeBlocks = $("#vidBox").find("iframe");
+			var webinarVideo = $('#webinarContent');
+
+			if (webinarVideo.length) {
+        document.body.classList.add('webinar_page_modern');
+      }
 
 			if (iframeBlocks.length) {
-					var webinarVideo = $('#webinarContent');
 					var isModern = webinarVideo.length;
 
 					if (!isModern) {
 							iframeBlocks.each(function () {
 									var iframeBlock = $(this);
-
-									var styles = {
+										var styles = {
 											"position": "absolute",
 											"width": "100%",
 											"height": "100%",
 											"left": "0",
 											"top": "0"
-									};
+										};
 
-									iframeBlock.css(styles);
+										iframeBlock.css(styles);
 
-									iframeBlock.wrap("<div class='ctaAreaVideo-aspect-ratio' style='position: relative;width: 100%;height: 0;padding-bottom: 56.25%;'></div>");
+										iframeBlock.wrap("<div class='ctaAreaVideo-aspect-ratio' style='position: relative;width: 100%;height: 0;padding-bottom: 56.25%;'></div>");
 							});
 					}
 			}
+	}
+
+	$(document).ready(function () {
+			webinarignition_iframe_init();
 	});
+
+	window.addEventListener('video_sdk_iframe_loaded', function () {
+    // webinarignition_iframe_init();
+  });
 })(jQuery);

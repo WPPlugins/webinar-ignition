@@ -177,7 +177,7 @@ class WI_Emails {
 		return $content;
 	}
 
-
+	
 	public function webinarignition_preview_email() {
 		if ( isset( $_GET['preview-webinarignition-template'] ) ) {
 			if ( ! ( isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'preview-mail' ) ) ) {
@@ -195,6 +195,18 @@ class WI_Emails {
 			$email_data->bodyContent      = $bodyContent;
 
 			$bodyContent = $this->webinarignition_style_inline( $this->webinarignition_wrap_email_content( $email_data ) );
+			// Add Unsubscribe Text
+			$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
+			<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
+			<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+			</p>';
+
+			$webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
+
+			// Check if the setting value is 1
+			if (1 === absint($webinarignition_unsubscribe_links)) {
+			$bodyContent .= $unsubscribe_text;
+			}
 			echo wp_kses_post( $bodyContent );
 			exit;
 		}

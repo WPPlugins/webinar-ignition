@@ -9,11 +9,6 @@ if ( !defined( 'ABSPATH' ) ) {
 <div class="tabber wi-tab-one" id="tab1">
 
 	<div class="titleBar">
-
-		<div class="titleBarIcon">
-			<!-- <i class="icon-dashboard icon-4x"></i> -->
-		</div>
-
 		<div class="titleBarText">
 			<h2><?php 
 esc_html_e( 'Dashboard - Your Webinar Settings', 'webinar-ignition' );
@@ -69,32 +64,36 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 
 			</div>
 
-			<div class="weDashWebinarInner" style="margin-bottom: 15px;">
+			<div class="weDashWebinarInner">
 				<div class="webinarURLArea">
 					<div class="webinarURLAreaStatus">
 						<ul class="webinarStatusGroup">
-							<li><a href="#" class="webinarStatus webinarStatusFirst <?php 
+							<li><a href="#" class="webinarStatus webinarStatusFirst 
+							<?php 
     if ( $webinar_data->webinar_switch == 'countdown' || $webinar_data->webinar_switch == '' ) {
         echo 'webinarStatusSelected';
     }
     ?>" data="countdown"><i class="icon-time"></i> <?php 
     esc_html_e( 'Countdown', 'webinar-ignition' );
     ?></a></li>
-							<li><a href="#" class="webinarStatus <?php 
+							<li><a href="#" class="webinarStatus 
+							<?php 
     if ( $webinar_data->webinar_switch == 'live' ) {
         echo 'webinarStatusSelected';
     }
     ?>" data="live"><i class="icon-microphone"></i> <?php 
     esc_html_e( 'Live', 'webinar-ignition' );
     ?></a></li>
-							<li><a href="#" class="webinarStatus <?php 
+							<li><a href="#" class="webinarStatus 
+							<?php 
     if ( $webinar_data->webinar_switch == 'replay' ) {
         echo 'webinarStatusSelected';
     }
     ?>" data="replay"><i class="icon-refresh"></i> <?php 
     esc_html_e( 'Replay', 'webinar-ignition' );
     ?></a></li>
-							<li><a href="#" class="webinarStatus webinarStatusEnd <?php 
+							<li><a href="#" class="webinarStatus webinarStatusEnd 
+							<?php 
     if ( $webinar_data->webinar_switch == 'closed' ) {
         echo 'webinarStatusSelected';
     }
@@ -651,8 +650,19 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 					<input type="text" class="inputField inputFieldDash elem dp-date" name="webinar_date" id="webinar_date" value="<?php 
     echo esc_html( webinarignition_get_live_date( $webinar_data ) );
     ?>" />
+					<!-- Hidden input field -->
+					<input type="hidden" name="notify_current_user" id="notify_current_user" value="<?php 
+    echo esc_html( ( isset( $webinar_data->notify_current_user ) ? $webinar_data->notify_current_user : 'no' ) );
+    ?>">
+					<!-- Hidden input field for previous_date -->
+					<input type="hidden" name="wi_live_previous_date" id="wi_live_previous_date" value="<?php 
+    echo esc_html( ( isset( $webinar_data->wi_live_previous_date ) ? $webinar_data->wi_live_previous_date : "" ) );
+    ?>">
+					<!-- Hidden input field for id -->
+					<input type="hidden" name="wi_webinar_id_resend_mail" id="wi_webinar_id_resend_mail" value="<?php 
+    echo esc_html( ( isset( $webinar_data->id ) ? $webinar_data->id : "" ) );
+    ?>">
 				</div>
-
 				<div class="weDashSection">
 					<span class="weDashSectionTitle"><?php 
     esc_html_e( 'Event Time', 'webinar-ignition' );

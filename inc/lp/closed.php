@@ -56,6 +56,6 @@
 
 
 <!--Extra code-->
-<?php echo wp_kses_post( $webinar_data->footer_code ); ?>
+<?php webinarignition_footer($webinar_data); ?>
 </body>
 </html>

@@ -444,7 +444,7 @@ function webinarignition_create_tz_select_list( $selected_zone, $locale = null )
 	$structure = array();
 
 	if ( empty( $selected_zone ) ) {
-		$structure[] = '<option selected="selected" value="">' . __( 'Select a city', 'webinar-ignition' ) . '</option>';
+		$structure[] = '<option selected="selected" value="">' . __( '-- Select Timezone --', 'webinar-ignition' ) . '</option>';
 	}
 
 	foreach ( $zonen as $key => $zone ) {

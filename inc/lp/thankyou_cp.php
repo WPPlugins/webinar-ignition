@@ -104,7 +104,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <?php wp_footer(); ?>
 
 <!--Extra code-->
-<?php echo esc_html( $webinar_data->footer_code ); ?>
+<?php webinarignition_footer($webinar_data); ?>
 <?php echo esc_html( $webinar_data->footer_code_ty ); ?>
 
 </body>

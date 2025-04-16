@@ -1263,3 +1263,18 @@ body#webinarignition_console {
         padding-right: 15px;
     }
 }
+
+.code-display code{
+    color: #4c4c4c;
+    background-color: #ededed;
+}
+
+.code-display {
+    margin-bottom: 20px;
+}
+.copy-code{
+    margin-bottom: 20px;
+}
+.copy-code:hover {
+    background-color: #ddd;
+}

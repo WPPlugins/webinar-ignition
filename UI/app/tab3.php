@@ -938,9 +938,6 @@ webinarignition_display_option(
 ?>
 		<div class="paid_status" id="paid_status_paid" style="display: none;">
 			<?php 
-?>
-
-			<?php 
 include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
 ?>
 		</div>

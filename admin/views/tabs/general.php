@@ -199,6 +199,23 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		</span>
 	</div>
 </div>
+<div class="form-group">
+	<label
+		class="col-sm-3 control-label"><?php esc_attr_e( 'Auto Login Registration shortcode', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="text" class="form-control" id="webinarignition_registration_shortcode"
+			name="webinarignition_registration_shortcode"
+			value="<?php echo esc_html($webinarignition_registration_shortcode); ?>" >
+		<span class="help-block">
+			<?php 
+			printf(
+				/* translators: %s: Link to the documentation */
+				esc_html__( 'Shortcode to show the login and signup option with social media. %s', 'webinar-ignition' ),
+				'<a href="https://webinarignition.tawk.help/article/social-webinar-registration" target="_blank">' . esc_html__( 'See details here', 'webinar-ignition' ) . '</a>'
+			);?><br>
+		</span>
+	</div>
+</div>
 <div class="form-group"
 	id="wi-auto-login-password-email" <?php echo 1 !== absint($webinarignition_registration_auto_login) ? 'style="display: none;"' : ''; ?>>
 	<label

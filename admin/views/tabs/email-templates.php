@@ -186,6 +186,15 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<?php wp_editor( $webinarignition_email_signature, 'webinarignition_email_signature', $wp_editor_settings ); ?>
 						</div>
 					</div>
+					<div class="form-group">
+						<label
+							class="col-sm-3 control-label"><?php esc_attr_e( 'Add unsubscribe links in mail?', 'webinar-ignition' ); ?></label>
+						<div class="col-sm-9">
+							<input type="checkbox" class="form-control" id="webinarignition_unsubscribe_links"
+								name="webinarignition_unsubscribe_links"
+								value="1" <?php checked( 1 === absint($webinarignition_unsubscribe_links), true ); ?>>
+						</div>
+					</div>
 
 					<input type="hidden" name="submit-webinarignition-email-templ-settings" value="1">
 					<p>

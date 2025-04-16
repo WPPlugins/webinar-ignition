@@ -337,7 +337,7 @@
 			);
 		});
 		
-		var $thank_you_url = $('#paid_thank_you_url'),
+		var $thank_you_url = $('input[name="paid_thank_you_url"]'),
 			$webinar_url = $('#paid_webinar_url'),
 			$webinar_url_prefix = $('#webinar-url-prefix-container').data('url');
 
@@ -345,9 +345,14 @@
 			$(this).select();
 		});
 
-		$('#paid_code').on('change keyup', function () {
-			$thank_you_url.val($webinar_url_prefix + '?' + $(this).val());
-			$webinar_url.val($webinar_url_prefix +  '?live&' + CryptoJS.MD5($(this).val()));
+		$('#paid_code').on('input', function () {
+			// Allow only alphanumeric characters
+			let cleanValue = $(this).val().replace(/[^a-zA-Z0-9]/g, '');
+			$(this).val(cleanValue);
+		
+			// Update related fields
+			$('input[name="paid_thank_you_url"]').val($webinar_url_prefix + '?' + cleanValue);
+			$webinar_url.val($webinar_url_prefix + '?live&' + CryptoJS.MD5(cleanValue));
 		});
 
 		jQuery(document).on('blur', '#paid_pay_url.inputField.elem.paypal_check', function (e) {

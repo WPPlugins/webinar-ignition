@@ -49,7 +49,7 @@ if ( ! function_exists( 'webinarignition_admin_bar_links' ) ) {
 						'title'  => __( 'Live Console', 'webinar-ignition' ),
 						'href'   => $console_link,
 						'parent' => 'webinarignition_menu', // Attach to the parent dropdown menu
-						'meta'   => array( 'class' => 'custom-link' ),
+						'meta'   => array( 'class' => 'custom-link', 'target' => '_blank' ),
 					)
 				);
 			}//end if
@@ -93,7 +93,7 @@ if ( ! function_exists( 'webinarignition_admin_bar_links' ) ) {
 						'title'  => __( 'Settings Dashboard', 'webinar-ignition' ),
 						'href'   => $webinar_setting_link,
 						'parent' => 'webinarignition_menu', // Attach to the parent dropdown menu
-						'meta'   => array( 'class' => 'custom-link' ),
+						'meta'   => array( 'class' => 'custom-link','target' => '_blank' ),
 					)
 				);}
 			}
@@ -439,7 +439,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 						if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) > 0 ) {
 							$i = 1;
 							?>
-							<ul class="wi-nav wi-nav-tabs wi-bg-light wi-px-1 wi-pt-1" id="webinarTabs" role="tablist">
+							<ul class="wi-nav wi-nav-tabs wi-bg-light wi-pt-1" id="webinarTabs" role="tablist">
 								<?php
 
 								if (
@@ -466,7 +466,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 										$auto_action_title = __( 'Click here', 'webinar-ignition' );
 										if ( ! empty( $additional_autoaction['auto_action_title'] ) ) {
 											$auto_action_title = $additional_autoaction['auto_action_title'];
-										} elseif ( $additional_autoaction['auto_action_btn_copy'] ) {
+										} elseif ( isset($additional_autoaction['auto_action_btn_copy']) && $additional_autoaction['auto_action_btn_copy'] ) {
 											$auto_action_title = $additional_autoaction['auto_action_btn_copy'];
 										}
 										?>
@@ -776,7 +776,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 </div>
 
 <div id="webinarFooter">
-	<div class="wi-row wi-g-0 wi-bg-light wi-p-2">
+	<div class="wi-row wi-g-0 wi-p-2">
 		<div style="text-align: center;"><?php require_once WEBINARIGNITION_PATH . 'inc/lp/partials/powered_by.php'; ?></div>
 	</div>
 </div>

@@ -101,7 +101,15 @@ $webinar_user_email = ( isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( s
 if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
     $alreadyAddedFields = array();
     $wi_showingGDPRHeading = false;
-
+	if(class_exists('NextendSocialLogin')) {
+		$webinarignition_registration_shortcode		  	= get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
+	}else{
+		$webinarignition_registration_shortcode		  	= get_option( 'webinarignition_registration_shortcode', '' );
+	}
+	if(isset($webinarignition_registration_shortcode) || $webinarignition_registration_shortcode != '') {
+		$social_login = do_shortcode( $webinarignition_registration_shortcode );
+		echo wp_kses_post($social_login);
+	}
     foreach ( $webinar_data->ar_fields_order as $_field ) {
         if ( in_array( $_field, $alreadyAddedFields ) ) {
             continue;

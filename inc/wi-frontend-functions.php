@@ -412,6 +412,9 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         if ( property_exists( $webinar_data, 'webinar_switch' ) && $webinar_data->webinar_switch == 'countdown' ) {
             $webinar_status = 'countdown';
         }
+        if ( property_exists( $webinar_data, 'webinar_switch' ) && $webinar_data->webinar_switch == 'closed' ) {
+            $webinar_status = 'closed';
+        }
         // Get the lead's selected date and timezone
         if ( $leadId && isset( $webinar_status ) ) {
             // Include page template based on lead status
@@ -468,7 +471,12 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                         $webinar_status = '';
                     }
                 }
-                if ( $timeover ) {
+                if ( isset( $_GET['unsubnextwebinar'] ) || isset( $_GET['unsuballwebinar'] ) ) {
+                    $webinar_status = 'unsubscribe';
+                }
+                if ( $webinar_status === 'unsubscribe' ) {
+                    webinarignition_display_unsubscribed_page( $webinar_data, $webinar_id );
+                } elseif ( $timeover ) {
                     // Closed page
                     webinarignition_display_timeover_page( $webinar_data, $webinar_id );
                 } elseif ( 'countdown' === $webinar_status && isset( $input_get['live'] ) ) {
@@ -731,6 +739,13 @@ if ( !function_exists( 'webinarignition_display_closed_page' ) ) {
     function webinarignition_display_closed_page(  $webinar_data, $webinar_id  ) {
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         include 'lp/closed.php';
+    }
+
+}
+if ( !function_exists( 'webinarignition_display_unsubscribed_page' ) ) {
+    function webinarignition_display_unsubscribed_page(  $webinar_data, $webinar_id  ) {
+        $assets = WEBINARIGNITION_URL . 'inc/lp/';
+        include 'lp/unsubscribed.php';
     }
 
 }
@@ -1266,6 +1281,13 @@ if ( !function_exists( 'webinarignition_register_frontend_scripts' ) ) {
             true
         );
         wp_register_script(
+            'webinarignition_after_footer_js',
+            $assets . 'js/after-footer.js',
+            array('jquery'),
+            WEBINARIGNITION_VERSION,
+            true
+        );
+        wp_register_script(
             'webinarignition_webinar_new_js',
             $assets . 'js/webinar-new.js',
             array('jquery'),
@@ -1697,6 +1719,7 @@ if ( !function_exists( 'webinarignition_webinar_page_scripts' ) ) {
                 'webinarType'           => esc_html( $webinar_type ),
                 'webinarId'             => absint( $webinar_id ),
                 'globalOffset'          => $globalOffset,
+                'nonce'                 => wp_create_nonce( 'webinarignition_ajax_nonce' ),
             ) );
             $after_footer_js = array(WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/webinar_inline_js.php');
             if ( 'AUTO' === $webinar_data->webinar_date ) {
@@ -1798,7 +1821,7 @@ if ( !function_exists( 'webinarignition_webinar_page_scripts' ) ) {
 add_action( 'wp_enqueue_scripts', 'webinarignition_closed_page_scripts', 55 );
 if ( !function_exists( 'webinarignition_closed_page_scripts' ) ) {
     function webinarignition_closed_page_scripts() {
-        if ( 'closed' === get_query_var( 'webinarignition_page' ) ) {
+        if ( 'closed' === get_query_var( 'webinarignition_page' ) || isset( $_GET['unsubnextwebinar'] ) || isset( $_GET['unsuballwebinar'] ) ) {
             $webinar_data = get_query_var( 'webinar_data' );
             $webinarignition_page = get_query_var( 'webinarignition_page' );
             if ( $webinar_data && $webinarignition_page ) {
@@ -2188,6 +2211,7 @@ if ( !function_exists( 'webinarignition_replay_page_scripts' ) ) {
                 'webinarType'           => esc_html( $webinar_type ),
                 'webinarId'             => absint( $webinar_id ),
                 'globalOffset'          => ( isset( $globalOffset ) ? $globalOffset : null ),
+                'nonce'                 => wp_create_nonce( 'webinarignition_ajax_nonce' ),
             ) );
             wp_add_inline_script( 'webinarignition_after_footer_js', webinarignition_inline_js_file( $after_footer_js, $webinar_data ), 'before' );
             wp_enqueue_script( 'webinarignition_webinar_shared_js' );
@@ -2603,6 +2627,60 @@ if ( !function_exists( 'wi_aiframe_single_template_cb' ) ) {
             }
         }
         return $single;
+    }
+
+}
+if ( !function_exists( 'webinarignition_footer' ) ) {
+    function webinarignition_footer(  $webinar_data  ) {
+        if ( empty( $webinar_data->footer_code ) ) {
+            return;
+        }
+        global $allowedposttags;
+        $tags_footer_code = webinarignition_extract_tags( $webinar_data->footer_code );
+        $merged_tags = webinarignition_merge_allowed_tags( $allowedposttags, $tags_footer_code );
+        echo wp_kses( $webinar_data->footer_code, $merged_tags );
+    }
+
+}
+if ( !function_exists( 'webinarignition_extract_tags' ) ) {
+    function webinarignition_extract_tags(  $html  ) {
+        $dom = new DOMDocument();
+        // Suppress warnings due to malformed HTML
+        libxml_use_internal_errors( true );
+        $dom->loadHTML( $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
+        libxml_clear_errors();
+        $result = [];
+        foreach ( $dom->getElementsByTagName( '*' ) as $element ) {
+            $tagName = $element->nodeName;
+            $attributes = [];
+            foreach ( $element->attributes as $attr ) {
+                $attributes[$attr->name] = true;
+                // Set attribute name as key with 'true' as value
+            }
+            // If the tag doesn't exist in the result, initialize it
+            if ( !isset( $result[$tagName] ) ) {
+                $result[$tagName] = $attributes;
+            } else {
+                // Merge attributes if the tag already exists
+                $result[$tagName] = array_merge( $result[$tagName], $attributes );
+            }
+        }
+        return $result;
+    }
+
+}
+if ( !function_exists( 'webinarignition_merge_allowed_tags' ) ) {
+    function webinarignition_merge_allowed_tags(  $wp_tags, $custom_tags  ) {
+        $mergedResult = $wp_tags;
+        foreach ( $custom_tags as $tag => $attributes ) {
+            if ( !isset( $mergedResult[$tag] ) ) {
+                $mergedResult[$tag] = $attributes;
+            } else {
+                $mergedResult[$tag] = array_merge( $mergedResult[$tag], $attributes );
+            }
+        }
+        ksort( $mergedResult );
+        return $mergedResult;
     }
 
 }

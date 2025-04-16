@@ -22,7 +22,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 	), get_the_permalink( $data->postID ) );
 	?>
 
-	<div class="launchConsole" style="margin-right: -20px;">
+	<div class="launchConsole">
 		<a
 				href="<?php echo esc_url( $replay_preview_url ); ?>"
 				target="_blank"

@@ -73,7 +73,7 @@
 
 
 <!--Extra code-->
-<?php echo esc_html( $webinar_data->footer_code ); ?>
+<?php webinarignition_footer($webinar_data); ?>
 
 </body>
 </html>

@@ -136,48 +136,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				),
 			);
 
-			$localizeable_data['translations'] = array(
-				'member_email'                    => esc_html__( 'Member Email', 'webinar-ignition' ),
-				'member_email_help'               => esc_html__( 'This is the email address of the additional host member', 'webinar-ignition' ),
-				'host_email'                      => esc_html__( 'host_member_email@example.com', 'webinar-ignition' ),
-				'host_first_name'                 => esc_html__( 'Host Member First Name', 'webinar-ignition' ),
-				'host_last_name'                  => esc_html__( 'Host Member Last Name', 'webinar-ignition' ),
-				'member_first_name'               => esc_html__( 'John', 'webinar-ignition' ),
-				'member_last_name'                => esc_html__( 'Doe', 'webinar-ignition' ),
-				'delete_member'                   => esc_html__( 'Delete Member', 'webinar-ignition' ),
-				'send_notifications'              => esc_html__( 'Send User Notification', 'webinar-ignition' ),
-				'delete_additional_host'          => esc_html__( 'Delete Additional Host', 'webinar-ignition' ),
-				'support_staff_email_label'       => esc_html__( 'Support Staff Email', 'webinar-ignition' ),
-				'support_staff_last_name'         => esc_html__( 'Support Staff Last Name', 'webinar-ignition' ),
-				'monthsArray'               => WiDateHelpers::webinarignition_get_locale_months(),
-				'weekdaysFull'              => WiDateHelpers::webinarignition_get_locale_days(),
-				'weekdaysShort'             => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
-				'support_staff_email_placeholder' => esc_html__( 'This is the email address of the support staff', 'webinar-ignition' ),
-				'member_email_placeholder'        => esc_html__( 'supportmember@example.com', 'webinar-ignition' ),
-				'support_staff_first_name'        => esc_html__( 'Support Staff First Name', 'webinar-ignition' ),
-				'provide_phone_number'            => esc_html__( 'Provide a phone number to send the SMS to.', 'webinar-ignition' ),
-				'sms_sent'                        => esc_html__( 'SMS has been sent.', 'webinar-ignition' ),
-				'saving' => esc_html__( 'Saving...', 'webinar-ignition' ),
-				'ar_integration_test' => esc_html__( 'AR Integration Test', 'webinar-ignition' ),
-				'in_order_to_test_ar' => esc_html__( 'In order to test your AR integration setup, these steps may help:', 'webinar-ignition' ),
-				'click_the_button' => __( 'Click the <strong>test button</strong> below.', 'webinar-ignition' ),
-				'in_the_new_window' => __( 'In the new window, fill in the registration form with dummy info for testing, then click <strong>register</strong>.', 'webinar-ignition' ),
-				'if_all_went_well' => esc_html__( 'If all went well, the data should be in your autoresponder list. Check your autoresponder list to confirm.', 'webinar-ignition' ),
-				'test' => esc_html__( 'Test', 'webinar-ignition' ),
-				'integration_tutorial' => esc_html__( 'Integration Tutorials', 'webinar-ignition' ),
-				'done' => esc_html__( 'Done', 'webinar-ignition' ),
-				'delete_campaign_confirm' => esc_html__( 'Are You Sure You Want To Delete This Campaign?', 'webinar-ignition' ),
-
-				'delete_lead_confirm' => esc_html__( 'Are You Sure You Want To Delete This Lead?', 'webinar-ignition' ),
-
-				'reset_campaign_stats_confirm' => esc_html__( 'Are You Sure You Want To Reset ALL The View Stats For This Campaign?', 'webinar-ignition' ),
-
-				'changes_not_saved_warning' => esc_html__( 'Your changes are not saved!', 'webinar-ignition' ),
-
-				'save_and_update' => esc_html__( 'Save & Update', 'webinar-ignition' ),
-
-				'search_leads_placeholder' => esc_html__( 'Search Leads Here...', 'webinar-ignition' ),
-			);
+			
 
 			$localizeable_data['images'] = array(
 				'ajax_loader' => WEBINARIGNITION_URL . 'images/ajax-loader.gif',
@@ -229,8 +188,66 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					$localizeable_data['translations']['weekdaysShort'] =  WiDateHelpers::webinarignition_get_locale_weekday_abbrev();
 					              
 				}
+				
 			}
+			$localizeable_data['translations'] = array(
+				'member_email'                    => esc_html__( 'Member Email', 'webinar-ignition' ),
+				'member_email_help'               => esc_html__( 'This is the email address of the additional host member', 'webinar-ignition' ),
+				'host_email'                      => esc_html__( 'host_member_email@example.com', 'webinar-ignition' ),
+				'host_first_name'                 => esc_html__( 'Host Member First Name', 'webinar-ignition' ),
+				'host_last_name'                  => esc_html__( 'Host Member Last Name', 'webinar-ignition' ),
+				'member_first_name'               => esc_html__( 'John', 'webinar-ignition' ),
+				'member_last_name'                => esc_html__( 'Doe', 'webinar-ignition' ),
+				'delete_member'                   => esc_html__( 'Delete Member', 'webinar-ignition' ),
+				'send_notifications'              => esc_html__( 'Send User Notification', 'webinar-ignition' ),
+				'delete_additional_host'          => esc_html__( 'Delete Additional Host', 'webinar-ignition' ),
+				'support_staff_email_label'       => esc_html__( 'Support Staff Email', 'webinar-ignition' ),
+				'support_staff_last_name'         => esc_html__( 'Support Staff Last Name', 'webinar-ignition' ),
+				'monthsArray'               => WiDateHelpers::webinarignition_get_locale_months(),
+				'weekdaysFull'              => WiDateHelpers::webinarignition_get_locale_days(),
+				'weekdaysShort'             => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
+				'support_staff_email_placeholder' => esc_html__( 'This is the email address of the support staff', 'webinar-ignition' ),
+				'member_email_placeholder'        => esc_html__( 'supportmember@example.com', 'webinar-ignition' ),
+				'support_staff_first_name'        => esc_html__( 'Support Staff First Name', 'webinar-ignition' ),
+				'provide_phone_number'            => esc_html__( 'Provide a phone number to send the SMS to.', 'webinar-ignition' ),
+				'sms_sent'                        => esc_html__( 'SMS has been sent.', 'webinar-ignition' ),
+				'saving' => esc_html__( 'Saving...', 'webinar-ignition' ),
+				'ar_integration_test' => esc_html__( 'AR Integration Test', 'webinar-ignition' ),
+				'in_order_to_test_ar' => esc_html__( 'In order to test your AR integration setup, these steps may help:', 'webinar-ignition' ),
+				'click_the_button' => __( 'Click the <strong>test button</strong> below.', 'webinar-ignition' ),
+				'in_the_new_window' => __( 'In the new window, fill in the registration form with dummy info for testing, then click <strong>register</strong>.', 'webinar-ignition' ),
+				'if_all_went_well' => esc_html__( 'If all went well, the data should be in your autoresponder list. Check your autoresponder list to confirm.', 'webinar-ignition' ),
+				'test' => esc_html__( 'Test', 'webinar-ignition' ),
+				'integration_tutorial' => esc_html__( 'Integration Tutorials', 'webinar-ignition' ),
+				'done' => esc_html__( 'Done', 'webinar-ignition' ),
+				'delete_campaign_confirm' => esc_html__( 'Are You Sure You Want To Delete This Campaign?', 'webinar-ignition' ),
 
+				'delete_lead_confirm' => esc_html__( 'Are You Sure You Want To Delete This Lead?', 'webinar-ignition' ),
+
+				'reset_campaign_stats_confirm' => esc_html__( 'Are You Sure You Want To Reset ALL The View Stats For This Campaign?', 'webinar-ignition' ),
+
+				'changes_not_saved_warning' => esc_html__( 'Your changes are not saved!', 'webinar-ignition' ),
+
+				'save_and_update' => esc_html__( 'Save & Update', 'webinar-ignition' ),
+
+				'search_leads_placeholder' => esc_html__( 'Search Leads Here...', 'webinar-ignition' ),
+
+				'future_date_message_line_1' => esc_html__( 'You have changed the webinar date & time,', 'webinar-ignition' ),
+
+				'future_date_message_line_2' => esc_html__( 'so the plugin will do the following', 'webinar-ignition' ),
+
+				'future_date_message_line_3' => esc_html__( 'Set the master status to "countdown"', 'webinar-ignition' ),
+
+				'future_date_message_line_4' => esc_html__( 'Set notifications for new registrations.', 'webinar-ignition' ),
+
+				'future_date_message_line_5' => esc_html__( 'Do you want to notify current attendees?', 'webinar-ignition' ),
+
+				'future_date_message_line_6' => esc_html__( 'No. (Will delete current attendees! You can export before) | Yes. Start immediately with "On Sign Up Email”', 'webinar-ignition' ),
+
+				'future_date_NO_text' => esc_html__( 'NO', 'webinar-ignition' ),
+
+				'future_date_Yes_text' => esc_html__( 'YES', 'webinar-ignition' ),
+			);
 			wp_localize_script(
 				'webinarignition-admin',
 				'WEBINARIGNITION',

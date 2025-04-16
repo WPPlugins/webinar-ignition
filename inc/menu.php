@@ -130,6 +130,14 @@ function webinarignition_admin_menu() {
     }
     add_submenu_page(
         'webinarignition-dashboard',
+        __( 'NEW Built in Meeting', 'webinar-ignition' ),
+        __( 'NEW Built in Meeting', 'webinar-ignition' ),
+        'manage_options',
+        '__integrated-meeting',
+        '__return_false'
+    );
+    add_submenu_page(
+        'webinarignition-dashboard',
         __( 'Solution & Support', 'webinar-ignition' ),
         __( 'Support', 'webinar-ignition' ),
         'manage_options',
@@ -152,6 +160,22 @@ function webinarignition_admin_menu() {
         'webinarignition_changelog',
         'webinarignition_changelog_submenu_page'
     );
+}
+
+// KB for new integration
+add_action( 'admin_footer', 'webinarignition_modify_submenu_link' );
+function webinarignition_modify_submenu_link() {
+    ?>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const menuItem = document.querySelector("a[href='admin.php?page=__integrated-meeting']");
+            if (menuItem) {
+                menuItem.setAttribute("target", "_blank");  // Open in new tab
+                menuItem.setAttribute("href", "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution");  // Set external link
+            }
+        });
+    </script>
+    <?php 
 }
 
 function webinarignition_settings_submenu_page() {
@@ -302,6 +326,8 @@ function webinarignition_display_email_templates_tab() {
         update_option( 'webinarignition_heading_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_background_color' ) ) );
         update_option( 'webinarignition_heading_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_text_color' ) ) );
         update_option( 'webinarignition_email_signature', sanitize_textarea_field( filter_input( INPUT_POST, 'webinarignition_email_signature' ) ) );
+        $post_webinarignition_unsubscribe_links = absint( filter_input( INPUT_POST, 'webinarignition_unsubscribe_links' ) );
+        update_option( 'webinarignition_unsubscribe_links', $post_webinarignition_unsubscribe_links );
     }
     //end if
     $default_webinarignition_email_logo_url = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
@@ -322,6 +348,7 @@ function webinarignition_display_email_templates_tab() {
     $webinarignition_heading_background_color = get_option( 'webinarignition_heading_background_color', '#000' );
     $webinarignition_heading_text_color = get_option( 'webinarignition_heading_text_color', '#fff' );
     $webinarignition_email_signature = get_option( 'webinarignition_email_signature', '' );
+    $webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
     $statusCheck = null;
     $wp_editor_settings = array(
         'wpautop'       => true,
@@ -347,8 +374,10 @@ function webinarignition_display_general_settings_tab() {
         update_option( 'webinarignition_email_verification', absint( $email_verification ) );
         update_option( 'webinarignition_email_verification_template', sanitize_textarea_field( filter_input( INPUT_POST, 'webinarignition_email_verification_template' ) ) );
         $post_webinarignition_registration_auto_login = sanitize_text_field( $_POST['webinarignition_registration_auto_login'] );
+        $webinarignition_registration_shortcode = sanitize_text_field( $_POST['webinarignition_registration_shortcode'] );
         $post_webinarignition_registration_auto_login = ( $post_webinarignition_registration_auto_login ? absint( $post_webinarignition_registration_auto_login ) : 0 );
         update_option( 'webinarignition_registration_auto_login', $post_webinarignition_registration_auto_login );
+        update_option( 'webinarignition_registration_shortcode', $webinarignition_registration_shortcode );
         $post_webinarignition_auto_login_password_email = absint( filter_input( INPUT_POST, 'webinarignition_auto_login_password_email' ) );
         if ( 0 === $post_webinarignition_registration_auto_login ) {
             $post_webinarignition_auto_login_password_email = 0;
@@ -367,6 +396,11 @@ function webinarignition_display_general_settings_tab() {
     $webinarignition_branding_background_color = get_option( 'webinarignition_branding_background_color', '#000' );
     $webinarignition_auto_clean_log_db = get_option( 'webinarignition_auto_clean_log_db', 'no' );
     $statusCheck = null;
+    if ( class_exists( 'NextendSocialLogin' ) ) {
+        $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
+    } else {
+        $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '' );
+    }
     $webinarignition_registration_auto_login = absint( get_option( 'webinarignition_registration_auto_login', 1 ) );
     $webinarignition_email_verification = get_option( 'webinarignition_email_verification', 0 );
     $webinarignition_email_verification_template = WebinarignitionManager::webinarignition_get_webinarignition_email_verification_template();

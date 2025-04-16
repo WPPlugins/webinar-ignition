@@ -6,10 +6,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 <div class="tabber" id="tab4" style="display: none;">
 
 <div class="titleBar">
-	<div class="titleBarIcon">
-		<!-- <i class="icon-copy icon-5x"></i> -->
-	</div>
-
+	
 	<div class="titleBarText">
 		<h2><?php esc_html_e( 'Thank You Page Settings:', 'webinar-ignition' ); ?></h2>
 
