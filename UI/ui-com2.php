@@ -2,9 +2,24 @@
 
 
 
+function wiShowTooltip($helper_text)
+{
+?>
+	<div class="wi-tooptip-wrap wi-help-icon-wrap relative">
+		<svg class="cursor-pointer wi-help-icon" width="20px" height="20px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+			<path fill-rule="evenodd" clip-rule="evenodd" d="M12 19.5C16.1421 19.5 19.5 16.1421 19.5 12C19.5 7.85786 16.1421 4.5 12 4.5C7.85786 4.5 4.5 7.85786 4.5 12C4.5 16.1421 7.85786 19.5 12 19.5ZM12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21ZM12.75 15V16.5H11.25V15H12.75ZM10.5 10.4318C10.5 9.66263 11.1497 9 12 9C12.8503 9 13.5 9.66263 13.5 10.4318C13.5 10.739 13.3151 11.1031 12.9076 11.5159C12.5126 11.9161 12.0104 12.2593 11.5928 12.5292L11.25 12.7509V14.25H12.75V13.5623C13.1312 13.303 13.5828 12.9671 13.9752 12.5696C14.4818 12.0564 15 11.3296 15 10.4318C15 8.79103 13.6349 7.5 12 7.5C10.3651 7.5 9 8.79103 9 10.4318H10.5Z" fill="#000000" />
+		</svg>
+		<div class="wi-help-content absolute">
+		<p class="wi-tooltip-text"><?php echo wp_kses_post( $helper_text ); ?></p>
+		</div>
+	</div>
+<?php
+}
+
+
 // DISPLAY A COLOR PICKER
 
-function webinarignition_display_color($num, $data, $title, $id, $help, $placeholder)
+function webinarignition_display_color($num, $data, $title, $id, $help, $placeholder, $show_help = true)
 {
 
 	// Output HTML
@@ -13,9 +28,21 @@ function webinarignition_display_color($num, $data, $title, $id, $help, $placeho
 
 	<div class="editSection">
 
-		<div class="inputTitle">
+		<div class="inputTitle <?php if(false == $show_help){
+			echo "flex justify-left gap-3";
+		} ?>">
 			<div class="inputTitleCopy"><?php echo esc_html($title); ?></div>
-			<div class="inputTitleHelp"><?php echo esc_html($help); ?></div>
+			<?php if ($show_help) { ?>
+				<div class="inputTitleHelp"><?php echo esc_html($help); ?></div>
+			<?php } ?>
+
+			
+
+			<?php if(false == $show_help) {
+				wiShowTooltip($help);
+			} ?>
+
+				
 		</div>
 
 		<div class="inputSection ">
@@ -111,12 +138,12 @@ function webinarignition_display_edit_toggle($icon, $title, $ID, $exta)
 
 			<div class="editableSectionTitle">
 				<p class="wi-heading">
-					<?php echo esc_html($title); ?>
+					<?php echo esc_html__($title, 'webinar-ignition'); ?>
 				</p>
 				<p class="editableSectionTitleSmall"><?php if ($exta == '') {
 															echo esc_html__('Not Setup yet...', 'webinar-ignition');
 														} else {
-															echo esc_html($exta);
+															echo esc_html__($exta, 'webinar-ignition');
 														} ?></p>
 			</div>
 		</div>
@@ -530,27 +557,27 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 	$section_titles = [
 		"custom_registration_page" => [
 			"Registration Page Shortcodes",
-			"Select your desired page for webinar registration shortcodes offered by our plugin.",
+			"Select your desired page for webinar registration shortcodes.",
 			" icon-user"
 		],
 		"custom_thankyou_page" => [
 			"Thank You Page Shortcodes",
-			"Select your desired thank you page shortcodes shortcodes offered by our plugin.",
+			"Select your desired thank you page shortcodes shortcodes.",
 			" icon-copy"
 		],
 		"custom_webinar_page" => [
 			"Webinar Page Shortcodes",
-			"Select your desired webinar page shortcodes offered by our plugin.",
+			"Select your desired webinar page shortcodes.",
 			" icon-desktop"
 		],
 		"custom_countdown_page" => [
 			"Webinar Countdown page Shortcodes and templates",
-			"Select your desired webinar countdown page shortcodes offered by our plugin.",
+			"Select your desired webinar countdown page shortcodes.",
 			" icon-time"
 		],
 		"custom_replay_page" => [
 			"Webinar Replay Page Templates and Shortcodes",
-			"Select your desired shortcodes for webinar replay page offered by our plugin.",
+			"Select your desired shortcodes for webinar replay page.",
 			" icon-reply"
 		],
 	];

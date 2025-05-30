@@ -72,7 +72,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					echo 'style="display:none;"';  }
 				?>
 				>
-					<div class="dash-stat-number" id="usersOnlineCount">0</div>
+					<div class="dash-stat-number" id="usersOnlineCount"><?php echo esc_html( $attendingCount ); ?></div>
 					<div class="dash-stat-label"><?php esc_html_e( 'Live Viewers On Webinar', 'webinar-ignition' ); ?></div>
 				</div>
 

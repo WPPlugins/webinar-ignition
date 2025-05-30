@@ -350,6 +350,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 ?>
 <input id="admin-bar-hidden" type="hidden" value="<?php echo esc_html( $hide_top_admin_bar ); ?>">
 <input id="is-user-admin" type="hidden" value="<?php echo esc_html( current_user_can('administrator') ); ?>">
+<input id="is-video-control-enabeled" type="hidden" value="<?php echo isset($webinar_data->webinar_show_videojs_controls) ? esc_html(absint($webinar_data->webinar_show_videojs_controls)) : ''; ?>">
 
 <div id="webinarContent" style="overflow: hidden;">
 	<div class="wi-row wi-g-0" id="webinar-content-container-X">
@@ -520,7 +521,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 									height:auto;
 									z-index: 100;*/
 								}
-								.additional_autoaction_item{
+								#webinarSidebar .additional_autoaction_item{
 									/* display:none; */
 									/* visibility: hidden; */
 									/* opacity: 0; */

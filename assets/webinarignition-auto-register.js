@@ -16,6 +16,8 @@
 			thank_you_url         = auto_register_wrapper.data('thank-you-page-url'),
 			webinar_type          = auto_register_wrapper.data('webinar-type'),
 			plain_email           = auto_register_wrapper.data('plain-email'),
+			webinar_auto_login_enabeled = auto_register_wrapper.data('auto-login-enabeled'),
+			webinar_reg_login_url = auto_register_wrapper.data('reg-you-page-url'),
 			is_draft              = auto_register_wrapper.data('webinar-status');
 
 		if(is_draft == 'draft'){
@@ -26,7 +28,11 @@
 			if ( ! $(this).data('can_load') ) {
 				return false;
 			}
-			window.location.href = thank_you_url;
+			if( webinar_auto_login_enabeled ){
+				window.location.href = thank_you_url;
+			}else{
+				window.location.href = webinar_reg_login_url;
+			}
 		});
 
 		/**
@@ -223,7 +229,11 @@
 						HTMLFormElement.prototype.submit.call(jQuery("#AR-INTEGRATION")[0]);
 					}
 					else {
-						window.location.href = thank_you_url;
+						if( webinar_auto_login_enabeled ){
+							window.location.href = thank_you_url;
+						}else{
+							window.location.href = webinar_reg_login_url;
+						}
 					}
 				}
 			});

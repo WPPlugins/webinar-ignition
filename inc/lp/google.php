@@ -28,7 +28,7 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 } else {
 	$url = get_permalink( $data->postID ) . '?live&lid=' . $lid;
 }
-
+$url .='&webinar'; ;
 // encode url parameters
 $webinar_title = rawurlencode( $webinar_title );
 $desc          = rawurlencode( $desc );

@@ -95,22 +95,17 @@ if ( ! empty( $meta_fields ) ) {
 }
 
 echo "\n";
-
+usort($results, function($a, $b) {
+	return $b->ID <=> $a->ID;
+});
 foreach ( $results as $r ) {
     echo esc_html( str_replace( ',', ' -', $r->created ) );
 	echo ',';
-	echo strtolower( $r->event ) === 'yes' ? 'yes' : 'no';
-
-	if ( ! empty( $meta_fields ) ) {
-		foreach ( $meta_fields as $meta_field_key => $meta_field ) {
-			if ( ! empty( $meta_leads[ $r->ID ][ $meta_field_key ] ) ) {
-				echo ', ';
-				echo esc_html( $meta_leads[ $r->ID ][ $meta_field_key ]['value'] );
-			} else {
-				echo ', ';
-			}
-		}
-	}
+	echo  $r->lead_status  === 'no' || empty($r->lead_status) ? 'No' : 'YES';
+	echo ',';
+	echo esc_html($r->name) ;
+	echo ',';
+	echo esc_html($r->email) ;
 
 	echo "\n";
 }

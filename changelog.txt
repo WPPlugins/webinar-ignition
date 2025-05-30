@@ -1,4 +1,275 @@
-= 3.05.0 2023.12.05 =webinarignition_getLogs(
+= Steps to the release of 4.00.0 during 10 month =
+
+= 4.00.0-rc.12 2025.02.22 =
+
+* Thanks to the WP.org reviewer
+* Free version is now free of old license checking and limits
+
+= 4.00.0-rc.11 2025.02.19 =
+
+* Removed: inactive licence checks (watch_limit)
+* Updated: Freemius SDK and moved to vendor folder
+* Added: Hide live CTAs to reach meeting elements and view video in full
+* Tested: Lots of testing and hardening across multiple sites and features
+* Added: Easy one-click testing of the latest 4.0 RC11 on [TasteWP:](https://tastewp.com/template/gXmTINdu-SE)
+
+= Meet us at the weekly Q&A webinar = 
+
+[Meet us and improve your webinar success:](https://webinarignition.com/qa-webinar-2/)
+
+= Roadmap 
+
+* Live meeting solution in development
+* Run the same Live webinar on a new date: 
+Re-notify Live users who have already attended the webinar with one click.
+* Unsubscribe from live webinar notifications: Next webinar or all of these.
+
+= 4.00.0-rc.10 2025.01.25 =
+
+* Removed license checks
+* Tested and fixed on several servers including playground and tasteWP
+
+= 4.00.0-rc.9 2025.01.09 =
+
+* More hardened version
+
+= 4.00.0-rc.8 2025.01.03 =
+
+= Happy and successful 2025 =
+
+* Meet the WP Plugins requirements by removing license checks in free version
+* Debug.log and PCP plugin checked for errors and solved.
+
+= 4.00.0-rc.7 2024.12.18 =
+
+* Meet the WP Plugins requirements by solving all real PCP ERRORs
+
+= 4.00.0-rc.6 2024.11.25 =
+
+* Changed text domain to webinar-ignition (same as the plugin slug on Wp.org)
+* Removed all premium code to premium plugin
+
+= 4.00.0-rc.5 2024.11.20 =
+
+* Fixed: Security
+* Fixed: Guideline Violations
+* Fixed: Logic hardening after testing
+
+= 3.08.2 2024.06.16 =
+
+= If premium licence is activated, in account user see download premium plugin, please do so.
+
+= 3.08.1 2024.05.14 =
+
+= Yes, usability improved =
+
+* Added: Links to Webinar Room and Console on Webinar page (top right) and Console (left)
+* Fixed: Delete webinars now working again 
+* Improved: Evergreen webinar MP4 webinar room preview (admin only), 
+Jump in time now possible when showing an iframe or full width CTA.
+I was getting trapped during preview CTAs, so I improved it.
+* Improved: Live CTA on mobile/tablet where not shown
+* Improved: Live on OFF broadcast message does not hide the CTA
+* Improved: Live only hitting "Save" will update the CTA and send to attendees
+I was preparing a CTA and it was already live before I hit save.
+* Improved: Evergreen if no sidebar / CTA shown, should only show video.
+* Improved: Live/Evergreen CTA width like 40% also on mobile and tablet
+Previously was 90% and speaker could not be seen
+* Improved: Hide admin bar, on evergreen delayed autofill thank you page as set in global settings 
+
+= In progress =
+
+* Homepage completely in Gutenberg, fast, beautiful and with our unique USPs.
+* More Quickstart videos, linked in mails, thx Tobias (me) and Fahad
+* New webinar about webinars in English and German thx Ronny
+* V5 CTAs, which are now global, getting ready
+Already done Gutenberg (GB) templates in different languages, also working on non GB sites.
+Plan to release first version mid-June 2024.
+This version will work with your current v3 license.
+
+= 3.08.0 2024.05.03 =
+
+= Autofill logged in user - read only =
+
+* Added: When you use the registration shortcode inside a members area name and email get filled and email is read-only
+Why? Only the member that paid should be able to register for webinar.
+How to make read-only? Replace the current shortcode with the new and change readonly="false" to "true"
+Thanks Victor N. for the idea
+
+= Improvements =
+
+Welcome Fahad - who do QA 
+
+* Evergreen: Not loaded more then 7 days in future
+* Not loading time on some browsers and improve (issue with merge/minified Javascript)
+* Verification working after entered wrong code, when entered working code.
+* Branding free 100 registration got deactivated on save global settings
+* Updated Freemius, for better license and free usage
+* If not confirmed e-mail address after confirm to opt-in, it is now showing as overlay over the free amount table
+To be sure you get all the free 100 registrations per months.
+* Autofill on live and custom SC pages not login
+* Dismiss "old" webinars message
+* If two default pages selected autofill ect. not working
+* Added: Padding in overlay CTA like on sidebar
+* Evergreen Replay need ALL actions like webinar room
+* Verfification code modal button style
+* Essential plan 100 -> 250 registrations
+
+Known issue, soon solved:
+
+* both: When no sidebar is show and in mobile/tablet view, show white space between the video and the footer.
+* only live: 40% width only on desktop, mobile/tablet view bigger
+* Can not delete webinar
+
+= Best we are working on V5 =
+
+* With 2 double developer speed
+* To be released in weeks
+
+= 3.07.0 2024.04.17 =
+
+= All can now register for webinar = 
+
+* Improved: All can now register for webinar.
+Non subscriber user roles can now register for webinar after confirm their email address.
+Logged in users not forced to confirm. You can enable confirmation per webinar or global.
+
+= Sending emails nicely by default = 
+
+* Added: Email sender name and sender email in "Settings" / "Email Template"
+So your webinar reminders are delivered nicely to the inbox. To be sure double the with the built in email Spammyness tester.
+Which is overwritten when you have an SMTP Plugin [see all details in screencast here](https://webinarignition.tawk.help/article/smtp-setup)
+If you not use a SMTP plugin you see the admin name and email as sender instead of wordpress@domain.
+
+= The easiest way to build a custom webinar room = 
+
+* Added: One shortcode that do video & cta and sidebar in one shortcode [wi_webinar_block id=" " block="webinar_video_cta_sidebar"]
+Also it hides the sidebar without CTA content, for full video view.
+
+* Improved: No fatal error on install a second webinarignition plugin
+Only the last activated one will stay active.
+* Improved: Select custom shortcode registration pages and disable the default page
+Before it was a struggle and multiple settings saving needed to disable default webinar registration 
+and only use your custom designed registration pages.
+* Improved a lot of code and usability
+
+= Seamless integration with autofill on evergreen = 
+
+* Autofill user details from any CRM, autoresponder 
+example ULR: https://domain.com/test-autofill/?confirmed&first=Tobias&email=Tobias@domain.com&readonly=true
+Replace Tobias with Name placeholder and Tobias@domain.com with email placeholder
+You can decide readonly=true so email can not be changed or readonly=false
+
+= Live Webinar CTA = 
+
+* Load anything by enable "load in iframe" option
+* Align, set width to show CTA and your live content like your face
+* Improved usability: Any changes lead to update the CTA in attendees browser
+
+YEAH i did it: Recorded me in a Live webinar: 
+
+https://www.youtube.com/watch?v=TVrwl6Fhq38
+
+feedback please…
+
+= Evergreen CTAs =
+
+* Updated the KB article by adding a nice iframe code and same site cookie issue solution [see here please](https://webinarignition.tawk.help/article/do-you-also-have-only-one-action-in-webinar)
+* Updated the DEMO, it [is worth a try](https://webinarignition.com/demo)
+
+= Essential webinar default pages stay healthy = 
+
+* Sometimes on cleanup anyone clean also default webinar page and nothing works after.
+Vlad made it possible to disable delete, un publish ect. this pages, so your webinars stay on and generate leads and $$$
+Only when webinar is deleted they will be deleteable.
+
+= Former webinars with issues can work again = 
+
+* Updated the hint for the solution:
+If you have webinars created before 25th March 2022, you may encounter a redirect issue when the registration URL shows ?p=123.
+To fix this, follow these steps: open the webinar dashboard, click on the top left edit button near the title, which will open the default webinar page for this webinar. Then, publish the page. This will solve all related issues.
+After checking and saving all webinars again, please dismiss the message by clicking on 'dismiss_old_webinars_notification'.
+
+= Next =
+
+* Improve verification code in popup
+Code gets invalid when popup with registration shortcode 
+e.g. from elementor gets closed below the confirmation modal.
+* Essential webinar custom pages can not be altered
+
+= Next big steps =
+
+* We focussed a lot of time on Version 3 and the RRatingg plugin (https://wordpress.org/plugins/5-stars-rating-funnel/), now we focus on:
+* "Easy Streaming" a plugin that stream directly inside your live webinar and is easy to setup with flexible usage plans.
+* Phoenix the Version 5 of WebinarIgnition, which we started but paused to focus on V3 and RR.
+
+= 3.06.1 2024.04.01 =
+
+* Added: New plans that we added months ago require a new price table inside the plugin.
+
+= 3.06.0 2024.03.16 =
+
+= This is the first release with the new Team Arman Developers =
+
+* Fixed: Browser asking for reload unlimited times in live and evergreen
+* Added: Glowing mute icon and increased its size (Registration and Thank you page video)
+* Added: Verification code 
+* Improved: Security thanks to patch stack
+* Added: Footer shortcode for the custom pages
+* Added: On Plugins page link to dashboard
+* Added: Sidebar shortcode to build your complete webinar room in your page builder
+Next: Improve loading of shortcodes via iframe
+Next: one shortcode that do video & cta and sidebar in one shortcode
+* Improved: Live webinar CTA on/off/on not showing CTA again
+* Added: Support of Shortcodes in Live webinars, inclusive loading in iframe when advanced iframe plugin is activated.
+* Removed:  Error in the console
+* Fixed: Video and CTA shortcode separated issue with CTAs
+Was not loading the second CTA
+* Replaced: Console editor of the CTA content with default WP editor
+Fixed evergreen video progress bar on ctas
+now above Iframes that fill the full width and now admin can always jump in time
+
+Next: Autofill user data and register user for evergreen webinar
+
+= 3.05.8 2024.02.18 =
+
+* 18 translations now available
+
+= 3.05.7 2024.02.18 =
+
+* Fixed "confirmation code" made optional by default and overlay better with code field on thrive and other page builder, confirmation more reliable
+
+Still working to improve and also translate it.
+
+= 3.05.6 2024.02.13 =
+
+* fixed: "wrong confirmation code" by run the migration script on update plugin
+Sorry for not finding it through my testing, added more testing tasks to my release routine.
+Thank you Tomasz for finding and coming up again and again with this topic.
+Thanks Vlad, my developer since years, for investigating and finding a solution for Tomasz and all user.
+
+= 3.05.5 2024.01.26 =
+
+* Changed: maybe_unserialize -> json_decode
+details see: https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/054eca72f295
+
+= 3.05.4 2024.01.23 =
+
+* Improved: Security, thanks to patch stack and WordPress.org team
+* Added: Email verification on register, to secure only verified user gets registered on the WP site.
+* Changed: "unserialize" functions to "maybe_unserialize"
+* Added: Show hint "already registered" and block registration to non subscriber users role.
+
+See: This release contains fixes after commit 8a434e8 [The code changes here.](https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/)
+See screencast with the email confirmation and details on the fix: [Read more here.](https://www.awesomescreenshot.com/video/24303712?key=9547fef5e9d36a6f0da4f708bee92670)
+
+= 3.05.1 2024.01.05 =
+
+* Security improved thanks to patch stack and WordPress.org team
+* Freemius SDK update. Now auto cleaning DB entries 
+
+
+= 3.05.0 2023.12.05 =
 
 = Webhooks update, Video mute feature, Helper texts, Up coming new version  = 
 

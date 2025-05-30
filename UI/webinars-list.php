@@ -45,9 +45,13 @@
 									// Get all available translations
 									$translations = wp_get_available_translations();
 
-									// Get the stored language code (e.g., en_US)
-									$language_code = $results2->webinar_lang;
+									// Default language code
+									$language_code = 'en_US';
 
+									// Check if $results2 is an object and has the property
+									if ( is_object( $results2 ) && isset( $results2->webinar_lang ) ) {
+										$language_code = $results2->webinar_lang;
+									}
 									if ( 'en_US' === $language_code ) {
 										$language_name = 'English';
 									} else {

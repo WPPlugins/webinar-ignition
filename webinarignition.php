@@ -3,9 +3,9 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.01.0
+ * Version: 4.02.0
  * Requires at least: 5.0
- * Tested up to: 6.7
+ * Tested up to: 6.8
  * Requires PHP: 7.2.5
  * Author: Saleswonder Team
  * License: GPLv2 or later
@@ -26,10 +26,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.01.0' );
+        define( 'WEBINARIGNITION_VERSION', '4.02.0' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.01.0 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/' );
+        define( 'WEBINARIGNITION_BRANCH', '4.02.0 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/header-logo-faheemhassan-06' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -48,6 +48,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
     if ( !defined( 'WEBINARIGNITION_PLUGIN_BASENAME' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
+    }
+    if ( !defined( 'WEBINARIGNITION_UPGRADE_LINK' ) ) {
+        define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) );
     }
     // Plugin dev mode.
     define( 'WEBINARIGNITION_DEV_MODE', false );
@@ -151,11 +154,33 @@ if ( function_exists( 'webinarignition_fs' ) ) {
          * Deactivate any previously active instance of the plugin
          */
         function webinarignition_deactivate_previous() {
-            if ( current_user_can( 'activate_plugins' ) && class_exists( 'WebinarIgnition' ) && defined( 'WEBINARIGNITION_PLUGIN_FILE' ) ) {
-                if ( !function_exists( 'is_plugin_active_for_network' ) ) {
+            if ( current_user_can( 'activate_plugins' ) ) {
+                // Include necessary WordPress plugin functions
+                if ( !function_exists( 'is_plugin_active_for_network' ) || !function_exists( 'deactivate_plugins' ) ) {
                     include_once ABSPATH . '/wp-admin/includes/plugin.php';
                 }
-                deactivate_plugins( plugin_basename( WEBINARIGNITION_PLUGIN_FILE ), true );
+                // Determine the current plugin's directory to avoid self-deactivation
+                $current_plugin_dir = dirname( plugin_basename( __FILE__ ) );
+                // Target directory names excluding the current plugin's directory
+                $target_dirs = array('webinarignition', 'webinar-ignition', 'webinarignition-premium');
+                $target_dirs = array_diff( $target_dirs, array($current_plugin_dir) );
+                // Exit if no target directories remain
+                if ( empty( $target_dirs ) ) {
+                    return;
+                }
+                // Collect all active plugins (both site and network)
+                $active_plugins = (array) get_option( 'active_plugins', array() );
+                if ( is_multisite() ) {
+                    $network_plugins = (array) get_site_option( 'active_sitewide_plugins', array() );
+                    $active_plugins = array_merge( $active_plugins, array_keys( $network_plugins ) );
+                }
+                // Deactivate target plugins
+                foreach ( $active_plugins as $plugin ) {
+                    $plugin_dir = dirname( $plugin );
+                    if ( in_array( $plugin_dir, $target_dirs ) ) {
+                        deactivate_plugins( $plugin, true );
+                    }
+                }
             }
         }
 
@@ -179,4 +204,25 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     add_action( 'init', 'webinarignition_my_plugin_load_textdomain' );
 }
 //end if
-// 3790ae2
+if ( !function_exists( 'hide_freemius_notification_bubbles' ) ) {
+    add_action( 'admin_head', 'hide_freemius_notification_bubbles' );
+    function hide_freemius_notification_bubbles() {
+        echo '<style>
+			.update-plugins[class^="fs-"],
+			.update-plugins[class*=" fs-"] {
+				display: none !important;
+			}
+				@media screen and (min-width: 801px) {
+					#adminmenu .toplevel_page_webinarignition-dashboard  div.wp-menu-name {
+						min-width: 170px;
+		
+					}
+				}
+		</style>';
+    }
+
+}
+// 		#adminmenu, #adminmenu .wp-submenu, #adminmenuback, #adminmenuwrap{
+// 	/* this style to make admin menu notification in the same line of webinarignition */
+// 	width: 170px;
+// }

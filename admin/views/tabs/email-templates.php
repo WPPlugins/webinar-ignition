@@ -43,20 +43,39 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 						<div id="show_hide_header_settings" style="display:<?php echo empty( $webinarignition_show_email_header_img ) ? 'none' : 'block'; ?>">
 
+							<?php 
+							// Check the default site logo
+							$theme_attach = wp_get_attachment_image_src( get_theme_mod( 'custom_logo' ), 'full' );
+							$default_logo = $theme_attach ? esc_url( $theme_attach[0] ) : '';
+
+							// If the site logo is not found, set the webinar email logo instead
+							if(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' != $webinarignition_email_logo_url && $webinarignition_email_logo_url != ''  ){
+								$final_logo = $webinarignition_email_logo_url;
+							}elseif(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' == $webinarignition_email_logo_url && $default_logo == ''){
+								$final_logo = ! empty( $default_logo ) ? $default_logo : $webinarignition_email_logo_url;
+							}elseif('' == $webinarignition_email_logo_url && $default_logo == ''){
+								$final_logo = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
+							}else{
+								$final_logo = $default_logo ;								
+							}
+							?>
+
 							<div class="form-group">
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Header Image', 'webinar-ignition' ); ?></label>
 								<div class="col-sm-9">
 
 									<div id="input_image_holder" class="input_image_holder" style="width:70%; margin: 0 auto; float:<?php echo $header_img_algnmnt ? esc_attr( $header_img_algnmnt ) : esc_attr( 'none' ); ?>">
-										<img src="<?php echo ! empty( $webinarignition_email_logo_url ) ? esc_url( $webinarignition_email_logo_url ) : esc_url( $default_webinarignition_email_logo_url ); ?>">
+										<img src="<?php echo esc_url( $final_logo ); ?>">
 									</div>
 
-									<input type="text" class="imgUrlField form-control" name="webinarignition_email_logo_url" value="<?php echo ! empty( $webinarignition_email_logo_url ) ? esc_html( $webinarignition_email_logo_url ) : esc_attr( $default_webinarignition_email_logo_url ); ?>" placeholder="<?php esc_attr_e( 'Header Image URL', 'webinar-ignition' ); ?>">
+									<input type="text" class="imgUrlField form-control" name="webinarignition_email_logo_url" value="<?php echo esc_html( $webinarignition_email_logo_url ); ?>" placeholder="<?php esc_attr_e( 'Header Image URL', 'webinar-ignition' ); ?>">
 									<span class="help-block"><?php esc_attr_e( 'This is your header image url', 'webinar-ignition' ); ?></span>
-									<button type="button" class="btn wi_upload_image_btn btn-primary"><?php esc_attr_e( 'Choose Image', 'webinar-ignition' ); ?></button> <button type="button" class="btn wi_delete_image_btn btn-danger" style="display:<?php echo empty( $webinarignition_email_logo_url ) ? 'none' : 'inline'; ?>"><?php esc_attr_e( 'Delete Image', 'webinar-ignition' ); ?></button>
+									<button type="button" class="btn wi_upload_image_btn btn-primary"><?php esc_attr_e( 'Choose Image', 'webinar-ignition' ); ?></button> 
+									<button type="button" class="btn wi_delete_image_btn btn-danger" style="display:<?php echo empty( $webinarignition_email_logo_url ) ? 'none' : 'inline'; ?>"><?php esc_attr_e( 'Delete Image', 'webinar-ignition' ); ?></button>
 
 								</div>
 							</div>
+
 
 							<div class="form-group">
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Header Image Alignment', 'webinar-ignition' ); ?></label>

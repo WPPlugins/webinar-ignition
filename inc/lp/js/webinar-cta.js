@@ -240,18 +240,21 @@ jQuery.fn.extend({
 	$(document).ready(function (e) {
 		WI_CTA.init();
 		var isUserAdmin = $("#is-user-admin").val();
-		if(isUserAdmin){
+		var isvideocontrolenabeled = $("#is-video-control-enabeled").val();
+		var showControls = false;
+		if (isUserAdmin == 1  || isvideocontrolenabeled == 1) {
+			showControls = true;
+		}
+		if(showControls){
 			$('.vjs-tech, .Test_Class_HOLA, .vjs-control-bar').hover(
 				function () {
 					$('.vjs-audio-only-mode .vjs-control-bar, .vjs-has-started .vjs-control-bar').css({
-						'opacity': '1',
 						'pointer-events': 'unset'
 					});
 				},
 				function () {
 					$('.vjs-audio-only-mode .vjs-control-bar, .vjs-has-started .vjs-control-bar').css({
-						'opacity': '0',
-						'pointer-events': 'none'
+						'pointer-events': 'unset'
 					});
 	
 				}

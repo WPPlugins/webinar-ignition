@@ -1,7 +1,7 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 ?>
-<div class="tabber" id="tab8" style="display: none;">
+<div class="tabber wi-notifications-tab" id="tab8" style="display: none;">
 
 <?php
 

@@ -662,6 +662,9 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 					<input type="hidden" name="wi_webinar_id_resend_mail" id="wi_webinar_id_resend_mail" value="<?php 
     echo esc_html( ( isset( $webinar_data->id ) ? $webinar_data->id : "" ) );
     ?>">
+					<!-- Hidden input field for timestamp -->
+					<input type="hidden" name="wi_compare_timestamp" id="wi_compare_timestamp" value="">
+
 				</div>
 				<div class="weDashSection">
 					<span class="weDashSectionTitle"><?php 

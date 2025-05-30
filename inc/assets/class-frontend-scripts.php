@@ -36,32 +36,37 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $this->webinarignition_register_frontend_scripts();
             $localizeable_data = array(
                 'translations' => array(
-                    'verify_email'                     => esc_html__( 'Please enter a valid email and try again...', 'webinar-ignition' ),
-                    'answer_sent_successfully'         => esc_html__( 'Your answer was successfully sent', 'webinar-ignition' ),
-                    'something_went_wrong'             => esc_html__( 'Something went wrong', 'webinar-ignition' ),
-                    'text_saving'                      => esc_html__( 'Saving...', 'webinar-ignition' ),
-                    'save_broadcast'                   => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
-                    'save_on_air'                      => esc_html__( 'Save On Air Settings', 'webinar-ignition' ),
-                    'adv_iframe_activate'              => esc_html__( 'Please install and activate the Advance Iframe plugin', 'webinar-ignition' ),
-                    'adv_iframe_activate_link'         => esc_html__( 'Click Here', 'webinar-ignition' ),
-                    'tabName_required'                 => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
-                    'adv_iframe_on'                    => __( 'Please set the option Display CTA in iFrame to "on"', 'webinar-ignition' ),
-                    'adv_ifram_plus_another_shortcode' => __( "If Mix iframe non iframe Shortcode, it won't work properly and it's not recommended. If you have an [advanced_iframe...] shortcode and you want to add another shortcode like [hurrytimer...] countdown, add it on the other overlay side via a second CTA. (Soon will have unlimited CTAs).", 'webinar-ignition' ),
-                    'empty_table'                      => esc_html__( 'No data available in table', 'webinar-ignition' ),
-                    'info'                             => esc_html__( 'Showing _START_ to _END_ of _TOTAL_ entries', 'webinar-ignition' ),
-                    'info_empty'                       => esc_html__( 'Showing 0 to 0 of 0 entries', 'webinar-ignition' ),
-                    'length_menu'                      => esc_html__( 'Show _MENU_ entries', 'webinar-ignition' ),
-                    'loading_records'                  => esc_html__( 'Loading...', 'webinar-ignition' ),
-                    'text_processing'                  => esc_html__( 'Processing...', 'webinar-ignition' ),
-                    'search'                           => esc_html__( 'Search:', 'webinar-ignition' ),
-                    'zero_records'                     => esc_html__( 'No matching records found', 'webinar-ignition' ),
-                    'paginate_first'                   => esc_html__( 'First', 'webinar-ignition' ),
-                    'paginate_last'                    => esc_html__( 'Last', 'webinar-ignition' ),
-                    'paginate_next'                    => esc_html__( 'Next', 'webinar-ignition' ),
-                    'paginate_previous'                => esc_html__( 'Previous', 'webinar-ignition' ),
-                    'search_your_leads'                => esc_html__( 'Search Through Your Leads Here...', 'webinar-ignition' ),
-                    'del_lead_confirmation'            => esc_html__( 'Are You Sure You Want To Delete This Lead?', 'webinar-ignition' ),
-                    'paste_iframe_code'                => esc_html__( 'Paste This iFrame Code On Your Download Page:', 'webinar-ignition' ),
+                    'verify_email'                         => esc_html__( 'Please enter a valid email and try again...', 'webinar-ignition' ),
+                    'answer_sent_successfully'             => esc_html__( 'Your answer was successfully sent', 'webinar-ignition' ),
+                    'something_went_wrong'                 => esc_html__( 'Something went wrong', 'webinar-ignition' ),
+                    'text_saving'                          => esc_html__( 'Saving...', 'webinar-ignition' ),
+                    'save_broadcast'                       => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
+                    'save_on_air'                          => esc_html__( 'Save On Air Settings', 'webinar-ignition' ),
+                    'adv_iframe_activate'                  => esc_html__( 'Please install and activate the Advance Iframe plugin', 'webinar-ignition' ),
+                    'adv_iframe_activate_link'             => esc_html__( 'Click Here', 'webinar-ignition' ),
+                    'tabName_required'                     => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
+                    'adv_iframe_on'                        => __( 'Please set the option Display CTA in iFrame to "on"', 'webinar-ignition' ),
+                    'adv_ifram_plus_not_working_shortcode' => sprintf( 
+                        /* translators: %s is a link to the WebinarIgnition buy page. */
+                        __( 'Only in Ultimate Unlimited Plus license Advanced iframe shortcode and iFrames work. Please upgrade <a href="%s" target="_blank">here</a>.', 'webinar-ignition' ),
+                        esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) )
+                     ),
+                    'adv_ifram_plus_another_shortcode'     => __( "If Mix iframe non iframe Shortcode, it won't work properly and it's not recommended. If you have an [advanced_iframe...] shortcode and you want to add another shortcode like [hurrytimer...] countdown, add it on the other overlay side via a second CTA. (Soon will have unlimited CTAs).", 'webinar-ignition' ),
+                    'empty_table'                          => esc_html__( 'No data available in table', 'webinar-ignition' ),
+                    'info'                                 => esc_html__( 'Showing _START_ to _END_ of _TOTAL_ entries', 'webinar-ignition' ),
+                    'info_empty'                           => esc_html__( 'Showing 0 to 0 of 0 entries', 'webinar-ignition' ),
+                    'length_menu'                          => esc_html__( 'Show _MENU_ entries', 'webinar-ignition' ),
+                    'loading_records'                      => esc_html__( 'Loading...', 'webinar-ignition' ),
+                    'text_processing'                      => esc_html__( 'Processing...', 'webinar-ignition' ),
+                    'search'                               => esc_html__( 'Search:', 'webinar-ignition' ),
+                    'zero_records'                         => esc_html__( 'No matching records found', 'webinar-ignition' ),
+                    'paginate_first'                       => esc_html__( 'First', 'webinar-ignition' ),
+                    'paginate_last'                        => esc_html__( 'Last', 'webinar-ignition' ),
+                    'paginate_next'                        => esc_html__( 'Next', 'webinar-ignition' ),
+                    'paginate_previous'                    => esc_html__( 'Previous', 'webinar-ignition' ),
+                    'search_your_leads'                    => esc_html__( 'Search Through Your Leads Here...', 'webinar-ignition' ),
+                    'del_lead_confirmation'                => esc_html__( 'Are You Sure You Want To Delete This Lead?', 'webinar-ignition' ),
+                    'paste_iframe_code'                    => esc_html__( 'Paste This iFrame Code On Your Download Page:', 'webinar-ignition' ),
                 ),
                 'assets'       => array(
                     'watermark' => esc_url( WEBINARIGNITION_URL . 'images/watermark-webinar.png' ),
@@ -69,6 +74,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'ip'           => esc_html( sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) ),
                 'current_time' => current_time( 'mysql' ),
             );
+            $show_advance_iframe_message = true;
+            $localizeable_data['show_advance_iframe_message'] = $show_advance_iframe_message;
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
             $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
             if ( $webinar ) {

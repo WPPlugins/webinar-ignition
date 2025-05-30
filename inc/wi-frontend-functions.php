@@ -221,6 +221,21 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
         $statusCheck->name = '';
         $page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'registration' );
         // Registration page
+        if ( isset( $_GET['preview'] ) && $_GET['preview'] == 'true' && !current_user_can( 'administrator' ) || !array_key_exists( 'preview', $_GET ) && $leadId != '' && !isset( $lead ) ) {
+            $default = ( isset( $webinar_data->default_registration_page ) ? $webinar_data->default_registration_page : 0 );
+            if ( !empty( $default ) ) {
+                if ( !in_array( $default, $page_id, true ) ) {
+                    $page_id = reset( $page_id );
+                } else {
+                    $page_id = $default;
+                }
+            } else {
+                $page_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
+            }
+            $permalink = get_permalink( $page_id );
+            wp_safe_redirect( $permalink );
+            exit;
+        }
         if ( $leadId && isset( $webinar_status ) ) {
             if ( $timeover ) {
                 $page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'closed' );
@@ -244,7 +259,7 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
         $is_dashboard_url = webinarignition_is_dashboard_url();
         if ( is_array( $page_id ) ) {
             // Redirect only if non WI dashboard
-            if ( !in_array( $post->ID, $page_id ) && !$is_dashboard_url && !WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+            if ( !in_array( $post->ID, $page_id ) && !$is_dashboard_url && !$is_preview ) {
                 $default = ( isset( $webinar_data->default_registration_page ) ? $webinar_data->default_registration_page : 0 );
                 if ( !empty( $default ) ) {
                     if ( !in_array( $default, $page_id, true ) ) {
@@ -275,7 +290,7 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             //end if
         } else {
             // Redirect only if non WI dashboard
-            if ( $post->ID !== $page_id && !$is_dashboard_url && !WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+            if ( $post->ID !== $page_id && !$is_dashboard_url && !$is_preview ) {
                 $permalink = get_permalink( $page_id );
                 // URL parameters to keep before redirect
                 $keep_get_params = array('live', 'googlecalendarA', 'confirmed');
@@ -502,7 +517,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                     webinarignition_display_replay_page( $webinar_data, $webinar_id );
                 } elseif ( 'live' === $webinar_status ) {
                     // Webinar page
-                    if ( isset( $lead->lead_status ) && 'attending' === $lead->lead_status ) {
+                    if ( isset( $lead->lead_status ) && 'attending' === $lead->lead_status && !empty( $webinar_data->limit_lead_visit ) && $webinar_data->limit_lead_visit == 'enabled' ) {
                         set_query_var( 'webinarignition_page', 'closed' );
                         webinarignition_display_webinar_attending_page( $webinar_data, $webinar_id );
                     } elseif ( isset( $input_get['confirmed'] ) ) {
@@ -693,6 +708,12 @@ if ( !function_exists( 'webinarignition_display_console_page' ) ) {
                 $leads = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE `app_id` = %d ORDER BY `created` ASC", $ID ), ARRAY_A );
                 $totalLeads = count( $leads );
             }
+            $attendingCount = count( array_filter( $leads, function ( $item ) {
+                return isset( $item['lead_status'] ) && $item['lead_status'] === 'attending';
+            } ) );
+            $attendedCount = count( array_filter( $leads, function ( $item ) {
+                return isset( $item['lead_status'] ) && $item['lead_status'] !== 'No' && !empty( $item['lead_status'] );
+            } ) );
             // Get Questions
             $table_db_name = $wpdb->prefix . 'webinarignition_questions';
             // Sanitize input values

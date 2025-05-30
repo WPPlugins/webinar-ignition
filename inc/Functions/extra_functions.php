@@ -74,7 +74,10 @@ function webinarignition_display( $var, $placeholder = null ) {
 			'hr' => array(),
 			'html' => array(),
 			'i' => array(),
-			'iframe' => array(),
+			'iframe' => array(
+				'allowfullscreen' => true,
+				'allow' => true,
+			),
 			'img' => array(),
 			'input' => array(),
 			'ins' => array(),
@@ -145,19 +148,22 @@ function webinarignition_display( $var, $placeholder = null ) {
 
 		// Dynamically add attributes to all tags.
 		foreach ($all_html_tags as $tag => $attributes) {
-			$all_html_tags[$tag] = array_fill_keys(
-				array(
-					'class', 'id', 'style', 'src', 'href', 'alt', 'title', 'type', 
-					'value', 'name', 'target', 'action', 'method', 'checked', 
-					'selected', 'placeholder', 'width', 'height', 'border', 
-					'align', 'valign', 'lang', 'xml:lang', 'aria-label', 'role', 
-					'data-*', 'aria-hidden', 'aria-labelledby', 'aria-describedby', 
-					'rel', 'media', 'accept', 'accept-charset', 'charset', 'async', 
-					'defer', 'property', 'http-equiv', 'content', 'viewBox', 'd', 
-					'x', 'y', 'viewbox', 'preserveAspectRatio', 'xmlns', 'version', 
-					'baseProfile'
-				), 
-				true
+			$all_html_tags[$tag] = array_merge(
+				$attributes,
+				array_fill_keys(
+					array(
+						'class', 'id', 'style', 'src', 'href', 'alt', 'title', 'type', 
+						'value', 'name', 'target', 'action', 'method', 'checked', 
+						'selected', 'placeholder', 'width', 'height', 'border', 
+						'align', 'valign', 'lang', 'xml:lang', 'aria-label', 'role', 
+						'data-*', 'aria-hidden', 'aria-labelledby', 'aria-describedby', 
+						'rel', 'media', 'accept', 'accept-charset', 'charset', 'async', 
+						'defer', 'property', 'http-equiv', 'content', 'viewBox', 'd', 
+						'x', 'y', 'viewbox', 'preserveAspectRatio', 'xmlns', 'version', 
+						'baseProfile'
+					), 
+					true
+				)
 			);
 		}
 

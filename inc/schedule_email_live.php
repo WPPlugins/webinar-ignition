@@ -63,21 +63,22 @@ if ( ! isset( $campaignID ) ) {
 	$webinar_timezone = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : 'UTC';
 	$webinar_utc = trim( webinarignition_get_time_tz( $time, $time_format, $webinar_timezone, true, $timeonly ) );
 
-	for ( $num = 5; $num > 0; $num-- ) {
+	for ( $num = 5; $num > 1; $num-- ) {
 		if($num == 5 || $num == 4){
 			$live_video_data = isset($webinar_data->webinar_live_video) ? $webinar_data->webinar_live_video : '';
 			if($live_video_data == ''){
 				continue;
 			}
 		}
-
+		$webinar_timestamp = NULL;
 		if ( isset( $webinar_data->{"email_notiff_date_{$num}"} ) && isset( $webinar_data->{"email_notiff_time_{$num}"} ) ) {
 			$notification_date = webinarignition_build_time( $webinar_data->{"email_notiff_date_{$num}"}, $webinar_data->{"email_notiff_time_{$num}"} );
+			$webinar_timestamp = strtotime($notification_date);
+		
 		} else {
 			$notification_date = '';
 		}
-		
-		if ( isset( $webinar_data->{'email_notiff_' . $num} ) && $webinar_data->{'email_notiff_' . $num} != 'off' && isset( $webinar_data->{"email_notiff_status_{$num}"} ) && $webinar_data->{"email_notiff_status_{$num}"} != 'sent' && ( $time - strtotime( $notification_date ) ) >= 0 ) {
+		if ( isset( $webinar_data->{'email_notiff_' . $num} ) && $webinar_data->{'email_notiff_' . $num} != 'off' && isset( $webinar_data->{"email_notiff_status_{$num}"} ) && $webinar_data->{"email_notiff_status_{$num}"} != 'sent' && ( $time - strtotime( $notification_date ) ) >= 0 && ( ( strtotime( $notification_date ) >= $time - 2700 ) )  ) {
 
 			$dateInWebinarTz = new DateTime( 'now', new DateTimeZone( $webinar_data->webinar_timezone ) );
 			$dateInWebinarTz->setTime( 0, 0 ); // Set the time to the start of the day (midnight)

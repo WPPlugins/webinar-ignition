@@ -409,6 +409,7 @@ class WebinarignitionPowerupsShortcodes {
 			$template_array = self::webinarignition_get_available_shortcodes();
 
 			$webinar_type = 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live';
+			$html = '';
 
 			if (
 				empty( $template_array[ $block ] ) ||
@@ -963,8 +964,15 @@ class WebinarignitionPowerupsShortcodes {
 					$webinar_date_key_2 = isset($webinar_date[2]) ? $webinar_date[2] : null;
 					$webinar_date_key_1 = isset($webinar_date[1]) ? $webinar_date[1] : null;
 					$expire = "{$webinar_date_key_2}-{$webinar_date[0]}-{$webinar_date_key_1}";
-					$time   = gmdate( 'H:i', strtotime( isset($webinar_data->webinar_start_time) ?  $webinar_data->webinar_start_time : null ) );
-			}
+					$time = '00:00';
+
+					if ( ! empty( $webinar_data->webinar_start_time ) ) {
+						$timestamp = strtotime( $webinar_data->webinar_start_time );
+						if ( $timestamp !== false ) {
+							$time = gmdate( 'H:i', $timestamp );
+						}
+					}
+								}
 			
 			$ex_date = strpos( $expire, '-' ) ? explode( '-', $expire ) : explode( '/', $expire );
 			$ex_time = explode( ':', $time );

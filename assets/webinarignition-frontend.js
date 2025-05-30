@@ -22,6 +22,32 @@
 			$("#main-content").addClass("et_smooth_scroll_disabled");
 		}
 
+		const wiStorageUtil = {
+			set: (key, value) => {
+			  try {
+				localStorage.setItem(key, JSON.stringify(value));
+			  } catch (e) {
+				console.error(`Error setting ${key} in localStorage:`, e);
+			  }
+			},
+			get: (key) => {
+			  try {
+				const value = localStorage.getItem(key);
+				return value ? JSON.parse(value) : null;
+			  } catch (e) {
+				console.error(`Error getting ${key} from localStorage:`, e);
+				return null;
+			  }
+			},
+			remove: (key) => {
+			  try {
+				localStorage.removeItem(key);
+			  } catch (e) {
+				console.error(`Error removing ${key} from localStorage:`, e);
+			  }
+			}
+		  };
+
 		if (webinar.webinar_ld_share === "on") {
 			IN.init({
 				lang: "en_US",
@@ -828,6 +854,21 @@
 				}, 1300);
 			});
 
+			function checkContentForShortcodesOrIframes(contenta_lower) {
+				// Regular expressions to check for WordPress shortcodes and iframe tags
+				const shortcodeRegex = /\[[^\]]+\]/; // Matches anything inside []
+				const iframeRegex = /<iframe[\s\S]*?>[\s\S]*?<\/iframe>/i; // Matches iframe tags
+				
+				// Check if content contains either shortcodes or iframes
+				const hasShortcode = shortcodeRegex.test(contenta_lower);
+				const hasIframe = iframeRegex.test(contenta_lower);
+				
+				// Set variable to false if neither is found
+				const containsNeither = !hasShortcode && !hasIframe;
+				
+				return containsNeither;
+			}
+
 			function saveAirCTA(show_success_message) {
 				$("#saveAirText").text(WEBINARIGNITION.translations.text_saving);
 
@@ -865,8 +906,21 @@
 
 				// Set show_alert based on conditions
 				show_alert = !(only_allowed_shortcodes && (contains_iframe || shortcodes.length > 0));
-				console.log("show_alert: ",show_alert);
+				if (checkContentForShortcodesOrIframes(contenta_lower)) show_alert = false;
 
+				
+				if (shortcodes.includes("advanced_iframe") && WEBINARIGNITION.show_advance_iframe_message) {
+					var message = WEBINARIGNITION.translations.adv_ifram_plus_not_working_shortcode;
+					$("#wi-notification-message").text(message);
+					$("#wi-notification-message").css("color", "red");
+					$("#wi-close-notification").css("background-color", "red");
+					$("#wi-close-notification").css("color", "#fff");
+		
+					$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
+					$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
+					$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
+					return;
+				}
 				if (shortcodes.includes("advanced_iframe") && shortcodes.length > 1) {
 					var message = WEBINARIGNITION.translations.adv_ifram_plus_another_shortcode;
 					$("#wi-notification-message").text(message);
@@ -1061,6 +1115,66 @@
 			document.getElementById("webinarignition_export_leads_form").submit();
 		}
 
+		window.wiShowTab = function($ID){
+			$(".consoleTabs").hide();
+			$("#" + $ID).show();
+			wiStorageUtil.set("wiLastOpenTab"+ WEBINARIGNITION.webinar.id, $ID);
+
+				if ($('#onairTab').is(':visible')) {
+					console.log("#onairTab is now visible");
+					$('.color-field-picker').colorpicker();
+					const storageKey = "airCopy_editor_content";
+
+					// Save editor content to localStorage
+					const saveContentToLocalStorage = () => {
+						const editor = tinymce.get("airCopy_editor"); // Get the TinyMCE editor instance
+						if (editor) {
+							const content = editor.getContent(); // Get the content
+							localStorage.setItem(storageKey, content); // Save to localStorage
+						}
+					};
+
+					const loadContentFromLocalStorage = () => {
+						const savedContent = localStorage.getItem(storageKey);
+						const editor = tinymce.get("airCopy_editor");
+						if (editor && savedContent) {
+						  editor.setContent(savedContent);
+						  console.log("Content loaded from localStorage");
+						}
+					};
+
+					// Polling mechanism to wait for TinyMCE to initialize
+					const waitForEditor = (callback) => {
+						const interval = setInterval(() => {
+						const editor = tinymce.get("airCopy_editor");
+						if (editor) {
+							clearInterval(interval);
+							callback(editor);
+						}
+						}, 100); // Check every 100ms
+					};
+
+					const editor = tinymce.get("airCopy_editor");
+					if (editor) {
+						// Wait for the editor to be ready, then load content
+						waitForEditor((editor) => {
+							loadContentFromLocalStorage();
+						});
+
+						editor.on("change keyup", () => {
+							saveContentToLocalStorage();
+						});
+					}
+				}
+
+			// Style Link
+			$(".dashTopBTN")
+				.removeClass("success")
+				.addClass("secondary")
+				.addClass("lc-btn");
+		}
+
+
 		/**
 		 * Code Starts.
 		 * wi-js-106
@@ -1092,76 +1206,28 @@
 		}
 
 		if (!is_support && dataProvider)
+
+
+			
+
 			$(".dashTopBTN").on("click", function () {
 				$ID = $(this).attr("tabID");
-
-				// Toggle Tabs
-				$(".consoleTabs").hide();
-
-				$("#" + $ID).show();
-
-					if ($('#onairTab').is(':visible')) {
-                        console.log("#onairTab is now visible");
-                        $('.color-field-picker').colorpicker();
-						const storageKey = "airCopy_editor_content";
-
-						// Save editor content to localStorage
-						const saveContentToLocalStorage = () => {
-							const editor = tinymce.get("airCopy_editor"); // Get the TinyMCE editor instance
-							if (editor) {
-								const content = editor.getContent(); // Get the content
-								localStorage.setItem(storageKey, content); // Save to localStorage
-							}
-						};
-
-						const loadContentFromLocalStorage = () => {
-							const savedContent = localStorage.getItem(storageKey);
-							const editor = tinymce.get("airCopy_editor");
-							if (editor && savedContent) {
-							  editor.setContent(savedContent);
-							  console.log("Content loaded from localStorage");
-							}
-						};
-
-						// Polling mechanism to wait for TinyMCE to initialize
-						const waitForEditor = (callback) => {
-							const interval = setInterval(() => {
-							const editor = tinymce.get("airCopy_editor");
-							if (editor) {
-								clearInterval(interval);
-								callback(editor);
-							}
-							}, 100); // Check every 100ms
-						};
-
-						const editor = tinymce.get("airCopy_editor");
-						if (editor) {
-							// Wait for the editor to be ready, then load content
-							waitForEditor((editor) => {
-								loadContentFromLocalStorage();
-							});
-
-							editor.on("change keyup", () => {
-								saveContentToLocalStorage();
-							});
-						}
-                	}
-
-				// Style Link
-				$(".dashTopBTN")
-					.removeClass("success")
-					.addClass("secondary")
-					.addClass("lc-btn");
-
-				$(this).addClass("secondary");
-
-				$(this).removeClass("lc-btn");
-
-				$(this).addClass("success");
-
+				wiShowTab($ID);
+				$(this).addClass("secondary success").removeClass("lc-btn");
 				return false;
 			});
 
+			
+				
+				const lastOpenTabKey = "wiLastOpenTab" +  WEBINARIGNITION.webinar.id;
+				const lastOpenTab = wiStorageUtil.get(lastOpenTabKey);
+				const tab = lastOpenTab || "dashboardTab";
+				wiShowTab(tab);
+				$('[tabid="' + tab + '"]').addClass("success").removeClass("lc-btn");
+
+			
+
+			
 		// TotalEvents
 
 		var $totalEvent = 0;
@@ -1215,6 +1281,7 @@
 		if ($("#leads").length) {
 			$("#leads").dataTable({
 				iDisplayLength: 10,
+				"aaSorting": [],
 				language: {
 					emptyTable: WEBINARIGNITION.translations.empty_table,
 					info: WEBINARIGNITION.translations.info,

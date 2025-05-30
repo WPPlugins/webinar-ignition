@@ -222,3 +222,229 @@ function generate_webinar_url($webinar_id = null, $lead_id = null, $additional_p
 
     return $webinar_landing_page;
 }
+function generate_ics_file($event_data) {
+	$lead_id		 = $event_data['id'];
+	$webinar_data	 = $event_data['webdata'];
+	// Get Results
+	$results = $webinar_data;
+
+	// Get DB Info
+	global $wpdb;
+	$table_db_name = $wpdb->prefix . 'webinarignition';
+	// Sanitize input values
+	$webinar_id = intval($results->wi_webinar_id_resend_mail); // Ensure $webinar_id is an integer
+	// Prepare and execute the query
+	$data = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT * FROM `{$table_db_name}` WHERE `id` = %d",
+			$webinar_id
+		),
+		OBJECT
+	);
+	
+
+
+
+	// Webinar Info
+	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
+	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
+
+
+	if ( 'custom' === $results->ty_webinar_url ) {
+		$url = $results->ty_werbinar_custom_url;
+	} else {
+		$url = get_permalink( $data->postID ) . '?live&lid=' . $lead_id;
+	}
+	$results->webinar_start_time = gmdate( 'H:i', strtotime( $results->webinar_start_time ) );
+
+
+	$timezone = $results->webinar_timezone;
+	if ( ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
+		$timezone = '+' . $timezone;
+	}
+	$timezone_sign   = $timezone[0];
+	$timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );
+	$date            = DateTime::createFromFormat( 'm-d-Y H:i:s', $results->webinar_date . ' ' . $results->webinar_start_time . ':00', new DateTimeZone( $timezone_offset ) );
+	
+
+	if ( ! defined( 'WEBINARIGNITION_DATE_FORMAT' ) ) {
+		define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
+	}
+
+	$ics_content  = 'BEGIN:VCALENDAR' . "\r\n";
+	$ics_content .= 'VERSION:2.0' . "\r\n";
+	$ics_content .= 'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n";
+	$ics_content .= 'CALSCALE:GREGORIAN' . "\r\n";
+	$ics_content .= 'METHOD:PUBLISH' . "\r\n";
+	$ics_content .= 'BEGIN:VTIMEZONE' . "\r\n";
+	$ics_content .= 'TZID:' . esc_html( $timezone_offset ) . "\r\n";
+	$ics_content .= 'BEGIN:STANDARD' . "\r\n";
+	$ics_content .= 'DTSTART:20071028T010000' . "\r\n";
+	$ics_content .= 'TZOFFSETTO:+0000' . "\r\n";
+	$ics_content .= 'TZOFFSETFROM:+0000' . "\r\n";
+	$ics_content .= 'END:STANDARD' . "\r\n";
+	$ics_content .= 'END:VTIMEZONE' . "\r\n";
+	$ics_content .= 'BEGIN:VEVENT' . "\r\n";
+	$ics_content .= 'DTSTART;TZID='. esc_html( $timezone_offset ) .':' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'UID:' . $date->getTimestamp() . '@' . $webinar_id . "\r\n";
+	$ics_content .= 'DTSTAMP:' . gmdate( WEBINARIGNITION_DATE_FORMAT ) . 'Z' . "\r\n";
+	$ics_content .= 'SUMMARY:' . $webinar_title . "\r\n";
+	$ics_content .= 'DESCRIPTION:' . $desc . '. Visit ' . $url . "\r\n";
+	$ics_content .= 'URL;VALUE=URI:' . $url . "\r\n";
+	$ics_content .= 'END:VEVENT' . "\r\n";
+	$ics_content .= 'END:VCALENDAR';
+
+	$upload_dir = wp_upload_dir();
+	$file_path = $upload_dir['path'] . '/event.ics';
+	
+	file_put_contents($file_path, $ics_content);
+
+	return $file_path;
+}
+function generate_renotification_ics_file($event_data) {
+	$lead_id		 = $event_data['id'];
+	$webinar_data	 = $event_data['webdata'];
+	// Get Results
+	$results = $webinar_data;
+
+	// Get DB Info
+	global $wpdb;
+	$table_db_name = $wpdb->prefix . 'webinarignition';
+	// Sanitize input values
+	$webinar_id = intval($results->wi_webinar_id_resend_mail); // Ensure $webinar_id is an integer
+	// Prepare and execute the query
+	$data = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT * FROM `{$table_db_name}` WHERE `id` = %d",
+			$webinar_id
+		),
+		OBJECT
+	);
+	
+
+	
+
+	// Webinar Info
+	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
+	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
+
+
+	if ( 'custom' === $results->ty_webinar_url ) {
+		$url = $results->ty_werbinar_custom_url;
+	} else {
+		$url = get_permalink( $data->postID ) . '?live&lid=' . $lead_id;
+	}
+	$results->webinar_start_time = gmdate( 'H:i', strtotime( $results->webinar_start_time ) );
+
+
+	$timezone = $results->webinar_timezone;
+	if ( ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
+		$timezone = '+' . $timezone;
+	}
+	$timezone_sign   = $timezone[0];
+	$timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );
+	$date            = DateTime::createFromFormat( $results->date_format.' H:i:s', $event_data['webdate'] . ' ' . $results->webinar_start_time . ':00', new DateTimeZone( $timezone_offset ) );
+	
+
+	if ( ! defined( 'WEBINARIGNITION_DATE_FORMAT' ) ) {
+		define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
+	}
+
+	$ics_content  = 'BEGIN:VCALENDAR' . "\r\n";
+	$ics_content .= 'VERSION:2.0' . "\r\n";
+	$ics_content .= 'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n";
+	$ics_content .= 'CALSCALE:GREGORIAN' . "\r\n";
+	$ics_content .= 'METHOD:PUBLISH' . "\r\n";
+	$ics_content .= 'BEGIN:VTIMEZONE' . "\r\n";
+	$ics_content .= 'TZID:' . esc_html( $timezone_offset ) . "\r\n";
+	$ics_content .= 'BEGIN:STANDARD' . "\r\n";
+	$ics_content .= 'DTSTART:20071028T010000' . "\r\n";
+	$ics_content .= 'TZOFFSETTO:+0000' . "\r\n";
+	$ics_content .= 'TZOFFSETFROM:+0000' . "\r\n";
+	$ics_content .= 'END:STANDARD' . "\r\n";
+	$ics_content .= 'END:VTIMEZONE' . "\r\n";
+	$ics_content .= 'BEGIN:VEVENT' . "\r\n";
+	$ics_content .= 'DTSTART;TZID='. esc_html( $timezone_offset ) .':' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'UID:' . $date->getTimestamp() . '@' . $webinar_id . "\r\n";
+	$ics_content .= 'DTSTAMP:' . gmdate( WEBINARIGNITION_DATE_FORMAT ) . 'Z' . "\r\n";
+	$ics_content .= 'SUMMARY:' . $webinar_title . "\r\n";
+	$ics_content .= 'DESCRIPTION:' . $desc . '. Visit ' . $url . "\r\n";
+	$ics_content .= 'URL;VALUE=URI:' . $url . "\r\n";
+	$ics_content .= 'END:VEVENT' . "\r\n";
+	$ics_content .= 'END:VCALENDAR';
+
+	$upload_dir = wp_upload_dir();
+	$file_path = $upload_dir['path'] . '/event.ics';
+	
+	file_put_contents($file_path, $ics_content);
+
+	return $file_path;
+}
+
+function generate_icsA_file($event_data) {
+	$lead_id		 = $event_data['id'];
+	$webinar_data	 = $event_data['webdata'];
+	$leadinfo	 = $event_data['leadinfo'];
+
+	// Get Results
+	$results = $webinar_data;
+	$data    = $leadinfo;
+
+	// Webinar Info
+	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
+	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
+
+	if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url ) {
+		$url = $results->ty_werbinar_custom_url;
+	} else {
+		$url = isset($results->webinar_permalink) ? ($results->webinar_permalink) . '?live&webinar&lid=' . $lead_id : '#';
+	}
+
+	$timezone = isset($data['lead_timezone']) ? $data['lead_timezone'] : '+00'; // Default to UTC if not set
+	if ( isset($timezone) && ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
+		$timezone = '+' . $timezone;
+	}
+	$date = DateTime::createFromFormat( 'Y-m-d H:i', $data['date_picked_and_live'], new DateTimeZone( $data['lead_timezone'] ) );
+
+	
+
+	if ( ! defined( 'WEBINARIGNITION_DATE_FORMAT' ) ) {
+		define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
+	}
+
+	$ics_content  = 'BEGIN:VCALENDAR' . "\r\n";
+	$ics_content .= 'VERSION:2.0' . "\r\n";
+	$ics_content .= 'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n";
+	$ics_content .= 'CALSCALE:GREGORIAN' . "\r\n";
+	$ics_content .= 'METHOD:PUBLISH' . "\r\n";
+	$ics_content .= 'BEGIN:VTIMEZONE' . "\r\n";
+	$ics_content .= 'TZID:'. esc_html( $data['lead_timezone'] ) . "\r\n";
+	$ics_content .= 'BEGIN:STANDARD' . "\r\n";
+	$ics_content .= 'DTSTART:20071028T010000' . "\r\n";
+	$ics_content .= 'TZOFFSETTO:+0000' . "\r\n";
+	$ics_content .= 'TZOFFSETFROM:+0000' . "\r\n";
+	$ics_content .= 'END:STANDARD' . "\r\n";
+	$ics_content .= 'END:VTIMEZONE' . "\r\n";
+	$ics_content .= 'BEGIN:VEVENT' . "\r\n";
+	$ics_content .= 'DTSTART;TZID='. esc_html( $data['lead_timezone'] ) . ':' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'DTEND;TZID='. esc_html( $data['lead_timezone'] ) . ':' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'UID:' . $date->getTimestamp() . '@' . $lead_id . "\r\n";
+	$ics_content .= 'DTSTAMP:' . gmdate( WEBINARIGNITION_DATE_FORMAT ) . 'Z' . "\r\n";
+	$ics_content .= 'SUMMARY:' . $webinar_title . "\r\n";
+	$ics_content .= 'DESCRIPTION:' . $desc . '. Visit ' . $url . "\r\n";
+	$ics_content .= 'URL;VALUE=URI:' . $url . "\r\n";
+	$ics_content .= 'END:VEVENT' . "\r\n";
+	$ics_content .= 'END:VCALENDAR';
+
+	$upload_dir = wp_upload_dir();
+	$file_path = $upload_dir['path'] . '/event.ics';
+	
+	file_put_contents($file_path, $ics_content);
+
+	return $file_path;
+}

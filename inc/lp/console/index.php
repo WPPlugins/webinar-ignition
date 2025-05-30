@@ -23,7 +23,7 @@
 <body 
     id="webinarignition_console"
     rel="js-data-provider"
-    class="webinarignition console"
+    class="webinarignition console wi-console"
     data-webinar-id="<?php echo esc_attr( $webinar_id ); ?>"
     data-webinar-type="<?php echo esc_attr( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' ); ?>"
     data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
@@ -47,7 +47,7 @@
 	<div class="topArea">
 		<div class="consoleLogo">
 			<?php
-			$logo = $assets . 'images/logoC.png';
+			$logo = $assets . 'images/wi-logo.png';
 			if ( ! empty( $webinar_data->live_console_logo ) ) {
 				$logo = $webinar_data->live_console_logo;
 			}
@@ -56,65 +56,67 @@
 		</div>
 	</div>
 
+
 	<!-- Main Area -->
 	<div class="mainWrapper">
 
-		<!-- ACTIVE QUESTIONS -->
-		<div class="activeQuestionsHeadline">
-			<?php if ( ! $is_support ) : ?>
-				<?php if ( ! $is_host ) : ?>
+			<div class="activeQuestionsHeadline">
+
+
+
+			<?php if (! $is_support) : ?>
+				<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
+					<i class="icon-cogs"></i>
+					<?php esc_html_e('Console Dashboard', 'webinar-ignition'); ?>
+				</a>
+				<?php if (! $is_host) : ?>
 					<a
-						style="text-decoration:none;padding-left: 1em; padding: 0.38em 1em; border: none;font-weight: normal;"
-						href="<?php echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id ); ?>" class="button button-primary"
-						target="_blank"
-					>
-						<i class="icon-wp"></i><?php esc_html_e( 'Settings', 'webinar-ignition' ); ?>
+
+						href="<?php echo esc_url(admin_url()) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html($webinar_data->id); ?>" class="button small secondary lc-btn"
+						target="_blank">
+						<i class="icon-cog"></i><?php esc_html_e('Settings', 'webinar-ignition'); ?>
 					</a>
 					<?php
-						global $wpdb;
-						$tbl_webinarignition = $wpdb->prefix . 'webinarignition';
-						// Check if post_id is found
+					global $wpdb;
+					$tbl_webinarignition = $wpdb->prefix . 'webinarignition';
+					// Check if post_id is found
 
-						
 
-						$webinar_id = $wpdb->get_var( $wpdb->prepare("SELECT postID FROM {$tbl_webinarignition}  WHERE ID = %d LIMIT 1", $webinar_data->id) );
+
+					$webinar_id = $wpdb->get_var($wpdb->prepare("SELECT postID FROM {$tbl_webinarignition}  WHERE ID = %d LIMIT 1", $webinar_data->id));
 					?>
 
-					<?php if ( ! is_null( $webinar_id ) )  : ?>
+					<?php if (! is_null($webinar_id)) : ?>
 						<?php
-							$webinar_preview_url = add_query_arg( array(
-								'webinar' => '',
-								'lid' => '[lead_id]',
-								'preview' => 'true',
-							), get_the_permalink( $webinar_id ) );
+						$webinar_preview_url = add_query_arg(array(
+							'webinar' => '',
+							'lid' => '[lead_id]',
+							'preview' => 'true',
+						), get_the_permalink($webinar_id));
 						?>
 						<a
-							style="text-decoration:none;padding-left: 1em; padding: 0.38em 1em; border: none;font-weight: normal;"
-							href="<?php echo esc_url( $webinar_preview_url ); ?>" class="button button-primary"
-							target="_blank"
 
-						>
-							<i class="icon-wp"></i><?php esc_html_e( 'Webinar', 'webinar-ignition' ); ?>
+							href="<?php echo esc_url($webinar_preview_url); ?>" class="button small secondary lc-btn"
+							target="_blank">
+							<i class="icon-desktop"></i><?php esc_html_e('Webinar', 'webinar-ignition'); ?>
 						</a>
 					<?php endif; ?>
 				<?php endif; ?>
 
-				<a href="#" class="dashTopBTN button success small" tabID="dashboardTab">
-					<i class="icon-cogs"></i>
-					<?php esc_html_e( 'Console Dashboard', 'webinar-ignition' ); ?>
-				</a>
-					<?php if ( ! $is_host ) : ?>
+
+				<?php if (! $is_host) : ?>
 					<a
 						href="#"
-						<?php echo ( 'AUTO' === $webinar_data->webinar_date ) ? ' style="display:none;"' : '';?>
+						<?php echo ('AUTO' === $webinar_data->webinar_date) ? ' style="display:none;"' : ''; ?>
 						class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
-						<i class="icon-microphone"></i> <?php esc_html_e( 'On Air', 'webinar-ignition' ); ?>
+						<i class="icon-microphone"></i> <?php esc_html_e('On Air', 'webinar-ignition'); ?>
 					</a>
-					<?php endif; ?>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><i  class="icon-question-sign"></i> <?php esc_html_e( 'Manage Questions', 'webinar-ignition' ); ?></a>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><i class="icon-group"></i> <?php esc_html_e( 'Manage Registrants', 'webinar-ignition' ); ?> </a>
+				<?php endif; ?>
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><i class="icon-question-sign"></i> <?php esc_html_e('Manage Questions', 'webinar-ignition'); ?></a>
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><i class="icon-group"></i> <?php esc_html_e('Manage Registrants', 'webinar-ignition'); ?> </a>
 			<?php endif; ?>
 		</div>
+
 
 		<?php
 		if ( ! $is_support ) {

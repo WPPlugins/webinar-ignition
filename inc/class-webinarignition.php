@@ -380,6 +380,14 @@ final class WebinarIgnition {
         return $value;
     }
 
+    public static function print_pre( $data ) {
+        // @developer time saving function
+        // this is function can be used to display array or object easily in a well readable format
+        echo "<pre>";
+        print_r( $data );
+        echo "</pre>";
+    }
+
     public function webinarignition_restrict_plugin_update( $value ) {
         global $pagenow;
         if ( 'update-core.php' !== $pagenow ) {

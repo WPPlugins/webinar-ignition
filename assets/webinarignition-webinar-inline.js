@@ -8,17 +8,18 @@ var $webinar_type = 'AUTO' === webinar.webinar_date ? 'evergreen' : 'live';
 var ip = window.WEBINARIGNITION.ip;
 var lid = window.WEBINARIGNITION.lid;
 var globalOffset = 0;
+var isPreview = new URLSearchParams(window.location.search).has('preview');
+
 
 	jQuery.expr.pseudos.parents = function (a, i, m) {
 		return jQuery(a).parents(m[3]).length < 1;
 	};
 
 	(function ($) {
-		if ( $.trim(lead_info) !== '' && webinar.limit_lead_visit !== '' && webinar.limit_lead_visit === 'enabled' ) {
+		if ( $.trim(lead_info) !== '' ) {
 			
 			$(window).on('beforeunload', function(e) {
 				e.preventDefault();
-
 				webinarignition_mark_lead_status('complete');
 
 				return null;
@@ -76,7 +77,7 @@ var globalOffset = 0;
 				});
 			}
 
-			if ( lead_info !== '' && 'enabled' === webinar.limit_lead_visit ) { 
+			if ( lead_info !== '' ) { 
 				webinarignition_mark_lead_status('attending');
 			}
 
@@ -150,7 +151,7 @@ var globalOffset = 0;
 			let currentBgColor = $(element).css("background-color");
 		
 			// If the current background color is not rgba, convert it
-			if (!currentBgColor.includes("rgba")) {
+			if (currentBgColor && !currentBgColor.includes("rgba")) {
 				let rgb = currentBgColor.match(/\d+/g); // Extract RGB values
 				if (rgb && rgb.length >= 3) {
 					currentBgColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
@@ -257,11 +258,16 @@ var globalOffset = 0;
 							dataType: settings.dataType,
 							data: settings.data,
 							success: function(jsonString) {
+								if (jsonString.hasOwnProperty('success') && jsonString.success === false && jsonString.data.message == 'Invalid nonce') {
+									location.reload();
+								}
 								// Parse the response if necessary (assuming JSON is not already parsed)
 								var jsonobj = typeof jsonString === "string" ? JSON.parse(jsonString) : jsonString;
 								var orderBTN = $("#orderBTN");
 								var hash = sessionStorage.getItem('hash');
-				
+								if(jsonobj.webinar_closed ==='YES'){
+									window.location.reload();
+								}				
 								if (jsonobj.air_toggle !== "OFF" && (!hash || hash != jsonobj.hash)) {
 									console.log("air broadcast mesage");
 
@@ -582,8 +588,9 @@ var globalOffset = 0;
 									}else{
 										
 										var webinarVideoElement = document.getElementById("webinarVideo");
-										webinarVideoElement.classList.remove("wi-col-lg-9");
-										
+										if(webinarVideoElement){
+											webinarVideoElement.classList.remove("wi-col-lg-9");
+										}
 										// Check if any of the nav-links have the 'active' class
 										
 									}
@@ -612,7 +619,8 @@ var globalOffset = 0;
 						security: nonce,
 						id: webinar.id,
 						lead_id: $lead_id, 
-						ip: ip
+						ip: ip,
+						isPreview : isPreview
 					}
 				});
 

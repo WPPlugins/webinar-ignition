@@ -4,7 +4,107 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+function check_freemius_update_available() {
+    // need to write freemius version checking code here
+    return false;
+    // $product_id       = 7606;                          // your Freemius “product” ID
+    // $api_token        = 'xxxxxxxxxxxxxxxxxxxxxxxxx'; // from Freemius dashboard
+    // $installed        = WEBINARIGNITION_VERSION;       // your current version
+    // $url = "https://api.freemius.com/v1/products/{$product_id}.json";
+    // $response = wp_remote_get( $url, [
+    //     'headers' => [
+    //         'Authorization' => 'Bearer ' . $api_token,
+    //         'Accept'        => 'application/json',
+    //     ],
+    //     'timeout' => 15,
+    // ] );
+    // if ( is_wp_error( $response ) ) return false;
+    // $body = wp_remote_retrieve_body( $response );
+    // $data = json_decode( $body );
+    // if ( empty( $data->version ) ) return false;
+    // return version_compare( $data->version, $installed, '>' );
+}
+
+function get_latest_plugin_version_from_wporg(  $plugin_slug  ) {
+    $option_key = 'wi_latest_version_in_wp_org';
+    $data = get_option( $option_key );
+    $current_time = time();
+    $one_day = 24 * 60 * 60;
+    // Check if version is cached and not expired
+    if ( is_array( $data ) && isset( $data['version'], $data['timestamp'] ) ) {
+        if ( $current_time - $data['timestamp'] < $one_day ) {
+            return $data['version'];
+            // Return cached version
+        }
+    }
+    // Make API call if cache is expired or not set
+    if ( !function_exists( 'plugins_api' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+    }
+    $api = plugins_api( 'plugin_information', array(
+        'slug'   => sanitize_text_field( $plugin_slug ),
+        'fields' => array(
+            'sections' => false,
+        ),
+    ) );
+    if ( is_wp_error( $api ) || !isset( $api->version ) ) {
+        return ( isset( $data['version'] ) ? $data['version'] : false );
+        // fallback to old version if available
+    }
+    // Save new version and timestamp
+    update_option( $option_key, array(
+        'version'   => $api->version,
+        'timestamp' => $current_time,
+    ) );
+    return $api->version;
+}
+
+function webinarignition_get_pending_notifications_count(  $menu_item = "all"  ) {
+    $notif_count = 0;
+    $latest_version = get_latest_plugin_version_from_wporg( 'webinar-ignition' );
+    $current_version = ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : null );
+    update_option( 'webinarignition_update_available', false );
+    $update_flag = false;
+    if ( $latest_version && $current_version && version_compare( $current_version, $latest_version, '<' ) ) {
+        if ( !$update_flag ) {
+            update_option( 'webinarignition_update_available', true );
+        }
+    }
+    // If the update flag is set, increment the count
+    if ( get_option( 'webinarignition_update_available', false ) ) {
+        $notif_count++;
+    }
+    if ( $menu_item == "changelog" ) {
+        return $notif_count;
+    }
+    // 3. Your existing activation check
+    $is_pending_activation = webinarignition_fs()->is_pending_activation();
+    $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+    if ( !$is_pending_activation && !$is_registered ) {
+        $notif_count++;
+    }
+    return $notif_count;
+}
+
 add_action( 'admin_menu', 'webinarignition_admin_menu' );
+// 2. Add the notification bubble using the 'admin_menu' filter
+add_filter( 'admin_menu', function () {
+    global $menu;
+    // Get the number of pending notifications (replace with your logic)
+    $notification_count = webinarignition_get_pending_notifications_count();
+    // Example: returns 5
+    if ( $notification_count > 0 ) {
+        // Loop through the admin menu to find our item
+        foreach ( $menu as $key => $value ) {
+            // Check if this is our menu item (matching the slug)
+            if ( $menu[$key][2] === 'webinarignition-dashboard' ) {
+                // Append the WordPress-style notification bubble
+                $menu[$key][0] .= sprintf( '<span class="update-plugins count-%d"><span class="plugin-count">%d</span></span>', $notification_count, $notification_count );
+                break;
+            }
+        }
+    }
+} );
 add_action( 'admin_menu', function () {
     global $submenu;
     if ( isset( $submenu['webinarignition-dashboard'] ) ) {
@@ -123,7 +223,7 @@ function webinarignition_admin_menu() {
         global $submenu;
         $submenu['webinarignition-dashboard'][] = array(
             //phpcs:ignore
-            sprintf( '<span class="opt-in-menu-item">%s</span>', __( 'Opt-in 4 success', 'webinar-ignition' ) ),
+            sprintf( '<span class="opt-in-menu-item">%s <span class="update-plugins">1</span></span>', __( 'Opt-in 4 success', 'webinar-ignition' ) ),
             'manage_options',
             'admin.php?page=webinarignition-dashboard#opt-in-box',
         );
@@ -160,22 +260,37 @@ function webinarignition_admin_menu() {
         'webinarignition_changelog',
         'webinarignition_changelog_submenu_page'
     );
+    global $submenu;
+    // Get the number of pending notifications or use a dummy value
+    $notification_count = webinarignition_get_pending_notifications_count( 'changelog' );
+    if ( $notification_count > 0 && isset( $submenu['webinarignition-dashboard'] ) ) {
+        foreach ( $submenu['webinarignition-dashboard'] as &$submenu_item ) {
+            // Check if this is the submenu item for "webinarignition_changelog"
+            if ( $submenu_item[2] === 'webinarignition_changelog' ) {
+                $display_count = substr( (string) $notification_count, 0, 1 );
+                // show only first digit
+                // Append notification bubble to submenu title
+                $submenu_item[0] .= sprintf( ' <span class="update-plugins count-%d"><span class="plugin-count">%s</span></span>', $display_count, $display_count );
+                break;
+            }
+        }
+    }
 }
 
 // KB for new integration
 add_action( 'admin_footer', 'webinarignition_modify_submenu_link' );
 function webinarignition_modify_submenu_link() {
     ?>
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            const menuItem = document.querySelector("a[href='admin.php?page=__integrated-meeting']");
-            if (menuItem) {
-                menuItem.setAttribute("target", "_blank");  // Open in new tab
-                menuItem.setAttribute("href", "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution");  // Set external link
-            }
-        });
-    </script>
-    <?php 
+		<script>
+			document.addEventListener("DOMContentLoaded", function() {
+				const menuItem = document.querySelector("a[href='admin.php?page=__integrated-meeting']");
+				if (menuItem) {
+					menuItem.setAttribute("target", "_blank"); // Open in new tab
+					menuItem.setAttribute("href", "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution"); // Set external link
+				}
+			});
+		</script>
+<?php 
 }
 
 function webinarignition_settings_submenu_page() {
@@ -325,7 +440,7 @@ function webinarignition_display_email_templates_tab() {
         update_option( 'webinarignition_email_font_size', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_font_size' ) ) );
         update_option( 'webinarignition_heading_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_background_color' ) ) );
         update_option( 'webinarignition_heading_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_text_color' ) ) );
-        update_option( 'webinarignition_email_signature', sanitize_textarea_field( filter_input( INPUT_POST, 'webinarignition_email_signature' ) ) );
+        update_option( 'webinarignition_email_signature', filter_input( INPUT_POST, 'webinarignition_email_signature' ) );
         $post_webinarignition_unsubscribe_links = absint( filter_input( INPUT_POST, 'webinarignition_unsubscribe_links' ) );
         update_option( 'webinarignition_unsubscribe_links', $post_webinarignition_unsubscribe_links );
     }

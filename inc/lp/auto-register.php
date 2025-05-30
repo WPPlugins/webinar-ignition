@@ -24,9 +24,7 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 		$request_uri = get_the_permalink(WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id));
 	}else{
 		$request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw($_SERVER['REQUEST_URI']) : '';
-
 	}
-	
 		$thank_you_page_url = ( isset($webinar_data->webinar_switch) && 'live' === $webinar_data->webinar_switch ) 
         ? wp_parse_url($request_uri, PHP_URL_PATH) . '?live' 
         : wp_parse_url($request_uri, PHP_URL_PATH) . '?confirmed';
@@ -36,7 +34,8 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 	}
 }
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
-$login               = isset( $_GET['login'] ) ? '&login=' . $_GET['login'] : '';//phpcs:ignore
+$login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
+$reg_page_url  		 = $request_uri.'?first=' . $name . '&email=' . $email . $readonly;//phpcs:ignore
 $thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email . $readonly . $login;//phpcs:ignore
 $name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'] ) : null; // phpcs:ignore
 
@@ -53,10 +52,12 @@ $ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
 	data-email="<?php echo esc_attr( $email ); ?>"
 	data-ip="<?php echo esc_attr( $ip ); ?>"
 	data-thank-you-page-url="<?php echo esc_url( $thank_you_page_url ); ?>"
+	data-reg-you-page-url="<?php echo esc_url( $reg_page_url ); ?>"
 	data-webinar-type="<?php echo 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live'; ?>"
 	data-email-verification-setting="<?php echo esc_html( $webinar_data->email_verification ); ?>"
 	data-email-verification-enabled="<?php echo wp_json_encode( filter_var( get_option( 'webinarignition_email_verification', 0 ), FILTER_VALIDATE_BOOLEAN ) ); ?>"
 	data-plain-email="<?php echo esc_attr( $plain_email ); ?>"
+	data-auto-login-enabeled ="<?php echo esc_attr( $login ); ?>"
 	data-webinar-status="<?php echo esc_attr( $webinar_status ); ?>"
 >
 

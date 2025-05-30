@@ -201,7 +201,7 @@ jQuery(document).ready(function($) {
             contentType: false,
             success: function(response) {
                 console.log(response);
-				if( response.status == true ){
+				if( response.success == true ){
 					window.location.reload();
 				}else{
 					alert('Failed to import');

@@ -29,18 +29,34 @@
 						<table id="container" role="presentation" style="width:94%;max-width:600px;border:none;border-spacing:0;text-align:left;font-family:Arial,sans-serif;line-height:22px;">
 							  
 							
-						<?php if ( $img = (int) get_option( 'webinarignition_show_email_header_img' ) ) : ?>   
-							
-							<tr id="template_header_image">
-								<td style="padding:40px 30px 30px 30px;font-size:24px;font-weight:bold;<?php echo ( get_option( 'header_img_algnmnt' ) == 'none' ) ? 'text-align: center;' : ''; ?>">
-								<a href="<?php echo esc_url( get_site_url() ); ?>" target="_blank" style="text-decoration:none;">
-    							<img src="<?php echo esc_url( get_option( 'webinarignition_email_logo_url' ) ); ?>" 
-        						 alt="" 
-         						style="width:100%;<?php echo esc_attr( $email_data->max_width_css ); ?>height:auto;border:none;text-decoration:none;color:#ffffff;">
-								</a>
+						<?php // First, check the site's default logo
+								$theme_attach = wp_get_attachment_image_src( get_theme_mod( 'custom_logo' ), 'full' );
+								$default_logo = $theme_attach ? esc_url( $theme_attach[0] ) : '';
+								$img = get_option( 'webinarignition_email_logo_url' );
+								// If the site logo is not found, set the webinar email logo instead
+								if(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' != $img && $img != ''  ){
+									$logo_url = $img;
+								}elseif(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' == $img && $default_logo == ''){
+									$logo_url = ! empty( $default_logo ) ? $default_logo : $img;
+								}elseif('' == $img && $default_logo == ''){
+									$logo_url = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
+								}else{
+									$logo_url = $default_logo ;								
+								}
+								
 
-								</td>
-							</tr>  
+								// If a logo is available from any source, then display it
+								if ( $logo_url ) : ?>   
+															
+								<tr id="template_header_image">
+									<td style="padding:40px 30px 30px 30px;font-size:24px;font-weight:bold;<?php echo ( get_option( 'header_img_algnmnt' ) == 'none' ) ? 'text-align: center;' : ''; ?>">
+										<a href="<?php echo esc_url( get_site_url() ); ?>" target="_blank" style="text-decoration:none;">
+											<img src="<?php echo esc_url( $logo_url ); ?>" 
+												alt="" 
+												style="width:100%;<?php echo esc_attr( $email_data->max_width_css ); ?>height:auto;border:none;text-decoration:none;color:#ffffff;">
+										</a>
+									</td>
+								</tr>  
 							
 							<tr><td style="padding:10px;"><!-- Just for spacing--></td></tr>                
 							

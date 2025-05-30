@@ -81,10 +81,15 @@ var ajaxurl = webinarParams.ajaxurl;
             if (!document.getElementById('autoReplay')) return;
 
             var isUserAdmin = $("#is-user-admin").val();
+			var isvideocontrolenabeled = $("#is-video-control-enabeled").val();
+			var showControls = false;
+			if (isUserAdmin == 1  || isvideocontrolenabeled == 1) {
+				showControls = true;
+			}
             var no_autoplay_block = $('#no-autoplay-block').css({ "top": "0", "left": "0" }).hide();
             var myPlayerOptions = {
                 preload: "auto",
-                controls: isUserAdmin, // Dynamically set based on user role
+                controls: showControls, // Dynamically set based on user role
                 width: "920",
                 height: "500",
                 fluid: true,

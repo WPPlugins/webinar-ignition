@@ -281,7 +281,7 @@ foreach ( $all_wp_languages as $language ) {
 ?>
 								</optgroup>
 							</select>
-							<span id="wi_new_webinar_lang_select" clas s="spinner wi-spinner"></span>
+							<span id="wi_new_webinar_lang_select" class="spinner wi-spinner"></span>
 							<p class="createTitleCopy2"><?php 
 esc_html_e( 'You can choose your preferred language for internationalization.', 'webinar-ignition' );
 ?></p>
@@ -433,20 +433,58 @@ echo esc_html__( 'Date and Time Format', 'webinar-ignition' );
 
 						<div class="wi-tabs-wrap">
 							<div class="wi_tabs">
-								<div class="wi_tab" data-tab="1">
-									<span class="wi-title">Date Format </span>
-									<span class="formatPreview" id="date_format_preview"><?php 
+								<div class="wi_tab flex justify-between" data-tab="1">
+
+									<div></div>
+									<div class="flex flex-col">
+										<span class="wi-title">Date Format </span>
+										<span class="formatPreview" id="date_format_preview"><?php 
 echo esc_html( date_i18n( 'D ' . $default_date_format ) );
 ?></span>
+									</div>
+
+									<svg width="10px" height="10px" viewBox="0 -4.5 20 20" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+
+
+										<g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+											<g id="Dribbble-Light-Preview" transform="translate(-180.000000, -6684.000000)" fill="#000000">
+												<g id="icons" transform="translate(56.000000, 160.000000)">
+													<path d="M144,6525.39 L142.594,6524 L133.987,6532.261 L133.069,6531.38 L133.074,6531.385 L125.427,6524.045 L124,6525.414 C126.113,6527.443 132.014,6533.107 133.987,6535 C135.453,6533.594 134.024,6534.965 144,6525.39" id="arrow_down-[#339]">
+
+													</path>
+												</g>
+											</g>
+										</g>
+									</svg>
 
 								</div>
-								<div class="wi_tab" data-tab="2">
-									<span class="wi-title">
-										Time Format
-									</span>
-									<span class="formatPreview" id="time_format_preview"><?php 
+
+								<div class="wi_tab flex justify-between" data-tab="2">
+
+									<div></div>
+									<div class="flex flex-col">
+
+										<span class="wi-title">
+											Time Format
+										</span>
+										<span class="formatPreview" id="time_format_preview"><?php 
 echo esc_html( date_i18n( get_option( 'time_format' ) ) );
 ?></span>
+
+									</div>
+
+									<svg width="10px" height="10px" viewBox="0 -4.5 20 20" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+
+										<g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+											<g id="Dribbble-Light-Preview" transform="translate(-180.000000, -6684.000000)" fill="#000000">
+												<g id="icons" transform="translate(56.000000, 160.000000)">
+													<path d="M144,6525.39 L142.594,6524 L133.987,6532.261 L133.069,6531.38 L133.074,6531.385 L125.427,6524.045 L124,6525.414 C126.113,6527.443 132.014,6533.107 133.987,6535 C135.453,6533.594 134.024,6534.965 144,6525.39" id="arrow_down-[#339]">
+
+													</path>
+												</g>
+											</g>
+										</g>
+									</svg>
 								</div>
 							</div>
 
@@ -525,16 +563,19 @@ esc_html_e( 'Long', 'webinar-ignition' );
 										<br />
 									</div>
 
-									<p>
-										<strong class="preview_text"><?php 
-esc_html_e( 'Preview:', 'webinar-ignition' );
-?></strong>
-										<!-- <span class="formatPreview" id="date_format_preview"><?php 
-echo esc_html( date_i18n( 'D ' . $default_date_format ) );
+									<!-- <p> -->
+									<!-- <strong class="preview_text"><?php 
+// esc_html_e('Preview:', 'webinar-ignition');
+?></strong> -->
+									<!-- <span class="formatPreview" id="date_format_preview"><?php 
+// echo esc_html(date_i18n('D ' . $default_date_format));
 ?></span> -->
-									</p>
+									<!-- </p> -->
 
 								</div>
+								<p class="createTitleCopy2"><?php 
+echo esc_html__( 'Documentation on date and time formatting', 'webinar-ignition' ) . ' <a href="' . esc_url( 'https://wordpress.org/support/article/formatting-date-and-time/' ) . '" target="_blank">' . esc_html__( 'Read more', 'webinar-ignition' ) . '</a>';
+?></p>
 							</div>
 
 							<div id="wi_tab2" class="wi_tab_content">
@@ -570,11 +611,12 @@ echo ' <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custo
 ?>
 									</div>
 								</div>
-							</div>
-						</div>
-						<p class="createTitleCopy2"><?php 
+								<p class="createTitleCopy2"><?php 
 echo esc_html__( 'Documentation on date and time formatting', 'webinar-ignition' ) . ' <a href="' . esc_url( 'https://wordpress.org/support/article/formatting-date-and-time/' ) . '" target="_blank">' . esc_html__( 'Read more', 'webinar-ignition' ) . '</a>';
 ?></p>
+							</div>
+						</div>
+
 					</div>
 
 
@@ -733,28 +775,43 @@ if ( empty( $timezone_string ) ) {
 }
 ?>
 					</div>
-					<a class="wi-btn-create-webinar" id="createnewapp" href="<?php 
-echo esc_url( admin_url( '?page=webinarignition-dashboard&create' ) );
+					<!-- <a class="wi-btn-create-webinar" id="createnewapp" href="<?php 
+//  echo esc_url(admin_url('?page=webinarignition-dashboard&create'));
 ?>">
 						<div class="blue-btn-2create btn wi-btn-create-wb" id="createnewappBTN">
 
 							<i class="icon-plus-sign" style="margin-right: 5px;"></i>
 							<?php 
-esc_html_e( 'Create New Webinar', 'webinar-ignition' );
+// esc_html_e('Create New Webinar', 'webinar-ignition');
 ?>
 
 						</div>
-					</a>
+					</a> -->
 
 				</div>
 
 			</div>
 
 
+			<div class="wi-create-new-webinar-btn-wrap" id="wi-create-new-webinar-btn-wrap">
+				<a class="wi-btn-create-webinar" id="createnewapp" href="<?php 
+echo esc_url( admin_url( '?page=webinarignition-dashboard&create' ) );
+?>">
+					<div class="blue-btn-2create btn wi-btn-create-wb" id="createnewappBTN">
 
+						<i class="icon-plus-sign" style="margin-right: 5px;"></i>
+						<?php 
+esc_html_e( 'Create New Webinar', 'webinar-ignition' );
+?>
+
+					</div>
+				</a>
+			</div>
 		</div>
 
+
 	</div>
+
 
 
 

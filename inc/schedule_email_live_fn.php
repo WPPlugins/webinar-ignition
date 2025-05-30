@@ -68,15 +68,10 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 
 	}
 
-		$translated_date      = webinarignition_get_localized_date( $webinar_data );
+	$translated_date      = webinarignition_get_localized_date( $webinar_data );
 		$webinarTZ			  = isset($webinar_data->webinar_timezone) ? webinarignition_convert_utc_to_tzid($webinar_data->webinar_timezone) : '';
 		$timeonly             = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
-		if($num == 5 || $num == 4){
-			$body = str_replace( 'Date: Join us live on {DATE}', '', $getBodyEmail );
-			
-		}else{
-			$body = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ), $getBodyEmail );
-		}
+		$body 				  = $getBodyEmail;
 		$errs                 = 0;
 		$mesg                 = '';
 
@@ -104,18 +99,55 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		if (1 === absint($webinarignition_unsubscribe_links)) {
 			$bdy .= $unsubscribe_text;
 		}
+		$is_lead_protected          = ! empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
+
+		if ( $is_lead_protected ) {
+			$ics_lid = $lead->hash_ID;
+		} else {
+			$ics_lid = $lead->ID;
+		}
+		$thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+		$googleCalendarURL = add_query_arg(
+					array(
+						'googlecalendar' => '1', // This line ensures '=' is included
+						'lid'             => $ics_lid,
+						'webinar'             => '',
+					),
+					$thankyou_URL
+				);
+
+				ob_start();
+				?>
+				<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="<?php echo esc_url_raw( $googleCalendarURL ); ?>" class="small button wiButton wiButton-info wiButton-block" target="_blank">
+					<i class="icon-google-plus"></i>
+					<?php
+					webinarignition_display(
+						$webinar_data->ty_calendar_google,
+						__( 'Add to Google Calendar', 'webinar-ignition' )
+					);
+					?>
+				</a>
+				<?php
+				$wi_calendar_url = ob_get_clean();
 		$bdy = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $bdy, $additional_params );
 		
 		// Add Unsubscribe Text
 		
 		$mesg = "Added {$lead->name} ({$lead->email}) to email recipient list\n";
 
-		WebinarIgnition_Logs::add( $mesg, $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+		WebinarIgnition_Logs::add( $mesg, $ID, WebinarIgnition_Logs::LIVE_EMAIL );		
+		$event_data = [
+			'id'		  	=> $ics_lid,
+			'webdata'       => $webinar_data,
+		];
+		$ics_file = generate_ics_file($event_data);
+	
+
 
 		$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
 		$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
-		$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
-		$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
+		$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $unsubscribe_next_header_url );
+		$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $unsubscribe_all_header_url );
 	
 		$headers = array(
 		'Content-Type: text/html; charset=UTF-8',
@@ -123,15 +155,37 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
 		'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
 		);
-		try {
-			if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers ) ) {
-				WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
-			} else {
-				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+
+		$attachments = [$ics_file];
+		if($num == 2 || $num == 1){
+			$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ).' '.$wi_calendar_url, $bdy );
+			try {
+				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers, $attachments ) ) {
+					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+				} else {
+					WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+				}
+			} catch ( Exception $e ) {
+				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
-		} catch ( Exception $e ) {
-			WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+		}else{
+			if($num == 5 || $num == 4){
+				$bdy = str_replace( 'Date: Join us live on {DATE}', '', $bdy );
+				
+			}else{
+				$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ), $bdy );
+			}
+			try {
+				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers) ) {
+					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+				} else {
+					WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+				}
+			} catch ( Exception $e ) {
+				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+			}
 		}
+		
 	}//end foreach
 
 		return true;
@@ -272,12 +326,46 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			$getBodyEmail       .= '</html>';
 
 	}
+	$is_lead_protected = ! empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
 
+	if ( $is_lead_protected ) {
+		$ics_lid = $lead->hash_ID;
+	} else {
+		$ics_lid = $LEADID;
+	}
 	$autoDate_info      = explode( ' ', $DATE ?? '' );
 	$translated_date    = webinarignition_get_translated_date( $autoDate_info[0], 'Y-m-d', $date_format );
 
 	// Replace
 	$timeonly     = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
+	$thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+	$googleCalendarURL = add_query_arg(
+				array(
+					'googlecalendarA' => '1', // This line ensures '=' is included
+					'lid'             => $ics_lid,
+					'webinar'             => '',
+				),
+			$thankyou_URL
+			);
+
+	ob_start();
+	?>
+	<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="<?php echo esc_url_raw( $googleCalendarURL ); ?>" class="small button wiButton wiButton-info wiButton-block" target="_blank">
+		<i class="icon-google-plus"></i>
+		<?php
+		webinarignition_display(
+			$webinar_data->ty_calendar_google,
+			__( 'Add to Google Calendar', 'webinar-ignition' )
+		);
+		?>
+	</a>
+	<?php
+	$wi_calendar_url = ob_get_clean();
+	if($num == 2 || $num == 1){
+		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ).' '.$wi_calendar_url, $getBodyEmail );
+	}else{
+		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
+	}
 	$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
 	$getBodyEmail = str_replace( '{FIRSTNAME}', $NAME, $getBodyEmail );
 
@@ -286,8 +374,8 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	$Subject  = str_replace( '{TITLE}', $webinar_data->webinar_desc, $Subject );
 	$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
 	$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
-	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
-	$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
+	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_next_header_url );
+	$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_all_header_url );
 
 	$headers = array(
 	'Content-Type: text/html; charset=UTF-8',
@@ -302,6 +390,18 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	}
 	$additional_params .= "&watch_type={$watch_type}";
 	$additional_params .= ( ( $webinar_data->paid_status == 'paid' ) ? '&' . md5( $webinar_data->paid_code ) : '' );
+
+	
+	$event_data = [
+		'id'		  	=> $ics_lid,
+		'webdata'       => $webinar_data,
+		'leadinfo'		=> array(
+			'lead_timezone' 		=>$lead->lead_timezone,
+			'date_picked_and_live' 	=> $lead->date_picked_and_live
+
+		)
+	];
+	$ics_file = generate_icsA_file($event_data);
 	// Add Unsubscribe Text
 	$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
 	<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
@@ -314,25 +414,52 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	if (1 === absint($webinarignition_unsubscribe_links)) {
 		$getBodyEmail .= $unsubscribe_text;
 	}
+	
 	$getBodyEmail = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $getBodyEmail, $additional_params );
-	if($getBodyEmail === 'send_mail_wp'){
-		$email_sent = wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers);
-		WebinarIgnition_Logs::add( __( 'Email sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
-	}
-	try {
-		if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers ) ) {
-			// echo 'Mailer Error: ' . $mail->ErrorInfo;
+	
+	$attachments = [$ics_file];
+	if($num == 2 || $num == 1){
+		if($getBodyEmail === 'send_mail_wp'){
+			$email_sent = wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers, $attachments);
+			WebinarIgnition_Logs::add( __( 'Email sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+		}
+		try {
+			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers, $attachments ) ) {
+				// echo 'Mailer Error: ' . $mail->ErrorInfo;
+				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				return false;
+
+			} else {
+				// echo 'Email Sent :: ' . $EMAIL;
+				// echo "<br>";
+				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				return true;
+			}
+		} catch ( Exception $e ) {
 			WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 			return false;
-		} else {
-			// echo 'Email Sent :: ' . $EMAIL;
-			// echo "<br>";
-			WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
-			return true;
 		}
-	} catch ( Exception $e ) {
-		WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
-		return false;
+	}else{
+		if($getBodyEmail === 'send_mail_wp'){
+			$email_sent = wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers);
+			WebinarIgnition_Logs::add( __( 'Email sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+		}
+		try {
+			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers ) ) {
+				// echo 'Mailer Error: ' . $mail->ErrorInfo;
+				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				return false;
+
+			} else {
+				// echo 'Email Sent :: ' . $EMAIL;
+				// echo "<br>";
+				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				return true;
+			}
+		} catch ( Exception $e ) {
+			WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+			return false;
+		}
 	}
 }
 

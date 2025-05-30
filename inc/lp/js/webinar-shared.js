@@ -85,8 +85,8 @@
 
     $(window).on('scroll', function (event) {});
 
-    $(document).on('update_videosdk_limit', function (e) {
-        ajaxRequest(e.originalEvent.detail);
+    $(document).on('wi_ajax_request_event', function (e) {
+      ajaxRequest(e.originalEvent.detail);
     });
 
     function loadChatMessages() {
@@ -189,10 +189,6 @@
                 } catch(err) {
                     console.log(err);
                     decoded = false;
-                }
-
-                if (data.action === 'webinarignition_update_videosdk_limit') {
-                    console.log(data, decoded);
                 }
 
                 if (decoded) {

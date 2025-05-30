@@ -27,7 +27,13 @@
 		global $wpdb;
 		$webinar_id = $webinar_data->id;
 		$table_db_name = $wpdb->prefix . (WebinarignitionManager::webinarignition_is_auto_webinar($webinar_data) ? 'webinarignition_leads_evergreen' : 'webinarignition_leads');
+		$registration_url = '';
+		$default_registration_page_id  = WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id);
+		$selected_page_id    = isset($webinar_data->custom_registration_page) && get_post_type( $webinar_data->default_registration_page ) == 'page' ? (array) $webinar_data->custom_registration_page : array($default_registration_page_id);
+		$selected_page_id    = is_array($selected_page_id) ? array_unique(array_filter($selected_page_id)) : $selected_page_id;
 
+		$saved_registration_page = empty($webinar_data->default_registration_page) || get_post_type( $webinar_data->default_registration_page ) != 'page' ? absint( $default_registration_page_id ) :absint($webinar_data->default_registration_page);
+		$registration_url = get_permalink( $saved_registration_page );
 		$lead = $wpdb->get_row($wpdb->prepare(
 			"SELECT app_id, name, email 
 			FROM {$table_db_name} 
@@ -47,7 +53,6 @@
 				$lead_id, $webinar_id
 			), OBJECT);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
-		$registration_url = $webinar_data->webinar_permalink;
 		if ( isset( $_GET['unsubnextwebinar'] ) ) {
 			
 			$lead_email = $lead->email;

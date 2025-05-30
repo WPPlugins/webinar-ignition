@@ -1040,15 +1040,17 @@ function webinarignition_edit_callback() {
         $post_input['webinar_start_time'] = $post_input['webinar_start_time_submit'];
         $post_input['replay_cd_date'] = $post_input['replay_cd_date_submit'];
     }
-    if ( 'AUTO' === $live_date && 'fixed' === $post_input['lp_schedule_type'] ) {
+    if ( isset( $post_input['auto_date_fixed_submit'] ) ) {
         $auto_date_fixed_date_object = DateTime::createFromFormat( 'm-d-Y', $post_input['auto_date_fixed_submit'] );
-        if ( $auto_date_fixed_date_object ) {
-            $post_input['auto_date_fixed'] = $auto_date_fixed_date_object->format( 'Y-m-d' );
-        } else {
-            // Handle the error, e.g., log it or set a default value
-            $post_input['auto_date_fixed'] = null;
-            // Or set to a default date value as needed
-        }
+    } else {
+        $auto_date_fixed_date_object = NULL;
+    }
+    if ( $auto_date_fixed_date_object ) {
+        $post_input['auto_date_fixed'] = $auto_date_fixed_date_object->format( 'Y-m-d' );
+    } else {
+        // Handle the error, e.g., log it or set a default value
+        $post_input['auto_date_fixed'] = null;
+        // Or set to a default date value as needed
     }
     // Get ID & Post Data Array
     $id = sanitize_text_field( $post_input['id'] );
@@ -1201,6 +1203,13 @@ function webinarignition_edit_callback() {
         // Handle the case where the previous_date is not set
         $data['wi_live_previous_date'] = '';
     }
+    if ( isset( $_POST['wi_compare_timestamp'] ) && !empty( $_POST['wi_compare_timestamp'] ) ) {
+        // Save the actual wi_compare_timestamp value in the $data array
+        $data['wi_compare_timestamp'] = $_POST['wi_compare_timestamp'];
+    } else {
+        // Handle the case where the wi_compare_timestamp is not set
+        $data['wi_compare_timestamp'] = '';
+    }
     foreach ( $data as $key => $value ) {
         // Check if the value is not null and is not an array before calling stripslashes()
         if ( !is_array( $value ) && $value !== null ) {
@@ -1243,7 +1252,7 @@ function webinarignition_edit_callback() {
     // just in case date or time formats have backslashes, as in 'j \d\e F \d\e Y'
     $object->date_format = $post_input['date_format'];
     $object->date_format_custom = $post_input['date_format_custom'];
-    $object->date_format_custom_new = $post_input['date_format_custom_new'];
+    $object->date_format_custom_new = ( isset( $post_input['date_format_custom_new'] ) ? $post_input['date_format_custom_new'] : '' );
     $object->time_format = $post_input['time_format'];
     $live_video_data = ( isset( $object->webinar_live_video ) ? $object->webinar_live_video : '' );
     if ( $live_video_data == '' ) {
@@ -1264,7 +1273,9 @@ function webinarignition_edit_callback() {
         'air_tab_copy',
         'live_webinar_ctas_position_radios',
         'live_webinar_ctas_alignment_radios',
-        'air_amelia_toggle'
+        'air_amelia_toggle',
+        'air_broadcast_message_width',
+        'air_broadcast_message_bg_transparency'
     );
     foreach ( $air_cta_fields as $air_cta_field ) {
         if ( !isset( $webinar_data->{$air_cta_field} ) || empty( $webinar_data->{$air_cta_field} ) ) {
@@ -1363,7 +1374,10 @@ function webinarignition_add_additional_host_role() {
         'publish_pages'        => true,
         'edit_others_pages'    => true,
     ) );
-    add_role( 'webinarignition_support', 'WebinarIgnition Support', get_role( 'subscriber' )->capabilities );
+    $subscriber_role = get_role( 'subscriber' );
+    if ( $subscriber_role ) {
+        add_role( 'webinarignition_support', 'WebinarIgnition Support', $subscriber_role->capabilities );
+    }
 }
 
 add_filter(

@@ -28,7 +28,6 @@ if ( isset($timezone) && ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
 	$timezone = '+' . $timezone;
 }
 $date = DateTime::createFromFormat( 'Y-m-d H:i', $data->date_picked_and_live, new DateTimeZone( $data->lead_timezone ) );
-$date->setTimezone( new DateTimeZone( 'UTC' ) );
 
 define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
 
@@ -43,7 +42,7 @@ echo 'BEGIN:VCALENDAR' . "\r\n" .
 	'CALSCALE:GREGORIAN' . "\r\n" .
 	'METHOD:PUBLISH' . "\r\n" .
 	'BEGIN:VTIMEZONE' . "\r\n" .
-	'TZID:GMT' . "\r\n" .
+	'TZID:' . esc_html( $data->lead_timezone ) . "\r\n" .
 	'BEGIN:STANDARD' . "\r\n" .
 	'DTSTART:20071028T010000' . "\r\n" .
 	'TZOFFSETTO:+0000' . "\r\n" .
@@ -51,8 +50,8 @@ echo 'BEGIN:VCALENDAR' . "\r\n" .
 	'END:STANDARD' . "\r\n" .
 	'END:VTIMEZONE' . "\r\n" .
 	'BEGIN:VEVENT' . "\r\n" .
-	'DTSTART;TZID=GMT:' . esc_html( $date->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
-	'DTEND;TZID=GMT:' . esc_html( $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
+	'DTSTART;TZID='. esc_html( $data->lead_timezone ) .':' . esc_html( $date->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
+	'DTEND;TZID='. esc_html( $data->lead_timezone ) .':' . esc_html( $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
 	'UID:' . esc_html( $date->getTimestamp() ) . '@' . esc_html( $leadId ) . "\r\n" .
 	'DTSTAMP:' . esc_html( gmdate( WEBINARIGNITION_DATE_FORMAT ) ) . 'Z' . "\r\n" .
 	'SUMMARY:' . esc_html( $webinar_title ) . "\r\n" .

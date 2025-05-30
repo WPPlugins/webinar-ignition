@@ -41,8 +41,9 @@ if ( ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
 }
 $timezone_sign   = $timezone[0];
 $timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );
+// error_log('date: ' . print_r($timezone_offset, true));
+
 $date            = DateTime::createFromFormat( 'm-d-Y H:i:s', $results->webinar_date . ' ' . $results->webinar_start_time . ':00', new DateTimeZone( $timezone_offset ) );
-$date->setTimezone( new DateTimeZone( 'UTC' ) );
 
 define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
 
@@ -52,25 +53,25 @@ header( 'Pragma: no-cache' );
 header( 'Expires: 0' );
 
 echo 'BEGIN:VCALENDAR' . "\r\n" .
-	'VERSION:2.0' . "\r\n" .
-	'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n" .
-	'CALSCALE:GREGORIAN' . "\r\n" .
-	'METHOD:PUBLISH' . "\r\n" .
-	'BEGIN:VTIMEZONE' . "\r\n" .
-	'TZID:GMT' . "\r\n" .
-	'BEGIN:STANDARD' . "\r\n" .
-	'DTSTART:20071028T010000' . "\r\n" .
-	'TZOFFSETTO:+0000' . "\r\n" .
-	'TZOFFSETFROM:+0000' . "\r\n" .
-	'END:STANDARD' . "\r\n" .
-	'END:VTIMEZONE' . "\r\n" .
-	'BEGIN:VEVENT' . "\r\n" .
-	'DTSTART;TZID=GMT:' . esc_html( $date->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
-	'DTEND;TZID=GMT:' . esc_html( $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) ) . "\r\n" .
-	'UID:' . esc_html( $date->getTimestamp() ) . '@' . esc_html( $webinar_id ) . "\r\n" .
-	'DTSTAMP:' . esc_html( gmdate( WEBINARIGNITION_DATE_FORMAT ) ) . 'Z' . "\r\n" .
-	'SUMMARY:' . esc_html( $webinar_title ) . "\r\n" .
-	'DESCRIPTION:' . esc_html( $desc ) . '. Visit ' . esc_url( $url ) . "\r\n" .
-	'URL;VALUE=URI:' . esc_url( $url ) . "\r\n" .
-	'END:VEVENT' . "\r\n" .
-	'END:VCALENDAR';
+    'VERSION:2.0' . "\r\n" .
+    'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n" .
+    'CALSCALE:GREGORIAN' . "\r\n" .
+    'METHOD:PUBLISH' . "\r\n" .
+    'BEGIN:VTIMEZONE' . "\r\n" .
+    'TZID:' . esc_html( $timezone_offset ) . "\r\n" . // FIXED: Dynamic timezone here
+    'BEGIN:STANDARD' . "\r\n" .
+    'DTSTART:20071028T010000' . "\r\n" .
+    'TZOFFSETTO:+0000' . "\r\n" .
+    'TZOFFSETFROM:+0000' . "\r\n" .
+    'END:STANDARD' . "\r\n" .
+    'END:VTIMEZONE' . "\r\n" .
+    'BEGIN:VEVENT' . "\r\n" .
+    'DTSTART;TZID=' . esc_html( $timezone_offset ) . ':' . esc_html( $date->format( 'Ymd\THis' ) ) . "\r\n" .
+    'DTEND;TZID=' . esc_html( $timezone_offset ) . ':' . esc_html( $date->modify( '+1 hour' )->format( 'Ymd\THis' ) ) . "\r\n" .
+    'UID:' . esc_html( $date->getTimestamp() ) . '@' . esc_html( $webinar_id ) . "\r\n" .
+    'DTSTAMP:' . esc_html( gmdate( 'Ymd\THis' ) ) . 'Z' . "\r\n" .
+    'SUMMARY:' . esc_html( $webinar_title ) . "\r\n" .
+    'DESCRIPTION:' . esc_html( $desc ) . '. Visit ' . esc_url( $url ) . "\r\n" .
+    'URL;VALUE=URI:' . esc_url( $url ) . "\r\n" .
+    'END:VEVENT' . "\r\n" .
+    'END:VCALENDAR';

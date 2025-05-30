@@ -7104,12 +7104,21 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     var maxHeight = actualHeight(webinarVideoContainer, false);
 
     // if the width is greator than maximum height
-    if (maxHeight > 200) {
-      maxHeight = maxHeight;
-    }
+    // if (maxHeight > 200) {
+    //   maxHeight = maxHeight;
+    // }
 
     timedUnderArea.css({
       'max-height': maxHeight + 'px',
+    });
+
+    var timedUnderAreasIF = document.querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea');
+    timedUnderAreasIF.forEach(function (area) {
+        var iframe = area.querySelector('iframe');
+        console.log(iframe);
+        if (iframe) {
+            iframe.style.height = maxHeight + 'px';
+        }
     });
 
     /**
