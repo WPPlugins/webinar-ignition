@@ -366,7 +366,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Video/Stream left and right click', 'webinar-ignition' ),
         'webinar_live_overlay',
         __( "Choose whether or not to disable Video/Stream player's left and right click functionality on the live page. Enabling this option will prevent users from being able to click any of the player controls.<br>NB: This feature won't work with ZOOM since users may need to sign in. As CTAs are above Video/Stream they will be clickable anyway.", 'webinar-ignition' ),
-        esc_html__( 'Enabled', 'webinar-ignition' ) . ' [1], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [0]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [1], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [0]'
     );
     restore_previous_locale();
     switch_to_locale( $webinar_data->webinar_lang );
@@ -422,7 +422,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->webinar_iframe_source,
         esc_html__( 'Auto Webinar Iframe', 'webinar-ignition' ),
         'webinar_iframe_source',
-        esc_html__( 'Provide the iframe source of your video/embed code/etc.', 'webinar-ignition' ),
+        esc_html__( 'Enter the iframe source of a video/embedding code/etc. here. WP Shortcodes also work.', 'webinar-ignition' ),
         esc_html__( 'Video embed code...', 'webinar-ignition' )
     );
     webinarignition_display_field(
@@ -430,8 +430,8 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_video_length,
         esc_html__( 'Webinar Video Length In Minutes', 'webinar-ignition' ),
         'auto_video_length',
-        esc_html__( 'This is how long your webinar video is... NB: Must be in minutes ie:  60', 'webinar-ignition' ),
-        esc_html__( 'Ex. 60', 'webinar-ignition' )
+        esc_html__( 'This is how long your webinar video is... NB: Must be in minutes ie:  75', 'webinar-ignition' ),
+        esc_html__( 'Ex. 75', 'webinar-ignition' )
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -439,7 +439,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Video Controls', 'webinar-ignition' ),
         'webinar_live_overlay1',
         esc_html__( "Choose whether or not to disable video player's left and right click functionality on the live page. Enabling this option will prevent users from being able to click any of the player controls. NB: This feature won't work with Zoom since users may need to sign in.", 'webinar-ignition' ),
-        esc_html__( 'Enabled', 'webinar-ignition' ) . ' [0], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [1]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [0], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [1]'
     );
     webinarignition_display_info( esc_html__( 'Note: Iframe timed CTA issue', 'webinar-ignition' ), esc_html__( "Due to the fact that we cannot reference videos embedded in an iframe, we are unable to determine the time a video has played. Therefore, timed CTA's will start again on every page reload, also when the video resumes. Use an MP4 file (also external hosted) and we can also resume the CTAs and the CTAs are synchronized with the video.", 'webinar-ignition' ) );
     ?>
@@ -614,7 +614,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
                 '',
                 esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
                 'additional-autoaction__cta_iframe_sc',
-                esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the shortcode with your own settings here.', 'webinar-ignition' ),
+                esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
                 esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
             );
             ?>
@@ -685,13 +685,13 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 				<div class="auto_action_footer" style="padding: 15px;">
 					<button type="button" class="blue-btn-44 btn cloneAutoAction" style="color:#FFF;float:none;">
 						<i class="icon-copy"></i> <?php 
-        esc_html_e( 'Clone current', 'webinar-ignition' );
+        esc_html_e( 'copy', 'webinar-ignition' );
         ?>
 					</button>
 
 					<button type="button" class="blue-btn btn deleteAutoAction" style="color:#FFF;float:none;">
 						<i class="icon-remove"></i> <?php 
-        esc_html_e( 'Delete', 'webinar-ignition' );
+        esc_html_e( 'delete', 'webinar-ignition' );
         ?>
 					</button>
 				</div>
@@ -885,7 +885,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
             ( isset( $webinar_data->cta_iframe_sc ) ? $webinar_data->cta_iframe_sc : '' ),
             esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
             'cta_iframe_sc',
-            esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the shortcode with your own settings here.', 'webinar-ignition' ),
+            esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
             esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
         );
         ?>
@@ -956,7 +956,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 					<div class="auto_action_footer auto_action auto_action_time_visible" style="padding: 15px;">
 						<button type="button" id="cloneMainAutoAction" class="blue-btn-44 btn" style="color:#FFF;float:none;">
 							<i class="icon-copy"></i> <?php 
-        esc_html_e( 'Clone current', 'webinar-ignition' );
+        esc_html_e( 'copy', 'webinar-ignition' );
         ?>
 						</button>
 					</div>
@@ -973,7 +973,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 			<div class="editSection">
 				<div class="inputTitle">
 					<div class="inputTitleCopy" ><?php 
-        echo esc_html__( 'Multiple CTA with Unlimited Shortcodes', 'webinar-ignition' );
+        echo esc_html__( 'Unlimited CTA with Shortcodes', 'webinar-ignition' );
         ?></div>
 				</div>
 				<div class="inputSection" >
@@ -981,7 +981,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 						<?php 
         printf( 
             /* translators: %s: URL to the help article about multiple CTAs */
-            esc_html__( 'Multiple CTA allows you create as many CTAs as you need and show each according to video play time. Also add shortcodes like <code>[products category="women"]</code>, polls, quiz inside. <a href="%s" target="_blank">Read more...</a>', 'webinar-ignition' ),
+            esc_html__( 'Umlimited CTA allows you create as many CTAs as you need and show each according to video play time. Also add shortcodes like <code>[products category="women"]</code>, polls, quiz inside. <a href="%s" target="_blank">Read more...</a>', 'webinar-ignition' ),
             'https://webinarignition.tawk.help/article/do-you-also-have-only-one-action-in-webinar'
          );
         ?>
@@ -1143,7 +1143,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
                     ( isset( $additional_autoaction['cta_iframe_sc'] ) ? $additional_autoaction['cta_iframe_sc'] : '' ),
                     esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
                     'additional-autoaction__cta_iframe_sc__' . $index,
-                    esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the shortcode with your own settings here.', 'webinar-ignition' ),
+                    esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
                     esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
                 );
                 ?>
@@ -1213,13 +1213,13 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 							<div class="auto_action_footer" style="padding: 15px;">
 								<button type="button" class="blue-btn-44 btn cloneAutoAction" style="color:#FFF;float:none;">
 									<i class="icon-copy"></i> <?php 
-            esc_html_e( 'Clone current', 'webinar-ignition' );
+            esc_html_e( 'copy', 'webinar-ignition' );
             ?>
 								</button>
 	
 								<button type="button" class="blue-btn btn deleteAutoAction" style="color:#FFF;float:none;">
 									<i class="icon-remove"></i> <?php 
-            esc_html_e( 'Delete', 'webinar-ignition' );
+            esc_html_e( 'delete', 'webinar-ignition' );
             ?>
 								</button>
 							</div>

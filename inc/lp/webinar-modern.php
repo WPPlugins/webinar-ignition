@@ -131,12 +131,12 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 	$show                 = true;
 	$webinar_tabs_setting = (array) $webinar_tabs_setting;
 
-	if ( ! empty( $webinar_tabs_setting['type'] ) && 'qa_tab' === $webinar_tabs_setting['type'] && 'hide' === trim($webinar_data->webinar_qa) ) {
-		$show = false;
+	if ( ! empty( $webinar_tabs_setting['type'] ) && 'qa_tab' === $webinar_tabs_setting['type'] ) {
+		$show = true;
 	}
 
-	if ( ! empty( $webinar_tabs_setting['type'] ) && 'giveaway_tab' === $webinar_tabs_setting['type'] && 'hide' === trim($webinar_data->webinar_giveaway_toggle) ) {
-		$show = false;
+	if ( ! empty( $webinar_tabs_setting['type'] ) && 'giveaway_tab' === $webinar_tabs_setting['type'] ) {
+		$show = true;
 	}
 
 	if ( $show ) {
@@ -286,6 +286,10 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
 		}
 
+		#cta-controls-bar {
+			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
+		}
+
 		.showOnVideo{
 			background-color: #ced4d969 !important;
 		}
@@ -344,6 +348,15 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 			</div>
 		</div>
 	</div>
+	<?php 
+		if('live' === $webinar_type && current_user_can('administrator')) {
+			?>
+
+			<div id="cta-toggle-parent-container">
+			</div>
+	<?php
+		}
+	?>
 </div>
 <?php
 $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // Default to '0' if not set
@@ -385,9 +398,6 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 				if( 'live' === $webinar_type ){
 					?>
 					<div class="sidebar-toggle-container <?php echo count( $webinar_aside ) > 0 ? 'sidebar-visible' : ''; ?>">
-						<!-- <svg width="40px" height="40px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-							<path d="M13 5V19M16 8H18M16 11H18M16 14H18M6.2 19H17.8C18.9201 19 19.4802 19 19.908 18.782C20.2843 18.5903 20.5903 18.2843 20.782 17.908C21 17.4802 21 16.9201 21 15.8V8.2C21 7.0799 21 6.51984 20.782 6.09202C20.5903 5.71569 20.2843 5.40973 19.908 5.21799C19.4802 5 18.9201 5 17.8 5H6.2C5.0799 5 4.51984 5 4.09202 5.21799C3.71569 5.40973 3.40973 5.71569 3.21799 6.09202C3 6.51984 3 7.07989 3 8.2V15.8C3 16.9201 3 17.4802 3.21799 17.908C3.40973 18.2843 3.71569 18.5903 4.09202 18.782C4.51984 19 5.07989 19 6.2 19Z" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-						</svg> -->
 						<svg id="sidebarToggleIcon" width="40px" height="40px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 							<!-- Initially, this is the "Close" icon  -->
 							<path d="M9 6L15 12L9 18" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -540,9 +550,9 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 									}
 								?>
 							</style>
-							<div id="webinarTabsContent" class="wi-p-3 h-auto">
-								<div class="webinarTabsContent-inner default-template-sidebar webinarTabsContent-inner-absolute h-auto">
-									<div class="wi-tab-content h-auto">
+							<div id="webinarTabsContent" class="wi-p-3">
+								<div class="webinarTabsContent-inner default-template-sidebar webinarTabsContent-inner-absolute">
+									<div class="wi-tab-content">
 										<?php
 
 										if (

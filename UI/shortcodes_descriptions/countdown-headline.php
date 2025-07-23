@@ -25,7 +25,7 @@ $webinarId = $webinar_data->id;
 		<p class="wi-desc-top"><?php echo esc_html__('Countdown Headline', 'webinar-ignition'); ?></p>
 		<p class="code-example">
 			<span class="code-example-value">[wi_webinar_block id="<?php echo esc_attr($webinarId); ?>" block="countdown_headline"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied. Input into your content!', 'webinar-ignition'); ?></span>
 		</p>
 		<p class="wi-desc-bottom text-light text-base"> <?php echo esc_html__('Countdown Headline', 'webinar-ignition'); ?> </p>

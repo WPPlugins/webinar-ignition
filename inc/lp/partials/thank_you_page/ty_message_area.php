@@ -103,7 +103,7 @@ $video_source     = ! empty( $shortcode_params['custom_video_url'] ) ? ( $shortc
 	} elseif ( 'html' === $webinar_data->ty_cta_type || $webinar_data->ty_cta_type == '' ) {
 		webinarignition_display(
 			$webinar_data->ty_cta_html,
-			__( '<h3>Looking Forward To Seeing You<br/> On The Webinar!</h3><p>An email is being sent to you with all the information. If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
+			__( '<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information. If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
 		);
 	} elseif ( 'image' === $webinar_data->ty_cta_type ) {
 		echo "<img src='";

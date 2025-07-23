@@ -32,8 +32,19 @@ restore_previous_locale();
 $name                     = ! empty( $leadinfo->name ) ? $leadinfo->name : '';
 $email                    = ! empty( $leadinfo->email ) ? $leadinfo->email : '';
 $allow_qa_edit_name_email = ! empty( $webinar_data->webinar_qa_edit_name_email ) && 'allow' === $webinar_data->webinar_qa_edit_name_email;
+$has_qa_tab = false;
 
-if ( 'hide' !== trim($webinar_data->webinar_qa) ) {
+if ( ! empty( $webinar_data->webinar_tabs ) ) {
+	foreach ( $webinar_data->webinar_tabs as $tab ) {
+		if ( isset( $tab['type'] ) && $tab['type'] === 'qa_tab' ) {
+			error_log("checking qa tab: ");
+			$has_qa_tab = true;
+			break;
+		}
+	}
+}
+
+if ( 'hide' !== trim($webinar_data->webinar_qa) || $has_qa_tab ) {
 	?>
 	<?php
 	if ( ! $is_compact ) {
@@ -73,7 +84,7 @@ if ( 'hide' !== trim($webinar_data->webinar_qa) ) {
 			<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/qa-form.php'; ?>
 		</div>
 		<?php
-	} elseif ( 'we' === $webinar_data->webinar_qa ) {
+	} elseif ( 'we' === $webinar_data->webinar_qa || $has_qa_tab ) {
 		?>
 		<div id="askQArea">
 			<?php

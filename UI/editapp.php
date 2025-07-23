@@ -38,7 +38,9 @@ function webinarIgnition_stripslashesFull( $input ) {
 }
 
 $webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
-$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
+if($webinar_data){
+	$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
+}
 $settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
 if ( ! empty( $settings_language ) ) {
 	switch_to_locale( $settings_language );

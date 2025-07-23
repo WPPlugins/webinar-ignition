@@ -100,6 +100,14 @@
 					<input class="registerSupport_field" type="text" name="last_name" id="support_last_name">
 				</p>
 
+				<p id="registerSupport_salutation" class="registerSupport_row">
+					<label for="support_salutation">
+						<?php esc_html_e( 'Salutation', 'webinar-ignition' ); ?>
+					</label>
+
+					<input class="registerSupport_field" type="text" name="salutation" id="support_salutation">
+				</p>
+
 				<p class="registerSupport_row">
 					<button id="registerSupport_button" type="button" class="button radius success">
 						<i class="icon-save"></i> <?php esc_html_e( 'Register', 'webinar-ignition' ); ?>

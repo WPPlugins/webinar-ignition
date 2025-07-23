@@ -67,7 +67,11 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 		$timeString = explode( ' ', $lead->date_picked_and_live )[1];
 		$tz = $lead->lead_timezone;
 		$tz_n = $lead->lead_timezone;
-		$timezone_fn = new DateTimeZone($tz);
+		try {
+			$timezone_fn = new DateTimeZone($tz);
+		} catch (Exception $e) {
+			$timezone_fn = new DateTimeZone('UTC');
+		}
 		// Get the current date and time in the specified timezone_fn
 		$date = new DateTime('now', $timezone_fn);
 		// Get the UTC offset in seconds
@@ -522,7 +526,17 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 
 	} else {
 		if ( property_exists( $webinar_data, 'webinar_date' ) ) {
-			$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );
+			if($lead && is_array($lead) && array_key_exists('lead_browser_and_os', $lead)){
+				$email_lead_timezone = $lead['lead_browser_and_os'];
+				
+				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				
+				$webinarDateObject->setTimezone(new DateTimeZone($email_lead_timezone));
+				$webinarDateObject = $webinarDateObject->format('m-d-Y');
+				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinarDateObject, new DateTimeZone( 'UTC' ) );					
+			}else{
+				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );	
+			}
 		}
 	}
 

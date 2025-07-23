@@ -825,7 +825,7 @@
     var plugin = $.wi_countdown = new Countdown(); // Singleton instance
 		jQuery(document).ready(function ($) {
 			var webinarData = window.webinarData;
-            console.log("countdown window:", window)
+            // console.log("countdown window:", window)
 	
 			var austDay = new Date();
 	

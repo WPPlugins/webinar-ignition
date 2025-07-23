@@ -75,7 +75,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 						<?php
 						webinarignition_display(
 							$webinar_data->ty_ticket_headline,
-							__('Congrats - You Are All Signed Up!', 'webinar-ignition')
+							__('Congratulations! You are signed up!', 'webinar-ignition')
 						);
 						?>
 					</div>
@@ -107,13 +107,12 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 
 
 									<div class="dateIcon">
-										<div class="dateMonth">MONTH</div>
-										<div class="dateDay">DAY</div>
+										
 									</div>
 
 									<div class="dateInfo">
-										<div class="dateHeadline"><?php esc_html_e('Date Chosen Will Be Here', 'webinar-ignition'); ?></div>
-										<div class="dateSubHeadline"><?php esc_html_e('@ Time Chosen local time ', 'webinar-ignition'); ?></div>
+										<div class="dateHeadline"><?php esc_html_e('Date chosen will be here with day name', 'webinar-ignition'); ?></div>
+										<div class="dateSubHeadline"><?php esc_html_e('@ Time chosen local time ', 'webinar-ignition'); ?></div>
 									</div>
 
 									<br clear="left">
@@ -271,7 +270,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 
 												margin-top: -22px;
 												right: 10px;
-												bottom: 10px;
+
 												margin-left: -62px;
 												z-index: 9999;
 												display: none;
@@ -326,7 +325,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 								} elseif ('html' === $webinar_data->ty_cta_type || empty($webinar_data->ty_cta_type)) {
 									webinarignition_display(
 										$webinar_data->ty_cta_html,
-										'<h3>' . __('Looking Forward To Seeing You', 'webinar-ignition') . '<br/> ' . __('On The Webinar!', 'webinar-ignition') . '</h3><p>' . __('An email is being sent to you with all the information. If you want more reminders for the event add the event date to your calendar...', 'webinar-ignition') . '</p>'
+										'<h3>' . __('See you at the webinar!', 'webinar-ignition') . '<br/> ' . '' . '</h3><p>' . __('An email is being sent to you with all the information. If you want more reminders for the event add the event date to your calendar...', 'webinar-ignition') . '</p>'
 									);
 								} elseif ('image' === $webinar_data->ty_cta_type) {
 									echo "<img src='";
@@ -486,7 +485,77 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 			</div>
 
 			<?php require_once WEBINARIGNITION_PATH . 'inc/lp/partials/powered_by.php'; ?>
+<script>
+	
+var playerRoot = document.getElementById( 'wi_ctaVideoPlayer' );
 
+if ( playerRoot ) {
+	var wi_ctaVideoPlayer = videojs("wi_ctaVideoPlayer", {
+		fluid: true,
+		playsinline: true,
+		muted: true,
+		bigPlayButton: false,
+		controls: false,
+		controlBar: false
+	});
+
+	function wi_videojs_do_autoplay(player, muted, success_cb, error_cb) {
+
+		player.muted(muted);
+
+		var played_promise = player.play();
+
+		if ( played_promise !== undefined ) {
+
+			if( success_cb === null ) {
+				success_cb = function() {}
+			}
+
+			if( error_cb === null ) {
+				error_cb = function() {}
+			}
+
+			played_promise.then(success_cb).catch(error_cb);
+		}
+	}
+
+	//Immediate autoplay stopped working in chrome,
+	//Workaround: Play the video programmatically, few seconds after player is ready,
+	// and detect if that fails then do autoplay in muted mode.
+	wi_ctaVideoPlayer.ready(function() {
+		setTimeout(function() {
+
+			wi_ctaVideoPlayer.fluid('true')
+
+			wi_videojs_do_autoplay(wi_ctaVideoPlayer, false, function() {
+				jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+			}, function(error) {
+				console.log(error);
+				wi_videojs_do_autoplay(wi_ctaVideoPlayer, true, function() {
+					jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+				}, function(error) {
+					console.log(error);
+				});
+			});
+
+		}, 500);
+	});
+
+	jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').click(function(e) {
+		e.preventDefault();
+		wi_ctaVideoPlayer.muted(false);
+		jQuery(this).hide();
+		jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+	});
+
+	jQuery('#wi_ctaVideo > .wi_videoPlayerMute').click(function(e) {
+		e.preventDefault();
+		wi_ctaVideoPlayer.muted(true);
+		jQuery(this).hide();
+		jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+	});
+}
+</script>
 
 </body>
 

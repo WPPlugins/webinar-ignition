@@ -215,8 +215,14 @@ if ( ! isset( $campaignID ) ) {
 					$date_picked_formatted = $date_picked->format('m-d-Y');
 
 					// Create a DateTime object for 'today' in the specified timezone
-					$today = new DateTime( 'now', new DateTimeZone( $result->lead_timezone ) );
+					$timezone_string = !empty($result->lead_timezone) ? $result->lead_timezone : get_option('timezone_string');
 
+					// Fallback in case even the site timezone is not set
+					if (empty($timezone_string)) {
+						$timezone_string = 'UTC';
+					}
+					
+					$today = new DateTime('now', new DateTimeZone($timezone_string));
 					// Set the time to the start of the day (midnight)
 					$today->setTime( 0, 0 );
 

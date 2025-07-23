@@ -271,7 +271,7 @@ function webinarignition_generate_key( $length = 32 ) {
 }
 
 
-function webinarignition_live_notification_times( $start_date, $start_time, $webinar_timezone ) {
+function webinarignition_live_notification_times( $start_date, $start_time, $webinar_timezone, $webinar_duration ) {
     // Convert the start date and time into a DateTime object
     $dateTimeString = $start_date[2] . '-' . $start_date[0] . '-' . $start_date[1] . ' ' . $start_time;
     $dateTime = new DateTime($dateTimeString, new DateTimeZone('UTC'));
@@ -300,7 +300,8 @@ function webinarignition_live_notification_times( $start_date, $start_time, $web
 
     // Hour after
     $hourAfter = clone $dateTime;
-    $hourAfter->modify('+1 hour');
+	$webinar_duration = absint( $webinar_duration) + 60 ; // Add 1 hour to the duration;
+    $hourAfter->modify($webinar_duration . ' minutes');
     $notificationTimes['hourafter']['date']  = $hourAfter->format('m-d-Y');
     $notificationTimes['hourafter']['time']  = $hourAfter->format('H:i');
 
@@ -589,12 +590,13 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		'userIp'                    => isset( $_SERVER['REMOTE_ADDR'] ) ? filter_var( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ), FILTER_VALIDATE_IP ) : null,
 		'emailVerificationEnabled'  => ( ! is_user_logged_in() ) ? webinarignition_is_email_verification_enabled( $w ) : false,
 		'translations' => array(
-			'ar_modal_head'         => __( 'AR Data Submitted!', 'webinar-ignition' ),
-			'ar_modal_body'         => __( 'If all went well, the data should be in your autoresponder list. Check your autoresponder list to confirm.', 'webinar-ignition' ),
+			'ar_modal_head'         => __( 'Autoresponder (AR) data submitted!', 'webinar-ignition' ),
+			'ar_modal_body'         => __( 'If everything went well, the data should be in your autoresponder list. Check your autoresponder list to confirm.', 'webinar-ignition' ),
 			'done'                  => __( 'Done', 'webinar-ignition' ),
-			'verify_email_btn'      => __( 'Verify', 'webinar-ignition' ),
-			'verify_email_text'     => __( 'Please enter the code was sent to your email.', 'webinar-ignition' ),
-			'wrong_code_text'       => __( 'Entered code is wrong.', 'webinar-ignition' ),
+			'verify_email_btn'      => __( 'Confirm code', 'webinar-ignition' ),
+			'verify_email_text'     => __( 'Please enter the code. It was sent to your email.', 'webinar-ignition' ),
+			'wrong_code_text'       => __( 'The entered code is incorrect.', 'webinar-ignition' ),
+			'bot_submission'        => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
 			'current_locale'        => $current_locale,
 		),
 
@@ -735,6 +737,25 @@ add_action( 'webinarignition_cron_hook', 'webinarignition_cron_exec' );
 
 function webinarignition_cron_exec() {
 	include WEBINARIGNITION_PATH . 'inc/schedule_notifications.php';
+}
+add_action( 'webinarignition_daily_hook', 'run_on_date_change' );
+
+function run_on_date_change() {
+    global $wpdb;
+
+    // Get the table name
+    $table_db_name = $wpdb->prefix . 'webinarignition';
+
+    // Get all entries from the table
+    $webinars = $wpdb->get_results( "SELECT ID FROM {$table_db_name}", ARRAY_A );
+
+    // Loop through and update each option to an empty value
+    if ( ! empty( $webinars ) ) {
+        foreach ( $webinars as $webinar ) {
+            $webinar_id = $webinar['ID'];
+            update_option( 'webinar_data_restricted_mails' . $webinar_id, array() );
+        }
+    }
 }
 
 
@@ -918,7 +939,12 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 				$user_display_name = trim( sanitize_text_field( $lead_meta['optName'] ) );
 				$names = explode( ' ', $user_display_name, 2 );
 			}
+		}else{
+			$user_display_name = $lead_meta['name'];
+
+			$names[0] = $lead_meta['name'];
 		}
+		
 
 		$user_email = isset($lead_meta['optEmail']) ? sanitize_text_field($lead_meta['optEmail']) : (isset($lead_meta['email']) ? sanitize_text_field($lead_meta['email']) : '');
 		$user_email = !isset($user_email) || $user_email =='' ? $lead->email : $user_email ;
@@ -953,13 +979,21 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 			$last_name = '';
 			if ( ! empty( $names ) ) {
 				$user_data['first_name'] = isset( $names[0] ) ? $names[0] : '';
+				$user_data['user_nicename'] = $user_data['user_nicename'] == '' ? $names[0] : $user_data['user_nicename'];
+				$user_data['display_name'] = $user_data['display_name'] == '' ? $names[0] : $user_data['display_name'];
 				$user_data['last_name'] = isset( $names[1] ) ? $names[1] : '';
 				$last_name = isset( $names[1] ) ? $names[1] : '';
+				$user_display_name =  $user_display_name == '' ? $names[0] : $user_display_name;
+				$user_data['nickname'] = isset( $user_display_name ) ? $user_display_name : '';
+
+
 			}
 
 			$user_id = wp_insert_user( $user_data );
 
 			if ( ! is_wp_error( $user_id ) ) {
+				$user_id = wp_update_user( array( 'ID' => $user_id, 'display_name' => $user_display_name ) );
+
 				update_user_meta( $user_id, 'billing_first_name', $user_display_name );
 				update_user_meta( $user_id, 'billing_last_name', $last_name );
 				$webinarignition_auto_login_password_email = absint( get_option( 'webinarignition_auto_login_password_email', 0 ) );
@@ -1004,6 +1038,140 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 
 	add_action( 'webinarignition_auto_login', 'webinarignition_auto_login_cb', 10, 2 );
 }//end if
+
+add_action( 'webinarignition_auto_register_import', 'webinarignition_auto_register_cb', 10, 2 );
+
+function webinarignition_auto_register_cb( $webinar_id, $lead_id ) {
+	if ( empty( $webinar_id ) || empty( $lead_id ) ) {
+		return; // bail here, missing required IDs
+	}
+	
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+
+	if ( empty( $webinar_data ) ) {
+		return; // bail here, invalid webinar
+	}
+
+	$lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+
+	if ( empty( $lead ) ) {
+		return; // bail here, invalid lead
+	}
+
+	$lead_data = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead->ID, 'wiRegForm', $webinar_data->webinar_date == 'AUTO' ? 'evergreen' : 'live' );
+
+	if ( empty( $lead_data ) ) {
+		$lead_data = array(); // bail here, invalid lead_data
+		$lead_data['meta_value'] =''; // bail here, invalid lead_data
+	}
+
+	$names = array();
+	$user_display_name = '';
+
+	$wiRegForm_data = (array) maybe_unserialize( $lead_data['meta_value'] );
+	$lead_meta = array();
+
+	foreach ( $wiRegForm_data as $field_name => $field ) {
+
+		$field_value = is_array($field) && isset($field['value']) ? sanitize_text_field($field['value']) : $field;
+		$lead_meta[ $field_name ] = $field_value;
+	}
+
+	if ( isset( $lead_meta['optName'] ) ) {
+
+		if ( trim( $lead_meta['optName'] ) == '#firstlast#' ) {
+			$names[]           = isset( $lead_meta['optFName'] ) ? trim( sanitize_text_field( $lead_meta['optFName'] ) ) : '';
+			$names[]           = isset( $lead_meta['optLName'] ) ? trim( sanitize_text_field( $lead_meta['optLName'] ) ) : '';
+			$user_display_name = implode( ' ', $names );
+		} else {
+			$user_display_name = trim( sanitize_text_field( $lead_meta['optName'] ) );
+			$names = explode( ' ', $user_display_name, 2 );
+		}
+	}else{
+		$user_display_name = $lead->name;
+
+		$names[0] = $lead->name;
+	}
+	
+
+	$user_email = isset($lead_meta['optEmail']) ? sanitize_text_field($lead_meta['optEmail']) : (isset($lead_meta['email']) ? sanitize_text_field($lead_meta['email']) : '');
+	$user_email = !isset($user_email) || $user_email =='' ? $lead->email : $user_email ;
+
+	// Do email verification
+	global $wpdb;
+	$table_db_name = $wpdb->prefix . 'webinarignition_verification';
+	$code = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT * FROM {$table_db_name} WHERE email = %s",
+			$user_email
+		),
+		ARRAY_A
+	);
+	
+	// if ( ! isset( $_GET['code'] ) || ( isset($code['code']) && $_GET['code'] != $code['code'])  ) {
+	// 	return; // bail here, invalid verification code
+	// }
+
+	$user              = get_user_by( 'email', $user_email );
+
+	if ( ! $user && false == email_exists( $user_email ) ) {
+		$random_password = wp_generate_password( $length = 12, $include_standard_special_chars = false );
+
+		$user_data = array(
+			'user_login'    => $user_email,
+			'user_email'    => $user_email,
+			'user_pass'     => $random_password,
+			'user_nicename' => $user_display_name,
+			'display_name'  => $user_display_name,
+		);
+		$last_name = '';
+		if ( ! empty( $names ) ) {
+			$user_data['first_name'] = isset( $names[0] ) ? $names[0] : '';
+			$user_data['user_nicename'] = $user_data['user_nicename'] == '' ? $names[0] : $user_data['user_nicename'];
+			$user_data['display_name'] = $user_data['display_name'] == '' ? $names[0] : $user_data['display_name'];
+			$user_data['last_name'] = isset( $names[1] ) ? $names[1] : '';
+			$last_name = isset( $names[1] ) ? $names[1] : '';
+			$user_display_name =  $user_display_name == '' ? $names[0] : $user_display_name;
+			$user_data['nickname'] = isset( $user_display_name ) ? $user_display_name : '';
+
+
+		}
+
+		$user_id = wp_insert_user( $user_data );
+
+		if ( ! is_wp_error( $user_id ) ) {
+			$user_id = wp_update_user( array( 'ID' => $user_id, 'display_name' => $user_display_name ) );
+
+			update_user_meta( $user_id, 'billing_first_name', $user_display_name );
+			update_user_meta( $user_id, 'billing_last_name', $last_name );
+			$webinarignition_auto_login_password_email = absint( get_option( 'webinarignition_auto_login_password_email', 0 ) );
+
+			if ( $webinarignition_auto_login_password_email !== 0 ) {
+				webinarignition_new_user_notification( $user_id, $random_password );
+			}
+		}
+	} else {
+		$user_id = $user->ID;
+
+		$user_data = array(
+			'ID' => $user_id,
+			'user_nicename' => $user_display_name,
+			'display_name'  => $user_display_name,
+		);
+		$last_name = '';
+
+		if ( ! empty( $names ) ) {
+			$user_data['first_name'] = isset( $names[0] ) ? $names[0] : $user->get( 'first_name' );
+			$user_data['last_name']  = isset( $names[1] ) ? $names[1] : '';
+			$last_name = isset( $names[1] ) ? $names[1] : '';
+		}
+
+		wp_update_user( $user_data );
+		update_user_meta( $user_id, 'billing_first_name', $user_display_name );
+		update_user_meta( $user_id, 'billing_last_name', $last_name );
+
+	}//end if
+}
 
 
 add_filter( 'display_post_states', 'webinarignition_display_post_states', 10, 2 );
@@ -1129,4 +1297,15 @@ if ( isset( $_GET['page'] ) && $_GET['page'] == 'webinarignition-dashboard' && i
 
 if ( isset( $_GET['page'] ) && $_GET['page'] == 'webinarignition-dashboard' && isset( $_GET['wi_support_confirmed'] ) && ( $_GET['wi_support_confirmed'] == 'true' || $_GET['wi_support_confirmed'] == true ) ) {
 	update_option( 'wi_support_confirmed', true );
+}
+function wi_get_fse_color_by_slug( $slug ) {
+    $theme_json = wp_get_global_settings( [ 'color', 'palette' ] );
+    if ( isset( $theme_json['theme'] ) && is_array( $theme_json['theme'] ) ) {
+        foreach ( $theme_json['theme'] as $color_item ) {
+            if ( isset( $color_item['slug'] ) && $color_item['slug'] === $slug ) {
+                return $color_item['color'];
+            }
+        }
+    }
+    return null; // Return null if slug not found
 }

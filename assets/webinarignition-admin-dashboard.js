@@ -106,9 +106,11 @@
 			}
 		
 			var webinar_start_time;
+			var webinar_start_duration;
 			if (webinar_date != "AUTO") {
 				webinar_date = $('input[name="webinar_date_submit"]').val();
 				webinar_start_time = $('input[name="webinar_start_time_submit"]').val();
+				webinar_start_duration = $('input[name="webinar_start_duration"]').val();
 			}
 		
 			var webinar_desc = $("#webinar_desc").val(),
@@ -164,6 +166,7 @@
 						webinar_host: webinar_host,
 						webinar_date: webinar_date,
 						webinar_start_time: webinar_start_time,
+						webinar_start_duration: webinar_start_duration,
 						webinar_timezone: $("#webinar_timezone").val(),
 						importcode: $("#importcode").val(),
 						date_format: date_format,
@@ -327,6 +330,134 @@
 					return false;
 				});
 			});
+			jQuery(document).ready(function($) {
+				$('#csv-mapping-form').on('submit', function(e) {
+					e.preventDefault();
+			
+					const data = $(this).serialize();
+			
+					$.post(ajaxurl, {
+						action: 'save_csv_mapping',
+						nonce: wp_nonce,
+						data: data
+					}, function(response) {
+						$('#csv-mapping-response').html('<div class="notice notice-success"><p>' + response.message + '</p></div>');
+					});
+				});
+			});
+			$('#csv-upload-form').on('submit', function(e) {
+				e.preventDefault();
+				console.log('submit');
+			
+				var formData = new FormData(this);
+				formData.append('action', 'reh_wi_handle_csv_preview');
+				formData.append('security', window.wiRegJS.ajax_nonce);
+				formData.append('id', window.webinarId);
+			
+				$.ajax({
+					url: ajaxurl,
+					type: 'POST',
+					data: formData,
+					processData: false,
+					contentType: false,
+					success: function(response) {
+						if (response.success) {
+							const headers = response.data.headers;
+							const filePath = response.data.file;
+							const previewRow = response.data.preview_row;
+					
+							showCsvMappingUI(headers, filePath, previewRow);
+						} else {
+							alert(response.data.message || 'Failed to preview CSV.');
+						}
+					},
+					error: function(error) {
+						console.log(error);
+					}
+				});
+			});
+			function showCsvMappingUI(headers, filePath, previewRow) {
+				headers.unshift('');
+				previewRow.unshift('');
+				const requiredFields = WEBINARIGNITION.webinar_map_labels;
+				let html = '<table><thead><tr><th>Field</th><th>CSV Column</th><th>First Row Value</th></tr></thead><tbody>';
+			
+				requiredFields.forEach(field => {
+					html += `<tr>
+						<td><strong>${field}</strong></td>
+						<td>
+							<select name="map[${field}]">` +
+								headers.map((h, i) => {
+									const isSelected = h === field ? 'selected' : '';
+									return `<option value="${h}" ${isSelected}>${h}</option>`;
+								}).join('') +
+							`</select>
+						</td>
+						<td class="preview-cell" data-field="${field}"></td>
+					</tr>`;
+				});
+			
+				html += `</tbody></table><br>
+				<span id="confirm-mapping" style="
+					display: inline-block;
+					padding: 10px 20px;
+					background-color: #0073aa;
+					color: #fff;
+					border-radius: 4px;
+					cursor: pointer;
+					font-weight: bold;
+					text-align: center;
+				">Upload with Mapping</span>`;				$('#mapping-container').html(html).show();
+			
+				// Populate preview column on change
+				$('#mapping-container select').on('change', function () {
+					const selectedHeader = $(this).val();
+					const previewIndex = headers.indexOf(selectedHeader);
+					const previewValue = previewRow[previewIndex] || '';
+			
+					const fieldKey = $(this).attr('name').match(/\[(.*?)\]/)[1];
+					$(`.preview-cell[data-field="${fieldKey}"]`).text(previewValue);
+				});
+			
+				// Trigger change once to populate defaults
+				$('#mapping-container select').trigger('change');
+			
+				// Submit button logic
+				$('#confirm-mapping').on('click', function () {
+					const mapping = {};
+					$('#mapping-container select').each(function () {
+						const field = $(this).attr('name').match(/\[(.*?)\]/)[1];
+						mapping[field] = $(this).val();
+					});
+					console.log('mapping:', mapping);
+					uploadCsvWithMapping(filePath, mapping);
+				});
+			}
+			
+			function uploadCsvWithMapping(filePath, mapping) {
+				$.ajax({
+					url: ajaxurl,
+					type: 'POST',
+					data: {
+						action: 'reh_wi_handle_csv_upload_mapped',
+						security: window.wiRegJS.ajax_nonce,
+						id:$('input[name="webinarignition_webinar_id"]').val(),
+						mapping: mapping,
+						file: filePath
+					},
+					success: function(response) {
+						if (response.success) {
+							alert('CSV imported successfully.');
+							window.location.reload();
+						} else {
+							alert(response.data || 'Failed to import CSV.');
+						}
+					},
+					error: function(err) {
+						console.log(err);
+					}
+				});
+			}
 			// DELETE LEAD
 			$(".delete_lead").on("click", function () {
 				$ID = $(this).attr("lead_id");
@@ -523,8 +654,6 @@
 					.find("select, input, textarea") // Find all form elements
 					.not("#additional_auto_time_template select") // Exclude select elements inside #additional_auto_time_template div
 					.serializeArray();
-
-
 					var webinarStatus = $("#webinar_status").prop("checked")
 						? "published"
 						: "draft";
@@ -716,17 +845,11 @@
 			// Function to check if webinar was moved forward via AJAX
 			function checkIfMovedForward() {
 				console.log(originalValues);
-				const currentDate = $("[name='webinar_date']").val();
+				const currentDate = $("[name='webinar_date_submit']").val();
 				const currentTime = $("[name='webinar_start_time_submit']").val();
 				const currentTimezone = $("[name='webinar_timezone']").val();
 				const webinar_id = $("[name='wi_webinar_id_resend_mail']").val();
-		
-				// If nothing changed, return false
-				if (currentDate === originalValues.date && 
-					currentTime === originalValues.time && 
-					currentTimezone === originalValues.timezone) {
-					return Promise.resolve(false);
-				}
+	
 		
 				// Send data to WordPress via AJAX
 				return $.ajax({
@@ -755,7 +878,7 @@
 			$("[name='webinar_date'], [name='webinar_start_time'], #webinar_timezone").on('change', function() {
 				checkIfMovedForward().then(function(isMovedForward) {
 					originalValues = {
-						date: $("[name='webinar_date']").val(),
+						date: $("[name='webinar_date_submit']").val(),
 						time: $("[name='webinar_start_time_submit']").val(),
 						timezone: $("[name='webinar_timezone']").val()
 					};
@@ -867,7 +990,7 @@
 							opacity: 0.6,
 							cursor: "not-allowed"
 						});
-						$("#"+btnId).html(icon + " Saving");
+						$("#"+btnId).html(icon + " Sending");
 				} else{
 					$("#"+btnId).html("Yes");
 					$("#" + btnId)
@@ -897,7 +1020,7 @@
 					action: "notification_current_user",
 					security: wp_nonce,
 					notify_current_user: $("#notify_current_user").val(),
-					wi_webinar_date_resent_mail: $("#webinar_date").val(),
+					wi_webinar_date_resent_mail: $("[name='webinar_date_submit']").val(),
 					webinar_start_time_submit: $("[name='webinar_start_time_submit']").val(),
 					wi_webinar_id_resend_mail: $("#wi_webinar_id_resend_mail").val(),
 				}, 
@@ -1128,9 +1251,9 @@
 			  .find(".toggleIcon")
 			  .toggleClass("icon-chevron-up icon-chevron-down");
 
-			  $('html, body').animate({
-				scrollTop: $(`#${sectionId}`).offset().top - 200
-			  }, 1000);
+			//   $('html, body').animate({
+			// 	scrollTop: $(`#${sectionId}`).offset().top - 200
+			//   }, 1000);
 
 		  }
 		
@@ -1343,7 +1466,34 @@
 				$(this).appendTo("#we_answered_questions");
 			}
 		});
+		$(".webinarStatus").on("click", function () {
+			$new_status = $(this).attr("data");
+			$old_status = $("#webinar_switch").val();
+			if($old_status != $new_status && $new_status) {
+				$("#webinar_switch").val($new_status);
 
+
+				$(".webinarStatus").removeClass("webinarStatusSelected");
+				$(this).addClass("webinarStatusSelected");
+				$.post(
+					ajaxurl,
+					{
+						action: 'webinarignition_update_admin_webinar_status',
+						webinarId: webinar_id,
+						security: wp_nonce,
+						webinar_switch: $new_status
+					},
+					function(response) {
+						// Success callback
+						if(response.success) {
+							// Handle success response
+							alert('Webinar status updated successfully!');
+						}
+						console.log(response); // optional: to see the response from the server
+					}
+				); 
+			}
+		});
 		// Mark Q As Read
 		$(".markAsReadQ").on("click", function () {
 			$getID = $(this).attr("data-id");
@@ -1389,28 +1539,6 @@
 				WEBINARIGNITION.translations.search_leads_placeholder
 			);
 
-		// Master Switch Settings
-
-		$(".webinarStatus").on("click", function () {
-			$getData = $(this).attr("data");
-
-			$("#webinar_switch").val($getData);
-
-			$(".webinarStatus").removeClass("webinarStatusSelected");
-			$(this).addClass("webinarStatusSelected");
-			$.post(
-				ajaxurl,
-				{
-					action          :   'webinarignition_update_webinar_status',
-					webinarId       :   webinar_id,
-					security        :   wp_nonce,
-					webinar_switch  :   $getData
-				}
-			);  
-
-			return false;
-		});
-
 		// Creation -- Show / Hide Based On Type
 		$("#cloneapp").on("change", function () {
 			$data = $(this).val();
@@ -1421,7 +1549,7 @@
 				//Live
 				// show all the bits
 				$(
-					"#createToggle1, #createToggle2, #createToggle3, .weCreateRight, .weDashRight, .date_formats, .time_formats, #webinar_language"
+					"#createToggle1, #createToggle2, #createToggle3, #createToggle4, .weCreateRight, .weDashRight, .date_formats, .time_formats, #webinar_language"
 				).show();
 				$(".importArea").hide();
 				if (window.matchMedia("(max-width: 786px)").matches) {
@@ -1452,12 +1580,12 @@
 				// 	$("#applang").trigger("change");
 				// 	$("#plan_upgrade_notice_live_webinars").show();
 				// }
-				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "690px");
+				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "800px");
 
 			} else if ($data == "auto") {
 				//EG
 				// hide time settings...
-				$("#createToggle1, #createToggle2, #createToggle3, .importArea").hide();
+				$("#createToggle1, #createToggle2, #createToggle3, #createToggle4, .importArea").hide();
 
 				$(".weCreateRight, .weDashRight, .date_formats, .time_formats").show();
 				if (window.matchMedia("(max-width: 786px)").matches) {
@@ -3041,7 +3169,7 @@
 							input.attr("name", id);
 						});
 					}
-
+				
 					wp.editor.remove(editorId);
 					wp.editor.initialize(editorId, {
 						tinymce: {

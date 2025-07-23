@@ -72,6 +72,12 @@ class WebinarignitionAjax {
     }
 
     public static function webinarignition_register_support() {
+        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) && !current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [
+                'message' => 'Invalid security token',
+            ], 403 );
+            exit;
+        }
         $data = self::webinarignition_get_form_data();
         if ( empty( $data['app_id'] ) || empty( $data['support_stuff_url'] ) && empty( $data['host_presenters_url'] ) ) {
             self::error_response( array(
@@ -121,78 +127,8 @@ class WebinarignitionAjax {
                 'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!', 'webinar-ignition' ),
             ) );
         }
-        if ( !empty( $host_presenters_url ) ) {
-            $support_link = $webinar_data->webinar_permalink . '?console&_wi_host_token=' . $_wi_support_token;
-            ob_start();
-            ?>
-			<p id="registerSupport_url" class="registerSupport_row" style="text-align: center;">
-				<label for="support_link">
-					<?php 
-            esc_html_e( 'Save this link to enter Live console next time without entering your email and name.', 'webinar-ignition' );
-            ?>
-				</label>
-
-				<input id="support_link" class="registerSupport_field" onclick="this.select()" type="text" value="<?php 
-            echo esc_url( $support_link );
-            ?>" readonly>
-			</p>
-
-			<p class="registerSupport_row" style="text-align: center;">
-				<?php 
-            printf( wp_kses( 
-                /* translators: %1$s: opening anchor tag, %2$s: closing anchor tag */
-                __( '%1$slogin Live console%2$s.', 'webinar-ignition' ),
-                array(
-                    'a' => array(
-                        'href'  => array(),
-                        'class' => array(),
-                    ),
-                )
-             ), '<a href="' . esc_url( $support_link ) . '" class="button radius success">', '</a>' );
-            ?>
-			</p>
-			<?php 
-            $content = ob_get_clean();
-        } else {
-            $support_link = add_query_arg( array(
-                'console'           => '',
-                '_wi_support_token' => $_wi_support_token,
-            ), $webinar_data->webinar_permalink );
-            ob_start();
-            ?>
-			<p id="registerSupport_url" class="registerSupport_row" style="text-align: center;">
-				<label for="support_link">
-					<?php 
-            esc_html_e( 'Save this link to enter Live console next time without entering your email and name.', 'webinar-ignition' );
-            ?>
-				</label>
-
-				<input id="support_link" class="registerSupport_field" onclick="this.select()" type="text" value="<?php 
-            echo esc_url( $support_link );
-            ?>" readonly>
-			</p>
-
-			<p class="registerSupport_row" style="text-align: center;">
-				<?php 
-            printf( wp_kses( 
-                /* translators: %1$s: opening anchor tag, %2$s: closing anchor tag */
-                __( '%1$slogin Live console%2$s.', 'webinar-ignition' ),
-                array(
-                    'a' => array(
-                        'href'  => array(),
-                        'class' => array(),
-                    ),
-                )
-             ), '<a href="' . esc_url( $support_link ) . '" class="button radius success">', '</a>' );
-            ?>
-			</p>
-			<?php 
-            $content = ob_get_clean();
-        }
-        //end if
         self::webinarignition_success_response( array(
-            'data'    => $data,
-            'replace' => $content,
+            'data' => $data,
         ) );
     }
 

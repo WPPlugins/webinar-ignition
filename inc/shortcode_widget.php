@@ -221,7 +221,7 @@ function webinarignition_widget( $atts ) {
 					<?php webinarignition_display( isset($webinar_data->lp_optin_spam) ? $webinar_data->lp_optin_spam : '', __( '* Your data is safe with us *', 'webinar-ignition' ) ); ?>
 				</div>
 				<?php if ( get_option( 'webinarignition_show_footer_branding' ) ) { ?>
-					<div class="powered_by_text_wrap" style="margin-top: 15px;"> <a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>" target="_blank"> <b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b> </a>
+					<div class="powered_by_text_wrap" > <a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>" target="_blank"> <b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b> </a>
 </div>
 				<?php } ?>
 			</div>

@@ -24,6 +24,8 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 		$request_uri = get_the_permalink(WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id));
 	}else{
 		$request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw($_SERVER['REQUEST_URI']) : '';
+		$request_uri = strtok($request_uri, '?');
+
 	}
 		$thank_you_page_url = ( isset($webinar_data->webinar_switch) && 'live' === $webinar_data->webinar_switch ) 
         ? wp_parse_url($request_uri, PHP_URL_PATH) . '?live' 
@@ -33,6 +35,7 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 		$thank_you_page_url .= '&' . rawurlencode( $paid_code );
 	}
 }
+
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
 $login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
 $reg_page_url  		 = $request_uri.'?first=' . $name . '&email=' . $email . $readonly;//phpcs:ignore
@@ -60,7 +63,16 @@ $ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
 	data-auto-login-enabeled ="<?php echo esc_attr( $login ); ?>"
 	data-webinar-status="<?php echo esc_attr( $webinar_status ); ?>"
 >
-
+<?php
+$webinarignition_enable_honeypot_field        = absint(get_option('webinarignition_enable_honeypot_field', 1));
+$webinarignition_enable_honeypot_field        = $webinarignition_enable_honeypot_field == 1 ? true : false;
+if ( $webinarignition_enable_honeypot_field ) {
+	?>
+	<span style="display:none;">
+		<input type="text" id="full_name_pot" class="full_name_pot" name="full_name" value="" autocomplete="off" >
+	</span>
+	<?php
+} ?>
 <div class="informationBox">
 	<h2 style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #b3b3b3;"><?php echo esc_html( $webinar_data->webinar_desc ); ?></h2>
 	<h4 style="font-weight:normal;"><?php echo esc_html( $webinar_data->webinar_host ); ?></h4>

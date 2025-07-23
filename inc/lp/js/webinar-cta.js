@@ -99,6 +99,12 @@ jQuery.fn.extend({
 				}
 			);
 
+			$(document.body).on('wi_video_replay', function () {
+				console.log('Replay button clicked!');
+				// Optional: Reset or restart your CTA logic here
+				WI_CTA.reset();
+			});
+
 			$(document).on("wi_cta_show", function (e, ctaIndex) {
 				let cta_element_id = "wi-cta-" + ctaIndex;
 				let cta_tab = $("#" + cta_element_id + "-tab");
@@ -217,9 +223,15 @@ jQuery.fn.extend({
 						.children("a")
 						.attr("id")
 						.replace("-tab", "");
-					$("div#webinarTabsContent #" + wi_cta_tab_index);
+					$("div#webinarTabsContent #" + wi_cta_tab_index).hideCTA();
 				});
 
+				if ( $('[id^="tab-"][id$="-tab"]').length === 0 ) {
+					// If NO matching tabs exist, remove the classes
+					$("#webinarVideo").removeClass("wi-col-lg-9");
+					$("#webinarSidebar").removeClass("wi-col-lg-3");
+				}
+				
 			$("div.wi-cta-tab").each(function (i, div) {
 				if ($(div).hasClass("wi-cta-tab-keep") === false) {
 					// $(div).hide();

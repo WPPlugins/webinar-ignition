@@ -124,9 +124,6 @@ function webinarignition_display_time_picker($num, $data, $title, $id, $help, $p
 
 <?php
 }
-
-// DISPLAY EDIT TOGLE
-
 function webinarignition_display_edit_toggle($icon, $title, $ID, $exta)
 {
 ?>
@@ -138,25 +135,27 @@ function webinarignition_display_edit_toggle($icon, $title, $ID, $exta)
 
 			<div class="editableSectionTitle">
 				<p class="wi-heading">
-					<?php echo esc_html__($title, 'webinar-ignition'); ?>
+					<?php echo esc_html($title); ?>
 				</p>
-				<p class="editableSectionTitleSmall"><?php if ($exta == '') {
-															echo esc_html__('Not Setup yet...', 'webinar-ignition');
-														} else {
-															echo esc_html__($exta, 'webinar-ignition');
-														} ?></p>
+				<p class="editableSectionTitleSmall">
+					<?php
+					if (empty($exta)) {
+						echo esc_html__('Not Setup yet...', 'webinar-ignition');
+					} else {
+						echo esc_html($exta);
+					}
+					?>
+				</p>
 			</div>
 		</div>
 		<div class="editableSectionToggle">
-			<i class="toggleIcon  icon-chevron-down icon-2x"></i>
+			<i class="toggleIcon icon-chevron-down icon-2x"></i>
 		</div>
-
-
-
 	</div>
 	<div class="editableSectionSep"></div>
 <?php
 }
+
 
 // Display Info Block
 function webinarignition_display_info($title, $info)
@@ -524,7 +523,8 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 {
 	$is_webinar_public = WebinarignitionManager::webinarignition_is_webinar_public($webinar_data);
 	$public_params = str_replace('{{webinar_id}}', $num, $params);
-	$protected_params = str_replace('{{webinar_id}}', $webinar_data->hash_id, $params);
+	$protected_params = str_replace('{{webinar_id}}', isset($webinar_data->hash_id) ? $webinar_data->hash_id : '', $params);
+
 
 	$name     = $id;
 	$multiple = '';
@@ -556,31 +556,33 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 	$sec_identifier = "wi_design_".$id;
 	$section_titles = [
 		"custom_registration_page" => [
-			"Registration Page Shortcodes",
-			"Select your desired page for webinar registration shortcodes.",
+			__('Registration Page Shortcodes', 'webinar-ignition'),
+			__('Select your desired page for webinar registration shortcodes.', 'webinar-ignition'),
 			" icon-user"
 		],
 		"custom_thankyou_page" => [
-			"Thank You Page Shortcodes",
-			"Select your desired thank you page shortcodes shortcodes.",
+			__('Thank You Page Shortcodes', 'webinar-ignition'),
+			__('Select your desired thank you page shortcodes shortcodes.', 'webinar-ignition'),
 			" icon-copy"
 		],
 		"custom_webinar_page" => [
-			"Webinar Page Shortcodes",
-			"Select your desired webinar page shortcodes.",
+			__('Webinar Page Shortcodes', 'webinar-ignition'),
+			__('Select your desired webinar page shortcodes.', 'webinar-ignition'),
 			" icon-desktop"
 		],
 		"custom_countdown_page" => [
-			"Webinar Countdown page Shortcodes and templates",
-			"Select your desired webinar countdown page shortcodes.",
+			__('Webinar Countdown page Shortcodes and templates', 'webinar-ignition'),
+			__('Select your desired webinar countdown page shortcodes.', 'webinar-ignition'),
 			" icon-time"
 		],
 		"custom_replay_page" => [
-			"Webinar Replay Page Templates and Shortcodes",
-			"Select your desired shortcodes for webinar replay page.",
+			__('Webinar Replay Page Templates and Shortcodes', 'webinar-ignition'),
+			__('Select your desired shortcodes for webinar replay page.', 'webinar-ignition'),
 			" icon-reply"
 		],
 	];
+
+
 	webinarignition_display_edit_toggle(
 		$section_titles[$id][2],
 		$section_titles[$id][0],
@@ -878,9 +880,11 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 
 
 			<div class="wi-sec">
+				<?php if($id != "custom_registration_page" && $id != "custom_webinar_page"){  ?>
 				<div class="inputTitle">
 					<div class="inputTitleCopy text-md mb-15"><?php echo esc_html__('Available shortcodes', 'webinar-ignition'); ?></div>
 				</div>
+				<?php } ?>
 
 				<div class="inputSection shortcodesList <?php echo esc_html($sec_identifier); ?>">
 					<?php
@@ -991,7 +995,7 @@ function webinarignition_display_webinar_tabs_section($webinar_data)
 
 					<div class="auto_action_footer" style="padding: 15px;">
 						<button type="button" class="blue-btn btn deleteWebinarTab" style="color:#FFF;float:none;">
-							<i class="icon-remove"></i> <?php esc_html_e('Delete', 'webinar-ignition'); ?>
+							<i class="icon-remove"></i> <?php esc_html_e('delete', 'webinar-ignition'); ?>
 						</button>
 					</div>
 				</div>
@@ -1080,7 +1084,7 @@ function webinarignition_display_webinar_tabs_section($webinar_data)
 
 				<div class="auto_action_footer" style="padding: 15px;">
 					<button type="button" class="blue-btn btn deleteWebinarTab" style="color:#FFF;float:none;">
-						<i class="icon-remove"></i> <?php esc_html_e('Delete', 'webinar-ignition'); ?>
+						<i class="icon-remove"></i> <?php esc_html_e('delete', 'webinar-ignition'); ?>
 					</button>
 				</div>
 			</div>
@@ -1177,11 +1181,11 @@ function webinarignition_display_time_tags_section($webinar_data)
 
 				<div class="auto_action_footer" style="padding: 15px;">
 					<button type="button" class="blue-btn-44 btn cloneTrackingTag" style="color:#FFF;float:none;">
-						<i class="icon-copy"></i> <?php esc_html_e('Clone', 'webinar-ignition'); ?>
+						<i class="icon-copy"></i> <?php esc_html_e('delete', 'webinar-ignition'); ?>
 					</button>
 
 					<button type="button" class="blue-btn btn deleteTrackingTag" style="color:#FFF;float:none;">
-						<i class="icon-remove"></i> <?php esc_html_e('Delete', 'webinar-ignition'); ?>
+						<i class="icon-remove"></i> <?php esc_html_e('delete', 'webinar-ignition'); ?>
 					</button>
 				</div>
 			</div>
@@ -1307,11 +1311,11 @@ function webinarignition_display_time_tags_section($webinar_data)
 
 							<div class="auto_action_footer" style="padding: 15px;">
 								<button type="button" class="blue-btn-44 btn cloneTrackingTag" style="color:#FFF;float:none;">
-									<i class="icon-copy"></i> <?php esc_html_e('Clone', 'webinar-ignition'); ?>
+									<i class="icon-copy"></i> <?php esc_html_e('copy', 'webinar-ignition'); ?>
 								</button>
 
 								<button type="button" class="blue-btn btn deleteTrackingTag" style="color:#FFF;float:none;">
-									<i class="icon-remove"></i> <?php esc_html_e('Delete', 'webinar-ignition'); ?>
+									<i class="icon-remove"></i> <?php esc_html_e('delete', 'webinar-ignition'); ?>
 								</button>
 							</div>
 						</div>

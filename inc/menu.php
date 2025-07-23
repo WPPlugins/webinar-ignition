@@ -25,11 +25,24 @@ function check_freemius_update_available() {
     // return version_compare( $data->version, $installed, '>' );
 }
 
+function is_webinarignition_wporg_update_available() {
+    if ( !function_exists( 'get_plugin_updates' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/update.php';
+    }
+    // Get update info - wordpress built in update system
+    $update_plugins = get_site_transient( 'update_plugins' );
+    if ( isset( $update_plugins->response['webinarignition/webinarignition.php'] ) || isset( $update_plugins->response['webinar-ignition/webinarignition.php'] ) ) {
+        return true;
+    }
+    return false;
+}
+
 function get_latest_plugin_version_from_wporg(  $plugin_slug  ) {
     $option_key = 'wi_latest_version_in_wp_org';
     $data = get_option( $option_key );
     $current_time = time();
     $one_day = 24 * 60 * 60;
+    // $one_day = 1;
     // Check if version is cached and not expired
     if ( is_array( $data ) && isset( $data['version'], $data['timestamp'] ) ) {
         if ( $current_time - $data['timestamp'] < $one_day ) {
@@ -51,6 +64,8 @@ function get_latest_plugin_version_from_wporg(  $plugin_slug  ) {
         return ( isset( $data['version'] ) ? $data['version'] : false );
         // fallback to old version if available
     }
+    // Webinarignition::print_pre($api);
+    // wp_die();
     // Save new version and timestamp
     update_option( $option_key, array(
         'version'   => $api->version,
@@ -61,25 +76,40 @@ function get_latest_plugin_version_from_wporg(  $plugin_slug  ) {
 
 function webinarignition_get_pending_notifications_count(  $menu_item = "all"  ) {
     $notif_count = 0;
-    $latest_version = get_latest_plugin_version_from_wporg( 'webinar-ignition' );
-    $current_version = ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : null );
-    update_option( 'webinarignition_update_available', false );
-    $update_flag = false;
-    if ( $latest_version && $current_version && version_compare( $current_version, $latest_version, '<' ) ) {
-        if ( !$update_flag ) {
-            update_option( 'webinarignition_update_available', true );
-        }
-    }
+    $is_pending_activation = webinarignition_fs()->is_pending_activation();
+    $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+    // $latest_version = "0.0.0";
+    // Check if activation is pending and user is not registered
+    // var_dump($is_pending_activation); // false
+    // Webinarignition::print_pre($is_pending_activation);
+    // wp_die();
+    // $latest_version = get_latest_plugin_version_from_wporg('webinar-ignition');
+    // $current_version = defined('WEBINARIGNITION_VERSION') ? WEBINARIGNITION_VERSION : null;
+    // update_option('webinarignition_update_available', false);
+    // $update_flag = false;
+    // if (webinarignition_fs()->is__premium_only()) {
+    // 	if (check_freemius_update_available()) {
+    // 		if (!$update_flag) {
+    // 			update_option('webinarignition_update_available', true);
+    // 		}
+    // 	}
+    // } else {
+    // 	if ($latest_version && $current_version && version_compare($current_version, $latest_version, '<')) {
+    // 		if (!$update_flag) {
+    // 			update_option('webinarignition_update_available', true);
+    // 		}
+    // 	}
+    // }
     // If the update flag is set, increment the count
-    if ( get_option( 'webinarignition_update_available', false ) ) {
+    // if (get_option('webinarignition_update_available', false)) {
+    // 	$notif_count++;
+    // }
+    if ( is_webinarignition_wporg_update_available() ) {
         $notif_count++;
     }
     if ( $menu_item == "changelog" ) {
         return $notif_count;
     }
-    // 3. Your existing activation check
-    $is_pending_activation = webinarignition_fs()->is_pending_activation();
-    $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
     if ( !$is_pending_activation && !$is_registered ) {
         $notif_count++;
     }
@@ -230,6 +260,14 @@ function webinarignition_admin_menu() {
     }
     add_submenu_page(
         'webinarignition-dashboard',
+        __( 'Grid View', 'webinar-ignition' ),
+        __( 'Grid View', 'webinar-ignition' ),
+        'manage_options',
+        'webinarignition_grid',
+        'webinarignition_grid_submenu_page'
+    );
+    add_submenu_page(
+        'webinarignition-dashboard',
         __( 'NEW Built in Meeting', 'webinar-ignition' ),
         __( 'NEW Built in Meeting', 'webinar-ignition' ),
         'manage_options',
@@ -243,14 +281,6 @@ function webinarignition_admin_menu() {
         'manage_options',
         'webinarignition_support',
         'webinarignition_support_submenu_page'
-    );
-    add_submenu_page(
-        'webinarignition-dashboard',
-        __( 'Webinarignition Grid', 'webinar-ignition' ),
-        __( 'Webinarignition Grid', 'webinar-ignition' ),
-        'manage_options',
-        'webinarignition_grid',
-        'webinarignition_grid_submenu_page'
     );
     add_submenu_page(
         'webinarignition-dashboard',
@@ -487,11 +517,17 @@ function webinarignition_display_general_settings_tab() {
         $email_verification = ( isset( $_POST['webinarignition_email_verification'] ) ? sanitize_text_field( $_POST['webinarignition_email_verification'] ) : '' );
         $email_verification = ( $email_verification ? absint( $email_verification ) : 0 );
         update_option( 'webinarignition_email_verification', absint( $email_verification ) );
+        $use_grid_custom_color = ( isset( $_POST['webinarignition_use_grid_custom_color'] ) ? sanitize_text_field( $_POST['webinarignition_use_grid_custom_color'] ) : '' );
+        $use_grid_custom_color = ( $use_grid_custom_color ? absint( $use_grid_custom_color ) : 0 );
+        update_option( 'webinarignition_use_grid_custom_color', absint( $use_grid_custom_color ) );
         update_option( 'webinarignition_email_verification_template', sanitize_textarea_field( filter_input( INPUT_POST, 'webinarignition_email_verification_template' ) ) );
         $post_webinarignition_registration_auto_login = sanitize_text_field( $_POST['webinarignition_registration_auto_login'] );
+        $webinarignition_enable_honeypot_field = ( isset( $_POST['webinarignition_enable_honeypot_field'] ) ? sanitize_text_field( $_POST['webinarignition_enable_honeypot_field'] ) : 0 );
         $webinarignition_registration_shortcode = sanitize_text_field( $_POST['webinarignition_registration_shortcode'] );
         $post_webinarignition_registration_auto_login = ( $post_webinarignition_registration_auto_login ? absint( $post_webinarignition_registration_auto_login ) : 0 );
         update_option( 'webinarignition_registration_auto_login', $post_webinarignition_registration_auto_login );
+        $webinarignition_enable_honeypot_field = ( $webinarignition_enable_honeypot_field ? absint( $webinarignition_enable_honeypot_field ) : 0 );
+        update_option( 'webinarignition_enable_honeypot_field', $webinarignition_enable_honeypot_field );
         update_option( 'webinarignition_registration_shortcode', $webinarignition_registration_shortcode );
         $post_webinarignition_auto_login_password_email = absint( filter_input( INPUT_POST, 'webinarignition_auto_login_password_email' ) );
         if ( 0 === $post_webinarignition_registration_auto_login ) {
@@ -502,6 +538,8 @@ function webinarignition_display_general_settings_tab() {
         update_option( 'webinarignition_hide_top_admin_bar', $post_webinarignition_hide_top_admin_bar );
         update_option( 'webinarignition_footer_text', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text' ) ) );
         update_option( 'webinarignition_footer_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text_color' ) ) );
+        update_option( 'webinarignition_brand_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_color' ) ) );
+        update_option( 'webinarignition_brand_contrast_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_contrast_color' ) ) );
     }
     //end if
     $webinarignition_show_footer_branding = get_option( 'webinarignition_show_footer_branding' );
@@ -517,12 +555,16 @@ function webinarignition_display_general_settings_tab() {
         $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '' );
     }
     $webinarignition_registration_auto_login = absint( get_option( 'webinarignition_registration_auto_login', 1 ) );
+    $webinarignition_enable_honeypot_field = absint( get_option( 'webinarignition_enable_honeypot_field', 1 ) );
     $webinarignition_email_verification = get_option( 'webinarignition_email_verification', 0 );
+    $webinarignition_use_grid_custom_color = get_option( 'webinarignition_use_grid_custom_color', 0 );
     $webinarignition_email_verification_template = WebinarignitionManager::webinarignition_get_webinarignition_email_verification_template();
     $webinarignition_auto_login_password_email = absint( get_option( 'webinarignition_auto_login_password_email', 0 ) );
     $webinarignition_hide_top_admin_bar = absint( get_option( 'webinarignition_hide_top_admin_bar', 1 ) );
     $webinarignition_footer_text = get_option( 'webinarignition_footer_text', '' );
     $webinarignition_footer_text_color = get_option( 'webinarignition_footer_text_color', '#3f3f3f' );
+    $webinarignition_brand_color = get_option( 'webinarignition_brand_color', '#3f3f3f' );
+    $webinarignition_brand_contrast_color = get_option( 'webinarignition_brand_contrast_color', '#ffffff' );
     global $wpdb;
     $table_db_name = $wpdb->prefix . 'webinarignition';
     $webinars = $wpdb->get_results( "SELECT * FROM `{$table_db_name}`", ARRAY_A );

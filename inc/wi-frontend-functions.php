@@ -520,10 +520,6 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                     if ( isset( $lead->lead_status ) && 'attending' === $lead->lead_status && !empty( $webinar_data->limit_lead_visit ) && $webinar_data->limit_lead_visit == 'enabled' ) {
                         set_query_var( 'webinarignition_page', 'closed' );
                         webinarignition_display_webinar_attending_page( $webinar_data, $webinar_id );
-                    } elseif ( isset( $input_get['confirmed'] ) ) {
-                        // Live Thank You page
-                        set_query_var( 'webinarignition_page', 'thank_you' );
-                        webinarignition_display_thank_you_page( $webinar_data, $webinar_id );
                     } else {
                         set_query_var( 'webinarignition_page', 'webinar' );
                         webinarignition_do_late_lockout_redirect( $webinar_data );
@@ -1137,7 +1133,7 @@ if ( !function_exists( 'webinarignition_register_frontend_scripts' ) ) {
             'webinarignition_video_js',
             $assets . 'video-js-8.17.4/video-js.min.js',
             array(),
-            '8.17.4',
+            WEBINARIGNITION_VERSION,
             false
         );
         wp_enqueue_script( 'moment' );
@@ -2430,7 +2426,7 @@ if ( !function_exists( 'webinarignition_console_page_scripts' ) ) {
                 'bootstrap',
                 $assets . 'js/bootstrap.min.js',
                 array('jquery'),
-                '3.4.1',
+                WEBINARIGNITION_VERSION,
                 true
             );
             // wp_enqueue_script( 'summernote', $assets . 'js/summernote.min.js', array( 'jquery', 'bootstrap' ), '0.8.18', true );
@@ -2445,7 +2441,7 @@ if ( !function_exists( 'webinarignition_console_page_scripts' ) ) {
                 'bootbox',
                 $assets . 'js/bootbox.min.js',
                 array('jquery', 'bootstrap'),
-                '5.5.2',
+                WEBINARIGNITION_VERSION,
                 true
             );
             wp_enqueue_script(

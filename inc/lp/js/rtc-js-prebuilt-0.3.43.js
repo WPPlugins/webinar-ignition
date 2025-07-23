@@ -492,6 +492,9 @@ var VideoSDKMeeting = /*#__PURE__*/function () {
                     key: "micId",
                     value: micId || ""
                 }, {
+                    key: "speakerId",
+                    value: speakerId || ""
+                }, {
                     key: "participantCanToggleRealtimeTranscription",
                     value: typeof participantCanToggleRealtimeTranscription === "boolean" ? participantCanToggleRealtimeTranscription ? "true" : "false" : false
                 }, {
@@ -603,7 +606,8 @@ var VideoSDKMeeting = /*#__PURE__*/function () {
                 language = _i18n.lang;
             var _audioConfig = audioConfig,
                 micQuality = _audioConfig.quality,
-                micId = _audioConfig.micId;
+                micId = _audioConfig.micId,
+                speakerId = _audioConfig.speakerId;
             var _realtimeTranscriptio = realtimeTranscription,
                 realtimeTranscriptionEnabled = _realtimeTranscriptio.enabled,
                 realtimeTranscriptionVisible = _realtimeTranscriptio.visible;

@@ -26,7 +26,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[wi_webinar_block id="<?php echo esc_attr($webinarId); ?>" block="global_webinar_title"]</span><!--
-				--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+				--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 				--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">
@@ -38,7 +38,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[wi_webinar_block id="<?php echo esc_attr($webinarId); ?>" block="global_host_name"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">
@@ -47,7 +47,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[wi_webinar_block id="<?php echo esc_attr($webinarId); ?>" block="global_webinar_giveaway"]</span><!--
-			--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+			--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 			--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">
@@ -66,7 +66,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="global_lead_name"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 
@@ -80,7 +80,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="global_lead_email"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">
@@ -90,7 +90,7 @@ if (! empty($is_list)) {
 
 			<p class="code-example">
 				<span class="code-example-value">[webinarignition_footer]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">

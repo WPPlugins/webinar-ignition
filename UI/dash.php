@@ -298,28 +298,46 @@ esc_html_e( 'Buy Now', 'webinar-ignition' );
 		</div>
 	</div>
 	<div class="webinar_welcome_right_container">
+
+		<?php 
+$is_pending_activation = webinarignition_fs()->is_pending_activation();
+$is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+$sandbox_wp_environment_domains = array('instawp.xyz', 'tastewp.com', 'playground.wordpress.net');
+$current_host = $_SERVER['HTTP_HOST'];
+// Check if current host matches any of the sandbox domains
+$is_sandbox = false;
+foreach ( $sandbox_wp_environment_domains as $sandbox_domain ) {
+    if ( strpos( $current_host, $sandbox_domain ) !== false ) {
+        $is_sandbox = true;
+        break;
+    }
+}
+if ( !WP_FS__IS_LOCALHOST && !$is_sandbox ) {
+    if ( wp_validate_boolean( $is_pending_activation ) || !$is_registered ) {
+        require WEBINARIGNITION_PATH . 'UI/opt-in/optin-popup-section-link.php';
+    }
+}
+?>
+		<div class="webinar_dashboard_box_design wi_licence_box">
+		<?php 
+echo wp_kses_post( sprintf(
+    /* translators: 1: free setup link, 2: sign up link, 3: free trial link, 4: live webinar link (English), 5: German webinar link */
+    __( '%2$s for a 30-day %3$s and enjoy our free setup and training.</br>
+		Want to see WebinarIgnition in action? Join the %4$s in English language, on %5$s or watch it on-demand.', 'webinar-ignition' ),
+    '<a href="https://webinarignition.com/meet-us/#unlimited-plus-license" target="_blank" rel="noopener noreferrer">' . esc_html__( 'free setup', 'webinar-ignition' ) . '</a>',
+    '<a href="https://webinarignition.com/#" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now', 'webinar-ignition' ) . '</a>',
+    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'free trial', 'webinar-ignition' ) . '</a>',
+    '<a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'live webinar next Thursday', 'webinar-ignition' ) . '</a>',
+    '<a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Wednesday in German', 'webinar-ignition' ) . '</a>'
+) );
+?>
+
+		</div>
 		<div class="webinar_dashboard_box_design wi_video">
 			<iframe width="100%" height="300px" src="https://www.youtube.com/embed/7IDiVQXnwZI?si=76TDj9zrlYR8u_OJ" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 		</div>
 		<div class="webinar_dashboard_box_design wi_video">
 			<iframe width="100%" height="300px" src="https://www.youtube.com/embed/L12pNLZUfSI?si=v7J554IDZFamuGz1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 		</div>
-
-		<?php 
-$is_pending_activation = webinarignition_fs()->is_pending_activation();
-$is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
-$site = webinarignition_fs()->get_site();
-$is_playground = true;
-$is_localhost = true;
-if ( class_exists( 'FS_Site' ) && $site instanceof FS_Site ) {
-    $is_playground = $site::is_playground_wp_environment_by_host( $_SERVER['HTTP_HOST'] );
-    $is_localhost = $site->is_localhost();
-}
-if ( !$is_localhost && !$is_playground ) {
-    if ( wp_validate_boolean( $is_pending_activation ) || !$is_registered ) {
-        require WEBINARIGNITION_PATH . 'UI/opt-in/optin-popup-section-link.php';
-    }
-}
-?>
 	</div>
 </div>

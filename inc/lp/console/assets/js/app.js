@@ -4226,7 +4226,7 @@
                 }
             }, r.default.createElement("a", {
                 id: "youtube-live-button",
-                href: "https://www.youtube.com/live_dashboard",
+                href: "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution",
                 target: "_blank"
             }, r.default.createElement("span", {
                 className: "button-icon-wrapper-left"
@@ -4234,7 +4234,7 @@
                 style: {
                     marginBottom: "5px"
                 }
-            })), "Go to Youtube Live"))) : "", r.default.createElement("br", {
+            })), "Use the build in meeting and streaming solution"))) : "", r.default.createElement("br", {
                 clear: "all"
             }))))
         }

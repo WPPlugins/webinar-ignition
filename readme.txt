@@ -6,7 +6,7 @@ Tags: webinar, stream, live, zoom, seminar
 Requires at least: 5.0
 Tested up to: 6.8
 Requires PHP: 7.2.5
-Stable tag: 4.02.0
+Stable tag: 4.03.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -420,6 +420,94 @@ As I cannot test it for free, I cannot find a starting point with ZOOM Webinar. 
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team help validate, triage and handle any security vulnerabilities. [Report a security vulnerability.](https://patchstack.com/database/vdp/webinar-ignition)
 
 == Changelog ==
+
+= 4.03.32 + 4.03.33 2025.07.23 =
+
+* Security fix. All update please! 
+Thanks Wordfence for finding, Thx WP.org to get all details and thanks Talha for fixing.
+
+= 4.03.31 2025.07.16 =
+
+= Unlimited Live CTAs triggered with 1 click inside the webinar = 
+
+* Screencast with details soon
+* Added shortcode dropdown in the Maill Editor
+So you can easy fill parameters in CTA URLs
+So forms get prefilled when show inside Webinar CTAs
+
+= import/export =
+
+* Added fields full name, salutation, last name, phone, time zone
+* auto mapping per language
+You export and import with the same column headers/labels
+* with fields mapping beta 
+You import a CSV and can map not matching headers/labels
+On 4.04.0 out of beta
+
+improved:
+
+* Webhooks 
+custom user links fixed
+added salutation and last name
+* Language translations
+fixed a lot of mistranslation
+* Grid view
+matching FSE colors
+or own colors in global settings
+
+= 4.03.0 2025.06.04 =
+
+= Unlimited Live CTAs = 
+
+* Each loading individual
+* Prepare all CTAs and then by 2 clicks publish them
+* Added CTA parameter {EMAIL} {FIRSTNAME}
+To autofill name and email via URL inside iframes of external calendar, checkout, ... pages
+* Added CTA examples inside the "On Air" tab in the live console: 
+tidycal, WooCommerce, Mentimeter, Digistore24, Freemius, Booking/Appointment calendar, democracy polls, group chat wise chat
+
+* Webinar switch function without saving
+To avoid saving wrong status, when save settings and throw participants out.
+* Added Live duration on pages, mails, calendards
+* New webinar grid design
+Following the FSE (Gutenberg) colors
+Other set brand colors in global settings please
+Enhance the UI of webinar grid settings and add menu item
+* New live calendar icons and date & time on the side
+On the side because date and time could get very long
+* Added honeypot on the live registration to filter bots
+No settings needed. Especially useful on 1-click registration
+* Meeting Audio improvement
+More to come soon via premium beta release inside the account
+* Meeting Admin improvement
+Now unlimited admins can be preview the webinar before the webinar starts
+Without setting status to live, just by click preview webinar room.
+Sure each one should have its on user.
+* improved translation source
+So the auto translation is better
+If you find a more common string, help us
+
+All free to use in the trial. [Sign up now](https://webinarignition.com/#signup) up for a 30-day free trial and enjoy our [free setup service](https://webinarignition.com/meet-us/#unlimited-plus-license).
+Want to see it in action? Join the [live webinar next Thursday](https://webinarignition.com/the-webinar-driving-school/), [(Wednesday in german)](https://webinar.campfiremarketing.de/webinar-fahrschule/) or [watch demo examples on-demand](https://demo.webinarignition.com/).
+
+
+= Soon =
+
+* Time zone of the visitors (80% finished)
+Show the webinar in the right timezone
+* Last 5 minutes registered leads get less mails
+* Trigger Unlimited live CTAs directly inside the webinar
+For easy on host webinars
+
+= Milestones =
+
+* New registrations, Thanks, webinar pages
+Remove most of the settings, because directly to editable
+* Live CTA scene
+to set multiple CTA at once
+* 10000+ streaming users
+* Meeting video scene ideas
+Allow 50 : 50, 66 : 33 videos
 
 = 4.02.0 2025.04.13 =
 

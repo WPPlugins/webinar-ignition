@@ -81,7 +81,7 @@ echo esc_html__( 'Import', 'webinar-ignition' );
 ?></option>
 							</optgroup>
 							<optgroup label="<?php 
-echo esc_attr__( 'Clone Existing', 'webinar-ignition' );
+echo esc_attr__( 'copy', 'webinar-ignition' );
 ?>">
 								<?php 
 global $wpdb;
@@ -112,7 +112,7 @@ $time_format = $time_formats[0];
 							</optgroup>
 						</select>
 						<p class="createTitleCopy2"><?php 
-esc_html_e( 'You can create a live webinar, auto webinar, or clone a webinar', 'webinar-ignition' );
+esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a webinar.', 'webinar-ignition' );
 ?></p>
 					</div>
 
@@ -388,16 +388,14 @@ echo esc_attr( determine_locale() );
 					<div class="importArea" style="display:none;">
 						<div class="createTitleCopy1"><?php 
 esc_html_e( 'Import Campaign', 'webinar-ignition' );
-?>: <span style="font-weight:normal;"><?php 
-esc_html_e( 'Clone From External WI Webinar', 'webinar-ignition' );
-?></span>
+?>: 
 						</div>
 						<p class="createTitleCopy2"><?php 
 esc_html_e( 'Paste in the export code below from another WI campaign...', 'webinar-ignition' );
 ?></p>
 						<textarea id="importcode" style="width:100%; height: 150px;"
 							placeholder="<?php 
-esc_html_e( 'add import code here...', 'webinar-ignition' );
+esc_html_e( 'Add import code here...', 'webinar-ignition' );
 ?>"></textarea>
 					</div>
 
@@ -730,6 +728,16 @@ echo esc_attr( date_i18n( $time_format ) );
 ?>" />
 					</div>
 
+					<div class="weDashSection" id="createToggle4">
+						<span class="weDashSectionTitle"><?php 
+esc_html_e( 'Event Duration', 'webinar-ignition' );
+?> *
+							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
+						</span>
+						<br clear="right">
+						<input type="number" class="inputField inputFieldDash elem" name="webinar_start_duration" id="webinar_start_duration" value="60" />
+					</div>
+
 					<div class="weDashSection" id="createToggle3">
 						<span class="weDashSectionTitle"><?php 
 esc_html_e( 'Event Timezone', 'webinar-ignition' );
@@ -737,7 +745,7 @@ esc_html_e( 'Event Timezone', 'webinar-ignition' );
 							<span class="weDashSectionIcon"><i class="icon-globe"></i></span>
 						</span>
 						<br clear="right">
-						<select name="webinar_timezone" id="webinar_timezone" class="inputField inputFieldDash elem" required>
+						<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone  inputField inputFieldDash elem" required>
 							<?php 
 // Get the timezone from WordPress general settings
 $timezone_string = get_option( 'timezone_string' );
@@ -826,7 +834,7 @@ esc_html_e( 'Reference', 'webinar-ignition' );
 ?></span>
 			<span class="wi-time">
 				<?php 
-esc_html_e( 'Time now:', 'webinar-ignition' );
+esc_html_e( 'Current time:', 'webinar-ignition' );
 ?> <span class="timezoneRefZ"></span>
 			</span>
 		</div>

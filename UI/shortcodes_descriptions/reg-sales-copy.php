@@ -21,7 +21,7 @@ $webinarId = $webinar_data->id;
 
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_sales_copy"]</span><!--
-	--><span class="code-example-copy"><?php esc_html_e('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php esc_html_e('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php esc_html_e('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<?php if (! empty($is_list)) {	?>

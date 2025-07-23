@@ -244,6 +244,12 @@ if ( !function_exists( 'webinarignition_get_lp_main_headline' ) ) {
 if ( !function_exists( 'webinarignition_get_video_area' ) ) {
     function webinarignition_get_video_area(  $webinar_data, $display = false, $content_width = null  ) {
         global $webinarignition_shortcode_params;
+        $settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
+        if ( !empty( $settings_language ) ) {
+            switch_to_locale( $settings_language );
+            unload_textdomain( 'webinar-ignition' );
+            load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+        }
         $uid = wp_unique_id( 'ctaAreaVideo-' );
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         $shortcode_params = ( !is_null( $webinarignition_shortcode_params ) ? (array) $webinarignition_shortcode_params[$webinar_data->id] : array() );
@@ -290,7 +296,7 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
 						</button>
 						<video id="wi_ctaVideoPlayer" class="video-js vjs-default-skin wi_videoPlayer" disablePictureInPicture oncontextmenu="return false;" src="<?php 
                 echo esc_url( $video_source );
-                ?>" type="video/mp4">
+                ?>" playsinline preload="auto" type="video/mp4">
 					</div>
 					<?php 
             } else {
@@ -310,8 +316,189 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
         if ( !$display ) {
             return $html;
         }
-        echo wp_kses_post( $html );
-        //phpcs:ignore
+        $all_html_tags = array(
+            'a'          => true,
+            'abbr'       => true,
+            'address'    => true,
+            'area'       => true,
+            'article'    => true,
+            'aside'      => true,
+            'audio'      => true,
+            'b'          => true,
+            'base'       => true,
+            'bdi'        => true,
+            'bdo'        => true,
+            'blockquote' => true,
+            'body'       => true,
+            'br'         => true,
+            'button'     => true,
+            'canvas'     => true,
+            'caption'    => true,
+            'cite'       => true,
+            'code'       => true,
+            'col'        => true,
+            'colgroup'   => true,
+            'data'       => true,
+            'datalist'   => true,
+            'dd'         => true,
+            'del'        => true,
+            'details'    => true,
+            'dfn'        => true,
+            'dialog'     => true,
+            'div'        => true,
+            'dl'         => true,
+            'dt'         => true,
+            'em'         => true,
+            'embed'      => true,
+            'fieldset'   => true,
+            'figcaption' => true,
+            'figure'     => true,
+            'footer'     => true,
+            'form'       => true,
+            'h1'         => true,
+            'h2'         => true,
+            'h3'         => true,
+            'h4'         => true,
+            'h5'         => true,
+            'h6'         => true,
+            'head'       => true,
+            'header'     => true,
+            'hgroup'     => true,
+            'hr'         => true,
+            'html'       => true,
+            'i'          => true,
+            'iframe'     => true,
+            'img'        => true,
+            'input'      => true,
+            'ins'        => true,
+            'kbd'        => true,
+            'keygen'     => true,
+            'label'      => true,
+            'legend'     => true,
+            'li'         => true,
+            'link'       => true,
+            'main'       => true,
+            'map'        => true,
+            'mark'       => true,
+            'menu'       => true,
+            'menuitem'   => true,
+            'meta'       => true,
+            'meter'      => true,
+            'nav'        => true,
+            'noscript'   => true,
+            'object'     => true,
+            'ol'         => true,
+            'optgroup'   => true,
+            'option'     => true,
+            'output'     => true,
+            'p'          => true,
+            'param'      => true,
+            'picture'    => true,
+            'pre'        => true,
+            'progress'   => true,
+            'q'          => true,
+            'rp'         => true,
+            'rt'         => true,
+            'ruby'       => true,
+            's'          => true,
+            'samp'       => true,
+            'script'     => true,
+            'section'    => true,
+            'select'     => true,
+            'small'      => true,
+            'source'     => true,
+            'span'       => true,
+            'strong'     => true,
+            'style'      => true,
+            'sub'        => true,
+            'summary'    => true,
+            'sup'        => true,
+            'table'      => true,
+            'tbody'      => true,
+            'td'         => true,
+            'textarea'   => true,
+            'tfoot'      => true,
+            'th'         => true,
+            'thead'      => true,
+            'time'       => true,
+            'title'      => true,
+            'tr'         => true,
+            'track'      => true,
+            'u'          => true,
+            'ul'         => true,
+            'var'        => true,
+            'video'      => true,
+            'wbr'        => true,
+        );
+        foreach ( $all_html_tags as $tag => $attributes ) {
+            $all_html_tags[$tag] = array_fill_keys( [
+                'class',
+                'id',
+                'style',
+                'src',
+                'href',
+                'alt',
+                'title',
+                'type',
+                'value',
+                'name',
+                'target',
+                'action',
+                'method',
+                'checked',
+                'selected',
+                'placeholder',
+                'width',
+                'height',
+                'border',
+                'align',
+                'valign',
+                'lang',
+                'xml:lang',
+                'aria-label',
+                'role',
+                'data-*',
+                'aria-hidden',
+                'aria-labelledby',
+                'aria-describedby',
+                'rel',
+                'media',
+                'accept',
+                'accept-charset',
+                'charset',
+                'async',
+                'defer',
+                'property',
+                'http-equiv',
+                'content',
+                'viewBox',
+                'd',
+                'x',
+                'y',
+                'viewbox',
+                'preserveAspectRatio',
+                'xmlns',
+                'version',
+                'baseProfile',
+                'required',
+                'readonly'
+            ], true );
+        }
+        echo do_shortcode( wp_kses( $html, array_merge( 
+            wp_kses_allowed_html( 'post' ),
+            // Allow default WordPress post tags and attributes.
+            array(
+                '*' => array(
+                    'style'    => true,
+                    'class'    => true,
+                    'id'       => true,
+                    'data-*'   => true,
+                    'required' => true,
+                    'readonly' => true,
+                ),
+            ),
+            $all_html_tags
+         ) ) );
     }
 
 }

@@ -32,12 +32,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<div class="col-sm-9">
 	
 		<?php
-		$privacy_policy = esc_html__( '{privacy_policy}', 'webinar-ignition' );
-		$imprint = esc_html__( '{imprint}', 'webinar-ignition' );
-		$year = esc_html__( '{year}', 'webinar-ignition' );
-		$site_title = esc_html__( '{site_title}', 'webinar-ignition' );
-
-		$translated_string = sprintf( '%s | %s | © Copyright %s %s', $privacy_policy, $imprint, $year, $site_title );
+		$translated_string = sprintf(
+			// translators: %1$s is the privacy policy, %2$s is the imprint, %3$s is the year, %4$s is the site title.
+			esc_html__( '%1$s | %2$s | © Copyright %3$s %4$s', 'webinar-ignition' ),
+			esc_html__( 'Privacy Policy', 'webinar-ignition' ),
+			esc_html__( 'Imprint', 'webinar-ignition' ),
+			gmdate( 'Y' ),
+			get_bloginfo( 'name' )
+		);
 		?>
 		<textarea name="webinarignition_footer_text" id="webinarignition_footer_text"
 			style="width:100%; height: 75px;" class=""
@@ -70,14 +72,76 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<?php endif; ?>
 
 		<div class="form-group">
-		<label
-		class="col-sm-3 control-label"><?php esc_attr_e( 'Footer Text color', 'webinar-ignition' ); ?></label>
-		<div class="col-sm-9">
-		<input type="text" class="form-control color_picker"
-		name="webinarignition_footer_text_color"
-		value="<?php echo ! empty( $webinarignition_footer_text_color ) ? esc_html( $webinarignition_footer_text_color ) : '#3f3f3f'; ?>">
+			<label
+			class="col-sm-3 control-label"><?php esc_attr_e( 'Footer Text color', 'webinar-ignition' ); ?></label>
+			<div class="col-sm-9">
+			<input type="text" class="form-control color_picker"
+			name="webinarignition_footer_text_color"
+			value="<?php echo ! empty( $webinarignition_footer_text_color ) ? esc_html( $webinarignition_footer_text_color ) : '#3f3f3f'; ?>">
+			</div>
+		</div>
+
+
+		<?php
+		$wi_is_block_theme = wp_is_block_theme();
+ 			if($wi_is_block_theme){
+				?>
+
+					<div class="form-group">
+						<label for="webinarignition_use_grid_custom_color" class="col-sm-3 control-label">
+							<?php esc_html_e( 'Use Custom colors for Grid Layout', 'webinar-ignition' ); ?>
+						</label>
+						<div class="col-sm-9">
+							<input type="checkbox" 
+								class="form-control" 
+								id="webinarignition_use_grid_custom_color"
+								name="webinarignition_use_grid_custom_color"
+								value="1" 
+								<?php checked( 1, absint( $webinarignition_use_grid_custom_color ) ); ?>>
+							<span class="help-block">
+								<?php 
+								esc_html_e( 'If you check this box, the default FSE colors will not be applied to the grid layout on the frontend. Instead, you can select custom colors to change the theme of the grid layout..', 'webinar-ignition' ); 
+								?>
+							</span>
+						</div>
+					</div>
+					<?php
+			}
+		?>
+
+<div id="wiWrapBrandColors" class="wi_wrap_brand_colors <?php if($wi_is_block_theme && $webinarignition_use_grid_custom_color == 0){ echo "wi_hidden";}  ?>">
+		<div class="form-group">
+			<label
+			class="col-sm-3 control-label"><?php esc_attr_e( 'Brand Color', 'webinar-ignition' ); ?></label>
+			<div class="col-sm-9">
+			<input type="text" class="form-control color_picker"
+			name="webinarignition_brand_color"
+			<?php if(wp_is_block_theme() && absint( $webinarignition_use_grid_custom_color ) == 0 ){ ?>
+				value="<?php echo esc_html(wi_get_fse_color_by_slug('base')) ?>"
+			<?php }else {  ?>
+			value="<?php echo ! empty( $webinarignition_brand_color ) ? esc_html( $webinarignition_brand_color ) : '#3f3f3f'; ?>"
+			<?php  } ?>
+			>
+			</div>
+		</div>
+		<div class="form-group">
+			<label
+			class="col-sm-3 control-label"><?php esc_attr_e( 'Brand Contrast Color', 'webinar-ignition' ); ?></label>
+			<div class="col-sm-9">
+			<input type="text" class="form-control color_picker"
+			name="webinarignition_brand_contrast_color"
+			<?php if(wp_is_block_theme() && absint( $webinarignition_use_grid_custom_color ) == 0 ){ ?>
+				value="<?php echo esc_html(wi_get_fse_color_by_slug('contrast')) ?>"
+			<?php }else {  ?>
+			value="<?php echo ! empty( $webinarignition_brand_contrast_color ) ? esc_html( $webinarignition_brand_contrast_color ) : '#ffffff'; ?>"
+			<?php  } ?>
+			>
+			</div>
 		</div>
 		</div>
+		
+
+
 
 		<?php if ( ! empty( $latest_webinar_permalink ) ) : ?>
 			<div class="form-group">
@@ -196,6 +260,18 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<span class="help-block">
 			<?php esc_attr_e( 'Automatically log-in user on webinar registration.', 'webinar-ignition' ); ?><br>
 			<?php esc_attr_e( 'If user email does not found, it will create a new user before auto-login.', 'webinar-ignition' ); ?>
+		</span>
+	</div>
+</div>
+<div class="form-group">
+	<label
+		class="col-sm-3 control-label"><?php esc_attr_e( 'Enable HoneyPot bot catcher field?', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="checkbox" class="form-control" id="webinarignition_enable_honeypot_field"
+			name="webinarignition_enable_honeypot_field"
+			value="1" <?php checked( 1 === absint($webinarignition_enable_honeypot_field), true ); ?>>
+		<span class="help-block">
+			<?php esc_attr_e( 'It checks for bot submissions and clics on registration and stop registration of suspected bot', 'webinar-ignition' ); ?><br>
 		</span>
 	</div>
 </div>

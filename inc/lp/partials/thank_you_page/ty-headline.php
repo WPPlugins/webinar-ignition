@@ -22,7 +22,7 @@ $uid = wp_unique_id( $prefix );
 <div id="<?php echo esc_attr( $uid ); ?>" class="tyHeadlineContainer tyHeadlineContainer-<?php echo esc_attr( $webinarId ); ?>">
 	<div class="tyHeadlineCopy">
 		<div class="optinHeadline1 wiOptinHeadline1">
-			<?php webinarignition_display( $webinar_data->ty_ticket_headline, __( 'Congrats - You Are All Signed Up!', 'webinar-ignition' ) ); ?>
+			<?php webinarignition_display( $webinar_data->ty_ticket_headline, __( 'Congratulations! You are signed up!', 'webinar-ignition' ) ); ?>
 		</div>
 
 		<div class="optinHeadline2 wiOptinHeadline2">

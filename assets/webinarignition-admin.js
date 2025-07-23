@@ -1,3 +1,4 @@
+
 (function($) {
 
 	document.addEventListener('DOMContentLoaded', function() {
@@ -72,6 +73,15 @@
 				$(this).remove();
 			}
 		});
+
+		 $('#webinarignition_use_grid_custom_color').on('change', function() {
+			if ($(this).is(':checked')) {
+				$('#wiWrapBrandColors').removeClass('wi_hidden');
+				} else {
+				$('#wiWrapBrandColors').addClass('wi_hidden');
+				}
+			});
+
 
 		var progress = parseInt( $('#webinarignition-reg-progress-counter').data('progress') );
 		

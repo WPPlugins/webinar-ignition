@@ -7697,6 +7697,7 @@ jQuery(document).ready(function ($) {
                         "ar_lname",
                         "ar_email",
                         "ar_phone",
+                        "ar_salutation",
                         "ar_custom_1",
                         "ar_custom_2",
                         "ar_custom_3",

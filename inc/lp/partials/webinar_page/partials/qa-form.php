@@ -22,7 +22,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 
 	if ( 'chat' === trim($webinar_data->webinar_qa) ) {
 		?>
-		<input type="hidden" id="optName" value="<?php echo esc_html( $name ); ?>">
+		<input type="hidden" id="optName" class="wi_optin_name_d" value="<?php echo esc_html( $name ); ?>">
 		<input type="hidden" id="optEmail" value="<?php echo esc_html( $email ); ?>">
 		<?php
 	} else {
@@ -32,7 +32,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 				value="<?php echo esc_html( $name ); ?>"
 				type="<?php echo $allow_qa_edit_name_email ? 'text' : 'hidden'; ?>"
 				id="optName"
-				class="optNamer2 wiRegForm wiFormControl"
+				class="optNamer2 wiRegForm wiFormControl wi_optin_name_e"
 				placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter Your Full Name...', 'webinar-ignition' ) ); ?>"
 			>
 		</div>

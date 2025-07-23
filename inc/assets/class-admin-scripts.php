@@ -36,28 +36,28 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'picker-js',
                 WEBINARIGNITION_URL . 'inc/js/picker.js',
                 array('jquery'),
-                '1.0.0',
+                WEBINARIGNITION_VERSION,
                 true
             );
             wp_enqueue_script(
                 'picker-date-js',
                 WEBINARIGNITION_URL . 'inc/js/picker.date.js',
                 array('jquery', 'picker-js'),
-                '1.0.0',
+                WEBINARIGNITION_VERSION,
                 true
             );
             wp_enqueue_script(
                 'picker-time-js',
                 WEBINARIGNITION_URL . 'inc/js/picker.time.js',
                 array('jquery', 'picker-js'),
-                '1.0.0',
+                WEBINARIGNITION_VERSION,
                 true
             );
             wp_enqueue_script(
                 'jstz-js',
                 WEBINARIGNITION_URL . 'inc/js/tz.js',
                 array('jquery'),
-                '1.0.0',
+                WEBINARIGNITION_VERSION,
                 true
             );
             wp_register_script(
@@ -90,7 +90,7 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'webinarignition-admin-custom-js',
                 WEBINARIGNITION_URL . 'inc/js/webinarignition-admin-custom.js',
                 array('webinarignition-admin-two'),
-                '2.0.1-' . time(),
+                WEBINARIGNITION_VERSION . time(),
                 false
             );
             $privacy_policy_link = get_privacy_policy_url();
@@ -211,15 +211,15 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'save_and_update'                 => esc_html__( 'Save & Update', 'webinar-ignition' ),
                 'save_past_message'               => esc_html__( 'Kindly select a future date instead of previous to save the webinar. Hint: If like to do an instant participant test, register for webinar from incognito window and set webinar status to live.', 'webinar-ignition' ),
                 'save_past_message_new'           => esc_html__( 'Kindly select a future date instead of previous to save the webinar.', 'webinar-ignition' ),
-                'search_leads_placeholder'        => esc_html__( 'Search Leads Here...', 'webinar-ignition' ),
+                'search_leads_placeholder'        => esc_html__( 'Transfer Leads ...', 'webinar-ignition' ),
                 'future_date_message_line_1'      => esc_html__( 'You have changed the webinar date & time,', 'webinar-ignition' ),
                 'future_date_message_line_2'      => esc_html__( 'so the plugin will do the following', 'webinar-ignition' ),
                 'future_date_message_line_3'      => esc_html__( 'Set the master status to "countdown"', 'webinar-ignition' ),
                 'future_date_message_line_4'      => esc_html__( 'Set notifications for new registrations.', 'webinar-ignition' ),
                 'future_date_message_line_5'      => esc_html__( 'Do you want to notify current attendees?', 'webinar-ignition' ),
-                'future_date_message_line_6'      => esc_html__( 'No. (Will delete current attendees! You can export before) | Yes. Start immediately with "On Sign Up Email”', 'webinar-ignition' ),
-                'future_date_NO_text'             => esc_html__( 'NO', 'webinar-ignition' ),
-                'future_date_Yes_text'            => esc_html__( 'YES', 'webinar-ignition' ),
+                'future_date_message_line_6'      => esc_html__( '3 options: Just click >Save & Update< settings, that will update the webinar start and not change participants list. | No. (Will delete participants list! You can export before) | Yes. Start re-notification immediately with "Confirmation e-mail"', 'webinar-ignition' ),
+                'future_date_NO_text'             => esc_html__( 'No', 'webinar-ignition' ),
+                'future_date_Yes_text'            => esc_html__( 'Yes', 'webinar-ignition' ),
             );
             wp_localize_script( 'webinarignition-admin', 'WEBINARIGNITION', apply_filters( 'webinarignition_admin_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             if ( 'webinarignition_page_webinarignition_settings' === $screen->id ) {
@@ -231,6 +231,7 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                     array(true)
                 );
             }
+            wp_enqueue_editor();
             if ( 'toplevel_page_webinarignition-dashboard' === $screen->id ) {
                 wp_enqueue_script(
                     'webinarignition-webinar',

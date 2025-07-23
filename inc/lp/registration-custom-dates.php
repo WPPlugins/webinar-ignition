@@ -4,11 +4,11 @@
 	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 ?>
 <div class="eventDate" style="border:none; margin:0px; padding: 0 0 10px 0;">
-	<span class="autoTitle">
+	<span class="autoTitle wi_auto_title1">
 		<?php
 		webinarignition_display(
 			$webinar_data->auto_translate_headline1,
-			__( 'Choose a Date To Attend... ', 'webinar-ignition' )
+			__( 'Choose a date to attend... ', 'webinar-ignition' )
 		);
 		?>
 	</span>
@@ -27,7 +27,7 @@
 
 	<div class="autoSep" <?php echo 'yes' === $webinar_data->auto_today ? 'style="display: none;"' : ''; ?> ></div>
 	<div id="webinarTime" <?php echo 'yes' === $webinar_data->auto_today ? 'style="display: none;"' : ''; ?> >
-		<span class="autoTitle"><?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You?', 'webinar-ignition' ) ); ?></span>
+		<span class="autoTitle wi_auto_title_2"><?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You?', 'webinar-ignition' ) ); ?></span>
 		<select id="webinar_start_time">
 			<?php
 			if ( 'no' !== $webinar_data->auto_time_1 ) {

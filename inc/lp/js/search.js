@@ -183,34 +183,37 @@
 // CSV Import
 jQuery(document).ready(function($) {
     // Bind the file upload form submission to AJAX
-    $('#csv-upload-form').on('submit', function(e) {
-        e.preventDefault();
-		console.log('submit');
-        var formData = new FormData(this);
+    
+			
+	
+	// $('#csv-upload-form').on('submit', function(e) {
+    //     e.preventDefault();
+	// 	console.log('submit');
+    //     var formData = new FormData(this);
 
-		formData.append('action', 'reh_wi_handle_csv_upload' );
-		formData.append('security', window.wiRegJS.ajax_nonce );
-		formData.append('id', window.webinarId );
-		// security: window.wiRegJS.ajax_nonce,
-		// id: this.props.webinarProps.webinarId,
-        $.ajax({
-            url: ajaxurl,
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            success: function(response) {
-                console.log(response);
-				if( response.success == true ){
-					window.location.reload();
-				}else{
-					alert('Failed to import');
-				}
-                // Handle the response from the server
-            },
-            error: function(error) {
-                console.log(error);
-            }
-        });
-    });
+	// 	formData.append('action', 'reh_wi_handle_csv_upload' );
+	// 	formData.append('security', window.wiRegJS.ajax_nonce );
+	// 	formData.append('id', window.webinarId );
+	// 	// security: window.wiRegJS.ajax_nonce,
+	// 	// id: this.props.webinarProps.webinarId,
+    //     $.ajax({
+    //         url: ajaxurl,
+    //         type: 'POST',
+    //         data: formData,
+    //         processData: false,
+    //         contentType: false,
+    //         success: function(response) {
+    //             console.log(response);
+	// 			if( response.success == true ){
+	// 				window.location.reload();
+	// 			}else{
+	// 				alert('Failed to import');
+	// 			}
+    //             // Handle the response from the server
+    //         },
+    //         error: function(error) {
+    //             console.log(error);
+    //         }
+    //     });
+    // });
 });

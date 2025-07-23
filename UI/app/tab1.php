@@ -4,6 +4,7 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+$webinar_duration = ( property_exists( $webinar_data, 'webinar_start_duration' ) && isset( $webinar_data->webinar_start_duration ) ? $webinar_data->webinar_start_duration : 60 );
 ?>
 
 <div class="tabber wi-tab-one" id="tab1">
@@ -56,7 +57,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     ?></h2>
 
 					<p><?php 
-    esc_html_e( 'Toggle the event / webinar status', 'webinar-ignition' );
+    esc_html_e( 'Toggle the event / webinar status (instantly without saving)', 'webinar-ignition' );
     ?></p>
 				</div>
 
@@ -222,7 +223,7 @@ if ( WebinarignitionPowerups::webinarignition_is_multiple_support_enabled( $webi
     esc_html_e( 'Enable Multiple Hosts', 'webinar-ignition' );
     ?></strong>
 						<?php 
-    esc_html_e( 'is enabled', 'webinar-ignition' );
+    esc_html_e( 'enabled', 'webinar-ignition' );
     ?>
 					</p>
 					<input
@@ -255,7 +256,7 @@ if ( WebinarignitionPowerups::webinarignition_is_multiple_support_enabled( $webi
     esc_html_e( 'Enable Support Staff', 'webinar-ignition' );
     ?></strong>
 						<?php 
-    esc_html_e( 'is enabled', 'webinar-ignition' );
+    esc_html_e( 'enabled', 'webinar-ignition' );
     ?>
 					</p>
 					<input onclick="this.select()" type="text" class="inputField inputFieldDash wi-input"
@@ -683,6 +684,23 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     echo ( $webinar_data->time_format === 'H:i' ? 'H' : 'false' );
     ?>" />
 				</div>
+				<div class="weDashSection">
+					<span class="weDashSectionTitle"><?php 
+    esc_html_e( 'Event Duration', 'webinar-ignition' );
+    ?>
+						<span class="weDashSectionIcon"><i class="icon-time"></i></span>
+					</span>
+					<br clear="right" />
+					<input type="number" class=" inputField inputFieldDash elem" 
+					name="webinar_start_duration" 
+					id="webinar_start_duration" 
+					value="<?php 
+    echo esc_html( $webinar_duration );
+    ?>"
+					data-time-format="<?php 
+    echo ( $webinar_data->time_format === 'H:i' ? 'H' : 'false' );
+    ?>" />
+				</div>
 
 				<div class="weDashSection">
 					<span class="weDashSectionTitle"><?php 
@@ -695,7 +713,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     $webinarTZ = ( isset( $webinar_data->webinar_timezone ) ? webinarignition_convert_utc_to_tzid( $webinar_data->webinar_timezone ) : '' );
     ?>
 
-					<select name="webinar_timezone" id="webinar_timezone" class="inputField inputFieldDash elem ">
+					<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem ">
 						<?php 
     // Generate the timezone list
     $timezone_options = webinarignition_create_tz_select_list( $webinarTZ, get_user_locale() );
@@ -759,7 +777,7 @@ echo esc_html_e( 'Registration Shortcode', 'webinar-ignition' );
 echo esc_attr( $shortcode_string );
 ?></span>
 					<span class="code-example-copy"><?php 
-echo esc_html__( 'Copy', 'webinar-ignition' );
+echo esc_html__( 'copy', 'webinar-ignition' );
 ?></span>
 					<span class="code-example-copied"><?php 
 echo esc_html__( 'Copied. Input into your content!', 'webinar-ignition' );
@@ -1038,7 +1056,7 @@ esc_html_e( 'Phone', 'webinar-ignition' );
 esc_html_e( 'Sign Up Date', 'webinar-ignition' );
 ?></th>
 						<th width="70"><i class="icon-trash" style="margin-right: 5px;"></i> <?php 
-esc_html_e( 'Delete', 'webinar-ignition' );
+esc_html_e( 'delete', 'webinar-ignition' );
 ?></th>
 					</tr>
 				</thead>

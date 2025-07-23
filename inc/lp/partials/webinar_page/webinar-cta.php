@@ -28,25 +28,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 	?>
 	<div class="webinarVideoCTA">
 		<div class="ctaArea">
-			<div class="cta-overlay-show-icon">
-				<img src="<?php echo esc_url( $assets . 'images/eye-visibility-visible-hide-hidden-show-watch.svg' ); ?>" />
-			</div>
-			<div class="timedUnderArea test-7" id="orderBTN" style="width: 
-			<?php
-			if (isset($webinar_data->live_webinar_ctas_position_radios) && $webinar_data->live_webinar_ctas_position_radios === 'outer') {
-				?> 100%; <?php
-			}
-			else{
-				echo isset( $webinar_data->air_broadcast_message_width ) ? esc_attr( $webinar_data->air_broadcast_message_width ) : '60%';
-			}
-			?>
-			; display: none;margin:auto; <?php echo esc_attr( $styles ); ?>">
-				<div class="cta-overlay-hide-icon">
-					<img src="<?php echo esc_url( $assets . 'images/hide.svg' ); ?>" />
-				</div>
-				<div id="orderBTNCopy"></div>
-				<div id="orderBTNArea"></div>
-			</div>
+			
 		</div>
 	</div>
 	<?php

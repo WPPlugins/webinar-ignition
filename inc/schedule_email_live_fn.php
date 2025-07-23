@@ -31,7 +31,9 @@ function webinarignition_dt_check( $start_date, $end_date, $date_from_db ) {
 // ####################################
 // --------------------------------------------------------------------------------------
 function webinarignition_send_email( $ID, $num, $webinar_data ) {
-
+	if ( $webinar_data->{'email_notiff_' . $num} == 'off' ) {
+		return;
+	}
 	$date_format    = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
 	if ( ! empty( $webinar_data->time_format ) && ( $webinar_data->time_format == '12hour' || $webinar_data->time_format == '24hour' ) ) { // old formats
 			$webinar_data->time_format = get_option( 'time_format', 'H:i' );
@@ -155,10 +157,25 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
 		'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
 		);
+		$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
+		$duration_txt =  esc_html__( 'Duration:', 'webinar-ignition' ) .' '. esc_html( $webinar_duration ) . esc_html__( 'minutes', 'webinar-ignition' );
 
 		$attachments = [$ics_file];
 		if($num == 2 || $num == 1){
-			$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ).' '.$wi_calendar_url, $bdy );
+			$webinar_email_timezone = $lead->lead_browser_and_os ? $lead->lead_browser_and_os : $webinar_data->webinar_timezone;
+			$original_time = $webinar_data->webinar_start_time; // e.g., '2025-05-07 15:00:00'
+			$original_timezone = new DateTimeZone($webinar_data->webinar_timezone); // e.g., 'Asia/Riyadh'
+			$target_timezone = new DateTimeZone($webinar_email_timezone); // e.g., 'Asia/Karachi'
+			
+			// Create DateTime object in original timezone
+			$date = new DateTime($original_time, $original_timezone);
+			
+			// Convert to target timezone
+			$date->setTimezone($target_timezone);
+			
+			// Format using provided format
+			$converted_time = $date->format($time_format);
+			$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $converted_time, $time_format, $webinar_email_timezone, false, $timeonly ).' '.$wi_calendar_url.'<br>'.$duration_txt, $bdy );
 			try {
 				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers, $attachments ) ) {
 					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
@@ -169,11 +186,24 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
 		}else{
+			$webinar_email_timezone = $lead->lead_browser_and_os ? $lead->lead_browser_and_os : $webinar_data->webinar_timezone;
+			$original_time = $webinar_data->webinar_start_time; // e.g., '2025-05-07 15:00:00'
+			$original_timezone = new DateTimeZone($webinar_data->webinar_timezone); // e.g., 'Asia/Riyadh'
+			$target_timezone = new DateTimeZone($webinar_email_timezone); // e.g., 'Asia/Karachi'
+			
+			// Create DateTime object in original timezone
+			$date = new DateTime($original_time, $original_timezone);
+			
+			// Convert to target timezone
+			$date->setTimezone($target_timezone);
+			
+			// Format using provided format
+			$converted_time = $date->format($time_format);
 			if($num == 5 || $num == 4){
 				$bdy = str_replace( 'Date: Join us live on {DATE}', '', $bdy );
 				
 			}else{
-				$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly ), $bdy );
+				$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $converted_time, $time_format, $webinar_email_timezone, false, $timeonly ), $bdy );
 			}
 			try {
 				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers) ) {
@@ -402,6 +432,9 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 		)
 	];
 	$ics_file = generate_icsA_file($event_data);
+	if(!$ics_file){
+		$ics_file = '';
+	}
 	// Add Unsubscribe Text
 	$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
 	<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 

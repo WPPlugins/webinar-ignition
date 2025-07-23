@@ -593,23 +593,6 @@ final class WebinarIgnition {
         if ( empty( $users ) ) {
             return;
         }
-        $support_member = $users[0];
-        $do_login = true;
-        $support_member_user_id = $support_member->ID;
-        if ( is_user_logged_in() ) {
-            $current_user_id = get_current_user_id();
-            if ( $support_member_user_id !== $current_user_id ) {
-                wp_logout();
-            } else {
-                $do_login = false;
-            }
-        }
-        if ( $do_login ) {
-            $support_member_login = $support_member->login;
-            wp_set_current_user( $support_member_user_id, $support_member_login );
-            wp_set_auth_cookie( $support_member_user_id );
-            do_action( 'webinarignition_support_login', $support_member );
-        }
         $support_link = $webinar_data->webinar_permalink . '?console';
         wp_safe_redirect( $support_link );
         exit;

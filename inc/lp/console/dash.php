@@ -60,6 +60,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<li><a href="#" class="webinarStatus <?php echo ( 'replay' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data="replay"><i class="icon-refresh"></i>   <?php esc_html_e( 'Replay', 'webinar-ignition' ); ?></a></li>
 					<li><a href="#" class="webinarStatus <?php echo ( 'closed' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data="closed"><i class="icon-lock"></i>      <?php esc_html_e( 'Closed', 'webinar-ignition' ); ?></a></li>   
 				</ul>
+				<input type="hidden" name="webinar_switch" id="webinar_switch" value="<?php echo esc_html($webinar_data->webinar_switch); ?>">
 			</div>         
 			
 		<?php } ?>    
@@ -109,8 +110,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				?>
 				>
 					<?php
-					$go_to_dash_url      = 'https://www.youtube.com/live_dashboard';
-					$go_to_dash_btn_text = __( 'Go to Youtube Live', 'webinar-ignition' );
+					$go_to_dash_url      = 'https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution';
+					$go_to_dash_btn_text = __( 'Use the build in meeting and streaming solution', 'webinar-ignition' );
 
 					if ( ! empty( $webinar_data->live_dash_url ) ) {
 						$go_to_dash_url = $webinar_data->live_dash_url;
@@ -124,7 +125,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<a
 								id="youtube-live-button"
 								href="<?php echo esc_url( $go_to_dash_url ); ?>" target="_blank">
-								<i class="icon-youtube-play"></i>
+								<i class="fa-video"></i>
 								<?php echo esc_html( $go_to_dash_btn_text ); ?>
 							</a>
 

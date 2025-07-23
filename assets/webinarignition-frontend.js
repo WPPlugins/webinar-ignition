@@ -671,6 +671,7 @@
 			var data = {
 				action: "webinarignition_register_support",
 				formData: formData,
+				nonce : nonce,
 			};
 			var fields = $(".registerSupport_row");
 
@@ -682,9 +683,6 @@
 				data,
 				function (response) {
 					console.log(response);
-					if (response.replace) {
-						$("#registerSupport_container").empty().html($(response.replace));
-					}
 				},
 				function (response) {
 					if (response.errors) {
@@ -749,325 +747,70 @@
 		 * @ByFaheem
 		 */ 
 		jQuery(document).ready(function ($) {
+			$(document).on('click', '.auto_action_header', function (e) {
+				const $current = $(this);
+			
+				// Close all other opened blocks
+				$('.auto_action_header').not($current).each(function () {
+					const $header = $(this);
+					$header.removeClass('active');
+					$header.find('.icon-arrow-up').hide();
+					$header.find('.icon-arrow-down').show();
+					$header.nextAll('.auto_action_body, .auto_action_footer').slideUp();
+				});
+			
+				// Toggle current one
+				$current.toggleClass('active');
+				$current.find('.icon-arrow-up').toggle($current.hasClass('active'));
+				$current.find('.icon-arrow-down').toggle(!$current.hasClass('active'));
+				$current.nextAll('.auto_action_body, .auto_action_footer').slideToggle();
+			});
+
+			$('label.cb-enable, label.cb-disable').on('click', function () {
+				// Find the parent container of the clicked label
+				var parentContainer = $(this).closest('.field.switch');
+		
+				// Find the hidden input field within the same container
+				var hiddenInput = parentContainer.find('input[type="hidden"]');
+		
+				// Determine the new value based on the clicked label's class
+				var newValue = $(this).hasClass('cb-enable') ? 'on' : 'off';
+		
+				// Update the hidden input field's value
+				hiddenInput.val(newValue);
+		
+				// Update the selected state of the labels
+				$(this).addClass('selected').siblings('label').removeClass('selected');
+		
+				// Log the updated value for debugging
+			});
+
 			$("#wi-close-notification, #wi-notification-overlay").click(function () {
 				$("#wi-notification-box").fadeOut().addClass("wi-hidden");
 				$("#wi-notification-overlay").fadeOut().addClass("wi-hidden");
 			});
-			if (!$(".live_webinar_ctas_alignment_radios:checked").length) {
-				// If none are checked, set the center alignment checkbox as checked
-				$("#centerAlign").prop("checked", true);
-			}
 
-			// $(".live_webinar_ctas_alignment_radios").click(function () {
-			// 	// Uncheck all other checkboxes
-			// 	$(".live_webinar_ctas_alignment_radios")
-			// 		.not(this)
-			// 		.prop("checked", false);
-			// });
 
-			if (!$(".live_webinar_ctas_position_radios:checked").length) {
-				// If none are checked, set the center alignment checkbox as checked
-				$("#TabPos").prop("checked", true);
-			}
+			// Function to update container visibility for a specific CTA item
+			function updateContainerVisibility(ctaId) {
+				var isOuter = $('#TabPos' + ctaId).is(':checked');
+				$('.console-if-outer-container' + ctaId).toggle(isOuter);
+				$('.console-if-overlay-container' + ctaId).toggle(!isOuter);
+			}			
 
-			if($(".live_webinar_ctas_position_radios:checked").val() === 'outer'){
-				$(".console-if-outer-container").css("display", "block");
-				$(".console-if-overlay-container").css("display", "none");
-			}
-			else{
-				$(".console-if-overlay-container").css("display", "block");
-				$(".console-if-outer-container").css("display", "none");
-			}
-
-			$(".live_webinar_ctas_position_radios").on("change", function () {
-				if($(this).val() === 'outer'){ 
-					$(".console-if-outer-container").css("display", "block");
-					$(".console-if-overlay-container").css("display", "none");
-				}else{
-					$(".console-if-overlay-container").css("display", "block");
-					$(".console-if-outer-container").css("display", "none");
-				}
-			})
-			// Toggle For On Air
-
-			$(".cb-enable").on("click", function () {
-				var parent = $(this).parents(".switch");
-				var isAmeliaSwitch = parent.hasClass("ameliaSwitch");
-
-				$(".cb-disable", parent).removeClass("selected");
-
-				$(this).addClass("selected");
-
-				if (isAmeliaSwitch) $("#airAmeliaToggle").val("on");
-				else $("#airToggle").val("on");
+			// Initialize visibility for all CTA items on page load
+			$('.additional_auto_action_item').each(function() {
+				var ctaId = $(this).data('cta-id');
+				updateContainerVisibility(ctaId);
 			});
 
-			$(".cb-disable").on("click", function () {
-				var parent = $(this).parents(".switch");
-
-				var isAmeliaSwitch = parent.hasClass("ameliaSwitch");
-
-				$(".cb-enable", parent).removeClass("selected");
-
-				$(this).addClass("selected");
-
-				if (isAmeliaSwitch) $("#airAmeliaToggle").val("off");
-				else $("#airToggle").val("off");
+			// Handle radio button changes with event delegation
+			$(document).on('change', '.live_webinar_ctas_position_radios', function() {
+				// Extract the CTA ID from the radio button's name or ID
+				var ctaId = $(this).attr('name').replace('ctaPosition', '');
+				updateContainerVisibility(ctaId);
 			});
-
-			// Save AIR Settings
-
-			$("#saveAir").on("click", function (e) {
-				saveAirCTA(true);
-			});
-
-			$(".copy-code").css("cursor", "pointer"); // Set pointer cursor
-
 			
-			$(".copy-code").click(function() {
-				var textToCopy = $(this).data("code");
-		
-				// Copy text to clipboard
-				var tempInput = $("<input>");
-				$("body").append(tempInput);
-				tempInput.val(textToCopy).select();
-				document.execCommand("copy");
-				tempInput.remove();
-		
-				// Change text & style
-				$(this).html("Copied!");
-				$(this).css({
-					"color": "#ffffff",
-					"background": "#4CAF50",
-					"transition": "background 0.3s ease-in"
-				});
-		
-				// Restore original text after timeout
-				var element = $(this);
-				setTimeout(function() {
-					element.css({
-						"background": "#ededed",
-						"color": "#4c4c4c",
-						"transition": "background 0.2s ease-in"
-					});
-					element.html(element.data("code")); // Restore original text
-				}, 1300);
-			});
-
-			function checkContentForShortcodesOrIframes(contenta_lower) {
-				// Regular expressions to check for WordPress shortcodes and iframe tags
-				const shortcodeRegex = /\[[^\]]+\]/; // Matches anything inside []
-				const iframeRegex = /<iframe[\s\S]*?>[\s\S]*?<\/iframe>/i; // Matches iframe tags
-				
-				// Check if content contains either shortcodes or iframes
-				const hasShortcode = shortcodeRegex.test(contenta_lower);
-				const hasIframe = iframeRegex.test(contenta_lower);
-				
-				// Set variable to false if neither is found
-				const containsNeither = !hasShortcode && !hasIframe;
-				
-				return containsNeither;
-			}
-
-			function saveAirCTA(show_success_message) {
-				$("#saveAirText").text(WEBINARIGNITION.translations.text_saving);
-
-				var contenta;
-
-				var editor = tinyMCE.get("airCopy_editor");
-
-				if (editor && !editor.isHidden()) {
-					// Ok, the active tab is Visual
-
-					contenta = editor.getContent();
-				} else {
-					// The active tab is HTML, so just query the textarea
-
-					contenta = $("#" + "airCopy_editor").val();
-				}
-
-				// Check if content contains any shortcode using a generic regex
-				var isAdvanceOn = $("#airAmeliaToggle").val();
-				var isAdvancePluginActive = $("#isAdvaceIframeActive").val();
-				var show_alert = true;
-				let contenta_lower = contenta.toLowerCase();
-
-				// Extract all shortcodes
-				let shortcodes = [...contenta_lower.matchAll(/\[([a-z_]+)[^\]]*\]/g)].map(match => match[1]);
-
-				// Check for <iframe> tag
-				let contains_iframe = /<iframe\b[^>]*>/i.test(contenta_lower);
-
-				// Allowed shortcodes
-				let allowed = ['advanced_iframe', 'embedded'];
-
-				// Check if ALL found shortcodes are allowed
-				let only_allowed_shortcodes = shortcodes.every(shortcode => allowed.includes(shortcode));
-
-				// Set show_alert based on conditions
-				show_alert = !(only_allowed_shortcodes && (contains_iframe || shortcodes.length > 0));
-				if (checkContentForShortcodesOrIframes(contenta_lower)) show_alert = false;
-
-				
-				if (shortcodes.includes("advanced_iframe") && WEBINARIGNITION.show_advance_iframe_message) {
-					var message = WEBINARIGNITION.translations.adv_ifram_plus_not_working_shortcode;
-					$("#wi-notification-message").text(message);
-					$("#wi-notification-message").css("color", "red");
-					$("#wi-close-notification").css("background-color", "red");
-					$("#wi-close-notification").css("color", "#fff");
-		
-					$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-					$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-					$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-					return;
-				}
-				if (shortcodes.includes("advanced_iframe") && shortcodes.length > 1) {
-					var message = WEBINARIGNITION.translations.adv_ifram_plus_another_shortcode;
-					$("#wi-notification-message").text(message);
-					$("#wi-notification-message").css("color", "red");
-					$("#wi-close-notification").css("background-color", "red");
-					$("#wi-close-notification").css("color", "#fff");
-		
-					$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-					$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-					$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-					return;
-				}
-
-				if (show_alert) {
-					
-				
-					if (isAdvancePluginActive === "0") {
-						var message = WEBINARIGNITION.translations.adv_iframe_activate;
-						$("#wi-notification-message").text(message + " ");
-						$("#wi-notification-message").css("color", "red");
-						$("#wi-close-notification").css("background-color", "red");
-						$("#wi-close-notification").css("color", "#fff");
-				
-						$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-						$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-				
-						var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-						var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/plugin-install.php?tab=plugin-information&plugin=advanced-iframe';
-				
-						var anchor = $('<a></a>')
-							.attr('href', pluginLink)
-							.text(link)
-							.attr('target', '_blank')
-							.attr('rel', 'noopener noreferrer');
-				
-						$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-						$("#wi-notification-message").append(anchor);
-						return;
-				
-					} else {
-						if (isAdvanceOn !== 'on') {
-							var message = WEBINARIGNITION.translations.adv_iframe_on;
-							$("#wi-notification-message").text(message);
-							$("#wi-notification-message").css("color", "red");
-							$("#wi-close-notification").css("background-color", "red");
-							$("#wi-close-notification").css("color", "#fff");
-				
-							$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-							$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-							$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-							return;
-						}
-					}
-				} else {
-						$("#airAmeliaToggle").val("off");
-						$(".ameliaSwitch .cb-disable").click();
-				}
-
-				var tabName = $("#air_tab_copy").val();
-				var ctaPositionTab = $(
-					".live_webinar_ctas_position_radios:checked"
-				).val()
-				if(ctaPositionTab === "outer" && (!tabName || tabName.trim() === '')){
-					var message = WEBINARIGNITION.translations.tabName_required;
-
-					$("#wi-notification-message").text(message);
-
-					$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-
-					$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-
-					$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-
-					return;
-				}
-				console.log("Position values: ",$(
-					".live_webinar_ctas_position_radios:checked"
-				).val());
-				var $toggle = $("#airToggle").val(),
-					$toggleAmelia = $("#airAmeliaToggle").val(),
-					$html = contenta,
-					$btncopy = $("#air_btn_copy").val(),
-					$tabcopy = $("#air_tab_copy").val(),
-					$btnurl = $("#air_btn_url").val(),
-					$airBroadcastMessageWidth = $("#air_broadcast_message_width").val(),
-					$airBroadcastMessageBgTransparency = $("#air_broadcast_message_bg_transparency").val(),
-					$airBroadcastMessageAlignment = $(
-						".live_webinar_ctas_alignment_radios:checked"
-					).val(),
-					$airBroadcastMessagePosition = $(
-						".live_webinar_ctas_position_radios:checked"
-					).val(),
-					
-					$btncolor = $("#air_btn_color").val(),
-					data = {
-						action: "webinarignition_save_air",
-
-						id: webinarId,
-
-						toggle: "" + $toggle + "",
-
-						toggleAmelia: "" + $toggleAmelia + "",
-
-						airBroadcastMessageWidth: "" + $airBroadcastMessageWidth + "",
-
-						airBroadcastMessageBgTransparency : "" + $airBroadcastMessageBgTransparency + "",
-
-						airBroadcastMessageAlignment:
-							"" + $airBroadcastMessageAlignment + "",
-
-						airBroadcastMessagePosition : ""+$airBroadcastMessagePosition+"",
-
-						btncopy: "" + $btncopy + "",
-
-						tabcopy: "" + $tabcopy + "",
-
-						btnurl: "" + $btnurl + "",
-
-						btncolor: "" + $btncolor + "",
-
-						html: "" + $html + "",
-
-						security: window.wiRegJS.ajax_nonce,
-					};
-
-				$.post(window.ajaxurl, data, function () {
-					if (show_success_message) {
-						var message = WEBINARIGNITION.translations.save_broadcast;
-
-						$("#wi-notification-message").text(message);
-						$("#wi-notification-message").css("color", "black");
-						$("#wi-close-notification").css("background-color", "#457a1a");
-						$("#wi-close-notification").css("color", "#fff");
-
-						
-						$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-
-						$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-
-						$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-
-						// alert("");
-					}
-				});
-
-				return false;
-			}
 		});
 
 		/**
@@ -1121,7 +864,6 @@
 			wiStorageUtil.set("wiLastOpenTab"+ WEBINARIGNITION.webinar.id, $ID);
 
 				if ($('#onairTab').is(':visible')) {
-					console.log("#onairTab is now visible");
 					$('.color-field-picker').colorpicker();
 					const storageKey = "airCopy_editor_content";
 
@@ -1139,7 +881,6 @@
 						const editor = tinymce.get("airCopy_editor");
 						if (editor && savedContent) {
 						  editor.setContent(savedContent);
-						  console.log("Content loaded from localStorage");
 						}
 					};
 

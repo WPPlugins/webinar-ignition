@@ -17,11 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		if ( ! $is_compact ) {
 			?>
 			<label for="webinar_start_date">
-				<h4 class="autoTitle">
+				<h4 class="autoTitle wi_auto_title_3">
 					<?php
 					webinarignition_display(
 						$webinar_data->auto_translate_headline1,
-						__( 'Choose a Date To Attend... ', 'webinar-ignition' )
+						__( 'Choose a date to attend... ', 'webinar-ignition' )
 					);
 					?>
 				</h4>
@@ -49,7 +49,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 			if ( ! $is_compact ) {
 				?>
 				<label for="webinar_start_time">
-					<h4 class="autoTitle"><?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You?', 'webinar-ignition' ) ); ?></h4>
+					<h4 class="autoTitle wi_auto_title_4"><?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You?', 'webinar-ignition' ) ); ?></h4>
 				</label>
 				<?php
 			}
@@ -109,6 +109,11 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<input
 		type="hidden"
 		id="timezone_user"
+		value="<?php echo 'fixed' === $webinar_data->auto_timezone_type ? esc_html( $webinar_data->auto_timezone_custom ) : ''; ?>"
+	>
+	<input
+		type="hidden"
+		id="webinar_timezone"
 		value="<?php echo 'fixed' === $webinar_data->auto_timezone_type ? esc_html( $webinar_data->auto_timezone_custom ) : ''; ?>"
 	>
 	<input type="hidden" id="today_date" value="<?php echo esc_html( gmdate( 'Y-m-d' ) ); ?>">

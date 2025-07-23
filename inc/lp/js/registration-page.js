@@ -468,7 +468,11 @@
         // Handle registration form submission.
         handleSubmit: function(e) {
             window.webinarignition_add_lead_auto = true;
-
+			if($('#full_name_pot').val() != '') {
+				// If honeypot field is filled, do not proceed with email verification
+				alert(wi.translations.bot_submission);
+				return;
+			}
             if (e) {
                 e.preventDefault();
             }
@@ -493,7 +497,9 @@
                 email: v.email,
                 phone: v.phone,
                 ip: wi.userIp,
-                source: 'Optin'
+                source: 'Optin',
+				timezone : $("#webinar_timezone").val()
+
             };
 
             let verifyEmailData = {
@@ -501,6 +507,18 @@
                 security: window.WEBINARIGNITION.nonce,
                 email: data['email'],
                 code: code,
+            };
+			var eve_webinar_data = {
+                action: 'webinarignition_add_lead',
+                security: window.WEBINARIGNITION.nonce,
+                id: wi.webinarId,
+                name: v.fullName,
+                firstName: v.firstName,
+                lastName: v.lastName,
+                email: v.email,
+                phone: v.phone,
+                ip: wi.userIp,
+                timezone: $("#webinar_timezone").val()
             };
 
             if (skipVerifyEmail) {
@@ -532,6 +550,13 @@
                             data['date'] = $("#webinar_start_date").val();
                             data['time'] = $("#webinar_start_time").val();
                             data['timezone'] = $("#timezone_user").val();
+
+                        }
+						if (wi.webinarType === 'evergreen') {
+                            eve_webinar_data['action'] = 'webinarignition_add_lead_auto';
+                            eve_webinar_data['date'] = $("#webinar_start_date").val();
+                            eve_webinar_data['time'] = $("#webinar_start_time").val();
+                            eve_webinar_data['timezone'] = $("#timezone_user").val();
                         }
                         else{
                             data['action'] = 'webinarignition_add_lead';
@@ -1117,14 +1142,77 @@
 
         init: function() {
             // USER TIMEZONE
-            if (wi.webinarType === 'evergreen' && wi.scheduleType !== 'fixed'  ) {
-                wi.userTimezone = jstz.determine_timezone().timezone.olson_tz;
-
-                if( !wi.userTimezone ) {
-                    wi.userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                }
+            wi.userTimezone = jstz.determine_timezone().timezone.olson_tz;
+            if( !wi.userTimezone ) {
+                wi.userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
             }
+			// Create a function to get offset in minutes for a timezone
+			function getTimezoneOffsetMinutes(timeZone) {
+				const now = new Date();
+				const options = { timeZone, timeZoneName: 'short' };
+				const format = new Intl.DateTimeFormat('en-US', options);
+				const parts = format.formatToParts(now);
+				const timeZoneName = parts.find(part => part.type === 'timeZoneName').value;
 
+				// Match offset like "GMT+5" or "GMT-3"
+				const match = timeZoneName.match(/GMT([+-]\d+)/);
+				if (match) {
+					return parseInt(match[1], 10) * 60;
+				}
+				return now.getTimezoneOffset(); // fallback
+			}
+
+			// Get offsets
+			if($('#webinar_timezone').val()){
+				const siteOffset = getTimezoneOffsetMinutes($('#webinar_timezone').val());
+				const userOffset = getTimezoneOffsetMinutes(wi.userTimezone);
+				// Compare
+				if (siteOffset === userOffset) {
+					$('#webinar_timezone').hide(); // Hide the field
+				} else {
+					$('#webinar_timezone').val(wi.userTimezone).trigger('change'); // Set detected TZ
+				}
+			}
+			
+			if(wi.webinarType == 'live'){
+
+				var data = {
+					action  : 'webinarignition_get_tz_time_date',
+					id      : wi.webinarId,
+					userTimezone  : wi.userTimezone,
+				};
+
+                
+
+				// Store Lead - Post
+				$.post(wi.ajaxUrl, data, function (resp) {
+					$('.dateHeadline').html(resp.date);	
+					$('.dateSubHeadline').html(resp.time + " | " + resp.duration);	
+
+				})
+			}else{
+				$('.eventDate').each(function() {
+					if ($(this).hasClass('fixed-type')) {
+						var data = {
+							action  : 'webinarignition_get_tz_time_date_fixed',
+							id      : wi.webinarId,
+							userTimezone  : wi.userTimezone,
+						};
+		
+		
+						// Store Lead - Post
+						$.post(wi.ajaxUrl, data, function (resp) {
+							// Replace content of first span
+							$('.fixed-web-date').text(resp.date);
+									
+							// Replace content of second span
+							$('.fixed-web-time').text(resp.time);
+						})
+					  
+					}
+				  });
+				  
+			}
             wi.videoFixes();
 
             // Set Cookie and increment visited status in db.
@@ -1267,7 +1355,48 @@ if (myPlayer) {
             configurable: true
         });
     }
+	$('#webinar_timezone').change(function() {
+		var selectedTimezone = $(this).val();	
 
+		if(wi.webinarType == 'live'){
+			var data = {
+				action  : 'webinarignition_get_tz_time_date',
+				id      : wi.webinarId,
+				userTimezone  : selectedTimezone,
+			};
+
+
+			// Store Lead - Post
+			$.post(wi.ajaxUrl, data, function (resp) {
+				$('.dateHeadline').html(resp.date);	
+				$('.dateSubHeadline').html(resp.time);	
+
+			})
+		}else{
+			$('.eventDate').each(function() {
+				if ($(this).hasClass('fixed-type')) {
+
+					var data = {
+						action  : 'webinarignition_get_tz_time_date_fixed',
+						id      : wi.webinarId,
+						userTimezone  : selectedTimezone,
+					};
+	
+	
+					// Store Lead - Post
+					$.post(wi.ajaxUrl, data, function (resp) {
+						// Replace content of first span
+						$('.fixed-web-date').text(resp.date);
+								
+						// Replace content of second span
+						$('.fixed-web-time').text(resp.time);
+					})
+				  
+				}
+			  });
+		}
+		// Get Dates	
+	})
     window.customDateFieldsInit = false;
     var wi = Object.assign(initialWebinarignition, wiParsed);
     window.addEventListener('DOMContentLoaded', wi.init);

@@ -25,6 +25,8 @@ $user_full_name = '';
 $user_first_name = '';
 $user_last_name = '';
 $webinar_user_email = '';
+$applang = $webinar_data->webinar_lang;
+
 
 // Only get the required values from INPUT_GET
 if ( isset( $_GET['login'] )&& isset( $_GET['e'] ) && wp_validate_boolean( $_GET['login'] ) ) { // phpcs:ignore
@@ -101,6 +103,58 @@ $webinar_user_email = ( isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( s
 if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
     $alreadyAddedFields = array();
     $wi_showingGDPRHeading = false;
+	$webinarignition_enable_honeypot_field        = absint(get_option('webinarignition_enable_honeypot_field', 1));
+	$webinarignition_enable_honeypot_field        = $webinarignition_enable_honeypot_field == 1 ? true : false;
+	if ( $webinarignition_enable_honeypot_field ) {
+		?>
+		<span style="display:none;">
+			<input type="text" id="full_name_pot" class="full_name_pot" name="full_name" value="" autocomplete="off" >
+		</span>
+		<?php
+	} 
+	if(!property_exists($webinar_data, 'lp_schedule_type') || ($webinar_data->lp_schedule_type === 'fixed')) {
+		?>
+		<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField running inputFieldDash elem" required>
+			<?php
+			$webinar_tz_string = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : $webinar_data->auto_timezone_fixed;
+			// Get the timezone from WordPress general settings
+			$timezone_string = get_option('timezone_string');
+			$gmt_offset = get_option('gmt_offset');
+
+			// Check if the timezone is a named timezone or a UTC offset
+			if (!empty($timezone_string)) {
+				// If it's a named timezone, select it in the dropdown
+				echo wp_kses(
+					webinarignition_create_tz_select_list($webinar_tz_string, get_user_locale()),
+					array(
+						'option' => array(
+							'value' => array(),
+							'selected' => array(),
+						),
+						'optgroup' => array(
+							'label' => array(),
+						)
+					)
+				);
+			} else {
+				// If it's a UTC offset, display the dropdown without selection
+				echo wp_kses(
+					webinarignition_create_tz_select_list('', get_user_locale()),
+					array(
+						'option' => array(
+							'value' => array(),
+							'selected' => array(),
+						),
+						'optgroup' => array(
+							'label' => array(),
+						)
+					)
+				);
+			}
+			?>
+		</select>
+		<?php
+	}
 	if(class_exists('NextendSocialLogin')) {
 		$webinarignition_registration_shortcode		  	= get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
 	}else{
@@ -124,7 +178,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                     ?>
                     <div class="wiFormGroup wiFormGroup-lg">
                         <input type="text" 
-                            class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? ' required' : ''; ?>" 
+                            class="wi_optin_name_a radius fieldRadius wiRegForm wiFormControl <?php echo $required ? ' required' : ''; ?>" 
                             id="optName"
                             placeholder="<?php
                             webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter Your Full Name...', 'webinar-ignition' ) );
@@ -158,14 +212,28 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                 <div class="wiFormGroup wiFormGroup-lg">
                     <input type="text" <?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> class="radius fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" id="optLName"
                             placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_lname, __( 'Enter Your Last Name...', 'webinar-ignition' ) );
+                            webinarignition_display( $webinar_data->lp_optin_lname, WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', $applang) );
                             echo $required ? '*' : '';
                             ?>"
                             value="<?php echo esc_html( $user_last_name ); ?>" autocomplete="off" >
                 </div>
-                <input type="hidden" id="optName" value="#firstlast#">
+                <input type="hidden" id="optName" class="wi_optin_name_b" value="#firstlast#">
                 <?php
                 break;
+			case 'ar_salutation':
+				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_salutation', $webinar_data->ar_required_fields, true ) ) ? true : false;
+				?>
+				<div class="wiFormGroup wiFormGroup-lg">
+					<input type="text" <?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" id="optSalutation"
+							name="optSalutation"
+							placeholder="<?php
+							webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutations');
+							echo $required ? '*' : '';
+							?>"
+							value="" autocomplete="off" >
+				</div>
+				<?php
+				break;
             case 'ar_email':
                 // Checking if the current shortcode is autofill registration block.
                 // Checking if the email is readonly.
@@ -199,7 +267,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                         placeholder="<?php
                         webinarignition_display(
                             $webinar_data->lp_optin_email,
-                            __( 'Enter Your Best Email...', 'webinar-ignition' )
+                            WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', $applang)
                         );
                         ?>*"
                         value="<?php echo esc_html( $webinar_user_email ); ?>" 
@@ -215,7 +283,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                 <div class="wiFormGroup wiFormGroup-lg">
                     <input type="tel" class="radius fieldRadius wiRegForm wi_phone_number wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? ' required' : ''; ?>" id="optPhone"
                             placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_phone, __( 'Enter Your Phone Number...', 'webinar-ignition' ) );
+                            webinarignition_display( $webinar_data->lp_optin_phone, WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang) );
                             echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
                             ?>"
                     >
@@ -416,10 +484,10 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 }
 ?>
 <div class="spam wiSpamMessage">
-    <?php echo isset($webinar_data->lp_optin_spam) ? wp_kses_post( webinarignition_display( $webinar_data->lp_optin_spam, esc_html( __( '* Your data is safe with us *', 'webinar-ignition' ) ) ) ) : esc_html( __( '* Your data is safe with us *', 'webinar-ignition' ) ); ?>
+    <?php echo isset($webinar_data->lp_optin_spam) ? wp_kses_post( webinarignition_display( $webinar_data->lp_optin_spam, esc_html( __( ' Your data is safe with us ', 'webinar-ignition' ) ) ) ) : esc_html( __( '* Your data is safe with us *', 'webinar-ignition' ) ); ?>
 </div>
 <?php if ( get_option( 'webinarignition_show_footer_branding' ) ) { ?>
-    <div class="powered_by_text_wrap" style="margin-top: 15px;"><a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b></a> </div>
+    <div class="powered_by_text_wrap"><a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b></a> </div>
 <?php } 
 		restore_previous_locale();
 

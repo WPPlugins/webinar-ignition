@@ -76,7 +76,7 @@ webinarignition_display_option(
     esc_html__( 'Email verification', 'webinar-ignition' ),
     'email_verification',
     esc_html__( 'Choose if you want to verify email on registration page for current webinar. You can use general settings, or enable / disable only for this specific webinar.', 'webinar-ignition' ),
-    esc_html__( 'General Settings', 'webinar-ignition' ) . ' [global],' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'Enabled', 'webinar-ignition' ) . ' [yes]'
+    esc_html__( 'General Settings', 'webinar-ignition' ) . ' [global],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 );
 webinarignition_display_option(
     $input_get['id'],
@@ -100,7 +100,7 @@ webinarignition_display_option(
     esc_html__( 'Single Lead', 'webinar-ignition' ),
     'limit_lead_visit',
     esc_html__( 'Choose if webinar visit allowed only from one device, it will protect your webinar from sharing links. In this case tracking is enabled and it could affect your server performance with a lot of visitors.', 'webinar-ignition' ),
-    esc_html__( 'Enabled', 'webinar-ignition' ) . ' [enabled], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [disabled]'
+    esc_html__( 'enabled', 'webinar-ignition' ) . ' [enabled], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [disabled]'
 );
 webinarignition_display_number_field(
     $input_get['id'],
@@ -523,7 +523,7 @@ webinarignition_display_option(
     esc_html__( 'Live Stats', 'webinar-ignition' ),
     'live_stats',
     esc_html__( 'Disable live stats in case you are using other statistics system, and need to improve performance.', 'webinar-ignition' ),
-    esc_html__( 'Enabled ', 'webinar-ignition' ) . ' [enabled], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [hide]'
+    esc_html__( 'enabled', 'webinar-ignition' ) . ' [enabled], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 );
 webinarignition_display_option(
     $input_get['id'],
@@ -531,7 +531,7 @@ webinarignition_display_option(
     esc_html__( 'WP Head/Footer Integration', 'webinar-ignition' ),
     'wp_head_footer',
     esc_html__( 'Allows to other plugins to integrate custom scripts/style in WebinarIgnition pages', 'webinar-ignition' ),
-    esc_html__( 'Disabled ', 'webinar-ignition' ) . '[disabled], ' . esc_html__( 'Enabled', 'webinar-ignition' ) . ' [enabled]'
+    esc_html__( 'disabled', 'webinar-ignition' ) . '[disabled], ' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [enabled]'
 );
 ?>
 </div>
@@ -551,15 +551,15 @@ if ( isset( $webinar_data->webinar_date ) && $webinar_data->webinar_date == 'AUT
 } else {
     webinarignition_display_field(
         $input_get['id'],
-        ( !empty( $webinar_data->live_dash_url ) ? $webinar_data->live_dash_url : 'https://www.youtube.com/live_dashboard' ),
+        ( !empty( $webinar_data->live_dash_url ) ? $webinar_data->live_dash_url : 'https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution' ),
         esc_html__( 'Livestreamingservice dashboard URL', 'webinar-ignition' ),
         'live_dash_url',
-        esc_html__( 'Put an URL to livestreamingservice dashboard, f.e to Youtube Studio', 'webinar-ignition' ),
-        esc_html__( 'Ex. https://www.youtube.com/live_dashboard', 'webinar-ignition' )
+        esc_html__( 'Put an URL to livestreamingservice dashboard', 'webinar-ignition' ),
+        esc_html__( 'Ex. https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution', 'webinar-ignition' )
     );
     webinarignition_display_field(
         $input_get['id'],
-        ( !empty( $webinar_data->live_dash_btn_text ) ? $webinar_data->live_dash_btn_text : esc_html__( 'Go to Youtube Live', 'webinar-ignition' ) ),
+        ( !empty( $webinar_data->live_dash_btn_text ) ? $webinar_data->live_dash_btn_text : esc_html__( 'Use the build in meeting and streaming solution', 'webinar-ignition' ) ),
         esc_html__( 'Text in link to Livestreamingservice', 'webinar-ignition' ),
         'live_dash_btn_text',
         esc_html__( 'This is what the link says for Livestreamingservice dashboard link...', 'webinar-ignition' ),

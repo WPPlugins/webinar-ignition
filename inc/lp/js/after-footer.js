@@ -4,7 +4,14 @@
 jQuery.expr.pseudos.parents = function (a, i, m) {
 	return jQuery(a).parents(m[3]).length < 1;
 };
-
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if #vidBox contains an iframe
+    const videoIframe = document.querySelector('#vidBox iframe');
+    if (videoIframe) {
+      // Set width to 100% directly on the style attribute
+      videoIframe.style.setProperty('width', '100%', 'important');
+    }
+  });
 (function ($) {
 	// AJAX FOR WP
 	var ajaxurl = webinarData.ajaxurl;
@@ -48,15 +55,17 @@ jQuery.expr.pseudos.parents = function (a, i, m) {
 	var exMin = webinarData.exMin;
 	var exSec = '0';
 	var tzOffset = webinarData.tzOffset;
-    if ( window.WEBINARIGNITION.current_webinar_page === 'thank_you' || window.WEBINARIGNITION.current_webinar_page === 'countdown' ) {
-		
-        $('#defaultCountdown').wi_countdown({
-            until: $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
-            onExpiry: webinarignition_expired_cd,
-            compact: true,
-            alwaysExpire: true,
-            compactLabels: ['', '', '', '']
-        });
+    if(window.WEBINARIGNITION){
+        if ( window.WEBINARIGNITION.current_webinar_page === 'thank_you' || window.WEBINARIGNITION.current_webinar_page === 'countdown' ) {
+            
+            $('#defaultCountdown').wi_countdown({
+                until: $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
+                onExpiry: webinarignition_expired_cd,
+                compact: true,
+                alwaysExpire: true,
+                compactLabels: ['', '', '', '']
+            });
+        }
     }
 
 	function webinarignition_expired_cd() {
@@ -66,7 +75,7 @@ jQuery.expr.pseudos.parents = function (a, i, m) {
 			$.post(
 				ajaxurl,
 				{
-					action          :   'webinarignition_update_webinar_status',
+					action          :   'webinarignition_update_admin_webinar_status',
 					webinarId       :   webinarData.webinarId,
 					security        :   webinarData.nonce,
 					webinar_switch  :   'live'
@@ -229,6 +238,11 @@ jQuery.expr.pseudos.parents = function (a, i, m) {
                             }, wiIntervalTime, false, (auto_video_length * 60)]);
                         }, 1000);
                     }, 5000);
+                }
+            });
+            myPlayer.on('play', function() {
+                if (myPlayer.currentTime() === 0) {
+                    $(document.body).trigger('wi_video_replay'); // Custom replay event
                 }
             });
 

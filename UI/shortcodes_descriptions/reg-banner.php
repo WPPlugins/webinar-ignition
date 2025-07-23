@@ -22,7 +22,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_video_area" custom_video_url="" border="false"]</span><!--
-	--><span class="code-example-copy"><?php esc_html_e('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php esc_html_e('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php esc_html_e('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<?php if (! empty($is_list)) {	?>
@@ -37,7 +37,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_section" readonly="false"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<p class="wi-desc-bottom text-light text-base">
@@ -61,7 +61,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 	<?php }	?>
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_attr($webinarId); ?>" block="reg_banner"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<?php if (! empty($is_list)) { ?>

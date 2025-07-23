@@ -75,7 +75,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 												echo 'selected';
 											}
 											?>
-											"><span><?php esc_html_e( 'On', 'webinar-ignition' ); ?></span></label>
+											"><span><?php esc_html_e( 'ON', 'webinar-ignition' ); ?></span></label>
 									<label for="radio2"
 											class="qa-disable 
 											<?php
@@ -83,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 												echo 'selected';
 											}
 											?>
-									"><span><?php esc_html_e( 'Off', 'webinar-ignition' ); ?></span></label>
+									"><span><?php esc_html_e( 'OFF', 'webinar-ignition' ); ?></span></label>
 								</p>
 							</div>
 

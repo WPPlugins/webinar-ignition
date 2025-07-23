@@ -437,7 +437,7 @@ class WebinarignitionPowerupsShortcodes {
 	}
 
 	public static function webinarignition_get_shortcode_description( $path, $webinar_data ) {//phpcs:ignore
-	// echo "Path is ".$path;
+
 		if ( ! file_exists( WEBINARIGNITION_PATH . "UI/shortcodes_descriptions/{$path}.php" ) ) {
 			return '';
 		}

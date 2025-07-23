@@ -257,6 +257,7 @@ function generate_ics_file($event_data) {
 		$url = get_permalink( $data->postID ) . '?live&lid=' . $lead_id;
 	}
 	$results->webinar_start_time = gmdate( 'H:i', strtotime( $results->webinar_start_time ) );
+	$duration = property_exists($results, 'webinar_start_duration') && isset($results->webinar_start_duration) ? $results->webinar_start_duration : 60;
 
 
 	$timezone = $results->webinar_timezone;
@@ -287,7 +288,7 @@ function generate_ics_file($event_data) {
 	$ics_content .= 'END:VTIMEZONE' . "\r\n";
 	$ics_content .= 'BEGIN:VEVENT' . "\r\n";
 	$ics_content .= 'DTSTART;TZID='. esc_html( $timezone_offset ) .':' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
-	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( $duration.' minutes' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
 	$ics_content .= 'UID:' . $date->getTimestamp() . '@' . $webinar_id . "\r\n";
 	$ics_content .= 'DTSTAMP:' . gmdate( WEBINARIGNITION_DATE_FORMAT ) . 'Z' . "\r\n";
 	$ics_content .= 'SUMMARY:' . $webinar_title . "\r\n";
@@ -337,18 +338,15 @@ function generate_renotification_ics_file($event_data) {
 	} else {
 		$url = get_permalink( $data->postID ) . '?live&lid=' . $lead_id;
 	}
-	$results->webinar_start_time = gmdate( 'H:i', strtotime( $results->webinar_start_time ) );
-
+	$duration = property_exists($results, 'webinar_start_duration') && isset($results->webinar_start_duration) ? $results->webinar_start_duration : 60;
 
 	$timezone = $results->webinar_timezone;
 	if ( ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
 		$timezone = '+' . $timezone;
 	}
 	$timezone_sign   = $timezone[0];
-	$timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );
-	$date            = DateTime::createFromFormat( $results->date_format.' H:i:s', $event_data['webdate'] . ' ' . $results->webinar_start_time . ':00', new DateTimeZone( $timezone_offset ) );
-	
-
+	$timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );	
+	$date      		 = DateTime::createFromFormat( 'm-d-Y h:i A', $event_data['webdate']. ' '. $event_data['webtime'], new DateTimeZone( $timezone_offset ) );	
 	if ( ! defined( 'WEBINARIGNITION_DATE_FORMAT' ) ) {
 		define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
 	}
@@ -368,7 +366,7 @@ function generate_renotification_ics_file($event_data) {
 	$ics_content .= 'END:VTIMEZONE' . "\r\n";
 	$ics_content .= 'BEGIN:VEVENT' . "\r\n";
 	$ics_content .= 'DTSTART;TZID='. esc_html( $timezone_offset ) .':' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
-	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
+	$ics_content .= 'DTEND;TZID='. esc_html( $timezone_offset ) .':' . $date->modify( $duration.' minutes' )->format( WEBINARIGNITION_DATE_FORMAT ) . "\r\n";
 	$ics_content .= 'UID:' . $date->getTimestamp() . '@' . $webinar_id . "\r\n";
 	$ics_content .= 'DTSTAMP:' . gmdate( WEBINARIGNITION_DATE_FORMAT ) . 'Z' . "\r\n";
 	$ics_content .= 'SUMMARY:' . $webinar_title . "\r\n";
@@ -393,7 +391,9 @@ function generate_icsA_file($event_data) {
 	// Get Results
 	$results = $webinar_data;
 	$data    = $leadinfo;
-
+	if(!$data['date_picked_and_live']) {
+		return false;
+	}
 	// Webinar Info
 	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
 	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
@@ -409,7 +409,12 @@ function generate_icsA_file($event_data) {
 	if ( isset($timezone) && ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
 		$timezone = '+' . $timezone;
 	}
-	$date = DateTime::createFromFormat( 'Y-m-d H:i', $data['date_picked_and_live'], new DateTimeZone( $data['lead_timezone'] ) );
+	try {
+		$timezone_fn = new DateTimeZone($timezone);
+	} catch (Exception $e) {
+		$timezone_fn = new DateTimeZone('UTC');
+	}
+	$date = DateTime::createFromFormat( 'Y-m-d H:i', $data['date_picked_and_live'],$timezone_fn );
 
 	
 

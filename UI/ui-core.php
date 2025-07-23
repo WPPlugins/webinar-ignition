@@ -394,7 +394,7 @@ function webinarignition_display_field_add_media(
     ?>
 			>
 				<?php 
-    esc_html_e( 'Delete', 'webinar-ignition' );
+    esc_html_e( 'delete', 'webinar-ignition' );
     ?>
 			</button>
 			<br clear="all" >

@@ -52,7 +52,7 @@ $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignitio
 $statusCheck->name = '';
 $webinar_id = absint( $webinar_data->id );
 $cta_content = apply_filters( 'webinarignition_additional_cta_content', $cta_content );
-if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe ) {
+if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
     $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
     $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
 }

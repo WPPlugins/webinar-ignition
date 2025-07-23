@@ -43,7 +43,24 @@ body {
     margin-left: auto;
     background: white;
 }
-
+.tyHeadlineIcon{
+    display: flex;
+  justify-content: center;
+  align-items: center !important;
+}
+.headlineArea  .wiContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+.tyHeadlineCopy .optinHeadline1 {
+    text-align: left;
+    margin-bottom: 7px;
+}
+.tyHeadlineCopy .tyHeadlineContainer {
+padding: 0 !important;
+}
 .countdownHeadlineArea.headlineArea {
     padding: 20px 10px 10px 10px;
 }
@@ -164,6 +181,7 @@ body {
     margin-bottom: 20px;
     display: flex;
     align-items: center;
+    margin-top: 25px;
 }
 .evergreen-Registration{
     align-items: flex-start;
@@ -195,16 +213,19 @@ body {
 
 .eventDate.fixed-type span {
     margin-right: 10px;
-    font-weight: 700;
+    font-weight: 600;
+    color: rgba(0,0,0,0.8);
 }
 
 .dateIcon {
-    float: left;
-    width: 81px;
-    height: 85px;
-    background-image: url(../images/datebg.png);
-    background-repeat: no-repeat;
-    background-size: cover;
+  background-image: url(../images/datebgnew.png);
+  background-repeat: no-repeat;
+  background-size: cover;
+  white-space: nowrap;
+  width: 50px;
+  height: 50px;
+  min-width: 50px;
+  max-width: 50px;
 }
 
 .dateMonth {
@@ -213,10 +234,11 @@ body {
     color: #FFF;
     font-weight: bold;
     font-size: 12px;
-    width: 81px;
     line-height: 12px;
     text-shadow: -1px -1px 0px rgba(0, 0, 0, 0.25);
     filter: dropshadow(color=rgba(0, 0, 0, 0.25), offx=-1, offy=-1);
+    width: fit-content;
+    margin: auto;
 }
 
 .dateDay {
@@ -225,22 +247,26 @@ body {
     text-align: center;
     color: #2a2a2a;
     font-weight: bold;
-    font-size: 28px;
+    font-size: 17px;
     line-height: 28px;
-    width: 81px;
+    width: fit-content;
+    margin: auto;
 }
 
 .dateDayWeek {
     text-align: center;
     font-weight: bold;
-    font-size: 12px;
-    line-height: 12px;
-    width: 81px;
+    font-size: 11px;
+    line-height: 7px;
+    width: fit-content;
+    margin: auto;
 }
 
 .dateInfo {
-    float: left;
-    padding-left: 20px;
+    margin-left: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
 }
 
 .dateHeadline {
@@ -251,7 +277,6 @@ body {
 
 .dateSubHeadline {
     font-size: 16px;
-    padding-top: 5px;
 }
 
 .intl-tel-input {
@@ -334,7 +359,7 @@ body {
 
     text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.20);
     filter: dropshadow(color=rgba(0, 0, 0, 0.20), offx=2, offy=2);
-
+    padding: 13px 0;
 }
 
 .button {
@@ -918,9 +943,7 @@ li b, li strong {
 /* ===================================
     Thankyou page
    =================================== */
-.tyHeadlineContainer {
-    padding: 15px;
-}
+
 
 .tyTicketInfoContainer {
     position: relative;
@@ -968,7 +991,6 @@ li b, li strong {
     .tyHeadlineContainer {
         position: relative;
         height: auto;
-        min-height: 95px;
     }
     /* .tyHeadlineContainer::before {
         display: inline-block;
@@ -1027,7 +1049,10 @@ li b, li strong {
 
 .powered_by_text_wrap{
     text-align: center;
-    margin-top: 15px;
+    margin-top: 5px;
+}
+.wi_fix_wrap .wi_date_and_time_wrap{
+    gap: 7px;
 }
 
 .salesWrapper.row-no-gutters{
@@ -1068,7 +1093,7 @@ li b, li strong {
 }
 
 .thankyou_cp_preview .ctaArea .preview{
-        padding: 25px;
+    padding: 25px;
     font-size: 17px;
     margin-top: 25px;
     border-radius: 5px;
@@ -1091,7 +1116,7 @@ li b, li strong {
 
 .thankyou_cp_preview .ticketSection.ticketSectionNew.ts, .thankyou_cp_preview .eventDate.ticketSectionNew.ts{
   box-shadow: rgba(0, 0, 0, 0.05) 0px 0px 0px 1px;
-  padding: 20px 10px;
+  padding: 20px 10px !important;
   border-radius: 5px;
   margin-top: 10px;
   background: white !important;

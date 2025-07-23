@@ -73,7 +73,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 					esc_html__( 'Skip Thank you page for future date webinars', 'webinar-ignition' ),
 					'skip_ty_page',
 					esc_html__( 'For future-date webinars, users will be sent to the Thank-You/Confirmation page after registration. You can disable this here...', 'webinar-ignition' ),
-					esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+					esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 				);
 
 				webinarignition_display_option(
@@ -82,7 +82,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 					esc_html__( 'Skip Thank you page for Instant Access webinars', 'webinar-ignition' ),
 					'skip_instant_acces_confirm_page',
 					esc_html__( 'By default, attendees will be automatically redirected to the webinar if they choose to watch the webinar instantly. You can disable this here..', 'webinar-ignition' ),
-					esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+					esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
 				);
 
 		} else {
@@ -93,7 +93,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 					esc_html__( 'Skip Thank you page', 'webinar-ignition' ),
 					'skip_ty_page',
 					esc_html__( 'By default, attendees will be sent to the Thank-You/Confirmation page after registration. You can disable this here..', 'webinar-ignition' ),
-					esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+					esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 				);
 
 		}//end if
@@ -588,7 +588,7 @@ webinarignition_display_edit_toggle(
 		esc_html__( 'Display Add To Calendar Block', 'webinar-ignition' ),
 		'ty_add_to_calendar_option',
 		esc_html__( 'Decide whether or not to display the Add To Calendar Option on the Thank You page', 'webinar-ignition' ),
-		esc_html__( 'Enable', 'webinar-ignition' ) . ' [enable],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [disable]'
+		esc_html__( 'enabled', 'webinar-ignition' ) . ' [enable],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [disable]'
 	);
 
 	webinarignition_display_field(

@@ -10,22 +10,23 @@
  */
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-
+ 
 ?>
 <div class="eventDate <?php echo esc_attr( $uid ); ?>">
+	<!-- code location 289 -->
 	<div class="dateIcon">
 		<div class="dateMonth">
-			<?php echo esc_html( $localized_month ); ?>
+			<?php // echo esc_html( $localized_month ); ?>
 		</div>
 		<div class="dateDay">
 			<?php
-			echo esc_html( $webinarDateObject->format( 'd' ) );
-			echo ( 'en' === substr( get_locale(), 0, 2 ) ) ? '' : '.';
+			// echo esc_html( $webinarDateObject->format( 'd' ) );
+			// echo ( 'en' === substr( get_locale(), 0, 2 ) ) ? '' : '.';
 			?>
 		</div>
 
 			<div class="dateDayWeek">
-				<?php echo esc_html( $localized_week_day ); ?>
+				<?php // echo esc_html( $localized_week_day ); ?>
 			</div>
 	</div>
 
@@ -57,15 +58,13 @@
 		}
 		
 		?>
-		<div class="dateInfo">
-			<div class="dateHeadline"><?php echo esc_html( $localized_date ); ?></div>
+		<div class="dateInfo wi_date_time_wrap">
+			<div class="dateHeadline"><?php // echo esc_html( $localized_date ); ?></div>
+			
 			<div class="dateSubHeadline">
 				<?php
-				if ( $webinar_data->lp_webinar_subheadline ) {
-					echo esc_html( $webinar_data->lp_webinar_subheadline );
-				} else {
-					echo esc_html__( 'At', 'webinar-ignition' ) . ' ' . esc_html( gmdate( $time_format, strtotime( $webinar_data->webinar_start_time ) ) ) . '  '.esc_attr( $tz_abbr );
-				}
+				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
+				echo esc_html__( 'Duration:', 'webinar-ignition' ) ." ". esc_html( $webinar_duration ) . esc_html__( 'minutes', 'webinar-ignition' );
 				?>
 			</div>
 		</div>

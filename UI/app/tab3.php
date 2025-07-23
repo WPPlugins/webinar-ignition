@@ -89,7 +89,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Today - Instant Access', 'webinar-ignition' ),
         'auto_today',
         esc_html__( 'You can allow people to watch the replay right away...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_field(
         $input_get['id'],
@@ -113,7 +113,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Monday', 'webinar-ignition' ),
         'auto_monday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -121,7 +121,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Tuesday', 'webinar-ignition' ),
         'auto_tuesday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -129,7 +129,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Wednesday', 'webinar-ignition' ),
         'auto_wednesday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -137,7 +137,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Thursday', 'webinar-ignition' ),
         'auto_thursday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -145,7 +145,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Friday', 'webinar-ignition' ),
         'auto_friday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -153,7 +153,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Saturday', 'webinar-ignition' ),
         'auto_saturday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_option(
         $input_get['id'],
@@ -161,7 +161,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Sunday', 'webinar-ignition' ),
         'auto_sunday',
         esc_html__( 'You can choose to show this day as a possible day for the webinar, it will select the next possible occurrence within the week...', 'webinar-ignition' ),
-        esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+        esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
     );
     webinarignition_display_field(
         $input_get['id'],
@@ -677,7 +677,7 @@ if ( class_exists( 'WI_GRID' ) ) {
         // 275x200
         esc_html__( 'Grid Image', 'webinar-ignition' ),
         'lp_grid_image_url',
-        esc_html__( 'This is the image will be shown on WebinarIgnition Grid.', 'webinar-ignition' ),
+        esc_html__( 'This is the image will be shown on Grid View.', 'webinar-ignition' ),
         esc_html__( 'http://yoursite.com/grid-image.png', 'webinar-ignition' )
     );
     ?>
@@ -1071,6 +1071,9 @@ esc_html_e( 'First Name', 'webinar-ignition' );
 					<input type="hidden" class="ar_lname" value="<?php 
 esc_html_e( 'Last Name', 'webinar-ignition' );
 ?>"/>
+					<input type="hidden" class="ar_salutation" value="<?php 
+esc_html_e( 'Salutation', 'webinar-ignition' );
+?>"/>
 					<input type="hidden" class="ar_email" value="<?php 
 esc_html_e( 'Email', 'webinar-ignition' );
 ?>"/>
@@ -1177,6 +1180,7 @@ esc_html_e( 'Webinar Date & Time', 'webinar-ignition' );
 				<div class="label_names">
 					<input type="hidden" class="ar_name" value="lp_optin_name"/>
 					<input type="hidden" class="ar_lname" value="lp_optin_lname"/>
+					<input type="hidden" class="ar_salutation" value="lp_optin_salutation"/>					
 					<input type="hidden" class="ar_email" value="lp_optin_email"/>
 					<input type="hidden" class="ar_phone" value="lp_optin_phone"/>
 					<input type="hidden" class="ar_custom_1" value="lp_optin_custom_1"/>
@@ -1444,6 +1448,14 @@ esc_html_e( 'add', 'webinar-ignition' );
 ?></span>
 					<?php 
 esc_html_e( 'Last Name field', 'webinar-ignition' );
+?>
+				</div>
+				<div class="wi-form-field">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_salutation"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Salutation field', 'webinar-ignition' );
 ?>
 				</div>
 				<div class="wi-form-field">
@@ -1805,6 +1817,7 @@ $_props = array(
     'ar_method',
     'ar_name',
     'ar_lname',
+    'ar_salutation',
     'ar_phone',
     'ar_email',
     'ar_privacy_policy',
@@ -1823,6 +1836,7 @@ $_props = array(
     'ar_hidden',
     'lp_optin_name',
     'lp_optin_lname',
+    'lp_optin_salutation',
     'lp_optin_email',
     'lp_webinar_host',
     'lp_optin_phone',
@@ -2032,7 +2046,7 @@ webinarignition_display_option(
     esc_html__( 'Get Registration Notices', 'webinar-ignition' ),
     'get_registration_notices_state',
     esc_html__( 'You can choose to receive an email notification whenever someone registers.', 'webinar-ignition' ),
-    esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [show]'
+    esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [show]'
 );
 ?>
 		<div class="get_registration_notices_state" id="get_registration_notices_state_show" style="display: none;">

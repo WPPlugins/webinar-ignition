@@ -324,7 +324,13 @@ function webinarignition_create_callback() {
     $email_signup_body = $emailSetup . $systemRequirements;
     // Save Campaign Setup
     if ( 'new' === $clone ) {
-        $notification_times = webinarignition_live_notification_times( $live_date_array, $setTime, $timezone );
+        $webinar_duration = ( isset( $_POST['webinar_start_duration'] ) ? sanitize_text_field( wp_unslash( $_POST['webinar_start_duration'] ) ) : 60 );
+        $notification_times = webinarignition_live_notification_times(
+            $live_date_array,
+            $setTime,
+            $timezone,
+            $webinar_duration
+        );
         // Data For New Webinar
         $dataArray = array(
             'id'                                         => (string) $campaignID,
@@ -333,6 +339,7 @@ function webinarignition_create_callback() {
             'webinar_host'                               => $host,
             'webinar_date'                               => $live_date,
             'webinar_start_time'                         => $notification_times['live']['time'],
+            'webinar_start_duration'                     => ( isset( $_POST['webinar_start_duration'] ) ? sanitize_text_field( wp_unslash( $_POST['webinar_start_duration'] ) ) : 60 ),
             'webinar_end_time'                           => $notification_times['live']['time'],
             'webinar_timezone'                           => $timezone,
             'lp_metashare_title'                         => $maintitle,
@@ -390,8 +397,8 @@ function webinarignition_create_callback() {
             'ar_required_fields'                         => array('ar_name', 'ar_email'),
             'ar_name'                                    => '',
             'ar_email'                                   => '',
-            'lp_optin_name'                              => __( 'Enter your first name:', 'webinar-ignition' ),
-            'lp_optin_email'                             => __( 'Enter your email:', 'webinar-ignition' ),
+            'lp_optin_name'                              => WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang ),
+            'lp_optin_email'                             => WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang ),
             'ar_hidden'                                  => '',
             'fb_id'                                      => '',
             'fb_secret'                                  => '',
@@ -462,7 +469,7 @@ function webinarignition_create_callback() {
             'webinar_background_color'                   => '',
             'webinar_background_image'                   => '',
             'webinar_qa_title'                           => '',
-            'webinar_qa'                                 => '',
+            'webinar_qa'                                 => 'hide',
             'webinar_qa_name_placeholder'                => '',
             'webinar_qa_email_placeholder'               => '',
             'webinar_qa_desc_placeholder'                => '',
@@ -485,7 +492,7 @@ function webinarignition_create_callback() {
             'webinar_callin_color2'                      => '',
             'webinar_live'                               => '',
             'webinar_live_color'                         => '',
-            'webinar_giveaway_toggle'                    => '',
+            'webinar_giveaway_toggle'                    => 'hide',
             'webinar_giveaway_title'                     => '',
             'webinar_giveaway'                           => '',
             'lp_banner_bg_color'                         => '',
@@ -584,6 +591,23 @@ function webinarignition_create_callback() {
             'webinar_live_overlay'                       => '1',
             'replay_order_color'                         => '',
             'air_toggle'                                 => '',
+            'live_ctas'                                  => [
+                "1" => [
+                    "air_toggle"           => "on",
+                    "isAdvaceIframeActive" => "",
+                    "air_amelia_toggle"    => "on",
+                    "response"             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]',
+                    "cta_position"         => "outer",
+                    "isTabNameAvailable"   => "",
+                    "tab_text"             => "Inside Webinar offer",
+                    "button_text"          => "",
+                    "button_url"           => "",
+                    "button_color"         => "#6BBA40",
+                    "box_width"            => "60%",
+                    "bg_transparency"      => "0",
+                    "box_alignment"        => "center",
+                ],
+            ],
             'protected_webinar_id'                       => 'protected',
             'email_verification'                         => 'global',
             'protected_lead_id'                          => 'protected',
@@ -680,8 +704,8 @@ function webinarignition_create_callback() {
             'ar_required_fields'                         => array('ar_name', 'ar_email'),
             'ar_name'                                    => '',
             'ar_email'                                   => '',
-            'lp_optin_name'                              => __( 'Enter your first name:', 'webinar-ignition' ),
-            'lp_optin_email'                             => __( 'Enter your email:', 'webinar-ignition' ),
+            'lp_optin_name'                              => WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang ),
+            'lp_optin_email'                             => WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang ),
             'lp_schedule_type'                           => 'customized',
             'auto_today'                                 => 'yes',
             'auto_day_offset'                            => 0,
@@ -753,7 +777,7 @@ function webinarignition_create_callback() {
             'webinar_background_color'                   => '',
             'webinar_background_image'                   => '',
             'webinar_qa_title'                           => '',
-            'webinar_qa'                                 => '',
+            'webinar_qa'                                 => 'hide',
             'webinar_qa_name_placeholder'                => '',
             'webinar_qa_email_placeholder'               => '',
             'webinar_qa_desc_placeholder'                => '',
@@ -776,7 +800,7 @@ function webinarignition_create_callback() {
             'webinar_callin_color2'                      => '',
             'webinar_live'                               => '',
             'webinar_live_color'                         => '',
-            'webinar_giveaway_toggle'                    => '',
+            'webinar_giveaway_toggle'                    => 'hide',
             'webinar_giveaway_title'                     => '',
             'webinar_giveaway'                           => '',
             'lp_banner_bg_color'                         => '',
@@ -1008,6 +1032,9 @@ function webinarignition_edit_callback() {
     }
     //We need to process whole input here as we need the data
     $post_input = filter_input_array( INPUT_POST );
+    $webinar_iid = sanitize_text_field( $post_input['id'] );
+    $webinar_oold_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_iid );
+    $post_input['webinar_switch'] = $webinar_oold_data->webinar_switch;
     // Remove extra spaces from $post_input array values
     $post_input = array_map( function ( $value ) {
         if ( is_string( $value ) ) {
@@ -1229,7 +1256,12 @@ function webinarignition_edit_callback() {
     if ( !empty( $webinar_data->webinar_start_time ) && strtotime( webinarignition_build_time( $webinar_data->webinar_date, $webinar_data->webinar_start_time ) ) !== strtotime( webinarignition_build_time( $object->webinar_date, $object->webinar_start_time ) ) ) {
         // Webinar Date has changed
         // Update email notification dates & times
-        $notification_times = webinarignition_live_notification_times( $fullDate, $object->webinar_start_time, $object->webinar_timezone );
+        $notification_times = webinarignition_live_notification_times(
+            $fullDate,
+            $object->webinar_start_time,
+            $object->webinar_timezone,
+            $object->webinar_start_duration
+        );
         $object->email_notiff_date_1 = $notification_times['daybefore']['date'];
         $object->email_notiff_time_1 = $notification_times['daybefore']['time'];
         $object->email_notiff_status_1 = 'queued';
@@ -1264,27 +1296,30 @@ function webinarignition_edit_callback() {
         $object->day_string = ( isset( $post_input['day_string'] ) && !empty( $post_input['day_string'] ) ? sanitize_text_field( $post_input['day_string'] ) : 'D' );
     }
     // Keep air CTA settings intact on webinar save
-    $air_cta_fields = array(
-        'air_toggle',
-        'air_btn_copy',
-        'air_btn_url',
-        'air_btn_color',
-        'air_html',
-        'air_tab_copy',
-        'live_webinar_ctas_position_radios',
-        'live_webinar_ctas_alignment_radios',
-        'air_amelia_toggle',
-        'air_broadcast_message_width',
-        'air_broadcast_message_bg_transparency'
-    );
-    foreach ( $air_cta_fields as $air_cta_field ) {
-        if ( !isset( $webinar_data->{$air_cta_field} ) || empty( $webinar_data->{$air_cta_field} ) ) {
-            continue;
-        }
-        if ( 'air_html' === $air_cta_field ) {
-            $object->{$air_cta_field} = sanitize_post( $webinar_data->{$air_cta_field} );
-        } else {
-            $object->{$air_cta_field} = sanitize_text_field( $webinar_data->{$air_cta_field} );
+    // $air_cta_fields = array( 'air_toggle', 'air_btn_copy', 'air_btn_url', 'air_btn_color', 'air_html', 'air_tab_copy', 'live_webinar_ctas_position_radios', 'live_webinar_ctas_alignment_radios', 'air_amelia_toggle', 'air_broadcast_message_width', 'air_broadcast_message_bg_transparency' );
+    // foreach ( $air_cta_fields as $air_cta_field ) {
+    // 	if ( ! isset( $webinar_data->{$air_cta_field} ) || empty( $webinar_data->{$air_cta_field} ) ) {
+    // 		continue;
+    // 	}
+    // 	if ( 'air_html' === $air_cta_field ) {
+    // 		$object->{$air_cta_field} = sanitize_post( $webinar_data->{$air_cta_field} );
+    // 	} else {
+    // 		$object->{$air_cta_field} = sanitize_text_field( $webinar_data->{$air_cta_field} );
+    // 	}
+    // }
+    if ( isset( $webinar_data->live_ctas ) && is_array( $webinar_data->live_ctas ) ) {
+        $object->live_ctas = [];
+        foreach ( $webinar_data->live_ctas as $cta_index => $cta_data ) {
+            $sanitized_cta = [];
+            foreach ( $cta_data as $key => $value ) {
+                // Choose appropriate sanitization
+                if ( $key === 'air_html' ) {
+                    $sanitized_cta[$key] = sanitize_post( $value );
+                } else {
+                    $sanitized_cta[$key] = sanitize_text_field( $value );
+                }
+            }
+            $object->live_ctas[$cta_index] = $sanitized_cta;
         }
     }
     // Keep webinar settings language intact after saving AR fields

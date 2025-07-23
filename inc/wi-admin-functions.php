@@ -4,7 +4,7 @@ add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts' );
 function webinarignition_enqueue_admin_scripts( $hook ) {
 	wp_enqueue_style( 'wi-notice-assets', WEBINARIGNITION_URL . 'css/notices-style.css', false, WEBINARIGNITION_VERSION, 'all' );
 
-	wp_enqueue_script( 'webinarignition-admin-notice-js', WEBINARIGNITION_URL . 'inc/js/admin-notice.js', array( 'jquery' ), '1.0.0', true );
+	wp_enqueue_script( 'webinarignition-admin-notice-js', WEBINARIGNITION_URL . 'inc/js/admin-notice.js', array( 'jquery' ), WEBINARIGNITION_VERSION, true );
 	wp_localize_script( 'webinarignition-admin-notice-js', 'wi_notice_var', array(
 		'ajaxurl' => admin_url( 'admin-ajax.php' ),
 		'nonce'   => wp_create_nonce( 'webinarignition-notice' ),
@@ -16,6 +16,7 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 	if (
 		( $current_screen->base === 'webinarignition_page_webinarignition_settings' ) ||
 		( $current_screen->base === 'webinarignition_page_webinarignition_welcome' ) ||
+		( $current_screen->base === 'webinarignition_page_webinarignition_grid' ) ||
 		( $current_screen->base === 'webinarignition_page_webinarignition_changelog' )
 	) :
 			wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), '2.2.9' );

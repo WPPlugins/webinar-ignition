@@ -43,6 +43,7 @@ $timezone_sign   = $timezone[0];
 $timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );
 
 $webinar_data->webinar_start_time = gmdate( 'H:i', strtotime( $webinar_data->webinar_start_time ) );
+$duration = property_exists($webinar_data, 'webinar_start_duration') && isset($webinar_data->webinar_start_duration) ? $webinar_data->webinar_start_duration : 60;
 
 $date = DateTime::createFromFormat( 'm-d-Y H:i:s', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time . ':00', new DateTimeZone( $timezone_offset ) );
 $date->setTimezone( new DateTimeZone( 'UTC' ) );
@@ -50,6 +51,6 @@ $date->setTimezone( new DateTimeZone( 'UTC' ) );
 define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
 
 // Build Final URL
-$build_url = 'http://www.google.com/calendar/event?action=TEMPLATE&text=' . $webinar_title . '&dates=' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . 'Z/' . $date->modify( '+1 hour' )->format( WEBINARIGNITION_DATE_FORMAT ) . 'Z&details=' . $desc . '&location=' . $url . '&trp=true&sprop=' . $host . '&sprop=name:' . $url;
+$build_url = 'http://www.google.com/calendar/event?action=TEMPLATE&text=' . $webinar_title . '&dates=' . $date->format( WEBINARIGNITION_DATE_FORMAT ) . 'Z/' . $date->modify( $duration.' minutes' )->format( WEBINARIGNITION_DATE_FORMAT ) . 'Z&details=' . $desc . '&location=' . $url . '&trp=true&sprop=' . $host . '&sprop=name:' . $url;
 
 header( "Location: $build_url" );

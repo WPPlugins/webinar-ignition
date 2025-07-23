@@ -26,20 +26,7 @@ if (! empty($is_list)) {
 
 
 
-<div class="wi-code-example-wrap ">
-	<p class="wi-desc-top">
-		<?php echo esc_html__('This shortcode will show optin section with webinar dates selection and registration form together in one column', 'webinar-ignition'); ?>
-	</p>
 
-	<p class="code-example">
-		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_section" readonly="false"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
-	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
-	</p>
-	<p class="wi-desc-bottom text-light text-base">
-		<?php echo esc_html__('This shortcode will show optin section with webinar dates selection and registration form together in one column', 'webinar-ignition'); ?>
-	</p>
-</div>
 
 
 
@@ -52,7 +39,7 @@ if (! empty($is_list)) {
 		</p>
 		<p class="code-example">
 			<span class="code-example-value"><?php echo esc_html($webinarignition_registration_shortcode); ?></span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 		</p>
 		<p>
@@ -69,7 +56,7 @@ if (! empty($is_list)) {
 	<p class="wi-desc-top"><?php echo esc_html__('Webinar dates selection', 'webinar-ignition'); ?></p>
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_dates"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<p class="wi-desc-bottom text-light text-base"><?php echo esc_html__('Webinar dates selection', 'webinar-ignition'); ?></p>
@@ -81,7 +68,7 @@ if (! empty($is_list)) {
 	<p class="wi-desc-top"><?php echo esc_html__('Optin form fields', 'webinar-ignition'); ?></p>
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_form" readonly="false"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<p class="wi-desc-bottom text-light text-base"><?php echo esc_html__('Optin form fields', 'webinar-ignition'); ?></p>
@@ -97,7 +84,7 @@ if (! empty($is_list)) {
 
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_dates_compact"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 	<p class="wi-desc-bottom text-light text-base">
@@ -110,7 +97,7 @@ if (! empty($is_list)) {
 
 	<p class="code-example">
 		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_form_compact" readonly="false"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>
 
@@ -125,7 +112,7 @@ if ($webinar_data->webinar_date !== 'AUTO') {
 
 		<p class="code-example">
 			<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_date_inline"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 		</p>
 	</div>
@@ -133,17 +120,22 @@ if ($webinar_data->webinar_date !== 'AUTO') {
 	<div class="wi-code-example-wrap">
 		<p class="code-example">
 			<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_time_inline"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 		</p>
 	</div>
 	<div class="wi-code-example-wrap">
 		<p class="code-example">
 			<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_timezone_inline"]</span><!--
-	--><span class="code-example-copy"><?php echo esc_html__('Copy', 'webinar-ignition'); ?></span><!--
+	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 		</p>
 	</div>
 <?php
 } //end if
 ?>
+<div class="wi-code-example-wrap grid-col-start mt-20 grid-col-end-3 wi-info-wrap">
+	<p class="wi-info text-light">
+		<?php echo esc_html__('Only one set of shortcodes can be used per page!', 'webinar-ignition'); ?>
+	</p>
+</div>

@@ -28,6 +28,7 @@ esc_html_e( 'All your Registrants / Leads for the event...', 'webinar-ignition' 
 
 	
 	<?php 
+$mapped_fields = get_post_meta( $webinar_data->id, 'webinar_import_mapped_fields', true );
 ?>
 		<div class="container">
 			<?php 

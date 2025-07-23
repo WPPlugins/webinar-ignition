@@ -16,7 +16,7 @@
 		<?php } else { ?>
 
 			<div class="form-group">
-				<input type="text" id="optName" class="optNamer2"
+				<input type="text" id="optName" class="optNamer2 wi_optin_name_c"
 						placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter Your Full Name...', 'webinar-ignition' ) ); ?>">
 			</div>
 

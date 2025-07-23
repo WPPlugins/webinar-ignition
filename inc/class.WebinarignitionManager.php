@@ -265,6 +265,20 @@ class WebinarignitionManager {
 			}
 		}
 	}
+	public static function webinarignition_ar_field_translated_name( $field_name, $applang = '' ) {
+		if ( !empty( $applang ) ) {
+			switch_to_locale( $applang );
+			unload_textdomain( 'webinar-ignition' );
+			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+		}
+		$ar_field_array = array(
+			'optEmail' => __( 'Enter your email:', 'webinar-ignition' ),
+			'optPhone' => __( 'Enter Your Phone Number...', 'webinar-ignition' ),
+			'optName'  => __( 'Enter your first name:', 'webinar-ignition' ),
+			'optLName' => __( 'Enter Your Last Name...', 'webinar-ignition' ),
+		);
+		return $ar_field_array[$field_name];
+	}
 
 	public static function webinarignition_get_live_webinar_index_keys() {
 		$dataArray = array(
@@ -941,7 +955,7 @@ class WebinarignitionManager {
 			return 'classic';
 		}
 
-		return ! empty( $webinar_data->webinar_template ) ? $webinar_data->webinar_template : 'classic';
+		return ! empty( $webinar_data->webinar_template ) ? $webinar_data->webinar_template : 'modern';
 	}
 
 	public static function webinarignition_get_webinar_cta_by_position( $webinar_data ) {

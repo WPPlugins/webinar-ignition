@@ -37,6 +37,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data = array(
                 'translations' => array(
                     'verify_email'                         => esc_html__( 'Please enter a valid email and try again...', 'webinar-ignition' ),
+                    'bot_submission'                       => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
                     'answer_sent_successfully'             => esc_html__( 'Your answer was successfully sent', 'webinar-ignition' ),
                     'something_went_wrong'                 => esc_html__( 'Something went wrong', 'webinar-ignition' ),
                     'text_saving'                          => esc_html__( 'Saving...', 'webinar-ignition' ),
@@ -46,11 +47,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'adv_iframe_activate_link'             => esc_html__( 'Click Here', 'webinar-ignition' ),
                     'tabName_required'                     => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
                     'adv_iframe_on'                        => __( 'Please set the option Display CTA in iFrame to "on"', 'webinar-ignition' ),
-                    'adv_ifram_plus_not_working_shortcode' => sprintf( 
-                        /* translators: %s is a link to the WebinarIgnition buy page. */
-                        __( 'Only in Ultimate Unlimited Plus license Advanced iframe shortcode and iFrames work. Please upgrade <a href="%s" target="_blank">here</a>.', 'webinar-ignition' ),
-                        esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) )
-                     ),
+                    'adv_ifram_plus_not_working_shortcode' => __( 'The Advanced iFrames shortcode and iFrames only work with the Ultimate Unlimited Plus licence. Please upgrade ', 'webinar-ignition' ),
                     'adv_ifram_plus_another_shortcode'     => __( "If Mix iframe non iframe Shortcode, it won't work properly and it's not recommended. If you have an [advanced_iframe...] shortcode and you want to add another shortcode like [hurrytimer...] countdown, add it on the other overlay side via a second CTA. (Soon will have unlimited CTAs).", 'webinar-ignition' ),
                     'empty_table'                          => esc_html__( 'No data available in table', 'webinar-ignition' ),
                     'info'                                 => esc_html__( 'Showing _START_ to _END_ of _TOTAL_ entries', 'webinar-ignition' ),
@@ -78,6 +75,86 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['show_advance_iframe_message'] = $show_advance_iframe_message;
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
             $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+            $applang = $webinar->webinar_lang;
+            foreach ( $webinar->ar_fields_order as $_field ) {
+                switch ( $_field ) {
+                    case 'ar_name':
+                        $field_name = 'optName';
+                        $label = $webinar_data->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
+                        break;
+                    case 'ar_lname':
+                        $field_name = 'optLName';
+                        $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optLName', $applang );
+                        break;
+                    case 'ar_email':
+                        $field_name = 'optEmail';
+                        $label = $webinar_data->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
+                        break;
+                    case 'ar_phone':
+                        $field_name = 'optPhone';
+                        $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang );
+                        break;
+                    case 'ar_salutation':
+                        $field_name = 'optSalutation';
+                        $label = 'Salutations';
+                        break;
+                    case 'ar_custom_1':
+                    case 'ar_custom_2':
+                    case 'ar_custom_3':
+                    case 'ar_custom_4':
+                    case 'ar_custom_5':
+                    case 'ar_custom_6':
+                    case 'ar_custom_7':
+                    case 'ar_custom_15':
+                    case 'ar_custom_16':
+                    case 'ar_custom_17':
+                    case 'ar_custom_18':
+                        $index = str_replace( 'ar_custom_', '', $_field );
+                        $field_name = 'optCustom_' . $index;
+                        $label_property = 'lp_optin_custom_' . $index;
+                        $label = $webinar_data->{$label_property} ?? 'Custom Field ' . $index;
+                        break;
+                    case 'ar_privacy_policy':
+                        $field_name = 'optGDPR_PP';
+                        $label = ( !empty( $webinar_data->lp_optin_privacy_policy ) ? $webinar_data->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
+                        break;
+                    case 'ar_terms_and_conditions':
+                        $field_name = 'optGDPR_TC';
+                        $label = ( !empty( $webinar_data->lp_optin_terms_and_conditions ) ? $webinar_data->lp_optin_terms_and_conditions : __( 'Accept our Terms & Conditions', 'webinar-ignition' ) );
+                        break;
+                    case 'ar_mailing_list':
+                        $field_name = 'optGDPR_ML';
+                        $label = ( !empty( $webinar_data->lp_optin_mailing_list ) ? $webinar_data->lp_optin_mailing_list : __( 'Want to be added to our mailing list', 'webinar-ignition' ) );
+                        break;
+                    default:
+                        break;
+                }
+                $field_labels[$field_name] = trim( wp_strip_all_tags( $label ) );
+            }
+            if ( !isset( $field_labels['webinar_timezone'] ) ) {
+                $field_labels['webinar_timezone'] = 'webinar_timezone';
+            }
+            if ( !isset( $field_labels['full_name'] ) ) {
+                $field_labels['full_name'] = 'full_name';
+            }
+            $reordered_fields = [];
+            // Append any remaining fields
+            $field_labels = array_merge( $reordered_fields, $field_labels );
+            $show_label = array(
+                'optEmail',
+                'optName',
+                'optLName',
+                'optPhone'
+            );
+            $export_labels = array();
+            foreach ( $field_labels as $field_name => $label ) {
+                if ( in_array( $field_name, $show_label ) ) {
+                    $export_labels[] = $label;
+                } else {
+                    $export_labels[] = $field_name;
+                }
+            }
+            $localizeable_data['webinar_map_labels'] = $export_labels;
             if ( $webinar ) {
                 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
                 $localizeable_data['webinar_record'] = $webinar_record;
@@ -145,9 +222,10 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['is_user_registered'] = $is_user_registered;
             $localizeable_data['is_webinar_page'] = $is_webinar_page;
             $localizeable_data['is_alt_webinar_page'] = $is_alt_webinar_page;
-            $frontend_dependencies = ( wp_script_is( 'linkedin-platform', 'enqueued' ) ? array('jquery', 'linkedin-platform') : array('jquery') );
+            $frontend_dependencies = ( wp_script_is( 'linkedin-platform', 'enqueued' ) ? array('jquery', 'linkedin-platform') : array('jquery', 'wp-editor') );
             global $pagenow;
             $screen = $pagenow;
+            wp_enqueue_editor();
             if ( isset( $_GET['console'] ) ) {
                 wp_enqueue_script(
                     'webinarignition-admin-dashboard',
@@ -166,6 +244,14 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 WEBINARIGNITION_VERSION,
                 true
             );
+            wp_enqueue_media();
+            wp_register_script(
+                'webinarignition-live-cta-manager',
+                WEBINARIGNITION_URL . 'assets/webinarignition-live-cta-manager.js',
+                ['jquery', 'wp-editor', 'wp-tinymce'],
+                WEBINARIGNITION_VERSION,
+                true
+            );
             wp_register_script(
                 'webinarignition-webinar-inline',
                 WEBINARIGNITION_URL . 'assets/webinarignition-webinar-inline.js',
@@ -174,6 +260,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 true
             );
             wp_localize_script( 'webinarignition-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
+            $localizeable_data['can_use_multi_cta'] = 0;
+            wp_localize_script( 'webinarignition-live-cta-manager', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition_registration_js', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition-webinar-inline', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             global $post;
@@ -188,7 +276,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 wp_localize_script( 'webinarignition-auto-register', 'WEBINARIGNITION', apply_filters( 'webinarignition_auto_reg_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             }
             wp_enqueue_script( 'webinarignition-frontend' );
-            if ( isset( $_GET['webinar'] ) && isset( $_GET['lid'] ) || isset( $_GET['live'] ) && isset( $_GET['lid'] ) ) {
+            wp_enqueue_script( 'webinarignition-live-cta-manager' );
+            if ( (isset( $_GET['webinar'] ) && isset( $_GET['lid'] ) || isset( $_GET['live'] ) && isset( $_GET['lid'] )) && $is_webinar_page ) {
                 wp_enqueue_script( 'webinarignition-webinar-inline' );
             }
             $registration_scripts = false;

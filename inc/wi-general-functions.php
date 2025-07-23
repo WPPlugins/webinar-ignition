@@ -43,8 +43,8 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 			'onload_resize'                => 'true',
 			'onload_scroll_top'            => 'iframe',
 			'hide_page_until_loaded'       => 'true',
-			'scrolling'                    => 'no',
-			'height'                       => '0',
+			'scrolling'                    => 'yes',
+			// 'height'                       => '0',
 			'onload_resize_delay'          => '2000',
 			'width'                        => '100%',
 			'content_id'                   => '',
@@ -52,8 +52,9 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 			'parent_content_css'           => '.timedUnderArea { padding: 0; }',
 			'iframe_content_id'            => 'body',
 			'iframe_content_styles'        => 'background-color: white',
-			'iframe_content_css'           => 'body {background-color: transparent} am-lite-footer { display:none;}header { display:none;} html {margin:0;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0; padding:0;padding-top:0;padding-bottom:0;padding-right:0;padding-left:0; border:0;border-top:0;border-bottom:0;border-right:0;border-left:0; } body {margin:0;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0; padding:0;padding-top:0;padding-bottom:0;padding-right:0;padding-left:0; border:0;border-top:0;border-bottom:0;border-right:0;border-left:0; }#wpadminbar { display:none; } #amelia-container { margin:0 !important; }',
-			'iframe_hide_elements'         => '',
+			'iframe_content_css'           => '',
+			'iframe_hide_elements'		   => '#wpadminbar',
+			'iframe_hide_elements_onload'  => 'true',
 		);
 
 		$user_defined_attrs = array();

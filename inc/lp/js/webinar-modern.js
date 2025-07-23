@@ -7048,7 +7048,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
   }
 
   $(document).on('ready', function () {
-    console.log('on Document Ready');
+    // console.log('on Document Ready');
 
     var hideAdminBarValue = $('#admin-bar-hidden').val();
     var isUserAdmin = $('#is-user-admin').val();
@@ -7113,13 +7113,16 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     });
 
     var timedUnderAreasIF = document.querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea');
-    timedUnderAreasIF.forEach(function (area) {
-        var iframe = area.querySelector('iframe');
-        console.log(iframe);
-        if (iframe) {
-            iframe.style.height = maxHeight + 'px';
-        }
-    });
+    if(timedUnderAreasIF) {
+		timedUnderAreasIF.forEach(function (area) {
+			var iframe = area.querySelector('iframe');
+			console.log(iframe);
+			if (iframe) {
+				iframe.style.height = maxHeight-132 + 'px';
+				// iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
+			}
+		});
+	}
 
     /**
      * in large devices the height was not working properly
@@ -7253,6 +7256,8 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       var height = getContentHeight() - webinarTabsHeight;
       webinarTabsContentInner.addClass('webinarTabsContent-inner-absolute');
       css(webinarTabsContent, 'height', height + 'px');
+      $(".webinarTabsContent-inner").css('height', height + 'px')
+      $(".wi-tab-content").css('height', height + 'px')
     } else {
       webinarTabsContentInner.removeClass('webinarTabsContent-inner-absolute');
       css(webinarTabsContent, 'height', 'auto');
@@ -7465,13 +7470,16 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       );
     }
   });
+    $(document).on("click", ".cta-overlay-hide-icon", function () {
+        const ctaID = $(this).data("cta-id");
+        $("#orderBTN" + ctaID).hide();
+        $('.cta-overlay-show-icon[data-cta-id="' + ctaID + '"]').css("display", "flex");
+    });
 
-  $('.cta-overlay-hide-icon').click(function () {
-    $('.test-7').hide();
-    $('.cta-overlay-show-icon').css('display', 'flex');
-  });
-  $('.cta-overlay-show-icon').click(function () {
-    $('.test-7').show();
-    $('.cta-overlay-show-icon').css('display', 'none');
-  });
+    // Bind show icon click
+    $(document).on("click", ".cta-overlay-show-icon", function () {
+        const ctaID = $(this).data("cta-id");
+        $("#orderBTN" + ctaID).show();
+        $(this).hide();
+    });
 })(jQuery);

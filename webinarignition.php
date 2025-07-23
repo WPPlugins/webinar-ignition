@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.02.0
+ * Version: 4.03.33
  * Requires at least: 5.0
  * Tested up to: 6.8
  * Requires PHP: 7.2.5
@@ -19,6 +19,9 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+if ( !defined( 'WEBINARIGNITION_URL' ) ) {
+    define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
+}
 if ( function_exists( 'webinarignition_fs' ) ) {
     webinarignition_fs()->set_basename( false, __FILE__ );
 } else {
@@ -26,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.02.0' );
+        define( 'WEBINARIGNITION_VERSION', '4.03.33' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.02.0 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/header-logo-faheemhassan-06' );
+        define( 'WEBINARIGNITION_BRANCH', '4.03.33 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/release/main' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -54,6 +57,31 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
     // Plugin dev mode.
     define( 'WEBINARIGNITION_DEV_MODE', false );
+    function schedule_daily_task() {
+        if ( !wp_next_scheduled( 'webinarignition_daily_hook' ) ) {
+            wp_schedule_event( strtotime( '00:00:00' ), 'daily', 'webinarignition_daily_hook' );
+        }
+        if ( !wp_next_scheduled( 'webinarignition_cron_hook' ) ) {
+            $timestamp = time() + 120;
+            // schedule 1 minute from now
+            wp_schedule_event( $timestamp, 'five_minutes', 'webinarignition_cron_hook' );
+        }
+    }
+
+    add_action( 'init', 'schedule_daily_task' );
+    function add_custom_editor_dropdown(  $buttons  ) {
+        array_push( $buttons, 'custom_dropdown' );
+        return $buttons;
+    }
+
+    add_filter( 'mce_buttons', 'add_custom_editor_dropdown' );
+    function register_custom_editor_plugin(  $plugin_array  ) {
+        error_log( 'register_custom_editor_plugin called: ' . WEBINARIGNITION_URL . 'assets/webinarignition-admin-dashboard.js' );
+        $plugin_array['custom_dropdown'] = WEBINARIGNITION_URL . 'assets/webinarignition-tiny-mce.js';
+        return $plugin_array;
+    }
+
+    add_filter( 'mce_external_plugins', 'register_custom_editor_plugin' );
     if ( !function_exists( 'webinarignition_fs' ) ) {
         /**
          * Create a helper function for easy SDK access.

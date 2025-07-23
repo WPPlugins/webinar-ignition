@@ -33,10 +33,26 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
 	$auto_date   = webinarignition_get_translated_date( $webinar_data->auto_date_fixed, 'Y-m-d', $date_format );
 	?>
-	<img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/date_crystal.png' ); ?>"/>
-	<span style="font-size: 18px"><?php echo esc_html( $auto_date ); ?></span>
-	<img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/clock.png' ); ?>"/>
-	<span style="font-size: 18px"><?php echo esc_html( $webinar_data->auto_time_fixed . ' ' . $tz_abbr ); ?></span>
+	
+	<div class="wi_fix_wrap">
+
+		<div class="wi_img_wrap">
+
+			<img width="50px" src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/datebgnew.png' ); ?>"/>
+
+		</div>
+
+		<div class="wi_date_and_time_wrap">
+
+			<span class="fixed-web-date"><?php echo esc_html( $auto_date ); ?></span>
+
+		<span class="fixed-web-time"><?php echo esc_html( $webinar_data->auto_time_fixed); ?> <div class="wi_fixed_timezone"><?php echo esc_html($tz_abbr); ?></div></span>
+
+		</div>
+
+	</div>
+
+	
 	<input type="hidden" id="webinar_start_date"
 			value="<?php echo isset($split_date[2]) ? esc_html($split_date[2]) : ''; ?>-<?php echo isset($split_date[0]) ? esc_html($split_date[0]) : ''; ?>-<?php echo isset($split_date[1]) ? esc_html($split_date[1]) : ''; ?>"/>
 	<input type="hidden" id="webinar_start_time" value="<?php echo esc_html( $webinar_data->auto_time_fixed ); ?>"/>

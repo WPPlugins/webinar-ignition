@@ -25,7 +25,7 @@ webinarignition_display_option(
     esc_html__( 'Video Controls', 'webinar-ignition' ),
     'webinar_live_overlay',
     esc_html__( "Choose whether or not to disable video player's left and right click functionality on the live page. Enabling this option will prevent users from being able to click any of the player controls. NB: This feature won't work with Zoom since users may need to sign in.", 'webinar-ignition' ),
-    esc_html__( 'Enabled', 'webinar-ignition' ) . ' [0], ' . esc_html__( 'Disabled', 'webinar-ignition' ) . ' [1]' );
+    esc_html__( 'enabled', 'webinar-ignition' ) . ' [0], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [1]' );
 webinarignition_display_color(
     $input_get['id'],
     $webinar_data->webinar_live_bgcolor,

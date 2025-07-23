@@ -440,7 +440,6 @@ input[type="checkbox"].required.errorField {
     color: #9d9d9d;
     text-align: center;
     margin-top: 15px;
-    padding-top: 15px;
 }
 
 @media screen and (-webkit-min-device-pixel-ratio: 0) {
@@ -713,12 +712,11 @@ select[multiple].input-lg {
     display: block;
     font-size: 22px;
     font-weight: bold;
-    margin-bottom: 10px;
 }
 
 .wiOptinHeadline2 {
     text-align: center;
-    margin-top: 5px;
+
     font-size: 20px;
 }
 
@@ -811,13 +809,16 @@ select[multiple].input-lg {
 
 @media only screen and (min-width: 768px) {
     .autoTitle {
-        font-size: 25px;
-        margin-bottom: 5px;
+        font-size: 20px;
+        margin-bottom: 15px;
+        font-family: Arial;
+
     }
 
     .autoSubTitle {
         font-size: 22px;
         margin-bottom: 15px;
+        display: none;
     }
 }
 
@@ -901,8 +902,6 @@ select[multiple].input-lg {
     .tyHeadlineContainer {
         position: relative;
         height: auto;
-        padding-left: 105px;
-        min-height: 95px;
     }
 
     .tyHeadlineContainer::before {
@@ -913,7 +912,7 @@ select[multiple].input-lg {
         transform: translateY(-50%);
         font-family: 'FontAwesome';
         content: "\f14a";
-        font-size: 80px;
+        font-size: 65px;
         color: #6a9f37;
     }
 
@@ -1050,9 +1049,9 @@ select[multiple].input-lg {
 
 .dateIcon {
     float: left;
-    width: 81px;
-    height: 85px;
-    background-image: url(../images/datebg.png);
+    width: 50px !important;
+    height: 50px !important;
+    background-image: url(../images/datebgnew.png);
     background-repeat: no-repeat;
 }
 
@@ -1195,6 +1194,6 @@ select[multiple].input-lg {
 
 .powered_by_text_wrap{
     text-align: center;
-    margin-top: 15px;
+    margin-top: 5px;
 }
 

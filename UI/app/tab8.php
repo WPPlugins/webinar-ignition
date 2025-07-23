@@ -41,7 +41,7 @@ global $current_user;
 	<?php
 	webinarignition_display_edit_toggle(
 		'envelope',
-		esc_html__( 'On Sign Up Email - First Email', 'webinar-ignition' ),
+		esc_html__( 'Confirmation e-mail', 'webinar-ignition' ),
 		'we_edit_email_signup',
 		esc_html__( 'This is the email copy that is sent out when they first sign up...', 'webinar-ignition' )
 	);
@@ -52,10 +52,10 @@ global $current_user;
 		webinarignition_display_option(
 			$input_get['id'],
 			$webinar_data->email_signup,
-			esc_html__( 'Sign Up Email', 'webinar-ignition' ),
+			esc_html__( 'Confirmation e-mail', 'webinar-ignition' ),
 			'email_signup',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable Sign Up Email', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable Sign Up Email', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 
@@ -66,7 +66,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$webinar_data->email_signup_sbj,
-						esc_html__( 'Sign Up Email Subject', 'webinar-ignition' ),
+						esc_html__( 'Subject', 'webinar-ignition' ),
 						'email_signup_sbj',
 						esc_html__( 'This is the sign up email subject line...', 'webinar-ignition' ),
 						''
@@ -74,7 +74,7 @@ global $current_user;
 					webinarignition_display_wpeditor(
 						$input_get['id'],
 						$webinar_data->email_signup_body,
-						esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+						esc_html__( 'Body', 'webinar-ignition' ),
 						'email_signup_body',
 						esc_html__( 'This your email body copy...', 'webinar-ignition' )
 					);
@@ -109,7 +109,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_signup_heading,
-						esc_html__( 'Sign Up Email Heading Text', 'webinar-ignition' ),
+						esc_html__( 'Heading Text', 'webinar-ignition' ),
 						'email_signup_heading',
 						esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 						''
@@ -119,7 +119,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_signup_preview,
-						esc_html__( 'Sign Up Email Preview Text', 'webinar-ignition' ),
+						esc_html__( 'Preview Text', 'webinar-ignition' ),
 						'email_signup_preview',
 						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
@@ -148,7 +148,7 @@ global $current_user;
 							webinarignition_display_wpeditor(
 								$input_get['id'],
 								$local_email_signup_footer,
-								esc_html__( 'Sign Up Email Footer', 'webinar-ignition' ),
+								esc_html__( 'Footer', 'webinar-ignition' ),
 								'local_email_signup_footer',
 								esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
 							);
@@ -164,10 +164,10 @@ global $current_user;
 					webinarignition_display_option(
 						$input_get['id'],
 						'hide',
-						esc_html__( 'Sign-up Email Test', 'webinar-ignition' ),
+						esc_html__( 'Email Test', 'webinar-ignition' ),
 						'send_signup_email_test',
 						esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 					);
 
 					?>
@@ -202,7 +202,7 @@ global $current_user;
 				<?php
 
 					webinarignition_display_info(
-						esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+						esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 						'{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . ' {LINK} : ' . esc_html__( 'Webinar Link, ', 'webinar-ignition' ) . ' {DATE}:  ' . esc_html__( 'Date', 'webinar-ignition' ) . ' {TITLE}: - ' . esc_html__( 'Title, ', 'webinar-ignition' ) .
 						' {HOST}: -  ' . esc_html__( 'Webinar Host:', 'webinar-ignition' )
 					);
@@ -232,7 +232,7 @@ global $current_user;
 			esc_html__( 'Toggle Email Notification #1', 'webinar-ignition' ),
 			'email_notiff_1',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 		<div class="email_notiff_1" id="email_notiff_1_on">
@@ -241,15 +241,15 @@ global $current_user;
 			webinarignition_display_field(
 				$input_get['id'],
 				$webinar_data->email_notiff_sbj_1,
-				esc_html__( 'Email Subject', 'webinar-ignition' ),
+				esc_html__( 'Subject', 'webinar-ignition' ),
 				'email_notiff_sbj_1',
 				esc_html__( 'This is the email subject line...', 'webinar-ignition' ),
-				esc_html__( 'Email Subject Line...', 'webinar-ignition' )
+				esc_html__( 'Subject Line...', 'webinar-ignition' )
 			);
 			webinarignition_display_wpeditor(
 				$input_get['id'],
 				$webinar_data->email_notiff_body_1,
-				esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_1',
 				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
 			);
@@ -281,7 +281,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_notiff_1_heading,
-						esc_html__( 'Email Heading Text', 'webinar-ignition' ),
+						esc_html__( 'Heading', 'webinar-ignition' ),
 						'email_notiff_1_heading',
 						esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 						''
@@ -291,7 +291,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_notiff_1_preview,
-						esc_html__( 'Email Preview Text', 'webinar-ignition' ),
+						esc_html__( 'Preview Text', 'webinar-ignition' ),
 						'email_notiff_1_preview',
 						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
@@ -339,7 +339,7 @@ global $current_user;
 					esc_html__( 'Email Notification #1 Email Test', 'webinar-ignition' ),
 					'notification_1_email_test',
 					esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-					esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+					esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 				);
 
 				?>
@@ -376,7 +376,7 @@ global $current_user;
 
 
 			webinarignition_display_info(
-				esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
@@ -437,7 +437,7 @@ global $current_user;
 			esc_html__( 'Toggle Email Notification #2', 'webinar-ignition' ),
 			'email_notiff_2',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 		<div class="email_notiff_2" id="email_notiff_2_on">
@@ -446,15 +446,15 @@ global $current_user;
 			webinarignition_display_field(
 				$input_get['id'],
 				$webinar_data->email_notiff_sbj_2,
-				esc_html__( 'Sign Up Email Subject', 'webinar-ignition' ),
+				esc_html__( 'Subject', 'webinar-ignition' ),
 				'email_notiff_sbj_2',
 				esc_html__( 'This is the email subject line...', 'webinar-ignition' ),
-				esc_html__( 'Email Subject Line...', 'webinar-ignition' )
+				esc_html__( 'Subject Line...', 'webinar-ignition' )
 			);
 			webinarignition_display_wpeditor(
 				$input_get['id'],
 				$webinar_data->email_notiff_body_2,
-				esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_2',
 				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
 			);
@@ -484,7 +484,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_notiff_2_heading,
-						esc_html__( 'Email Heading Text', 'webinar-ignition' ),
+						esc_html__( 'Heading', 'webinar-ignition' ),
 						'email_notiff_2_heading',
 						esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 						''
@@ -494,7 +494,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_notiff_2_preview,
-						esc_html__( 'Email Preview Text', 'webinar-ignition' ),
+						esc_html__( 'Preview', 'webinar-ignition' ),
 						'email_notiff_2_preview',
 						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
@@ -545,7 +545,7 @@ global $current_user;
 						esc_html__( 'Email Notification #2 Email Test', 'webinar-ignition' ),
 						'notification_2_email_test',
 						esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 					);
 
 					?>
@@ -581,7 +581,7 @@ global $current_user;
 			<?php
 
 			webinarignition_display_info(
-				esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
@@ -642,7 +642,7 @@ global $current_user;
 			esc_html__( 'Toggle Email Notification #3', 'webinar-ignition' ),
 			'email_notiff_3',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 		<div class="email_notiff_3" id="email_notiff_3_on">
@@ -651,15 +651,15 @@ global $current_user;
 			webinarignition_display_field(
 				$input_get['id'],
 				$webinar_data->email_notiff_sbj_3,
-				esc_html__( 'Email Subject', 'webinar-ignition' ),
+				esc_html__( 'Subject', 'webinar-ignition' ),
 				'email_notiff_sbj_3',
-				esc_html__( 'This is the email subject line...', 'webinar-ignition' ),
-				esc_html__( 'Email Subject Line...', 'webinar-ignition' )
+				esc_html__( 'This is the subject line...', 'webinar-ignition' ),
+				esc_html__( 'Subject Line...', 'webinar-ignition' )
 			);
 			webinarignition_display_wpeditor(
 				$input_get['id'],
 				$webinar_data->email_notiff_body_3,
-				esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_3',
 				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
 			);
@@ -689,7 +689,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_3_heading,
-					esc_html__( 'Email Heading Text', 'webinar-ignition' ),
+					esc_html__( 'Heading', 'webinar-ignition' ),
 					'email_notiff_3_heading',
 					esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 					''
@@ -699,7 +699,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_3_preview,
-					esc_html__( 'Email Preview Text', 'webinar-ignition' ),
+					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_3_preview',
 					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
@@ -747,7 +747,7 @@ global $current_user;
 						esc_html__( 'Email Notification #3 Email Test', 'webinar-ignition' ),
 						'notification_3_email_test',
 						esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 					);
 
 					?>
@@ -784,7 +784,7 @@ global $current_user;
 
 
 			webinarignition_display_info(
-				esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
@@ -845,7 +845,7 @@ global $current_user;
 			esc_html__( 'Toggle Email Notification #4', 'webinar-ignition' ),
 			'email_notiff_4',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 		<div class="email_notiff_4" id="email_notiff_4_on">
@@ -854,15 +854,15 @@ global $current_user;
 			webinarignition_display_field(
 				$input_get['id'],
 				$webinar_data->email_notiff_sbj_4,
-				esc_html__( 'Email Subject', 'webinar-ignition' ),
+				esc_html__( 'Subject', 'webinar-ignition' ),
 				'email_notiff_sbj_4',
-				esc_html__( 'This is the email subject line...', 'webinar-ignition' ),
-				esc_html__( 'Email Subject Line...', 'webinar-ignition' )
+				esc_html__( 'This is the subject line...', 'webinar-ignition' ),
+				esc_html__( 'Subject Line...', 'webinar-ignition' )
 			);
 			webinarignition_display_wpeditor(
 				$input_get['id'],
 				$webinar_data->email_notiff_body_4,
-				esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_4',
 				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
 			);
@@ -893,7 +893,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_4_heading,
-					esc_html__( 'Email Heading Text', 'webinar-ignition' ),
+					esc_html__( 'Heading', 'webinar-ignition' ),
 					'email_notiff_4_heading',
 					esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 					''
@@ -903,7 +903,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_4_preview,
-					esc_html__( 'Email Preview Text', 'webinar-ignition' ),
+					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_4_preview',
 					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
@@ -951,7 +951,7 @@ global $current_user;
 						esc_html__( 'Email Notification #4 Email Test', 'webinar-ignition' ),
 						'notification_4_email_test',
 						esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 					);
 
 					?>
@@ -987,7 +987,7 @@ global $current_user;
 			<?php
 
 			webinarignition_display_info(
-				esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
@@ -1049,7 +1049,7 @@ global $current_user;
 			esc_html__( 'Toggle Email Notification #5', 'webinar-ignition' ),
 			'email_notiff_5',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
-			esc_html__( 'Enable', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [off]'
+			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
 		);
 		?>
 		<div class="email_notiff_5" id="email_notiff_5_on">
@@ -1058,15 +1058,15 @@ global $current_user;
 			webinarignition_display_field(
 				$input_get['id'],
 				$webinar_data->email_notiff_sbj_5,
-				esc_html__( 'Email Subject', 'webinar-ignition' ),
+				esc_html__( 'Subject', 'webinar-ignition' ),
 				'email_notiff_sbj_5',
-				esc_html__( 'This is the email subject line...', 'webinar-ignition' ),
-				esc_html__( 'Email Subject Line...', 'webinar-ignition' )
+				esc_html__( 'This is the subject line...', 'webinar-ignition' ),
+				esc_html__( 'Subject Line...', 'webinar-ignition' )
 			);
 			webinarignition_display_wpeditor(
 				$input_get['id'],
 				$webinar_data->email_notiff_body_5,
-				esc_html__( 'Email Body Copy', 'webinar-ignition' ),
+				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_5',
 				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
 			);
@@ -1098,7 +1098,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_5_heading,
-					esc_html__( 'Email Heading Text', 'webinar-ignition' ),
+					esc_html__( 'Heading', 'webinar-ignition' ),
 					'email_notiff_5_heading',
 					esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
 					''
@@ -1108,7 +1108,7 @@ global $current_user;
 				webinarignition_display_field(
 					$input_get['id'],
 					$email_notiff_5_preview,
-					esc_html__( 'Email Preview Text', 'webinar-ignition' ),
+					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_5_preview',
 					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
@@ -1155,7 +1155,7 @@ global $current_user;
 						esc_html__( 'Email Notification #5 Email Test', 'webinar-ignition' ),
 						'notification_5_email_test',
 						esc_html__( 'Test the email template you have created.', 'webinar-ignition' ),
-						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [hide]'
+						esc_html__( 'Enable Email Test', 'webinar-ignition' ) . ' [show],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [hide]'
 					);
 
 					?>
@@ -1191,7 +1191,7 @@ global $current_user;
 
 
 			webinarignition_display_info(
-				esc_html__( 'Supported Email Shortcodes:', 'webinar-ignition' ),
+				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
@@ -1269,7 +1269,7 @@ global $current_user;
 				esc_html__( 'Enable Question Notifications', 'webinar-ignition' ),
 				'console_q_notifications',
 				esc_html__( 'You can allow support staff to receive questions and answer them for you', 'webinar-ignition' ),
-				esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+				esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 			);
 
 			?>
@@ -1286,7 +1286,7 @@ global $current_user;
 						esc_html__( 'Send Questions Notifications After The First Question', 'webinar-ignition' ),
 						'enable_first_question_notification',
 						esc_html__( 'You can choose the question notification to be sent immediately after the first question.', 'webinar-ignition' ),
-						esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+						esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
 					);
 
 
@@ -1315,7 +1315,7 @@ global $current_user;
 							esc_html__( 'Send Questions Notifications After The Webinar Has Closed', 'webinar-ignition' ),
 							'enable_after_webinar_question_notification',
 							esc_html__( 'You can choose the question notification to be sent as soon as the webinar has ended.', 'webinar-ignition' ),
-							esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+							esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
 						);
 
 					} else {
@@ -1328,7 +1328,7 @@ global $current_user;
 							esc_html__( 'Send Questions Notifications After The Webinar Has Ended', 'webinar-ignition' ),
 							'enable_after_webinar_question_notification',
 							esc_html__( 'You can choose the question notification to be sent as soon as the webinar has ended.', 'webinar-ignition' ),
-							esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'Disable', 'webinar-ignition' ) . ' [no]'
+							esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
 						);
 
 					}//end if
@@ -1356,7 +1356,7 @@ global $current_user;
 						esc_html__( 'Send Questions Notifications To Host', 'webinar-ignition' ),
 						'send_host_questions_notifications',
 						esc_html__( 'You can choose to send the questions notifications to the webinar host (in addition to support staff).', 'webinar-ignition' ),
-						esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+						esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 					);
 
 					?>
@@ -1397,7 +1397,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$qstn_notification_email_sbj,
-						esc_html__( 'Email Subject', 'webinar-ignition' ),
+						esc_html__( 'Subject', 'webinar-ignition' ),
 						'qstn_notification_email_sbj',
 						esc_html__( 'This is the subject line for notifications sent to support staff', 'webinar-ignition' ),
 						''
@@ -1420,7 +1420,7 @@ global $current_user;
 					webinarignition_display_wpeditor(
 						$input_get['id'],
 						$qstn_answer_email_body,
-						esc_html__( 'Answer Email Body Copy', 'webinar-ignition' ),
+						esc_html__( 'Answer Body', 'webinar-ignition' ),
 						'qstn_answer_email_body',
 						esc_html__( 'Answer email body copy...', 'webinar-ignition' )
 					);
@@ -1476,7 +1476,7 @@ global $current_user;
 						esc_html__( 'Enable Support Staff', 'webinar-ignition' ),
 						'enable_support',
 						esc_html__( 'You can choose to have support to answer questions on your behalf', 'webinar-ignition' ),
-						esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+						esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 					);
 
 					?>
@@ -1594,7 +1594,7 @@ global $current_user;
 						esc_html__( 'Enable Multiple Hosts', 'webinar-ignition' ),
 						'enable_multiple_hosts',
 						esc_html__( 'You can choose to have more than one host', 'webinar-ignition' ),
-						esc_html__( 'Disable', 'webinar-ignition' ) . ' [no],' . esc_html__( 'Enable', 'webinar-ignition' ) . ' [yes]'
+						esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
 					);
 
 					?>

@@ -235,7 +235,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'webinarignition_video_js',
                 $assets . 'video-js-8.17.4/video-js.min.js',
                 array(),
-                '8.17.4',
+                WEBINARIGNITION_VERSION,
                 false
             );
             wp_enqueue_script( 'moment' );
@@ -471,7 +471,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'webinarignition-momentjs',
                 $assets . 'js/moment.min.js',
                 array('jquery'),
-                '2.8.2',
+                WEBINARIGNITION_VERSION,
                 array(
                     'in_footer' => true,
                 )

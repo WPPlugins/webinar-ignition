@@ -121,7 +121,8 @@ if (!is_wp_error($api) && !empty((array) $api->sections)) {
     <div class="wi-changelog-content">
         <?php
         // Output the sanitized changelog HTML with optional YouTube embed handling
-        echo manual_youtube_embed(wp_kses($changelog_html, $plugins_allowedtags));
+        $changelog_html = preg_replace('/<a\s+(.*?)>/', '<a $1 target="_blank">', $changelog_html);
+        echo wp_kses(manual_youtube_embed($changelog_html, $plugins_allowedtags));
         ?>
     </div>
 
