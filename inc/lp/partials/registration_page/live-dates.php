@@ -59,12 +59,15 @@
 		
 		?>
 		<div class="dateInfo wi_date_time_wrap">
-			<div class="dateHeadline"><?php // echo esc_html( $localized_date ); ?></div>
+			<div class="dateHeadline"><?php  echo esc_html( $localized_date ); ?></div>
 			
 			<div class="dateSubHeadline">
 				<?php
+				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				$webinarTime = $webinarDateObject->format($webinar_data->time_format);
+
 				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-				echo esc_html__( 'Duration:', 'webinar-ignition' ) ." ". esc_html( $webinar_duration ) . esc_html__( 'minutes', 'webinar-ignition' );
+				echo $webinarTime . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
 				?>
 			</div>
 		</div>

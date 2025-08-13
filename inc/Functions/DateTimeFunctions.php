@@ -59,34 +59,39 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 	
 
 	if ( webinarignition_is_auto( $webinar ) ) {
-
-		if ( empty( $lead ) ) {
+		if(property_exists($webinar, 'lp_schedule_type') && $webinar->lp_schedule_type == 'fixed'){
+			$timestamp = strtotime( $webinar->auto_time_fixed_submit ); // Convert to timestamp
+			$converted_time = date_i18n( $webinar->time_format, $timestamp );
+			return $converted_time;
+		}elseif ( empty( $lead ) ) {
 			return '';
+		}else{
+			$timeString = explode( ' ', $lead->date_picked_and_live )[1];
+			$tz = $lead->lead_timezone;
+			$tz_n = $lead->lead_timezone;
+			try {
+				$timezone_fn = new DateTimeZone($tz);
+			} catch (Exception $e) {
+				$timezone_fn = new DateTimeZone('UTC');
+			}
+			// Get the current date and time in the specified timezone_fn
+			$date = new DateTime('now', $timezone_fn);
+			// Get the UTC offset in seconds
+			$utcOffset = $timezone_fn->getOffset($date);
+			// Convert the offset to hours and minutes (e.g., +05:00)
+			$hours = intdiv($utcOffset, 3600);
+			$minutes = abs($utcOffset % 3600 / 60);
+			// Format the UTC offset as '+545' or '+5'
+			if ($minutes > 0) {
+				// Include minutes only if they are non-zero
+				$tz = sprintf('%+d%02d', $hours, $minutes);
+			} else {
+				// Display only hours if minutes are zero
+				$tz = sprintf('%+d', $hours);
+			}
 		}
 
-		$timeString = explode( ' ', $lead->date_picked_and_live )[1];
-		$tz = $lead->lead_timezone;
-		$tz_n = $lead->lead_timezone;
-		try {
-			$timezone_fn = new DateTimeZone($tz);
-		} catch (Exception $e) {
-			$timezone_fn = new DateTimeZone('UTC');
-		}
-		// Get the current date and time in the specified timezone_fn
-		$date = new DateTime('now', $timezone_fn);
-		// Get the UTC offset in seconds
-		$utcOffset = $timezone_fn->getOffset($date);
-		// Convert the offset to hours and minutes (e.g., +05:00)
-		$hours = intdiv($utcOffset, 3600);
-		$minutes = abs($utcOffset % 3600 / 60);
-		// Format the UTC offset as '+545' or '+5'
-		if ($minutes > 0) {
-			// Include minutes only if they are non-zero
-			$tz = sprintf('%+d%02d', $hours, $minutes);
-		} else {
-			// Display only hours if minutes are zero
-			$tz = sprintf('%+d', $hours);
-		}
+		
 	} else {
 		$timeString = gmdate( 'H:i', strtotime( $webinar->webinar_start_time ) );
 		$tz = isset($webinar->webinar_timezone) ? $webinar->webinar_timezone : '';
@@ -518,14 +523,15 @@ function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 
 function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 			global $wp_locale;
-
+	
 	if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
-
 		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
 		$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
 
+	}elseif($webinar_data->lp_schedule_type == 'fixed'){
+		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
 	} else {
-		if ( property_exists( $webinar_data, 'webinar_date' ) ) {
+		if ( is_object($webinar_data) && property_exists( $webinar_data, 'webinar_date' ) ) {
 			if($lead && is_array($lead) && array_key_exists('lead_browser_and_os', $lead)){
 				$email_lead_timezone = $lead['lead_browser_and_os'];
 				

@@ -66,6 +66,74 @@ class WebinarignitionManager {
 		$webinar_data = self::webinarignition_trimObject($webinar_data);
 		return $webinar_data;
 	}
+
+	
+	public static function generate_100ms_room_codes( $bearer_token, $room_id ) {
+		if ( empty( $room_id ) || empty( $bearer_token ) ) {
+			return false;
+		}
+
+		// Check if the room already exists
+		$url = 'https://api.100ms.live/v2/room-codes/room/' . $room_id;
+		
+		$response_room = wp_remote_post($url, array(
+			'method'    => 'POST',
+			'headers'   => array(
+				'Authorization' => 'Bearer ' . $bearer_token,
+				'Content-Type'  => 'application/json',
+			),
+			'timeout'   => 60
+			));
+		if (is_wp_error($response_room)) {
+				error_log('Request failed: ' . $response_room->get_error_message());
+			} else {
+				$status_code = wp_remote_retrieve_response_code($response_room);
+				$response_body = wp_remote_retrieve_body($response_room);
+				$response_body = json_decode($response_body, true); // Decode the JSON response
+				return $response_body; // Return the response body
+			}
+	}
+
+	public static function get_100ms_templates( $bearer_token) {
+		$all_templates = [];
+		$base_url = 'https://api.100ms.live/v2/templates';
+		$limit = 50;
+		$start = '';
+
+		do {
+			$url = $base_url . '?limit=' . $limit;
+			if ( ! empty( $start ) ) {
+				$url .= '&start=' . $start;
+			}
+
+			$response = wp_remote_get( $url, [
+				'headers' => [
+					'Authorization' => 'Bearer ' . $bearer_token,
+					'Content-Type'  => 'application/json',
+				],
+				'timeout' => 20,
+			] );
+
+			if ( is_wp_error( $response ) ) {
+				error_log( '100ms API error: ' . $response->get_error_message() );
+				return false;
+			}
+
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+			if ( empty( $body['data'] ) ) {
+				break;
+			}
+
+			$all_templates = array_merge( $all_templates, $body['data'] );
+			$start = isset( $body['last'] ) ? $body['last'] : null;
+
+		} while ( $start );
+		// Search for the template by name
+
+		return $all_templates; // Not found
+	}
+
 	public static function webinarignition_trimObject($input) {
 		// Check if input is an array
 		if (is_array($input)) {

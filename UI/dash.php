@@ -302,9 +302,17 @@ esc_html_e( 'Buy Now', 'webinar-ignition' );
 		<?php 
 $is_pending_activation = webinarignition_fs()->is_pending_activation();
 $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
-$sandbox_wp_environment_domains = array('instawp.xyz', 'tastewp.com', 'playground.wordpress.net');
+$sandbox_wp_environment_domains = array(
+    'instawp.xyz',
+    'tastewp.com',
+    'playground.wordpress.net',
+    'localhost',
+    '127.0.0.1',
+    'local'
+);
+// Get the current host
 $current_host = $_SERVER['HTTP_HOST'];
-// Check if current host matches any of the sandbox domains
+// Check if current host matches any of the sandbox or local domains
 $is_sandbox = false;
 foreach ( $sandbox_wp_environment_domains as $sandbox_domain ) {
     if ( strpos( $current_host, $sandbox_domain ) !== false ) {
@@ -312,27 +320,39 @@ foreach ( $sandbox_wp_environment_domains as $sandbox_domain ) {
         break;
     }
 }
-if ( !WP_FS__IS_LOCALHOST && !$is_sandbox ) {
+if ( !$is_sandbox ) {
     if ( wp_validate_boolean( $is_pending_activation ) || !$is_registered ) {
         require WEBINARIGNITION_PATH . 'UI/opt-in/optin-popup-section-link.php';
     }
 }
 ?>
-		<div class="webinar_dashboard_box_design wi_licence_box">
-		<?php 
+<div class="webinar_dashboard_box_design wi_licence_box">
+<?php 
 echo wp_kses_post( sprintf(
-    /* translators: 1: free setup link, 2: sign up link, 3: free trial link, 4: live webinar link (English), 5: German webinar link */
-    __( '%2$s for a 30-day %3$s and enjoy our free setup and training.</br>
-		Want to see WebinarIgnition in action? Join the %4$s in English language, on %5$s or watch it on-demand.', 'webinar-ignition' ),
-    '<a href="https://webinarignition.com/meet-us/#unlimited-plus-license" target="_blank" rel="noopener noreferrer">' . esc_html__( 'free setup', 'webinar-ignition' ) . '</a>',
-    '<a href="https://webinarignition.com/#" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now', 'webinar-ignition' ) . '</a>',
-    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'free trial', 'webinar-ignition' ) . '</a>',
-    '<a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'live webinar next Thursday', 'webinar-ignition' ) . '</a>',
-    '<a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Wednesday in German', 'webinar-ignition' ) . '</a>'
+    /* translators:
+     * 1: signup link,
+     * 2: free setup/training/consulting link,
+     * 3: live webinar (EN) link,
+     * 4: live webinar (DE) link,
+     * 5: on-demand demo link
+     */
+    '<strong>1. %s</strong><br>
+    %s – %s!<br><br>
+    <strong>2. %s</strong><br>
+    %s<br>
+    %s %s %s',
+    esc_html__( 'Try WebinarIgnition for free:', 'webinar-ignition' ),
+    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now for a free 30-day trial of the Plus Plan.', 'webinar-ignition' ) . '</a>',
+    sprintf( esc_html__( 'including %s', 'webinar-ignition' ), '<a href="https://webinarignition.com/meet-us/#unlimited-plus-license" target="_blank" rel="noopener noreferrer">' . esc_html__( 'free setup, training and consulting', 'webinar-ignition' ) . '</a>' ),
+    esc_html__( 'Experience WebinarIgnition live:', 'webinar-ignition' ),
+    esc_html__( 'Want to see WebinarIgnition in action?', 'webinar-ignition' ),
+    sprintf( esc_html__( 'Join the %s', 'webinar-ignition' ), '<a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'live webinar next Thursday (English)', 'webinar-ignition' ) . '</a>' ),
+    esc_html__( 'or the', 'webinar-ignition' ) . ' ' . '<a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Wednesday webinar in German', 'webinar-ignition' ) . '</a>',
+    esc_html__( '– or watch an', 'webinar-ignition' ) . ' ' . '<a href="https://demo.webinarignition.com/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'on-demand demo webinar', 'webinar-ignition' ) . '</a>.'
 ) );
 ?>
+</div>
 
-		</div>
 		<div class="webinar_dashboard_box_design wi_video">
 			<iframe width="100%" height="300px" src="https://www.youtube.com/embed/7IDiVQXnwZI?si=76TDj9zrlYR8u_OJ" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 		</div>

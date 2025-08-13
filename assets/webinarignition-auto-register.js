@@ -69,7 +69,7 @@
 				// Delay only if the honeypot field is present
 				setTimeout(function () {
 					runEmailVerificationLogic();
-				}, 5000);
+				}, 1000);
 			} else {
 				// Run immediately if honeypot field is not present
 				runEmailVerificationLogic();

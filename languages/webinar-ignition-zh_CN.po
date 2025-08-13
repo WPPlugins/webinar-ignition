@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: WebinarIgnition\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2024-11-23 16:27+0000\n"
-"PO-Revision-Date: 2025-07-12 03:04+0000\n"
+"PO-Revision-Date: 2025-08-07 12:15+0000\n"
 "Last-Translator: Liseth\n"
 "Language-Team: Chinese (China)\n"
 "Language: zh_CN\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Loco https://localise.biz/\n"
-"X-Loco-Version: 2.8.0; wp-6.8.1; php-8.2.28\n"
+"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.11\n"
 "X-Domain: webinar-ignition"
 
 #: inc/lp/console/air.php:276 inc/lp/console/air.php:285
@@ -23,7 +23,7 @@ msgstr "背景透明度"
 msgid " days"
 msgstr "天数"
 
-#: inc/callback2.php:1796
+#: inc/callback2.php:1847
 msgid " has just finished watching your webinar "
 msgstr "刚刚观看完您的网络研讨会"
 
@@ -35,7 +35,7 @@ msgstr "时数"
 msgid " minutes into the webinar)"
 msgstr "分钟）。"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:485
+#: inc/lp/partials/registration_page/optin-form-generate.php:487
 msgid " Your data is safe with us "
 msgstr "我们确保您的数据安全"
 
@@ -44,14 +44,14 @@ msgstr "我们确保您的数据安全"
 msgid "%%INTRO%%"
 msgstr "%%INTRO%%"
 
-#. %1$s: opening anchor tag, %2$s: closing anchor tag
-#: inc/class.WebinarignitionAjax.php:139 inc/class.WebinarignitionAjax.php:177
+#. %1$s is the privacy policy, %2$s is the imprint, %3$s is the year, %4$s is the site title.
+#: admin/views/tabs/general.php:37
 #, php-format
-msgid "%1$slogin Live console%2$s."
-msgstr "%1$slogin Live console%2$s."
+msgid "%1$s | %2$s | © Copyright %3$s %4$s"
+msgstr "%1$s | %2$s | © 版权所有 %3$s %4$s"
 
 #. %s: Number of registrations left
-#: UI/opt-in/dash.php:15 UI/opt-in/edit.php:15
+#: UI/opt-in/edit.php:15 UI/opt-in/dash.php:15
 #, php-format
 msgid "%s Registrations left until user can not register!"
 msgstr "%s 注册剩余时间，直到用户无法注册！"
@@ -80,7 +80,7 @@ msgid "* Not mapped"
 msgstr "* 未绘制"
 
 #: inc/shortcode_widget.php:221
-#: inc/lp/partials/registration_page/optin-form-generate.php:485
+#: inc/lp/partials/registration_page/optin-form-generate.php:487
 msgid "* Your data is safe with us *"
 msgstr "* 我们确保您的数据安全 *"
 
@@ -88,13 +88,25 @@ msgstr "* 我们确保您的数据安全 *"
 msgid "-- select page --"
 msgstr "-- 选择页面 --"
 
-#: UI/app/tab1.php:715
+#: UI/app/tab1.php:677
 msgid "-- Select Registration Page(s) --"
 msgstr "-- 选择注册页面 --"
 
 #: inc/Functions/DateTimeFunctions.php:451
 msgid "-- Select Timezone --"
 msgstr "-- 选择时区 --"
+
+#: UI/app/tab2.php:516
+msgid "100MS Integration"
+msgstr "100MS 集成"
+
+#: UI/app/parts/tab2-100-ms-settings.php:33
+msgid "100MS Management Token"
+msgstr "100MS 管理令牌"
+
+#: UI/app/parts/tab2-100-ms-settings.php:92
+msgid "100MS Template sub domain"
+msgstr "100MS 模板子域"
 
 #: UI/dash.php:101
 msgid "1:1 support"
@@ -121,14 +133,15 @@ msgstr ""
 msgid "30 days trial"
 msgstr "30 天试用期"
 
-#: UI/app/tab2.php:1722 UI/app/tab2.php:1731
+#: UI/app/tab2.php:1733 UI/app/tab2.php:1742
 msgid "3rd Party Service"
 msgstr "第三方服务"
 
 #: inc/class-webinarignition.php:485 inc/lp/timeover.php:62
-#: inc/lp/partials/auto-video.php:111 inc/lp/partials/timeout_page/popup.php:6
+#: inc/lp/partials/auto-video.php:111
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:192
 #: inc/lp/partials/webinar_page/webinar-video.php:194
+#: inc/lp/partials/timeout_page/popup.php:6
 msgid "45 Minutes"
 msgstr "45 分钟"
 
@@ -182,13 +195,13 @@ msgid "@ Time chosen local time "
 msgstr "@ 时间选择当地时间"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:857
+#: inc/Functions/extra_functions.php:866
 #, php-format
 msgid "[%s] New User Registration"
 msgstr "[%s] 新用户注册"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:879
+#: inc/Functions/extra_functions.php:888
 #, php-format
 msgid "[%s] Your username and password"
 msgstr "[%s] 您的用户名和密码"
@@ -201,9 +214,9 @@ msgstr "[提醒] 您的网络研讨会 :："
 msgid "[Reminder] Your Webinar Information"
 msgstr "[提醒] 您的网络研讨会信息"
 
+#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1168
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1835
-#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 msgid "A network error caused the media download to fail part-way."
 msgstr "网络错误导致介质下载中途失败。"
 
@@ -221,11 +234,12 @@ msgid ""
 "it left."
 msgstr "一种解决方案是使用 MP4 文件 -- 我们可以跟踪并保存已看到的时间。当页面重新加载时，我们将继续播放视频。"
 
-#: inc/ex/ex.php:61
+#: inc/assets/class-frontend-scripts.php:149 inc/ex/ex.php:63
+#: inc/ex/ex-example.php:63
 msgid "Accept our Terms & Conditions"
 msgstr "接受我们的条款和条件"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:430
+#: inc/lp/partials/registration_page/optin-form-generate.php:432
 msgid "Accept our Terms &amp; Conditions"
 msgstr "接受我们的条款和条件"
 
@@ -241,11 +255,11 @@ msgstr "立即行动，开启"
 msgid "Act Now!"
 msgstr "立即行动"
 
-#: UI/app/tab2.php:657 UI/app/tab2.php:952 UI/app/tab2.php:1252
+#: UI/app/tab2.php:668 UI/app/tab2.php:963 UI/app/tab2.php:1263
 msgid "Action Time Hide :: Minutes:Seconds"
 msgstr "行动时间 隐藏 :: 分钟:秒"
 
-#: UI/app/tab2.php:648 UI/app/tab2.php:943 UI/app/tab2.php:1243
+#: UI/app/tab2.php:659 UI/app/tab2.php:954 UI/app/tab2.php:1254
 msgid "Action Time Show :: Minutes:Seconds"
 msgstr "行动时间显示 :：分钟:秒"
 
@@ -339,9 +353,9 @@ msgstr "添加到日历区块"
 msgid "Add To Calendar Headline"
 msgstr "添加到日历标题"
 
+#: inc/callback.php:234 inc/callback.php:732 inc/callback.php:1142
+#: inc/callback.php:1907 inc/callback.php:2922 inc/callback.php:3451
 #: inc/schedule_email_live_fn.php:128 inc/schedule_email_live_fn.php:388
-#: inc/callback.php:226 inc/callback.php:716 inc/callback.php:1121
-#: inc/callback.php:1886 inc/callback.php:2933 inc/callback.php:3317
 msgid "Add to Google Calendar"
 msgstr "添加到谷歌日历"
 
@@ -358,12 +372,12 @@ msgstr "在邮件中添加退订链接？"
 msgid "Add webhook"
 msgstr "添加网络钩子"
 
-#: inc/lp/console/lead.php:176
+#: inc/lp/console/lead.php:115
 msgid "Add your CSV Code here..."
 msgstr "在此添加您的 CSV 代码..."
 
-#: UI/ui-com2.php:1106 UI/app/tab2.php:564 UI/app/tab2.php:570
-#: UI/app/tab2.php:1159
+#: UI/ui-com2.php:1106 UI/app/tab2.php:575 UI/app/tab2.php:581
+#: UI/app/tab2.php:1170
 msgid "Additional CTA Settings"
 msgstr "其他 CTA 设置"
 
@@ -383,11 +397,11 @@ msgstr "仅在感谢页面的正文标签末尾添加自定义代码。"
 msgid "Adds custom code at the end of the body tag."
 msgstr "在正文标签末尾添加自定义代码。"
 
-#: UI/app/tab2.php:700 UI/app/tab2.php:998 UI/app/tab2.php:1296
+#: UI/app/tab2.php:711 UI/app/tab2.php:1009 UI/app/tab2.php:1307
 msgid "Advanced iFrame"
 msgstr "高级 iFrame"
 
-#: UI/app/tab2.php:690 UI/app/tab2.php:987 UI/app/tab2.php:1285
+#: UI/app/tab2.php:701 UI/app/tab2.php:998 UI/app/tab2.php:1296
 msgid "Advanced Iframe Shortcode"
 msgstr "高级 Iframe 短代码"
 
@@ -426,7 +440,7 @@ msgstr "版权所有"
 msgid "All Shortcodes"
 msgstr "所有简码"
 
-#: inc/lp/console/lead.php:84
+#: inc/lp/console/lead.php:46
 msgid "All the stats you will need for your registrants..."
 msgstr "注册者所需的所有统计数据..."
 
@@ -434,19 +448,19 @@ msgstr "注册者所需的所有统计数据..."
 msgid "All Webinar Categories"
 msgstr "所有网络研讨会类别"
 
-#: inc/lp/console/lead.php:65
+#: inc/lp/console/lead.php:17
 msgid "All your Registrants / Leads for the event..."
 msgstr "活动的所有注册者/潜在客户..."
 
-#: UI/app/tab2.php:1761
+#: UI/app/tab2.php:1772
 msgid "Allow"
 msgstr "允许"
 
-#: admin/views/tabs/general.php:253
+#: admin/views/tabs/general.php:255
 msgid "Allow auto-login on registration?"
 msgstr "允许注册时自动登录？"
 
-#: UI/app/tab2.php:1758
+#: UI/app/tab2.php:1769
 msgid "Allow update name and email"
 msgstr "允许更新姓名和电子邮件"
 
@@ -456,20 +470,21 @@ msgid ""
 "pages"
 msgstr "允许其他插件在 WebinarIgnition 页面中集成自定义脚本/样式"
 
-#: UI/app/tab2.php:827
+#: UI/app/tab2.php:838
 msgid "Always Show CTA"
 msgstr "始终显示 CTA"
 
-#: inc/lp/replay.php:21 inc/lp/countdown.php:9 inc/lp/webinar-modern.php:241
-#: inc/lp/thankyou_cp.php:19 inc/lp/thankyou_cp_preview.php:18
-#: inc/lp/webinar-classic.php:157
+#: inc/lp/countdown.php:9 inc/lp/thankyou_cp_preview.php:18
+#: inc/lp/replay.php:21 inc/lp/thankyou_cp.php:19
+#: inc/lp/webinar-classic.php:157 inc/lp/webinar-modern.php:241
 #: inc/lp/partials/registration_page/header.php:25
 msgid "Amazing Webinar"
 msgstr "精彩的网络研讨会"
 
-#: inc/lp/unsubscribed.php:7 inc/lp/unsubscribed.php:11 inc/lp/closed.php:7
-#: inc/lp/closed.php:11 inc/lp/timeover.php:7 inc/lp/timeover.php:17
+#: inc/lp/closed.php:7 inc/lp/closed.php:11
 #: inc/lp/single_lead_notice_page.php:12 inc/lp/single_lead_notice_page.php:16
+#: inc/lp/unsubscribed.php:7 inc/lp/unsubscribed.php:11 inc/lp/timeover.php:7
+#: inc/lp/timeover.php:17
 msgid "Amazing Webinar Training 101"
 msgstr "令人惊叹的网络研讨会培训 101"
 
@@ -483,7 +498,7 @@ msgstr "我们将向您发送一封包含所有信息的电子邮件。如果您
 msgid "Answer Body"
 msgstr "回答机构"
 
-#: UI/app/tab2.php:1827
+#: UI/app/tab2.php:1838
 msgid "Answer Bubbles Color"
 msgstr "答案气泡颜色"
 
@@ -532,8 +547,8 @@ msgstr "您确定要激活 webinarignition.com PRO 许可证密钥吗？"
 msgid "Are You Sure You Want To Delete This Campaign?"
 msgstr "您确定要删除此广告系列吗？"
 
-#: inc/assets/class-frontend-scripts.php:73
 #: inc/assets/class-admin-scripts.php:248
+#: inc/assets/class-frontend-scripts.php:73
 msgid "Are You Sure You Want To Delete This Lead?"
 msgstr "您确定要删除这条信息吗？"
 
@@ -555,7 +570,7 @@ msgstr "您确定要重置此广告系列的所有查看统计信息吗？"
 msgid "Ask Your Question Here..."
 msgstr "在此提问..."
 
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:48
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:51
 msgid "At"
 msgstr "在"
 
@@ -567,15 +582,16 @@ msgstr "于"
 msgid "at 5pm Eastern, 2pm Pacific"
 msgstr "东部时间下午 5 点，太平洋时间下午 2 点"
 
-#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:176
+#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:177
+#: inc/ex/ex-example.php:170
 msgid "Attended"
 msgstr "出席"
 
-#: inc/lp/console/lead.php:225
+#: inc/lp/console/lead.php:174
 msgid "Attended Event"
 msgstr "出席活动"
 
-#: inc/lp/console/lead.php:202
+#: inc/lp/console/lead.php:151
 msgid "attended live event"
 msgstr "出席现场活动"
 
@@ -583,15 +599,15 @@ msgstr "出席现场活动"
 msgid "Attendees Webinar Time"
 msgstr "与会者 网络研讨会时间"
 
+#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1142
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1809
-#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
 msgid "Audio Player"
 msgstr "音频播放器"
 
+#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1166
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1833
-#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 msgid "Audio Track"
 msgstr "音轨"
 
@@ -603,15 +619,15 @@ msgstr "澳大利亚"
 msgid "Authentication failed: "
 msgstr "验证失败："
 
-#: admin/views/tabs/general.php:241
+#: admin/views/tabs/general.php:243
 msgid "Auto Clean Log Database?"
 msgstr "自动清理日志数据库？"
 
-#: admin/views/tabs/general.php:278
+#: admin/views/tabs/general.php:280
 msgid "Auto Login Registration shortcode"
 msgstr "自动登录注册简码"
 
-#: UI/app/tab1.php:464
+#: UI/app/tab1.php:426
 msgid "auto set"
 msgstr "自动设置"
 
@@ -623,7 +639,7 @@ msgstr "自动网络研讨会"
 msgid "Auto Webinar - Setting Up An Evergreen Webinar"
 msgstr "自动网络研讨会 - 设置常青网络研讨会"
 
-#: UI/app/tab2.php:554
+#: UI/app/tab2.php:565
 msgid "Auto Webinar Actions"
 msgstr "自动网络研讨会行动"
 
@@ -647,11 +663,11 @@ msgstr "自动网络研讨会视频格式并减小文件大小"
 msgid "Autofill Registration URL:"
 msgstr "自动填写注册 URL："
 
-#: admin/views/tabs/general.php:259
+#: admin/views/tabs/general.php:261
 msgid "Automatically log-in user on webinar registration."
 msgstr "网络研讨会注册时自动登录用户。"
 
-#: inc/Functions/extra_functions.php:593
+#: inc/Functions/extra_functions.php:602
 msgid "Autoresponder (AR) data submitted!"
 msgstr "自动回复 （AR） 数据已提交！"
 
@@ -660,7 +676,7 @@ msgid "Available Fields:"
 msgstr "可用字段："
 
 #. %s: URL to the WebinarIgnition dashboard
-#: UI/app/tab2.php:1093
+#: UI/app/tab2.php:1104
 #, php-format
 msgid ""
 "Available only in Ultimate version, <a href=\"%s\" target=\"_blank\">get it "
@@ -679,13 +695,13 @@ msgstr "可用的简码"
 msgid "Aweber Integration Tutorial"
 msgstr "Aweber 整合教程"
 
+#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1155
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1822
-#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 msgid "Background"
 msgstr "背景介绍"
 
-#: UI/app/tab2.php:1659 UI/app/tab3.php:540
+#: UI/app/tab2.php:1670 UI/app/tab3.php:540
 msgid "Background Color"
 msgstr "背景颜色"
 
@@ -693,7 +709,7 @@ msgstr "背景颜色"
 msgid "Background color"
 msgstr "背景颜色"
 
-#: admin/views/tabs/general.php:190
+#: admin/views/tabs/general.php:192
 msgid ""
 "Background color for branding. Make sure your branding text is visible to "
 "avail free registrations."
@@ -703,19 +719,19 @@ msgstr "品牌背景颜色。确保您的品牌文字可见，以便免费注册
 msgid "Background Style Settings"
 msgstr "背景风格设置"
 
-#: UI/app/tab2.php:1609 UI/app/tab3.php:485
+#: UI/app/tab2.php:1620 UI/app/tab3.php:485
 msgid "Banner Background Color"
 msgstr "横幅背景颜色"
 
-#: UI/app/tab2.php:1598 UI/app/tab3.php:474 UI/app/tab3.php:899
+#: UI/app/tab2.php:1609 UI/app/tab3.php:474 UI/app/tab3.php:899
 msgid "Banner Background Style"
 msgstr "横幅背景样式"
 
-#: UI/app/tab2.php:1629 UI/app/tab3.php:505
+#: UI/app/tab2.php:1640 UI/app/tab3.php:505
 msgid "Banner Image URL:"
 msgstr "横幅图片 URL："
 
-#: UI/app/tab2.php:1619 UI/app/tab3.php:495
+#: UI/app/tab2.php:1630 UI/app/tab3.php:495
 msgid "Banner Repeating BG Image"
 msgstr "横幅重复 BG 图像"
 
@@ -746,9 +762,9 @@ msgstr "益处, KB 链接"
 msgid "Best Email: "
 msgstr "最佳电子邮件："
 
+#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1148
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1815
-#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 msgid "Black"
 msgstr "黑色"
 
@@ -766,10 +782,10 @@ msgstr "黑名单"
 msgid "Blacklist Dates"
 msgstr "黑名单日期"
 
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1151
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1818
 #: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
-#: UI/app/tab3.php:1482 UI/app/tab3.php:1493
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1151
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1482
+#: UI/app/tab3.php:1493
 msgid "Blue"
 msgstr "蓝色"
 
@@ -790,19 +806,19 @@ msgstr "正文字体大小"
 msgid "Body text line-height"
 msgstr "正文行高"
 
-#: admin/views/tabs/general.php:113
+#: admin/views/tabs/general.php:115
 msgid "Brand Color"
 msgstr "品牌颜色"
 
-#: admin/views/tabs/general.php:127
+#: admin/views/tabs/general.php:129
 msgid "Brand Contrast Color"
 msgstr "品牌对比色"
 
-#: admin/views/tabs/general.php:184
+#: admin/views/tabs/general.php:186
 msgid "Branding Background color"
 msgstr "品牌背景颜色"
 
-#: admin/views/tabs/general.php:172
+#: admin/views/tabs/general.php:174
 msgid "Branding Copy"
 msgstr "品牌文案"
 
@@ -818,7 +834,7 @@ msgstr "广播信息设置"
 msgid "but this server's installed version is older:"
 msgstr "但该服务器的安装版本较早："
 
-#: UI/app/tab2.php:117 UI/app/tab2.php:1803
+#: UI/app/tab2.php:117 UI/app/tab2.php:1814
 msgid "Button Color"
 msgstr "按钮颜色"
 
@@ -830,7 +846,7 @@ msgstr "按钮设置"
 msgid "Buy Now"
 msgstr "立即购买"
 
-#: inc/callback.php:318 inc/callback.php:825
+#: inc/callback.php:326 inc/callback.php:841
 msgid "By"
 msgstr "由"
 
@@ -860,19 +876,19 @@ msgid ""
 "registration. You can disable this here.."
 msgstr "默认情况下，与会者注册后将被发送到感谢/确认页面。您可以在此处禁用此功能。"
 
-#: UI/app/tab2.php:1987
+#: UI/app/tab2.php:1998
 msgid "Call In Copy"
 msgstr "来电副本"
 
-#: UI/app/tab2.php:1995
+#: UI/app/tab2.php:2006
 msgid "Call In Phone Copy Color"
 msgstr "来电电话复印彩色"
 
-#: UI/app/tab2.php:2003
+#: UI/app/tab2.php:2014
 msgid "Call In Phone Number"
 msgstr "来电电话号码"
 
-#: UI/app/tab2.php:777
+#: UI/app/tab2.php:788
 msgid "Call-To-Actions Settings"
 msgstr "呼叫行动设置"
 
@@ -880,21 +896,21 @@ msgstr "呼叫行动设置"
 msgid "Cancel Saving"
 msgstr "取消保存"
 
+#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1143
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1810
-#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
 msgid "Caption Settings Dialog"
 msgstr "字幕设置对话框"
 
+#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1161
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1828
-#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 msgid "Captions"
 msgstr "字幕"
 
+#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1165
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1832
-#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 msgid "Captions off"
 msgstr "关闭字幕"
 
@@ -909,8 +925,8 @@ msgstr "卡号"
 msgid "Categories"
 msgstr "类别"
 
-#: UI/app/tab2.php:592 UI/app/tab2.php:606 UI/app/tab2.php:886
-#: UI/app/tab2.php:901 UI/app/tab2.php:1189 UI/app/tab2.php:1203
+#: UI/app/tab2.php:603 UI/app/tab2.php:617 UI/app/tab2.php:897
+#: UI/app/tab2.php:912 UI/app/tab2.php:1200 UI/app/tab2.php:1214
 #: admin/views/tabs/email-templates.php:91
 msgid "Center"
 msgstr "中心"
@@ -923,9 +939,9 @@ msgstr "更改邮件"
 msgid "Changelog"
 msgstr "更新日志"
 
+#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1162
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1829
-#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
 msgid "Chapters"
 msgstr "章节"
 
@@ -941,24 +957,24 @@ msgstr "为精彩的网络研讨会收费"
 msgid "Chat"
 msgstr "聊天"
 
-#: UI/app/tab2.php:1722
+#: UI/app/tab2.php:1733
 msgid "Chat Q&A"
 msgstr "聊天问答"
 
-#: inc/class.WebinarignitionAjax.php:119 inc/class.WebinarignitionAjax.php:548
+#: inc/class.WebinarignitionAjax.php:123 inc/class.WebinarignitionAjax.php:480
 msgid "Cheating, huh!!!"
 msgstr "作弊？"
 
 #: inc/class.WebinarignitionLicense.php:806
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
-#: inc/class.WebinarignitionAjax.php:76 inc/class.WebinarignitionAjax.php:84
-#: inc/class.WebinarignitionAjax.php:210 inc/class.WebinarignitionAjax.php:216
-#: inc/class.WebinarignitionAjax.php:262 inc/class.WebinarignitionAjax.php:288
-#: inc/class.WebinarignitionAjax.php:299 inc/class.WebinarignitionAjax.php:843
+#: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
+#: inc/class.WebinarignitionAjax.php:142 inc/class.WebinarignitionAjax.php:148
+#: inc/class.WebinarignitionAjax.php:194 inc/class.WebinarignitionAjax.php:220
+#: inc/class.WebinarignitionAjax.php:231 inc/class.WebinarignitionAjax.php:775
 msgid "Cheating, huh!!!."
 msgstr "作弊？"
 
-#: inc/callback.php:929
+#: inc/callback.php:950
 msgid "Cheating, huh!!!.1"
 msgstr "作弊？"
 
@@ -986,7 +1002,7 @@ msgid ""
 "existing and upcoming features"
 msgstr "查看我们的<a href=\"%s\" target=\"_blank\">主页</a>，了解所有现有和即将推出的功能"
 
-#: UI/app/tab2.php:1611 UI/app/tab3.php:487
+#: UI/app/tab2.php:1622 UI/app/tab3.php:487
 msgid ""
 "Choose a color for the top banner area, this will fill the entire top banner "
 "area..."
@@ -1026,7 +1042,7 @@ msgstr "选择日期标题"
 msgid "Choose Date Sub-Headline"
 msgstr "选择日期 副标题"
 
-#: UI/app/tab2.php:1760
+#: UI/app/tab2.php:1771
 msgid "Choose if visitor can change name or email in Q&A section."
 msgstr "在问答部分选择游客是否可以更改姓名或电子邮件。"
 
@@ -1160,28 +1176,28 @@ msgstr ""
 "Webinarignition 邮件。"
 
 #: inc/lp/replay.php:175 inc/lp/webinar-classic.php:276
-#: inc/lp/partials/replay_page/webinar-video.php:33
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:144
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:91
 #: inc/lp/partials/webinar_page/webinar-video.php:94
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:144
+#: inc/lp/partials/replay_page/webinar-video.php:33
 msgid "Click for sound"
 msgstr "点击声音"
 
-#: inc/lp/webinar-modern.php:193 inc/lp/webinar-modern.php:504
-#: inc/assets/class-frontend-scripts.php:55
+#: inc/assets/class-frontend-scripts.php:55 inc/lp/webinar-modern.php:193
+#: inc/lp/webinar-modern.php:504
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:67
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:156
 msgid "Click Here"
 msgstr "点击此处"
 
-#: inc/lp/webinar-modern.php:477 inc/lp/partials/additional-cta.php:50
-#: inc/lp/partials/additional-overlay-cta.php:39
+#: inc/lp/webinar-modern.php:477 inc/lp/partials/additional-overlay-cta.php:39
+#: inc/lp/partials/additional-cta.php:50
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:122
 msgid "Click here"
 msgstr "点击此处"
 
-#: inc/lp/webinar-modern.php:619 inc/lp/partials/additional-cta.php:90
-#: inc/lp/partials/additional-overlay-cta.php:125
+#: inc/lp/webinar-modern.php:619 inc/lp/partials/additional-overlay-cta.php:125
+#: inc/lp/partials/additional-cta.php:90
 #: inc/lp/partials/main-overlay-cta.php:129
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:242
 msgid "Click Here To Grab Your Copy Now"
@@ -1191,7 +1207,7 @@ msgstr "单击此处立即获取副本"
 msgid "Click here to preview your email template"
 msgstr "单击此处预览电子邮件模板"
 
-#: admin/views/tabs/general.php:148
+#: admin/views/tabs/general.php:150
 msgid "Click here to preview your webinar page template"
 msgstr "单击此处预览网络研讨会页面模板"
 
@@ -1217,12 +1233,12 @@ msgstr "点击以下链接加入。"
 msgid "Click to send the email test."
 msgstr "点击发送电子邮件测试。"
 
+#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
+#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1144
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1173
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1811
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1840
-#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
-#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
 #: inc/lp/console/air.php:100
 msgid "Close"
 msgstr "关闭"
@@ -1235,13 +1251,13 @@ msgstr "关闭"
 msgid "Close answer form"
 msgstr "关闭答题表"
 
+#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1163
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1830
-#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 msgid "Close Modal Dialog"
 msgstr "关闭模态对话框"
 
-#: UI/app/tab1.php:81 vendor/webinarignitiongrid/class.wig.php:612
+#: vendor/webinarignitiongrid/class.wig.php:612 UI/app/tab1.php:81
 #: inc/lp/console/dash.php:61
 msgid "Closed"
 msgstr "关闭"
@@ -1266,7 +1282,7 @@ msgstr "比较/地图"
 msgid "Comparison Chart"
 msgstr "对比图表"
 
-#: inc/Functions/extra_functions.php:596
+#: inc/Functions/extra_functions.php:605
 msgid "Confirm code"
 msgstr "确认代码"
 
@@ -1305,19 +1321,18 @@ msgstr "继续保存"
 msgid "Copied"
 msgstr "复制的"
 
-#: UI/shortcodes_descriptions/reg-main-headline.php:20
-#: UI/shortcodes_descriptions/reg-video-area.php:18
-#: UI/shortcodes_descriptions/reg-sales-copy.php:25
-#: UI/shortcodes_descriptions/reg-banner.php:26
-#: UI/shortcodes_descriptions/reg-banner.php:41
-#: UI/shortcodes_descriptions/reg-banner.php:65
-#: UI/shortcodes_descriptions/reg-sales-headline.php:17
 #: UI/shortcodes_descriptions/global-lead-name.php:30
 #: UI/shortcodes_descriptions/global-lead-name.php:42
 #: UI/shortcodes_descriptions/global-lead-name.php:51
 #: UI/shortcodes_descriptions/global-lead-name.php:70
 #: UI/shortcodes_descriptions/global-lead-name.php:84
 #: UI/shortcodes_descriptions/global-lead-name.php:94
+#: UI/shortcodes_descriptions/reg-video-area.php:18
+#: UI/shortcodes_descriptions/reg-banner.php:26
+#: UI/shortcodes_descriptions/reg-banner.php:41
+#: UI/shortcodes_descriptions/reg-banner.php:65
+#: UI/shortcodes_descriptions/reg-sales-headline.php:17
+#: UI/shortcodes_descriptions/reg-sales-copy.php:25
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:43
 #: UI/shortcodes_descriptions/reg-optin-form.php:43
 #: UI/shortcodes_descriptions/reg-optin-form.php:60
@@ -1327,103 +1342,87 @@ msgstr "复制的"
 #: UI/shortcodes_descriptions/reg-optin-form.php:116
 #: UI/shortcodes_descriptions/reg-optin-form.php:124
 #: UI/shortcodes_descriptions/reg-optin-form.php:131
+#: UI/shortcodes_descriptions/reg-main-headline.php:20
 msgid "Copied!"
 msgstr "已复制！"
 
+#: UI/shortcodes_descriptions/countdown-main-headline.php:22
+#: UI/shortcodes_descriptions/ty-message-area.php:19
+#: UI/shortcodes_descriptions/ty-headline.php:27
+#: UI/shortcodes_descriptions/replay-video.php:20
+#: UI/shortcodes_descriptions/countdown-headline.php:29
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
+#: UI/shortcodes_descriptions/ty-share-gift.php:18
+#: UI/shortcodes_descriptions/ty-share-gift.php:33
+#: UI/shortcodes_descriptions/webinar-qa.php:20
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
+#: UI/shortcodes_descriptions/replay-giveaway.php:17
+#: UI/shortcodes_descriptions/sidebar.php:18
+#: UI/shortcodes_descriptions/ty-ticket-host.php:25
+#: UI/shortcodes_descriptions/ty-ticket-host.php:31
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
+#: UI/shortcodes_descriptions/webinar-info.php:20
+#: UI/shortcodes_descriptions/replay-cta.php:17
+#: UI/shortcodes_descriptions/webinar-cta.php:17
+#: UI/shortcodes_descriptions/countdown-signup.php:20
+#: UI/shortcodes_descriptions/replay-info.php:18
+#: UI/shortcodes_descriptions/ty-webinar-url.php:19
+#: UI/shortcodes_descriptions/ty-webinar-url.php:38
+#: UI/shortcodes_descriptions/global-lead-email.php:20
+#: UI/shortcodes_descriptions/webinar-video-cta.php:17
 #: UI/shortcodes_descriptions/ty-ticket-date.php:25
 #: UI/shortcodes_descriptions/ty-ticket-date.php:45
 #: UI/shortcodes_descriptions/ty-ticket-date.php:66
 #: UI/shortcodes_descriptions/ty-ticket-date.php:85
-#: UI/shortcodes_descriptions/ty-ticket-host.php:25
-#: UI/shortcodes_descriptions/ty-ticket-host.php:31
-#: UI/shortcodes_descriptions/ty-webinar-url.php:19
-#: UI/shortcodes_descriptions/ty-webinar-url.php:38
-#: UI/shortcodes_descriptions/countdown-headline.php:29
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
-#: UI/shortcodes_descriptions/webinar-video-cta.php:17
-#: UI/shortcodes_descriptions/global-lead-email.php:20
-#: UI/shortcodes_descriptions/countdown-signup.php:20
-#: UI/shortcodes_descriptions/ty-share-gift.php:18
-#: UI/shortcodes_descriptions/ty-share-gift.php:33
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
-#: UI/shortcodes_descriptions/webinar-cta.php:17
-#: UI/shortcodes_descriptions/countdown-counter.php:17
-#: UI/shortcodes_descriptions/ty-headline.php:27
-#: UI/shortcodes_descriptions/ty-countdown.php:17
-#: UI/shortcodes_descriptions/replay-info.php:18
-#: UI/shortcodes_descriptions/replay-main-headline.php:18
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
-#: UI/shortcodes_descriptions/countdown-main-headline.php:22
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
-#: UI/shortcodes_descriptions/webinar-qa.php:20
-#: UI/shortcodes_descriptions/replay-cta.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
-#: UI/shortcodes_descriptions/ty-message-area.php:19
 #: UI/shortcodes_descriptions/webinar-giveaway.php:18
-#: UI/shortcodes_descriptions/sidebar.php:18
-#: UI/shortcodes_descriptions/webinar-info.php:20
-#: UI/shortcodes_descriptions/replay-giveaway.php:17
-#: UI/shortcodes_descriptions/replay-video.php:20 UI/app/tab1.php:631
+#: UI/shortcodes_descriptions/countdown-counter.php:17
+#: UI/shortcodes_descriptions/ty-countdown.php:17
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
+#: UI/shortcodes_descriptions/replay-main-headline.php:18 UI/app/tab1.php:593
 msgid "Copied. Input into your content!"
 msgstr "已复制。输入内容！"
 
 #: UI/create.php:65 UI/ui-com2.php:1314
-#: UI/shortcodes_descriptions/ty-ticket-date.php:24
-#: UI/shortcodes_descriptions/ty-ticket-date.php:44
-#: UI/shortcodes_descriptions/ty-ticket-date.php:65
-#: UI/shortcodes_descriptions/ty-ticket-date.php:84
-#: UI/shortcodes_descriptions/reg-main-headline.php:19
-#: UI/shortcodes_descriptions/reg-video-area.php:17
-#: UI/shortcodes_descriptions/ty-ticket-host.php:24
-#: UI/shortcodes_descriptions/ty-ticket-host.php:30
-#: UI/shortcodes_descriptions/ty-webinar-url.php:18
-#: UI/shortcodes_descriptions/ty-webinar-url.php:37
+#: UI/shortcodes_descriptions/countdown-main-headline.php:21
+#: UI/shortcodes_descriptions/ty-message-area.php:18
+#: UI/shortcodes_descriptions/ty-headline.php:26
+#: UI/shortcodes_descriptions/replay-video.php:19
 #: UI/shortcodes_descriptions/countdown-headline.php:28
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
-#: UI/shortcodes_descriptions/reg-sales-copy.php:24
-#: UI/shortcodes_descriptions/webinar-video-cta.php:16
-#: UI/shortcodes_descriptions/global-lead-email.php:19
-#: UI/shortcodes_descriptions/countdown-signup.php:19
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
 #: UI/shortcodes_descriptions/ty-share-gift.php:17
 #: UI/shortcodes_descriptions/ty-share-gift.php:32
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
-#: UI/shortcodes_descriptions/webinar-cta.php:16
-#: UI/shortcodes_descriptions/countdown-counter.php:16
-#: UI/shortcodes_descriptions/ty-headline.php:26
-#: UI/shortcodes_descriptions/reg-banner.php:25
-#: UI/shortcodes_descriptions/reg-banner.php:40
-#: UI/shortcodes_descriptions/reg-banner.php:64
-#: UI/shortcodes_descriptions/ty-countdown.php:16
-#: UI/shortcodes_descriptions/reg-sales-headline.php:16
-#: UI/shortcodes_descriptions/replay-info.php:17
-#: UI/shortcodes_descriptions/replay-main-headline.php:17
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
+#: UI/shortcodes_descriptions/webinar-qa.php:19
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
 #: UI/shortcodes_descriptions/global-lead-name.php:29
 #: UI/shortcodes_descriptions/global-lead-name.php:41
 #: UI/shortcodes_descriptions/global-lead-name.php:50
 #: UI/shortcodes_descriptions/global-lead-name.php:69
 #: UI/shortcodes_descriptions/global-lead-name.php:83
 #: UI/shortcodes_descriptions/global-lead-name.php:93
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
-#: UI/shortcodes_descriptions/countdown-main-headline.php:21
+#: UI/shortcodes_descriptions/replay-giveaway.php:16
+#: UI/shortcodes_descriptions/sidebar.php:17
+#: UI/shortcodes_descriptions/ty-ticket-host.php:24
+#: UI/shortcodes_descriptions/ty-ticket-host.php:30
+#: UI/shortcodes_descriptions/reg-video-area.php:17
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
+#: UI/shortcodes_descriptions/reg-banner.php:25
+#: UI/shortcodes_descriptions/reg-banner.php:40
+#: UI/shortcodes_descriptions/reg-banner.php:64
+#: UI/shortcodes_descriptions/reg-sales-headline.php:16
+#: UI/shortcodes_descriptions/reg-sales-copy.php:24
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:21
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:42
-#: UI/shortcodes_descriptions/webinar-qa.php:19
-#: UI/shortcodes_descriptions/replay-cta.php:16
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
-#: UI/shortcodes_descriptions/ty-message-area.php:18
-#: UI/shortcodes_descriptions/webinar-giveaway.php:17
-#: UI/shortcodes_descriptions/sidebar.php:17
-#: UI/shortcodes_descriptions/webinar-info.php:19
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
 #: UI/shortcodes_descriptions/reg-optin-form.php:42
 #: UI/shortcodes_descriptions/reg-optin-form.php:59
 #: UI/shortcodes_descriptions/reg-optin-form.php:71
@@ -1432,15 +1431,32 @@ msgstr "已复制。输入内容！"
 #: UI/shortcodes_descriptions/reg-optin-form.php:115
 #: UI/shortcodes_descriptions/reg-optin-form.php:123
 #: UI/shortcodes_descriptions/reg-optin-form.php:130
-#: UI/shortcodes_descriptions/replay-giveaway.php:16
-#: UI/shortcodes_descriptions/replay-video.php:19 UI/app/tab2.php:763
-#: UI/app/tab2.php:1062 UI/app/tab2.php:1361 UI/app/tab1.php:630
+#: UI/shortcodes_descriptions/webinar-info.php:19
+#: UI/shortcodes_descriptions/replay-cta.php:16
+#: UI/shortcodes_descriptions/webinar-cta.php:16
+#: UI/shortcodes_descriptions/countdown-signup.php:19
+#: UI/shortcodes_descriptions/replay-info.php:17
+#: UI/shortcodes_descriptions/ty-webinar-url.php:18
+#: UI/shortcodes_descriptions/ty-webinar-url.php:37
+#: UI/shortcodes_descriptions/global-lead-email.php:19
+#: UI/shortcodes_descriptions/webinar-video-cta.php:16
+#: UI/shortcodes_descriptions/ty-ticket-date.php:24
+#: UI/shortcodes_descriptions/ty-ticket-date.php:44
+#: UI/shortcodes_descriptions/ty-ticket-date.php:65
+#: UI/shortcodes_descriptions/ty-ticket-date.php:84
+#: UI/shortcodes_descriptions/webinar-giveaway.php:17
+#: UI/shortcodes_descriptions/countdown-counter.php:16
+#: UI/shortcodes_descriptions/ty-countdown.php:16
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
+#: UI/shortcodes_descriptions/reg-main-headline.php:19
+#: UI/shortcodes_descriptions/replay-main-headline.php:17 UI/app/tab2.php:774
+#: UI/app/tab2.php:1073 UI/app/tab2.php:1372 UI/app/tab1.php:592
 #: inc/lp/console/air.php:365
 #| msgid "Copy"
 msgid "copy"
 msgstr "抄袭"
 
-#: UI/app/tab1.php:923
+#: UI/app/tab1.php:885
 msgid ""
 "Copy & paste this code to the target website: Open the WebinarIgniton "
 "Dashboard, click the \"Create a new webinar\" button, select \"Import "
@@ -1454,11 +1470,11 @@ msgstr ""
 msgid "Copy / Settings for the closed page - when the replay has expired..."
 msgstr "复制/设置已关闭的页面 - 当重播已过期..."
 
-#: UI/app/tab2.php:2059
+#: UI/app/tab2.php:2070
 msgid "Copy / Settings for the give away block... (not required)"
 msgstr "复制/设置赠送区块......（非必需）"
 
-#: UI/app/tab2.php:1868
+#: UI/app/tab2.php:1879
 msgid "Copy / Settings for the turn up speakers copy..."
 msgstr "复制/设置向上扬声器复制..."
 
@@ -1472,13 +1488,20 @@ msgstr ""
 "将 mail-tester.com 上的电子邮件地址复制并粘贴到下面的字段中，然后点击 \"发送电子邮件 \"按钮。然后返回 Mail-tester."
 "com 网站，点击 \"然后检查您的分数 \"按钮，查看垃圾邮件测试结果。"
 
-#: UI/app/tab2.php:2092
+#: UI/app/tab2.php:2103
 msgid "Copy for the give away, can anything you want here..."
 msgstr "复制赠品，您可以在这里做任何想做的事..."
 
 #: UI/app/tab3.php:609
 msgid "Copy for the main headline on the landing page..."
 msgstr "着陆页主要标题的文案..."
+
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:80
+msgid ""
+"Copy the subdomain of the selected template and paste it below field it will "
+"belike this test-subdomain.app.100ms.live."
+msgstr "复制所选模板的子域，并将其粘贴到字段下方，它将类似于 test-subdomain.app.100ms.live。"
 
 #: UI/app/tab1.php:63 inc/lp/console/dash.php:58
 msgid "Countdown"
@@ -1532,7 +1555,7 @@ msgstr "创建新的网络研讨会"
 msgid "Create New"
 msgstr "新建"
 
-#: UI/app/tab2.php:1378
+#: UI/app/tab2.php:1389
 msgid "Create New CTA"
 msgstr "创建新的 CTA"
 
@@ -1548,7 +1571,7 @@ msgstr "创建新网络研讨会"
 msgid "Create Webinar"
 msgstr "创建网络研讨会"
 
-#: UI/editapp.php:75 UI/webinars-list.php:42
+#: UI/webinars-list.php:42 UI/editapp.php:75
 msgid "Created"
 msgstr "创建"
 
@@ -1564,7 +1587,7 @@ msgstr "CSV 下载密钥"
 msgid "CTA "
 msgstr "CTA"
 
-#: UI/app/tab2.php:603 UI/app/tab2.php:898 UI/app/tab2.php:1200
+#: UI/app/tab2.php:614 UI/app/tab2.php:909 UI/app/tab2.php:1211
 msgid "CTA Alignment"
 msgstr "CTA 对齐"
 
@@ -1583,39 +1606,39 @@ msgstr "CTA 区域 - 视频/图像/网格设置"
 msgid "CTA Area - Video / Image Settings"
 msgstr "CTA 区域 - 视频/图像设置"
 
-#: UI/app/tab3.php:642 UI/app/tab4.php:152
+#: UI/app/tab4.php:152 UI/app/tab3.php:642
 msgid "CTA Area Background Color"
 msgstr "CTA 区域背景颜色"
 
-#: UI/app/tab2.php:752 UI/app/tab2.php:1049 UI/app/tab2.php:1350
+#: UI/app/tab2.php:763 UI/app/tab2.php:1060 UI/app/tab2.php:1361
 msgid "CTA background transparancy"
 msgstr "CTA 背景透明度"
 
-#: UI/app/tab2.php:478 UI/app/tab2.php:790
+#: UI/app/tab2.php:478 UI/app/tab2.php:801
 msgid "CTA Border Desktop"
 msgstr "CTA 边框桌面"
 
-#: UI/app/tab2.php:487 UI/app/tab2.php:799
+#: UI/app/tab2.php:487 UI/app/tab2.php:810
 msgid "CTA Border Mobile"
 msgstr "CTA 边境移动电话"
 
-#: UI/app/tab2.php:1027
+#: UI/app/tab2.php:1038
 msgid "CTA Button Color"
 msgstr "CTA 按钮颜色"
 
-#: UI/app/tab2.php:713 UI/app/tab2.php:1011 UI/app/tab2.php:1309
+#: UI/app/tab2.php:724 UI/app/tab2.php:1022 UI/app/tab2.php:1320
 msgid "CTA Button Copy"
 msgstr "CTA 按钮文案"
 
-#: UI/app/tab2.php:713 UI/app/tab2.php:1011 UI/app/tab2.php:1309
+#: UI/app/tab2.php:724 UI/app/tab2.php:1022 UI/app/tab2.php:1320
 msgid "CTA Button Copy / Tab Name"
 msgstr "CTA 按钮副本/选项卡名称"
 
-#: UI/app/tab2.php:722 UI/app/tab2.php:1020 UI/app/tab2.php:1318
+#: UI/app/tab2.php:733 UI/app/tab2.php:1031 UI/app/tab2.php:1329
 msgid "CTA Button URL"
 msgstr "CTA 按钮 URL"
 
-#: UI/app/tab2.php:666 UI/app/tab2.php:963 UI/app/tab2.php:1261
+#: UI/app/tab2.php:677 UI/app/tab2.php:974 UI/app/tab2.php:1272
 msgid "CTA Headline Copy"
 msgstr "CTA 标题文案"
 
@@ -1623,24 +1646,24 @@ msgstr "CTA 标题文案"
 msgid "CTA HTML Copy"
 msgstr "CTA HTML 副本"
 
-#: UI/app/tab3.php:747 UI/app/tab4.php:205
+#: UI/app/tab4.php:205 UI/app/tab3.php:747
 msgid "CTA Image URL"
 msgstr "CTA 图片 URL"
 
-#: UI/app/tab2.php:468 UI/app/tab2.php:583 UI/app/tab2.php:877
-#: UI/app/tab2.php:1180 inc/lp/console/air.php:187
+#: UI/app/tab2.php:468 UI/app/tab2.php:594 UI/app/tab2.php:888
+#: UI/app/tab2.php:1191 inc/lp/console/air.php:187
 msgid "CTA Position"
 msgstr "CTA 职位"
 
-#: UI/app/tab2.php:739
+#: UI/app/tab2.php:750
 msgid "CTA section Max width, px"
 msgstr "CTA 部分最大宽度（px"
 
-#: UI/app/tab2.php:1037 UI/app/tab2.php:1338
+#: UI/app/tab2.php:1048 UI/app/tab2.php:1349
 msgid "CTA Section Max Width, px or %"
 msgstr "CTA 部分最大宽度（像素或百分比"
 
-#: UI/app/tab3.php:690 UI/app/tab4.php:160
+#: UI/app/tab4.php:160 UI/app/tab3.php:690
 msgid "CTA Type:"
 msgstr "CTA 类型："
 
@@ -1648,13 +1671,13 @@ msgstr "CTA 类型："
 msgid "CTA/Tab name"
 msgstr "CTA/Tab 名称"
 
+#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1130
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1797
-#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
 msgid "Current Time"
 msgstr "当前时间"
 
-#: UI/app/tab1.php:407
+#: UI/app/tab1.php:369
 msgid "Current Time:"
 msgstr "当前时间"
 
@@ -1810,7 +1833,7 @@ msgstr "自定义网络研讨会标题"
 msgid "Custom Webinar URL"
 msgstr "自定义网络研讨会 URL"
 
-#: inc/callback.php:4212 UI/create.php:442 UI/create.php:506
+#: inc/callback.php:4344 UI/create.php:442 UI/create.php:506
 #: UI/app/tab6.php:206 UI/app/tab6.php:243
 msgid "Custom:"
 msgstr "自定义："
@@ -1824,9 +1847,9 @@ msgstr "使用简码分别定制网络研讨会页面的设计"
 msgid "Customized"
 msgstr "定制"
 
+#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1154
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1821
-#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 msgid "Cyan"
 msgstr "青色"
 
@@ -1846,12 +1869,12 @@ msgstr "仪表板 - 您的网络研讨会设置"
 msgid "Data Template"
 msgstr "数据模板"
 
-#: inc/callback.php:2309
+#: inc/callback.php:2330
 msgid "Data updated successfully"
 msgstr "数据更新成功"
 
-#: UI/app/tab4.php:444 UI/app/tab8.php:206
-#: vendor/webinarignitiongrid/class.wig.php:274
+#: vendor/webinarignitiongrid/class.wig.php:274 UI/app/tab4.php:444
+#: UI/app/tab8.php:206
 msgid "Date"
 msgstr "日期"
 
@@ -1890,9 +1913,9 @@ msgstr "日期加入我们的直播 %s"
 msgid "Dates / Copy for the landing page..."
 msgstr "日期/登陆页面的文案..."
 
+#: inc/wi-frontend-functions.php:2688
 #: inc/class.WebinarignitionPowerupsShortcodes.php:903
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1490
-#: inc/wi-frontend-functions.php:2688
 msgid "Day"
 msgstr "日"
 
@@ -1904,9 +1927,9 @@ msgstr "通知后第二天"
 msgid "Day Before Notification"
 msgstr "通知前一天"
 
+#: inc/wi-frontend-functions.php:2678
 #: inc/class.WebinarignitionPowerupsShortcodes.php:893
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1480
-#: inc/wi-frontend-functions.php:2678
 msgid "Days"
 msgstr "天数"
 
@@ -1920,11 +1943,11 @@ msgstr "决定是否在 \"感谢 \"页面上显示 \"添加到日历 \"选项"
 msgid "Default"
 msgstr "默认值"
 
-#: UI/app/tab2.php:824
+#: UI/app/tab2.php:835
 msgid "Default CTA Action"
 msgstr "默认 CTA 操作"
 
-#: UI/app/tab2.php:861
+#: UI/app/tab2.php:872
 msgid "Default CTA Settings"
 msgstr "默认 CTA 设置"
 
@@ -1955,8 +1978,8 @@ msgstr "延迟"
 #: admin/class-webinarignition-admin-webhooks-list-table.php:122
 #: UI/ui-com2.php:998 UI/ui-com2.php:1087 UI/ui-com2.php:1184
 #: UI/ui-com2.php:1188 UI/ui-com2.php:1318 UI/ui-core.php:259
-#: UI/app/tab2.php:767 UI/app/tab2.php:1365 UI/app/tab1.php:866
-#: inc/lp/console/air.php:368 inc/lp/console/lead.php:231
+#: UI/app/tab2.php:778 UI/app/tab2.php:1376 UI/app/tab1.php:828
+#: inc/lp/console/lead.php:180 inc/lp/console/air.php:368
 #| msgid "Delete"
 msgid "delete"
 msgstr "删去"
@@ -1965,7 +1988,7 @@ msgstr "删去"
 msgid "Delete Additional Host"
 msgstr "删除附加主机"
 
-#: inc/lp/console/lead.php:102 inc/lp/console/lead.php:122
+#: inc/lp/console/lead.php:66 inc/lp/console/lead.php:86
 msgid "Delete all"
 msgstr "全部删除"
 
@@ -1990,7 +2013,7 @@ msgstr "删除问题"
 msgid "Delete Support Staff Member"
 msgstr "删除辅助工作人员"
 
-#: UI/app/tab1.php:898
+#: UI/app/tab1.php:860
 msgid "Delete This Campaign"
 msgstr "删除此活动"
 
@@ -2002,15 +2025,15 @@ msgstr "删除"
 msgid "Delivery URL"
 msgstr "送货网址"
 
+#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1145
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1812
-#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 msgid "Descriptions"
 msgstr "说明"
 
+#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1831
-#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 msgid "Descriptions off"
 msgstr "说明关闭"
 
@@ -2022,16 +2045,16 @@ msgstr "设计/简码"
 msgid "Design / Templates"
 msgstr "设计 / 模板"
 
-#: UI/app/tab2.php:1648
+#: UI/app/tab2.php:1659
 msgid "Design settings for the background area..."
 msgstr "背景区域的设计设置..."
 
-#: UI/app/tab2.php:1588
+#: UI/app/tab2.php:1599
 msgid "Design settings for the top banner area..."
 msgstr "顶部横幅区域的设计设置..."
 
-#: UI/opt-in/dash.php:27 UI/opt-in/dash.php:39 UI/opt-in/edit.php:28
-#: UI/opt-in/edit.php:40
+#: UI/opt-in/edit.php:28 UI/opt-in/edit.php:40 UI/opt-in/dash.php:27
+#: UI/opt-in/dash.php:39
 msgid "Details"
 msgstr "详细信息"
 
@@ -2041,11 +2064,11 @@ msgid ""
 "soon!"
 msgstr "您查看网络研讨会重播了吗？很快就会播出！"
 
-#: UI/app/tab2.php:1979
+#: UI/app/tab2.php:1990
 msgid "Disable Call Number"
 msgstr "禁用呼叫编号"
 
-#: UI/app/tab2.php:1398
+#: UI/app/tab2.php:1409
 msgid "Disable Ending Redirect"
 msgstr "禁用结束重定向"
 
@@ -2059,29 +2082,29 @@ msgstr "禁用实时统计，以防正在使用其他统计系统，并需要提
 msgid "Disable styles"
 msgstr "禁用样式"
 
-#: UI/app/tab2.php:1438 UI/app/tab2.php:1521
+#: UI/app/tab2.php:1449 UI/app/tab2.php:1532
 msgid "Disable Too-Late Lockout"
 msgstr "禁用过迟锁定"
 
-#: UI/app/tab6.php:80 UI/app/tab6.php:114 UI/app/tab6.php:605
-#: UI/app/tab6.php:613 UI/app/tab2.php:368 UI/app/tab2.php:436
-#: UI/app/tab3.php:74 UI/app/tab3.php:101 UI/app/tab3.php:110
-#: UI/app/tab3.php:119 UI/app/tab3.php:127 UI/app/tab3.php:135
-#: UI/app/tab3.php:143 UI/app/tab3.php:151 UI/app/tab3.php:2028
 #: UI/app/tab4.php:76 UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591
+#: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
+#: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
+#: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
+#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:170 UI/app/tab8.php:235
 #: UI/app/tab8.php:342 UI/app/tab8.php:440 UI/app/tab8.php:548
 #: UI/app/tab8.php:645 UI/app/tab8.php:750 UI/app/tab8.php:848
 #: UI/app/tab8.php:954 UI/app/tab8.php:1052 UI/app/tab8.php:1158
 #: UI/app/tab8.php:1272 UI/app/tab8.php:1289 UI/app/tab8.php:1318
 #: UI/app/tab8.php:1331 UI/app/tab8.php:1359 UI/app/tab8.php:1479
-#: UI/app/tab8.php:1597 UI/app/parts/tab2-video_sdk_settings.php:199
+#: UI/app/tab8.php:1597 UI/app/parts/tab2-embedded_video_settings.php:28
+#: UI/app/parts/tab2-video_sdk_settings.php:199
 #: UI/app/parts/tab2-video_sdk_settings.php:207
 #: UI/app/parts/tab2-video_sdk_settings.php:215
 #: UI/app/parts/tab2-video_sdk_settings.php:223
 #: UI/app/parts/tab2-video_sdk_settings.php:231
 #: UI/app/parts/tab2-video_sdk_settings.php:239
-#: UI/app/parts/tab2-embedded_video_settings.php:28
 #| msgid "Disabled"
 msgid "disabled"
 msgstr "残"
@@ -2090,8 +2113,8 @@ msgstr "残"
 msgid "Display Add To Calendar Block"
 msgstr "显示添加到日历区块"
 
-#: UI/app/tab2.php:679 UI/app/tab2.php:703 UI/app/tab2.php:976
-#: UI/app/tab2.php:1001 UI/app/tab2.php:1274 UI/app/tab2.php:1299
+#: UI/app/tab2.php:690 UI/app/tab2.php:714 UI/app/tab2.php:987
+#: UI/app/tab2.php:1012 UI/app/tab2.php:1285 UI/app/tab2.php:1310
 msgid "Display CTA in iFrame"
 msgstr "在 iFrame 中显示 CTA"
 
@@ -2099,8 +2122,8 @@ msgstr "在 iFrame 中显示 CTA"
 msgid "Display Time Zone"
 msgstr "显示时区"
 
-#: UI/app/tab2.php:681 UI/app/tab2.php:704 UI/app/tab2.php:978
-#: UI/app/tab2.php:1002 UI/app/tab2.php:1276 UI/app/tab2.php:1300
+#: UI/app/tab2.php:692 UI/app/tab2.php:715 UI/app/tab2.php:989
+#: UI/app/tab2.php:1013 UI/app/tab2.php:1287 UI/app/tab2.php:1311
 msgid "Display your CTA contents in Iframe using Advanced Iframe plugin."
 msgstr "使用高级 Iframe 插件在 Iframe 中显示 CTA 内容。"
 
@@ -2125,7 +2148,7 @@ msgstr "关于日期和时间格式的文件"
 msgid "Doe"
 msgstr "无名氏"
 
-#: inc/Functions/extra_functions.php:595 inc/assets/class-admin-scripts.php:245
+#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:245
 #: UI/opt-in/optin-popup-section-link.php:107
 msgid "Done"
 msgstr "已完成"
@@ -2139,7 +2162,7 @@ msgstr "在此下载"
 msgid "Download Paid Version"
 msgstr "下载付费版本"
 
-#: UI/editapp.php:206 UI/webinars-list.php:121
+#: UI/webinars-list.php:121 UI/editapp.php:206
 msgid "Draft"
 msgstr "草案"
 
@@ -2160,22 +2183,26 @@ msgstr ""
 "由于我们无法参考嵌入在 iframe 中的视频，因此无法确定视频的播放时间。因此，定时 CTA "
 "会在每次页面重新加载时重新开始，也会在视频重新开始时重新开始。使用 MP4 文件（也可在外部托管），我们也可以恢复 CTA，而且 CTA 会与视频同步。"
 
+#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1131
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1798
-#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
 msgid "Duration"
 msgstr "持续时间"
 
-#: inc/schedule_email_live_fn.php:161 inc/callback.php:247
-#: inc/callback.php:1130 inc/callback.php:2954
-#: inc/lp/partials/registration_page/live-dates.php:67
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:52
+#: inc/schedule_email_live_fn.php:161
 #| msgid "Duration: "
 msgid "Duration:"
 msgstr "持续时间"
 
+#: inc/callback.php:255 inc/callback.php:892 inc/callback.php:1151
+#: inc/callback.php:2943 inc/lp/partials/registration_page/live-dates.php:70
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:55
+#, php-format
+msgid "Duration: %s minutes"
+msgstr "持续时间：%s 分钟"
+
 #. %s: user email address
-#: inc/Functions/extra_functions.php:854
+#: inc/Functions/extra_functions.php:863
 #, php-format
 msgid "E-mail: %s"
 msgstr "电子邮件：%s"
@@ -2294,7 +2321,7 @@ msgstr "例如：您将从网络研讨会中学到什么..."
 msgid "e.g. Your Local Time is:"
 msgstr "例如，您的当地时间是"
 
-#: UI/app/tab3.php:728 UI/app/tab4.php:190
+#: UI/app/tab4.php:190 UI/app/tab3.php:728
 msgid "e.g. Youtube embed code, Vimeo embed code, etc"
 msgstr "例如，Youtube 嵌入代码、Vimeo 嵌入代码等"
 
@@ -2358,7 +2385,7 @@ msgstr "电子邮件"
 msgid "Email (required)"
 msgstr "电子邮件（必填）"
 
-#: UI/app/tab1.php:863
+#: UI/app/tab1.php:825
 msgid "Email Address"
 msgstr "电子邮件地址"
 
@@ -2374,7 +2401,7 @@ msgstr "电子邮件正文"
 msgid "Email field"
 msgstr "电子邮件字段"
 
-#: UI/app/tab2.php:1749
+#: UI/app/tab2.php:1760
 msgid "Email Field Placeholder"
 msgstr "电子邮件字段占位符"
 
@@ -2451,7 +2478,7 @@ msgstr "电子邮件通知 #5 电子邮件测试"
 msgid "Email Notification #5 Footer"
 msgstr "电子邮件通知 #5 页脚"
 
-#: UI/app/tab2.php:1722
+#: UI/app/tab2.php:1733
 msgid "Email Q&A"
 msgstr "电子邮件问答"
 
@@ -2488,23 +2515,23 @@ msgstr "电子邮件模板"
 msgid "Email Test"
 msgstr "电子邮件测试"
 
-#: UI/app/tab6.php:77 admin/views/tabs/general.php:309
+#: UI/app/tab6.php:77 admin/views/tabs/general.php:311
 msgid "Email verification"
 msgstr "电子邮件验证"
 
-#: inc/class.WebinarignitionAjax.php:868
+#: inc/class.WebinarignitionAjax.php:800
 msgid "Email Verification Code For New Registration"
 msgstr "新注册的电子邮件验证码"
 
-#: inc/callback.php:4076
+#: inc/callback.php:4208
 msgid "Email was successfully sent."
 msgstr "电子邮件已成功发送。"
 
-#: UI/app/tab2.php:516
+#: UI/app/tab2.php:524
 msgid "Embeded video"
 msgstr "嵌入式视频"
 
-#: UI/app/tab2.php:1979
+#: UI/app/tab2.php:1990
 msgid "Enable Call Number"
 msgstr "启用呼叫号码"
 
@@ -2513,11 +2540,11 @@ msgstr "启用呼叫号码"
 msgid "Enable Email Test"
 msgstr "启用电子邮件测试"
 
-#: UI/app/tab2.php:1398
+#: UI/app/tab2.php:1409
 msgid "Enable Ending Redirect"
 msgstr "启用结束重定向"
 
-#: admin/views/tabs/general.php:266
+#: admin/views/tabs/general.php:268
 msgid "Enable HoneyPot bot catcher field?"
 msgstr "启用 HoneyPot 僵尸捕手字段？"
 
@@ -2525,11 +2552,11 @@ msgstr "启用 HoneyPot 僵尸捕手字段？"
 msgid "Enable max-width on header image?"
 msgstr "启用标题图像的最大宽度？"
 
-#: UI/app/tab1.php:161 UI/app/tab8.php:1594
+#: UI/app/tab8.php:1594
 msgid "Enable Multiple Hosts"
 msgstr "启用多个主机"
 
-#: UI/app/tab1.php:177 UI/app/tab8.php:1269
+#: UI/app/tab8.php:1269
 msgid "Enable Question Notifications"
 msgstr "启用问题通知"
 
@@ -2537,29 +2564,29 @@ msgstr "启用问题通知"
 msgid "Enable styles"
 msgstr "启用样式"
 
-#: UI/app/tab1.php:178 UI/app/tab8.php:1476
+#: UI/app/tab8.php:1476
 msgid "Enable Support Staff"
 msgstr "启用辅助人员"
 
-#: admin/views/tabs/general.php:369
+#: admin/views/tabs/general.php:371
 msgid ""
 "Enable to hide admin bar for logged-in users from webinar pages. Users with "
 "administrator role can still see it."
 msgstr "启用后，登录用户可在网络研讨会页面上隐藏管理栏。具有管理员角色的用户仍可看到。"
 
-#: admin/views/tabs/general.php:303
+#: admin/views/tabs/general.php:305
 msgid ""
 "Enable to send login details/password reset emails, to new users who got "
 "logged-in for the first time."
 msgstr "向首次登录的新用户发送登录详情/密码重置邮件。"
 
-#: admin/views/tabs/general.php:320
+#: admin/views/tabs/general.php:322
 msgid ""
 "Enable to send verification code. Can be overwritten by specific Webinar "
 "settings."
 msgstr "启用发送验证码。可由特定的网络研讨会设置覆盖。"
 
-#: UI/app/tab2.php:1438 UI/app/tab2.php:1521
+#: UI/app/tab2.php:1449 UI/app/tab2.php:1532
 msgid "Enable Too-Late Lockout"
 msgstr "启用过迟锁定"
 
@@ -2571,37 +2598,36 @@ msgstr "启用/禁用即时提问"
 msgid "Enable/Disable Thank-You/Confirmation page"
 msgstr "启用/禁用 \"感谢\"/\"确认 \"页面"
 
-#: UI/app/tab6.php:80 UI/app/tab6.php:114 UI/app/tab6.php:605
-#: UI/app/tab6.php:613 UI/app/tab2.php:368 UI/app/tab2.php:436
-#: UI/app/tab1.php:162 UI/app/tab1.php:179 UI/app/tab3.php:74
+#: UI/app/tab4.php:76 UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591
+#: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab4.php:76
-#: UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591 UI/app/tab8.php:58
-#: UI/app/tab8.php:235 UI/app/tab8.php:440 UI/app/tab8.php:645
-#: UI/app/tab8.php:848 UI/app/tab8.php:1052 UI/app/tab8.php:1272
-#: UI/app/tab8.php:1289 UI/app/tab8.php:1318 UI/app/tab8.php:1331
-#: UI/app/tab8.php:1359 UI/app/tab8.php:1479 UI/app/tab8.php:1597
+#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
+#: UI/app/tab8.php:58 UI/app/tab8.php:235 UI/app/tab8.php:440
+#: UI/app/tab8.php:645 UI/app/tab8.php:848 UI/app/tab8.php:1052
+#: UI/app/tab8.php:1272 UI/app/tab8.php:1289 UI/app/tab8.php:1318
+#: UI/app/tab8.php:1331 UI/app/tab8.php:1359 UI/app/tab8.php:1479
+#: UI/app/tab8.php:1597 UI/app/parts/tab2-embedded_video_settings.php:28
 #: UI/app/parts/tab2-video_sdk_settings.php:199
 #: UI/app/parts/tab2-video_sdk_settings.php:207
 #: UI/app/parts/tab2-video_sdk_settings.php:215
 #: UI/app/parts/tab2-video_sdk_settings.php:223
 #: UI/app/parts/tab2-video_sdk_settings.php:231
 #: UI/app/parts/tab2-video_sdk_settings.php:239
-#: UI/app/parts/tab2-embedded_video_settings.php:28
 #| msgid "Enabled"
 msgid "enabled"
 msgstr "启用"
 
-#: UI/app/tab2.php:1395
+#: UI/app/tab2.php:1406
 msgid "Ending Redirect"
 msgstr "结束重定向"
 
-#: UI/app/tab2.php:1418
+#: UI/app/tab2.php:1429
 msgid "Ending Redirect Delay"
 msgstr "结束重定向延迟"
 
-#: UI/app/tab2.php:1406
+#: UI/app/tab2.php:1417
 msgid "Ending Redirect URL"
 msgstr "结束重定向 URL"
 
@@ -2654,25 +2680,25 @@ msgstr "输入您的最佳电子邮件..."
 msgid "Enter your email address... "
 msgstr "输入您的电子邮件地址..."
 
-#: inc/class.WebinarignitionManager.php:275
+#: inc/class.WebinarignitionManager.php:343
 msgid "Enter your email:"
 msgstr "输入您的电子邮件："
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:197
+#: inc/lp/partials/registration_page/optin-form-generate.php:199
 msgid "Enter Your First Name..."
 msgstr "输入您的名字..."
 
-#: inc/class.WebinarignitionManager.php:277
+#: inc/class.WebinarignitionManager.php:345
 msgid "Enter your first name:"
 msgstr "输入您的名字："
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:182
 #: inc/lp/partials/webinar_page/webinar_qa.php:20
+#: inc/lp/partials/registration_page/optin-form-generate.php:184
 #: inc/lp/partials/webinar_page/partials/qa-form.php:36
 msgid "Enter Your Full Name..."
 msgstr "输入您的全名..."
 
-#: inc/class.WebinarignitionManager.php:278
+#: inc/class.WebinarignitionManager.php:346
 msgid "Enter Your Last Name..."
 msgstr "输入您的姓氏..."
 
@@ -2684,7 +2710,7 @@ msgstr "输入您的手机号码..."
 msgid "Enter your name... "
 msgstr "输入您的姓名..."
 
-#: inc/class.WebinarignitionManager.php:276
+#: inc/class.WebinarignitionManager.php:344
 msgid "Enter Your Phone Number..."
 msgstr "输入您的电话号码..."
 
@@ -2692,19 +2718,19 @@ msgstr "输入您的电话号码..."
 msgid "Equal"
 msgstr "平等"
 
-#: inc/callback.php:929 inc/class.WebinarignitionLicense.php:806
+#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:950
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
 #: inc/class.WebinarignitionAjax.php:42 inc/class.WebinarignitionAjax.php:66
-#: inc/class.WebinarignitionAjax.php:76 inc/class.WebinarignitionAjax.php:84
-#: inc/class.WebinarignitionAjax.php:119 inc/class.WebinarignitionAjax.php:210
-#: inc/class.WebinarignitionAjax.php:216 inc/class.WebinarignitionAjax.php:262
-#: inc/class.WebinarignitionAjax.php:288 inc/class.WebinarignitionAjax.php:299
-#: inc/class.WebinarignitionAjax.php:548 inc/class.WebinarignitionAjax.php:843
-#: inc/class.WebinarignitionAjax.php:879
+#: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
+#: inc/class.WebinarignitionAjax.php:123 inc/class.WebinarignitionAjax.php:142
+#: inc/class.WebinarignitionAjax.php:148 inc/class.WebinarignitionAjax.php:194
+#: inc/class.WebinarignitionAjax.php:220 inc/class.WebinarignitionAjax.php:231
+#: inc/class.WebinarignitionAjax.php:480 inc/class.WebinarignitionAjax.php:775
+#: inc/class.WebinarignitionAjax.php:811
 msgid "Error"
 msgstr "错误"
 
-#: inc/class.WebinarignitionAjax.php:879
+#: inc/class.WebinarignitionAjax.php:811
 msgid "Error occurs in sending email!."
 msgstr "发送电子邮件时出现错误"
 
@@ -2719,19 +2745,19 @@ msgstr "发送 TXT 到"
 msgid "ERROR:: Email could not be sent to"
 msgstr "ERROR:：电子邮件无法发送至"
 
-#: UI/create.php:594 UI/app/tab1.php:492
+#: UI/create.php:594 UI/app/tab1.php:454
 msgid "Event Date"
 msgstr "活动日期"
 
-#: UI/create.php:609 UI/app/tab1.php:519
+#: UI/create.php:609 UI/app/tab1.php:481
 msgid "Event Duration"
 msgstr "活动持续时间"
 
-#: UI/create.php:601 UI/app/tab1.php:508
+#: UI/create.php:601 UI/app/tab1.php:470
 msgid "Event Time"
 msgstr "活动时间"
 
-#: UI/create.php:617 UI/app/tab1.php:531
+#: UI/create.php:617 UI/app/tab1.php:493
 msgid "Event Timezone"
 msgstr "活动时区"
 
@@ -2744,27 +2770,27 @@ msgstr "长青"
 msgid "Every Minute"
 msgstr "每一分钟"
 
-#: UI/app/tab2.php:120 UI/app/tab2.php:1806 UI/app/tab2.php:1822
-#: UI/app/tab2.php:1830 UI/app/tab2.php:1888 UI/app/tab2.php:1998
-#: UI/app/tab2.php:2014
+#: UI/app/tab2.php:120 UI/app/tab2.php:1817 UI/app/tab2.php:1833
+#: UI/app/tab2.php:1841 UI/app/tab2.php:1899 UI/app/tab2.php:2009
+#: UI/app/tab2.php:2025
 msgid "Ex. #000000"
 msgstr "Ex.#000000"
 
-#: UI/app/tab2.php:2006
+#: UI/app/tab2.php:2017
 msgid "Ex. 1-555-555-5555"
 msgstr "Ex.1-555-555-5555"
 
-#: UI/app/tab2.php:742 UI/app/tab2.php:755 UI/app/tab2.php:1040
-#: UI/app/tab2.php:1052 UI/app/tab2.php:1341 UI/app/tab2.php:1353
-#: UI/app/tab2.php:1452 UI/app/tab2.php:1533
+#: UI/app/tab2.php:753 UI/app/tab2.php:766 UI/app/tab2.php:1051
+#: UI/app/tab2.php:1063 UI/app/tab2.php:1352 UI/app/tab2.php:1364
+#: UI/app/tab2.php:1463 UI/app/tab2.php:1544
 msgid "Ex. 10"
 msgstr "Ex.10"
 
-#: UI/app/tab6.php:123 UI/app/tab2.php:1774
+#: UI/app/tab2.php:1785 UI/app/tab6.php:123
 msgid "Ex. 30"
 msgstr "Ex.30"
 
-#: UI/app/tab2.php:348 UI/app/tab2.php:1421 UI/app/tab5.php:222
+#: UI/app/tab2.php:348 UI/app/tab2.php:1432 UI/app/tab5.php:222
 msgid "Ex. 60"
 msgstr "Ex.60"
 
@@ -2772,11 +2798,11 @@ msgstr "Ex.60"
 msgid "Ex. 75"
 msgstr "Ex.75"
 
-#: UI/app/tab2.php:1790
+#: UI/app/tab2.php:1801
 msgid "Ex. Ask Your Question Here..."
 msgstr "Ex.在此提问..."
 
-#: UI/app/tab2.php:716 UI/app/tab2.php:1014 UI/app/tab2.php:1312
+#: UI/app/tab2.php:727 UI/app/tab2.php:1025 UI/app/tab2.php:1323
 msgid "Ex. Click Here To Claim Your Spot"
 msgstr "前单击此处申请您的位置"
 
@@ -2808,20 +2834,20 @@ msgstr "Ex.转到 Youtube Live"
 msgid "Ex. hours"
 msgstr "例：小时"
 
-#: UI/app/tab2.php:1475 UI/app/tab2.php:1554
+#: UI/app/tab2.php:1486 UI/app/tab2.php:1565
 msgid "Ex. http://yoursite.com/latecomer"
 msgstr "Ex. http://yoursite.com/latecomer"
 
-#: UI/app/tab2.php:725 UI/app/tab2.php:1023 UI/app/tab2.php:1321
-#: UI/app/tab2.php:1409 UI/app/tab5.php:200
+#: UI/app/tab2.php:736 UI/app/tab2.php:1034 UI/app/tab2.php:1332
+#: UI/app/tab2.php:1420 UI/app/tab5.php:200
 msgid "Ex. http://yoursite.com/order-now"
 msgstr "Ex. http://yoursite.com/order-now"
 
-#: UI/app/tab6.php:105 UI/app/tab2.php:139
+#: UI/app/tab2.php:139 UI/app/tab6.php:105
 msgid "Ex. http://yoursite.com/register-for-webinar/"
 msgstr "Ex. http://yoursite.com/register-for-webinar/"
 
-#: UI/app/tab2.php:330 UI/app/tab3.php:704 UI/app/tab4.php:174
+#: UI/app/tab4.php:174 UI/app/tab2.php:330 UI/app/tab3.php:704
 msgid "Ex. http://yoursite.com/webinar-video.mp4"
 msgstr "Ex. http://yoursite.com/webinar-video.mp4"
 
@@ -2865,11 +2891,11 @@ msgstr "前注册网络研讨会"
 msgid "Ex. seconds"
 msgstr "前几秒钟"
 
-#: UI/app/tab2.php:1798
+#: UI/app/tab2.php:1809
 msgid "Ex. Submit Your Question"
 msgstr "Ex.提交问题"
 
-#: UI/app/tab2.php:2085
+#: UI/app/tab2.php:2096
 msgid "Ex. Thank You Gift:"
 msgstr "前谢礼："
 
@@ -2877,11 +2903,11 @@ msgstr "前谢礼："
 msgid "Ex. This Replay Is Being Taken Down On Tuesday May 23rd"
 msgstr "Ex.本重播将于 5 月 23 日星期二删除"
 
-#: UI/app/tab2.php:1990
+#: UI/app/tab2.php:2001
 msgid "Ex. To Join Call:"
 msgstr "前加入呼叫："
 
-#: UI/app/tab2.php:1880
+#: UI/app/tab2.php:1891
 msgid "Ex. Turn Up Your Speakers..."
 msgstr "前打开扬声器..."
 
@@ -2893,7 +2919,7 @@ msgstr "Ex.视频嵌入代码/iframe 代码"
 msgid "Ex. Webinar Information"
 msgstr "Ex.网络研讨会信息"
 
-#: UI/app/tab2.php:2041
+#: UI/app/tab2.php:2052
 msgid "Ex. Webinar Is Live"
 msgstr "Ex.网络研讨会已上线"
 
@@ -2909,11 +2935,11 @@ msgstr "前几周"
 msgid "Ex. What You Will Learn:"
 msgstr "Ex.您将学到什么？"
 
-#: UI/app/tab2.php:1752
+#: UI/app/tab2.php:1763
 msgid "Ex. Your Email Address..."
 msgstr "Ex.您的电子邮件地址..."
 
-#: UI/app/tab2.php:1744
+#: UI/app/tab2.php:1755
 msgid "Ex. Your Full Name..."
 msgstr "Ex.您的全名..."
 
@@ -2973,15 +2999,19 @@ msgstr "例如：3（默认为 0）：3（默认为 0）"
 msgid "Example: 5 (Defaults to 7)"
 msgstr "例如5（默认为 7）"
 
-#: UI/app/tab2.php:693 UI/app/tab2.php:990 UI/app/tab2.php:1288
+#: UI/app/tab2.php:704 UI/app/tab2.php:1001 UI/app/tab2.php:1299
 msgid "Example: [advanced_iframe width=\"100%\" height=\"100\"]"
 msgstr "举例说明：[advanced_iframe width=\"100%\" height=\"100\"]"
 
+#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1139
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1806
-#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
 msgid "Exit Fullscreen"
 msgstr "退出全屏"
+
+#: UI/dash.php:272
+msgid "Experience WebinarIgnition live:"
+msgstr "现场体验 WebinarIgnition："
 
 #: inc/lp/partials/registration_page/optin-section.php:73
 #: inc/lp/partials/registration_page/optin-section.php:225
@@ -2998,17 +3028,21 @@ msgstr "到期："
 msgid "Export"
 msgstr "出口"
 
-#: UI/app/tab1.php:906
+#: UI/app/tab1.php:868
 msgid "Export Campaign"
 msgstr "出口活动"
 
-#: UI/app/tab1.php:921
+#: UI/app/tab1.php:883
 msgid "Export Campaign Code:"
 msgstr "出口活动代码："
 
-#: inc/lp/console/lead.php:107 inc/lp/console/lead.php:127
+#: inc/lp/console/lead.php:71 inc/lp/console/lead.php:91
 msgid "Export CSV"
 msgstr "导出 CSV"
+
+#: inc/lp/console/lead.php:125
+msgid "Export Example CSV"
+msgstr "导出示例 CSV"
 
 #: inc/lp/console/air.php:221
 msgid "External interaction services examples:"
@@ -3022,7 +3056,7 @@ msgstr "外部服务实例："
 msgid "Extra Settings"
 msgstr "额外设置"
 
-#: admin/views/tabs/general.php:325
+#: admin/views/tabs/general.php:327
 msgid ""
 "Extra Settings > Protected access > Enable / disable email verification."
 msgstr "额外设置 > 受保护的访问 > 启用/禁用电子邮件验证。"
@@ -3036,11 +3070,11 @@ msgid "F j, Y"
 msgstr "F j, Y"
 
 #: UI/ui-com2.php:1233 UI/ui-com2.php:1255 UI/ui-com2.php:1277
-#: UI/app/tab2.php:651 UI/app/tab2.php:946 UI/app/tab2.php:1246
+#: UI/app/tab2.php:662 UI/app/tab2.php:957 UI/app/tab2.php:1257
 msgid "f.e. 1:59"
 msgstr "f.e. 1:59"
 
-#: UI/app/tab2.php:660 UI/app/tab2.php:955 UI/app/tab2.php:1255
+#: UI/app/tab2.php:671 UI/app/tab2.php:966 UI/app/tab2.php:1266
 msgid "f.e. 2:59"
 msgstr "f.e. 2:59"
 
@@ -3068,7 +3102,7 @@ msgstr "字段名称："
 msgid "Field options:"
 msgstr "实地选项："
 
-#: inc/class.WebinarignitionAjax.php:98
+#: inc/class.WebinarignitionAjax.php:102
 msgid "Field required"
 msgstr "需要填写"
 
@@ -3084,8 +3118,8 @@ msgstr "字段类型（可见）："
 msgid "Field value:"
 msgstr "字段值："
 
-#: inc/callback.php:175 inc/callback.php:1078 inc/callback.php:1295
-#: inc/callback.php:2882
+#: inc/callback.php:183 inc/callback.php:1099 inc/callback.php:1316
+#: inc/callback.php:2871
 msgid "Firing registration email"
 msgstr "发射注册电子邮件"
 
@@ -3145,11 +3179,11 @@ msgstr "感谢页面的页脚代码"
 msgid "Footer Shortcode"
 msgstr "页脚简码"
 
-#: admin/views/tabs/general.php:31 admin/views/tabs/general.php:58
+#: admin/views/tabs/general.php:31 admin/views/tabs/general.php:60
 msgid "Footer text"
 msgstr "页脚文本"
 
-#: admin/views/tabs/general.php:74
+#: admin/views/tabs/general.php:76
 msgid "Footer Text color"
 msgstr "页脚文本颜色"
 
@@ -3188,7 +3222,7 @@ msgstr ""
 "要使 VideoSDK 集成正常工作，所有请求都必须由 WordPress 处理，而不是默认的服务器行为。在 WordPress."
 "com，启用托管配置中的 \"将请求委托给 WordPress \"设置。"
 
-#: UI/app/tab2.php:1761
+#: UI/app/tab2.php:1772
 msgid "Forbid"
 msgstr "禁止"
 
@@ -3214,13 +3248,9 @@ msgstr "表格方法："
 msgid "Free"
 msgstr "免费"
 
-#: UI/dash.php:257
-msgid "free setup"
-msgstr "免费设置"
-
-#: UI/dash.php:259
-msgid "free trial"
-msgstr "免费试用"
+#: UI/dash.php:270
+msgid "free setup, training and consulting"
+msgstr "免费设置、培训和咨询"
 
 #: inc/class.WebinarignitionLicense.php:783
 msgid "Free Version"
@@ -3230,7 +3260,7 @@ msgstr "免费版本"
 msgid "Free Webinar"
 msgstr "免费网络研讨会"
 
-#: inc/class.WebinarignitionAjax.php:329
+#: inc/class.WebinarignitionAjax.php:261
 msgid "Freemius disabled!!"
 msgstr "弗里米乌斯残疾"
 
@@ -3238,15 +3268,15 @@ msgstr "弗里米乌斯残疾"
 msgid "Friday"
 msgstr "星期五"
 
-#: admin/views/tabs/smtp.php:143 admin/views/tabs/email-templates.php:196
+#: admin/views/tabs/email-templates.php:196 admin/views/tabs/smtp.php:143
 msgid "From Email"
 msgstr "发件人电子邮件"
 
-#: admin/views/tabs/smtp.php:136 admin/views/tabs/email-templates.php:189
+#: admin/views/tabs/email-templates.php:189 admin/views/tabs/smtp.php:136
 msgid "From Name"
 msgstr "发件人姓名"
 
-#: UI/app/tab1.php:862
+#: UI/app/tab1.php:824
 msgid "Full Name"
 msgstr "全名"
 
@@ -3258,9 +3288,9 @@ msgstr "全名、电子邮件、创建、状态、问题、回答"
 msgid "Full Name: "
 msgstr "全名："
 
+#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1138
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1805
-#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
 msgid "Fullscreen"
 msgstr "全屏"
 
@@ -3303,7 +3333,7 @@ msgstr "获取短信提醒"
 msgid "Get license here."
 msgstr "在此获取许可证。"
 
-#: inc/lp/console/lead.php:116 inc/lp/console/lead.php:139
+#: inc/lp/console/lead.php:80 inc/lp/console/lead.php:103
 msgid "Get Order Code"
 msgstr "获取订购代码"
 
@@ -3334,18 +3364,18 @@ msgstr "获取您所缺少的功能，以收集、查看、发送线索，减少
 msgid "Get your test email address at"
 msgstr "获取测试电子邮件地址"
 
-#: UI/app/tab2.php:2082
+#: UI/app/tab2.php:2093
 msgid "Give Away Block Title"
 msgstr "赠送区块标题"
 
-#: UI/shortcodes_descriptions/webinar-giveaway.php:12
-#: UI/shortcodes_descriptions/webinar-giveaway.php:21
 #: UI/shortcodes_descriptions/replay-giveaway.php:12
 #: UI/shortcodes_descriptions/replay-giveaway.php:20
+#: UI/shortcodes_descriptions/webinar-giveaway.php:12
+#: UI/shortcodes_descriptions/webinar-giveaway.php:21
 msgid "Give Away Block, including block Title and Content"
 msgstr "赠品区块，包括区块标题和内容"
 
-#: UI/app/tab2.php:2090
+#: UI/app/tab2.php:2101
 msgid "Give Away Copy"
 msgstr "赠送副本"
 
@@ -3358,7 +3388,7 @@ msgstr "赠品"
 msgid "Giveaway Tab"
 msgstr "赠品标签"
 
-#: UI/app/tab2.php:2096
+#: UI/app/tab2.php:2107
 msgid ""
 "Giving people a gift for coming to the webinar is a great way to get people "
 "to join the Webinar. You can give away a report, a checklist, or something "
@@ -3381,13 +3411,34 @@ msgstr "全局简码"
 msgid "Global Webinar Settings"
 msgstr "全球网络研讨会设置"
 
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:44
+#, php-format
+msgid ""
+"Go to 100ms %1$sDashboard%2$s and create three templates from there as per "
+"your settings requirements. You will see the templates in the dropdown below."
+" If you want to use a custom template, you can create it from there."
+msgstr ""
+"转到 100ms %1$sDashboard%2$s "
+"并根据设置要求创建三个模板。您将在下面的下拉菜单中看到这些模板。如果您想使用自定义模板，可以从这里创建。"
+
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:19
+#, php-format
+msgid ""
+"Go to 100ms %1$sDeveloper Settings%2$s and copy management_token form there "
+"and paste in this field. Then save the settings to get the remaining options."
+msgstr ""
+"转到 100ms %1$sDeveloper Settings%2$s 并复制 management_token "
+"表格并粘贴到该字段。然后保存设置，以获得其余选项。"
+
 #: UI/app/tab2.php:128
 msgid "Go To Registration Page"
 msgstr "转至注册页面"
 
 #: templates/notices/pro-notice.php:21
 #: templates/notices/license-activated-but-free-plugin.php:20
-#: admin/views/tabs/grid.php:37
+#: admin/views/tabs/grid.php:39
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:65
 msgid "Go Ultimate"
 msgstr "Go 终极版"
@@ -3405,8 +3456,8 @@ msgstr "谷歌日历"
 msgid "Google Calendar Button Copy"
 msgstr "复制谷歌日历按钮"
 
-#: inc/lp/replay.php:401 inc/lp/partials/webinar_page/webinar_qa.php:9
-#: inc/lp/partials/webinar_page/webinar-qa.php:18
+#: inc/lp/replay.php:401 inc/lp/partials/webinar_page/webinar-qa.php:18
+#: inc/lp/partials/webinar_page/webinar_qa.php:9
 msgid "Got A Question?"
 msgstr "有问题吗？"
 
@@ -3415,7 +3466,7 @@ msgid "Grab Webinar URL"
 msgstr "获取网络研讨会 URL"
 
 #: inc/class.WebinarignitionAjax.php:27 inc/class.WebinarignitionAjax.php:69
-#: inc/class.WebinarignitionAjax.php:882
+#: inc/class.WebinarignitionAjax.php:814
 msgid "Great lets register."
 msgstr "很好，让我们注册吧。"
 
@@ -3423,10 +3474,10 @@ msgstr "很好，让我们注册吧。"
 msgid "Greater Than (number)"
 msgstr "大于"
 
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1150
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1817
 #: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
-#: UI/app/tab3.php:1481 UI/app/tab3.php:1492
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1150
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1481
+#: UI/app/tab3.php:1492
 msgid "Green"
 msgstr "绿色"
 
@@ -3439,7 +3490,7 @@ msgstr "网格类别"
 msgid "Grid Image"
 msgstr "网格图像"
 
-#: admin/views/tabs/grid.php:42
+#: admin/views/tabs/grid.php:44
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:142
 msgid "Grid layout preview"
 msgstr "网格布局预览"
@@ -3462,16 +3513,17 @@ msgstr "H:i"
 msgid "has asked a question in the"
 msgstr "提出了一个问题"
 
-#: inc/callback.php:1215 inc/callback.php:1338
+#: inc/callback.php:1236 inc/callback.php:1359
 msgid "has just registered for your webinar"
 msgstr "刚刚注册了您的网络研讨会"
 
-#: inc/shortcode_widget.php:198 inc/ex/ex.php:54
-#: inc/lp/partials/registration_page/optin-form-generate.php:420
+#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:142
+#: inc/ex/ex.php:57 inc/ex/ex-example.php:57
+#: inc/lp/partials/registration_page/optin-form-generate.php:422
 msgid "Have read and understood our Privacy Policy"
 msgstr "已阅读并理解我们的隐私政策"
 
-#: UI/app/tab2.php:1685
+#: UI/app/tab2.php:1696
 msgid "Header / Footer Background Color"
 msgstr "页眉/页脚背景颜色"
 
@@ -3516,16 +3568,16 @@ msgstr "您好"
 msgid "Help?"
 msgstr "帮助？"
 
-#: inc/migrations.php:242 admin/views/tabs/general.php:23
-#: admin/views/tabs/email-templates.php:29
+#: inc/migrations.php:242 admin/views/tabs/email-templates.php:29
+#: admin/views/tabs/general.php:23
 msgid "here"
 msgstr "这里"
 
-#: inc/callback2.php:1796
+#: inc/callback2.php:1847
 msgid "Here is a link to the questions they asked in your recent webinar: "
 msgstr "下面是他们在您最近的网络研讨会上所提问题的链接："
 
-#: inc/callback2.php:1712
+#: inc/callback2.php:1763
 msgid ""
 "Here is a link to the questions your webinar attendees asked in your recent "
 "webinar:"
@@ -3539,7 +3591,7 @@ msgstr "下面是他们解锁奖励时显示的文本..."
 msgid "Here is the webinar information you've just signed up for..."
 msgstr "以下是您刚刚注册的网络研讨会信息..."
 
-#: inc/class.WebinarignitionManager.php:1524
+#: inc/class.WebinarignitionManager.php:1592
 msgid "Here is your email verification code."
 msgstr "这是您的电子邮件验证码。"
 
@@ -3609,7 +3661,7 @@ msgid "Hi"
 msgstr "你好"
 
 #. %s: user's display name
-#: inc/Functions/extra_functions.php:864
+#: inc/Functions/extra_functions.php:873
 #, php-format
 msgid "Hi %s,"
 msgstr "你好 %s、"
@@ -3628,12 +3680,12 @@ msgstr "隐藏字段值："
 msgid "Hidden Fields"
 msgstr "隐藏的田野"
 
-#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:793
-#: UI/app/tab2.php:802
+#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:804
+#: UI/app/tab2.php:813
 msgid "Hide"
 msgstr "隐藏"
 
-#: UI/app/tab2.php:1601 UI/app/tab3.php:477
+#: UI/app/tab2.php:1612 UI/app/tab3.php:477
 msgid "Hide Banner Area"
 msgstr "隐藏横幅区域"
 
@@ -3649,7 +3701,7 @@ msgstr "隐藏控件"
 msgid "Hide Countdown Timer"
 msgstr "隐藏倒计时器"
 
-#: UI/app/tab2.php:2072
+#: UI/app/tab2.php:2083
 msgid "Hide Giveaway Block"
 msgstr "隐藏赠品区块"
 
@@ -3657,11 +3709,11 @@ msgstr "隐藏赠品区块"
 msgid "Hide Host Info Area"
 msgstr "隐藏主机信息区"
 
-#: UI/app/tab2.php:1722 UI/app/tab2.php:1731
+#: UI/app/tab2.php:1733 UI/app/tab2.php:1742
 msgid "Hide Q/A"
 msgstr "隐藏 Q/A"
 
-#: admin/views/tabs/general.php:363
+#: admin/views/tabs/general.php:365
 msgid "Hide top admin bar from webinar pages?"
 msgstr "从网络研讨会页面隐藏顶部管理栏？"
 
@@ -3669,7 +3721,7 @@ msgstr "从网络研讨会页面隐藏顶部管理栏？"
 msgid "Hint: Above shortcodes needs to be loaded in iframe to work."
 msgstr "提示：上述短代码需要在 iframe 中加载才能工作。"
 
-#: inc/class.WebinarignitionAjax.php:346
+#: inc/class.WebinarignitionAjax.php:278
 msgid "Hooray!!!"
 msgstr "万岁"
 
@@ -3697,13 +3749,9 @@ msgstr "主持人成员姓氏"
 msgid "Host name"
 msgstr "主机名称"
 
-#: UI/app/tab2.php:249 UI/app/tab4.php:398
+#: UI/app/tab4.php:398 UI/app/tab2.php:249
 msgid "Host Title"
 msgstr "主持人称谓"
-
-#: UI/app/tab1.php:156
-msgid "Host/Presenters URL:"
-msgstr "主办方/发言人网址："
 
 #: UI/app/tab8.php:381 UI/app/tab8.php:586 UI/app/tab8.php:789
 #: UI/app/tab8.php:992 UI/app/tab8.php:1196
@@ -3733,9 +3781,9 @@ msgstr "主持人"
 msgid "Hosts: %s"
 msgstr "主机：%s"
 
+#: inc/wi-frontend-functions.php:2689
 #: inc/class.WebinarignitionPowerupsShortcodes.php:904
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1491
-#: inc/wi-frontend-functions.php:2689
 msgid "Hour"
 msgstr "小时"
 
@@ -3747,9 +3795,9 @@ msgstr "通知后一小时"
 msgid "Hour Before Notification"
 msgstr "通知前一小时"
 
+#: inc/wi-frontend-functions.php:2679
 #: inc/class.WebinarignitionPowerupsShortcodes.php:894
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1481
-#: inc/wi-frontend-functions.php:2679
 msgid "Hours"
 msgstr "小时数"
 
@@ -3766,11 +3814,11 @@ msgstr "我们如何通过网络研讨会实现目标"
 msgid "HTML code"
 msgstr "HTML 代码"
 
-#: UI/app/tab6.php:656 UI/app/tab2.php:1670 UI/app/tab3.php:550
+#: UI/app/tab2.php:1681 UI/app/tab3.php:550 UI/app/tab6.php:656
 msgid "http://yoursite.com/background-image.png"
 msgstr "http://yoursite.com/background-image.png"
 
-#: UI/app/tab2.php:1622 UI/app/tab3.php:498
+#: UI/app/tab2.php:1633 UI/app/tab3.php:498
 msgid "http://yoursite.com/banner-bg.png"
 msgstr "http://yoursite.com/banner-bg.png"
 
@@ -3778,7 +3826,7 @@ msgstr "http://yoursite.com/banner-bg.png"
 msgid "http://yoursite.com/banner-image.png"
 msgstr "http://yoursite.com/banner-image.png"
 
-#: UI/app/tab3.php:750 UI/app/tab4.php:208
+#: UI/app/tab4.php:208 UI/app/tab3.php:750
 msgid "http://yoursite.com/cta-image.png"
 msgstr "http://yoursite.com/cta-image.png"
 
@@ -3826,7 +3874,7 @@ msgid ""
 "autoresponder list to confirm."
 msgstr "如果一切顺利，数据应出现在自动回复列表中。检查自动回复列表以确认。"
 
-#: inc/Functions/extra_functions.php:594
+#: inc/Functions/extra_functions.php:603
 msgid ""
 "If everything went well, the data should be in your autoresponder list. "
 "Check your autoresponder list to confirm."
@@ -3850,11 +3898,11 @@ msgstr "如果设置为 \"开\"，与会者就可以发送问题。"
 msgid "If set to ON, attendees will get your answers vie email."
 msgstr "如果设置为 \"开\"，与会者将通过电子邮件收到您的答案。"
 
-#: UI/app/tab2.php:1674
+#: UI/app/tab2.php:1685
 msgid "If this is left blank, no background image will be shown..."
 msgstr "如果留空，则不显示背景图片..."
 
-#: admin/views/tabs/general.php:260
+#: admin/views/tabs/general.php:262
 msgid ""
 "If user email does not found, it will create a new user before auto-login."
 msgstr "如果未找到用户电子邮件，则会在自动登录前创建一个新用户。"
@@ -3887,33 +3935,33 @@ msgstr ""
 "                <li>只有在你知道自己在做什么的情况下才使用框架。\n"
 "            </ol"
 
-#: UI/app/tab1.php:680
+#: UI/app/tab1.php:642
 msgid ""
 "If you are using multiple registration pages, select the default "
 "registration page below."
 msgstr "如果使用多个注册页面，请选择下面的默认注册页面。"
 
-#: UI/app/tab1.php:713
+#: UI/app/tab1.php:675
 msgid ""
 "If you are using the shortcode, select the page where you are using it. The "
 "default registration page will be replaced!"
 msgstr "如果使用简码，请选择使用简码的页面。默认注册页面将被替换！"
 
-#: admin/views/tabs/general.php:101
+#: admin/views/tabs/general.php:103
 msgid ""
 "If you check this box, the default FSE colors will not be applied to the "
 "grid layout on the frontend. Instead, you can select custom colors to change "
 "the theme of the grid layout.."
 msgstr "如果选中此复选框，默认的 FSE 颜色将不会应用于前台的网格布局。相反，您可以选择自定义颜色来更改网格布局的主题。"
 
-#: UI/app/tab2.php:1489 UI/app/tab2.php:1567
+#: UI/app/tab2.php:1500 UI/app/tab2.php:1578
 msgid ""
 "If you choose to redirect users to the registration page, you can choose to "
 "add some text giving users more information..."
 msgstr "如果您选择将用户重定向到注册页面，您可以选择添加一些文字，为用户提供更多信息..."
 
 #. %s: admin email address
-#: inc/Functions/extra_functions.php:873
+#: inc/Functions/extra_functions.php:882
 #, php-format
 msgid "If you have any problems, please contact us at %s."
 msgstr "如有任何问题，请通过 %s 联系我们。"
@@ -3942,10 +3990,10 @@ msgid ""
 "use two shortcodes below."
 msgstr "如果需要分别显示视频和 \"行动呼吁 \"部分，可以使用以下两个简码。"
 
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:25
 #: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:13
 #: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:21
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:17
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:25
 msgid ""
 "If you need to show video and sidebar sections together, you can use two "
 "shortcodes below. Only working with first, left, new webinar room design!"
@@ -3955,7 +4003,7 @@ msgstr "如果需要同时显示视频和侧边栏部分，可以使用以下两
 msgid "If you save, you will lose your lead send settings/connection!"
 msgstr "如果保存，则会丢失引导发送设置/连接！"
 
-#: UI/app/tab2.php:819
+#: UI/app/tab2.php:830
 msgid ""
 "If you select \"Always Show CTA\" - additioanal CTAs will be disabled. If "
 "you want to use multiple CTAs - select \"Show CTA Based On Time In Video\" "
@@ -3970,7 +4018,7 @@ msgstr "如果选择叠加，CTA 部分将覆盖网络研讨会视频。"
 msgid "If you want allow empty value put like this:"
 msgstr "如果您希望允许空值，请这样输入："
 
-#: UI/app/tab2.php:1108
+#: UI/app/tab2.php:1119
 msgid ""
 "If you want to have multiple CTAs select \"Show CTA Based On Time In Video\" "
 "for Default CTA Action "
@@ -4044,15 +4092,15 @@ msgstr "进口（现场）"
 msgid "Import Campaign"
 msgstr "导入活动"
 
-#: inc/lp/console/lead.php:135
+#: inc/lp/console/lead.php:99
 msgid "Import Leads (CSV)"
 msgstr "导入信息（CSV）"
 
-#: inc/lp/console/lead.php:173
+#: inc/lp/console/lead.php:112
 msgid "Import Leads Into This Campaign"
 msgstr "将信息导入此广告系列"
 
-#: inc/lp/console/lead.php:178
+#: inc/lp/console/lead.php:117
 msgid "Import Leads Now"
 msgstr "立即导入信息"
 
@@ -4060,7 +4108,7 @@ msgstr "立即导入信息"
 msgid "Important!!!"
 msgstr "重要！重要！重要"
 
-#: inc/class-wi-emails.php:53
+#: inc/class-wi-emails.php:53 admin/views/tabs/general.php:39
 msgid "Imprint"
 msgstr "版本说明"
 
@@ -4094,8 +4142,8 @@ msgid ""
 " then click <strong>register</strong>."
 msgstr "在新窗口中，在注册表中填写用于测试的虚拟信息，然后点击 <strong>注册</strong>。"
 
-#: inc/lp/partials/replay_page/webinar-info.php:30
 #: inc/lp/partials/webinar_page/webinar-info.php:28
+#: inc/lp/partials/replay_page/webinar-info.php:30
 msgid ""
 "In this webinar, you will learn everything you need to know about the "
 "webinar..."
@@ -4122,6 +4170,11 @@ msgstr "在终极版中：您拥有无限量的常青注册。"
 msgid "Inactive"
 msgstr "不活动"
 
+#: UI/dash.php:269
+#, php-format
+msgid "including %s"
+msgstr "包括 %s"
+
 #: UI/app/tab6.php:593
 msgid "Increase performance at the cost of less features"
 msgstr "以减少功能为代价提高性能"
@@ -4130,10 +4183,10 @@ msgstr "以减少功能为代价提高性能"
 msgid "Info for what you will learn on the webinar..."
 msgstr "您将在网络研讨会上了解到的信息..."
 
-#: inc/class.WebinarignitionEmailManager.php:250
-#: inc/class.WebinarignitionEmailManager.php:332
-#: inc/class.WebinarignitionEmailManager.php:399 inc/lp/ics.php:23
-#: inc/lp/icsA.php:17 inc/lp/googleA.php:19
+#: inc/class.WebinarignitionEmailManager.php:262
+#: inc/class.WebinarignitionEmailManager.php:344
+#: inc/class.WebinarignitionEmailManager.php:411 inc/lp/icsA.php:17
+#: inc/lp/ics.php:23 inc/lp/googleA.php:19
 msgid "Info on what you will learn on the webinar..."
 msgstr "有关网络研讨会内容的信息..."
 
@@ -4178,6 +4231,14 @@ msgstr "内联选择时区（仅适用于实时网络研讨会）"
 #: UI/ui-com2.php:949
 msgid "Input Tag Name"
 msgstr "输入标签名称"
+
+#: UI/app/parts/tab2-100-ms-settings.php:35
+msgid "Input your 100MS Management Token here"
+msgstr "在此输入您的 100MS 管理令牌"
+
+#: UI/app/parts/tab2-100-ms-settings.php:94
+msgid "Input your 100MS Template sub domain here"
+msgstr "在此输入您的 100MS 模板子域"
 
 #: UI/app/parts/tab2-video_sdk_settings.php:139
 msgid "Input your VideoSDK API key here"
@@ -4229,7 +4290,7 @@ msgstr "条纹说明"
 msgid "Integrate this page into a 3rd party page..."
 msgstr "将此页面整合到第三方页面..."
 
-#: UI/app/tab2.php:819
+#: UI/app/tab2.php:830
 msgid ""
 "Integrate WP plugins, external sites inside your webinar room - Keep the "
 "CTAs and user inside the webinar - Tutorial"
@@ -4248,7 +4309,7 @@ msgid "Introducing This Exclusive Webinar From"
 msgstr "来自以下机构的独家网络研讨会介绍"
 
 #: inc/class.WebinarignitionLicense.php:794
-#: inc/class.WebinarignitionAjax.php:933
+#: inc/class.WebinarignitionAjax.php:865
 msgid "Invalid nonce"
 msgstr "无效的 nonce"
 
@@ -4268,7 +4329,7 @@ msgstr "邀请您的朋友参加网络研讨会："
 msgid "is answering this question..."
 msgstr "正在回答这个问题"
 
-#: admin/views/tabs/general.php:272
+#: admin/views/tabs/general.php:274
 msgid ""
 "It checks for bot submissions and clics on registration and stop "
 "registration of suspected bot"
@@ -4318,6 +4379,11 @@ msgstr "john.doe@maildomain.com"
 msgid "john.smith@gmail.com"
 msgstr "john.smith@gmail.com"
 
+#: UI/dash.php:275
+#, php-format
+msgid "Join the %s"
+msgstr "加入 %s"
+
 #: inc/lp/partials/registration_page/optin-section.php:57
 #: inc/lp/partials/registration_page/optin-section.php:209
 #: inc/lp/partials/registration_page/optin-form.php:35
@@ -4329,12 +4395,12 @@ msgstr "参加网络研讨会"
 msgid "Join the webinar"
 msgstr "参加网络研讨会"
 
-#: inc/class.WebinarignitionEmailManager.php:60
+#: inc/class.WebinarignitionEmailManager.php:72
 msgid "Join the webinar!"
 msgstr "参加网络研讨会！"
 
-#: inc/lp/unsubscribed.php:9 inc/lp/closed.php:9 inc/lp/timeover.php:12
-#: inc/lp/single_lead_notice_page.php:14
+#: inc/lp/closed.php:9 inc/lp/single_lead_notice_page.php:14
+#: inc/lp/unsubscribed.php:9 inc/lp/timeover.php:12
 msgid ""
 "Join this amazing webinar May the 4th, and discover industry trade secrets!"
 msgstr "参加 5 月 4 日的精彩网络研讨会，探索行业商业秘密！"
@@ -4343,25 +4409,25 @@ msgstr "参加 5 月 4 日的精彩网络研讨会，探索行业商业秘密！
 msgid "Join this amazing webinar!"
 msgstr "参加这次精彩的网络研讨会！"
 
-#: inc/lp/countdown.php:10 inc/lp/webinar-modern.php:251
-#: inc/lp/thankyou_cp.php:29 inc/lp/webinar-modern-test.php:27
-#: inc/lp/thankyou_cp_preview.php:27 inc/lp/webinar-classic.php:167
+#: inc/lp/countdown.php:10 inc/lp/thankyou_cp_preview.php:27
+#: inc/lp/thankyou_cp.php:29 inc/lp/webinar-classic.php:167
+#: inc/lp/webinar-modern-test.php:27 inc/lp/webinar-modern.php:251
 #: inc/lp/partials/registration_page/header.php:28
 #: inc/lp/partials/registration_page/header.php:30
 msgid "Join this amazing webinar, and discover industry trade secrets!"
 msgstr "参加这次精彩的网络研讨会，了解行业的商业秘密！"
 
 #: inc/lp/webinar-classic.php:265
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:82
 #: inc/lp/partials/webinar_page/webinar-video.php:85
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
 msgid "Join Webinar"
 msgstr "参加网络研讨会"
 
 #: inc/lp/webinar-classic.php:254
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:72
 #: inc/lp/partials/webinar_page/webinar-video.php:75
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
 msgid "Joining Webinar"
 msgstr "参加网络研讨会"
 
@@ -4398,7 +4464,7 @@ msgid ""
 "incognito window and set webinar status to live."
 msgstr "请选择以后的日期而不是以前的日期来保存网络研讨会。提示：如果想进行即时参与者测试，请从隐身窗口注册网络研讨会，并将网络研讨会状态设置为实时。"
 
-#: admin/views/tabs/grid.php:26
+#: admin/views/tabs/grid.php:28
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:50
 msgid "Knowledge Base"
 msgstr "知识库"
@@ -4451,7 +4517,7 @@ msgstr "姓氏（必填）"
 msgid "Last Name field"
 msgstr "姓氏字段"
 
-#: UI/app/tab2.php:1472 UI/app/tab2.php:1551
+#: UI/app/tab2.php:1483 UI/app/tab2.php:1562
 msgid "Latecomer Redirect URL"
 msgstr "迟到者重定向 URL"
 
@@ -4486,7 +4552,7 @@ msgstr "线索信息只能在注册后获取。因此，不应在注册页面上
 msgid "Lead Name"
 msgstr "领导姓名"
 
-#: UI/app/tab2.php:590 UI/app/tab2.php:884 UI/app/tab2.php:1187
+#: UI/app/tab2.php:601 UI/app/tab2.php:895 UI/app/tab2.php:1198
 #: admin/views/tabs/email-templates.php:87
 msgid "Left"
 msgstr "左侧"
@@ -4495,7 +4561,7 @@ msgstr "左侧"
 msgid "Less Than (number)"
 msgstr "小于（数量）"
 
-#: inc/class.WebinarignitionAjax.php:332 inc/class.WebinarignitionAjax.php:346
+#: inc/class.WebinarignitionAjax.php:264 inc/class.WebinarignitionAjax.php:278
 msgid "Let's see what we have for you!!!"
 msgstr "让我们来看看我们为您准备了什么吧！..！"
 
@@ -4535,9 +4601,9 @@ msgstr "限值将在 %s 后重置。"
 msgid "Link To WebinarIgnition"
 msgstr "链接到 WebinarIgnition"
 
+#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1133
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1800
-#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
 msgid "LIVE"
 msgstr "直播"
 
@@ -4546,11 +4612,11 @@ msgstr "直播"
 msgid "Live"
 msgstr "现场"
 
-#: UI/app/tab2.php:1855
+#: UI/app/tab2.php:1866
 msgid "Live chat code..."
 msgstr "即时聊天代码..."
 
-#: inc/lp/webinar-modern.php:49 inc/lp/webinar-classic.php:91
+#: inc/lp/webinar-classic.php:91 inc/lp/webinar-modern.php:49
 #: UI/app/tab6.php:621
 msgid "Live Console"
 msgstr "现场控制台"
@@ -4567,11 +4633,11 @@ msgstr "Live Console for WebinarIgnition - 保留所有权利"
 msgid "Live Console Logo URL"
 msgstr "现场控制台徽标 URL"
 
-#: UI/app/tab1.php:160 UI/app/tab1.php:176 UI/app/tab8.php:1242
+#: UI/app/tab8.php:1242
 msgid "Live Console Q&A"
 msgstr "现场控制台问答"
 
-#: UI/app/tab2.php:2057
+#: UI/app/tab2.php:2068
 msgid "Live Give Away"
 msgstr "现场赠送"
 
@@ -4603,21 +4669,22 @@ msgstr "网络研讨会现场观众"
 msgid "Live Webinar"
 msgstr "现场网络研讨会"
 
-#: UI/app/tab2.php:1504
+#: UI/app/tab2.php:1515
 msgid "Live Webinar Actions"
 msgstr "实时网络研讨会行动"
 
-#: UI/app/tab2.php:2046
+#: UI/app/tab2.php:2057
 msgid "Live Webinar Color"
 msgstr "实时网络研讨会颜色"
 
-#: UI/app/tab2.php:2038
+#: UI/app/tab2.php:2049
 msgid "Live Webinar Copy"
 msgstr "实时网络研讨会副本"
 
-#: UI/dash.php:260
-msgid "live webinar next Thursday"
-msgstr "下周四的网络直播研讨会"
+#: UI/dash.php:276
+#| msgid "live webinar next Thursday"
+msgid "live webinar next Thursday (English)"
+msgstr "下周四网络直播研讨会（英语）"
 
 #: UI/shortcodes_descriptions/ty-webinar-url.php:13
 #: UI/shortcodes_descriptions/ty-webinar-url.php:22
@@ -4628,9 +4695,9 @@ msgstr "实时网络研讨会 URL 部分"
 msgid "Livestreamingservice dashboard URL"
 msgstr "直播服务仪表板 URL"
 
+#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1136
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1803
-#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
 msgid "Loaded"
 msgstr "已装载"
 
@@ -4647,7 +4714,7 @@ msgstr "正在加载 URL..."
 msgid "Loading..."
 msgstr "正在加载..."
 
-#: inc/callback.php:2615
+#: inc/callback.php:2635
 msgid "Local Time"
 msgstr "当地时间"
 
@@ -4665,13 +4732,13 @@ msgstr "日志"
 msgid "Long"
 msgstr "长"
 
-#: inc/class.WebinarignitionAjax.php:439 inc/lp/single_lead_notice_page.php:56
+#: inc/class.WebinarignitionAjax.php:371 inc/lp/single_lead_notice_page.php:56
 msgid "Looks like you already watching this webinar on another device/browser."
 msgstr "看来您已经在其他设备/浏览器上观看了此次网络研讨会。"
 
+#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1153
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1820
-#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 msgid "Magenta"
 msgstr "品红色"
 
@@ -4696,7 +4763,7 @@ msgstr "邮件列表"
 msgid "Mailing List Checkbox"
 msgstr "邮件列表复选框"
 
-#: UI/app/tab3.php:607 UI/app/tab3.php:619 UI/app/tab4.php:120
+#: UI/app/tab4.php:120 UI/app/tab3.php:607 UI/app/tab3.php:619
 msgid "Main Headline"
 msgstr "主要标题"
 
@@ -4714,12 +4781,8 @@ msgstr "主标题和机票副标题"
 msgid "Main Sales Copy"
 msgstr "主要销售文案"
 
-#: UI/app/tab1.php:158 UI/app/tab1.php:174
-msgid "Make sure "
-msgstr "确保"
-
 #. %s: Placeholder for verification code
-#: admin/views/tabs/general.php:354
+#: admin/views/tabs/general.php:356
 #, php-format
 msgid ""
 "Make sure that you included %s placeholder in template, otherwise template "
@@ -4746,7 +4809,7 @@ msgstr "管理问题"
 msgid "Manage Registrants"
 msgstr "管理注册人"
 
-#: inc/lp/console/lead.php:63
+#: inc/lp/console/lead.php:15
 msgid "Manage Registrants For Webinar"
 msgstr "管理网络研讨会注册人"
 
@@ -4754,7 +4817,7 @@ msgstr "管理网络研讨会注册人"
 msgid "Manage the live broadcasting message to live viewers..."
 msgstr "管理向现场观众发送的直播信息..."
 
-#: UI/app/tab1.php:847
+#: UI/app/tab1.php:809
 msgid "Manage Your Leads"
 msgstr "管理您的潜在客户"
 
@@ -4820,23 +4883,19 @@ msgstr "元网站标题"
 msgid "Mini Countdown Area"
 msgstr "迷你倒计时区"
 
+#: inc/wi-frontend-functions.php:2690
 #: inc/class.WebinarignitionPowerupsShortcodes.php:905
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1492
-#: inc/wi-frontend-functions.php:2690
 msgid "Minute"
 msgstr "分钟"
 
+#: inc/wi-frontend-functions.php:2680
 #: inc/class.WebinarignitionPowerupsShortcodes.php:895
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1482
-#: inc/wi-frontend-functions.php:2680
 msgid "Minutes"
 msgstr "分钟"
 
-#: inc/schedule_email_live_fn.php:161 inc/callback.php:247
-#: inc/callback.php:1130 inc/callback.php:2954
-#: admin/messages/free-license.php:42
-#: inc/lp/partials/registration_page/live-dates.php:67
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:52
+#: inc/schedule_email_live_fn.php:161 admin/messages/free-license.php:42
 msgid "minutes"
 msgstr "分钟"
 
@@ -4844,7 +4903,7 @@ msgstr "分钟"
 msgid "minutes into the webinar)"
 msgstr "分钟）。"
 
-#: UI/app/tab2.php:2113
+#: UI/app/tab2.php:2124
 msgid "Modern webinar tabs"
 msgstr "现代网络会议标签"
 
@@ -4852,15 +4911,15 @@ msgstr "现代网络会议标签"
 msgid "Monday"
 msgstr "星期一"
 
+#: inc/wi-frontend-functions.php:2686
 #: inc/class.WebinarignitionPowerupsShortcodes.php:901
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1488
-#: inc/wi-frontend-functions.php:2686
 msgid "Month"
 msgstr "月份"
 
+#: inc/wi-frontend-functions.php:2676
 #: inc/class.WebinarignitionPowerupsShortcodes.php:891
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1478
-#: inc/wi-frontend-functions.php:2676
 msgid "Months"
 msgstr "月数"
 
@@ -4870,9 +4929,9 @@ msgid ""
 "your webinar room video overlay or sidebar"
 msgstr "多个 \"行动召唤\"，通过在网络研讨会室视频叠加或侧边栏上显示相关内容来促进销售"
 
+#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1140
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1807
-#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
 msgid "Mute"
 msgstr "静音"
 
@@ -4880,7 +4939,7 @@ msgstr "静音"
 msgid "Name"
 msgstr "名称"
 
-#: UI/app/tab2.php:1741
+#: UI/app/tab2.php:1752
 msgid "Name Field Placeholder"
 msgstr "名称字段占位符"
 
@@ -4898,7 +4957,7 @@ msgstr "name@example.com"
 msgid "NB: Placeholders will not be replaced in the preview."
 msgstr "注意：预览中不会替换占位符。"
 
-#: UI/app/tab2.php:2018
+#: UI/app/tab2.php:2029
 msgid ""
 "Need a phone number for a conference call? Try <a href='http:"
 "//freeconferencing.com/ ' target='_blank' >Free Conferencing</a>..."
@@ -4926,17 +4985,17 @@ msgstr "新字段名称"
 msgid "New field value"
 msgstr "新字段值"
 
-#: inc/callback.php:161 inc/callback.php:175 inc/callback.php:645
-#: inc/callback.php:1078 inc/callback.php:1295 inc/callback.php:2868
-#: inc/callback.php:2882
+#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:661
+#: inc/callback.php:1099 inc/callback.php:1316 inc/callback.php:2857
+#: inc/callback.php:2871
 msgid "New Lead Added"
 msgstr "新增线索"
 
-#: inc/callback.php:318 inc/callback.php:825
+#: inc/callback.php:326 inc/callback.php:841
 msgid "New Registration For"
 msgstr "新注册"
 
-#: inc/callback.php:1336
+#: inc/callback.php:1357
 msgid "New Registration For Webinar"
 msgstr "网络研讨会新注册信息"
 
@@ -4949,7 +5008,7 @@ msgid "New updates available!"
 msgstr "提供新的更新！"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:848
+#: inc/Functions/extra_functions.php:857
 #, php-format
 msgid "New user registration on your blog %s:"
 msgstr "您的博客 %s 有新用户注册："
@@ -4970,10 +5029,10 @@ msgstr "全新网络研讨会室设计，侧边栏灵活多变"
 msgid "Next"
 msgstr "下一页"
 
-#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab6.php:260
-#: UI/app/tab2.php:673 UI/app/tab2.php:970 UI/app/tab2.php:1268
-#: admin/views/tabs/smtp.php:66 admin/views/tabs/smtp.php:126
-#: admin/views/tabs/email-templates.php:39
+#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab2.php:684
+#: UI/app/tab2.php:981 UI/app/tab2.php:1279 UI/app/tab6.php:260
+#: admin/views/tabs/email-templates.php:39 admin/views/tabs/smtp.php:66
+#: admin/views/tabs/smtp.php:126
 msgid "No"
 msgstr "没有"
 
@@ -4981,9 +5040,9 @@ msgstr "没有"
 msgid "No BG transparency is applicable for sidebar CTA"
 msgstr "侧边栏 CTA 不适用 BG 透明度"
 
+#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1170
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1837
-#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 msgid "No compatible source was found for this media."
 msgstr "未找到该介质的兼容源。"
 
@@ -5023,15 +5082,15 @@ msgstr "不可用 - 仅可查看<br> 由管理员/网络研讨会主持人提供
 msgid "Not Equal"
 msgstr "不平等"
 
-#: inc/callback.php:845
+#: inc/callback.php:861
 msgid "Not sending new user sign-up notification email to admin"
 msgstr "未向管理员发送新用户注册通知邮件"
 
-#: inc/callback.php:161 inc/callback.php:2868
+#: inc/callback.php:169 inc/callback.php:2857
 msgid "Not sending registration email (DISABLED)"
 msgstr "不发送注册电子邮件（已禁用）"
 
-#: inc/callback.php:656
+#: inc/callback.php:672
 msgid "Not sending user sign-up email"
 msgstr "未发送用户注册电子邮件"
 
@@ -5043,11 +5102,11 @@ msgstr "尚未设置..."
 msgid "Not Signed Up Yet For The Awesome Webinar?"
 msgstr "还没报名参加精彩的网络研讨会？"
 
-#: UI/app/tab2.php:1673 UI/app/tab3.php:557
+#: UI/app/tab2.php:1684 UI/app/tab3.php:557
 msgid "Note: Background Image"
 msgstr "注：背景图片"
 
-#: UI/app/tab2.php:1635
+#: UI/app/tab2.php:1646
 msgid "Note: Banner Image Sizing"
 msgstr "注意：横幅图像大小"
 
@@ -5055,7 +5114,7 @@ msgstr "注意：横幅图像大小"
 msgid "Note: Banner Sizing"
 msgstr "注意：横幅尺寸"
 
-#: UI/app/tab2.php:2017
+#: UI/app/tab2.php:2028
 msgid "Note: Call Number"
 msgstr "注：编号"
 
@@ -5071,11 +5130,11 @@ msgstr "注：CTA BG 颜色"
 msgid "Note: CTA Image"
 msgstr "注：CTA 图片"
 
-#: UI/app/tab3.php:715 UI/app/tab4.php:180
+#: UI/app/tab4.php:180 UI/app/tab3.php:715
 msgid "Note: Custom Video URL"
 msgstr "注：自定义视频 URL"
 
-#: UI/app/tab2.php:2095
+#: UI/app/tab2.php:2106
 msgid "Note: Give Away"
 msgstr "注：赠送"
 
@@ -5087,7 +5146,7 @@ msgstr "注：网格图像大小"
 msgid "Note: Headline BG Color"
 msgstr "注：标题 BG 颜色"
 
-#: UI/app/tab2.php:2124
+#: UI/app/tab2.php:2135
 msgid "Note: How to hide sidebar"
 msgstr "注：如何隐藏侧边栏"
 
@@ -5099,7 +5158,7 @@ msgstr "注意：Iframe 定时 CTA 问题"
 msgid "Note: Live Embed Code"
 msgstr "注：实时嵌入代码"
 
-#: UI/app/tab2.php:1107
+#: UI/app/tab2.php:1118
 msgid "Note: Multiple CTA"
 msgstr "注：多个 CTA"
 
@@ -5119,7 +5178,7 @@ msgstr "注：定时行动"
 msgid "Note: Video Embed Code"
 msgstr "注：视频嵌入代码"
 
-#: UI/app/tab3.php:735 UI/app/tab4.php:194
+#: UI/app/tab4.php:194 UI/app/tab3.php:735
 msgid "Note: Video Size"
 msgstr "注：视频尺寸"
 
@@ -5127,7 +5186,7 @@ msgstr "注：视频尺寸"
 msgid "Note: Webinar Date"
 msgstr "注：网络研讨会日期"
 
-#: UI/app/tab1.php:413
+#: UI/app/tab1.php:375
 msgid "Notice:"
 msgstr "通知"
 
@@ -5144,11 +5203,11 @@ msgstr "通知电子邮件地址"
 msgid "Notification email body copy..."
 msgstr "通知邮件正文副本..."
 
-#: UI/editapp.php:141 UI/app/tab1.php:159 UI/app/tab1.php:175
+#: UI/editapp.php:141
 msgid "Notifications"
 msgstr "通知"
 
-#: UI/app/tab2.php:1449 UI/app/tab2.php:1530
+#: UI/app/tab2.php:1460 UI/app/tab2.php:1541
 msgid "Number Of Minutes After Which Latecomer Should Be Locked Out"
 msgstr "迟到者应被锁定的分钟数"
 
@@ -5166,7 +5225,7 @@ msgstr "关闭"
 msgid "ON"
 msgstr "关于"
 
-#: inc/lp/console/air.php:84 inc/lp/console/index.php:112
+#: inc/lp/console/index.php:112 inc/lp/console/air.php:84
 msgid "On Air"
 msgstr "直播"
 
@@ -5184,18 +5243,22 @@ msgid ""
 "apply this setting."
 msgstr "在其他托管平台上，我们建议您联系托管支持人员来应用此设置。"
 
+#: UI/dash.php:281
+msgid "on-demand demo webinar"
+msgstr "按需演示网络研讨会"
+
 #: UI/app/tab1.php:138
 msgid "One Click Registration URL:"
 msgstr "一键注册 URL："
 
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:26
 #: UI/shortcodes_descriptions/reg-optin-form.php:139
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:26
 msgid "Only one set of shortcodes can be used per page!"
 msgstr "每个页面只能使用一组简码！"
 
+#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1157
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1824
-#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -5252,6 +5315,10 @@ msgstr "可免费试用实时和常青网络研讨会的所有功能"
 msgid "Optional:: Countdown"
 msgstr "可选：：倒计时"
 
+#: UI/dash.php:278
+msgid "or the"
+msgstr "或"
+
 #: UI/app/tab5.php:181
 msgid "Order Button"
 msgstr "订购按钮"
@@ -5260,7 +5327,7 @@ msgstr "订购按钮"
 msgid "Order button color..."
 msgstr "订购纽扣颜色..."
 
-#: UI/app/tab5.php:189 UI/app/tab3.php:1049 UI/app/tab3.php:1153
+#: UI/app/tab3.php:1049 UI/app/tab3.php:1153 UI/app/tab5.php:189
 msgid "Order Button Copy"
 msgstr "订购按钮副本"
 
@@ -5294,7 +5361,7 @@ msgstr "立即订购"
 msgid "Order Your Spot Now!"
 msgstr "立即订购"
 
-#: inc/lp/console/lead.php:228
+#: inc/lp/console/lead.php:177
 msgid "Ordered"
 msgstr "已订购"
 
@@ -5303,27 +5370,27 @@ msgid "Other payment gateways or market places"
 msgstr "其他支付网关或市场"
 
 #. %s: Number of seconds until redirection
-#: inc/class.WebinarignitionAjax.php:444
+#: inc/class.WebinarignitionAjax.php:376
 #, php-format
 msgid "Otherwise you will be redirected to registration page in %s seconds."
 msgstr "否则，您将在 %s 秒后被重定向到注册页面。"
 
-#: UI/app/tab1.php:603
+#: UI/app/tab1.php:565
 msgid "Outdated"
 msgstr "过时"
 
-#: UI/app/tab2.php:464 UI/app/tab2.php:579 UI/app/tab2.php:873
-#: UI/app/tab2.php:1176
+#: UI/app/tab2.php:464 UI/app/tab2.php:590 UI/app/tab2.php:884
+#: UI/app/tab2.php:1187
 msgid "Outer"
 msgstr "外部"
 
-#: UI/app/tab2.php:464 UI/app/tab2.php:579 UI/app/tab2.php:873
-#: UI/app/tab2.php:1176
+#: UI/app/tab2.php:464 UI/app/tab2.php:590 UI/app/tab2.php:884
+#: UI/app/tab2.php:1187
 msgid "Outer / In tab"
 msgstr "外/内标签"
 
-#: UI/app/tab2.php:471 UI/app/tab2.php:586 UI/app/tab2.php:880
-#: UI/app/tab2.php:1183 inc/lp/console/air.php:191
+#: UI/app/tab2.php:471 UI/app/tab2.php:597 UI/app/tab2.php:891
+#: UI/app/tab2.php:1194 inc/lp/console/air.php:191
 msgid "Overlay"
 msgstr "覆盖层"
 
@@ -5372,7 +5439,7 @@ msgid "Participants"
 msgstr "与会者"
 
 #. %s: user's password
-#: inc/Functions/extra_functions.php:871
+#: inc/Functions/extra_functions.php:880
 #, php-format
 msgid "Password: %s"
 msgstr "密码： %s"
@@ -5381,7 +5448,7 @@ msgstr "密码： %s"
 msgid "Paste in the export code below from another WI campaign..."
 msgstr "粘贴下面来自另一个 WI 活动的导出代码..."
 
-#: inc/lp/console/lead.php:174
+#: inc/lp/console/lead.php:113
 msgid ""
 "Paste in your CSV in the area below. <b>Must Follow This Format: NAME, EMAIL,"
 " PHONE"
@@ -5402,9 +5469,9 @@ msgid ""
 "Paste your secret key in the Stripe Secret Key field, which you can get from"
 msgstr "在 Stripe 密钥字段中粘贴密钥，可从以下网址获取"
 
+#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1128
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1795
-#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
 msgid "Pause"
 msgstr "暂停"
 
@@ -5440,7 +5507,7 @@ msgstr "付款成功！"
 msgid "Performance"
 msgstr "性能"
 
-#: UI/app/tab1.php:864 UI/app/tab3.php:1334
+#: UI/app/tab1.php:826 UI/app/tab3.php:1334
 msgid "Phone"
 msgstr "电话"
 
@@ -5448,23 +5515,23 @@ msgstr "电话"
 msgid "Phone field"
 msgstr "电话栏"
 
-#: UI/app/tab2.php:2011
+#: UI/app/tab2.php:2022
 msgid "Phone Number Color"
 msgstr "电话号码 颜色"
 
+#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1127
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1794
-#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
 msgid "Play"
 msgstr "游戏"
 
+#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1172
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1839
-#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 msgid "Play Video"
 msgstr "播放视频"
 
-#: admin/views/tabs/general.php:234
+#: admin/views/tabs/general.php:236
 msgid ""
 "Please activate freemius to join the affiliate program and to avoid page "
 "with \"Sorry, you are not allowed to access this page.\""
@@ -5496,7 +5563,7 @@ msgstr "请在此处下载已付费的高级版本"
 msgid "Please enter a valid email and try again..."
 msgstr "请输入有效的电子邮件并重试..."
 
-#: inc/Functions/extra_functions.php:597
+#: inc/Functions/extra_functions.php:606
 #| msgid "Please enter the code was sent to your email."
 msgid "Please enter the code. It was sent to your email."
 msgstr "请输入代码。它已发送到您的电子邮件。"
@@ -5513,15 +5580,15 @@ msgstr "请安装并激活 \"Advance Iframe \"插件"
 msgid "Please set the option Display CTA in iFrame to \"on\""
 msgstr "请将 \"在 iFrame 中显示 CTA \"选项设置为 \"开\"。"
 
-#: UI/app/tab1.php:610
+#: UI/app/tab1.php:572
 #| msgid "Please use new!"
 msgid "Please use the new!"
 msgstr "请使用新的！"
 
 #: inc/lp/webinar-classic.php:286
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:155
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:102
 #: inc/lp/partials/webinar_page/webinar-video.php:105
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:155
 msgid "Please Wait - The Webinar Is Loading..."
 msgstr "请稍候 - 网络研讨会正在加载中..."
 
@@ -5542,7 +5609,7 @@ msgstr "技术支持"
 msgid "Powered By WebinarIgnition"
 msgstr "由 WebinarIgnition 提供"
 
-#: UI/ui-com2.php:646 UI/ui-com2.php:683 UI/app/tab1.php:674
+#: UI/ui-com2.php:646 UI/ui-com2.php:683 UI/app/tab1.php:636
 #: UI/app/tab8.php:497 UI/app/tab8.php:702 UI/app/tab8.php:906
 #: UI/app/tab8.php:1111
 msgid "Preview"
@@ -5552,7 +5619,7 @@ msgstr "预览"
 msgid "Preview Closed Page"
 msgstr "预览已关闭页面"
 
-#: UI/ui-com2.php:548 UI/app/tab1.php:326
+#: UI/ui-com2.php:548 UI/app/tab1.php:288
 msgid "Preview Countdown Page"
 msgstr "预览倒计时页面"
 
@@ -5560,7 +5627,7 @@ msgstr "预览倒计时页面"
 msgid "Preview Registration Page"
 msgstr "预览注册页面"
 
-#: UI/ui-com2.php:551 UI/app/tab1.php:395
+#: UI/ui-com2.php:551 UI/app/tab1.php:357
 msgid "Preview Replay Page"
 msgstr "预览重放页面"
 
@@ -5572,7 +5639,7 @@ msgstr "预览文本"
 msgid "Preview Thank You Page"
 msgstr "预览感谢页面"
 
-#: UI/ui-com2.php:545 UI/app/tab2.php:57 UI/app/tab1.php:364
+#: UI/ui-com2.php:545 UI/app/tab2.php:57 UI/app/tab1.php:326
 msgid "Preview Webinar Page"
 msgstr "预览网络研讨会页面"
 
@@ -5580,7 +5647,7 @@ msgstr "预览网络研讨会页面"
 msgid "Preview Webinar Replay"
 msgstr "预览网络研讨会重播"
 
-#: inc/callback.php:4211 UI/app/tab6.php:208 UI/app/tab6.php:245
+#: inc/callback.php:4343 UI/app/tab6.php:208 UI/app/tab6.php:245
 msgid "Preview:"
 msgstr "预览："
 
@@ -5592,10 +5659,10 @@ msgstr "上一页"
 msgid "Price Plans"
 msgstr "价格计划"
 
-#: inc/wi-admin-functions.php:62
+#: inc/wi-admin-functions.php:62 inc/class-wi-emails.php:47
 #: inc/class.WebinarignitionPowerupsShortcodes.php:459
-#: inc/class-wi-emails.php:47 inc/assets/class-admin-scripts.php:97
-#: UI/app/tab3.php:1355 inc/lp/partials/powered_by.php:10
+#: inc/assets/class-admin-scripts.php:97 UI/app/tab3.php:1355
+#: inc/lp/partials/powered_by.php:10 admin/views/tabs/general.php:38
 msgid "Privacy Policy"
 msgstr "隐私政策"
 
@@ -5607,9 +5674,9 @@ msgstr "隐私政策复选框"
 msgid "Processing..."
 msgstr "处理..."
 
+#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1137
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1804
-#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
 msgid "Progress"
 msgstr "进展情况"
 
@@ -5642,7 +5709,7 @@ msgstr "提供发送短信的电话号码。"
 msgid "Public"
 msgstr "公众"
 
-#: UI/editapp.php:205 UI/webinars-list.php:123
+#: UI/webinars-list.php:123 UI/editapp.php:205
 msgid "Published"
 msgstr "已出版"
 
@@ -5650,7 +5717,7 @@ msgstr "已出版"
 msgid "Purchased"
 msgstr "已购买"
 
-#: inc/lp/console/lead.php:209
+#: inc/lp/console/lead.php:158
 msgid "purchased"
 msgstr "购买的"
 
@@ -5672,15 +5739,15 @@ msgstr "输入将保存在线索追踪标签字段中的标签名称"
 msgid "Put your tracking pixel code here. It will be added to <head> tag"
 msgstr "在此处输入跟踪像素代码。它将被添加到 <head> 标签中"
 
-#: UI/app/tab2.php:1852
+#: UI/app/tab2.php:1863
 msgid "Q / A Custom Code"
 msgstr "问与答 自定义代码"
 
-#: UI/app/tab2.php:1709
+#: UI/app/tab2.php:1720
 msgid "Q / A Headline Copy"
 msgstr "问与答标题文案"
 
-#: UI/app/tab2.php:1719 UI/app/tab2.php:1728
+#: UI/app/tab2.php:1730 UI/app/tab2.php:1739
 msgid "Q / A Type"
 msgstr "问答式"
 
@@ -5703,7 +5770,7 @@ msgstr "问答部分，包括章节标题"
 msgid "Q&A Tab"
 msgstr "问答选项卡"
 
-#: UI/app/tab2.php:1771
+#: UI/app/tab2.php:1782
 msgid "QA Chat Refresh Period (seconds)"
 msgstr "QA 聊天刷新周期（秒）"
 
@@ -5711,15 +5778,15 @@ msgstr "QA 聊天刷新周期（秒）"
 msgid "Question"
 msgstr "问题"
 
-#: UI/app/tab2.php:1697
+#: UI/app/tab2.php:1708
 msgid "Question / Answer Area"
 msgstr "问答区"
 
-#: UI/app/tab2.php:1819
+#: UI/app/tab2.php:1830
 msgid "Question Bubbles Color"
 msgstr "问题泡泡的颜色"
 
-#: UI/app/tab2.php:1787
+#: UI/app/tab2.php:1798
 msgid "Question Field Placeholder"
 msgstr "问题字段占位符"
 
@@ -5727,14 +5794,14 @@ msgstr "问题字段占位符"
 msgid "Question Notifications"
 msgstr "问题通知"
 
-#: inc/callback.php:1680
+#: inc/callback.php:1701
 msgid "Question successfully deleted"
 msgstr "问题已成功删除"
 
-#: inc/callback.php:1497 inc/callback.php:1498 inc/callback.php:1499
-#: inc/callback.php:1533 inc/callback.php:1534 inc/callback.php:1535
-#: inc/callback2.php:1709 inc/callback2.php:1719 inc/callback2.php:1720
-#: inc/callback2.php:1794 inc/callback2.php:1801 inc/callback2.php:1802
+#: inc/callback.php:1518 inc/callback.php:1519 inc/callback.php:1520
+#: inc/callback.php:1554 inc/callback.php:1555 inc/callback.php:1556
+#: inc/callback2.php:1760 inc/callback2.php:1770 inc/callback2.php:1771
+#: inc/callback2.php:1845 inc/callback2.php:1852 inc/callback2.php:1853
 msgid "Questions From Your Webinar"
 msgstr "网络研讨会上提出的问题"
 
@@ -5758,8 +5825,8 @@ msgstr "原始选项代码"
 msgid "Raw Optin Form Code -- 3rd Party Integration"
 msgstr "原始 Optin 表单代码 -- 第三方集成"
 
-#: UI/create.php:472 UI/create.php:513 UI/app/tab1.php:603 UI/app/tab1.php:610
-#: UI/app/tab1.php:612 UI/app/tab1.php:615
+#: UI/create.php:472 UI/create.php:513 UI/app/tab1.php:565 UI/app/tab1.php:572
+#: UI/app/tab1.php:574 UI/app/tab1.php:577
 msgid "Read more"
 msgstr "更多信息"
 
@@ -5775,9 +5842,9 @@ msgstr "阅读全文..."
 msgid "Recommended Shortcodes"
 msgstr "推荐的简码"
 
+#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1149
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1816
-#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 msgid "Red"
 msgstr "红色"
 
@@ -5785,7 +5852,7 @@ msgstr "红色"
 msgid "Redirection Page URL"
 msgstr "重定向页面 URL"
 
-#: UI/app/tab1.php:407
+#: UI/app/tab1.php:369
 msgid "REFERENCE"
 msgstr "参考资料"
 
@@ -5807,8 +5874,8 @@ msgid "Register Button URL"
 msgstr "注册按钮 URL"
 
 #: inc/shortcode_widget.php:214
-#: inc/lp/partials/registration_page/optin-form-generate.php:468
-#: inc/lp/partials/registration_page/optin-form-generate.php:468
+#: inc/lp/partials/registration_page/optin-form-generate.php:470
+#: inc/lp/partials/registration_page/optin-form-generate.php:470
 msgid "Register For The Webinar"
 msgstr "注册网络研讨会"
 
@@ -5824,25 +5891,25 @@ msgstr "注册标题"
 msgid "Registered"
 msgstr "注册"
 
-#: inc/lp/console/lead.php:221
+#: inc/lp/console/lead.php:170
 msgid "Registrants Information"
 msgstr "注册人信息"
 
-#: inc/ex/ex.php:175
+#: inc/ex/ex.php:176 inc/ex/ex-example.php:169
 msgid "Registration date"
 msgstr "注册日期"
 
-#: inc/callback.php:307 inc/callback.php:312 inc/callback.php:801
-#: inc/callback.php:806 inc/callback.php:1201 inc/callback.php:1206
-#: inc/callback.php:1324 inc/callback.php:1330 inc/callback.php:1962
-#: inc/callback.php:1967 inc/callback.php:3014 inc/callback.php:3019
-#: inc/callback.php:3369 inc/callback.php:3374
+#: inc/callback.php:315 inc/callback.php:320 inc/callback.php:817
+#: inc/callback.php:822 inc/callback.php:1222 inc/callback.php:1227
+#: inc/callback.php:1345 inc/callback.php:1351 inc/callback.php:1983
+#: inc/callback.php:1988 inc/callback.php:3003 inc/callback.php:3008
+#: inc/callback.php:3503 inc/callback.php:3508
 msgid "Registration email could not be sent to"
 msgstr "注册电子邮件无法发送至"
 
-#: inc/callback.php:309 inc/callback.php:803 inc/callback.php:1203
-#: inc/callback.php:1327 inc/callback.php:1964 inc/callback.php:3016
-#: inc/callback.php:3371
+#: inc/callback.php:317 inc/callback.php:819 inc/callback.php:1224
+#: inc/callback.php:1348 inc/callback.php:1985 inc/callback.php:3005
+#: inc/callback.php:3505
 msgid "Registration email has been sent."
 msgstr "注册电子邮件已发送。"
 
@@ -5861,7 +5928,7 @@ msgstr "注册漏斗主题："
 msgid "Registration is closed for this webinar."
 msgstr "本次网络研讨会的注册已结束。"
 
-#: UI/editapp.php:115 UI/app/tab2.php:1462 UI/app/tab2.php:1542
+#: UI/editapp.php:115 UI/app/tab2.php:1473 UI/app/tab2.php:1553
 msgid "Registration Page"
 msgstr "注册页面"
 
@@ -5873,7 +5940,7 @@ msgstr "注册页面设置（JS/CSS）"
 msgid "Registration Page Shortcodes"
 msgstr "注册页面简码"
 
-#: UI/app/tab2.php:1487 UI/app/tab2.php:1565
+#: UI/app/tab2.php:1498 UI/app/tab2.php:1576
 msgid "Registration Page Text"
 msgstr "注册页面文本"
 
@@ -5881,19 +5948,19 @@ msgstr "注册页面文本"
 msgid "Registration Page URL:"
 msgstr "注册页面 URL："
 
-#: UI/app/tab1.php:622
+#: UI/app/tab1.php:584
 msgid "Registration Shortcode"
 msgstr "注册简码"
 
 #. %1$s: Link to act now, %2$s: Link to read more details
-#: UI/opt-in/dash.php:41 UI/opt-in/edit.php:42
+#: UI/opt-in/edit.php:42 UI/opt-in/dash.php:41
 #, php-format
 msgid "Registrations Are Closed! %1$s (%2$s)"
 msgstr "注册已关闭！%1$s (%2$s)"
 
+#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1132
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1799
-#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
 msgid "Remaining Time"
 msgstr "剩余时间"
 
@@ -5914,14 +5981,14 @@ msgstr "删除隐藏字段"
 msgid "Remove WI.com license"
 msgstr "删除 WI.com 许可证"
 
-#: UI/app/tab2.php:1667 UI/app/tab3.php:547
+#: UI/app/tab2.php:1678 UI/app/tab3.php:547
 msgid "Repeating Background Image URL"
 msgstr "重复背景图片 URL"
 
+#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1129
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1796
-#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
-#: UI/app/tab1.php:75 vendor/webinarignitiongrid/class.wig.php:608
+#: vendor/webinarignitiongrid/class.wig.php:608 UI/app/tab1.php:75
 #: inc/lp/console/dash.php:60
 msgid "Replay"
 msgstr "重播"
@@ -5964,7 +6031,7 @@ msgstr "申请方法"
 msgid "Require payment to sign up & view webinar.."
 msgstr "需要付款才能注册和查看网络研讨会..."
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:386
+#: inc/lp/partials/registration_page/optin-form-generate.php:388
 msgid "Required"
 msgstr "需要"
 
@@ -5987,7 +6054,7 @@ msgstr "预订您的位置"
 msgid "Reset on %s"
 msgstr "重置 %s"
 
-#: UI/app/tab1.php:914
+#: UI/app/tab1.php:876
 msgid "Reset View Stats"
 msgstr "重置查看统计"
 
@@ -5996,8 +6063,8 @@ msgstr "重置查看统计"
 msgid "Respond to attendee question"
 msgstr "回答与会者的问题"
 
-#: UI/app/tab2.php:593 UI/app/tab2.php:606 UI/app/tab2.php:887
-#: UI/app/tab2.php:901 UI/app/tab2.php:1190 UI/app/tab2.php:1203
+#: UI/app/tab2.php:604 UI/app/tab2.php:617 UI/app/tab2.php:898
+#: UI/app/tab2.php:912 UI/app/tab2.php:1201 UI/app/tab2.php:1214
 #: admin/views/tabs/email-templates.php:95
 msgid "Right"
 msgstr "对"
@@ -6035,7 +6102,7 @@ msgstr "Salutation 字段"
 msgid "Saturday"
 msgstr "星期六"
 
-#: admin/views/tabs/general.php:376 admin/views/tabs/email-templates.php:220
+#: admin/views/tabs/email-templates.php:220 admin/views/tabs/general.php:378
 msgid "Save"
 msgstr "节省"
 
@@ -6043,9 +6110,9 @@ msgstr "节省"
 msgid "Save & Test AR Integration"
 msgstr "保存和测试 AR 集成"
 
-#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab6.php:680
-#: UI/app/tab2.php:2132 UI/app/tab5.php:258 UI/app/tab3.php:2074
-#: UI/app/tab4.php:685 UI/app/tab9.php:284 UI/app/tab8.php:1841
+#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab4.php:685
+#: UI/app/tab2.php:2143 UI/app/tab3.php:2074 UI/app/tab9.php:284
+#: UI/app/tab6.php:680 UI/app/tab8.php:1841 UI/app/tab5.php:258
 msgid "Save & Update"
 msgstr "保存和更新"
 
@@ -6060,12 +6127,6 @@ msgstr "保存此 URL 并将其加入书签，这样您就可以访问网络研�
 msgid "Save On Air Settings"
 msgstr "节省空气设置"
 
-#: inc/class.WebinarignitionAjax.php:128 inc/class.WebinarignitionAjax.php:166
-msgid ""
-"Save this link to enter Live console next time without entering your email "
-"and name."
-msgstr "保存此链接，下次无需输入电子邮件和姓名即可进入即时控制面板。"
-
 #: admin/views/tabs/webhooks_form.php:239
 msgid "Save webhook"
 msgstr "保存网络钩子"
@@ -6078,8 +6139,8 @@ msgstr "节省"
 msgid "Saved Broadcast Message Settings"
 msgstr "保存的广播信息设置"
 
-#: inc/assets/class-frontend-scripts.php:51
 #: inc/assets/class-admin-scripts.php:237
+#: inc/assets/class-frontend-scripts.php:51
 msgid "Saving..."
 msgstr "节约..."
 
@@ -6118,15 +6179,15 @@ msgstr "搜索网络研讨会类别"
 msgid "Search:"
 msgstr "搜索："
 
+#: inc/wi-frontend-functions.php:2691
 #: inc/class.WebinarignitionPowerupsShortcodes.php:906
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1493
-#: inc/wi-frontend-functions.php:2691
 msgid "Second"
 msgstr "第二"
 
+#: inc/wi-frontend-functions.php:2681
 #: inc/class.WebinarignitionPowerupsShortcodes.php:896
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1483
-#: inc/wi-frontend-functions.php:2681
 msgid "Seconds"
 msgstr "秒数"
 
@@ -6145,7 +6206,7 @@ msgstr "付费密码"
 msgid "Secure Credit Card Processing"
 msgstr "安全的信用卡处理"
 
-#: admin/views/tabs/general.php:288
+#: admin/views/tabs/general.php:290
 msgid "See details here"
 msgstr "点击此处查看详情"
 
@@ -6161,17 +6222,21 @@ msgstr "请参阅知识库关于常青网络研讨会的整篇文章。"
 msgid "See you at the webinar!"
 msgstr "网络研讨会上见！"
 
+#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1134
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1801
-#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
 msgid "Seek to live, currently behind live"
 msgstr "寻求生活，目前落后于生活"
 
+#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1135
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1802
-#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
 msgid "Seek to live, currently playing live"
 msgstr "寻求生活，正在进行现场表演"
+
+#: UI/app/parts/tab2-100-ms-settings.php:63
+msgid "Select 100MS Template"
+msgstr "选择 100MS 模板"
 
 #: inc/lp/registration-custom-dates.php:19
 #: inc/lp/partials/registration_page/custom-dates.php:32
@@ -6190,11 +6255,11 @@ msgstr "选择 WebinarIgnition 活动页面："
 msgid "select host"
 msgstr "选择主机"
 
-#: UI/app/tab2.php:480 UI/app/tab2.php:792
+#: UI/app/tab2.php:480 UI/app/tab2.php:803
 msgid "Select if you want to show or hide CTA block border on desktop devices."
 msgstr "选择是否要在桌面设备上显示或隐藏 CTA 块边框。"
 
-#: UI/app/tab2.php:489 UI/app/tab2.php:801
+#: UI/app/tab2.php:489 UI/app/tab2.php:812
 msgid "Select if you want to show or hide CTA block border on mobile devices."
 msgstr "选择是否要在移动设备上显示或隐藏 CTA 块边框。"
 
@@ -6217,6 +6282,10 @@ msgstr "选择页面查看预览 URL"
 #: inc/class.WebinarignitionPowerupsShortcodes.php:368
 msgid "Select Registration page template"
 msgstr "选择注册页面模板"
+
+#: UI/app/parts/tab2-100-ms-settings.php:59
+msgid "Select Template"
+msgstr "选择模板"
 
 #: inc/class.WebinarignitionPowerupsShortcodes.php:372
 msgid "Select Thank You page template"
@@ -6307,7 +6376,7 @@ msgstr "发送电子邮件"
 msgid "Send Email Test"
 msgstr "发送电子邮件测试"
 
-#: admin/views/tabs/general.php:296
+#: admin/views/tabs/general.php:298
 msgid "Send password email to new auto-login users?"
 msgstr "向新的自动登录用户发送密码电子邮件？"
 
@@ -6331,11 +6400,11 @@ msgstr "向主机发送问题通知"
 msgid "Send User Notification"
 msgstr "发送用户通知"
 
-#: inc/callback.php:819
+#: inc/callback.php:835
 msgid "Sending new user sign-up notification email to admin"
 msgstr "向管理员发送新用户注册通知邮件"
 
-#: inc/callback.php:658
+#: inc/callback.php:674
 msgid "Sending user sign-up email"
 msgstr "发送用户注册电子邮件"
 
@@ -6361,19 +6430,19 @@ msgstr "设置"
 msgid "Set Action URL and Method from raw html"
 msgstr "从原始 HTML 设置动作 URL 和方法"
 
-#: UI/app/tab2.php:754 UI/app/tab2.php:1051 UI/app/tab2.php:1352
+#: UI/app/tab2.php:765 UI/app/tab2.php:1062 UI/app/tab2.php:1363
 #: inc/lp/console/air.php:280 inc/lp/console/air.php:290
 msgid "Set BG transparancy from 0 to 100, where 100 - totally transparent"
 msgstr "将 BG 透明度设置为 0 至 100，其中 100 - 完全透明"
 
-#: UI/app/tab2.php:1039
+#: UI/app/tab2.php:1050
 msgid ""
 "Set maximum width for default CTA section. CTA will fill the width and on "
 "smaller screens it will show smaller. Left blank or set 0 if you want to set "
 "CTA 60% width"
 msgstr "为默认 CTA 部分设置最大宽度。CTA 将填满宽度，在较小的屏幕上显示会更小。如果要设置 CTA 60% 宽度，则留空或设置为 0"
 
-#: UI/app/tab2.php:741
+#: UI/app/tab2.php:752
 msgid ""
 "Set maximum width for default CTA section. Left blank or set 0 if you want "
 "to set CTA 100% width"
@@ -6389,7 +6458,7 @@ msgstr "设置默认 CTA 部分的最大宽度。如果要设置 CTA 60% 宽度�
 msgid "Set notifications for new registrations."
 msgstr "设置新注册通知。"
 
-#: UI/app/tab2.php:1420
+#: UI/app/tab2.php:1431
 msgid ""
 "Set the delay time (in seconds) before redirection, defaults to \"0\" "
 "seconds which means no delay"
@@ -6399,7 +6468,7 @@ msgstr "设置重定向前的延迟时间（秒），默认为 \"0 \"秒，表�
 msgid "Set the master status to \"countdown\""
 msgstr "将主控状态设置为 \"倒计时"
 
-#: UI/app/tab2.php:1340
+#: UI/app/tab2.php:1351
 msgid ""
 "Set the maximum width in % or px for this CTA. Leave blank or set to 0 if "
 "you want the CTA to be 60% wide."
@@ -6433,7 +6502,7 @@ msgstr ""
 msgid "Settings"
 msgstr "设置"
 
-#: inc/lp/webinar-modern.php:93 inc/lp/webinar-classic.php:132
+#: inc/lp/webinar-classic.php:132 inc/lp/webinar-modern.php:93
 msgid "Settings Dashboard"
 msgstr "设置控制面板"
 
@@ -6441,13 +6510,13 @@ msgstr "设置控制面板"
 msgid "Settings for customising live console"
 msgstr "自定义直播控制台的设置"
 
-#: UI/app/tab2.php:826
+#: UI/app/tab2.php:837
 msgid ""
 "Settings for the CTA to appear on the automated webinar page. Can either be "
 "shown from the start OR based on a time in the video..."
 msgstr "设置自动网络研讨会页面上显示的 CTA。既可以从一开始就显示，也可以根据视频中的时间显示..."
 
-#: UI/app/tab2.php:556 UI/app/tab2.php:1506
+#: UI/app/tab2.php:567 UI/app/tab2.php:1517
 msgid "Settings for timed actions, ending redirect and CTA popup..."
 msgstr "设置定时操作、结束重定向和 CTA 弹出窗口..."
 
@@ -6459,7 +6528,7 @@ msgstr "重放过期时的设置..."
 msgid "Settings for your console Q&A"
 msgstr "控制台设置问答"
 
-#: UI/app/tab2.php:1699
+#: UI/app/tab2.php:1710
 msgid ""
 "Settings for your question system - built-in or 3rd party integration..."
 msgstr "问题系统设置 - 内置或第三方集成..."
@@ -6468,11 +6537,11 @@ msgstr "问题系统设置 - 内置或第三方集成..."
 msgid "Setup for the video that is played on the webinar replay page..."
 msgstr "设置网络研讨会重播页面上播放的视频..."
 
-#: UI/app/tab2.php:1773
+#: UI/app/tab2.php:1784
 msgid "Setup period for checking new answers in seconds."
 msgstr "检查新答案的设置时间，以秒为单位。"
 
-#: UI/app/tab2.php:2115
+#: UI/app/tab2.php:2126
 msgid "Setup tabs in side area on modern webinar template"
 msgstr "在现代网络研讨会模板的侧边区域设置选项卡"
 
@@ -6519,7 +6588,7 @@ msgid "Shortcode examples (need free plugin to work):"
 msgstr "简码示例（需要使用免费插件）："
 
 #. %s: Link to the documentation
-#: admin/views/tabs/general.php:287
+#: admin/views/tabs/general.php:289
 #, php-format
 msgid "Shortcode to show the login and signup option with social media. %s"
 msgstr "通过社交媒体显示登录和注册选项的简码。%s"
@@ -6528,8 +6597,8 @@ msgstr "通过社交媒体显示登录和注册选项的简码。%s"
 msgid "Shortcodes styles"
 msgstr "简码样式"
 
-#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:793
-#: UI/app/tab2.php:802
+#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:804
+#: UI/app/tab2.php:813
 msgid "Show"
 msgstr "显示"
 
@@ -6537,7 +6606,7 @@ msgstr "显示"
 msgid "Show _MENU_ entries"
 msgstr "显示 _MENU_ 条目"
 
-#: UI/app/tab2.php:1601 UI/app/tab3.php:477
+#: UI/app/tab2.php:1612 UI/app/tab3.php:477
 msgid "Show Banner Area"
 msgstr "显示横幅区域"
 
@@ -6553,7 +6622,7 @@ msgstr "显示控件"
 msgid "Show Countdown Timer"
 msgstr "显示倒计时计时器"
 
-#: UI/app/tab2.php:827
+#: UI/app/tab2.php:838
 msgid "Show CTA Based On Time In Video"
 msgstr "根据视频中的时间显示 CTA"
 
@@ -6561,7 +6630,7 @@ msgstr "根据视频中的时间显示 CTA"
 msgid "Show Day"
 msgstr "表演日"
 
-#: UI/app/tab2.php:2072
+#: UI/app/tab2.php:2083
 msgid "Show Giveaway Block"
 msgstr "展示赠品区块"
 
@@ -6577,7 +6646,7 @@ msgstr "显示主机信息区"
 msgid "Show HTML"
 msgstr "显示 HTML"
 
-#: UI/app/tab3.php:693 UI/app/tab4.php:163
+#: UI/app/tab4.php:163 UI/app/tab3.php:693
 msgid "Show Image"
 msgstr "显示图片"
 
@@ -6589,15 +6658,15 @@ msgstr "显示实时控制台"
 msgid "Show Registration Button"
 msgstr "显示注册按钮"
 
-#: UI/app/tab3.php:693 UI/app/tab4.php:163
+#: UI/app/tab4.php:163 UI/app/tab3.php:693
 msgid "Show Video"
 msgstr "显示视频"
 
-#: admin/views/tabs/general.php:156
+#: admin/views/tabs/general.php:158
 msgid "Show WebinarIgnition branding?"
 msgstr "显示 WebinarIgnition 品牌？"
 
-#: admin/views/tabs/general.php:196
+#: admin/views/tabs/general.php:198
 msgid "Show WebinarIgnition logo in footer?"
 msgstr "在页脚显示 WebinarIgnition 徽标？"
 
@@ -6624,7 +6693,7 @@ msgstr "显示条目总数的_开始到_结束"
 msgid "Sidebar"
 msgstr "侧边栏"
 
-#: UI/app/tab1.php:865
+#: UI/app/tab1.php:827
 msgid "Sign Up Date"
 msgstr "报名日期"
 
@@ -6636,16 +6705,15 @@ msgstr "注册电子邮件标题文本"
 msgid "Sign Up Email Preview Text..."
 msgstr "注册 电邮预览 文本..."
 
-#: UI/dash.php:258
-#| msgid "Sign Up At"
-msgid "sign up now"
-msgstr "立即注册"
+#: UI/dash.php:267
+msgid "Sign up now for a free 30-day trial of the Plus Plan."
+msgstr "立即注册，免费试用 30 天 Plus 计划。"
 
 #: inc/lp/partials/countdown_page/signup-area.php:16
 msgid "Signup To The Webinar"
 msgstr "注册参加网络研讨会"
 
-#: UI/app/tab2.php:1731
+#: UI/app/tab2.php:1742
 msgid "Simple Q/A"
 msgstr "简单问答"
 
@@ -6683,9 +6751,9 @@ msgstr "跳过未来日期网络研讨会的感谢页面"
 msgid "Skip Thank you page for Instant Access webinars"
 msgstr "跳过即时访问网络研讨会的感谢页面"
 
+#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1158
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1825
-#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 msgid "Slider"
 msgstr "滑块"
 
@@ -6750,15 +6818,15 @@ msgstr "解决方案与支持"
 msgid "Solution Center"
 msgstr "解决方案中心"
 
+#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1406
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1870
-#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
-#: inc/assets/class-frontend-scripts.php:50
 #: inc/assets/class-admin-scripts.php:133
+#: inc/assets/class-frontend-scripts.php:50
 msgid "Something went wrong"
 msgstr "出了问题"
 
-#: inc/callback.php:4073
+#: inc/callback.php:4205
 msgid "Sorry; email could not be sent."
 msgstr "抱歉，电子邮件无法发送。"
 
@@ -6813,10 +6881,11 @@ msgstr "开始 14 天免费试用"
 msgid "start here"
 msgstr "从这里开始"
 
-#: inc/lp/replay.php:150 inc/lp/partials/replay_page/webinar-video.php:19
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
+#: inc/lp/replay.php:150
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:72
 #: inc/lp/partials/webinar_page/webinar-video.php:75
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
+#: inc/lp/partials/replay_page/webinar-video.php:19
 msgid "Starting replay"
 msgstr "开始重放"
 
@@ -6865,7 +6934,7 @@ msgstr "主题行..."
 msgid "Submit Answer"
 msgstr "提交答案"
 
-#: UI/app/tab2.php:1795
+#: UI/app/tab2.php:1806
 msgid "Submit Question Button Copy"
 msgstr "提交问题按钮副本"
 
@@ -6875,8 +6944,8 @@ msgstr "提交问题按钮副本"
 msgid "Submit Your Question"
 msgstr "提交您的问题"
 
-#: inc/lp/replay.php:402 inc/lp/partials/webinar_page/webinar_qa.php:10
-#: inc/lp/partials/webinar_page/webinar-qa.php:19
+#: inc/lp/replay.php:402 inc/lp/partials/webinar_page/webinar-qa.php:19
+#: inc/lp/partials/webinar_page/webinar_qa.php:10
 msgid "Submit your question, and we can answer it live on air..."
 msgstr "提交您的问题，我们将在直播中为您解答..."
 
@@ -6888,23 +6957,23 @@ msgid ""
 "features. You will be opted in with %1$s or %2$s."
 msgstr "立即订阅，第一时间了解我们的最新优惠和功能。您将选择 %1$s 或 %2$s。"
 
-#: inc/lp/console/lead.php:245
+#: inc/lp/console/lead.php:194
 #| msgid "Subscribed"
 msgid "subscribed"
 msgstr "已订阅"
 
-#: inc/lp/console/lead.php:234
+#: inc/lp/console/lead.php:183
 msgid "Subscription status:"
 msgstr "订阅状态："
 
+#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1160
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1827
-#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 msgid "Subtitles"
 msgstr "字幕"
 
 #: inc/class.WebinarignitionAjax.php:27 inc/class.WebinarignitionAjax.php:69
-#: inc/class.WebinarignitionAjax.php:882
+#: inc/class.WebinarignitionAjax.php:814
 msgid "Success"
 msgstr "成功"
 
@@ -6920,24 +6989,24 @@ msgstr "支持"
 msgid "support"
 msgstr "支持"
 
-#: inc/callback.php:3873
+#: inc/callback.php:4005
 msgid "Support answer email could not be sent to"
 msgstr "支持答复电子邮件无法发送至"
 
-#: inc/callback.php:1508 inc/callback.php:1515 inc/callback.php:1613
-#: inc/callback.php:1620
+#: inc/callback.php:1529 inc/callback.php:1536 inc/callback.php:1634
+#: inc/callback.php:1641
 msgid "Support request email could not be sent to"
 msgstr "支持请求电子邮件无法发送至"
 
-#: inc/callback.php:1547 inc/callback.php:1649
+#: inc/callback.php:1568 inc/callback.php:1670
 msgid "Support request email to webinar host could not be sent"
 msgstr "无法向网络研讨会主办方发送支持请求电子邮件"
 
-#: inc/callback.php:1550 inc/callback.php:1652
+#: inc/callback.php:1571 inc/callback.php:1673
 msgid "Support request email to webinar host could not be sent."
 msgstr "无法向网络研讨会主机发送支持请求电子邮件。"
 
-#: inc/callback.php:1512 inc/callback.php:1617
+#: inc/callback.php:1533 inc/callback.php:1638
 msgid "Support request has been sent."
 msgstr "已发送支持请求。"
 
@@ -6952,10 +7021,6 @@ msgstr "辅助人员姓名"
 #: inc/assets/class-admin-scripts.php:228 UI/app/tab8.php:1545
 msgid "Support Staff Last Name"
 msgstr "辅助人员姓氏"
-
-#: UI/app/tab1.php:172
-msgid "Support Staff URL:"
-msgstr "辅助人员 URL："
 
 #: inc/lp/console/air.php:232
 msgid "Supported Placeholder:"
@@ -7017,9 +7082,9 @@ msgstr "测试您创建的电子邮件模板。"
 msgid "Test The Spammyness Of Your Email"
 msgstr "测试电子邮件的垃圾邮件程度"
 
+#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1146
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1813
-#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/lp/console/air.php:244
 msgid "Text"
 msgstr "文本"
@@ -7044,12 +7109,12 @@ msgstr "谢谢"
 msgid "Thank you and best regards,"
 msgstr "谢谢，并致以最崇高的敬意、"
 
-#: UI/app/tab2.php:1840
+#: UI/app/tab2.php:1851
 msgid "Thank You Copy"
 msgstr "感谢副本"
 
-#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar_qa.php:42
-#: inc/lp/partials/webinar_page/webinar-qa.php:26
+#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar-qa.php:26
+#: inc/lp/partials/webinar_page/webinar_qa.php:42
 msgid "Thank You For Your Question!"
 msgstr "感谢您的提问！"
 
@@ -7078,7 +7143,7 @@ msgstr "感谢页面简码"
 msgid "Thank You URL"
 msgstr "感谢您的网址"
 
-#: inc/Functions/extra_functions.php:874
+#: inc/Functions/extra_functions.php:883
 msgid "Thank You,"
 msgstr "谢谢你"
 
@@ -7100,7 +7165,7 @@ msgid "That will overwrite the settings below. Details"
 msgstr "这将覆盖下面的设置。详细信息"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:876
+#: inc/Functions/extra_functions.php:885
 #, php-format
 msgid "The %s Team"
 msgstr "%s 团队"
@@ -7125,7 +7190,7 @@ msgstr ""
 msgid "The answer to your question:"
 msgstr "问题的答案是"
 
-#: UI/app/tab2.php:1636
+#: UI/app/tab2.php:1647
 msgid ""
 "The background image (repeating) and the banner image should have the size "
 "height, so it looks good on the site, any size will work, but best is around "
@@ -7136,11 +7201,11 @@ msgstr "背景图片（重复）和横幅图片的高度应该一致，这样在
 msgid "The core CTA area, which can be a video or an image..."
 msgstr "核心 CTA 区域可以是视频或图片..."
 
-#: UI/create.php:546 UI/app/tab1.php:429
+#: UI/create.php:546 UI/app/tab1.php:391
 msgid "The core settings for your webinar event..."
 msgstr "网络研讨会活动的核心设置..."
 
-#: UI/app/tab3.php:716 UI/app/tab4.php:181
+#: UI/app/tab4.php:181 UI/app/tab3.php:716
 msgid ""
 "The custom video url must be in .mp4 format as the player uses a html5 video "
 "player..."
@@ -7164,11 +7229,11 @@ msgstr "电子邮件已于 %1$s 发送，发送时间为 %2$s"
 msgid "The email is queued on %1$s at %2$s"
 msgstr "电子邮件已在 %1$s 和 %2$s 处排队。"
 
-#: inc/Functions/extra_functions.php:598
+#: inc/Functions/extra_functions.php:607
 msgid "The entered code is incorrect."
 msgstr "输入的代码不正确。"
 
-#: inc/callback2.php:1714 inc/callback2.php:1798
+#: inc/callback2.php:1765 inc/callback2.php:1849
 msgid "The file is also attached to this email for your convenience."
 msgstr "为方便起见，本邮件还附有该文件。"
 
@@ -7181,17 +7246,17 @@ msgid ""
 "The main landing page copy that appears under the CTA video / image area..."
 msgstr "出现在 CTA 视频/图片区域下的主要着陆页文案..."
 
+#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1169
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1836
-#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 msgid ""
 "The media could not be loaded, either because the server or network failed "
 "or because the format is not supported."
 msgstr "介质无法加载，原因可能是服务器或网络故障，或者是不支持该格式。"
 
+#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1171
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1838
-#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 msgid "The media is encrypted and we do not have the keys to decrypt it."
 msgstr "媒体已加密，我们没有解密密钥。"
 
@@ -7205,7 +7270,7 @@ msgid ""
 "mp4 format as its uses a html5 video player..."
 msgstr "要作为自动网络研讨会播放的 MP4 文件... 必须是 .mp4 格式，因为它使用的是 html5 视频播放器..."
 
-#: UI/app/tab3.php:703 UI/app/tab4.php:173
+#: UI/app/tab4.php:173 UI/app/tab3.php:703
 msgid ""
 "The MP4 file that you want to play as your CTA... must be in .mp4 format as "
 "its uses a html5 video player..."
@@ -7215,20 +7280,20 @@ msgstr "您要作为 CTA 播放的 MP4 文件... 必须是 .mp4 格式，因为�
 msgid "The Name Of The Host(s)"
 msgstr "主持人姓名"
 
-#: inc/Functions/extra_functions.php:1240
+#: inc/Functions/extra_functions.php:1249
 msgid ""
 "The page you are trying to delete is used for one of your webinars, you need "
 "to delete the webinar first."
 msgstr "您要删除的页面用于您的一个网络研讨会，您需要先删除该网络研讨会。"
 
-#: UI/app/tab1.php:413
+#: UI/app/tab1.php:375
 msgid ""
 "The previews above are for the Thank You Page, Webinar & Replay are just "
 "previews. They change depending  on the time & date chosen by the lead..."
 msgstr "以上预览为感谢页面，网络研讨会和重播只是预览。它们的变化取决于引导员选择的时间和日期..."
 
-#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar_qa.php:42
-#: inc/lp/partials/webinar_page/webinar-qa.php:27
+#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar-qa.php:27
+#: inc/lp/partials/webinar_page/webinar_qa.php:42
 msgid "The question block will refresh in 15 seconds..."
 msgstr "问题块将在 15 秒后刷新..."
 
@@ -7236,13 +7301,13 @@ msgstr "问题块将在 15 秒后刷新..."
 msgid "The RAW html form code given to you by your AR service..."
 msgstr "AR 服务提供给您的 RAW html 表单代码..."
 
-#: admin/views/tabs/general.php:64
+#: admin/views/tabs/general.php:66
 msgid ""
 "The text to appear in the footer of all WebinarIgnition pages and emails. "
 "Available placeholders:"
 msgstr "出现在所有 WebinarIgnition 页面和电子邮件页脚的文本。可用的占位符："
 
-#: admin/views/tabs/general.php:49
+#: admin/views/tabs/general.php:51
 msgid ""
 "The text to appear in the footer of all WebinarIgnition pages and emails. "
 "Available placeholders: "
@@ -7333,7 +7398,7 @@ msgid ""
 "This color will also be used in the thank you page for the step headlines..."
 msgstr "这种颜色也将用于步骤标题的感谢页面..."
 
-#: inc/Functions/extra_functions.php:599
+#: inc/Functions/extra_functions.php:608
 #: inc/assets/class-frontend-scripts.php:48
 msgid ""
 "This could be a bot registration, please open the link in the mail in a "
@@ -7476,7 +7541,7 @@ msgstr "如上标题所示..."
 msgid "This is shown under the main headline..."
 msgstr "这显示在主要标题下..."
 
-#: UI/app/tab2.php:2005
+#: UI/app/tab2.php:2016
 msgid ""
 "This is the actual number they would need to call to join in on the live "
 "call..."
@@ -7500,7 +7565,7 @@ msgid ""
 "inbox. Leave empty if you would like to use the header text above instead. "
 msgstr "这是收件箱中电子邮件主题行下方或旁边的一段文字。如果您想使用上面的标题文本，请留空。"
 
-#: UI/app/tab2.php:1854
+#: UI/app/tab2.php:1865
 msgid ""
 "This is the code for the live chat / QA system you want to use, this code "
 "should be provided to you by the 3rd party service..."
@@ -7510,13 +7575,13 @@ msgstr "这是您要使用的即时聊天/质量保证系统的代码，该代�
 msgid "This is the color for the area around the video..."
 msgstr "这是视频周围区域的颜色..."
 
-#: UI/app/tab3.php:644 UI/app/tab4.php:154
+#: UI/app/tab4.php:154 UI/app/tab3.php:644
 msgid ""
 "This is the color for the CTA area that video or image is displayed, a good "
 "contrast color will get a lot of attention for this area..."
 msgstr "这是显示视频或图片的 CTA 区域的颜色，对比度好的颜色会使该区域备受关注..."
 
-#: UI/app/tab2.php:1687
+#: UI/app/tab2.php:1698
 msgid ""
 "This is the color for the header and footer of modern webinar page template.."
 "."
@@ -7528,13 +7593,13 @@ msgid ""
 "area..."
 msgstr "这是主要部分的颜色，占满了整个着陆页区域..."
 
-#: UI/app/tab2.php:1661
+#: UI/app/tab2.php:1672
 msgid ""
 "This is the color for the main section, this fills the entire webinar page "
 "area..."
 msgstr "这是主要部分的颜色，占满了整个网络研讨会页面区域..."
 
-#: UI/app/tab2.php:1805
+#: UI/app/tab2.php:1816
 msgid "This is the color of the button for submitting a question"
 msgstr "这是提交问题按钮的颜色"
 
@@ -7542,23 +7607,23 @@ msgstr "这是提交问题按钮的颜色"
 msgid "This is the color of the button..."
 msgstr "这是按钮的颜色..."
 
-#: UI/app/tab2.php:1997
+#: UI/app/tab2.php:2008
 msgid "This is the color of the copy fo the Call In Phone headline..."
 msgstr "这是 \"呼叫电话 \"标题的颜色..."
 
-#: UI/app/tab2.php:2013
+#: UI/app/tab2.php:2024
 msgid "This is the color of the copy fo the Phone number..."
 msgstr "这是电话号码副本的颜色..."
 
-#: UI/app/tab2.php:1887
+#: UI/app/tab2.php:1898
 msgid "This is the color of the copy fo the turn up speaker..."
 msgstr "这是复制的调高扬声器的颜色..."
 
-#: UI/app/tab2.php:2048
+#: UI/app/tab2.php:2059
 msgid "This is the color of the copy..."
 msgstr "这是副本的颜色..."
 
-#: UI/app/tab2.php:730 UI/app/tab2.php:1028 UI/app/tab2.php:1329
+#: UI/app/tab2.php:741 UI/app/tab2.php:1039 UI/app/tab2.php:1340
 msgid "This is the color of the CTA button..."
 msgstr "这是 CTA 按钮的颜色..."
 
@@ -7585,7 +7650,7 @@ msgid ""
 "This is the copy for the outlook / ical button, downloads an ICS file..."
 msgstr "这是 outlook / ical 按钮的副本，可下载 ICS 文件..."
 
-#: UI/app/tab2.php:1711
+#: UI/app/tab2.php:1722
 msgid "This is the copy shown above the QA System (under the webinar video)"
 msgstr "这是显示在 QA 系统上方（网络研讨会视频下方）的副本"
 
@@ -7593,13 +7658,13 @@ msgstr "这是显示在 QA 系统上方（网络研讨会视频下方）的副�
 msgid "This is the copy shown at the top of the info block..."
 msgstr "这是信息块顶部显示的副本..."
 
-#: UI/app/tab2.php:1879
+#: UI/app/tab2.php:1890
 msgid ""
 "This is the copy shown at the top of the webinar reminding viewers to turn "
 "up their speakers..."
 msgstr "这是网络研讨会顶部显示的文案，提醒观众打开扬声器..."
 
-#: UI/app/tab2.php:2040
+#: UI/app/tab2.php:2051
 msgid ""
 "This is the copy shown under the video in green to show people the webinar "
 "is live..."
@@ -7654,7 +7719,7 @@ msgstr "这是显示在着陆页销售文案上方的文案，它有一个背景
 msgid "This is the copy that is shown at the top of page..."
 msgstr "这是显示在页面顶部的副本..."
 
-#: UI/app/tab2.php:1989
+#: UI/app/tab2.php:2000
 msgid "This is the copy that is shown next to the call number..."
 msgstr "这是显示在呼号旁边的副本..."
 
@@ -7663,7 +7728,7 @@ msgid ""
 "This is the copy that is shown on the button below the countdown timer..."
 msgstr "这是显示在倒计时器下方按钮上的副本..."
 
-#: UI/app/tab2.php:1797
+#: UI/app/tab2.php:1808
 msgid "This is the copy that is shown on the button to submit the question"
 msgstr "这是提交问题按钮上显示的副本"
 
@@ -7682,7 +7747,7 @@ msgid ""
 "This is the copy that is shown under the countdown timer, above the button..."
 msgstr "这是显示在倒计时器下方、按钮上方的副本..."
 
-#: UI/app/tab2.php:1842
+#: UI/app/tab2.php:1853
 msgid ""
 "This is the copy that is shown when they submit a question, shows for a 20 "
 "seconds, then QA re apears.."
@@ -7804,7 +7869,7 @@ msgid ""
 msgstr ""
 "这是横幅区域背景中水平重复显示的图像...如果留空，则只会显示横幅的背景颜色...<br><br><b> 最佳效果：</b> 89px 高..."
 
-#: UI/app/tab2.php:1621
+#: UI/app/tab2.php:1632
 msgid ""
 "This is the image that is repeated horiztonally in the background of the "
 "banner area... If you leave this blank, it will just show the banner BG "
@@ -7817,7 +7882,7 @@ msgid ""
 "keep it: 120px by 120px.."
 msgstr "这是与社交分享一起使用的图片，为获得最佳效果，请保持：120px x 120px。"
 
-#: UI/app/tab3.php:749 UI/app/tab4.php:207
+#: UI/app/tab4.php:207 UI/app/tab3.php:749
 msgid ""
 "This is the image that will be shown in the main cta area, this image will "
 "be resized to fit the area: <strong>500px width and 281px height</strong>..."
@@ -7855,7 +7920,7 @@ msgstr "这是显示在票务区的迷你倒计时区..."
 msgid "This is the name that the emails will be from"
 msgstr "这是电子邮件的名称"
 
-#: UI/app/tab2.php:1451 UI/app/tab2.php:1532
+#: UI/app/tab2.php:1462 UI/app/tab2.php:1543
 msgid "This is the number of minutes after which user will be locked out."
 msgstr "这是用户被锁定的分钟数。"
 
@@ -7876,15 +7941,15 @@ msgid ""
 "yet live..."
 msgstr "如果网络研讨会尚未上线，人们进入网络研讨会页面时会看到这个页面..."
 
-#: UI/app/tab2.php:1751
+#: UI/app/tab2.php:1762
 msgid "This is the placeholder copy for the email field on the Q / A system..."
 msgstr "这是 Q / A 系统电子邮件字段的占位符副本..."
 
-#: UI/app/tab2.php:1743
+#: UI/app/tab2.php:1754
 msgid "This is the placeholder copy for the name field on the Q / A system..."
 msgstr "这是 Q / A 系统名称字段的占位符副本..."
 
-#: UI/app/tab2.php:1789
+#: UI/app/tab2.php:1800
 msgid ""
 "This is the placeholder copy for the question field on the Q / A system..."
 msgstr "这是 Q / A 系统问题字段的占位符副本..."
@@ -8002,11 +8067,11 @@ msgid ""
 "This is the time, you can use the webinar settings, or use custom time..."
 msgstr "这是时间，您可以使用网络研讨会设置，或使用自定义时间..."
 
-#: UI/app/tab2.php:2084
+#: UI/app/tab2.php:2095
 msgid "This is the title for the give away block..."
 msgstr "这是赠送区块的标题..."
 
-#: UI/app/tab2.php:1631 UI/app/tab3.php:507
+#: UI/app/tab2.php:1642 UI/app/tab3.php:507
 msgid ""
 "This is the URL for the banner image you want to be shown. By defualt it is "
 "placed in the middle, perfect for a logo... <br><br><b>best results:</b> "
@@ -8059,11 +8124,11 @@ msgid ""
 "want to use your own webinar page with another service..."
 msgstr "这是网络研讨会的网址...只有当您想在其他服务中使用自己的网络研讨会页面时..."
 
-#: UI/app/tab2.php:1408
+#: UI/app/tab2.php:1419
 msgid "This is the URL you want them to go to when the webinar is over..."
 msgstr "这是网络研讨会结束后您希望他们访问的 URL..."
 
-#: UI/app/tab2.php:1474 UI/app/tab2.php:1553
+#: UI/app/tab2.php:1485 UI/app/tab2.php:1564
 msgid "This is the URL you want them to go to when they come late..."
 msgstr "当他们迟到时，您希望他们访问这个 URL..."
 
@@ -8073,7 +8138,7 @@ msgid ""
 "custom event title..."
 msgstr "这是网络研讨会活动标题，您可以使用网络研讨会设置，或使用自定义活动标题..."
 
-#: UI/app/tab2.php:715 UI/app/tab2.php:1013 UI/app/tab2.php:1311
+#: UI/app/tab2.php:726 UI/app/tab2.php:1024 UI/app/tab2.php:1322
 msgid "This is what the CTA button copy says..."
 msgstr "CTA 按钮文案是这样写的..."
 
@@ -8081,7 +8146,7 @@ msgstr "CTA 按钮文案是这样写的..."
 msgid "This is what the link says for Livestreamingservice dashboard link..."
 msgstr "这是 Livestreamingservice 仪表板链接的内容..."
 
-#: admin/views/tabs/general.php:178
+#: admin/views/tabs/general.php:180
 msgid ""
 "This is what the link says for WebinarIgnition to your affiliate link... "
 "\"Webinar Powered By WebinarIgnition\" text is necessary to available free "
@@ -8094,7 +8159,7 @@ msgstr ""
 msgid "This is what the order button says..."
 msgstr "订购按钮上是这么写的"
 
-#: UI/app/tab2.php:650 UI/app/tab2.php:945 UI/app/tab2.php:1245
+#: UI/app/tab2.php:661 UI/app/tab2.php:956 UI/app/tab2.php:1256
 msgid ""
 "This is when you want your CTA are to display based on the minutes:seconds "
 "mark of your video. Ie. when your video gets to (or passed) 1 min 59 sec, it "
@@ -8103,7 +8168,7 @@ msgstr ""
 "这是您希望根据视频的分秒显示 CTA 的时间。例如，当视频播放到（或超过）1 分 59 秒时，就会显示 CTA。注意：分钟标记应清晰，如 \"1 \"秒-"
 "\"59\"。"
 
-#: UI/app/tab2.php:659 UI/app/tab2.php:954 UI/app/tab2.php:1254
+#: UI/app/tab2.php:670 UI/app/tab2.php:965 UI/app/tab2.php:1265
 msgid ""
 "This is when you want your CTA to hide at the time (minutes:seconds) of your "
 "video. If this time value is less than \"Action Time Show\" or empty, then "
@@ -8122,13 +8187,13 @@ msgstr ""
 "这是您希望跟踪网络研讨会时间的时间。例如，当您的视频播放到（或超过）1 分 59 秒时，将对其进行跟踪。注意：分钟标记应清晰，如 \"1 \"秒-"
 "\"59\"。"
 
-#: UI/app/tab2.php:1320
+#: UI/app/tab2.php:1331
 msgid ""
 "This is where the button will go... NB: if you don't want the CTA button to "
 "appear, leave this area empty..."
 msgstr "这就是按钮的位置...注意：如果不想显示 CTA 按钮，请将此区域留空..."
 
-#: UI/app/tab2.php:724 UI/app/tab2.php:1022
+#: UI/app/tab2.php:735 UI/app/tab2.php:1033
 msgid ""
 "This is where the button will go... NB: if you dont want the CTA button to "
 "appear, leave this area empty..."
@@ -8192,14 +8257,14 @@ msgstr "重播即将开始"
 msgid "This section lets you customize the WebinarIgnition emails. "
 msgstr "本部分可让您自定义 WebinarIgnition 电子邮件。"
 
-#: UI/app/tab2.php:470 UI/app/tab2.php:585 UI/app/tab2.php:879
-#: UI/app/tab2.php:1182
+#: UI/app/tab2.php:470 UI/app/tab2.php:596 UI/app/tab2.php:890
+#: UI/app/tab2.php:1193
 msgid ""
 "This settings for standard webinar template. If you select overlay, CTA "
 "section will cover your webinar video."
 msgstr "此设置适用于标准网络研讨会模板。如果选择覆盖，CTA 部分将覆盖网络研讨会视频。"
 
-#: UI/app/tab2.php:605 UI/app/tab2.php:900 UI/app/tab2.php:1202
+#: UI/app/tab2.php:616 UI/app/tab2.php:911 UI/app/tab2.php:1213
 msgid ""
 "This settings for standard webinar template. Select alignments for CTA "
 "section."
@@ -8305,7 +8370,7 @@ msgstr "门票/网络研讨会信息块"
 msgid "Ticket Sub Headline"
 msgstr "机票副标题"
 
-#: UI/app/tab4.php:479 vendor/webinarignitiongrid/class.wig.php:287
+#: vendor/webinarignitiongrid/class.wig.php:287 UI/app/tab4.php:479
 msgid "Time"
 msgstr "时间"
 
@@ -8366,15 +8431,15 @@ msgstr "标题"
 msgid "to answer this question now."
 msgstr "来回答这个问题。"
 
-#: inc/class.WebinarignitionAjax.php:440
+#: inc/class.WebinarignitionAjax.php:372
 msgid "To continue watching here you need to logout from another device."
 msgstr "要继续观看，您需要从另一个设备注销。"
 
-#: admin/views/tabs/general.php:51 admin/views/tabs/general.php:66
+#: admin/views/tabs/general.php:53 admin/views/tabs/general.php:68
 msgid "To display the footer please copy this shortcode"
 msgstr "要显示页脚，请复制以下简码"
 
-#: UI/app/tab2.php:2125
+#: UI/app/tab2.php:2136
 msgid ""
 "To hide sidebar and only show only when show CTAs, disable Q&A and Giveaway "
 "in their settings."
@@ -8383,18 +8448,6 @@ msgstr "要隐藏侧边栏并仅在显示 CTA 时显示，请在设置中禁用�
 #: inc/lp/webinar-classic.php:405
 msgid "To Join Call:"
 msgstr "加入电话"
-
-#. 1: free setup link, 2: sign up link, 3: free trial link, 4: live webinar link
-#: UI/dash.php:252
-#, php-format
-msgid ""
-"To only focus on your content and enjoy our %1$s and training %2$s for a 30-"
-"day %3$s.</br>\n"
-"\t\t\t\t\tWant to see WebinarIgnition in action? Join the %4$s (English), "
-"(Wednesday in German) or watch on-demand."
-msgstr ""
-"只关注您的内容，享受我们的 %1$s 和培训 %2$s，为期 30 天 %3$s。\n"
-"\t\t\t\t\t想要了解 WebinarIgnition 的实际应用？参加 %4$s（英语）、（周三德语）或观看点播。"
 
 #: UI/ui-core.php:531
 msgid "To test your integration you may use Stripe’s test credit card:"
@@ -8428,7 +8481,7 @@ msgstr "切换电子邮件通知 #4"
 msgid "Toggle Email Notification #5"
 msgstr "切换电子邮件通知 #5"
 
-#: UI/app/tab2.php:1459 UI/app/tab2.php:1539
+#: UI/app/tab2.php:1470 UI/app/tab2.php:1550
 msgid "Toggle Latecomer Redirection Type"
 msgstr "切换迟到者重定向类型"
 
@@ -8440,11 +8493,11 @@ msgstr "切换活动/网络研讨会状态（即时切换，无需保存）"
 msgid "Toggle Video Source"
 msgstr "切换视频源"
 
-#: UI/app/tab2.php:2069
+#: UI/app/tab2.php:2080
 msgid "Toggle Webinar Giveaway"
 msgstr "切换网络研讨会赠品"
 
-#: UI/app/tab2.php:1435 UI/app/tab2.php:1518
+#: UI/app/tab2.php:1446 UI/app/tab2.php:1529
 msgid "Too-Late Lockout"
 msgstr "过迟锁定"
 
@@ -8452,11 +8505,11 @@ msgstr "过迟锁定"
 msgid "Total Active Questions"
 msgstr "活动问题总数"
 
-#: inc/lp/console/lead.php:197
+#: inc/lp/console/lead.php:146
 msgid "total leads"
 msgstr "总线索"
 
-#: UI/app/tab1.php:847
+#: UI/app/tab1.php:809
 msgid "Total Leads:"
 msgstr "线索总数："
 
@@ -8476,7 +8529,7 @@ msgstr "注册人总数"
 msgid "Total Registrations"
 msgstr "注册总数"
 
-#: UI/app/tab1.php:192
+#: UI/app/tab1.php:154
 msgid "Total Views"
 msgstr "总浏览量"
 
@@ -8572,7 +8625,7 @@ msgstr "月/日/副本翻译"
 msgid "Translation options for date. times & copy..."
 msgstr "日期、时间和副本的翻译选项..."
 
-#: inc/Functions/extra_functions.php:1200
+#: inc/Functions/extra_functions.php:1209
 msgid "Trash (delete webinar first)"
 msgstr "垃圾箱（先删除网络版）"
 
@@ -8594,15 +8647,24 @@ msgstr "网络研讨会将于"
 msgid "Try to use short title to keep tabs template compact"
 msgstr "尽量使用简短标题，以保持标签模板紧凑"
 
+#. 1: signup link,
+#. 2: free setup/training/consulting link,
+#. 3: live webinar (EN) link,
+#. 4: live webinar (DE) link,
+#. 5: on-demand demo link
+#: UI/dash.php:266
+msgid "Try WebinarIgnition for free:"
+msgstr "免费试用 WebinarIgnition："
+
 #: UI/ui-com2.php:382 UI/app/tab3.php:107
 msgid "Tuesday"
 msgstr "星期二"
 
-#: UI/app/tab2.php:1866 UI/app/tab2.php:1877
+#: UI/app/tab2.php:1877 UI/app/tab2.php:1888
 msgid "Turn Up Speakers Copy"
 msgstr "打开扬声器 复制"
 
-#: UI/app/tab2.php:1885
+#: UI/app/tab2.php:1896
 msgid "Turn Up Speakers Copy Color"
 msgstr "调高扬声器复制颜色"
 
@@ -8625,7 +8687,7 @@ msgid "Ultimate"
 msgstr "终极"
 
 #. %s: URL to the help article about multiple CTAs
-#: UI/app/tab2.php:1084
+#: UI/app/tab2.php:1095
 #, php-format
 #| msgid ""
 #| "Multiple CTA allows you create as many CTAs as you need and show each "
@@ -8645,11 +8707,11 @@ msgstr ""
 msgid "Understand our"
 msgstr "了解我们的"
 
-#: UI/app/tab1.php:192
+#: UI/app/tab1.php:154
 msgid "Unique Views"
 msgstr "独特的观点"
 
-#: UI/app/tab2.php:1077
+#: UI/app/tab2.php:1088
 msgid "Unlimited CTA with Shortcodes"
 msgstr "带简码的无限 CTA"
 
@@ -8657,35 +8719,35 @@ msgstr "带简码的无限 CTA"
 msgid "Unlisted"
 msgstr "未列入名单"
 
+#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
 #: inc/wi-frontend-templates-functions.php:279
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1141
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1808
-#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
 #: inc/lp/thankyou_cp_preview.php:304
 #: inc/lp/partials/thank_you_page/ty_message_area.php:90
 msgid "Unmute"
 msgstr "取消静音"
 
+#: inc/callback.php:276 inc/callback.php:802 inc/callback.php:1171
+#: inc/callback.php:1943 inc/callback.php:2964 inc/callback.php:3463
 #: inc/schedule_email_live_fn.php:95 inc/schedule_email_live_fn.php:441
-#: inc/callback.php:268 inc/callback.php:786 inc/callback.php:1150
-#: inc/callback.php:1922 inc/callback.php:2975 inc/callback.php:3329
 #: inc/class-wi-emails.php:201
 msgid "Unsubscribe all these webinars"
 msgstr "取消订阅所有这些网络研讨会"
 
+#: inc/callback.php:275 inc/callback.php:801 inc/callback.php:1170
+#: inc/callback.php:1942 inc/callback.php:2963 inc/callback.php:3462
 #: inc/schedule_email_live_fn.php:94 inc/schedule_email_live_fn.php:440
-#: inc/callback.php:267 inc/callback.php:785 inc/callback.php:1149
-#: inc/callback.php:1921 inc/callback.php:2974 inc/callback.php:3328
 #: inc/class-wi-emails.php:200
 msgid "Unsubscribe next webinar"
 msgstr "取消订阅下一次网络研讨会"
 
-#: inc/lp/console/lead.php:249
+#: inc/lp/console/lead.php:198
 #| msgid "Unsubscribe to all"
 msgid "Unsubscribed to all"
 msgstr "全部退订"
 
-#: inc/lp/console/lead.php:251
+#: inc/lp/console/lead.php:200
 #| msgid "Unsubscribes to next"
 msgid "Unsubscribed to next"
 msgstr "取消订阅下一个"
@@ -8708,7 +8770,7 @@ msgstr "升级许可证并下载高级代码，即可继续使用所有功能！
 msgid "Upgrade to Ultimate Version and Unleash Your Potential"
 msgstr "升级至终极版，释放您的潜能"
 
-#: inc/lp/console/lead.php:183
+#: inc/lp/console/lead.php:128
 msgid "Upload CSV File here"
 msgstr "在此上传 CSV 文件"
 
@@ -8716,7 +8778,7 @@ msgstr "在此上传 CSV 文件"
 msgid "Upload Image"
 msgstr "上传图片"
 
-#: UI/app/tab2.php:1462 UI/app/tab2.php:1542 inc/lp/console/air.php:253
+#: UI/app/tab2.php:1473 UI/app/tab2.php:1553 inc/lp/console/air.php:253
 msgid "URL"
 msgstr "网址"
 
@@ -8728,7 +8790,7 @@ msgstr "美国"
 msgid "USD"
 msgstr "美元"
 
-#: admin/views/tabs/general.php:90
+#: admin/views/tabs/general.php:92
 msgid "Use Custom colors for Grid Layout"
 msgstr "为网格布局使用自定义颜色"
 
@@ -8809,7 +8871,7 @@ msgstr "特定用户"
 
 #. %s: username
 #. %s: user's login name
-#: inc/Functions/extra_functions.php:852 inc/Functions/extra_functions.php:869
+#: inc/Functions/extra_functions.php:861 inc/Functions/extra_functions.php:878
 #, php-format
 msgid "Username: %s"
 msgstr "用户名： %s"
@@ -8818,7 +8880,7 @@ msgstr "用户名： %s"
 msgid "UTM Source"
 msgstr "UTM 数据源"
 
-#: admin/views/tabs/general.php:333
+#: admin/views/tabs/general.php:335
 msgid "Verification email template"
 msgstr "验证电子邮件模板"
 
@@ -8831,7 +8893,7 @@ msgstr "视频背景颜色"
 msgid "Video Controls"
 msgstr "视频控制"
 
-#: UI/app/tab3.php:725 UI/app/tab4.php:187
+#: UI/app/tab4.php:187 UI/app/tab3.php:725
 msgid "Video Embed Code"
 msgstr "视频嵌入代码"
 
@@ -8839,9 +8901,9 @@ msgstr "视频嵌入代码"
 msgid "Video embed code..."
 msgstr "视频嵌入代码..."
 
+#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1126
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1793
-#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
 msgid "Video Player"
 msgstr "视频播放器"
 
@@ -8857,7 +8919,7 @@ msgstr "视频 URL .MP4 *"
 msgid "Video/Stream left and right click"
 msgstr "左键和右键点击视频/流"
 
-#: UI/app/tab2.php:524
+#: UI/app/tab2.php:532
 msgid "VideoSDK"
 msgstr "视频SDK"
 
@@ -8904,11 +8966,11 @@ msgstr "VideoSDK 标记（可选）"
 msgid "VideoSDK webinar type"
 msgstr "VideoSDK 网络研讨会类型"
 
-#: UI/app/tab1.php:216
+#: UI/app/tab1.php:178
 msgid "View Registration Page"
 msgstr "查看注册页面"
 
-#: UI/app/tab1.php:270
+#: UI/app/tab1.php:232
 msgid "View Thank You Page"
 msgstr "查看感谢页面"
 
@@ -8943,14 +9005,14 @@ msgstr ""
 "，并从下拉菜单中选择 <strong>将请求委托给 WordPress</strong>。"
 
 #. %s: Link to details page
-#: UI/opt-in/dash.php:31 UI/opt-in/edit.php:32
+#: UI/opt-in/edit.php:32 UI/opt-in/dash.php:31
 #, php-format
 msgid "Visitors could possibly not register at the end of the period. %s"
 msgstr "游客可能无法在期末注册。%s"
 
+#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1159
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1826
-#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
 msgid "Volume Level"
 msgstr "音量大小"
 
@@ -8964,14 +9026,20 @@ msgstr "在没有新注册的情况下等待 %s。"
 msgid "Want to add a language?"
 msgstr "想要添加一种语言？"
 
-#: inc/ex/ex.php:68 inc/assets/class-admin-scripts.php:140
-#: inc/lp/partials/registration_page/optin-form-generate.php:440
+#: inc/assets/class-admin-scripts.php:140
+#: inc/assets/class-frontend-scripts.php:156 inc/ex/ex.php:70
+#: inc/ex/ex-example.php:70
+#: inc/lp/partials/registration_page/optin-form-generate.php:442
 msgid "Want to be added to our mailing list"
 msgstr "希望加入我们的邮件列表"
 
 #: UI/create.php:148
 msgid "Want to overwrite language strings?"
 msgstr "想要覆盖语言字符串？"
+
+#: UI/dash.php:273
+msgid "Want to see WebinarIgnition in action?"
+msgstr "想了解 WebinarIgnition 的运行情况？"
 
 #: UI/app/tab2.php:391
 msgid "warning"
@@ -8981,10 +9049,11 @@ msgstr "警告"
 msgid "WARNING !!"
 msgstr "警告 !"
 
-#: inc/lp/replay.php:163 inc/lp/partials/replay_page/webinar-video.php:26
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
+#: inc/lp/replay.php:163
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:82
 #: inc/lp/partials/webinar_page/webinar-video.php:85
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
+#: inc/lp/partials/replay_page/webinar-video.php:26
 msgid "Watch Replay"
 msgstr "观看回放"
 
@@ -9031,7 +9100,7 @@ msgstr "网络钩子"
 msgid "Webhooks List"
 msgstr "网络钩子列表"
 
-#: inc/class-webinarignition.php:267 inc/Functions/extra_functions.php:1184
+#: inc/class-webinarignition.php:267 inc/Functions/extra_functions.php:1193
 #: inc/lp/thankyou_cp_preview.php:133 UI/app/tab4.php:379
 #: inc/lp/console/index.php:101
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:31
@@ -9046,15 +9115,15 @@ msgstr "网络研讨会，需要答案。点击"
 msgid "Webinar Auto Video Settings"
 msgstr "网络研讨会自动视频设置"
 
-#: UI/app/tab2.php:1646
+#: UI/app/tab2.php:1657
 msgid "Webinar Background Settings"
 msgstr "网络研讨会背景设置"
 
-#: UI/app/tab2.php:1586
+#: UI/app/tab2.php:1597
 msgid "Webinar Banner Settings"
 msgstr "网络研讨会横幅设置"
 
-#: UI/app/tab2.php:1976
+#: UI/app/tab2.php:1987
 msgid "Webinar Call In Number"
 msgstr "网络研讨会来电号码"
 
@@ -9091,16 +9160,15 @@ msgstr "网络研讨会日期选择"
 msgid "Webinar Description"
 msgstr "网络研讨会说明"
 
-#: UI/create.php:544 UI/app/tab1.php:427
+#: UI/create.php:544 UI/app/tab1.php:389
 msgid "Webinar Event Info"
 msgstr "网络研讨会活动信息"
 
 #: inc/lp/thankyou_cp_preview.php:139 inc/lp/thankyou_cp_preview.php:158
-#: UI/app/tab4.php:367
+#: UI/app/tab4.php:367 inc/lp/partials/thank_you_page/ty-ticket-webinar.php:33
+#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:45
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar-inline.php:18
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar-inline.php:20
-#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:33
-#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:45
 msgid "Webinar Event Title"
 msgstr "网络研讨会活动名称"
 
@@ -9112,10 +9180,10 @@ msgstr "网络研讨会赠品部分内容"
 msgid "Webinar Grid Layout"
 msgstr "网络研讨会网格布局"
 
-#: inc/class.WebinarignitionEmailManager.php:251
-#: inc/class.WebinarignitionEmailManager.php:333
-#: inc/class.WebinarignitionEmailManager.php:400 UI/create.php:582
-#: inc/lp/ics.php:24 inc/lp/google.php:22 inc/lp/icsA.php:18
+#: inc/class.WebinarignitionEmailManager.php:263
+#: inc/class.WebinarignitionEmailManager.php:345
+#: inc/class.WebinarignitionEmailManager.php:412 UI/create.php:582
+#: inc/lp/google.php:22 inc/lp/icsA.php:18 inc/lp/ics.php:24
 #: inc/lp/googleA.php:20 UI/app/tab3.php:1359 UI/app/tab3.php:1689
 msgid "Webinar Host"
 msgstr "网络研讨会主持人"
@@ -9136,7 +9204,7 @@ msgstr "网络研讨会主机名称部分/内联"
 msgid "Webinar Host Photo URL"
 msgstr "网络研讨会主持人照片 URL"
 
-#: UI/app/tab1.php:472
+#: UI/app/tab1.php:434
 msgid "Webinar Host(s)"
 msgstr "网络研讨会主持人"
 
@@ -9156,15 +9224,15 @@ msgstr "网络研讨会信息块副本"
 msgid "Webinar Info Copy"
 msgstr "网络研讨会信息副本"
 
-#: UI/shortcodes_descriptions/replay-info.php:13
-#: UI/shortcodes_descriptions/replay-info.php:21
 #: UI/shortcodes_descriptions/webinar-info.php:14
 #: UI/shortcodes_descriptions/webinar-info.php:23
+#: UI/shortcodes_descriptions/replay-info.php:13
+#: UI/shortcodes_descriptions/replay-info.php:21
 msgid "Webinar Info Copy Block"
 msgstr "网络研讨会信息复制区"
 
-#: inc/lp/partials/replay_page/webinar-info.php:16
 #: inc/lp/partials/webinar_page/webinar-info.php:14
+#: inc/lp/partials/replay_page/webinar-info.php:16
 msgid "Webinar Information"
 msgstr "网络研讨会信息"
 
@@ -9179,9 +9247,9 @@ msgstr "网络研讨会已结束"
 msgid "Webinar is full, please contact the webinar host."
 msgstr "网络研讨会已满，请联系网络研讨会主办方。"
 
+#: inc/wi-frontend-functions.php:1660
 #: inc/class.WebinarignitionPowerupsShortcodes.php:794
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1007
-#: inc/wi-frontend-functions.php:1660
 msgid "Webinar Is In Progress"
 msgstr "网络研讨会正在进行中"
 
@@ -9189,11 +9257,11 @@ msgstr "网络研讨会正在进行中"
 msgid "Webinar Is Live"
 msgstr "网络研讨会已上线"
 
-#: inc/lp/replay.php:57 inc/lp/closed.php:43
+#: inc/lp/closed.php:43 inc/lp/replay.php:57
 msgid "Webinar Is Over"
 msgstr "网络研讨会结束"
 
-#: UI/create.php:138 UI/app/tab1.php:459
+#: UI/create.php:138 UI/app/tab1.php:421
 msgid "Webinar Language"
 msgstr "网络研讨会语言"
 
@@ -9222,7 +9290,7 @@ msgstr "网络研讨会名称"
 msgid "Webinar Notification Setting:"
 msgstr "网络研讨会通知设置："
 
-#: inc/Functions/extra_functions.php:1186
+#: inc/Functions/extra_functions.php:1195
 msgid "Webinar Page"
 msgstr "网络研讨会页面"
 
@@ -9234,7 +9302,7 @@ msgstr "网络研讨会页面布局："
 msgid "Webinar Page Shortcodes"
 msgstr "网络研讨会页面简码"
 
-#: admin/views/tabs/general.php:174 admin/views/tabs/general.php:175
+#: admin/views/tabs/general.php:176 admin/views/tabs/general.php:177
 msgid "Webinar Powered By WebinarIgnition"
 msgstr "由 WebinarIgnition 支持的网络研讨会"
 
@@ -9246,7 +9314,7 @@ msgstr "网络研讨会优先"
 msgid "Webinar published"
 msgstr "发布网络研讨会"
 
-#: inc/callback2.php:1713 inc/callback2.php:1797
+#: inc/callback2.php:1764 inc/callback2.php:1848
 msgid "Webinar Questions"
 msgstr "网络研讨会问题"
 
@@ -9303,7 +9371,7 @@ msgstr "网络研讨会要求"
 msgid "Webinar Schedule Type"
 msgstr "网络研讨会时间表类型"
 
-#: UI/app/tab6.php:561 UI/app/tab2.php:36
+#: UI/app/tab2.php:36 UI/app/tab6.php:561
 msgid "Webinar Settings"
 msgstr "网络研讨会设置"
 
@@ -9360,12 +9428,12 @@ msgstr "网络研讨会时间 #3"
 msgid "Webinar Time Zone"
 msgstr "网络研讨会时区"
 
-#: inc/class.WebinarignitionEmailManager.php:249
-#: inc/class.WebinarignitionEmailManager.php:331
-#: inc/class.WebinarignitionEmailManager.php:398 UI/create.php:567
-#: inc/lp/ics.php:22 inc/lp/google.php:20 inc/lp/icsA.php:16
+#: inc/class.WebinarignitionEmailManager.php:261
+#: inc/class.WebinarignitionEmailManager.php:343
+#: inc/class.WebinarignitionEmailManager.php:410 UI/create.php:567
+#: inc/lp/google.php:20 inc/lp/icsA.php:16 inc/lp/ics.php:22
 #: inc/lp/googleA.php:18 UI/shortcodes_descriptions/global-lead-name.php:33
-#: UI/app/tab2.php:257 UI/app/tab1.php:438 UI/app/tab3.php:1358
+#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1358
 #: UI/app/tab3.php:1685 inc/lp/console/dash.php:40
 msgid "Webinar Title"
 msgstr "网络研讨会标题"
@@ -9396,7 +9464,7 @@ msgstr "网络研讨会类型"
 msgid "Webinar updated"
 msgstr "网络研讨会更新"
 
-#: UI/app/tab3.php:1360 UI/app/tab3.php:1693 UI/app/tab4.php:262
+#: UI/app/tab4.php:262 UI/app/tab3.php:1360 UI/app/tab3.php:1693
 msgid "Webinar URL"
 msgstr "网络研讨会网址"
 
@@ -9449,7 +9517,7 @@ msgstr "网络研讨会观看时间仅限 %s。详情请联系网站管理员。
 msgid "Webinar-Specific Footer"
 msgstr "网络研讨会专用页脚"
 
-#: inc/lp/webinar-modern.php:341 inc/lp/thankyou_cp_preview.php:152
+#: inc/lp/thankyou_cp_preview.php:152 inc/lp/webinar-modern.php:341
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:43
 msgid "Webinar:"
 msgstr "网络研讨会："
@@ -9459,15 +9527,15 @@ msgstr "网络研讨会："
 msgid "WebinarIgnition"
 msgstr "网络研讨会"
 
-#: inc/lp/webinar-modern.php:38 inc/lp/webinar-classic.php:80
+#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
 msgid "Webinarignition"
 msgstr "网络点火"
 
-#: inc/lp/console/register-support.php:13 inc/lp/console/index.php:18
+#: inc/lp/console/index.php:18 inc/lp/console/register-support.php:13
 msgid "WebinarIgnition - Live Webinar Console"
 msgstr "WebinarIgnition - 实时网络研讨会控制台"
 
-#: admin/views/tabs/general.php:247
+#: admin/views/tabs/general.php:249
 msgid ""
 "WebinarIgnition can automatically delete notification logs older than 14 days"
 msgstr "WebinarIgnition 可自动删除超过 14 天的通知日志"
@@ -9510,7 +9578,7 @@ msgstr ""
 "WebinarIgnition "
 "提供各种预建的网络研讨会会议室设计，这些设计现代、专业、引人入胜。这些设计可以轻松定制您自己的品牌，并可用于各种不同类型的网络研讨会，包括引导式网络研讨会、客户教育网络研讨会和产品演示。"
 
-#: inc/class.WebinarignitionManager.php:1220
+#: inc/class.WebinarignitionManager.php:1288
 msgid "Webinarignition Profile"
 msgstr "Webinarignition 简介"
 
@@ -9550,20 +9618,24 @@ msgstr "WebnarIgnition 的设置页面"
 msgid "Wednesday"
 msgstr "星期三"
 
+#: UI/dash.php:279
+msgid "Wednesday webinar in German"
+msgstr "周三德语网络研讨会"
+
+#: inc/wi-frontend-functions.php:2687
 #: inc/class.WebinarignitionPowerupsShortcodes.php:902
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1489
-#: inc/wi-frontend-functions.php:2687
 msgid "Week"
 msgstr "周数"
 
+#: inc/wi-frontend-functions.php:2677
 #: inc/class.WebinarignitionPowerupsShortcodes.php:892
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1479
-#: inc/wi-frontend-functions.php:2677
 msgid "Weeks"
 msgstr "周数"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:866
+#: inc/Functions/extra_functions.php:875
 #, php-format
 msgid "Welcome to %s! Here's how to log in:"
 msgstr "欢迎访问 %s！以下是登录方法："
@@ -9588,8 +9660,8 @@ msgstr "什么时间最适合您？"
 msgid "What You Will Learn On The Webinar..."
 msgstr "您将从网络研讨会中学到什么..."
 
-#: inc/lp/partials/replay_page/webinar-info.php:27
 #: inc/lp/partials/webinar_page/webinar-info.php:25
+#: inc/lp/partials/replay_page/webinar-info.php:27
 msgid "What You Will Learn:"
 msgstr "您将学到什么？"
 
@@ -9605,9 +9677,9 @@ msgid ""
 "to the Live ​Publishable Key when you're done with testing."
 msgstr "测试集成时，请使用测试可发布密钥。测试完成后，可更改为实时可发布密钥。"
 
+#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1147
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1814
-#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 msgid "White"
 msgstr "白色"
 
@@ -9623,9 +9695,9 @@ msgstr "白名单"
 msgid "Width"
 msgstr "宽度"
 
+#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1156
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1823
-#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 msgid "Window"
 msgstr "窗户"
 
@@ -9640,7 +9712,8 @@ msgstr ""
 "有了网络研讨会网格布局高级功能，您就可以用一种视觉上吸引人的网格格式来显示您的网络研讨会，类似于电子商务产品的显示方式（如下图所示）。提示：<a "
 "href=\"%s\">在全局设置中设置颜色</a>。"
 
-#: admin/views/tabs/grid.php:21
+#. %s is a link to the global settings page for setting colors.
+#: admin/views/tabs/grid.php:23
 #, php-format
 msgid ""
 "With the Webinar Grid Layout premium feature, you can display your webinars "
@@ -9659,42 +9732,42 @@ msgstr "WooCommerce"
 msgid "WP Head/Footer Integration"
 msgstr "WP Head/Footer 集成"
 
-#: inc/class.WebinarignitionAjax.php:100
+#: inc/class.WebinarignitionAjax.php:104
 msgid "Wrong email"
 msgstr "错误的电子邮件"
 
+#: inc/wi-frontend-functions.php:2685
 #: inc/class.WebinarignitionPowerupsShortcodes.php:900
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1487
-#: inc/wi-frontend-functions.php:2685
 msgid "Year"
 msgstr "年份"
 
+#: inc/wi-frontend-functions.php:2675
 #: inc/class.WebinarignitionPowerupsShortcodes.php:890
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1477
-#: inc/wi-frontend-functions.php:2675
 msgid "Years"
 msgstr "年数"
 
+#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1152
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1819
-#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 msgid "Yellow"
 msgstr "黄色"
 
-#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab6.php:260
-#: UI/app/tab2.php:674 UI/app/tab2.php:971 UI/app/tab2.php:1269
-#: admin/views/tabs/smtp.php:65 admin/views/tabs/smtp.php:125
-#: admin/views/tabs/email-templates.php:38
+#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab2.php:685
+#: UI/app/tab2.php:982 UI/app/tab2.php:1280 UI/app/tab6.php:260
+#: admin/views/tabs/email-templates.php:38 admin/views/tabs/smtp.php:65
+#: admin/views/tabs/smtp.php:125
 msgid "Yes"
 msgstr "是"
 
-#: admin/views/tabs/general.php:231
+#: admin/views/tabs/general.php:233
 msgid "Yes, show more!"
 msgstr "是的，显示更多！"
 
+#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1167
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1834
-#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 msgid "You aborted the media playback"
 msgstr "您中止了媒体播放"
 
@@ -9753,7 +9826,7 @@ msgstr "您可以让支持人员接收问题并为您解答"
 msgid "You can change the sub title for the count down..."
 msgstr "您可以更改倒计时的副标题..."
 
-#: UI/app/tab2.php:1600
+#: UI/app/tab2.php:1611
 msgid ""
 "You can choose between a simple background color, or to have a background "
 "iamge (repeating horiztonally)"
@@ -9815,7 +9888,7 @@ msgstr "您可以选择添加另一位支持人员。这样做将创建一个新
 msgid "You can choose to add multiple hosts."
 msgstr "您可以选择添加多个主机。"
 
-#: UI/app/tab3.php:692 UI/app/tab4.php:162
+#: UI/app/tab4.php:162 UI/app/tab3.php:692
 msgid ""
 "You can choose to display a video embed code or have an image to be shown "
 "here. A video will get higher results..."
@@ -9835,7 +9908,7 @@ msgid ""
 "redirect users to a custom URL."
 msgstr "您可以选择保留默认 WebinarIgnition 确认页面，或将用户重定向到自定义 URL。"
 
-#: UI/app/tab2.php:1437 UI/app/tab2.php:1520
+#: UI/app/tab2.php:1448 UI/app/tab2.php:1531
 msgid "You can choose to lock out/redirect latecomers"
 msgstr "您可以选择锁定/重定向迟到者"
 
@@ -9883,7 +9956,7 @@ msgstr "您可以选择使用新模板选项。注意：在旧的网络研讨会
 msgid "You can choose users who will receive email notifications."
 msgstr "您可以选择接收电子邮件通知的用户。"
 
-#: UI/app/tab2.php:1461 UI/app/tab2.php:1541
+#: UI/app/tab2.php:1472 UI/app/tab2.php:1552
 msgid ""
 "You can choose whether to redirect latecomers to a URL or to the "
 "Registration page."
@@ -9913,7 +9986,7 @@ msgid ""
 "You can edit what the webinar info block says, if you want to translate it..."
 msgstr "如果您想翻译，可以编辑网络研讨会信息块的内容..."
 
-#: UI/app/tab2.php:1721
+#: UI/app/tab2.php:1732
 msgid ""
 "You can either choose from our built-in Email Q&A (answers will be sent to "
 "attendee via email) or Chat Q&A System (answers will be sent to attendee "
@@ -9923,7 +9996,7 @@ msgstr ""
 "您可以选择我们内置的电子邮件问答（答案将通过电子邮件发送给与会者）或聊天问答系统（答案将立即通过聊天窗口发送给与会者，也可通过电子邮件发送），或使用第三方服务"
 "..."
 
-#: UI/app/tab2.php:1730
+#: UI/app/tab2.php:1741
 msgid ""
 "You can either choose from our built-in simple Q/A System, or use a 3rd "
 "party service..."
@@ -9949,13 +10022,13 @@ msgid ""
 "flare to your landing page..."
 msgstr "您可以使用重复图像作为背景，为您的登陆页面增添一些亮点..."
 
-#: UI/app/tab2.php:1669
+#: UI/app/tab2.php:1680
 msgid ""
 "You can have a repeating image to be shown as the background to add some "
 "flare to your webinar page..."
 msgstr "您可以使用重复图像作为背景，为您的网络研讨会页面增添一些亮点..."
 
-#: UI/app/tab2.php:1397
+#: UI/app/tab2.php:1408
 msgid ""
 "You can have them redirect to any URL you want after the video is done "
 "playing..."
@@ -9966,13 +10039,13 @@ msgstr "视频播放完毕后，您可以让它们重定向到您想要的任何
 msgid "You can have this notification sent out or not..."
 msgstr "您可以发送或不发送此通知..."
 
-#: UI/app/tab2.php:1978
+#: UI/app/tab2.php:1989
 msgid ""
 "You can hide or show the call in number if you have a number for viewers to "
 "call in and ask questions... "
 msgstr "如果您有一个供观众打电话提问的号码，您可以隐藏或显示来电号码..."
 
-#: UI/app/tab2.php:2071
+#: UI/app/tab2.php:2082
 msgid "You can hide or show the free give away block on the webinar page..."
 msgstr "您可以隐藏或显示网络研讨会页面上的免费赠送区块..."
 
@@ -9980,7 +10053,7 @@ msgstr "您可以隐藏或显示网络研讨会页面上的免费赠送区块...
 msgid "You can join the webinar on mobile, tablet or desktop."
 msgstr "您可以通过手机、平板电脑或台式机参加网络研讨会。"
 
-#: UI/app/tab2.php:692 UI/app/tab2.php:989 UI/app/tab2.php:1287
+#: UI/app/tab2.php:703 UI/app/tab2.php:1000 UI/app/tab2.php:1298
 #| msgid ""
 #| "You can modify default Advanced Iframe shortcode settings by pasting the "
 #| "shortcode with your own settings here."
@@ -9989,13 +10062,13 @@ msgid ""
 "placeholder with your own settings here."
 msgstr "您可以将占位符粘贴到此处，修改默认的高级 Iframe 短代码设置。"
 
-#: admin/views/tabs/general.php:165
+#: admin/views/tabs/general.php:167
 msgid ""
 "You can optionally show this text on your WebinarIgnition pages and emails. "
 "Useful for affiliate marketing."
 msgstr "您可以选择在 WebinarIgnition 页面和电子邮件中显示此文本。适用于联盟营销。"
 
-#: admin/views/tabs/general.php:205
+#: admin/views/tabs/general.php:207
 msgid ""
 "You can optionally show WebinarIgnition's logo in your email footer as part "
 "of the branding"
@@ -10030,7 +10103,7 @@ msgid ""
 "shortcodes below"
 msgstr "您可以使用下面的简码分别使用 Google Cal 和 Outlook Cal 提醒功能"
 
-#: inc/Functions/extra_functions.php:1250
+#: inc/Functions/extra_functions.php:1259
 msgid ""
 "You cannot change the status of this page, as it is used for one of your "
 "webinars. You need to delete the webinar first."
@@ -10094,7 +10167,7 @@ msgstr "你在回答这个问题..."
 msgid "You're Registered!"
 msgstr "您已注册！"
 
-#: admin/views/tabs/general.php:215 admin/views/tabs/general.php:227
+#: admin/views/tabs/general.php:217 admin/views/tabs/general.php:229
 msgid "Your Affiliate Link"
 msgstr "您的联盟链接"
 
@@ -10151,7 +10224,7 @@ msgid "Your charge description (for Stripe payment only)"
 msgstr "您的费用描述（仅适用于 Stripe 支付）"
 
 #. %s: HTML link to Advanced iFrame plugin
-#: UI/app/tab2.php:706 UI/app/tab2.php:1004 UI/app/tab2.php:1302
+#: UI/app/tab2.php:717 UI/app/tab2.php:1015 UI/app/tab2.php:1313
 #, php-format
 msgid ""
 "Your CTA content is not looking nicely? Then you can show your CTA contents "
@@ -10171,7 +10244,7 @@ msgstr "您的电子邮件地址"
 msgid "Your footer for this email only..."
 msgstr "您的页脚仅用于此电子邮件..."
 
-#: admin/views/tabs/general.php:221
+#: admin/views/tabs/general.php:223
 msgid ""
 "Your freemius affiliate link if you want to earn money from this branding. "
 "This can be used in your webinar reminder emails and in email answers to "
@@ -10182,8 +10255,8 @@ msgstr "您的自由联盟链接（如果您想从该品牌中赚钱）。可在
 msgid "Your Gift"
 msgstr "您的礼物"
 
-#: inc/lp/partials/replay_page/webinar-info.php:21
 #: inc/lp/partials/webinar_page/webinar-info.php:19
+#: inc/lp/partials/replay_page/webinar-info.php:21
 msgid "Your Host:"
 msgstr "您的东道主"
 
@@ -10200,9 +10273,9 @@ msgid "Your Name"
 msgstr "您的姓名"
 
 #: inc/lp/thankyou_cp_preview.php:178
+#: inc/lp/partials/webinar_page/webinar-info.php:22
 #: inc/lp/partials/replay_page/webinar-info.php:24
 #: inc/lp/partials/registration_page/host-info.php:34
-#: inc/lp/partials/webinar_page/webinar-info.php:22
 #: inc/lp/partials/thank_you_page/ty-ticket-host.php:33
 #: inc/lp/partials/thank_you_page/ty-ticket-host-inline.php:20
 msgid "Your Name Here"
@@ -10224,7 +10297,7 @@ msgstr ""
 msgid "Your questions to the webinar %s"
 msgstr "您向网络研讨会提出的问题 %s"
 
-#: inc/lp/console/lead.php:83
+#: inc/lp/console/lead.php:45
 msgid "Your Registrants Command Center"
 msgstr "您的注册人员指挥中心"
 
@@ -10245,8 +10318,8 @@ msgid ""
 msgstr ""
 "您从 WebinarIgnition 收到的垃圾邮件测试邮件已成功发送。返回 mail-tester.com，点击 \"然后检查您的分数 \"查看结果。"
 
-#: inc/lp/partials/replay_page/webinar-giveaway.php:16
 #: inc/lp/partials/webinar_page/webinar-giveaway.php:14
+#: inc/lp/partials/replay_page/webinar-giveaway.php:16
 msgid "Your Special Gift:"
 msgstr "您的特别礼物"
 
@@ -10262,7 +10335,7 @@ msgstr "您的网络研讨会标题"
 msgid "Your Webinar URL"
 msgstr "您的网络研讨会 URL"
 
-#: inc/callback.php:3713
+#: inc/callback.php:3845
 msgid ""
 "Your WebinarIgnition SMTP settings failed in the last attempt to use them. "
 "Webinarignition will not try using them from now on."
@@ -10282,18 +10355,6 @@ msgstr "您的<br/>时区"
 msgid "YouTube video player"
 msgstr "YouTube 视频播放器"
 
-#: admin/views/tabs/general.php:36
-msgid "{imprint}"
-msgstr "{版本说明｝"
-
-#: admin/views/tabs/general.php:35
-msgid "{privacy_policy}"
-msgstr "{隐私政策｝"
-
-#: admin/views/tabs/general.php:38
-msgid "{site_title}"
-msgstr "{网站标题｝"
-
-#: admin/views/tabs/general.php:37
-msgid "{year}"
-msgstr "{年｝"
+#: UI/dash.php:280
+msgid "– or watch an"
+msgstr "- 或观看"

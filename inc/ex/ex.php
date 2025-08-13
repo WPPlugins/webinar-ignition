@@ -56,7 +56,6 @@ foreach ( $webinar_data->ar_fields_order as $_field ) {
 				$webinar_data->lp_optin_privacy_policy :
 				__( 'Have read and understood our Privacy Policy', 'webinar-ignition' );
 			break;
-
 		case 'ar_terms_and_conditions':
 			$field_name = 'optGDPR_TC';
 			$label = ! empty( $webinar_data->lp_optin_terms_and_conditions ) ?
@@ -70,7 +69,6 @@ foreach ( $webinar_data->ar_fields_order as $_field ) {
 				$webinar_data->lp_optin_mailing_list :
 				__( 'Want to be added to our mailing list', 'webinar-ignition' );
 			break;
-
 		default:
 		
 			break;
@@ -139,7 +137,7 @@ if (!isset($meta_fields['webinar_timezone'])) {
 }
 
 // Desired field order
-$order = ['full_name', 'optEmail', 'optName', 'optLName', 'optPhone', 'webinar_timezone'];
+$order = ['full_name', 'optEmail', 'optName', 'optLName', 'optPhone', 'webinar_timezone','optSalutation'];
 
 // Reorder array
 $reordered_fields = [];
@@ -221,7 +219,6 @@ echo "\n";
 usort($results, function($a, $b) {
 	return $b->ID <=> $a->ID;
 });
-
 foreach ( $results as $r ) {
 	$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $r->ID, 'wiRegForm', 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' );
 
@@ -231,19 +228,24 @@ foreach ( $results as $r ) {
 	}else{
 		$lead_meta_data = array();
 	}
+
     echo esc_html( str_replace( ',', ' -', $r->created ) );
 	echo ',';
 	echo  $r->lead_status  === 'no' || empty($r->lead_status) ? 'No' : 'YES';
 	echo ',';
-	if(in_array('optName', array_keys($meta_fields))) {
-		echo esc_html($lead_meta_data['optName']['value'] ?? '');
+	if(in_array('full_name', array_keys($meta_fields))) {
+		echo esc_html($lead_meta_data['full_name']['value'] ?? '');
 	} else {
 		echo esc_html($r->name);
 	}
 	echo ',';
 	echo esc_html($r->email) ;
 	echo ',';
-	echo esc_html($r->name) ;
+	if(in_array('optName', array_keys($meta_fields))) {
+		echo esc_html($lead_meta_data['optName']['value'] ?? '');
+	} else {
+		echo esc_html($r->name);
+	}
 	if(in_array('optLName', array_keys($meta_fields))) {
 		echo ',';
 		echo esc_html($lead_meta_data['optLName']['value'] ?? '');
@@ -254,6 +256,10 @@ foreach ( $results as $r ) {
 	}
 	echo ',';
 	echo esc_html( !empty($r->lead_timezone) ? $r->lead_timezone : $r->lead_browser_and_os );
+	if(in_array('optSalutation', array_keys($meta_fields))) {
+		echo ',';
+		echo esc_html($lead_meta_data['optSalutation']['value'] ?? '');
+	}
 	foreach ( $order as $key ) {
 		if ( isset( $lead_meta_data[ $key ] ) ) {
 			unset( $lead_meta_data[ $key ] );

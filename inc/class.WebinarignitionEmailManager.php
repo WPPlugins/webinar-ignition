@@ -10,13 +10,25 @@ class WebinarignitionEmailManager {
 		WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 		$lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
 		$lead_id_url = ! empty( $lead ) ? $lead->hash_ID : '';
+		$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm', 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' );
 
+			if ( ! empty( $lead_meta['meta_value'] ) ) {
+				$lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
+				$lead_meta_data = WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta_data );
+			}else{
+				$lead_meta_data = array();
+			}
+			
 		if ( ! empty( $webinar_data->footer_branding ) && 'show' === $webinar_data->footer_branding ) {
 			$email_body = str_replace( '{AFFILIATE}', $webinar_data->footer_branding_url, $email_body );
 		}
 
 		$name = ! empty( $lead->name ) ? $lead->name : '';
-
+			if(in_array('full_name', array_keys($lead_meta_data))) {
+				$email_body = str_replace( '{FULLNAME}', $lead_meta_data['full_name']['value'], $email_body );
+			} else {
+				$email_body = str_replace( '{FULLNAME}', $name, $email_body );
+			}
 		$email_body = str_replace( '{LEAD_NAME}', $name, $email_body );
 		$email_body = str_replace( '{NAME}', $name, $email_body );
 		$email_body = str_replace( '{TITLE}', $webinar_data->webinar_desc, $email_body );

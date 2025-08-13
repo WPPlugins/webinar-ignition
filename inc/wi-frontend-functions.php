@@ -414,7 +414,11 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                 $datePickedAndLive = $lead->date_picked_and_live;
                 $leadTimezone = $lead->lead_timezone;
                 // Convert lead's selected time to a DateTime object
-                $leadDateTime = new DateTime($datePickedAndLive, new DateTimeZone($leadTimezone));
+                if ( $webinar_data->lp_schedule_type == 'fixed' ) {
+                    $leadDateTime = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->auto_date_fixed_submit . ' ' . $webinar_data->auto_time_fixed_submit, new DateTimeZone($leadTimezone) );
+                } else {
+                    $leadDateTime = new DateTime($datePickedAndLive, new DateTimeZone($leadTimezone));
+                }
                 // Get the current time in the same timezone as the lead
                 $currentDateTime = new DateTime("now", new DateTimeZone($leadTimezone));
                 if ( property_exists( $webinar_data, 'webinar_switch' ) && $webinar_data->webinar_switch == 'countdown' ) {
@@ -1442,9 +1446,23 @@ if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
             $webinar_id = absint( $webinar_data->id );
             $auto_tz = null;
             if ( webinarignition_is_auto( $webinar_data ) ) {
-                $expire = explode( ' ', $lead->date_picked_and_live )[0];
-                $time = explode( ' ', $lead->date_picked_and_live )[1];
-                $auto_tz = webinarignition_get_tzOffset( $lead->lead_timezone );
+                if ( $webinar_data->lp_schedule_type == 'fixed' ) {
+                    $expire = $webinar_data->auto_date_fixed_submit;
+                    $webinar_date = ( strpos( $expire, '-' ) ? explode( '-', $expire ) : explode( '/', $expire ) );
+                    if ( count( $webinar_date ) >= 3 ) {
+                        $expire = "{$webinar_date[2]}-{$webinar_date[0]}-{$webinar_date[1]}";
+                    } else {
+                        $expire = '';
+                        // Handle the case where the date format is unexpected
+                    }
+                    $time = $webinar_data->auto_time_fixed_submit;
+                    $time = gmdate( 'H:i', strtotime( $time ) );
+                    $auto_tz = webinarignition_get_tzOffset( $lead->lead_timezone );
+                } else {
+                    $expire = explode( ' ', $lead->date_picked_and_live )[0];
+                    $time = explode( ' ', $lead->date_picked_and_live )[1];
+                    $auto_tz = webinarignition_get_tzOffset( $lead->lead_timezone );
+                }
             } else {
                 $expire = $webinar_data->webinar_date;
                 $webinar_date = ( strpos( $expire, '-' ) ? explode( '-', $expire ) : explode( '/', $expire ) );

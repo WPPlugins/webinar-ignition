@@ -858,6 +858,14 @@
 			document.getElementById("webinarignition_export_leads_form").submit();
 		}
 
+		window.webinarignitionExportLeadsExample = function(type) {
+			document
+				.getElementById("webinarignition_leads_type")
+				.setAttribute("value", type);
+
+			document.getElementById("webinarignition_export_example_leads_form").submit();
+		}
+
 		window.wiShowTab = function($ID){
 			$(".consoleTabs").hide();
 			$("#" + $ID).show();

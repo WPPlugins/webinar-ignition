@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<td>
 										<div class="heading-section">
 											<?php /* Translators: %s is replaced with the user's first name */ ?>
-											<p><?php echo sprintf( esc_html__( 'Hi %s.', 'webinar-ignition' ), '{FIRSTNAME}' ); ?></p>
+											<p><?php echo sprintf( esc_html__( 'Hi %s.', 'webinar-ignition' ), '{FULLNAME}' ); ?></p>
 
 											<p><?php esc_html_e( '%%INTRO%%', 'webinar-ignition' ); ?></p>
 											

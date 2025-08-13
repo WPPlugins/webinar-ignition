@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: WebinarIgnition\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-04-07 20:53+0000\n"
-"PO-Revision-Date: 2025-07-12 03:34+0000\n"
+"PO-Revision-Date: 2025-08-07 12:45+0000\n"
 "Last-Translator: Liseth\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Loco https://localise.biz/\n"
-"X-Loco-Version: 2.8.0; wp-6.8.1; php-8.2.28\n"
+"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.11\n"
 "X-Domain: webinarignition"
 
 #: inc/lp/console/air.php:276 inc/lp/console/air.php:285
@@ -23,7 +23,7 @@ msgstr "背景の透明性"
 msgid " days"
 msgstr "日"
 
-#: inc/callback2.php:1796
+#: inc/callback2.php:1847
 msgid " has just finished watching your webinar "
 msgstr "は、あなたのウェビナーを見終わったところです。"
 
@@ -35,7 +35,7 @@ msgstr "時間"
 msgid " minutes into the webinar)"
 msgstr "分（ウェビナー開始時)"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:485
+#: inc/lp/partials/registration_page/optin-form-generate.php:487
 msgid " Your data is safe with us "
 msgstr "お客様のデータは安全に保護されます"
 
@@ -44,14 +44,14 @@ msgstr "お客様のデータは安全に保護されます"
 msgid "%%INTRO%%"
 msgstr "イントロ"
 
-#. %1$s: opening anchor tag, %2$s: closing anchor tag
-#: inc/class.WebinarignitionAjax.php:139 inc/class.WebinarignitionAjax.php:177
+#. %1$s is the privacy policy, %2$s is the imprint, %3$s is the year, %4$s is the site title.
+#: admin/views/tabs/general.php:37
 #, php-format
-msgid "%1$slogin Live console%2$s."
-msgstr "%sログイン ライブ コンソール%s。"
+msgid "%1$s | %2$s | © Copyright %3$s %4$s"
+msgstr "%1$s |%2$s |© 著作権 %3$s %4$s"
 
 #. %s: Number of registrations left
-#: UI/opt-in/dash.php:15 UI/opt-in/edit.php:15
+#: UI/opt-in/edit.php:15 UI/opt-in/dash.php:15
 #, php-format
 msgid "%s Registrations left until user can not register!"
 msgstr "ユーザーが登録できなくなるまで、残り登録数は %s です！"
@@ -80,7 +80,7 @@ msgid "* Not mapped"
 msgstr "* マッピングされていない"
 
 #: inc/shortcode_widget.php:221
-#: inc/lp/partials/registration_page/optin-form-generate.php:485
+#: inc/lp/partials/registration_page/optin-form-generate.php:487
 msgid "* Your data is safe with us *"
 msgstr "* お客様のデータは当社で安全にお預かりします。"
 
@@ -88,13 +88,25 @@ msgstr "* お客様のデータは当社で安全にお預かりします。"
 msgid "-- select page --"
 msgstr "-- セレクトページ--。"
 
-#: UI/app/tab1.php:715
+#: UI/app/tab1.php:677
 msgid "-- Select Registration Page(s) --"
 msgstr "-- 登録ページを選択する"
 
 #: inc/Functions/DateTimeFunctions.php:451
 msgid "-- Select Timezone --"
 msgstr "-- タイムゾーンを選択"
+
+#: UI/app/tab2.php:516
+msgid "100MS Integration"
+msgstr "100MS統合"
+
+#: UI/app/parts/tab2-100-ms-settings.php:33
+msgid "100MS Management Token"
+msgstr "100MS管理トークン"
+
+#: UI/app/parts/tab2-100-ms-settings.php:92
+msgid "100MS Template sub domain"
+msgstr "100MSテンプレートサブドメイン"
 
 #: UI/dash.php:101
 msgid "1:1 support"
@@ -121,14 +133,15 @@ msgstr ""
 msgid "30 days trial"
 msgstr "30日間のトライアル"
 
-#: UI/app/tab2.php:1722 UI/app/tab2.php:1731
+#: UI/app/tab2.php:1733 UI/app/tab2.php:1742
 msgid "3rd Party Service"
 msgstr "サードパーティサービス"
 
 #: inc/class-webinarignition.php:485 inc/lp/timeover.php:62
-#: inc/lp/partials/auto-video.php:111 inc/lp/partials/timeout_page/popup.php:6
+#: inc/lp/partials/auto-video.php:111
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:192
 #: inc/lp/partials/webinar_page/webinar-video.php:194
+#: inc/lp/partials/timeout_page/popup.php:6
 msgid "45 Minutes"
 msgstr "45分"
 
@@ -183,13 +196,13 @@ msgid "@ Time chosen local time "
 msgstr "@現地時間を選択しました"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:857
+#: inc/Functions/extra_functions.php:866
 #, php-format
 msgid "[%s] New User Registration"
 msgstr "[%s] 新規ユーザ登録"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:879
+#: inc/Functions/extra_functions.php:888
 #, php-format
 msgid "[%s] Your username and password"
 msgstr "[%s] ユーザ名とパスワード"
@@ -202,9 +215,9 @@ msgstr "[リマインダー】あなたのウェビナー :："
 msgid "[Reminder] Your Webinar Information"
 msgstr "[再掲】あなたのウェビナー情報"
 
+#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1168
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1835
-#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 msgid "A network error caused the media download to fail part-way."
 msgstr "ネットワークエラーにより、メディアのダウンロードが途中で失敗しました。"
 
@@ -224,11 +237,12 @@ msgid ""
 msgstr ""
 "解決策としては、MP4ファイルを使用することで、すでに見た時間を追跡して保存することができます。ページが再読み込みされると、その時点の動画を再生し続けます。"
 
-#: inc/ex/ex.php:61
+#: inc/assets/class-frontend-scripts.php:149 inc/ex/ex.php:63
+#: inc/ex/ex-example.php:63
 msgid "Accept our Terms & Conditions"
 msgstr "利用規約に同意する"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:430
+#: inc/lp/partials/registration_page/optin-form-generate.php:432
 msgid "Accept our Terms &amp; Conditions"
 msgstr "当社の利用規約に同意する"
 
@@ -244,11 +258,11 @@ msgstr "Act Nowで開く！"
 msgid "Act Now!"
 msgstr "今すぐ行動する！"
 
-#: UI/app/tab2.php:657 UI/app/tab2.php:952 UI/app/tab2.php:1252
+#: UI/app/tab2.php:668 UI/app/tab2.php:963 UI/app/tab2.php:1263
 msgid "Action Time Hide :: Minutes:Seconds"
 msgstr "動作時間 隠す :: 分:秒"
 
-#: UI/app/tab2.php:648 UI/app/tab2.php:943 UI/app/tab2.php:1243
+#: UI/app/tab2.php:659 UI/app/tab2.php:954 UI/app/tab2.php:1254
 msgid "Action Time Show :: Minutes:Seconds"
 msgstr "アクションタイムショー :：分：秒"
 
@@ -343,9 +357,9 @@ msgstr "カレンダーに追加するブロック"
 msgid "Add To Calendar Headline"
 msgstr "カレンダーに追加する ヘッドライン"
 
+#: inc/callback.php:234 inc/callback.php:732 inc/callback.php:1142
+#: inc/callback.php:1907 inc/callback.php:2922 inc/callback.php:3451
 #: inc/schedule_email_live_fn.php:128 inc/schedule_email_live_fn.php:388
-#: inc/callback.php:226 inc/callback.php:716 inc/callback.php:1121
-#: inc/callback.php:1886 inc/callback.php:2933 inc/callback.php:3317
 msgid "Add to Google Calendar"
 msgstr "グーグルカレンダーに追加"
 
@@ -362,12 +376,12 @@ msgstr "メールに配信停止リンクを追加しますか？"
 msgid "Add webhook"
 msgstr "ウェブフックを追加する"
 
-#: inc/lp/console/lead.php:176
+#: inc/lp/console/lead.php:115
 msgid "Add your CSV Code here..."
 msgstr "ここにCSVコードを追加..."
 
-#: UI/ui-com2.php:1106 UI/app/tab2.php:564 UI/app/tab2.php:570
-#: UI/app/tab2.php:1159
+#: UI/ui-com2.php:1106 UI/app/tab2.php:575 UI/app/tab2.php:581
+#: UI/app/tab2.php:1170
 msgid "Additional CTA Settings"
 msgstr "CTAの追加設定"
 
@@ -387,11 +401,11 @@ msgstr "サンキューページにのみ、bodyタグの末尾にカスタム�
 msgid "Adds custom code at the end of the body tag."
 msgstr "bodyタグの末尾にカスタムコードを追加します。"
 
-#: UI/app/tab2.php:700 UI/app/tab2.php:998 UI/app/tab2.php:1296
+#: UI/app/tab2.php:711 UI/app/tab2.php:1009 UI/app/tab2.php:1307
 msgid "Advanced iFrame"
 msgstr "高度なiFrame"
 
-#: UI/app/tab2.php:690 UI/app/tab2.php:987 UI/app/tab2.php:1285
+#: UI/app/tab2.php:701 UI/app/tab2.php:998 UI/app/tab2.php:1296
 msgid "Advanced Iframe Shortcode"
 msgstr "高度なIframeショートコード"
 
@@ -430,7 +444,7 @@ msgstr "All Rights Reserved"
 msgid "All Shortcodes"
 msgstr "すべてのショートコード"
 
-#: inc/lp/console/lead.php:84
+#: inc/lp/console/lead.php:46
 msgid "All the stats you will need for your registrants..."
 msgstr "登録者に必要なすべての統計..."
 
@@ -438,19 +452,19 @@ msgstr "登録者に必要なすべての統計..."
 msgid "All Webinar Categories"
 msgstr "すべてのウェビナー・カテゴリー"
 
-#: inc/lp/console/lead.php:65
+#: inc/lp/console/lead.php:17
 msgid "All your Registrants / Leads for the event..."
 msgstr "イベントの登録者/リードをすべて..."
 
-#: UI/app/tab2.php:1761
+#: UI/app/tab2.php:1772
 msgid "Allow"
 msgstr "許可する"
 
-#: admin/views/tabs/general.php:253
+#: admin/views/tabs/general.php:255
 msgid "Allow auto-login on registration?"
 msgstr "登録時の自動ログインを許可する？"
 
-#: UI/app/tab2.php:1758
+#: UI/app/tab2.php:1769
 msgid "Allow update name and email"
 msgstr "名前とメールアドレスの更新を許可する"
 
@@ -460,20 +474,21 @@ msgid ""
 "pages"
 msgstr "他のプラグインで、WebinarIgnitionのページにカスタムスクリプトやスタイルを組み込むことができるようにする。"
 
-#: UI/app/tab2.php:827
+#: UI/app/tab2.php:838
 msgid "Always Show CTA"
 msgstr "常にCTAを表示する"
 
-#: inc/lp/replay.php:21 inc/lp/countdown.php:9 inc/lp/webinar-modern.php:241
-#: inc/lp/thankyou_cp.php:19 inc/lp/thankyou_cp_preview.php:18
-#: inc/lp/webinar-classic.php:157
+#: inc/lp/countdown.php:9 inc/lp/thankyou_cp_preview.php:18
+#: inc/lp/replay.php:21 inc/lp/thankyou_cp.php:19
+#: inc/lp/webinar-classic.php:157 inc/lp/webinar-modern.php:241
 #: inc/lp/partials/registration_page/header.php:25
 msgid "Amazing Webinar"
 msgstr "アメージングウェビナー"
 
-#: inc/lp/unsubscribed.php:7 inc/lp/unsubscribed.php:11 inc/lp/closed.php:7
-#: inc/lp/closed.php:11 inc/lp/timeover.php:7 inc/lp/timeover.php:17
+#: inc/lp/closed.php:7 inc/lp/closed.php:11
 #: inc/lp/single_lead_notice_page.php:12 inc/lp/single_lead_notice_page.php:16
+#: inc/lp/unsubscribed.php:7 inc/lp/unsubscribed.php:11 inc/lp/timeover.php:7
+#: inc/lp/timeover.php:17
 msgid "Amazing Webinar Training 101"
 msgstr "驚異のウェビナートレーニング101"
 
@@ -487,7 +502,7 @@ msgstr "すべての情報を記載した電子メールを送信しています
 msgid "Answer Body"
 msgstr "アンサーボディ"
 
-#: UI/app/tab2.php:1827
+#: UI/app/tab2.php:1838
 msgid "Answer Bubbles Color"
 msgstr "アンサーバブルカラー"
 
@@ -536,8 +551,8 @@ msgstr "webinarignition.com PROのライセンスキーを本当にアクティ�
 msgid "Are You Sure You Want To Delete This Campaign?"
 msgstr "本当にこのキャンペーンを削除しますか？"
 
-#: inc/assets/class-frontend-scripts.php:73
 #: inc/assets/class-admin-scripts.php:248
+#: inc/assets/class-frontend-scripts.php:73
 msgid "Are You Sure You Want To Delete This Lead?"
 msgstr "このリードを削除してもよろしいですか？"
 
@@ -559,7 +574,7 @@ msgstr "このキャンペーンの視聴履歴をすべてリセットしても
 msgid "Ask Your Question Here..."
 msgstr "ご質問はこちらからどうぞ..."
 
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:48
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:51
 msgid "At"
 msgstr "にて"
 
@@ -571,15 +586,16 @@ msgstr "で"
 msgid "at 5pm Eastern, 2pm Pacific"
 msgstr "東部時間午後5時、西部時間午後2時"
 
-#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:176
+#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:177
+#: inc/ex/ex-example.php:170
 msgid "Attended"
 msgstr "出席した"
 
-#: inc/lp/console/lead.php:225
+#: inc/lp/console/lead.php:174
 msgid "Attended Event"
 msgstr "参加イベント"
 
-#: inc/lp/console/lead.php:202
+#: inc/lp/console/lead.php:151
 msgid "attended live event"
 msgstr "ライブイベントに参加"
 
@@ -587,15 +603,15 @@ msgstr "ライブイベントに参加"
 msgid "Attendees Webinar Time"
 msgstr "出席者 ウェビナー開催時間"
 
+#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1142
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1809
-#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
 msgid "Audio Player"
 msgstr "オーディオプレーヤー"
 
+#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1166
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1833
-#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 msgid "Audio Track"
 msgstr "オーディオトラック"
 
@@ -607,15 +623,15 @@ msgstr "オーストラリア"
 msgid "Authentication failed: "
 msgstr "認証に失敗しました："
 
-#: admin/views/tabs/general.php:241
+#: admin/views/tabs/general.php:243
 msgid "Auto Clean Log Database?"
 msgstr "オートクリーンログデータベース？"
 
-#: admin/views/tabs/general.php:278
+#: admin/views/tabs/general.php:280
 msgid "Auto Login Registration shortcode"
 msgstr "自動ログイン登録ショートコード"
 
-#: UI/app/tab1.php:464
+#: UI/app/tab1.php:426
 msgid "auto set"
 msgstr "オートセット"
 
@@ -627,7 +643,7 @@ msgstr "オートウェビナー"
 msgid "Auto Webinar - Setting Up An Evergreen Webinar"
 msgstr "オート・ウェビナー - エバーグリーン・ウェビナーの設定"
 
-#: UI/app/tab2.php:554
+#: UI/app/tab2.php:565
 msgid "Auto Webinar Actions"
 msgstr "オートウェビナーアクション"
 
@@ -651,11 +667,11 @@ msgstr "自動ウェビナー・ビデオ・フォーマット＆ファイル・
 msgid "Autofill Registration URL:"
 msgstr "登録URLの自動入力："
 
-#: admin/views/tabs/general.php:259
+#: admin/views/tabs/general.php:261
 msgid "Automatically log-in user on webinar registration."
 msgstr "ウェビナー登録時にユーザーを自動でログインさせる。"
 
-#: inc/Functions/extra_functions.php:593
+#: inc/Functions/extra_functions.php:602
 msgid "Autoresponder (AR) data submitted!"
 msgstr "オートレスポンダー(AR)データ提出!"
 
@@ -664,7 +680,7 @@ msgid "Available Fields:"
 msgstr "利用可能なフィールド"
 
 #. %s: URL to the WebinarIgnition dashboard
-#: UI/app/tab2.php:1093
+#: UI/app/tab2.php:1104
 #, php-format
 msgid ""
 "Available only in Ultimate version, <a href=\"%s\" target=\"_blank\">get it "
@@ -683,13 +699,13 @@ msgstr "利用可能なショートコード"
 msgid "Aweber Integration Tutorial"
 msgstr "Aweberインテグレーション・チュートリアル"
 
+#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1155
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1822
-#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 msgid "Background"
 msgstr "背景"
 
-#: UI/app/tab2.php:1659 UI/app/tab3.php:540
+#: UI/app/tab2.php:1670 UI/app/tab3.php:540
 msgid "Background Color"
 msgstr "背景色"
 
@@ -697,7 +713,7 @@ msgstr "背景色"
 msgid "Background color"
 msgstr "背景色"
 
-#: admin/views/tabs/general.php:190
+#: admin/views/tabs/general.php:192
 msgid ""
 "Background color for branding. Make sure your branding text is visible to "
 "avail free registrations."
@@ -707,19 +723,19 @@ msgstr "ブランディングのための背景色です。無料会員登録の
 msgid "Background Style Settings"
 msgstr "背景のスタイル設定"
 
-#: UI/app/tab2.php:1609 UI/app/tab3.php:485
+#: UI/app/tab2.php:1620 UI/app/tab3.php:485
 msgid "Banner Background Color"
 msgstr "バナーの背景色"
 
-#: UI/app/tab2.php:1598 UI/app/tab3.php:474 UI/app/tab3.php:899
+#: UI/app/tab2.php:1609 UI/app/tab3.php:474 UI/app/tab3.php:899
 msgid "Banner Background Style"
 msgstr "バナー背景のスタイル"
 
-#: UI/app/tab2.php:1629 UI/app/tab3.php:505
+#: UI/app/tab2.php:1640 UI/app/tab3.php:505
 msgid "Banner Image URL:"
 msgstr "バナー画像のURLです："
 
-#: UI/app/tab2.php:1619 UI/app/tab3.php:495
+#: UI/app/tab2.php:1630 UI/app/tab3.php:495
 msgid "Banner Repeating BG Image"
 msgstr "バナー 繰り返し表示するBG画像"
 
@@ -750,9 +766,9 @@ msgstr "メリット, KBリンク"
 msgid "Best Email: "
 msgstr "ベストメールです："
 
+#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1148
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1815
-#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 msgid "Black"
 msgstr "ブラック"
 
@@ -770,10 +786,10 @@ msgstr "ブラックリスト"
 msgid "Blacklist Dates"
 msgstr "ブラックリストの日程"
 
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1151
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1818
 #: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
-#: UI/app/tab3.php:1482 UI/app/tab3.php:1493
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1151
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1482
+#: UI/app/tab3.php:1493
 msgid "Blue"
 msgstr "ブルー"
 
@@ -794,19 +810,19 @@ msgstr "本文のフォントサイズ"
 msgid "Body text line-height"
 msgstr "本文のラインハイト"
 
-#: admin/views/tabs/general.php:113
+#: admin/views/tabs/general.php:115
 msgid "Brand Color"
 msgstr "ブランドカラー"
 
-#: admin/views/tabs/general.php:127
+#: admin/views/tabs/general.php:129
 msgid "Brand Contrast Color"
 msgstr "ブランドコントラストカラー"
 
-#: admin/views/tabs/general.php:184
+#: admin/views/tabs/general.php:186
 msgid "Branding Background color"
 msgstr "ブランディング 背景色"
 
-#: admin/views/tabs/general.php:172
+#: admin/views/tabs/general.php:174
 msgid "Branding Copy"
 msgstr "ブランディングコピー"
 
@@ -822,7 +838,7 @@ msgstr "ブロードキャスト・メッセージの設定"
 msgid "but this server's installed version is older:"
 msgstr "ただし、このサーバーにインストールされているバージョンは古いです。"
 
-#: UI/app/tab2.php:117 UI/app/tab2.php:1803
+#: UI/app/tab2.php:117 UI/app/tab2.php:1814
 msgid "Button Color"
 msgstr "ボタンカラー"
 
@@ -834,7 +850,7 @@ msgstr "ボタン設定"
 msgid "Buy Now"
 msgstr "今すぐ購入"
 
-#: inc/callback.php:318 inc/callback.php:825
+#: inc/callback.php:326 inc/callback.php:841
 msgid "By"
 msgstr "による"
 
@@ -865,19 +881,19 @@ msgid ""
 "registration. You can disable this here.."
 msgstr "デフォルトでは、登録後、参加者はサンキュー/コンファームページに送られます。この機能を無効にすることができます。"
 
-#: UI/app/tab2.php:1987
+#: UI/app/tab2.php:1998
 msgid "Call In Copy"
 msgstr "コールインコピー"
 
-#: UI/app/tab2.php:1995
+#: UI/app/tab2.php:2006
 msgid "Call In Phone Copy Color"
 msgstr "コールインフォンコピーカラー"
 
-#: UI/app/tab2.php:2003
+#: UI/app/tab2.php:2014
 msgid "Call In Phone Number"
 msgstr "コールイン電話番号"
 
-#: UI/app/tab2.php:777
+#: UI/app/tab2.php:788
 msgid "Call-To-Actions Settings"
 msgstr "コールトゥアクションの設定"
 
@@ -885,21 +901,21 @@ msgstr "コールトゥアクションの設定"
 msgid "Cancel Saving"
 msgstr "保存をキャンセルする"
 
+#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1143
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1810
-#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
 msgid "Caption Settings Dialog"
 msgstr "キャプション設定ダイアログ"
 
+#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1161
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1828
-#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 msgid "Captions"
 msgstr "キャプション"
 
+#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1165
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1832
-#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 msgid "Captions off"
 msgstr "字幕オフ"
 
@@ -914,8 +930,8 @@ msgstr "カード番号"
 msgid "Categories"
 msgstr "カテゴリー"
 
-#: UI/app/tab2.php:592 UI/app/tab2.php:606 UI/app/tab2.php:886
-#: UI/app/tab2.php:901 UI/app/tab2.php:1189 UI/app/tab2.php:1203
+#: UI/app/tab2.php:603 UI/app/tab2.php:617 UI/app/tab2.php:897
+#: UI/app/tab2.php:912 UI/app/tab2.php:1200 UI/app/tab2.php:1214
 #: admin/views/tabs/email-templates.php:91
 msgid "Center"
 msgstr "センター"
@@ -928,9 +944,9 @@ msgstr "メール変更"
 msgid "Changelog"
 msgstr "チェンジログ"
 
+#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1162
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1829
-#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
 msgid "Chapters"
 msgstr "各章"
 
@@ -946,24 +962,24 @@ msgstr "驚きのウェビナー有料化"
 msgid "Chat"
 msgstr "チャット"
 
-#: UI/app/tab2.php:1722
+#: UI/app/tab2.php:1733
 msgid "Chat Q&A"
 msgstr "チャットQ&A"
 
-#: inc/class.WebinarignitionAjax.php:119 inc/class.WebinarignitionAjax.php:548
+#: inc/class.WebinarignitionAjax.php:123 inc/class.WebinarignitionAjax.php:480
 msgid "Cheating, huh!!!"
 msgstr "浮気か！！！（笑）！"
 
 #: inc/class.WebinarignitionLicense.php:806
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
-#: inc/class.WebinarignitionAjax.php:76 inc/class.WebinarignitionAjax.php:84
-#: inc/class.WebinarignitionAjax.php:210 inc/class.WebinarignitionAjax.php:216
-#: inc/class.WebinarignitionAjax.php:262 inc/class.WebinarignitionAjax.php:288
-#: inc/class.WebinarignitionAjax.php:299 inc/class.WebinarignitionAjax.php:843
+#: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
+#: inc/class.WebinarignitionAjax.php:142 inc/class.WebinarignitionAjax.php:148
+#: inc/class.WebinarignitionAjax.php:194 inc/class.WebinarignitionAjax.php:220
+#: inc/class.WebinarignitionAjax.php:231 inc/class.WebinarignitionAjax.php:775
 msgid "Cheating, huh!!!."
 msgstr "浮気か！！！！。"
 
-#: inc/callback.php:929
+#: inc/callback.php:950
 msgid "Cheating, huh!!!.1"
 msgstr "浮気か！！1"
 
@@ -991,7 +1007,7 @@ msgid ""
 "existing and upcoming features"
 msgstr "<a href=\"%s\" target=\"_blank\">ホームページ</a>で、既存および今後のすべての機能をご覧ください。"
 
-#: UI/app/tab2.php:1611 UI/app/tab3.php:487
+#: UI/app/tab2.php:1622 UI/app/tab3.php:487
 msgid ""
 "Choose a color for the top banner area, this will fill the entire top banner "
 "area..."
@@ -1031,7 +1047,7 @@ msgstr "日付の見出しを選ぶ"
 msgid "Choose Date Sub-Headline"
 msgstr "日付を選ぶ 小見出し"
 
-#: UI/app/tab2.php:1760
+#: UI/app/tab2.php:1771
 msgid "Choose if visitor can change name or email in Q&A section."
 msgstr "Q&Aの欄で、訪問者が名前やメールを変更できるかどうかを選択します。"
 
@@ -1170,28 +1186,28 @@ msgstr ""
 "設定が使用されることを意味します。"
 
 #: inc/lp/replay.php:175 inc/lp/webinar-classic.php:276
-#: inc/lp/partials/replay_page/webinar-video.php:33
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:144
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:91
 #: inc/lp/partials/webinar_page/webinar-video.php:94
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:144
+#: inc/lp/partials/replay_page/webinar-video.php:33
 msgid "Click for sound"
 msgstr "クリックすると音が出ます"
 
-#: inc/lp/webinar-modern.php:193 inc/lp/webinar-modern.php:504
-#: inc/assets/class-frontend-scripts.php:55
+#: inc/assets/class-frontend-scripts.php:55 inc/lp/webinar-modern.php:193
+#: inc/lp/webinar-modern.php:504
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:67
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:156
 msgid "Click Here"
 msgstr "こちらをクリックしてください。"
 
-#: inc/lp/webinar-modern.php:477 inc/lp/partials/additional-cta.php:50
-#: inc/lp/partials/additional-overlay-cta.php:39
+#: inc/lp/webinar-modern.php:477 inc/lp/partials/additional-overlay-cta.php:39
+#: inc/lp/partials/additional-cta.php:50
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:122
 msgid "Click here"
 msgstr "こちらをクリック"
 
-#: inc/lp/webinar-modern.php:619 inc/lp/partials/additional-cta.php:90
-#: inc/lp/partials/additional-overlay-cta.php:125
+#: inc/lp/webinar-modern.php:619 inc/lp/partials/additional-overlay-cta.php:125
+#: inc/lp/partials/additional-cta.php:90
 #: inc/lp/partials/main-overlay-cta.php:129
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:242
 msgid "Click Here To Grab Your Copy Now"
@@ -1201,7 +1217,7 @@ msgstr "今すぐコピーを手に入れるには、ここをクリックして
 msgid "Click here to preview your email template"
 msgstr "メールテンプレートのプレビューはこちら"
 
-#: admin/views/tabs/general.php:148
+#: admin/views/tabs/general.php:150
 msgid "Click here to preview your webinar page template"
 msgstr "ウェビナーページのテンプレートをプレビューするには、ここをクリックします。"
 
@@ -1227,12 +1243,12 @@ msgstr "以下のリンクをクリックすると参加できます。"
 msgid "Click to send the email test."
 msgstr "クリックすると、メールテストが送信されます。"
 
+#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
+#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1144
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1173
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1811
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1840
-#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
-#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
 #: inc/lp/console/air.php:100
 msgid "Close"
 msgstr "閉じる"
@@ -1245,13 +1261,13 @@ msgstr "打ち上げる"
 msgid "Close answer form"
 msgstr "クローズアンサーフォーム"
 
+#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1163
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1830
-#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 msgid "Close Modal Dialog"
 msgstr "モーダルダイアログを閉じる"
 
-#: UI/app/tab1.php:81 vendor/webinarignitiongrid/class.wig.php:612
+#: vendor/webinarignitiongrid/class.wig.php:612 UI/app/tab1.php:81
 #: inc/lp/console/dash.php:61
 msgid "Closed"
 msgstr "終了しました"
@@ -1276,7 +1292,7 @@ msgstr "比較/地図"
 msgid "Comparison Chart"
 msgstr "比較表"
 
-#: inc/Functions/extra_functions.php:596
+#: inc/Functions/extra_functions.php:605
 msgid "Confirm code"
 msgstr "コードの確認"
 
@@ -1315,19 +1331,18 @@ msgstr "保存を続行する"
 msgid "Copied"
 msgstr "コピー"
 
-#: UI/shortcodes_descriptions/reg-main-headline.php:20
-#: UI/shortcodes_descriptions/reg-video-area.php:18
-#: UI/shortcodes_descriptions/reg-sales-copy.php:25
-#: UI/shortcodes_descriptions/reg-banner.php:26
-#: UI/shortcodes_descriptions/reg-banner.php:41
-#: UI/shortcodes_descriptions/reg-banner.php:65
-#: UI/shortcodes_descriptions/reg-sales-headline.php:17
 #: UI/shortcodes_descriptions/global-lead-name.php:30
 #: UI/shortcodes_descriptions/global-lead-name.php:42
 #: UI/shortcodes_descriptions/global-lead-name.php:51
 #: UI/shortcodes_descriptions/global-lead-name.php:70
 #: UI/shortcodes_descriptions/global-lead-name.php:84
 #: UI/shortcodes_descriptions/global-lead-name.php:94
+#: UI/shortcodes_descriptions/reg-video-area.php:18
+#: UI/shortcodes_descriptions/reg-banner.php:26
+#: UI/shortcodes_descriptions/reg-banner.php:41
+#: UI/shortcodes_descriptions/reg-banner.php:65
+#: UI/shortcodes_descriptions/reg-sales-headline.php:17
+#: UI/shortcodes_descriptions/reg-sales-copy.php:25
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:43
 #: UI/shortcodes_descriptions/reg-optin-form.php:43
 #: UI/shortcodes_descriptions/reg-optin-form.php:60
@@ -1337,103 +1352,87 @@ msgstr "コピー"
 #: UI/shortcodes_descriptions/reg-optin-form.php:116
 #: UI/shortcodes_descriptions/reg-optin-form.php:124
 #: UI/shortcodes_descriptions/reg-optin-form.php:131
+#: UI/shortcodes_descriptions/reg-main-headline.php:20
 msgid "Copied!"
 msgstr "コピーした！"
 
+#: UI/shortcodes_descriptions/countdown-main-headline.php:22
+#: UI/shortcodes_descriptions/ty-message-area.php:19
+#: UI/shortcodes_descriptions/ty-headline.php:27
+#: UI/shortcodes_descriptions/replay-video.php:20
+#: UI/shortcodes_descriptions/countdown-headline.php:29
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
+#: UI/shortcodes_descriptions/ty-share-gift.php:18
+#: UI/shortcodes_descriptions/ty-share-gift.php:33
+#: UI/shortcodes_descriptions/webinar-qa.php:20
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
+#: UI/shortcodes_descriptions/replay-giveaway.php:17
+#: UI/shortcodes_descriptions/sidebar.php:18
+#: UI/shortcodes_descriptions/ty-ticket-host.php:25
+#: UI/shortcodes_descriptions/ty-ticket-host.php:31
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
+#: UI/shortcodes_descriptions/webinar-info.php:20
+#: UI/shortcodes_descriptions/replay-cta.php:17
+#: UI/shortcodes_descriptions/webinar-cta.php:17
+#: UI/shortcodes_descriptions/countdown-signup.php:20
+#: UI/shortcodes_descriptions/replay-info.php:18
+#: UI/shortcodes_descriptions/ty-webinar-url.php:19
+#: UI/shortcodes_descriptions/ty-webinar-url.php:38
+#: UI/shortcodes_descriptions/global-lead-email.php:20
+#: UI/shortcodes_descriptions/webinar-video-cta.php:17
 #: UI/shortcodes_descriptions/ty-ticket-date.php:25
 #: UI/shortcodes_descriptions/ty-ticket-date.php:45
 #: UI/shortcodes_descriptions/ty-ticket-date.php:66
 #: UI/shortcodes_descriptions/ty-ticket-date.php:85
-#: UI/shortcodes_descriptions/ty-ticket-host.php:25
-#: UI/shortcodes_descriptions/ty-ticket-host.php:31
-#: UI/shortcodes_descriptions/ty-webinar-url.php:19
-#: UI/shortcodes_descriptions/ty-webinar-url.php:38
-#: UI/shortcodes_descriptions/countdown-headline.php:29
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
-#: UI/shortcodes_descriptions/webinar-video-cta.php:17
-#: UI/shortcodes_descriptions/global-lead-email.php:20
-#: UI/shortcodes_descriptions/countdown-signup.php:20
-#: UI/shortcodes_descriptions/ty-share-gift.php:18
-#: UI/shortcodes_descriptions/ty-share-gift.php:33
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
-#: UI/shortcodes_descriptions/webinar-cta.php:17
-#: UI/shortcodes_descriptions/countdown-counter.php:17
-#: UI/shortcodes_descriptions/ty-headline.php:27
-#: UI/shortcodes_descriptions/ty-countdown.php:17
-#: UI/shortcodes_descriptions/replay-info.php:18
-#: UI/shortcodes_descriptions/replay-main-headline.php:18
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
-#: UI/shortcodes_descriptions/countdown-main-headline.php:22
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
-#: UI/shortcodes_descriptions/webinar-qa.php:20
-#: UI/shortcodes_descriptions/replay-cta.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
-#: UI/shortcodes_descriptions/ty-message-area.php:19
 #: UI/shortcodes_descriptions/webinar-giveaway.php:18
-#: UI/shortcodes_descriptions/sidebar.php:18
-#: UI/shortcodes_descriptions/webinar-info.php:20
-#: UI/shortcodes_descriptions/replay-giveaway.php:17
-#: UI/shortcodes_descriptions/replay-video.php:20 UI/app/tab1.php:631
+#: UI/shortcodes_descriptions/countdown-counter.php:17
+#: UI/shortcodes_descriptions/ty-countdown.php:17
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
+#: UI/shortcodes_descriptions/replay-main-headline.php:18 UI/app/tab1.php:593
 msgid "Copied. Input into your content!"
 msgstr "コピーされる。自分のコンテンツにインプットする！"
 
 #: UI/create.php:65 UI/ui-com2.php:1314
-#: UI/shortcodes_descriptions/ty-ticket-date.php:24
-#: UI/shortcodes_descriptions/ty-ticket-date.php:44
-#: UI/shortcodes_descriptions/ty-ticket-date.php:65
-#: UI/shortcodes_descriptions/ty-ticket-date.php:84
-#: UI/shortcodes_descriptions/reg-main-headline.php:19
-#: UI/shortcodes_descriptions/reg-video-area.php:17
-#: UI/shortcodes_descriptions/ty-ticket-host.php:24
-#: UI/shortcodes_descriptions/ty-ticket-host.php:30
-#: UI/shortcodes_descriptions/ty-webinar-url.php:18
-#: UI/shortcodes_descriptions/ty-webinar-url.php:37
+#: UI/shortcodes_descriptions/countdown-main-headline.php:21
+#: UI/shortcodes_descriptions/ty-message-area.php:18
+#: UI/shortcodes_descriptions/ty-headline.php:26
+#: UI/shortcodes_descriptions/replay-video.php:19
 #: UI/shortcodes_descriptions/countdown-headline.php:28
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
-#: UI/shortcodes_descriptions/reg-sales-copy.php:24
-#: UI/shortcodes_descriptions/webinar-video-cta.php:16
-#: UI/shortcodes_descriptions/global-lead-email.php:19
-#: UI/shortcodes_descriptions/countdown-signup.php:19
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
 #: UI/shortcodes_descriptions/ty-share-gift.php:17
 #: UI/shortcodes_descriptions/ty-share-gift.php:32
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
-#: UI/shortcodes_descriptions/webinar-cta.php:16
-#: UI/shortcodes_descriptions/countdown-counter.php:16
-#: UI/shortcodes_descriptions/ty-headline.php:26
-#: UI/shortcodes_descriptions/reg-banner.php:25
-#: UI/shortcodes_descriptions/reg-banner.php:40
-#: UI/shortcodes_descriptions/reg-banner.php:64
-#: UI/shortcodes_descriptions/ty-countdown.php:16
-#: UI/shortcodes_descriptions/reg-sales-headline.php:16
-#: UI/shortcodes_descriptions/replay-info.php:17
-#: UI/shortcodes_descriptions/replay-main-headline.php:17
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
+#: UI/shortcodes_descriptions/webinar-qa.php:19
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
 #: UI/shortcodes_descriptions/global-lead-name.php:29
 #: UI/shortcodes_descriptions/global-lead-name.php:41
 #: UI/shortcodes_descriptions/global-lead-name.php:50
 #: UI/shortcodes_descriptions/global-lead-name.php:69
 #: UI/shortcodes_descriptions/global-lead-name.php:83
 #: UI/shortcodes_descriptions/global-lead-name.php:93
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
-#: UI/shortcodes_descriptions/countdown-main-headline.php:21
+#: UI/shortcodes_descriptions/replay-giveaway.php:16
+#: UI/shortcodes_descriptions/sidebar.php:17
+#: UI/shortcodes_descriptions/ty-ticket-host.php:24
+#: UI/shortcodes_descriptions/ty-ticket-host.php:30
+#: UI/shortcodes_descriptions/reg-video-area.php:17
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
+#: UI/shortcodes_descriptions/reg-banner.php:25
+#: UI/shortcodes_descriptions/reg-banner.php:40
+#: UI/shortcodes_descriptions/reg-banner.php:64
+#: UI/shortcodes_descriptions/reg-sales-headline.php:16
+#: UI/shortcodes_descriptions/reg-sales-copy.php:24
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:21
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:42
-#: UI/shortcodes_descriptions/webinar-qa.php:19
-#: UI/shortcodes_descriptions/replay-cta.php:16
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
-#: UI/shortcodes_descriptions/ty-message-area.php:18
-#: UI/shortcodes_descriptions/webinar-giveaway.php:17
-#: UI/shortcodes_descriptions/sidebar.php:17
-#: UI/shortcodes_descriptions/webinar-info.php:19
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
 #: UI/shortcodes_descriptions/reg-optin-form.php:42
 #: UI/shortcodes_descriptions/reg-optin-form.php:59
 #: UI/shortcodes_descriptions/reg-optin-form.php:71
@@ -1442,15 +1441,32 @@ msgstr "コピーされる。自分のコンテンツにインプットする！
 #: UI/shortcodes_descriptions/reg-optin-form.php:115
 #: UI/shortcodes_descriptions/reg-optin-form.php:123
 #: UI/shortcodes_descriptions/reg-optin-form.php:130
-#: UI/shortcodes_descriptions/replay-giveaway.php:16
-#: UI/shortcodes_descriptions/replay-video.php:19 UI/app/tab2.php:763
-#: UI/app/tab2.php:1062 UI/app/tab2.php:1361 UI/app/tab1.php:630
+#: UI/shortcodes_descriptions/webinar-info.php:19
+#: UI/shortcodes_descriptions/replay-cta.php:16
+#: UI/shortcodes_descriptions/webinar-cta.php:16
+#: UI/shortcodes_descriptions/countdown-signup.php:19
+#: UI/shortcodes_descriptions/replay-info.php:17
+#: UI/shortcodes_descriptions/ty-webinar-url.php:18
+#: UI/shortcodes_descriptions/ty-webinar-url.php:37
+#: UI/shortcodes_descriptions/global-lead-email.php:19
+#: UI/shortcodes_descriptions/webinar-video-cta.php:16
+#: UI/shortcodes_descriptions/ty-ticket-date.php:24
+#: UI/shortcodes_descriptions/ty-ticket-date.php:44
+#: UI/shortcodes_descriptions/ty-ticket-date.php:65
+#: UI/shortcodes_descriptions/ty-ticket-date.php:84
+#: UI/shortcodes_descriptions/webinar-giveaway.php:17
+#: UI/shortcodes_descriptions/countdown-counter.php:16
+#: UI/shortcodes_descriptions/ty-countdown.php:16
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
+#: UI/shortcodes_descriptions/reg-main-headline.php:19
+#: UI/shortcodes_descriptions/replay-main-headline.php:17 UI/app/tab2.php:774
+#: UI/app/tab2.php:1073 UI/app/tab2.php:1372 UI/app/tab1.php:592
 #: inc/lp/console/air.php:365
 #| msgid "Copy"
 msgid "copy"
 msgstr "写し"
 
-#: UI/app/tab1.php:923
+#: UI/app/tab1.php:885
 msgid ""
 "Copy & paste this code to the target website: Open the WebinarIgniton "
 "Dashboard, click the \"Create a new webinar\" button, select \"Import "
@@ -1464,11 +1480,11 @@ msgstr ""
 msgid "Copy / Settings for the closed page - when the replay has expired..."
 msgstr "閉じたページのコピー／設定-リプレイの有効期限が切れてしまった場合...。"
 
-#: UI/app/tab2.php:2059
+#: UI/app/tab2.php:2070
 msgid "Copy / Settings for the give away block... (not required)"
 msgstr "コピー／プレゼントブロックの設定...（必須ではありません。）"
 
-#: UI/app/tab2.php:1868
+#: UI/app/tab2.php:1879
 msgid "Copy / Settings for the turn up speakers copy..."
 msgstr "コピー / ターンアップスピーカーコピーの設定..."
 
@@ -1482,13 +1498,22 @@ msgstr ""
 "mail-tester.comのメールアドレスをコピーして下の欄に貼り付け、「メールを送信する」ボタンをクリックします。その後、Mail-tester."
 "comのウェブサイトに戻り、「Then check your score」ボタンをクリックすると、スパム度テストの結果が表示されます。"
 
-#: UI/app/tab2.php:2092
+#: UI/app/tab2.php:2103
 msgid "Copy for the give away, can anything you want here..."
 msgstr "プレゼント用のコピー、ここにあるものは何でもOKです...。"
 
 #: UI/app/tab3.php:609
 msgid "Copy for the main headline on the landing page..."
 msgstr "ランディングページの大見出しに使うコピー..."
+
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:80
+msgid ""
+"Copy the subdomain of the selected template and paste it below field it will "
+"belike this test-subdomain.app.100ms.live."
+msgstr ""
+"選択したテンプレートのサブドメインをコピーして、フィールドの下に貼り付けると、次のようになります test-subdomain.app.100ms."
+"live。"
 
 #: UI/app/tab1.php:63 inc/lp/console/dash.php:58
 msgid "Countdown"
@@ -1542,7 +1567,7 @@ msgstr "新しいウェビナーを作成する"
 msgid "Create New"
 msgstr "新規作成"
 
-#: UI/app/tab2.php:1378
+#: UI/app/tab2.php:1389
 msgid "Create New CTA"
 msgstr "新しいCTAを作成する"
 
@@ -1558,7 +1583,7 @@ msgstr "ウェビナーの新規作成"
 msgid "Create Webinar"
 msgstr "ウェビナーの作成"
 
-#: UI/editapp.php:75 UI/webinars-list.php:42
+#: UI/webinars-list.php:42 UI/editapp.php:75
 msgid "Created"
 msgstr "作成された"
 
@@ -1574,7 +1599,7 @@ msgstr "CSVダウンロードキー"
 msgid "CTA "
 msgstr "CTA"
 
-#: UI/app/tab2.php:603 UI/app/tab2.php:898 UI/app/tab2.php:1200
+#: UI/app/tab2.php:614 UI/app/tab2.php:909 UI/app/tab2.php:1211
 msgid "CTA Alignment"
 msgstr "CTAアライメント"
 
@@ -1593,39 +1618,39 @@ msgstr "CTAエリア - 動画/画像/グリッド設定"
 msgid "CTA Area - Video / Image Settings"
 msgstr "CTAエリア - 動画・画像設定"
 
-#: UI/app/tab3.php:642 UI/app/tab4.php:152
+#: UI/app/tab4.php:152 UI/app/tab3.php:642
 msgid "CTA Area Background Color"
 msgstr "CTAエリア背景色"
 
-#: UI/app/tab2.php:752 UI/app/tab2.php:1049 UI/app/tab2.php:1350
+#: UI/app/tab2.php:763 UI/app/tab2.php:1060 UI/app/tab2.php:1361
 msgid "CTA background transparancy"
 msgstr "CTA背景透過率"
 
-#: UI/app/tab2.php:478 UI/app/tab2.php:790
+#: UI/app/tab2.php:478 UI/app/tab2.php:801
 msgid "CTA Border Desktop"
 msgstr "CTAボーダーデスクトップ"
 
-#: UI/app/tab2.php:487 UI/app/tab2.php:799
+#: UI/app/tab2.php:487 UI/app/tab2.php:810
 msgid "CTA Border Mobile"
 msgstr "CTAボーダーモバイル"
 
-#: UI/app/tab2.php:1027
+#: UI/app/tab2.php:1038
 msgid "CTA Button Color"
 msgstr "CTAボタンの色"
 
-#: UI/app/tab2.php:713 UI/app/tab2.php:1011 UI/app/tab2.php:1309
+#: UI/app/tab2.php:724 UI/app/tab2.php:1022 UI/app/tab2.php:1320
 msgid "CTA Button Copy"
 msgstr "CTAボタンコピー"
 
-#: UI/app/tab2.php:713 UI/app/tab2.php:1011 UI/app/tab2.php:1309
+#: UI/app/tab2.php:724 UI/app/tab2.php:1022 UI/app/tab2.php:1320
 msgid "CTA Button Copy / Tab Name"
 msgstr "CTAボタンコピー／タブ名"
 
-#: UI/app/tab2.php:722 UI/app/tab2.php:1020 UI/app/tab2.php:1318
+#: UI/app/tab2.php:733 UI/app/tab2.php:1031 UI/app/tab2.php:1329
 msgid "CTA Button URL"
 msgstr "CTAボタンURL"
 
-#: UI/app/tab2.php:666 UI/app/tab2.php:963 UI/app/tab2.php:1261
+#: UI/app/tab2.php:677 UI/app/tab2.php:974 UI/app/tab2.php:1272
 msgid "CTA Headline Copy"
 msgstr "CTAヘッドラインコピー"
 
@@ -1633,24 +1658,24 @@ msgstr "CTAヘッドラインコピー"
 msgid "CTA HTML Copy"
 msgstr "CTA HTMLコピー"
 
-#: UI/app/tab3.php:747 UI/app/tab4.php:205
+#: UI/app/tab4.php:205 UI/app/tab3.php:747
 msgid "CTA Image URL"
 msgstr "CTA画像URL"
 
-#: UI/app/tab2.php:468 UI/app/tab2.php:583 UI/app/tab2.php:877
-#: UI/app/tab2.php:1180 inc/lp/console/air.php:187
+#: UI/app/tab2.php:468 UI/app/tab2.php:594 UI/app/tab2.php:888
+#: UI/app/tab2.php:1191 inc/lp/console/air.php:187
 msgid "CTA Position"
 msgstr "CTAの位置"
 
-#: UI/app/tab2.php:739
+#: UI/app/tab2.php:750
 msgid "CTA section Max width, px"
 msgstr "CTAセクション 最大幅（px"
 
-#: UI/app/tab2.php:1037 UI/app/tab2.php:1338
+#: UI/app/tab2.php:1048 UI/app/tab2.php:1349
 msgid "CTA Section Max Width, px or %"
 msgstr "CTAセクションの最大幅、pxまたは%。"
 
-#: UI/app/tab3.php:690 UI/app/tab4.php:160
+#: UI/app/tab4.php:160 UI/app/tab3.php:690
 msgid "CTA Type:"
 msgstr "CTAタイプです："
 
@@ -1658,13 +1683,13 @@ msgstr "CTAタイプです："
 msgid "CTA/Tab name"
 msgstr "CTA/タブ名"
 
+#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1130
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1797
-#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
 msgid "Current Time"
 msgstr "現在の時刻"
 
-#: UI/app/tab1.php:407
+#: UI/app/tab1.php:369
 msgid "Current Time:"
 msgstr "現在の時間です："
 
@@ -1820,7 +1845,7 @@ msgstr "カスタムウェビナーのタイトル"
 msgid "Custom Webinar URL"
 msgstr "カスタムウェビナーURL"
 
-#: inc/callback.php:4212 UI/create.php:442 UI/create.php:506
+#: inc/callback.php:4344 UI/create.php:442 UI/create.php:506
 #: UI/app/tab6.php:206 UI/app/tab6.php:243
 msgid "Custom:"
 msgstr "カスタム："
@@ -1834,9 +1859,9 @@ msgstr "ショートコードを使用して、ウェビナー・ページのデ
 msgid "Customized"
 msgstr "カスタマイズ"
 
+#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1154
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1821
-#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 msgid "Cyan"
 msgstr "シアン"
 
@@ -1856,12 +1881,12 @@ msgstr "ダッシュボード - あなたのウェビナー設定"
 msgid "Data Template"
 msgstr "データテンプレート"
 
-#: inc/callback.php:2309
+#: inc/callback.php:2330
 msgid "Data updated successfully"
 msgstr "データの更新に成功"
 
-#: UI/app/tab4.php:444 UI/app/tab8.php:206
-#: vendor/webinarignitiongrid/class.wig.php:274
+#: vendor/webinarignitiongrid/class.wig.php:274 UI/app/tab4.php:444
+#: UI/app/tab8.php:206
 msgid "Date"
 msgstr "日付"
 
@@ -1901,9 +1926,9 @@ msgstr "日付: %s のライブにご参加ください"
 msgid "Dates / Copy for the landing page..."
 msgstr "日付 / ランディングページのコピー..."
 
+#: inc/wi-frontend-functions.php:2688
 #: inc/class.WebinarignitionPowerupsShortcodes.php:903
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1490
-#: inc/wi-frontend-functions.php:2688
 msgid "Day"
 msgstr "日"
 
@@ -1915,9 +1940,9 @@ msgstr "お知らせの翌日"
 msgid "Day Before Notification"
 msgstr "お知らせの前日"
 
+#: inc/wi-frontend-functions.php:2678
 #: inc/class.WebinarignitionPowerupsShortcodes.php:893
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1480
-#: inc/wi-frontend-functions.php:2678
 msgid "Days"
 msgstr "日数"
 
@@ -1931,11 +1956,11 @@ msgstr "サンクスページで「カレンダーに追加」オプションを
 msgid "Default"
 msgstr "デフォルト"
 
-#: UI/app/tab2.php:824
+#: UI/app/tab2.php:835
 msgid "Default CTA Action"
 msgstr "デフォルトのCTAアクション"
 
-#: UI/app/tab2.php:861
+#: UI/app/tab2.php:872
 msgid "Default CTA Settings"
 msgstr "デフォルトのCTA設定"
 
@@ -1966,8 +1991,8 @@ msgstr "ディレイ"
 #: admin/class-webinarignition-admin-webhooks-list-table.php:122
 #: UI/ui-com2.php:998 UI/ui-com2.php:1087 UI/ui-com2.php:1184
 #: UI/ui-com2.php:1188 UI/ui-com2.php:1318 UI/ui-core.php:259
-#: UI/app/tab2.php:767 UI/app/tab2.php:1365 UI/app/tab1.php:866
-#: inc/lp/console/air.php:368 inc/lp/console/lead.php:231
+#: UI/app/tab2.php:778 UI/app/tab2.php:1376 UI/app/tab1.php:828
+#: inc/lp/console/lead.php:180 inc/lp/console/air.php:368
 #| msgid "Delete"
 msgid "delete"
 msgstr "削除"
@@ -1976,7 +2001,7 @@ msgstr "削除"
 msgid "Delete Additional Host"
 msgstr "追加ホストを削除する"
 
-#: inc/lp/console/lead.php:102 inc/lp/console/lead.php:122
+#: inc/lp/console/lead.php:66 inc/lp/console/lead.php:86
 msgid "Delete all"
 msgstr "すべて削除"
 
@@ -2001,7 +2026,7 @@ msgstr "質問を削除する"
 msgid "Delete Support Staff Member"
 msgstr "サポートスタッフ削除"
 
-#: UI/app/tab1.php:898
+#: UI/app/tab1.php:860
 msgid "Delete This Campaign"
 msgstr "このキャンペーンを削除する"
 
@@ -2013,15 +2038,15 @@ msgstr "削除"
 msgid "Delivery URL"
 msgstr "配信URL"
 
+#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1145
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1812
-#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 msgid "Descriptions"
 msgstr "内容"
 
+#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1831
-#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 msgid "Descriptions off"
 msgstr "説明オフ"
 
@@ -2033,16 +2058,16 @@ msgstr "デザイン / ショートコード"
 msgid "Design / Templates"
 msgstr "デザイン／テンプレート"
 
-#: UI/app/tab2.php:1648
+#: UI/app/tab2.php:1659
 msgid "Design settings for the background area..."
 msgstr "背景領域のデザイン設定..."
 
-#: UI/app/tab2.php:1588
+#: UI/app/tab2.php:1599
 msgid "Design settings for the top banner area..."
 msgstr "トップバナーエリアのデザイン設定..."
 
-#: UI/opt-in/dash.php:27 UI/opt-in/dash.php:39 UI/opt-in/edit.php:28
-#: UI/opt-in/edit.php:40
+#: UI/opt-in/edit.php:28 UI/opt-in/edit.php:40 UI/opt-in/dash.php:27
+#: UI/opt-in/dash.php:39
 msgid "Details"
 msgstr "詳細"
 
@@ -2052,11 +2077,11 @@ msgid ""
 "soon!"
 msgstr "ウェビナーのリプレイをチェックするチャンスはありましたか？近日中に公開予定です！"
 
-#: UI/app/tab2.php:1979
+#: UI/app/tab2.php:1990
 msgid "Disable Call Number"
 msgstr "呼出番号の無効化"
 
-#: UI/app/tab2.php:1398
+#: UI/app/tab2.php:1409
 msgid "Disable Ending Redirect"
 msgstr "エンディングリダイレクトを無効にする"
 
@@ -2070,29 +2095,29 @@ msgstr "他の統計システムを使用していて、パフォーマンスを
 msgid "Disable styles"
 msgstr "スタイルを無効にする"
 
-#: UI/app/tab2.php:1438 UI/app/tab2.php:1521
+#: UI/app/tab2.php:1449 UI/app/tab2.php:1532
 msgid "Disable Too-Late Lockout"
 msgstr "Too-Late Lockoutを無効にする"
 
-#: UI/app/tab6.php:80 UI/app/tab6.php:114 UI/app/tab6.php:605
-#: UI/app/tab6.php:613 UI/app/tab2.php:368 UI/app/tab2.php:436
-#: UI/app/tab3.php:74 UI/app/tab3.php:101 UI/app/tab3.php:110
-#: UI/app/tab3.php:119 UI/app/tab3.php:127 UI/app/tab3.php:135
-#: UI/app/tab3.php:143 UI/app/tab3.php:151 UI/app/tab3.php:2028
 #: UI/app/tab4.php:76 UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591
+#: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
+#: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
+#: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
+#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:170 UI/app/tab8.php:235
 #: UI/app/tab8.php:342 UI/app/tab8.php:440 UI/app/tab8.php:548
 #: UI/app/tab8.php:645 UI/app/tab8.php:750 UI/app/tab8.php:848
 #: UI/app/tab8.php:954 UI/app/tab8.php:1052 UI/app/tab8.php:1158
 #: UI/app/tab8.php:1272 UI/app/tab8.php:1289 UI/app/tab8.php:1318
 #: UI/app/tab8.php:1331 UI/app/tab8.php:1359 UI/app/tab8.php:1479
-#: UI/app/tab8.php:1597 UI/app/parts/tab2-video_sdk_settings.php:199
+#: UI/app/tab8.php:1597 UI/app/parts/tab2-embedded_video_settings.php:28
+#: UI/app/parts/tab2-video_sdk_settings.php:199
 #: UI/app/parts/tab2-video_sdk_settings.php:207
 #: UI/app/parts/tab2-video_sdk_settings.php:215
 #: UI/app/parts/tab2-video_sdk_settings.php:223
 #: UI/app/parts/tab2-video_sdk_settings.php:231
 #: UI/app/parts/tab2-video_sdk_settings.php:239
-#: UI/app/parts/tab2-embedded_video_settings.php:28
 #| msgid "Disabled"
 msgid "disabled"
 msgstr "無効"
@@ -2101,8 +2126,8 @@ msgstr "無効"
 msgid "Display Add To Calendar Block"
 msgstr "カレンダーに追加するブロックを表示する"
 
-#: UI/app/tab2.php:679 UI/app/tab2.php:703 UI/app/tab2.php:976
-#: UI/app/tab2.php:1001 UI/app/tab2.php:1274 UI/app/tab2.php:1299
+#: UI/app/tab2.php:690 UI/app/tab2.php:714 UI/app/tab2.php:987
+#: UI/app/tab2.php:1012 UI/app/tab2.php:1285 UI/app/tab2.php:1310
 msgid "Display CTA in iFrame"
 msgstr "iFrameにCTAを表示する"
 
@@ -2110,8 +2135,8 @@ msgstr "iFrameにCTAを表示する"
 msgid "Display Time Zone"
 msgstr "タイムゾーンを表示する"
 
-#: UI/app/tab2.php:681 UI/app/tab2.php:704 UI/app/tab2.php:978
-#: UI/app/tab2.php:1002 UI/app/tab2.php:1276 UI/app/tab2.php:1300
+#: UI/app/tab2.php:692 UI/app/tab2.php:715 UI/app/tab2.php:989
+#: UI/app/tab2.php:1013 UI/app/tab2.php:1287 UI/app/tab2.php:1311
 msgid "Display your CTA contents in Iframe using Advanced Iframe plugin."
 msgstr "Advanced Iframeプラグインを使って、CTAコンテンツをIframeで表示しましょう。"
 
@@ -2134,7 +2159,7 @@ msgstr "日付と時刻のフォーマットに関するドキュメント"
 msgid "Doe"
 msgstr "ドゥエ"
 
-#: inc/Functions/extra_functions.php:595 inc/assets/class-admin-scripts.php:245
+#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:245
 #: UI/opt-in/optin-popup-section-link.php:107
 msgid "Done"
 msgstr "完了"
@@ -2148,7 +2173,7 @@ msgstr "ダウンロードはこちら"
 msgid "Download Paid Version"
 msgstr "有料版ダウンロード"
 
-#: UI/editapp.php:206 UI/webinars-list.php:121
+#: UI/webinars-list.php:121 UI/editapp.php:206
 msgid "Draft"
 msgstr "ドラフト"
 
@@ -2168,22 +2193,26 @@ msgid ""
 msgstr ""
 "iframeに埋め込まれた動画を参照することができないため、動画が再生された時間を判断することができません。そのため、時間指定のCTAは、ページがリロードされるたびに、また動画が再開されるたびに再開されます。MP4ファイル（外部ホスト）を使用すれば、CTAを再開することもでき、CTAは動画と同期します。"
 
+#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1131
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1798
-#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
 msgid "Duration"
 msgstr "期間"
 
-#: inc/schedule_email_live_fn.php:161 inc/callback.php:247
-#: inc/callback.php:1130 inc/callback.php:2954
-#: inc/lp/partials/registration_page/live-dates.php:67
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:52
+#: inc/schedule_email_live_fn.php:161
 #| msgid "Duration: "
 msgid "Duration:"
 msgstr "期間："
 
+#: inc/callback.php:255 inc/callback.php:892 inc/callback.php:1151
+#: inc/callback.php:2943 inc/lp/partials/registration_page/live-dates.php:70
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:55
+#, php-format
+msgid "Duration: %s minutes"
+msgstr "期間: %s 分"
+
 #. %s: user email address
-#: inc/Functions/extra_functions.php:854
+#: inc/Functions/extra_functions.php:863
 #, php-format
 msgid "E-mail: %s"
 msgstr "電子メール%s"
@@ -2302,7 +2331,7 @@ msgstr "例）ウェビナーで学べること..."
 msgid "e.g. Your Local Time is:"
 msgstr "例）Your Local Time is："
 
-#: UI/app/tab3.php:728 UI/app/tab4.php:190
+#: UI/app/tab4.php:190 UI/app/tab3.php:728
 msgid "e.g. Youtube embed code, Vimeo embed code, etc"
 msgstr "例：Youtubeの埋め込みコード、Vimeoの埋め込みコード、など。"
 
@@ -2366,7 +2395,7 @@ msgstr "電子メール"
 msgid "Email (required)"
 msgstr "メールアドレス (必須)"
 
-#: UI/app/tab1.php:863
+#: UI/app/tab1.php:825
 msgid "Email Address"
 msgstr "電子メールアドレス"
 
@@ -2382,7 +2411,7 @@ msgstr "メール本文"
 msgid "Email field"
 msgstr "電子メール欄"
 
-#: UI/app/tab2.php:1749
+#: UI/app/tab2.php:1760
 msgid "Email Field Placeholder"
 msgstr "メールフィールドのプレースホルダー"
 
@@ -2459,7 +2488,7 @@ msgstr "メール通知 #5 メールテスト"
 msgid "Email Notification #5 Footer"
 msgstr "メール通知 #5 フッター"
 
-#: UI/app/tab2.php:1722
+#: UI/app/tab2.php:1733
 msgid "Email Q&A"
 msgstr "メールQ&A"
 
@@ -2496,23 +2525,23 @@ msgstr "メールテンプレート"
 msgid "Email Test"
 msgstr "メールテスト"
 
-#: UI/app/tab6.php:77 admin/views/tabs/general.php:309
+#: UI/app/tab6.php:77 admin/views/tabs/general.php:311
 msgid "Email verification"
 msgstr "電子メール認証"
 
-#: inc/class.WebinarignitionAjax.php:868
+#: inc/class.WebinarignitionAjax.php:800
 msgid "Email Verification Code For New Registration"
 msgstr "新規登録用Eメール認証コード"
 
-#: inc/callback.php:4076
+#: inc/callback.php:4208
 msgid "Email was successfully sent."
 msgstr "メールは正常に送信されました。"
 
-#: UI/app/tab2.php:516
+#: UI/app/tab2.php:524
 msgid "Embeded video"
 msgstr "埋め込みビデオ"
 
-#: UI/app/tab2.php:1979
+#: UI/app/tab2.php:1990
 msgid "Enable Call Number"
 msgstr "呼出番号の有効化"
 
@@ -2521,11 +2550,11 @@ msgstr "呼出番号の有効化"
 msgid "Enable Email Test"
 msgstr "メールテストの有効化"
 
-#: UI/app/tab2.php:1398
+#: UI/app/tab2.php:1409
 msgid "Enable Ending Redirect"
 msgstr "エンディングリダイレクトを有効にする"
 
-#: admin/views/tabs/general.php:266
+#: admin/views/tabs/general.php:268
 msgid "Enable HoneyPot bot catcher field?"
 msgstr "HoneyPotボットキャッチャーフィールドを有効にしますか？"
 
@@ -2533,11 +2562,11 @@ msgstr "HoneyPotボットキャッチャーフィールドを有効にします�
 msgid "Enable max-width on header image?"
 msgstr "ヘッダーイメージの最大幅を有効にしますか？"
 
-#: UI/app/tab1.php:161 UI/app/tab8.php:1594
+#: UI/app/tab8.php:1594
 msgid "Enable Multiple Hosts"
 msgstr "複数ホストの有効化"
 
-#: UI/app/tab1.php:177 UI/app/tab8.php:1269
+#: UI/app/tab8.php:1269
 msgid "Enable Question Notifications"
 msgstr "質問通知を有効にする"
 
@@ -2545,29 +2574,29 @@ msgstr "質問通知を有効にする"
 msgid "Enable styles"
 msgstr "スタイルを有効にする"
 
-#: UI/app/tab1.php:178 UI/app/tab8.php:1476
+#: UI/app/tab8.php:1476
 msgid "Enable Support Staff"
 msgstr "イネーブルサポートスタッフ"
 
-#: admin/views/tabs/general.php:369
+#: admin/views/tabs/general.php:371
 msgid ""
 "Enable to hide admin bar for logged-in users from webinar pages. Users with "
 "administrator role can still see it."
 msgstr "ウェビナーページで、ログインしたユーザーの管理バーを非表示にすることができます。管理者ロールを持つユーザーには表示されます。"
 
-#: admin/views/tabs/general.php:303
+#: admin/views/tabs/general.php:305
 msgid ""
 "Enable to send login details/password reset emails, to new users who got "
 "logged-in for the first time."
 msgstr "初めてログインしたユーザーに対して、ログインの詳細やパスワードのリセットメールを送信できるようにします。"
 
-#: admin/views/tabs/general.php:320
+#: admin/views/tabs/general.php:322
 msgid ""
 "Enable to send verification code. Can be overwritten by specific Webinar "
 "settings."
 msgstr "認証コードの送信を有効にします。特定のウェビナー設定で上書きできます。"
 
-#: UI/app/tab2.php:1438 UI/app/tab2.php:1521
+#: UI/app/tab2.php:1449 UI/app/tab2.php:1532
 msgid "Enable Too-Late Lockout"
 msgstr "Too-Late Lockoutを有効にする"
 
@@ -2579,37 +2608,36 @@ msgstr "ライブクエスチョンの有効化／無効化"
 msgid "Enable/Disable Thank-You/Confirmation page"
 msgstr "サンキュー/コンファームページの有効化/無効化"
 
-#: UI/app/tab6.php:80 UI/app/tab6.php:114 UI/app/tab6.php:605
-#: UI/app/tab6.php:613 UI/app/tab2.php:368 UI/app/tab2.php:436
-#: UI/app/tab1.php:162 UI/app/tab1.php:179 UI/app/tab3.php:74
+#: UI/app/tab4.php:76 UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591
+#: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab4.php:76
-#: UI/app/tab4.php:85 UI/app/tab4.php:96 UI/app/tab4.php:591 UI/app/tab8.php:58
-#: UI/app/tab8.php:235 UI/app/tab8.php:440 UI/app/tab8.php:645
-#: UI/app/tab8.php:848 UI/app/tab8.php:1052 UI/app/tab8.php:1272
-#: UI/app/tab8.php:1289 UI/app/tab8.php:1318 UI/app/tab8.php:1331
-#: UI/app/tab8.php:1359 UI/app/tab8.php:1479 UI/app/tab8.php:1597
+#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
+#: UI/app/tab8.php:58 UI/app/tab8.php:235 UI/app/tab8.php:440
+#: UI/app/tab8.php:645 UI/app/tab8.php:848 UI/app/tab8.php:1052
+#: UI/app/tab8.php:1272 UI/app/tab8.php:1289 UI/app/tab8.php:1318
+#: UI/app/tab8.php:1331 UI/app/tab8.php:1359 UI/app/tab8.php:1479
+#: UI/app/tab8.php:1597 UI/app/parts/tab2-embedded_video_settings.php:28
 #: UI/app/parts/tab2-video_sdk_settings.php:199
 #: UI/app/parts/tab2-video_sdk_settings.php:207
 #: UI/app/parts/tab2-video_sdk_settings.php:215
 #: UI/app/parts/tab2-video_sdk_settings.php:223
 #: UI/app/parts/tab2-video_sdk_settings.php:231
 #: UI/app/parts/tab2-video_sdk_settings.php:239
-#: UI/app/parts/tab2-embedded_video_settings.php:28
 #| msgid "Enabled"
 msgid "enabled"
 msgstr "有効"
 
-#: UI/app/tab2.php:1395
+#: UI/app/tab2.php:1406
 msgid "Ending Redirect"
 msgstr "エンディングリダイレクト"
 
-#: UI/app/tab2.php:1418
+#: UI/app/tab2.php:1429
 msgid "Ending Redirect Delay"
 msgstr "エンディングリダイレクトディレイ"
 
-#: UI/app/tab2.php:1406
+#: UI/app/tab2.php:1417
 msgid "Ending Redirect URL"
 msgstr "エンディングリダイレクトURL"
 
@@ -2662,25 +2690,25 @@ msgstr "あなたのベストメールを入力してください..."
 msgid "Enter your email address... "
 msgstr "メールアドレスを入力してください..."
 
-#: inc/class.WebinarignitionManager.php:275
+#: inc/class.WebinarignitionManager.php:343
 msgid "Enter your email:"
 msgstr "Eメールを入力してください："
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:197
+#: inc/lp/partials/registration_page/optin-form-generate.php:199
 msgid "Enter Your First Name..."
 msgstr "お名前を入力してください..."
 
-#: inc/class.WebinarignitionManager.php:277
+#: inc/class.WebinarignitionManager.php:345
 msgid "Enter your first name:"
 msgstr "ファーストネームを入力します："
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:182
 #: inc/lp/partials/webinar_page/webinar_qa.php:20
+#: inc/lp/partials/registration_page/optin-form-generate.php:184
 #: inc/lp/partials/webinar_page/partials/qa-form.php:36
 msgid "Enter Your Full Name..."
 msgstr "フルネームを入力してください..."
 
-#: inc/class.WebinarignitionManager.php:278
+#: inc/class.WebinarignitionManager.php:346
 msgid "Enter Your Last Name..."
 msgstr "名字を入力してください..."
 
@@ -2692,7 +2720,7 @@ msgstr "携帯電話番号を入力してください..."
 msgid "Enter your name... "
 msgstr "名前を入力する..."
 
-#: inc/class.WebinarignitionManager.php:276
+#: inc/class.WebinarignitionManager.php:344
 msgid "Enter Your Phone Number..."
 msgstr "電話番号を入力する..."
 
@@ -2700,19 +2728,19 @@ msgstr "電話番号を入力する..."
 msgid "Equal"
 msgstr "イコール"
 
-#: inc/callback.php:929 inc/class.WebinarignitionLicense.php:806
+#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:950
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
 #: inc/class.WebinarignitionAjax.php:42 inc/class.WebinarignitionAjax.php:66
-#: inc/class.WebinarignitionAjax.php:76 inc/class.WebinarignitionAjax.php:84
-#: inc/class.WebinarignitionAjax.php:119 inc/class.WebinarignitionAjax.php:210
-#: inc/class.WebinarignitionAjax.php:216 inc/class.WebinarignitionAjax.php:262
-#: inc/class.WebinarignitionAjax.php:288 inc/class.WebinarignitionAjax.php:299
-#: inc/class.WebinarignitionAjax.php:548 inc/class.WebinarignitionAjax.php:843
-#: inc/class.WebinarignitionAjax.php:879
+#: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
+#: inc/class.WebinarignitionAjax.php:123 inc/class.WebinarignitionAjax.php:142
+#: inc/class.WebinarignitionAjax.php:148 inc/class.WebinarignitionAjax.php:194
+#: inc/class.WebinarignitionAjax.php:220 inc/class.WebinarignitionAjax.php:231
+#: inc/class.WebinarignitionAjax.php:480 inc/class.WebinarignitionAjax.php:775
+#: inc/class.WebinarignitionAjax.php:811
 msgid "Error"
 msgstr "エラー"
 
-#: inc/class.WebinarignitionAjax.php:879
+#: inc/class.WebinarignitionAjax.php:811
 msgid "Error occurs in sending email!."
 msgstr "メール送信でエラーが発生しました。"
 
@@ -2727,19 +2755,19 @@ msgstr "へのTXT送信エラー"
 msgid "ERROR:: Email could not be sent to"
 msgstr "ERROR:：にメールを送ることができませんでした。"
 
-#: UI/create.php:594 UI/app/tab1.php:492
+#: UI/create.php:594 UI/app/tab1.php:454
 msgid "Event Date"
 msgstr "イベント開催日"
 
-#: UI/create.php:609 UI/app/tab1.php:519
+#: UI/create.php:609 UI/app/tab1.php:481
 msgid "Event Duration"
 msgstr "開催期間"
 
-#: UI/create.php:601 UI/app/tab1.php:508
+#: UI/create.php:601 UI/app/tab1.php:470
 msgid "Event Time"
 msgstr "イベント開催時間"
 
-#: UI/create.php:617 UI/app/tab1.php:531
+#: UI/create.php:617 UI/app/tab1.php:493
 msgid "Event Timezone"
 msgstr "イベントタイムゾーン"
 
@@ -2752,27 +2780,27 @@ msgstr "エバーグリーン"
 msgid "Every Minute"
 msgstr "毎分"
 
-#: UI/app/tab2.php:120 UI/app/tab2.php:1806 UI/app/tab2.php:1822
-#: UI/app/tab2.php:1830 UI/app/tab2.php:1888 UI/app/tab2.php:1998
-#: UI/app/tab2.php:2014
+#: UI/app/tab2.php:120 UI/app/tab2.php:1817 UI/app/tab2.php:1833
+#: UI/app/tab2.php:1841 UI/app/tab2.php:1899 UI/app/tab2.php:2009
+#: UI/app/tab2.php:2025
 msgid "Ex. #000000"
 msgstr "Ex.#000000"
 
-#: UI/app/tab2.php:2006
+#: UI/app/tab2.php:2017
 msgid "Ex. 1-555-555-5555"
 msgstr "Ex.1-555-555-5555"
 
-#: UI/app/tab2.php:742 UI/app/tab2.php:755 UI/app/tab2.php:1040
-#: UI/app/tab2.php:1052 UI/app/tab2.php:1341 UI/app/tab2.php:1353
-#: UI/app/tab2.php:1452 UI/app/tab2.php:1533
+#: UI/app/tab2.php:753 UI/app/tab2.php:766 UI/app/tab2.php:1051
+#: UI/app/tab2.php:1063 UI/app/tab2.php:1352 UI/app/tab2.php:1364
+#: UI/app/tab2.php:1463 UI/app/tab2.php:1544
 msgid "Ex. 10"
 msgstr "Ex.10"
 
-#: UI/app/tab6.php:123 UI/app/tab2.php:1774
+#: UI/app/tab2.php:1785 UI/app/tab6.php:123
 msgid "Ex. 30"
 msgstr "Ex.30"
 
-#: UI/app/tab2.php:348 UI/app/tab2.php:1421 UI/app/tab5.php:222
+#: UI/app/tab2.php:348 UI/app/tab2.php:1432 UI/app/tab5.php:222
 msgid "Ex. 60"
 msgstr "Ex.60"
 
@@ -2780,11 +2808,11 @@ msgstr "Ex.60"
 msgid "Ex. 75"
 msgstr "例75"
 
-#: UI/app/tab2.php:1790
+#: UI/app/tab2.php:1801
 msgid "Ex. Ask Your Question Here..."
 msgstr "Ex.ご質問はこちらからどうぞ。"
 
-#: UI/app/tab2.php:716 UI/app/tab2.php:1014 UI/app/tab2.php:1312
+#: UI/app/tab2.php:727 UI/app/tab2.php:1025 UI/app/tab2.php:1323
 msgid "Ex. Click Here To Claim Your Spot"
 msgstr "Ex.ここをクリックしてください。"
 
@@ -2812,20 +2840,20 @@ msgstr "Ex.Youtubeライブにアクセスする"
 msgid "Ex. hours"
 msgstr "例）時間"
 
-#: UI/app/tab2.php:1475 UI/app/tab2.php:1554
+#: UI/app/tab2.php:1486 UI/app/tab2.php:1565
 msgid "Ex. http://yoursite.com/latecomer"
 msgstr "例）http://yoursite.com/latecomer"
 
-#: UI/app/tab2.php:725 UI/app/tab2.php:1023 UI/app/tab2.php:1321
-#: UI/app/tab2.php:1409 UI/app/tab5.php:200
+#: UI/app/tab2.php:736 UI/app/tab2.php:1034 UI/app/tab2.php:1332
+#: UI/app/tab2.php:1420 UI/app/tab5.php:200
 msgid "Ex. http://yoursite.com/order-now"
 msgstr "例）http://yoursite.com/order-now"
 
-#: UI/app/tab6.php:105 UI/app/tab2.php:139
+#: UI/app/tab2.php:139 UI/app/tab6.php:105
 msgid "Ex. http://yoursite.com/register-for-webinar/"
 msgstr "例）http://yoursite.com/register-for-webinar/"
 
-#: UI/app/tab2.php:330 UI/app/tab3.php:704 UI/app/tab4.php:174
+#: UI/app/tab4.php:174 UI/app/tab2.php:330 UI/app/tab3.php:704
 msgid "Ex. http://yoursite.com/webinar-video.mp4"
 msgstr "例）http://yoursite.com/webinar-video.mp4"
 
@@ -2869,11 +2897,11 @@ msgstr "Ex.ウェビナーへの登録"
 msgid "Ex. seconds"
 msgstr "例：秒"
 
-#: UI/app/tab2.php:1798
+#: UI/app/tab2.php:1809
 msgid "Ex. Submit Your Question"
 msgstr "Ex.質問を投稿する"
 
-#: UI/app/tab2.php:2085
+#: UI/app/tab2.php:2096
 msgid "Ex. Thank You Gift:"
 msgstr "Ex.お礼の品："
 
@@ -2881,11 +2909,11 @@ msgstr "Ex.お礼の品："
 msgid "Ex. This Replay Is Being Taken Down On Tuesday May 23rd"
 msgstr "Ex.このリプレイは5月23日（火）に削除されます。"
 
-#: UI/app/tab2.php:1990
+#: UI/app/tab2.php:2001
 msgid "Ex. To Join Call:"
 msgstr "Ex.Call に参加するには："
 
-#: UI/app/tab2.php:1880
+#: UI/app/tab2.php:1891
 msgid "Ex. Turn Up Your Speakers..."
 msgstr "Ex.スピーカーの音を大きくして..."
 
@@ -2897,7 +2925,7 @@ msgstr "Ex.動画埋め込みコード／iframeコード"
 msgid "Ex. Webinar Information"
 msgstr "Ex.ウェビナー情報"
 
-#: UI/app/tab2.php:2041
+#: UI/app/tab2.php:2052
 msgid "Ex. Webinar Is Live"
 msgstr "Ex.ウェビナー開催中"
 
@@ -2913,11 +2941,11 @@ msgstr "例）週"
 msgid "Ex. What You Will Learn:"
 msgstr "元。学ぶ内容:"
 
-#: UI/app/tab2.php:1752
+#: UI/app/tab2.php:1763
 msgid "Ex. Your Email Address..."
 msgstr "Ex.あなたのEメールアドレス..."
 
-#: UI/app/tab2.php:1744
+#: UI/app/tab2.php:1755
 msgid "Ex. Your Full Name..."
 msgstr "Ex.あなたのフルネーム..."
 
@@ -2977,15 +3005,19 @@ msgstr "例3（デフォルトは0）"
 msgid "Example: 5 (Defaults to 7)"
 msgstr "例5（デフォルトは7）"
 
-#: UI/app/tab2.php:693 UI/app/tab2.php:990 UI/app/tab2.php:1288
+#: UI/app/tab2.php:704 UI/app/tab2.php:1001 UI/app/tab2.php:1299
 msgid "Example: [advanced_iframe width=\"100%\" height=\"100\"]"
 msgstr "例[advanced_iframe width=\"100%\" height=\"100\"]."
 
+#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1139
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1806
-#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
 msgid "Exit Fullscreen"
 msgstr "フルスクリーンを終了する"
+
+#: UI/dash.php:272
+msgid "Experience WebinarIgnition live:"
+msgstr "ウェビナーイグニッションをライブで体験してください:"
 
 #: inc/lp/partials/registration_page/optin-section.php:73
 #: inc/lp/partials/registration_page/optin-section.php:225
@@ -3002,17 +3034,21 @@ msgstr "有効期限切れです："
 msgid "Export"
 msgstr "輸出"
 
-#: UI/app/tab1.php:906
+#: UI/app/tab1.php:868
 msgid "Export Campaign"
 msgstr "輸出キャンペーン"
 
-#: UI/app/tab1.php:921
+#: UI/app/tab1.php:883
 msgid "Export Campaign Code:"
 msgstr "輸出用キャンペーンコードです："
 
-#: inc/lp/console/lead.php:107 inc/lp/console/lead.php:127
+#: inc/lp/console/lead.php:71 inc/lp/console/lead.php:91
 msgid "Export CSV"
 msgstr "CSVエクスポート"
+
+#: inc/lp/console/lead.php:125
+msgid "Export Example CSV"
+msgstr "CSVのエクスポート例"
 
 #: inc/lp/console/air.php:221
 msgid "External interaction services examples:"
@@ -3026,7 +3062,7 @@ msgstr "外部サービスの例："
 msgid "Extra Settings"
 msgstr "エクストラセッティング"
 
-#: admin/views/tabs/general.php:325
+#: admin/views/tabs/general.php:327
 msgid ""
 "Extra Settings > Protected access > Enable / disable email verification."
 msgstr "追加設定 > 保護されたアクセス > 電子メール認証を有効/無効にする。"
@@ -3040,11 +3076,11 @@ msgid "F j, Y"
 msgstr "F j, Y"
 
 #: UI/ui-com2.php:1233 UI/ui-com2.php:1255 UI/ui-com2.php:1277
-#: UI/app/tab2.php:651 UI/app/tab2.php:946 UI/app/tab2.php:1246
+#: UI/app/tab2.php:662 UI/app/tab2.php:957 UI/app/tab2.php:1257
 msgid "f.e. 1:59"
 msgstr "前1：59"
 
-#: UI/app/tab2.php:660 UI/app/tab2.php:955 UI/app/tab2.php:1255
+#: UI/app/tab2.php:671 UI/app/tab2.php:966 UI/app/tab2.php:1266
 msgid "f.e. 2:59"
 msgstr "f.e. 2:59"
 
@@ -3072,7 +3108,7 @@ msgstr "フィールド名です："
 msgid "Field options:"
 msgstr "フィールドオプションです："
 
-#: inc/class.WebinarignitionAjax.php:98
+#: inc/class.WebinarignitionAjax.php:102
 msgid "Field required"
 msgstr "必須項目"
 
@@ -3088,8 +3124,8 @@ msgstr "フィールドタイプ（可視）："
 msgid "Field value:"
 msgstr "フィールドの値です："
 
-#: inc/callback.php:175 inc/callback.php:1078 inc/callback.php:1295
-#: inc/callback.php:2882
+#: inc/callback.php:183 inc/callback.php:1099 inc/callback.php:1316
+#: inc/callback.php:2871
 msgid "Firing registration email"
 msgstr "登録メールの送信"
 
@@ -3149,11 +3185,11 @@ msgstr "サンクスページでのフッターコード"
 msgid "Footer Shortcode"
 msgstr "フッターショートコード"
 
-#: admin/views/tabs/general.php:31 admin/views/tabs/general.php:58
+#: admin/views/tabs/general.php:31 admin/views/tabs/general.php:60
 msgid "Footer text"
 msgstr "フッターテキスト"
 
-#: admin/views/tabs/general.php:74
+#: admin/views/tabs/general.php:76
 msgid "Footer Text color"
 msgstr "フッターの文字色"
 
@@ -3192,7 +3228,7 @@ msgstr ""
 "VideoSDK の統合を正しく動作させるには、デフォルトのサーバー動作ではなく、すべてのリクエストを WordPress "
 "で処理する必要があります。WordPress.com では、ホスティング設定の「リクエストを WordPress に委譲する」の設定を有効にしてください。"
 
-#: UI/app/tab2.php:1761
+#: UI/app/tab2.php:1772
 msgid "Forbid"
 msgstr "禁ずる"
 
@@ -3218,13 +3254,9 @@ msgstr "フォーム方法："
 msgid "Free"
 msgstr "無料"
 
-#: UI/dash.php:257
-msgid "free setup"
-msgstr "無料セットアップ"
-
-#: UI/dash.php:259
-msgid "free trial"
-msgstr "無料トライアル"
+#: UI/dash.php:270
+msgid "free setup, training and consulting"
+msgstr "無料のセットアップ、トレーニング、コンサルティング"
 
 #: inc/class.WebinarignitionLicense.php:783
 msgid "Free Version"
@@ -3234,7 +3266,7 @@ msgstr "無料版"
 msgid "Free Webinar"
 msgstr "無料ウェビナー"
 
-#: inc/class.WebinarignitionAjax.php:329
+#: inc/class.WebinarignitionAjax.php:261
 msgid "Freemius disabled!!"
 msgstr "フレミウス無効！？"
 
@@ -3242,15 +3274,15 @@ msgstr "フレミウス無効！？"
 msgid "Friday"
 msgstr "金曜日"
 
-#: admin/views/tabs/smtp.php:143 admin/views/tabs/email-templates.php:196
+#: admin/views/tabs/email-templates.php:196 admin/views/tabs/smtp.php:143
 msgid "From Email"
 msgstr "メールから"
 
-#: admin/views/tabs/smtp.php:136 admin/views/tabs/email-templates.php:189
+#: admin/views/tabs/email-templates.php:189 admin/views/tabs/smtp.php:136
 msgid "From Name"
 msgstr "名前から"
 
-#: UI/app/tab1.php:862
+#: UI/app/tab1.php:824
 msgid "Full Name"
 msgstr "フルネーム"
 
@@ -3262,9 +3294,9 @@ msgstr "氏名、Eメール、作成日、ステータス、質問、回答"
 msgid "Full Name: "
 msgstr "フルネームです："
 
+#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1138
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1805
-#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
 msgid "Fullscreen"
 msgstr "フルスクリーン"
 
@@ -3307,7 +3339,7 @@ msgstr "SMSリマインダーを取得する"
 msgid "Get license here."
 msgstr "ライセンス取得はこちら"
 
-#: inc/lp/console/lead.php:116 inc/lp/console/lead.php:139
+#: inc/lp/console/lead.php:80 inc/lp/console/lead.php:103
 msgid "Get Order Code"
 msgstr "オーダーコードを取得する"
 
@@ -3338,18 +3370,18 @@ msgstr "リードの収集、確認、送信、調整、有料ウェビナーの
 msgid "Get your test email address at"
 msgstr "でテスト用メールアドレスを取得します。"
 
-#: UI/app/tab2.php:2082
+#: UI/app/tab2.php:2093
 msgid "Give Away Block Title"
 msgstr "ブロックタイトルを付与する"
 
-#: UI/shortcodes_descriptions/webinar-giveaway.php:12
-#: UI/shortcodes_descriptions/webinar-giveaway.php:21
 #: UI/shortcodes_descriptions/replay-giveaway.php:12
 #: UI/shortcodes_descriptions/replay-giveaway.php:20
+#: UI/shortcodes_descriptions/webinar-giveaway.php:12
+#: UI/shortcodes_descriptions/webinar-giveaway.php:21
 msgid "Give Away Block, including block Title and Content"
 msgstr "ブロックタイトルとコンテンツを含むGive Awayブロック"
 
-#: UI/app/tab2.php:2090
+#: UI/app/tab2.php:2101
 msgid "Give Away Copy"
 msgstr "プレゼント用コピー"
 
@@ -3362,7 +3394,7 @@ msgstr "プレゼント企画"
 msgid "Giveaway Tab"
 msgstr "景品タブ"
 
-#: UI/app/tab2.php:2096
+#: UI/app/tab2.php:2107
 msgid ""
 "Giving people a gift for coming to the webinar is a great way to get people "
 "to join the Webinar. You can give away a report, a checklist, or something "
@@ -3387,13 +3419,34 @@ msgstr "グローバルショートコード"
 msgid "Global Webinar Settings"
 msgstr "グローバルウェビナー設定"
 
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:44
+#, php-format
+msgid ""
+"Go to 100ms %1$sDashboard%2$s and create three templates from there as per "
+"your settings requirements. You will see the templates in the dropdown below."
+" If you want to use a custom template, you can create it from there."
+msgstr ""
+"100ms %1$sDashboard%2$s に移動し、設定要件に従ってそこから 3 "
+"つのテンプレートを作成します。下のドロップダウンにテンプレートが表示されます。カスタムテンプレートを使用する場合は、そこから作成できます。"
+
+#. 1: open anchor tag, 2: close anchor tag
+#: UI/app/parts/tab2-100-ms-settings.php:19
+#, php-format
+msgid ""
+"Go to 100ms %1$sDeveloper Settings%2$s and copy management_token form there "
+"and paste in this field. Then save the settings to get the remaining options."
+msgstr ""
+"100ms %1$sDeveloper Settings%2$s "
+"に移動し、そこにフォームmanagement_tokenコピーして、このフィールドに貼り付けます。次に、設定を保存して残りのオプションを取得します。"
+
 #: UI/app/tab2.php:128
 msgid "Go To Registration Page"
 msgstr "登録ページに移動します。"
 
 #: templates/notices/pro-notice.php:21
 #: templates/notices/license-activated-but-free-plugin.php:20
-#: admin/views/tabs/grid.php:37
+#: admin/views/tabs/grid.php:39
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:65
 msgid "Go Ultimate"
 msgstr "アルティメットへ"
@@ -3411,8 +3464,8 @@ msgstr "Googleカレンダー"
 msgid "Google Calendar Button Copy"
 msgstr "Googleカレンダーボタンコピー"
 
-#: inc/lp/replay.php:401 inc/lp/partials/webinar_page/webinar_qa.php:9
-#: inc/lp/partials/webinar_page/webinar-qa.php:18
+#: inc/lp/replay.php:401 inc/lp/partials/webinar_page/webinar-qa.php:18
+#: inc/lp/partials/webinar_page/webinar_qa.php:9
 msgid "Got A Question?"
 msgstr "ご質問はございませんか？"
 
@@ -3421,7 +3474,7 @@ msgid "Grab Webinar URL"
 msgstr "ウェビナーのURLを取得する"
 
 #: inc/class.WebinarignitionAjax.php:27 inc/class.WebinarignitionAjax.php:69
-#: inc/class.WebinarignitionAjax.php:882
+#: inc/class.WebinarignitionAjax.php:814
 msgid "Great lets register."
 msgstr "素晴らしい登録ができます。"
 
@@ -3429,10 +3482,10 @@ msgstr "素晴らしい登録ができます。"
 msgid "Greater Than (number)"
 msgstr "より大きい（数字）"
 
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1150
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1817
 #: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
-#: UI/app/tab3.php:1481 UI/app/tab3.php:1492
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1150
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1481
+#: UI/app/tab3.php:1492
 msgid "Green"
 msgstr "グリーン"
 
@@ -3445,7 +3498,7 @@ msgstr "グリッドカテゴリー"
 msgid "Grid Image"
 msgstr "グリッドイメージ"
 
-#: admin/views/tabs/grid.php:42
+#: admin/views/tabs/grid.php:44
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:142
 msgid "Grid layout preview"
 msgstr "グリッドレイアウトのプレビュー"
@@ -3468,16 +3521,17 @@ msgstr "H:i"
 msgid "has asked a question in the"
 msgstr "が質問しています。"
 
-#: inc/callback.php:1215 inc/callback.php:1338
+#: inc/callback.php:1236 inc/callback.php:1359
 msgid "has just registered for your webinar"
 msgstr "ウェビナーに登録しました"
 
-#: inc/shortcode_widget.php:198 inc/ex/ex.php:54
-#: inc/lp/partials/registration_page/optin-form-generate.php:420
+#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:142
+#: inc/ex/ex.php:57 inc/ex/ex-example.php:57
+#: inc/lp/partials/registration_page/optin-form-generate.php:422
 msgid "Have read and understood our Privacy Policy"
 msgstr "当社の個人情報保護方針を読み、理解したこと"
 
-#: UI/app/tab2.php:1685
+#: UI/app/tab2.php:1696
 msgid "Header / Footer Background Color"
 msgstr "ヘッダー／フッターの背景色"
 
@@ -3522,16 +3576,16 @@ msgstr "こんにちは"
 msgid "Help?"
 msgstr "ヘルプ？"
 
-#: inc/migrations.php:242 admin/views/tabs/general.php:23
-#: admin/views/tabs/email-templates.php:29
+#: inc/migrations.php:242 admin/views/tabs/email-templates.php:29
+#: admin/views/tabs/general.php:23
 msgid "here"
 msgstr "これ"
 
-#: inc/callback2.php:1796
+#: inc/callback2.php:1847
 msgid "Here is a link to the questions they asked in your recent webinar: "
 msgstr "先日のウェビナーで質問された内容をリンクで紹介します："
 
-#: inc/callback2.php:1712
+#: inc/callback2.php:1763
 msgid ""
 "Here is a link to the questions your webinar attendees asked in your recent "
 "webinar:"
@@ -3545,7 +3599,7 @@ msgstr "報酬のロックを解除したときに表示されるテキストは
 msgid "Here is the webinar information you've just signed up for..."
 msgstr "先ほど申し込んだウェビナー情報です...。"
 
-#: inc/class.WebinarignitionManager.php:1524
+#: inc/class.WebinarignitionManager.php:1592
 msgid "Here is your email verification code."
 msgstr "これがあなたのEメール認証コードです。"
 
@@ -3615,7 +3669,7 @@ msgid "Hi"
 msgstr "ハイ"
 
 #. %s: user's display name
-#: inc/Functions/extra_functions.php:864
+#: inc/Functions/extra_functions.php:873
 #, php-format
 msgid "Hi %s,"
 msgstr "こんにちは %s、"
@@ -3634,12 +3688,12 @@ msgstr "隠しフィールドの値："
 msgid "Hidden Fields"
 msgstr "ヒドゥンフィールズ"
 
-#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:793
-#: UI/app/tab2.php:802
+#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:804
+#: UI/app/tab2.php:813
 msgid "Hide"
 msgstr "ヒデ"
 
-#: UI/app/tab2.php:1601 UI/app/tab3.php:477
+#: UI/app/tab2.php:1612 UI/app/tab3.php:477
 msgid "Hide Banner Area"
 msgstr "バナーエリアを隠す"
 
@@ -3655,7 +3709,7 @@ msgstr "コントロールを隠す"
 msgid "Hide Countdown Timer"
 msgstr "カウントダウンタイマーを隠す"
 
-#: UI/app/tab2.php:2072
+#: UI/app/tab2.php:2083
 msgid "Hide Giveaway Block"
 msgstr "景品ブロックを隠す"
 
@@ -3663,11 +3717,11 @@ msgstr "景品ブロックを隠す"
 msgid "Hide Host Info Area"
 msgstr "ホスト情報エリアを隠す"
 
-#: UI/app/tab2.php:1722 UI/app/tab2.php:1731
+#: UI/app/tab2.php:1733 UI/app/tab2.php:1742
 msgid "Hide Q/A"
 msgstr "Q/Aを隠す"
 
-#: admin/views/tabs/general.php:363
+#: admin/views/tabs/general.php:365
 msgid "Hide top admin bar from webinar pages?"
 msgstr "ウェビナーページからトップ管理バーを隠す？"
 
@@ -3675,7 +3729,7 @@ msgstr "ウェビナーページからトップ管理バーを隠す？"
 msgid "Hint: Above shortcodes needs to be loaded in iframe to work."
 msgstr "ヒント:上記のショートコードを機能させるには、iframeにロードする必要があります。"
 
-#: inc/class.WebinarignitionAjax.php:346
+#: inc/class.WebinarignitionAjax.php:278
 msgid "Hooray!!!"
 msgstr "万歳！！（笑）！"
 
@@ -3703,13 +3757,9 @@ msgstr "ホストメンバーの姓"
 msgid "Host name"
 msgstr "ホスト名"
 
-#: UI/app/tab2.php:249 UI/app/tab4.php:398
+#: UI/app/tab4.php:398 UI/app/tab2.php:249
 msgid "Host Title"
 msgstr "ホスト名"
-
-#: UI/app/tab1.php:156
-msgid "Host/Presenters URL:"
-msgstr "主催者/発表者のURLです："
 
 #: UI/app/tab8.php:381 UI/app/tab8.php:586 UI/app/tab8.php:789
 #: UI/app/tab8.php:992 UI/app/tab8.php:1196
@@ -3739,9 +3789,9 @@ msgstr "ホスト"
 msgid "Hosts: %s"
 msgstr "ホストです：%s"
 
+#: inc/wi-frontend-functions.php:2689
 #: inc/class.WebinarignitionPowerupsShortcodes.php:904
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1491
-#: inc/wi-frontend-functions.php:2689
 msgid "Hour"
 msgstr "時間"
 
@@ -3753,9 +3803,9 @@ msgstr "通知後1時間"
 msgid "Hour Before Notification"
 msgstr "お知らせの1時間前"
 
+#: inc/wi-frontend-functions.php:2679
 #: inc/class.WebinarignitionPowerupsShortcodes.php:894
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1481
-#: inc/wi-frontend-functions.php:2679
 msgid "Hours"
 msgstr "時間"
 
@@ -3772,11 +3822,11 @@ msgstr "ウェビナーで成功する方法"
 msgid "HTML code"
 msgstr "HTMLコード"
 
-#: UI/app/tab6.php:656 UI/app/tab2.php:1670 UI/app/tab3.php:550
+#: UI/app/tab2.php:1681 UI/app/tab3.php:550 UI/app/tab6.php:656
 msgid "http://yoursite.com/background-image.png"
 msgstr "http://yoursite.com/background-image.png"
 
-#: UI/app/tab2.php:1622 UI/app/tab3.php:498
+#: UI/app/tab2.php:1633 UI/app/tab3.php:498
 msgid "http://yoursite.com/banner-bg.png"
 msgstr "http://yoursite.com/banner-bg.png"
 
@@ -3784,7 +3834,7 @@ msgstr "http://yoursite.com/banner-bg.png"
 msgid "http://yoursite.com/banner-image.png"
 msgstr "http://yoursite.com/banner-image.png"
 
-#: UI/app/tab3.php:750 UI/app/tab4.php:208
+#: UI/app/tab4.php:208 UI/app/tab3.php:750
 msgid "http://yoursite.com/cta-image.png"
 msgstr "http://yoursite.com/cta-image.png"
 
@@ -3832,7 +3882,7 @@ msgid ""
 "autoresponder list to confirm."
 msgstr "すべてがうまくいっていれば、データはあなたのオートレスポンダーリストにあるはずです。オートレスポンダーリストを確認してください。"
 
-#: inc/Functions/extra_functions.php:594
+#: inc/Functions/extra_functions.php:603
 msgid ""
 "If everything went well, the data should be in your autoresponder list. "
 "Check your autoresponder list to confirm."
@@ -3857,11 +3907,11 @@ msgstr "ONに設定すると、出席者が質問を送ることができるよ�
 msgid "If set to ON, attendees will get your answers vie email."
 msgstr "ONに設定すると、出席者に回答がメールで送信されます。"
 
-#: UI/app/tab2.php:1674
+#: UI/app/tab2.php:1685
 msgid "If this is left blank, no background image will be shown..."
 msgstr "空欄の場合、背景画像は表示されません...。"
 
-#: admin/views/tabs/general.php:260
+#: admin/views/tabs/general.php:262
 msgid ""
 "If user email does not found, it will create a new user before auto-login."
 msgstr "ユーザーの電子メールが見つからない場合は、自動ログインの前に新しいユーザーを作成します。"
@@ -3895,19 +3945,19 @@ msgstr ""
 "                <li>Iframeを使うのは、自分が何をしているのかわかっている場合だけにしてください。\n"
 "            </ol> <li>Iframeを使用するのは、何をやっているかわかっている場合のみです。"
 
-#: UI/app/tab1.php:680
+#: UI/app/tab1.php:642
 msgid ""
 "If you are using multiple registration pages, select the default "
 "registration page below."
 msgstr "複数の登録ページを使用している場合は、以下のデフォルトの登録ページを選択してください。"
 
-#: UI/app/tab1.php:713
+#: UI/app/tab1.php:675
 msgid ""
 "If you are using the shortcode, select the page where you are using it. The "
 "default registration page will be replaced!"
 msgstr "ショートコードを使用している場合は、使用しているページを選択してください。デフォルトの登録ページが置き換わります！"
 
-#: admin/views/tabs/general.php:101
+#: admin/views/tabs/general.php:103
 msgid ""
 "If you check this box, the default FSE colors will not be applied to the "
 "grid layout on the frontend. Instead, you can select custom colors to change "
@@ -3916,14 +3966,14 @@ msgstr ""
 "このボックスをオンにすると、デフォルトの FSE カラーはフロントエンドのグリッドレイアウトに適用されません。代わりに、カスタム色を選択してグリッド "
 "レイアウトのテーマを変更できます。"
 
-#: UI/app/tab2.php:1489 UI/app/tab2.php:1567
+#: UI/app/tab2.php:1500 UI/app/tab2.php:1578
 msgid ""
 "If you choose to redirect users to the registration page, you can choose to "
 "add some text giving users more information..."
 msgstr "ユーザーを登録ページにリダイレクトさせる場合、ユーザーにより多くの情報を与えるテキストを追加することができます..."
 
 #. %s: admin email address
-#: inc/Functions/extra_functions.php:873
+#: inc/Functions/extra_functions.php:882
 #, php-format
 msgid "If you have any problems, please contact us at %s."
 msgstr "何か問題がありましたら、%sまでご連絡ください。"
@@ -3953,10 +4003,10 @@ msgid ""
 "use two shortcodes below."
 msgstr "動画とCall To Actionsのセクションを別々に表示する必要がある場合は、以下の2つのショートコードを使用することができます。"
 
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:25
 #: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:13
 #: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:21
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:17
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:25
 msgid ""
 "If you need to show video and sidebar sections together, you can use two "
 "shortcodes below. Only working with first, left, new webinar room design!"
@@ -3967,7 +4017,7 @@ msgstr ""
 msgid "If you save, you will lose your lead send settings/connection!"
 msgstr "保存すると、リード送信の設定/接続が失われます！"
 
-#: UI/app/tab2.php:819
+#: UI/app/tab2.php:830
 msgid ""
 "If you select \"Always Show CTA\" - additioanal CTAs will be disabled. If "
 "you want to use multiple CTAs - select \"Show CTA Based On Time In Video\" "
@@ -3983,7 +4033,7 @@ msgstr "オーバーレイを選択すると、CTA セクションがウェビ�
 msgid "If you want allow empty value put like this:"
 msgstr "空の値を許可する場合は、次のように記述します："
 
-#: UI/app/tab2.php:1108
+#: UI/app/tab2.php:1119
 msgid ""
 "If you want to have multiple CTAs select \"Show CTA Based On Time In Video\" "
 "for Default CTA Action "
@@ -4060,15 +4110,15 @@ msgstr "インポート（ライヴ）"
 msgid "Import Campaign"
 msgstr "インポートキャンペーン"
 
-#: inc/lp/console/lead.php:135
+#: inc/lp/console/lead.php:99
 msgid "Import Leads (CSV)"
 msgstr "リードのインポート（CSV）"
 
-#: inc/lp/console/lead.php:173
+#: inc/lp/console/lead.php:112
 msgid "Import Leads Into This Campaign"
 msgstr "このキャンペーンにリードをインポートする"
 
-#: inc/lp/console/lead.php:178
+#: inc/lp/console/lead.php:117
 msgid "Import Leads Now"
 msgstr "今すぐリードをインポート"
 
@@ -4076,7 +4126,7 @@ msgstr "今すぐリードをインポート"
 msgid "Important!!!"
 msgstr "大事なことだ！"
 
-#: inc/class-wi-emails.php:53
+#: inc/class-wi-emails.php:53 admin/views/tabs/general.php:39
 msgid "Imprint"
 msgstr "インプリント"
 
@@ -4110,8 +4160,8 @@ msgid ""
 " then click <strong>register</strong>."
 msgstr "新しいウィンドウで、登録フォームにテスト用のダミー情報を入力し、<b>register</b>をクリックします。"
 
-#: inc/lp/partials/replay_page/webinar-info.php:30
 #: inc/lp/partials/webinar_page/webinar-info.php:28
+#: inc/lp/partials/replay_page/webinar-info.php:30
 msgid ""
 "In this webinar, you will learn everything you need to know about the "
 "webinar..."
@@ -4138,6 +4188,11 @@ msgstr "アルティメットバージョンではエバーグリーン登録は
 msgid "Inactive"
 msgstr "活動休止中"
 
+#: UI/dash.php:269
+#, php-format
+msgid "including %s"
+msgstr "%s を含む"
+
 #: UI/app/tab6.php:593
 msgid "Increase performance at the cost of less features"
 msgstr "少ない機能の代償として性能を高める"
@@ -4146,10 +4201,10 @@ msgstr "少ない機能の代償として性能を高める"
 msgid "Info for what you will learn on the webinar..."
 msgstr "ウェビナーで学べる情報..."
 
-#: inc/class.WebinarignitionEmailManager.php:250
-#: inc/class.WebinarignitionEmailManager.php:332
-#: inc/class.WebinarignitionEmailManager.php:399 inc/lp/ics.php:23
-#: inc/lp/icsA.php:17 inc/lp/googleA.php:19
+#: inc/class.WebinarignitionEmailManager.php:262
+#: inc/class.WebinarignitionEmailManager.php:344
+#: inc/class.WebinarignitionEmailManager.php:411 inc/lp/icsA.php:17
+#: inc/lp/ics.php:23 inc/lp/googleA.php:19
 msgid "Info on what you will learn on the webinar..."
 msgstr "ウェビナーで学べる情報..."
 
@@ -4194,6 +4249,14 @@ msgstr "InlineSelected Timezone (ライブウェビナーでのみ機能しま�
 #: UI/ui-com2.php:949
 msgid "Input Tag Name"
 msgstr "入力タグ名"
+
+#: UI/app/parts/tab2-100-ms-settings.php:35
+msgid "Input your 100MS Management Token here"
+msgstr "ここに100MS管理トークンを入力してください"
+
+#: UI/app/parts/tab2-100-ms-settings.php:94
+msgid "Input your 100MS Template sub domain here"
+msgstr "ここに100MSテンプレートのサブドメインを入力してください"
 
 #: UI/app/parts/tab2-video_sdk_settings.php:139
 msgid "Input your VideoSDK API key here"
@@ -4245,7 +4308,7 @@ msgstr "ストライプの説明"
 msgid "Integrate this page into a 3rd party page..."
 msgstr "このページをサードパーティのページに統合する..."
 
-#: UI/app/tab2.php:819
+#: UI/app/tab2.php:830
 msgid ""
 "Integrate WP plugins, external sites inside your webinar room - Keep the "
 "CTAs and user inside the webinar - Tutorial"
@@ -4264,7 +4327,7 @@ msgid "Introducing This Exclusive Webinar From"
 msgstr "からの限定ウェビナーのご紹介です。"
 
 #: inc/class.WebinarignitionLicense.php:794
-#: inc/class.WebinarignitionAjax.php:933
+#: inc/class.WebinarignitionAjax.php:865
 msgid "Invalid nonce"
 msgstr "無効なnonce"
 
@@ -4284,7 +4347,7 @@ msgstr "ウェビナーに友達を招待する："
 msgid "is answering this question..."
 msgstr "は、この質問に答えている..."
 
-#: admin/views/tabs/general.php:272
+#: admin/views/tabs/general.php:274
 msgid ""
 "It checks for bot submissions and clics on registration and stop "
 "registration of suspected bot"
@@ -4335,6 +4398,11 @@ msgstr "john.doe@maildomain.com"
 msgid "john.smith@gmail.com"
 msgstr "john.smith@gmail.com"
 
+#: UI/dash.php:275
+#, php-format
+msgid "Join the %s"
+msgstr "%s に参加する"
+
 #: inc/lp/partials/registration_page/optin-section.php:57
 #: inc/lp/partials/registration_page/optin-section.php:209
 #: inc/lp/partials/registration_page/optin-form.php:35
@@ -4346,12 +4414,12 @@ msgstr "ウェビナーに参加する"
 msgid "Join the webinar"
 msgstr "ウェビナーに参加する"
 
-#: inc/class.WebinarignitionEmailManager.php:60
+#: inc/class.WebinarignitionEmailManager.php:72
 msgid "Join the webinar!"
 msgstr "ウェビナーに参加する！"
 
-#: inc/lp/unsubscribed.php:9 inc/lp/closed.php:9 inc/lp/timeover.php:12
-#: inc/lp/single_lead_notice_page.php:14
+#: inc/lp/closed.php:9 inc/lp/single_lead_notice_page.php:14
+#: inc/lp/unsubscribed.php:9 inc/lp/timeover.php:12
 msgid ""
 "Join this amazing webinar May the 4th, and discover industry trade secrets!"
 msgstr "5月4日に開催されるこの素晴らしいウェビナーに参加し、業界のトレードシークレットを発見してください！"
@@ -4360,25 +4428,25 @@ msgstr "5月4日に開催されるこの素晴らしいウェビナーに参加�
 msgid "Join this amazing webinar!"
 msgstr "この素晴らしいウェビナーに参加してください！"
 
-#: inc/lp/countdown.php:10 inc/lp/webinar-modern.php:251
-#: inc/lp/thankyou_cp.php:29 inc/lp/webinar-modern-test.php:27
-#: inc/lp/thankyou_cp_preview.php:27 inc/lp/webinar-classic.php:167
+#: inc/lp/countdown.php:10 inc/lp/thankyou_cp_preview.php:27
+#: inc/lp/thankyou_cp.php:29 inc/lp/webinar-classic.php:167
+#: inc/lp/webinar-modern-test.php:27 inc/lp/webinar-modern.php:251
 #: inc/lp/partials/registration_page/header.php:28
 #: inc/lp/partials/registration_page/header.php:30
 msgid "Join this amazing webinar, and discover industry trade secrets!"
 msgstr "この素晴らしいウェビナーに参加し、業界のトレードシークレットを発見してください！"
 
 #: inc/lp/webinar-classic.php:265
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:82
 #: inc/lp/partials/webinar_page/webinar-video.php:85
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
 msgid "Join Webinar"
 msgstr "ウェビナーに参加する"
 
 #: inc/lp/webinar-classic.php:254
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:72
 #: inc/lp/partials/webinar_page/webinar-video.php:75
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
 msgid "Joining Webinar"
 msgstr "ウェビナーに参加する"
 
@@ -4416,7 +4484,7 @@ msgid ""
 msgstr ""
 "ウェビナーを保存するには、前回の日付ではなく、未来の日付を選択してください。ヒント：すぐに参加者テストを行いたい場合は、シークレット・ウィンドウからウェビナーに登録し、ウェビナーのステータスをライブに設定してください。"
 
-#: admin/views/tabs/grid.php:26
+#: admin/views/tabs/grid.php:28
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:50
 msgid "Knowledge Base"
 msgstr "ナレッジ・ベース"
@@ -4469,7 +4537,7 @@ msgstr "姓（必須）"
 msgid "Last Name field"
 msgstr "ラストネーム欄"
 
-#: UI/app/tab2.php:1472 UI/app/tab2.php:1551
+#: UI/app/tab2.php:1483 UI/app/tab2.php:1562
 msgid "Latecomer Redirect URL"
 msgstr "レイトカマーリダイレクトURL"
 
@@ -4504,7 +4572,7 @@ msgstr "リード情報は、登録後にしか取得できません。そのた
 msgid "Lead Name"
 msgstr "リードネーム"
 
-#: UI/app/tab2.php:590 UI/app/tab2.php:884 UI/app/tab2.php:1187
+#: UI/app/tab2.php:601 UI/app/tab2.php:895 UI/app/tab2.php:1198
 #: admin/views/tabs/email-templates.php:87
 msgid "Left"
 msgstr "左"
@@ -4513,7 +4581,7 @@ msgstr "左"
 msgid "Less Than (number)"
 msgstr "未満"
 
-#: inc/class.WebinarignitionAjax.php:332 inc/class.WebinarignitionAjax.php:346
+#: inc/class.WebinarignitionAjax.php:264 inc/class.WebinarignitionAjax.php:278
 msgid "Let's see what we have for you!!!"
 msgstr "何があるか見てみよう!"
 
@@ -4552,9 +4620,9 @@ msgstr "制限は %s でリセットされます。"
 msgid "Link To WebinarIgnition"
 msgstr "WebinarIgnitionへのリンク"
 
+#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1133
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1800
-#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
 msgid "LIVE"
 msgstr "ライブ"
 
@@ -4563,11 +4631,11 @@ msgstr "ライブ"
 msgid "Live"
 msgstr "ライブ"
 
-#: UI/app/tab2.php:1855
+#: UI/app/tab2.php:1866
 msgid "Live chat code..."
 msgstr "ライブチャットコード..."
 
-#: inc/lp/webinar-modern.php:49 inc/lp/webinar-classic.php:91
+#: inc/lp/webinar-classic.php:91 inc/lp/webinar-modern.php:49
 #: UI/app/tab6.php:621
 msgid "Live Console"
 msgstr "ライブコンソール"
@@ -4584,11 +4652,11 @@ msgstr "WebinarIgnition のライブ コンソール - 無断複写・転載を�
 msgid "Live Console Logo URL"
 msgstr "ライブコンソールロゴURL"
 
-#: UI/app/tab1.php:160 UI/app/tab1.php:176 UI/app/tab8.php:1242
+#: UI/app/tab8.php:1242
 msgid "Live Console Q&A"
 msgstr "ライブコンソールに関するQ&A"
 
-#: UI/app/tab2.php:2057
+#: UI/app/tab2.php:2068
 msgid "Live Give Away"
 msgstr "ライブ・ギブ・アウェイ"
 
@@ -4620,21 +4688,22 @@ msgstr "ウェビナーでのライブビューワー"
 msgid "Live Webinar"
 msgstr "ライブウェビナー"
 
-#: UI/app/tab2.php:1504
+#: UI/app/tab2.php:1515
 msgid "Live Webinar Actions"
 msgstr "ライブウェビナーアクション"
 
-#: UI/app/tab2.php:2046
+#: UI/app/tab2.php:2057
 msgid "Live Webinar Color"
 msgstr "ライブウェビナーカラー"
 
-#: UI/app/tab2.php:2038
+#: UI/app/tab2.php:2049
 msgid "Live Webinar Copy"
 msgstr "ライブウェビナーコピー"
 
-#: UI/dash.php:260
-msgid "live webinar next Thursday"
-msgstr "来週の木曜日にライブウェビナー"
+#: UI/dash.php:276
+#| msgid "live webinar next Thursday"
+msgid "live webinar next Thursday (English)"
+msgstr "来週木曜日のライブウェビナー(英語)"
 
 #: UI/shortcodes_descriptions/ty-webinar-url.php:13
 #: UI/shortcodes_descriptions/ty-webinar-url.php:22
@@ -4645,9 +4714,9 @@ msgstr "ライブウェビナーURL部"
 msgid "Livestreamingservice dashboard URL"
 msgstr "LivestreamingserviceのダッシュボードURL"
 
+#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1136
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1803
-#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
 msgid "Loaded"
 msgstr "ロード"
 
@@ -4664,7 +4733,7 @@ msgstr "URLの読み込み中..."
 msgid "Loading..."
 msgstr "読み込み中..."
 
-#: inc/callback.php:2615
+#: inc/callback.php:2635
 msgid "Local Time"
 msgstr "現地時間"
 
@@ -4683,13 +4752,13 @@ msgstr "ログ"
 msgid "Long"
 msgstr "ロング"
 
-#: inc/class.WebinarignitionAjax.php:439 inc/lp/single_lead_notice_page.php:56
+#: inc/class.WebinarignitionAjax.php:371 inc/lp/single_lead_notice_page.php:56
 msgid "Looks like you already watching this webinar on another device/browser."
 msgstr "すでに別のデバイス/ブラウザでこのウェビナーを視聴しているようです。"
 
+#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1153
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1820
-#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 msgid "Magenta"
 msgstr "マゼンタ"
 
@@ -4714,7 +4783,7 @@ msgstr "メーリングリスト"
 msgid "Mailing List Checkbox"
 msgstr "メーリングリストチェックボックス"
 
-#: UI/app/tab3.php:607 UI/app/tab3.php:619 UI/app/tab4.php:120
+#: UI/app/tab4.php:120 UI/app/tab3.php:607 UI/app/tab3.php:619
 msgid "Main Headline"
 msgstr "メインヘッドライン"
 
@@ -4732,12 +4801,8 @@ msgstr "メインヘッドラインとチケットサブヘッドライン"
 msgid "Main Sales Copy"
 msgstr "メインセールスコピー"
 
-#: UI/app/tab1.php:158 UI/app/tab1.php:174
-msgid "Make sure "
-msgstr "を確認する。"
-
 #. %s: Placeholder for verification code
-#: admin/views/tabs/general.php:354
+#: admin/views/tabs/general.php:356
 #, php-format
 msgid ""
 "Make sure that you included %s placeholder in template, otherwise template "
@@ -4764,7 +4829,7 @@ msgstr "質問を管理する"
 msgid "Manage Registrants"
 msgstr "登録者の管理"
 
-#: inc/lp/console/lead.php:63
+#: inc/lp/console/lead.php:15
 msgid "Manage Registrants For Webinar"
 msgstr "ウェビナーの登録者を管理する"
 
@@ -4772,7 +4837,7 @@ msgstr "ウェビナーの登録者を管理する"
 msgid "Manage the live broadcasting message to live viewers..."
 msgstr "ライブビューイングで視聴者に伝えるメッセージを管理する..."
 
-#: UI/app/tab1.php:847
+#: UI/app/tab1.php:809
 msgid "Manage Your Leads"
 msgstr "リードを管理する"
 
@@ -4838,23 +4903,19 @@ msgstr "メタ・サイト・タイトル"
 msgid "Mini Countdown Area"
 msgstr "ミニカウントダウンエリア"
 
+#: inc/wi-frontend-functions.php:2690
 #: inc/class.WebinarignitionPowerupsShortcodes.php:905
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1492
-#: inc/wi-frontend-functions.php:2690
 msgid "Minute"
 msgstr "ミニット"
 
+#: inc/wi-frontend-functions.php:2680
 #: inc/class.WebinarignitionPowerupsShortcodes.php:895
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1482
-#: inc/wi-frontend-functions.php:2680
 msgid "Minutes"
 msgstr "議事録"
 
-#: inc/schedule_email_live_fn.php:161 inc/callback.php:247
-#: inc/callback.php:1130 inc/callback.php:2954
-#: admin/messages/free-license.php:42
-#: inc/lp/partials/registration_page/live-dates.php:67
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:52
+#: inc/schedule_email_live_fn.php:161 admin/messages/free-license.php:42
 msgid "minutes"
 msgstr "議事録"
 
@@ -4862,7 +4923,7 @@ msgstr "議事録"
 msgid "minutes into the webinar)"
 msgstr "ウェビナー開始数分)"
 
-#: UI/app/tab2.php:2113
+#: UI/app/tab2.php:2124
 msgid "Modern webinar tabs"
 msgstr "モダンなウェビナー・タブ"
 
@@ -4870,15 +4931,15 @@ msgstr "モダンなウェビナー・タブ"
 msgid "Monday"
 msgstr "月曜日"
 
+#: inc/wi-frontend-functions.php:2686
 #: inc/class.WebinarignitionPowerupsShortcodes.php:901
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1488
-#: inc/wi-frontend-functions.php:2686
 msgid "Month"
 msgstr "月"
 
+#: inc/wi-frontend-functions.php:2676
 #: inc/class.WebinarignitionPowerupsShortcodes.php:891
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1478
-#: inc/wi-frontend-functions.php:2676
 msgid "Months"
 msgstr "ヶ月"
 
@@ -4888,9 +4949,9 @@ msgid ""
 "your webinar room video overlay or sidebar"
 msgstr "ウェビナー・ルームのビデオ・オーバーレイやサイドバーに関連コンテンツを表示することで、売上を向上させる複数のコール・トゥ・アクション。"
 
+#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1140
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1807
-#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
 msgid "Mute"
 msgstr "ミュート"
 
@@ -4898,7 +4959,7 @@ msgstr "ミュート"
 msgid "Name"
 msgstr "名称"
 
-#: UI/app/tab2.php:1741
+#: UI/app/tab2.php:1752
 msgid "Name Field Placeholder"
 msgstr "名前フィールドのプレースホルダ"
 
@@ -4916,7 +4977,7 @@ msgstr "name@example.com"
 msgid "NB: Placeholders will not be replaced in the preview."
 msgstr "注：プレビューでは、プレースホルダーは置き換えられません。"
 
-#: UI/app/tab2.php:2018
+#: UI/app/tab2.php:2029
 msgid ""
 "Need a phone number for a conference call? Try <a href='http:"
 "//freeconferencing.com/ ' target='_blank' >Free Conferencing</a>..."
@@ -4944,17 +5005,17 @@ msgstr "新しいフィールド名"
 msgid "New field value"
 msgstr "新しいフィールド値"
 
-#: inc/callback.php:161 inc/callback.php:175 inc/callback.php:645
-#: inc/callback.php:1078 inc/callback.php:1295 inc/callback.php:2868
-#: inc/callback.php:2882
+#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:661
+#: inc/callback.php:1099 inc/callback.php:1316 inc/callback.php:2857
+#: inc/callback.php:2871
 msgid "New Lead Added"
 msgstr "新規リード追加"
 
-#: inc/callback.php:318 inc/callback.php:825
+#: inc/callback.php:326 inc/callback.php:841
 msgid "New Registration For"
 msgstr "新規登録"
 
-#: inc/callback.php:1336
+#: inc/callback.php:1357
 msgid "New Registration For Webinar"
 msgstr "ウェビナー新規登録"
 
@@ -4967,7 +5028,7 @@ msgid "New updates available!"
 msgstr "新しいアップデートが利用可能！"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:848
+#: inc/Functions/extra_functions.php:857
 #, php-format
 msgid "New user registration on your blog %s:"
 msgstr "あなたのブログ %s に新しいユーザが登録されました："
@@ -4988,10 +5049,10 @@ msgstr "フレキシブルなサイドバーを備えた新しいウェビナー
 msgid "Next"
 msgstr "次のページ"
 
-#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab6.php:260
-#: UI/app/tab2.php:673 UI/app/tab2.php:970 UI/app/tab2.php:1268
-#: admin/views/tabs/smtp.php:66 admin/views/tabs/smtp.php:126
-#: admin/views/tabs/email-templates.php:39
+#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab2.php:684
+#: UI/app/tab2.php:981 UI/app/tab2.php:1279 UI/app/tab6.php:260
+#: admin/views/tabs/email-templates.php:39 admin/views/tabs/smtp.php:66
+#: admin/views/tabs/smtp.php:126
 msgid "No"
 msgstr "いいえ"
 
@@ -4999,9 +5060,9 @@ msgstr "いいえ"
 msgid "No BG transparency is applicable for sidebar CTA"
 msgstr "サイドバーのCTAにはBG透過機能は適用されません。"
 
+#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1170
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1837
-#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 msgid "No compatible source was found for this media."
 msgstr "このメディアには対応するソースが見つかりませんでした。"
 
@@ -5041,15 +5102,15 @@ msgstr "利用不可 - 管理者/ウェビナー主催者のみ閲覧可能<br>�
 msgid "Not Equal"
 msgstr "同等ではない"
 
-#: inc/callback.php:845
+#: inc/callback.php:861
 msgid "Not sending new user sign-up notification email to admin"
 msgstr "管理者に新規ユーザー登録通知メールが送信されない"
 
-#: inc/callback.php:161 inc/callback.php:2868
+#: inc/callback.php:169 inc/callback.php:2857
 msgid "Not sending registration email (DISABLED)"
 msgstr "登録メールを送信しない（DISABLED）"
 
-#: inc/callback.php:656
+#: inc/callback.php:672
 msgid "Not sending user sign-up email"
 msgstr "ユーザー登録メールが送信されない"
 
@@ -5061,11 +5122,11 @@ msgstr "まだ設定されていない..."
 msgid "Not Signed Up Yet For The Awesome Webinar?"
 msgstr "ウェビナーへの登録はまだですか？"
 
-#: UI/app/tab2.php:1673 UI/app/tab3.php:557
+#: UI/app/tab2.php:1684 UI/app/tab3.php:557
 msgid "Note: Background Image"
 msgstr "注：背景画像"
 
-#: UI/app/tab2.php:1635
+#: UI/app/tab2.php:1646
 msgid "Note: Banner Image Sizing"
 msgstr "注意：バナー画像のサイズについて"
 
@@ -5073,7 +5134,7 @@ msgstr "注意：バナー画像のサイズについて"
 msgid "Note: Banner Sizing"
 msgstr "注：バナーのサイズについて"
 
-#: UI/app/tab2.php:2017
+#: UI/app/tab2.php:2028
 msgid "Note: Call Number"
 msgstr "注：コールナンバー"
 
@@ -5089,11 +5150,11 @@ msgstr "注：CTA BGカラー"
 msgid "Note: CTA Image"
 msgstr "注：CTA画像"
 
-#: UI/app/tab3.php:715 UI/app/tab4.php:180
+#: UI/app/tab4.php:180 UI/app/tab3.php:715
 msgid "Note: Custom Video URL"
 msgstr "注：カスタム・ビデオのURL"
 
-#: UI/app/tab2.php:2095
+#: UI/app/tab2.php:2106
 msgid "Note: Give Away"
 msgstr "備考：プレゼントキャンペーン"
 
@@ -5105,7 +5166,7 @@ msgstr "注：グリッド画像サイズ"
 msgid "Note: Headline BG Color"
 msgstr "注）ヘッドラインBGカラー"
 
-#: UI/app/tab2.php:2124
+#: UI/app/tab2.php:2135
 msgid "Note: How to hide sidebar"
 msgstr "参考：サイドバーを非表示にする方法"
 
@@ -5117,7 +5178,7 @@ msgstr "注：IframeのタイムリープCTAの問題"
 msgid "Note: Live Embed Code"
 msgstr "注：ライブエンベッドコード"
 
-#: UI/app/tab2.php:1107
+#: UI/app/tab2.php:1118
 msgid "Note: Multiple CTA"
 msgstr "注：複数のCTA"
 
@@ -5137,7 +5198,7 @@ msgstr "注：時限式アクション"
 msgid "Note: Video Embed Code"
 msgstr "注）ビデオエンベッドコード"
 
-#: UI/app/tab3.php:735 UI/app/tab4.php:194
+#: UI/app/tab4.php:194 UI/app/tab3.php:735
 msgid "Note: Video Size"
 msgstr "注：動画サイズ"
 
@@ -5145,7 +5206,7 @@ msgstr "注：動画サイズ"
 msgid "Note: Webinar Date"
 msgstr "注：ウェビナー開催日"
 
-#: UI/app/tab1.php:413
+#: UI/app/tab1.php:375
 msgid "Notice:"
 msgstr "お知らせします："
 
@@ -5162,11 +5223,11 @@ msgstr "通知先メールアドレス"
 msgid "Notification email body copy..."
 msgstr "通知メール本文のコピー..."
 
-#: UI/editapp.php:141 UI/app/tab1.php:159 UI/app/tab1.php:175
+#: UI/editapp.php:141
 msgid "Notifications"
 msgstr "お知らせ"
 
-#: UI/app/tab2.php:1449 UI/app/tab2.php:1530
+#: UI/app/tab2.php:1460 UI/app/tab2.php:1541
 msgid "Number Of Minutes After Which Latecomer Should Be Locked Out"
 msgstr "遅刻者がロックアウトされるまでの分数"
 
@@ -5184,7 +5245,7 @@ msgstr "オフ"
 msgid "ON"
 msgstr "オン"
 
-#: inc/lp/console/air.php:84 inc/lp/console/index.php:112
+#: inc/lp/console/index.php:112 inc/lp/console/air.php:84
 msgid "On Air"
 msgstr "オンエア"
 
@@ -5202,18 +5263,22 @@ msgid ""
 "apply this setting."
 msgstr "他のホスティングプラットフォームでは、ホスティングサポートに連絡してこの設定を適用することをお勧めします。"
 
+#: UI/dash.php:281
+msgid "on-demand demo webinar"
+msgstr "オンデマンドデモウェビナー"
+
 #: UI/app/tab1.php:138
 msgid "One Click Registration URL:"
 msgstr "ワンクリック登録のURLです："
 
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:26
 #: UI/shortcodes_descriptions/reg-optin-form.php:139
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:26
 msgid "Only one set of shortcodes can be used per page!"
 msgstr "ショートコードは1ページにつき1セットのみ使用できます！"
 
+#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1157
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1824
-#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -5270,6 +5335,10 @@ msgstr "ライブ＆エバーグリーン・ウェビナーの全機能を無料
 msgid "Optional:: Countdown"
 msgstr "オプション：：カウントダウン"
 
+#: UI/dash.php:278
+msgid "or the"
+msgstr "または"
+
 #: UI/app/tab5.php:181
 msgid "Order Button"
 msgstr "オーダーボタン"
@@ -5278,7 +5347,7 @@ msgstr "オーダーボタン"
 msgid "Order button color..."
 msgstr "オーダーボタンの色..."
 
-#: UI/app/tab5.php:189 UI/app/tab3.php:1049 UI/app/tab3.php:1153
+#: UI/app/tab3.php:1049 UI/app/tab3.php:1153 UI/app/tab5.php:189
 msgid "Order Button Copy"
 msgstr "オーダーボタンコピー"
 
@@ -5312,7 +5381,7 @@ msgstr "今すぐ注文してください!"
 msgid "Order Your Spot Now!"
 msgstr "今すぐスポットをご注文ください！"
 
-#: inc/lp/console/lead.php:228
+#: inc/lp/console/lead.php:177
 msgid "Ordered"
 msgstr "注文済み"
 
@@ -5321,27 +5390,27 @@ msgid "Other payment gateways or market places"
 msgstr "その他の支払ゲートウェイまたはマーケットプレイス"
 
 #. %s: Number of seconds until redirection
-#: inc/class.WebinarignitionAjax.php:444
+#: inc/class.WebinarignitionAjax.php:376
 #, php-format
 msgid "Otherwise you will be redirected to registration page in %s seconds."
 msgstr "そうでない場合は、%s秒後に登録ページにリダイレクトされます。"
 
-#: UI/app/tab1.php:603
+#: UI/app/tab1.php:565
 msgid "Outdated"
 msgstr "時代遅れ"
 
-#: UI/app/tab2.php:464 UI/app/tab2.php:579 UI/app/tab2.php:873
-#: UI/app/tab2.php:1176
+#: UI/app/tab2.php:464 UI/app/tab2.php:590 UI/app/tab2.php:884
+#: UI/app/tab2.php:1187
 msgid "Outer"
 msgstr "アウター"
 
-#: UI/app/tab2.php:464 UI/app/tab2.php:579 UI/app/tab2.php:873
-#: UI/app/tab2.php:1176
+#: UI/app/tab2.php:464 UI/app/tab2.php:590 UI/app/tab2.php:884
+#: UI/app/tab2.php:1187
 msgid "Outer / In tab"
 msgstr "アウター／インタブ"
 
-#: UI/app/tab2.php:471 UI/app/tab2.php:586 UI/app/tab2.php:880
-#: UI/app/tab2.php:1183 inc/lp/console/air.php:191
+#: UI/app/tab2.php:471 UI/app/tab2.php:597 UI/app/tab2.php:891
+#: UI/app/tab2.php:1194 inc/lp/console/air.php:191
 msgid "Overlay"
 msgstr "オーバーレイ"
 
@@ -5390,7 +5459,7 @@ msgid "Participants"
 msgstr "参加者"
 
 #. %s: user's password
-#: inc/Functions/extra_functions.php:871
+#: inc/Functions/extra_functions.php:880
 #, php-format
 msgid "Password: %s"
 msgstr "パスワード: %s"
@@ -5399,7 +5468,7 @@ msgstr "パスワード: %s"
 msgid "Paste in the export code below from another WI campaign..."
 msgstr "他のWIキャンペーンから以下のエクスポートコードを貼り付けます。"
 
-#: inc/lp/console/lead.php:174
+#: inc/lp/console/lead.php:113
 msgid ""
 "Paste in your CSV in the area below. <b>Must Follow This Format: NAME, EMAIL,"
 " PHONE"
@@ -5420,9 +5489,9 @@ msgid ""
 "Paste your secret key in the Stripe Secret Key field, which you can get from"
 msgstr "Stripe Secret Keyフィールドにシークレットキーを貼り付けます。"
 
+#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1128
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1795
-#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
 msgid "Pause"
 msgstr "ポーズ"
 
@@ -5458,7 +5527,7 @@ msgstr "ペイメントサクセス！"
 msgid "Performance"
 msgstr "パフォーマンス"
 
-#: UI/app/tab1.php:864 UI/app/tab3.php:1334
+#: UI/app/tab1.php:826 UI/app/tab3.php:1334
 msgid "Phone"
 msgstr "電話番号"
 
@@ -5466,23 +5535,23 @@ msgstr "電話番号"
 msgid "Phone field"
 msgstr "電話番号欄"
 
-#: UI/app/tab2.php:2011
+#: UI/app/tab2.php:2022
 msgid "Phone Number Color"
 msgstr "電話番号の色"
 
+#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1127
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1794
-#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
 msgid "Play"
 msgstr "プレイ"
 
+#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1172
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1839
-#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 msgid "Play Video"
 msgstr "プレイ動画"
 
-#: admin/views/tabs/general.php:234
+#: admin/views/tabs/general.php:236
 msgid ""
 "Please activate freemius to join the affiliate program and to avoid page "
 "with \"Sorry, you are not allowed to access this page.\""
@@ -5517,7 +5586,7 @@ msgstr "プレミアム版はこちらからダウンロードできます。"
 msgid "Please enter a valid email and try again..."
 msgstr "有効なEメールを入力して再試行してください。"
 
-#: inc/Functions/extra_functions.php:597
+#: inc/Functions/extra_functions.php:606
 #| msgid "Please enter the code was sent to your email."
 msgid "Please enter the code. It was sent to your email."
 msgstr "コードを入力してください。あなたのメールアドレスに送信されました。"
@@ -5534,15 +5603,15 @@ msgstr "Advance Iframeプラグインをインストールし、有効化して�
 msgid "Please set the option Display CTA in iFrame to \"on\""
 msgstr "iFrameにCTAを表示するオプションを \"on \"に設定してください。"
 
-#: UI/app/tab1.php:610
+#: UI/app/tab1.php:572
 #| msgid "Please use new!"
 msgid "Please use the new!"
 msgstr "新しいものをぜひお使いください!"
 
 #: inc/lp/webinar-classic.php:286
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:155
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:102
 #: inc/lp/partials/webinar_page/webinar-video.php:105
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:155
 msgid "Please Wait - The Webinar Is Loading..."
 msgstr "お待ちください - ウェビナーをロード中です..."
 
@@ -5563,7 +5632,7 @@ msgstr "Powered by"
 msgid "Powered By WebinarIgnition"
 msgstr "Powered By WebinarIgnition"
 
-#: UI/ui-com2.php:646 UI/ui-com2.php:683 UI/app/tab1.php:674
+#: UI/ui-com2.php:646 UI/ui-com2.php:683 UI/app/tab1.php:636
 #: UI/app/tab8.php:497 UI/app/tab8.php:702 UI/app/tab8.php:906
 #: UI/app/tab8.php:1111
 msgid "Preview"
@@ -5573,7 +5642,7 @@ msgstr "プレビュー"
 msgid "Preview Closed Page"
 msgstr "クローズドページのプレビュー"
 
-#: UI/ui-com2.php:548 UI/app/tab1.php:326
+#: UI/ui-com2.php:548 UI/app/tab1.php:288
 msgid "Preview Countdown Page"
 msgstr "プレビューカウントダウンページ"
 
@@ -5581,7 +5650,7 @@ msgstr "プレビューカウントダウンページ"
 msgid "Preview Registration Page"
 msgstr "プレビュー登録ページ"
 
-#: UI/ui-com2.php:551 UI/app/tab1.php:395
+#: UI/ui-com2.php:551 UI/app/tab1.php:357
 msgid "Preview Replay Page"
 msgstr "プレビュー・リプレイページ"
 
@@ -5593,7 +5662,7 @@ msgstr "プレビューテキスト"
 msgid "Preview Thank You Page"
 msgstr "サンクスページのプレビュー"
 
-#: UI/ui-com2.php:545 UI/app/tab2.php:57 UI/app/tab1.php:364
+#: UI/ui-com2.php:545 UI/app/tab2.php:57 UI/app/tab1.php:326
 msgid "Preview Webinar Page"
 msgstr "ウェビナーのプレビューページ"
 
@@ -5601,7 +5670,7 @@ msgstr "ウェビナーのプレビューページ"
 msgid "Preview Webinar Replay"
 msgstr "ウェビナーリプレイのプレビュー"
 
-#: inc/callback.php:4211 UI/app/tab6.php:208 UI/app/tab6.php:245
+#: inc/callback.php:4343 UI/app/tab6.php:208 UI/app/tab6.php:245
 msgid "Preview:"
 msgstr "プレビュー"
 
@@ -5613,10 +5682,10 @@ msgstr "前へ"
 msgid "Price Plans"
 msgstr "料金プラン"
 
-#: inc/wi-admin-functions.php:62
+#: inc/wi-admin-functions.php:62 inc/class-wi-emails.php:47
 #: inc/class.WebinarignitionPowerupsShortcodes.php:459
-#: inc/class-wi-emails.php:47 inc/assets/class-admin-scripts.php:97
-#: UI/app/tab3.php:1355 inc/lp/partials/powered_by.php:10
+#: inc/assets/class-admin-scripts.php:97 UI/app/tab3.php:1355
+#: inc/lp/partials/powered_by.php:10 admin/views/tabs/general.php:38
 msgid "Privacy Policy"
 msgstr "個人情報保護方針"
 
@@ -5628,9 +5697,9 @@ msgstr "プライバシーポリシーチェックボックス"
 msgid "Processing..."
 msgstr "処理..."
 
+#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1137
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1804
-#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
 msgid "Progress"
 msgstr "進捗状況"
 
@@ -5663,7 +5732,7 @@ msgstr "SMSの送信先となる電話番号を記入する。"
 msgid "Public"
 msgstr "パブリック"
 
-#: UI/editapp.php:205 UI/webinars-list.php:123
+#: UI/webinars-list.php:123 UI/editapp.php:205
 msgid "Published"
 msgstr "掲載"
 
@@ -5671,7 +5740,7 @@ msgstr "掲載"
 msgid "Purchased"
 msgstr "購入"
 
-#: inc/lp/console/lead.php:209
+#: inc/lp/console/lead.php:158
 msgid "purchased"
 msgstr "購入済み"
 
@@ -5693,15 +5762,15 @@ msgstr "リードトラッキングのタグ欄に保存されるタグ名を入
 msgid "Put your tracking pixel code here. It will be added to <head> tag"
 msgstr "ここにトラッキングピクセルコードを入れます。<head>タグに追加されます。"
 
-#: UI/app/tab2.php:1852
+#: UI/app/tab2.php:1863
 msgid "Q / A Custom Code"
 msgstr "Q / A カスタムコード"
 
-#: UI/app/tab2.php:1709
+#: UI/app/tab2.php:1720
 msgid "Q / A Headline Copy"
 msgstr "Q / A ヘッドラインコピー"
 
-#: UI/app/tab2.php:1719 UI/app/tab2.php:1728
+#: UI/app/tab2.php:1730 UI/app/tab2.php:1739
 msgid "Q / A Type"
 msgstr "Q / Aタイプ"
 
@@ -5724,7 +5793,7 @@ msgstr "Q&Aセクション（セクションの見出しを含む"
 msgid "Q&A Tab"
 msgstr "Q&Aタブ"
 
-#: UI/app/tab2.php:1771
+#: UI/app/tab2.php:1782
 msgid "QA Chat Refresh Period (seconds)"
 msgstr "QAチャットの更新期間（秒）"
 
@@ -5732,15 +5801,15 @@ msgstr "QAチャットの更新期間（秒）"
 msgid "Question"
 msgstr "クエスチョン"
 
-#: UI/app/tab2.php:1697
+#: UI/app/tab2.php:1708
 msgid "Question / Answer Area"
 msgstr "質問・回答コーナー"
 
-#: UI/app/tab2.php:1819
+#: UI/app/tab2.php:1830
 msgid "Question Bubbles Color"
 msgstr "クエスチョンバブルカラー"
 
-#: UI/app/tab2.php:1787
+#: UI/app/tab2.php:1798
 msgid "Question Field Placeholder"
 msgstr "質問欄のプレースホルダー"
 
@@ -5748,14 +5817,14 @@ msgstr "質問欄のプレースホルダー"
 msgid "Question Notifications"
 msgstr "質問通知"
 
-#: inc/callback.php:1680
+#: inc/callback.php:1701
 msgid "Question successfully deleted"
 msgstr "質問の削除に成功"
 
-#: inc/callback.php:1497 inc/callback.php:1498 inc/callback.php:1499
-#: inc/callback.php:1533 inc/callback.php:1534 inc/callback.php:1535
-#: inc/callback2.php:1709 inc/callback2.php:1719 inc/callback2.php:1720
-#: inc/callback2.php:1794 inc/callback2.php:1801 inc/callback2.php:1802
+#: inc/callback.php:1518 inc/callback.php:1519 inc/callback.php:1520
+#: inc/callback.php:1554 inc/callback.php:1555 inc/callback.php:1556
+#: inc/callback2.php:1760 inc/callback2.php:1770 inc/callback2.php:1771
+#: inc/callback2.php:1845 inc/callback2.php:1852 inc/callback2.php:1853
 msgid "Questions From Your Webinar"
 msgstr "ウェビナーでの質問"
 
@@ -5779,8 +5848,8 @@ msgstr "生オプチンコード"
 msgid "Raw Optin Form Code -- 3rd Party Integration"
 msgstr "生のオプチンフォームコード -- サードパーティとの統合"
 
-#: UI/create.php:472 UI/create.php:513 UI/app/tab1.php:603 UI/app/tab1.php:610
-#: UI/app/tab1.php:612 UI/app/tab1.php:615
+#: UI/create.php:472 UI/create.php:513 UI/app/tab1.php:565 UI/app/tab1.php:572
+#: UI/app/tab1.php:574 UI/app/tab1.php:577
 msgid "Read more"
 msgstr "もっと読む"
 
@@ -5796,9 +5865,9 @@ msgstr "続きを読む..."
 msgid "Recommended Shortcodes"
 msgstr "推奨ショートコード"
 
+#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1149
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1816
-#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 msgid "Red"
 msgstr "レッド"
 
@@ -5806,7 +5875,7 @@ msgstr "レッド"
 msgid "Redirection Page URL"
 msgstr "リダイレクトページURL"
 
-#: UI/app/tab1.php:407
+#: UI/app/tab1.php:369
 msgid "REFERENCE"
 msgstr "リファレンス（REFERENCE"
 
@@ -5828,8 +5897,8 @@ msgid "Register Button URL"
 msgstr "登録ボタンURL"
 
 #: inc/shortcode_widget.php:214
-#: inc/lp/partials/registration_page/optin-form-generate.php:468
-#: inc/lp/partials/registration_page/optin-form-generate.php:468
+#: inc/lp/partials/registration_page/optin-form-generate.php:470
+#: inc/lp/partials/registration_page/optin-form-generate.php:470
 msgid "Register For The Webinar"
 msgstr "ウェビナーへの登録"
 
@@ -5845,25 +5914,25 @@ msgstr "レジスターヘッドライン"
 msgid "Registered"
 msgstr "登録済み"
 
-#: inc/lp/console/lead.php:221
+#: inc/lp/console/lead.php:170
 msgid "Registrants Information"
 msgstr "登録者情報"
 
-#: inc/ex/ex.php:175
+#: inc/ex/ex.php:176 inc/ex/ex-example.php:169
 msgid "Registration date"
 msgstr "登録日"
 
-#: inc/callback.php:307 inc/callback.php:312 inc/callback.php:801
-#: inc/callback.php:806 inc/callback.php:1201 inc/callback.php:1206
-#: inc/callback.php:1324 inc/callback.php:1330 inc/callback.php:1962
-#: inc/callback.php:1967 inc/callback.php:3014 inc/callback.php:3019
-#: inc/callback.php:3369 inc/callback.php:3374
+#: inc/callback.php:315 inc/callback.php:320 inc/callback.php:817
+#: inc/callback.php:822 inc/callback.php:1222 inc/callback.php:1227
+#: inc/callback.php:1345 inc/callback.php:1351 inc/callback.php:1983
+#: inc/callback.php:1988 inc/callback.php:3003 inc/callback.php:3008
+#: inc/callback.php:3503 inc/callback.php:3508
 msgid "Registration email could not be sent to"
 msgstr "登録メールが送信できませんでした"
 
-#: inc/callback.php:309 inc/callback.php:803 inc/callback.php:1203
-#: inc/callback.php:1327 inc/callback.php:1964 inc/callback.php:3016
-#: inc/callback.php:3371
+#: inc/callback.php:317 inc/callback.php:819 inc/callback.php:1224
+#: inc/callback.php:1348 inc/callback.php:1985 inc/callback.php:3005
+#: inc/callback.php:3505
 msgid "Registration email has been sent."
 msgstr "登録メールが送信されました。"
 
@@ -5882,7 +5951,7 @@ msgstr "登録ファネルのテーマ："
 msgid "Registration is closed for this webinar."
 msgstr "このウェビナーの登録は終了しました。"
 
-#: UI/editapp.php:115 UI/app/tab2.php:1462 UI/app/tab2.php:1542
+#: UI/editapp.php:115 UI/app/tab2.php:1473 UI/app/tab2.php:1553
 msgid "Registration Page"
 msgstr "登録ページ"
 
@@ -5894,7 +5963,7 @@ msgstr "登録ページの設定（JS / CSS）"
 msgid "Registration Page Shortcodes"
 msgstr "登録ページのショートコード"
 
-#: UI/app/tab2.php:1487 UI/app/tab2.php:1565
+#: UI/app/tab2.php:1498 UI/app/tab2.php:1576
 msgid "Registration Page Text"
 msgstr "登録ページテキスト"
 
@@ -5902,19 +5971,19 @@ msgstr "登録ページテキスト"
 msgid "Registration Page URL:"
 msgstr "レジストレーションページのURLです："
 
-#: UI/app/tab1.php:622
+#: UI/app/tab1.php:584
 msgid "Registration Shortcode"
 msgstr "登録ショートコード"
 
 #. %1$s: Link to act now, %2$s: Link to read more details
-#: UI/opt-in/dash.php:41 UI/opt-in/edit.php:42
+#: UI/opt-in/edit.php:42 UI/opt-in/dash.php:41
 #, php-format
 msgid "Registrations Are Closed! %1$s (%2$s)"
 msgstr "登録は終了しました！%s (%s)"
 
+#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1132
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1799
-#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
 msgid "Remaining Time"
 msgstr "残り時間"
 
@@ -5935,14 +6004,14 @@ msgstr "隠しフィールドの削除"
 msgid "Remove WI.com license"
 msgstr "WI.comのライセンスを削除する"
 
-#: UI/app/tab2.php:1667 UI/app/tab3.php:547
+#: UI/app/tab2.php:1678 UI/app/tab3.php:547
 msgid "Repeating Background Image URL"
 msgstr "背景画像URLの繰り返し"
 
+#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1129
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1796
-#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
-#: UI/app/tab1.php:75 vendor/webinarignitiongrid/class.wig.php:608
+#: vendor/webinarignitiongrid/class.wig.php:608 UI/app/tab1.php:75
 #: inc/lp/console/dash.php:60
 msgid "Replay"
 msgstr "リプレイ"
@@ -5985,7 +6054,7 @@ msgstr "リクエスト方法"
 msgid "Require payment to sign up & view webinar.."
 msgstr "ウェビナーの登録と閲覧には支払いが必要です。"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:386
+#: inc/lp/partials/registration_page/optin-form-generate.php:388
 msgid "Required"
 msgstr "必須"
 
@@ -6008,7 +6077,7 @@ msgstr "を予約してください！"
 msgid "Reset on %s"
 msgstr "%sでリセット"
 
-#: UI/app/tab1.php:914
+#: UI/app/tab1.php:876
 msgid "Reset View Stats"
 msgstr "リセットビュースタッツ"
 
@@ -6017,8 +6086,8 @@ msgstr "リセットビュースタッツ"
 msgid "Respond to attendee question"
 msgstr "出席者の質問に答える"
 
-#: UI/app/tab2.php:593 UI/app/tab2.php:606 UI/app/tab2.php:887
-#: UI/app/tab2.php:901 UI/app/tab2.php:1190 UI/app/tab2.php:1203
+#: UI/app/tab2.php:604 UI/app/tab2.php:617 UI/app/tab2.php:898
+#: UI/app/tab2.php:912 UI/app/tab2.php:1201 UI/app/tab2.php:1214
 #: admin/views/tabs/email-templates.php:95
 msgid "Right"
 msgstr "右"
@@ -6056,7 +6125,7 @@ msgstr "挨拶文フィールド"
 msgid "Saturday"
 msgstr "土"
 
-#: admin/views/tabs/general.php:376 admin/views/tabs/email-templates.php:220
+#: admin/views/tabs/email-templates.php:220 admin/views/tabs/general.php:378
 msgid "Save"
 msgstr "セーブ"
 
@@ -6064,9 +6133,9 @@ msgstr "セーブ"
 msgid "Save & Test AR Integration"
 msgstr "AR統合の保存とテスト"
 
-#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab6.php:680
-#: UI/app/tab2.php:2132 UI/app/tab5.php:258 UI/app/tab3.php:2074
-#: UI/app/tab4.php:685 UI/app/tab9.php:284 UI/app/tab8.php:1841
+#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab4.php:685
+#: UI/app/tab2.php:2143 UI/app/tab3.php:2074 UI/app/tab9.php:284
+#: UI/app/tab6.php:680 UI/app/tab8.php:1841 UI/app/tab5.php:258
 msgid "Save & Update"
 msgstr "保存と更新"
 
@@ -6081,12 +6150,6 @@ msgstr "このURLを保存してブックマークしておくと、ライブウ
 msgid "Save On Air Settings"
 msgstr "セーブオンエアーセッティング"
 
-#: inc/class.WebinarignitionAjax.php:128 inc/class.WebinarignitionAjax.php:166
-msgid ""
-"Save this link to enter Live console next time without entering your email "
-"and name."
-msgstr "このリンクを保存しておくと、次回からメールや名前を入力することなくLiveコンソールに入ることができます。"
-
 #: admin/views/tabs/webhooks_form.php:239
 msgid "Save webhook"
 msgstr "ウェブフックを保存する"
@@ -6099,8 +6162,8 @@ msgstr "セーブ"
 msgid "Saved Broadcast Message Settings"
 msgstr "保存されたブロードキャストメッセージの設定"
 
-#: inc/assets/class-frontend-scripts.php:51
 #: inc/assets/class-admin-scripts.php:237
+#: inc/assets/class-frontend-scripts.php:51
 msgid "Saving..."
 msgstr "節約..."
 
@@ -6139,15 +6202,15 @@ msgstr "ウェビナーのカテゴリを検索"
 msgid "Search:"
 msgstr "検索してください："
 
+#: inc/wi-frontend-functions.php:2691
 #: inc/class.WebinarignitionPowerupsShortcodes.php:906
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1493
-#: inc/wi-frontend-functions.php:2691
 msgid "Second"
 msgstr "第2回"
 
+#: inc/wi-frontend-functions.php:2681
 #: inc/class.WebinarignitionPowerupsShortcodes.php:896
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1483
-#: inc/wi-frontend-functions.php:2681
 msgid "Seconds"
 msgstr "秒数"
 
@@ -6166,7 +6229,7 @@ msgstr "秘密の有料コード"
 msgid "Secure Credit Card Processing"
 msgstr "安全なクレジットカード決済"
 
-#: admin/views/tabs/general.php:288
+#: admin/views/tabs/general.php:290
 msgid "See details here"
 msgstr "詳細はこちら"
 
@@ -6182,17 +6245,21 @@ msgstr "エバーグリーン・ウェビナーに関するKBの全記事をご�
 msgid "See you at the webinar!"
 msgstr "ウェビナーでお会いしましょう！"
 
+#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1134
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1801
-#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
 msgid "Seek to live, currently behind live"
 msgstr "シーク・トゥ・ライブ、現在ビハインド・ライブ"
 
+#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1135
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1802
-#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
 msgid "Seek to live, currently playing live"
 msgstr "シーク・トゥ・ライブ、現在ライブ中"
+
+#: UI/app/parts/tab2-100-ms-settings.php:63
+msgid "Select 100MS Template"
+msgstr "100MSテンプレートを選択"
 
 #: inc/lp/registration-custom-dates.php:19
 #: inc/lp/partials/registration_page/custom-dates.php:32
@@ -6211,11 +6278,11 @@ msgstr "WebinarIgnitionキャンペーンページを選択します："
 msgid "select host"
 msgstr "ホスト選択"
 
-#: UI/app/tab2.php:480 UI/app/tab2.php:792
+#: UI/app/tab2.php:480 UI/app/tab2.php:803
 msgid "Select if you want to show or hide CTA block border on desktop devices."
 msgstr "デスクトップ端末でCTAブロックの枠線を表示するか、非表示にするかを選択します。"
 
-#: UI/app/tab2.php:489 UI/app/tab2.php:801
+#: UI/app/tab2.php:489 UI/app/tab2.php:812
 msgid "Select if you want to show or hide CTA block border on mobile devices."
 msgstr "モバイル端末でCTAブロックの枠線を表示するかしないかを選択します。"
 
@@ -6239,6 +6306,10 @@ msgstr "ページを選択するとプレビューURLが表示されます。"
 #: inc/class.WebinarignitionPowerupsShortcodes.php:368
 msgid "Select Registration page template"
 msgstr "登録ページのテンプレートを選択"
+
+#: UI/app/parts/tab2-100-ms-settings.php:59
+msgid "Select Template"
+msgstr "テンプレートを選択"
 
 #: inc/class.WebinarignitionPowerupsShortcodes.php:372
 msgid "Select Thank You page template"
@@ -6329,7 +6400,7 @@ msgstr "メール送信"
 msgid "Send Email Test"
 msgstr "メール送信テスト"
 
-#: admin/views/tabs/general.php:296
+#: admin/views/tabs/general.php:298
 msgid "Send password email to new auto-login users?"
 msgstr "新規自動ログインユーザーにパスワードメールを送信する？"
 
@@ -6353,11 +6424,11 @@ msgstr "ホストへの質問通知の送信"
 msgid "Send User Notification"
 msgstr "ユーザー通知を送信する"
 
-#: inc/callback.php:819
+#: inc/callback.php:835
 msgid "Sending new user sign-up notification email to admin"
 msgstr "管理者への新規ユーザー登録通知メールの送信"
 
-#: inc/callback.php:658
+#: inc/callback.php:674
 msgid "Sending user sign-up email"
 msgstr "ユーザー登録メールの送信"
 
@@ -6383,12 +6454,12 @@ msgstr "セット"
 msgid "Set Action URL and Method from raw html"
 msgstr "生のhtmlからアクションのURLとメソッドを設定する"
 
-#: UI/app/tab2.php:754 UI/app/tab2.php:1051 UI/app/tab2.php:1352
+#: UI/app/tab2.php:765 UI/app/tab2.php:1062 UI/app/tab2.php:1363
 #: inc/lp/console/air.php:280 inc/lp/console/air.php:290
 msgid "Set BG transparancy from 0 to 100, where 100 - totally transparent"
 msgstr "BGの透過率を0～100の間で設定します（100-完全透過）。"
 
-#: UI/app/tab2.php:1039
+#: UI/app/tab2.php:1050
 msgid ""
 "Set maximum width for default CTA section. CTA will fill the width and on "
 "smaller screens it will show smaller. Left blank or set 0 if you want to set "
@@ -6396,7 +6467,7 @@ msgid ""
 msgstr ""
 "デフォルトのCTAセクションの最大幅を設定します。CTAは幅いっぱいに表示され、小さい画面では小さく表示されます。CTAの幅を60%に設定したい場合は、空白のままか0を設定してください。"
 
-#: UI/app/tab2.php:741
+#: UI/app/tab2.php:752
 msgid ""
 "Set maximum width for default CTA section. Left blank or set 0 if you want "
 "to set CTA 100% width"
@@ -6412,7 +6483,7 @@ msgstr "デフォルトのCTAセクションの最大幅を設定します。CTA
 msgid "Set notifications for new registrations."
 msgstr "新規登録の通知を設定します。"
 
-#: UI/app/tab2.php:1420
+#: UI/app/tab2.php:1431
 msgid ""
 "Set the delay time (in seconds) before redirection, defaults to \"0\" "
 "seconds which means no delay"
@@ -6422,7 +6493,7 @@ msgstr "リダイレクションまでの遅延時間（秒）を設定します
 msgid "Set the master status to \"countdown\""
 msgstr "マスターのステータスを \"カウントダウン \"に設定"
 
-#: UI/app/tab2.php:1340
+#: UI/app/tab2.php:1351
 msgid ""
 "Set the maximum width in % or px for this CTA. Leave blank or set to 0 if "
 "you want the CTA to be 60% wide."
@@ -6457,7 +6528,7 @@ msgstr ""
 msgid "Settings"
 msgstr "設定方法"
 
-#: inc/lp/webinar-modern.php:93 inc/lp/webinar-classic.php:132
+#: inc/lp/webinar-classic.php:132 inc/lp/webinar-modern.php:93
 msgid "Settings Dashboard"
 msgstr "設定ダッシュボード"
 
@@ -6465,13 +6536,13 @@ msgstr "設定ダッシュボード"
 msgid "Settings for customising live console"
 msgstr "ライブコンソールをカスタマイズするための設定"
 
-#: UI/app/tab2.php:826
+#: UI/app/tab2.php:837
 msgid ""
 "Settings for the CTA to appear on the automated webinar page. Can either be "
 "shown from the start OR based on a time in the video..."
 msgstr "自動ウェビナーページに表示されるCTAの設定です。最初から表示させるか、動画内の時間を基準に表示させるか、どちらかです。"
 
-#: UI/app/tab2.php:556 UI/app/tab2.php:1506
+#: UI/app/tab2.php:567 UI/app/tab2.php:1517
 msgid "Settings for timed actions, ending redirect and CTA popup..."
 msgstr "時間指定アクション、エンディングリダイレクト、CTAポップアップの設定..."
 
@@ -6483,7 +6554,7 @@ msgstr "リプレイの有効期限を設定する..."
 msgid "Settings for your console Q&A"
 msgstr "ゲーム機の設定 Q&A"
 
-#: UI/app/tab2.php:1699
+#: UI/app/tab2.php:1710
 msgid ""
 "Settings for your question system - built-in or 3rd party integration..."
 msgstr "質問システムの設定 - 内蔵またはサードパーティーの統合..."
@@ -6492,11 +6563,11 @@ msgstr "質問システムの設定 - 内蔵またはサードパーティーの
 msgid "Setup for the video that is played on the webinar replay page..."
 msgstr "ウェビナー再生ページで再生されるビデオの設定..."
 
-#: UI/app/tab2.php:1773
+#: UI/app/tab2.php:1784
 msgid "Setup period for checking new answers in seconds."
 msgstr "新しい回答をチェックする期間を数秒で設定。"
 
-#: UI/app/tab2.php:2115
+#: UI/app/tab2.php:2126
 msgid "Setup tabs in side area on modern webinar template"
 msgstr "モダンなウェビナーテンプレートのサイドエリアにタブを設定する"
 
@@ -6543,7 +6614,7 @@ msgid "Shortcode examples (need free plugin to work):"
 msgstr "ショートコードの例(動作するには無料のプラグインが必要):"
 
 #. %s: Link to the documentation
-#: admin/views/tabs/general.php:287
+#: admin/views/tabs/general.php:289
 #, php-format
 msgid "Shortcode to show the login and signup option with social media. %s"
 msgstr "ソーシャルメディアでログインとサインアップのオプションを表示するショートコード。%s"
@@ -6552,8 +6623,8 @@ msgstr "ソーシャルメディアでログインとサインアップのオプ
 msgid "Shortcodes styles"
 msgstr "ショートコードのスタイル"
 
-#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:793
-#: UI/app/tab2.php:802
+#: UI/app/tab2.php:481 UI/app/tab2.php:490 UI/app/tab2.php:804
+#: UI/app/tab2.php:813
 msgid "Show"
 msgstr "ショー"
 
@@ -6561,7 +6632,7 @@ msgstr "ショー"
 msgid "Show _MENU_ entries"
 msgstr "MENU_エントリーを表示する"
 
-#: UI/app/tab2.php:1601 UI/app/tab3.php:477
+#: UI/app/tab2.php:1612 UI/app/tab3.php:477
 msgid "Show Banner Area"
 msgstr "バナー表示エリア"
 
@@ -6577,7 +6648,7 @@ msgstr "コントロールを表示する"
 msgid "Show Countdown Timer"
 msgstr "カウントダウンタイマーを表示する"
 
-#: UI/app/tab2.php:827
+#: UI/app/tab2.php:838
 msgid "Show CTA Based On Time In Video"
 msgstr "動画内の時間に応じてCTAを表示する"
 
@@ -6585,7 +6656,7 @@ msgstr "動画内の時間に応じてCTAを表示する"
 msgid "Show Day"
 msgstr "ショーの日"
 
-#: UI/app/tab2.php:2072
+#: UI/app/tab2.php:2083
 msgid "Show Giveaway Block"
 msgstr "景品ブロックを表示する"
 
@@ -6601,7 +6672,7 @@ msgstr "ホスト情報エリアを表示する"
 msgid "Show HTML"
 msgstr "HTMLを表示する"
 
-#: UI/app/tab3.php:693 UI/app/tab4.php:163
+#: UI/app/tab4.php:163 UI/app/tab3.php:693
 msgid "Show Image"
 msgstr "画像を表示する"
 
@@ -6613,15 +6684,15 @@ msgstr "ライブコンソールを表示する"
 msgid "Show Registration Button"
 msgstr "登録ボタンを表示する"
 
-#: UI/app/tab3.php:693 UI/app/tab4.php:163
+#: UI/app/tab4.php:163 UI/app/tab3.php:693
 msgid "Show Video"
 msgstr "動画を見る"
 
-#: admin/views/tabs/general.php:156
+#: admin/views/tabs/general.php:158
 msgid "Show WebinarIgnition branding?"
 msgstr "Show WebinarIgnitionのブランディング？"
 
-#: admin/views/tabs/general.php:196
+#: admin/views/tabs/general.php:198
 msgid "Show WebinarIgnition logo in footer?"
 msgstr "WebinarIgnitionのロゴをフッターに表示しますか？"
 
@@ -6648,7 +6719,7 @@ msgstr "応募総数の「開始」から「終了」までを表示していま
 msgid "Sidebar"
 msgstr "サイドバー"
 
-#: UI/app/tab1.php:865
+#: UI/app/tab1.php:827
 msgid "Sign Up Date"
 msgstr "サインアップ日"
 
@@ -6660,16 +6731,15 @@ msgstr "サインアップメールヘディングテキスト"
 msgid "Sign Up Email Preview Text..."
 msgstr "登録する メールプレビュー テキスト..."
 
-#: UI/dash.php:258
-#| msgid "Sign Up At"
-msgid "sign up now"
-msgstr "今すぐ登録"
+#: UI/dash.php:267
+msgid "Sign up now for a free 30-day trial of the Plus Plan."
+msgstr "今すぐサインアップして、プラスプランの30日間無料トライアルをお楽しみください。"
 
 #: inc/lp/partials/countdown_page/signup-area.php:16
 msgid "Signup To The Webinar"
 msgstr "ウェビナーへの参加申し込み"
 
-#: UI/app/tab2.php:1731
+#: UI/app/tab2.php:1742
 msgid "Simple Q/A"
 msgstr "簡単なQ/A"
 
@@ -6707,9 +6777,9 @@ msgstr "今後開催されるウェビナーのサンキューページをスキ
 msgid "Skip Thank you page for Instant Access webinars"
 msgstr "インスタントアクセスウェビナーのサンキューページをスキップする"
 
+#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1158
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1825
-#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 msgid "Slider"
 msgstr "スライダー"
 
@@ -6774,15 +6844,15 @@ msgstr "ソリューション＆サポート"
 msgid "Solution Center"
 msgstr "ソリューションセンター"
 
+#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1406
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1870
-#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
-#: inc/assets/class-frontend-scripts.php:50
 #: inc/assets/class-admin-scripts.php:133
+#: inc/assets/class-frontend-scripts.php:50
 msgid "Something went wrong"
 msgstr "何かが間違っていた"
 
-#: inc/callback.php:4073
+#: inc/callback.php:4205
 msgid "Sorry; email could not be sent."
 msgstr "申し訳ありません。メールが送信できませんでした。"
 
@@ -6839,10 +6909,11 @@ msgstr "14日間の無料トライアルを開始"
 msgid "start here"
 msgstr "ここから"
 
-#: inc/lp/replay.php:150 inc/lp/partials/replay_page/webinar-video.php:19
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
+#: inc/lp/replay.php:150
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:72
 #: inc/lp/partials/webinar_page/webinar-video.php:75
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:125
+#: inc/lp/partials/replay_page/webinar-video.php:19
 msgid "Starting replay"
 msgstr "リプレイの開始"
 
@@ -6891,7 +6962,7 @@ msgstr "件名..."
 msgid "Submit Answer"
 msgstr "回答を投稿する"
 
-#: UI/app/tab2.php:1795
+#: UI/app/tab2.php:1806
 msgid "Submit Question Button Copy"
 msgstr "質問投稿ボタンコピー"
 
@@ -6901,8 +6972,8 @@ msgstr "質問投稿ボタンコピー"
 msgid "Submit Your Question"
 msgstr "ご質問をお寄せください"
 
-#: inc/lp/replay.php:402 inc/lp/partials/webinar_page/webinar_qa.php:10
-#: inc/lp/partials/webinar_page/webinar-qa.php:19
+#: inc/lp/replay.php:402 inc/lp/partials/webinar_page/webinar-qa.php:19
+#: inc/lp/partials/webinar_page/webinar_qa.php:10
 msgid "Submit your question, and we can answer it live on air..."
 msgstr "質問を投稿していただくと、生放送でお答えします..."
 
@@ -6914,23 +6985,23 @@ msgid ""
 "features. You will be opted in with %1$s or %2$s."
 msgstr "今すぐ登録して、最新のオファーや特集をいち早くお知らせしましょう。1$sまたは%2$sでオプトインされます。"
 
-#: inc/lp/console/lead.php:245
+#: inc/lp/console/lead.php:194
 #| msgid "Subscribed"
 msgid "subscribed"
 msgstr "購読"
 
-#: inc/lp/console/lead.php:234
+#: inc/lp/console/lead.php:183
 msgid "Subscription status:"
 msgstr "購読状況"
 
+#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1160
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1827
-#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 msgid "Subtitles"
 msgstr "字幕"
 
 #: inc/class.WebinarignitionAjax.php:27 inc/class.WebinarignitionAjax.php:69
-#: inc/class.WebinarignitionAjax.php:882
+#: inc/class.WebinarignitionAjax.php:814
 msgid "Success"
 msgstr "成功"
 
@@ -6946,24 +7017,24 @@ msgstr "サポート"
 msgid "support"
 msgstr "サポート"
 
-#: inc/callback.php:3873
+#: inc/callback.php:4005
 msgid "Support answer email could not be sent to"
 msgstr "サポートアンサーメールが送信できませんでした"
 
-#: inc/callback.php:1508 inc/callback.php:1515 inc/callback.php:1613
-#: inc/callback.php:1620
+#: inc/callback.php:1529 inc/callback.php:1536 inc/callback.php:1634
+#: inc/callback.php:1641
 msgid "Support request email could not be sent to"
 msgstr "サポート依頼メールが送信できませんでした"
 
-#: inc/callback.php:1547 inc/callback.php:1649
+#: inc/callback.php:1568 inc/callback.php:1670
 msgid "Support request email to webinar host could not be sent"
 msgstr "ウェビナー主催者へのサポート依頼メールが送信できない"
 
-#: inc/callback.php:1550 inc/callback.php:1652
+#: inc/callback.php:1571 inc/callback.php:1673
 msgid "Support request email to webinar host could not be sent."
 msgstr "ウェビナー主催者へのサポート依頼メールが送信できませんでした。"
 
-#: inc/callback.php:1512 inc/callback.php:1617
+#: inc/callback.php:1533 inc/callback.php:1638
 msgid "Support request has been sent."
 msgstr "サポートリクエストを送信しました。"
 
@@ -6978,10 +7049,6 @@ msgstr "サポートスタッフ名"
 #: inc/assets/class-admin-scripts.php:228 UI/app/tab8.php:1545
 msgid "Support Staff Last Name"
 msgstr "サポートスタッフの姓"
-
-#: UI/app/tab1.php:172
-msgid "Support Staff URL:"
-msgstr "サポートスタッフのURLです："
 
 #: inc/lp/console/air.php:232
 msgid "Supported Placeholder:"
@@ -7043,9 +7110,9 @@ msgstr "作成したメールテンプレートをテストします。"
 msgid "Test The Spammyness Of Your Email"
 msgstr "メールのスパム度をテストする"
 
+#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1146
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1813
-#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/lp/console/air.php:244
 msgid "Text"
 msgstr "テキスト"
@@ -7070,12 +7137,12 @@ msgstr "ありがとうございます"
 msgid "Thank you and best regards,"
 msgstr "ありがとうございます、よろしくお願いします、"
 
-#: UI/app/tab2.php:1840
+#: UI/app/tab2.php:1851
 msgid "Thank You Copy"
 msgstr "サンキューコピー"
 
-#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar_qa.php:42
-#: inc/lp/partials/webinar_page/webinar-qa.php:26
+#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar-qa.php:26
+#: inc/lp/partials/webinar_page/webinar_qa.php:42
 msgid "Thank You For Your Question!"
 msgstr "ご質問ありがとうございます！"
 
@@ -7104,7 +7171,7 @@ msgstr "サンキューページのショートコード"
 msgid "Thank You URL"
 msgstr "サンクスURL"
 
-#: inc/Functions/extra_functions.php:874
+#: inc/Functions/extra_functions.php:883
 msgid "Thank You,"
 msgstr "ありがとう、"
 
@@ -7128,7 +7195,7 @@ msgid "That will overwrite the settings below. Details"
 msgstr "これにより、以下の設定が上書きされます。詳細"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:876
+#: inc/Functions/extra_functions.php:885
 #, php-format
 msgid "The %s Team"
 msgstr "%s チーム"
@@ -7156,7 +7223,7 @@ msgstr ""
 msgid "The answer to your question:"
 msgstr "質問の答えです："
 
-#: UI/app/tab2.php:1636
+#: UI/app/tab2.php:1647
 msgid ""
 "The background image (repeating) and the banner image should have the size "
 "height, so it looks good on the site, any size will work, but best is around "
@@ -7169,11 +7236,11 @@ msgstr ""
 msgid "The core CTA area, which can be a video or an image..."
 msgstr "コアとなるCTAエリアは、動画でも画像でもいいのですが...。"
 
-#: UI/create.php:546 UI/app/tab1.php:429
+#: UI/create.php:546 UI/app/tab1.php:391
 msgid "The core settings for your webinar event..."
 msgstr "ウェビナーイベントの中核となる設定..."
 
-#: UI/app/tab3.php:716 UI/app/tab4.php:181
+#: UI/app/tab4.php:181 UI/app/tab3.php:716
 msgid ""
 "The custom video url must be in .mp4 format as the player uses a html5 video "
 "player..."
@@ -7197,11 +7264,11 @@ msgstr "メールは %1$s で %2$s に送信済みです。"
 msgid "The email is queued on %1$s at %2$s"
 msgstr "メールは %2$s の %1$s にキューイングされています。"
 
-#: inc/Functions/extra_functions.php:598
+#: inc/Functions/extra_functions.php:607
 msgid "The entered code is incorrect."
 msgstr "入力されたコードが正しくありません。"
 
-#: inc/callback2.php:1714 inc/callback2.php:1798
+#: inc/callback2.php:1765 inc/callback2.php:1849
 msgid "The file is also attached to this email for your convenience."
 msgstr "また、このメールにファイルを添付していますので、ご利用ください。"
 
@@ -7214,17 +7281,17 @@ msgid ""
 "The main landing page copy that appears under the CTA video / image area..."
 msgstr "CTA動画／画像エリアの下に表示されるランディングページのメインコピー...。"
 
+#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1169
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1836
-#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 msgid ""
 "The media could not be loaded, either because the server or network failed "
 "or because the format is not supported."
 msgstr "サーバーやネットワークに障害が発生したため、またはフォーマットがサポートされていないため、メディアを読み込むことができませんでした。"
 
+#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1171
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1838
-#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 msgid "The media is encrypted and we do not have the keys to decrypt it."
 msgstr "メディアは暗号化されており、復号化するための鍵は持っていません。"
 
@@ -7238,7 +7305,7 @@ msgid ""
 "mp4 format as its uses a html5 video player..."
 msgstr "自動ウェビナーとして再生するMP4ファイルは、html5ビデオプレーヤーを使用するため、.mp4形式である必要があります..."
 
-#: UI/app/tab3.php:703 UI/app/tab4.php:173
+#: UI/app/tab4.php:173 UI/app/tab3.php:703
 msgid ""
 "The MP4 file that you want to play as your CTA... must be in .mp4 format as "
 "its uses a html5 video player..."
@@ -7248,20 +7315,20 @@ msgstr "CTAとして再生するMP4ファイルは、html5ビデオプレーヤ�
 msgid "The Name Of The Host(s)"
 msgstr "主催者の名前"
 
-#: inc/Functions/extra_functions.php:1240
+#: inc/Functions/extra_functions.php:1249
 msgid ""
 "The page you are trying to delete is used for one of your webinars, you need "
 "to delete the webinar first."
 msgstr "削除しようとしているページはウェビナーに使用されているため、まずウェビナーを削除する必要があります。"
 
-#: UI/app/tab1.php:413
+#: UI/app/tab1.php:375
 msgid ""
 "The previews above are for the Thank You Page, Webinar & Replay are just "
 "previews. They change depending  on the time & date chosen by the lead..."
 msgstr "上記のプレビューはサンキューページ、ウェビナー＆リプレイはプレビューに過ぎません。リードが選択した日時によって変わります..."
 
-#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar_qa.php:42
-#: inc/lp/partials/webinar_page/webinar-qa.php:27
+#: inc/lp/replay.php:435 inc/lp/partials/webinar_page/webinar-qa.php:27
+#: inc/lp/partials/webinar_page/webinar_qa.php:42
 msgid "The question block will refresh in 15 seconds..."
 msgstr "質問ブロックは15秒後に更新されます..."
 
@@ -7269,13 +7336,13 @@ msgstr "質問ブロックは15秒後に更新されます..."
 msgid "The RAW html form code given to you by your AR service..."
 msgstr "ARサービスから与えられたRAW htmlフォームコード..."
 
-#: admin/views/tabs/general.php:64
+#: admin/views/tabs/general.php:66
 msgid ""
 "The text to appear in the footer of all WebinarIgnition pages and emails. "
 "Available placeholders:"
 msgstr "WebinarIgnitionのすべてのページと電子メールのフッターに表示されるテキストです。利用可能なプレースホルダーです："
 
-#: admin/views/tabs/general.php:49
+#: admin/views/tabs/general.php:51
 msgid ""
 "The text to appear in the footer of all WebinarIgnition pages and emails. "
 "Available placeholders: "
@@ -7366,7 +7433,7 @@ msgid ""
 "This color will also be used in the thank you page for the step headlines..."
 msgstr "この色は、ステップヘッドラインのサンクスページでも使用されます...。"
 
-#: inc/Functions/extra_functions.php:599
+#: inc/Functions/extra_functions.php:608
 #: inc/assets/class-frontend-scripts.php:48
 msgid ""
 "This could be a bot registration, please open the link in the mail in a "
@@ -7509,7 +7576,7 @@ msgstr "これは、上の見出しの下に示されている...。"
 msgid "This is shown under the main headline..."
 msgstr "大見出しの下に表示されているのは...。"
 
-#: UI/app/tab2.php:2005
+#: UI/app/tab2.php:2016
 msgid ""
 "This is the actual number they would need to call to join in on the live "
 "call..."
@@ -7535,7 +7602,7 @@ msgid ""
 "inbox. Leave empty if you would like to use the header text above instead. "
 msgstr "受信トレイのメールの件名の下または横に表示されるテキストです。上記のヘッダーテキストを代わりに使用する場合は、空欄にしてください。"
 
-#: UI/app/tab2.php:1854
+#: UI/app/tab2.php:1865
 msgid ""
 "This is the code for the live chat / QA system you want to use, this code "
 "should be provided to you by the 3rd party service..."
@@ -7546,13 +7613,13 @@ msgstr ""
 msgid "This is the color for the area around the video..."
 msgstr "映像の周辺はこのような色になっています...。"
 
-#: UI/app/tab3.php:644 UI/app/tab4.php:154
+#: UI/app/tab4.php:154 UI/app/tab3.php:644
 msgid ""
 "This is the color for the CTA area that video or image is displayed, a good "
 "contrast color will get a lot of attention for this area..."
 msgstr "動画や画像が表示されるCTAエリアの色で、コントラストの良い色であれば、このエリアの注目度が高くなります..."
 
-#: UI/app/tab2.php:1687
+#: UI/app/tab2.php:1698
 msgid ""
 "This is the color for the header and footer of modern webinar page template.."
 "."
@@ -7564,13 +7631,13 @@ msgid ""
 "area..."
 msgstr "これがメイン部分の色で、これがランディングページの領域全体を埋め尽くす...。"
 
-#: UI/app/tab2.php:1661
+#: UI/app/tab2.php:1672
 msgid ""
 "This is the color for the main section, this fills the entire webinar page "
 "area..."
 msgstr "これはメインセクションの色で、これがウェビナーページのエリア全体を埋め尽くしています...。"
 
-#: UI/app/tab2.php:1805
+#: UI/app/tab2.php:1816
 msgid "This is the color of the button for submitting a question"
 msgstr "質問を投稿するボタンの色です"
 
@@ -7578,23 +7645,23 @@ msgstr "質問を投稿するボタンの色です"
 msgid "This is the color of the button..."
 msgstr "これがボタンの色なのか...。"
 
-#: UI/app/tab2.php:1997
+#: UI/app/tab2.php:2008
 msgid "This is the color of the copy fo the Call In Phone headline..."
 msgstr "Call In Phoneのヘッドラインのコピーフォの色です...。"
 
-#: UI/app/tab2.php:2013
+#: UI/app/tab2.php:2024
 msgid "This is the color of the copy fo the Phone number..."
 msgstr "電話番号のコピーの色です...。"
 
-#: UI/app/tab2.php:1887
+#: UI/app/tab2.php:1898
 msgid "This is the color of the copy fo the turn up speaker..."
 msgstr "ターンアップスピーカーのコピーの色です...。"
 
-#: UI/app/tab2.php:2048
+#: UI/app/tab2.php:2059
 msgid "This is the color of the copy..."
 msgstr "これがコピーの色なのか...。"
 
-#: UI/app/tab2.php:730 UI/app/tab2.php:1028 UI/app/tab2.php:1329
+#: UI/app/tab2.php:741 UI/app/tab2.php:1039 UI/app/tab2.php:1340
 msgid "This is the color of the CTA button..."
 msgstr "これは、CTAボタンの色です...。"
 
@@ -7621,7 +7688,7 @@ msgid ""
 "This is the copy for the outlook / ical button, downloads an ICS file..."
 msgstr "これは、outlook / icalボタン用のコピーで、ICSファイルをダウンロードします..."
 
-#: UI/app/tab2.php:1711
+#: UI/app/tab2.php:1722
 msgid "This is the copy shown above the QA System (under the webinar video)"
 msgstr "QAシステムの上（ウェビナー映像の下）に表示されているコピーです。"
 
@@ -7629,13 +7696,13 @@ msgstr "QAシステムの上（ウェビナー映像の下）に表示されて�
 msgid "This is the copy shown at the top of the info block..."
 msgstr "情報ブロックの上部に表示されているコピーです...。"
 
-#: UI/app/tab2.php:1879
+#: UI/app/tab2.php:1890
 msgid ""
 "This is the copy shown at the top of the webinar reminding viewers to turn "
 "up their speakers..."
 msgstr "これは、ウェビナーの冒頭に表示される、視聴者にスピーカーの音を大きくするように促すコピーです...。"
 
-#: UI/app/tab2.php:2040
+#: UI/app/tab2.php:2051
 msgid ""
 "This is the copy shown under the video in green to show people the webinar "
 "is live..."
@@ -7690,7 +7757,7 @@ msgstr "これはランディングページのセールスコピーの上に表
 msgid "This is the copy that is shown at the top of page..."
 msgstr "ページ上部に表示されるコピーです...。"
 
-#: UI/app/tab2.php:1989
+#: UI/app/tab2.php:2000
 msgid "This is the copy that is shown next to the call number..."
 msgstr "コールナンバーの横に表示されているコピーです...。"
 
@@ -7699,7 +7766,7 @@ msgid ""
 "This is the copy that is shown on the button below the countdown timer..."
 msgstr "カウントダウンタイマーの下のボタンに表示されているコピーです...。"
 
-#: UI/app/tab2.php:1797
+#: UI/app/tab2.php:1808
 msgid "This is the copy that is shown on the button to submit the question"
 msgstr "これは、質問を送信するボタンに表示されるコピーです。"
 
@@ -7718,7 +7785,7 @@ msgid ""
 "This is the copy that is shown under the countdown timer, above the button..."
 msgstr "カウントダウンタイマーの下、ボタンの上に表示されるコピーです...。"
 
-#: UI/app/tab2.php:1842
+#: UI/app/tab2.php:1853
 msgid ""
 "This is the copy that is shown when they submit a question, shows for a 20 "
 "seconds, then QA re apears.."
@@ -7841,7 +7908,7 @@ msgstr ""
 "バナーエリアの背景に水平に繰り返される画像です...これを空白にすると、バナーのBGカラーが表示されるだけです...<br><br><br><br>"
 "best results:</b> 89px high..."
 
-#: UI/app/tab2.php:1621
+#: UI/app/tab2.php:1632
 msgid ""
 "This is the image that is repeated horiztonally in the background of the "
 "banner area... If you leave this blank, it will just show the banner BG "
@@ -7856,7 +7923,7 @@ msgid ""
 "keep it: 120px by 120px.."
 msgstr "これはソーシャルシェアで使用される画像で、最良の結果を得るために、それを維持します：120px by 120px."
 
-#: UI/app/tab3.php:749 UI/app/tab4.php:207
+#: UI/app/tab4.php:207 UI/app/tab3.php:749
 msgid ""
 "This is the image that will be shown in the main cta area, this image will "
 "be resized to fit the area: <strong>500px width and 281px height</strong>..."
@@ -7894,7 +7961,7 @@ msgstr "チケットエリアに表示されるミニカウントダウンエリ
 msgid "This is the name that the emails will be from"
 msgstr "これは、メールの送信元となる名前です。"
 
-#: UI/app/tab2.php:1451 UI/app/tab2.php:1532
+#: UI/app/tab2.php:1462 UI/app/tab2.php:1543
 msgid "This is the number of minutes after which user will be locked out."
 msgstr "ユーザーがロックアウトされるまでの時間（分）です。"
 
@@ -7912,15 +7979,15 @@ msgid ""
 "yet live..."
 msgstr "このページは、ウェビナーのページにアクセスした人が、まだライブでない場合に見ることができるページです..."
 
-#: UI/app/tab2.php:1751
+#: UI/app/tab2.php:1762
 msgid "This is the placeholder copy for the email field on the Q / A system..."
 msgstr "これは、Q / Aシステムの電子メールフィールドのプレースホルダーコピーです..."
 
-#: UI/app/tab2.php:1743
+#: UI/app/tab2.php:1754
 msgid "This is the placeholder copy for the name field on the Q / A system..."
 msgstr "これは、Q / Aシステムの名前欄のプレースホルダーコピーです...。"
 
-#: UI/app/tab2.php:1789
+#: UI/app/tab2.php:1800
 msgid ""
 "This is the placeholder copy for the question field on the Q / A system..."
 msgstr "これは、Q / Aシステムの質問欄のプレースホルダーコピーです...。"
@@ -8039,11 +8106,11 @@ msgid ""
 "This is the time, you can use the webinar settings, or use custom time..."
 msgstr "これは時間です、あなたはウェビナーの設定を使用することができます、またはカスタム時間を使用する..."
 
-#: UI/app/tab2.php:2084
+#: UI/app/tab2.php:2095
 msgid "This is the title for the give away block..."
 msgstr "これが、プレゼントブロックのタイトルです...。"
 
-#: UI/app/tab2.php:1631 UI/app/tab3.php:507
+#: UI/app/tab2.php:1642 UI/app/tab3.php:507
 msgid ""
 "This is the URL for the banner image you want to be shown. By defualt it is "
 "placed in the middle, perfect for a logo... <br><br><b>best results:</b> "
@@ -8097,11 +8164,11 @@ msgid ""
 "want to use your own webinar page with another service..."
 msgstr "これは、あなたのウェビナーが表示されるURLです...これは、あなた自身のウェビナーページを他のサービスで使用したい場合にのみ使用します。"
 
-#: UI/app/tab2.php:1408
+#: UI/app/tab2.php:1419
 msgid "This is the URL you want them to go to when the webinar is over..."
 msgstr "これは、ウェビナーが終了したときにアクセスさせたいURLです...。"
 
-#: UI/app/tab2.php:1474 UI/app/tab2.php:1553
+#: UI/app/tab2.php:1485 UI/app/tab2.php:1564
 msgid "This is the URL you want them to go to when they come late..."
 msgstr "遅れて来た時に行って欲しいURLです...。"
 
@@ -8111,7 +8178,7 @@ msgid ""
 "custom event title..."
 msgstr "これはウェビナーのイベントタイトルです。ウェビナーの設定を使用するか、カスタムイベントタイトルを使用することができます。"
 
-#: UI/app/tab2.php:715 UI/app/tab2.php:1013 UI/app/tab2.php:1311
+#: UI/app/tab2.php:726 UI/app/tab2.php:1024 UI/app/tab2.php:1322
 msgid "This is what the CTA button copy says..."
 msgstr "CTAボタンのコピーにはこう書いてあるのですが...。"
 
@@ -8119,7 +8186,7 @@ msgstr "CTAボタンのコピーにはこう書いてあるのですが...。"
 msgid "This is what the link says for Livestreamingservice dashboard link..."
 msgstr "Livestreamingserviceのダッシュボードのリンクはこうなっているのですが...。"
 
-#: admin/views/tabs/general.php:178
+#: admin/views/tabs/general.php:180
 msgid ""
 "This is what the link says for WebinarIgnition to your affiliate link... "
 "\"Webinar Powered By WebinarIgnition\" text is necessary to available free "
@@ -8132,7 +8199,7 @@ msgstr ""
 msgid "This is what the order button says..."
 msgstr "注文ボタンにはこう書いてあるのですが...。"
 
-#: UI/app/tab2.php:650 UI/app/tab2.php:945 UI/app/tab2.php:1245
+#: UI/app/tab2.php:661 UI/app/tab2.php:956 UI/app/tab2.php:1256
 msgid ""
 "This is when you want your CTA are to display based on the minutes:seconds "
 "mark of your video. Ie. when your video gets to (or passed) 1 min 59 sec, it "
@@ -8141,7 +8208,7 @@ msgstr ""
 "動画の分：秒を基準にCTAを表示させたい場合です。つまり、動画が1分59秒になったら（または過ぎたら）、CTAを表示します。注：分マークは、'1' 秒 -"
 " '59' のように明確でなければなりません。"
 
-#: UI/app/tab2.php:659 UI/app/tab2.php:954 UI/app/tab2.php:1254
+#: UI/app/tab2.php:670 UI/app/tab2.php:965 UI/app/tab2.php:1265
 msgid ""
 "This is when you want your CTA to hide at the time (minutes:seconds) of your "
 "video. If this time value is less than \"Action Time Show\" or empty, then "
@@ -8160,13 +8227,13 @@ msgstr ""
 "これは、ウェビナーの時間を追跡するタイミングです。つまり、動画が 1 分 59 秒に達した (または過ぎた) "
 "場合に追跡されます。注：分マークは、「1」秒から「59」秒のように明確にしてください。"
 
-#: UI/app/tab2.php:1320
+#: UI/app/tab2.php:1331
 msgid ""
 "This is where the button will go... NB: if you don't want the CTA button to "
 "appear, leave this area empty..."
 msgstr "ここにボタンを設置します。注意：CTAボタンを表示させたくない場合は、このエリアを空にしておいてください..."
 
-#: UI/app/tab2.php:724 UI/app/tab2.php:1022
+#: UI/app/tab2.php:735 UI/app/tab2.php:1033
 msgid ""
 "This is where the button will go... NB: if you dont want the CTA button to "
 "appear, leave this area empty..."
@@ -8230,14 +8297,14 @@ msgstr "このリプレイはすぐにダウンします！"
 msgid "This section lets you customize the WebinarIgnition emails. "
 msgstr "このセクションでは、WebinarIgnitionのメールをカスタマイズすることができます。"
 
-#: UI/app/tab2.php:470 UI/app/tab2.php:585 UI/app/tab2.php:879
-#: UI/app/tab2.php:1182
+#: UI/app/tab2.php:470 UI/app/tab2.php:596 UI/app/tab2.php:890
+#: UI/app/tab2.php:1193
 msgid ""
 "This settings for standard webinar template. If you select overlay, CTA "
 "section will cover your webinar video."
 msgstr "この設定は、標準的なウェビナー・テンプレートに適用されます。オーバーレイを選択すると、CTAセクションがウェビナーのビデオを覆います。"
 
-#: UI/app/tab2.php:605 UI/app/tab2.php:900 UI/app/tab2.php:1202
+#: UI/app/tab2.php:616 UI/app/tab2.php:911 UI/app/tab2.php:1213
 msgid ""
 "This settings for standard webinar template. Select alignments for CTA "
 "section."
@@ -8345,7 +8412,7 @@ msgstr "チケット／ウェビナー情報ブロック"
 msgid "Ticket Sub Headline"
 msgstr "チケットのサブヘッドライン"
 
-#: UI/app/tab4.php:479 vendor/webinarignitiongrid/class.wig.php:287
+#: vendor/webinarignitiongrid/class.wig.php:287 UI/app/tab4.php:479
 msgid "Time"
 msgstr "時間"
 
@@ -8406,15 +8473,15 @@ msgstr "タイトル"
 msgid "to answer this question now."
 msgstr "を、今、この問いに答える。"
 
-#: inc/class.WebinarignitionAjax.php:440
+#: inc/class.WebinarignitionAjax.php:372
 msgid "To continue watching here you need to logout from another device."
 msgstr "ここで視聴を続けるには、他のデバイスからログアウトする必要があります。"
 
-#: admin/views/tabs/general.php:51 admin/views/tabs/general.php:66
+#: admin/views/tabs/general.php:53 admin/views/tabs/general.php:68
 msgid "To display the footer please copy this shortcode"
 msgstr "フッターを表示するには、以下のショートコードをコピーしてください。"
 
-#: UI/app/tab2.php:2125
+#: UI/app/tab2.php:2136
 msgid ""
 "To hide sidebar and only show only when show CTAs, disable Q&A and Giveaway "
 "in their settings."
@@ -8423,18 +8490,6 @@ msgstr "サイドバーを非表示にし、CTAを表示するときだけ表示
 #: inc/lp/webinar-classic.php:405
 msgid "To Join Call:"
 msgstr "To Join Call："
-
-#. 1: free setup link, 2: sign up link, 3: free trial link, 4: live webinar link
-#: UI/dash.php:252
-#, php-format
-msgid ""
-"To only focus on your content and enjoy our %1$s and training %2$s for a 30-"
-"day %3$s.</br>\n"
-"\t\t\t\t\tWant to see WebinarIgnition in action? Join the %4$s (English), "
-"(Wednesday in German) or watch on-demand."
-msgstr ""
-"あなたのコンテンツだけに集中し、30日間の%3$sで%1$sと%2$sのトレーニングをお楽しみください。</br>\n"
-"\t\t\t\t\tWebinarIgnitionの動作を見たいですか?%4$s(英語)(ドイツ語で水曜日)に参加するか、オンデマンドで視聴してください。"
 
 #: UI/ui-core.php:531
 msgid "To test your integration you may use Stripe’s test credit card:"
@@ -8468,7 +8523,7 @@ msgstr "メール通知の切り替え #4"
 msgid "Toggle Email Notification #5"
 msgstr "メール通知の切り替え #5"
 
-#: UI/app/tab2.php:1459 UI/app/tab2.php:1539
+#: UI/app/tab2.php:1470 UI/app/tab2.php:1550
 msgid "Toggle Latecomer Redirection Type"
 msgstr "後発のリダイレクションタイプをトグルする"
 
@@ -8480,11 +8535,11 @@ msgstr "イベント/ウェビナーのステータスを切り替える（保�
 msgid "Toggle Video Source"
 msgstr "動画ソースの切り替え"
 
-#: UI/app/tab2.php:2069
+#: UI/app/tab2.php:2080
 msgid "Toggle Webinar Giveaway"
 msgstr "トグルウェビナープレゼント"
 
-#: UI/app/tab2.php:1435 UI/app/tab2.php:1518
+#: UI/app/tab2.php:1446 UI/app/tab2.php:1529
 msgid "Too-Late Lockout"
 msgstr "TooLate Lockout"
 
@@ -8492,11 +8547,11 @@ msgstr "TooLate Lockout"
 msgid "Total Active Questions"
 msgstr "総アクティブ問題数"
 
-#: inc/lp/console/lead.php:197
+#: inc/lp/console/lead.php:146
 msgid "total leads"
 msgstr "総リード数"
 
-#: UI/app/tab1.php:847
+#: UI/app/tab1.php:809
 msgid "Total Leads:"
 msgstr "総リード数"
 
@@ -8516,7 +8571,7 @@ msgstr "登録者総数"
 msgid "Total Registrations"
 msgstr "登録総数"
 
-#: UI/app/tab1.php:192
+#: UI/app/tab1.php:154
 msgid "Total Views"
 msgstr "総再生回数"
 
@@ -8612,7 +8667,7 @@ msgstr "月／日／コピーの翻訳"
 msgid "Translation options for date. times & copy..."
 msgstr "日付、時間、コピーの翻訳オプション..."
 
-#: inc/Functions/extra_functions.php:1200
+#: inc/Functions/extra_functions.php:1209
 msgid "Trash (delete webinar first)"
 msgstr "ゴミ箱（まずウェビナーを削除する）"
 
@@ -8634,15 +8689,24 @@ msgstr "に始まるウェビナーのトリガーとなる。"
 msgid "Try to use short title to keep tabs template compact"
 msgstr "タブテンプレートをコンパクトにするために、短いタイトルを使用するようにします。"
 
+#. 1: signup link,
+#. 2: free setup/training/consulting link,
+#. 3: live webinar (EN) link,
+#. 4: live webinar (DE) link,
+#. 5: on-demand demo link
+#: UI/dash.php:266
+msgid "Try WebinarIgnition for free:"
+msgstr "WebinarIgnition を無料でお試しください。"
+
 #: UI/ui-com2.php:382 UI/app/tab3.php:107
 msgid "Tuesday"
 msgstr "チューズデー"
 
-#: UI/app/tab2.php:1866 UI/app/tab2.php:1877
+#: UI/app/tab2.php:1877 UI/app/tab2.php:1888
 msgid "Turn Up Speakers Copy"
 msgstr "ターンアップスピーカーのコピー"
 
-#: UI/app/tab2.php:1885
+#: UI/app/tab2.php:1896
 msgid "Turn Up Speakers Copy Color"
 msgstr "ターンアップスピーカー コピーカラー"
 
@@ -8665,7 +8729,7 @@ msgid "Ultimate"
 msgstr "アルティメット"
 
 #. %s: URL to the help article about multiple CTAs
-#: UI/app/tab2.php:1084
+#: UI/app/tab2.php:1095
 #, php-format
 #| msgid ""
 #| "Multiple CTA allows you create as many CTAs as you need and show each "
@@ -8686,11 +8750,11 @@ msgstr ""
 msgid "Understand our"
 msgstr "私たちのことを理解してください。"
 
-#: UI/app/tab1.php:192
+#: UI/app/tab1.php:154
 msgid "Unique Views"
 msgstr "ユニークビュー"
 
-#: UI/app/tab2.php:1077
+#: UI/app/tab2.php:1088
 msgid "Unlimited CTA with Shortcodes"
 msgstr "ショートコードによる無制限のCTA"
 
@@ -8698,35 +8762,35 @@ msgstr "ショートコードによる無制限のCTA"
 msgid "Unlisted"
 msgstr "未掲載"
 
+#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
 #: inc/wi-frontend-templates-functions.php:279
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1141
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1808
-#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
 #: inc/lp/thankyou_cp_preview.php:304
 #: inc/lp/partials/thank_you_page/ty_message_area.php:90
 msgid "Unmute"
 msgstr "アンミュート"
 
+#: inc/callback.php:276 inc/callback.php:802 inc/callback.php:1171
+#: inc/callback.php:1943 inc/callback.php:2964 inc/callback.php:3463
 #: inc/schedule_email_live_fn.php:95 inc/schedule_email_live_fn.php:441
-#: inc/callback.php:268 inc/callback.php:786 inc/callback.php:1150
-#: inc/callback.php:1922 inc/callback.php:2975 inc/callback.php:3329
 #: inc/class-wi-emails.php:201
 msgid "Unsubscribe all these webinars"
 msgstr "これらのウェビナーをすべて配信停止にする"
 
+#: inc/callback.php:275 inc/callback.php:801 inc/callback.php:1170
+#: inc/callback.php:1942 inc/callback.php:2963 inc/callback.php:3462
 #: inc/schedule_email_live_fn.php:94 inc/schedule_email_live_fn.php:440
-#: inc/callback.php:267 inc/callback.php:785 inc/callback.php:1149
-#: inc/callback.php:1921 inc/callback.php:2974 inc/callback.php:3328
 #: inc/class-wi-emails.php:200
 msgid "Unsubscribe next webinar"
 msgstr "次回のウェビナーの登録を解除する"
 
-#: inc/lp/console/lead.php:249
+#: inc/lp/console/lead.php:198
 #| msgid "Unsubscribe to all"
 msgid "Unsubscribed to all"
 msgstr "すべてに退会しました"
 
-#: inc/lp/console/lead.php:251
+#: inc/lp/console/lead.php:200
 #| msgid "Unsubscribes to next"
 msgid "Unsubscribed to next"
 msgstr "nextへの登録を解除しました"
@@ -8749,7 +8813,7 @@ msgstr "ライセンスをアップグレードし、プレミアムコードを
 msgid "Upgrade to Ultimate Version and Unleash Your Potential"
 msgstr "アルティメットバージョンにアップグレードし、潜在能力を引き出す"
 
-#: inc/lp/console/lead.php:183
+#: inc/lp/console/lead.php:128
 msgid "Upload CSV File here"
 msgstr "CSVファイルのアップロードはこちら"
 
@@ -8757,7 +8821,7 @@ msgstr "CSVファイルのアップロードはこちら"
 msgid "Upload Image"
 msgstr "画像のアップロード"
 
-#: UI/app/tab2.php:1462 UI/app/tab2.php:1542 inc/lp/console/air.php:253
+#: UI/app/tab2.php:1473 UI/app/tab2.php:1553 inc/lp/console/air.php:253
 msgid "URL"
 msgstr "URL"
 
@@ -8769,7 +8833,7 @@ msgstr "米国"
 msgid "USD"
 msgstr "米ドル"
 
-#: admin/views/tabs/general.php:90
+#: admin/views/tabs/general.php:92
 msgid "Use Custom colors for Grid Layout"
 msgstr "グリッドレイアウトにカスタムカラーを使用"
 
@@ -8850,7 +8914,7 @@ msgstr "ユーザースペシフィック"
 
 #. %s: username
 #. %s: user's login name
-#: inc/Functions/extra_functions.php:852 inc/Functions/extra_functions.php:869
+#: inc/Functions/extra_functions.php:861 inc/Functions/extra_functions.php:878
 #, php-format
 msgid "Username: %s"
 msgstr "ユーザー名: %s"
@@ -8859,7 +8923,7 @@ msgstr "ユーザー名: %s"
 msgid "UTM Source"
 msgstr "UTMソース"
 
-#: admin/views/tabs/general.php:333
+#: admin/views/tabs/general.php:335
 msgid "Verification email template"
 msgstr "検証メールのテンプレート"
 
@@ -8872,7 +8936,7 @@ msgstr "ビデオの背景色"
 msgid "Video Controls"
 msgstr "ビデオコントロール"
 
-#: UI/app/tab3.php:725 UI/app/tab4.php:187
+#: UI/app/tab4.php:187 UI/app/tab3.php:725
 msgid "Video Embed Code"
 msgstr "ビデオエンベッドコード"
 
@@ -8880,9 +8944,9 @@ msgstr "ビデオエンベッドコード"
 msgid "Video embed code..."
 msgstr "動画埋め込みコード..."
 
+#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1126
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1793
-#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
 msgid "Video Player"
 msgstr "ビデオプレーヤー"
 
@@ -8898,7 +8962,7 @@ msgstr "動画URL .MP4 *。"
 msgid "Video/Stream left and right click"
 msgstr "ビデオ/ストリーム左クリック、右クリック"
 
-#: UI/app/tab2.php:524
+#: UI/app/tab2.php:532
 msgid "VideoSDK"
 msgstr "ビデオSDK"
 
@@ -8947,11 +9011,11 @@ msgstr "VideoSDKトークン（オプション）"
 msgid "VideoSDK webinar type"
 msgstr "VideoSDK ウェビナーの種類"
 
-#: UI/app/tab1.php:216
+#: UI/app/tab1.php:178
 msgid "View Registration Page"
 msgstr "登録ページを見る"
 
-#: UI/app/tab1.php:270
+#: UI/app/tab1.php:232
 msgid "View Thank You Page"
 msgstr "サンクスページを見る"
 
@@ -8987,14 +9051,14 @@ msgstr ""
 "WordPressにリクエストを委譲する</strong>を選択します。"
 
 #. %s: Link to details page
-#: UI/opt-in/dash.php:31 UI/opt-in/edit.php:32
+#: UI/opt-in/edit.php:32 UI/opt-in/dash.php:31
 #, php-format
 msgid "Visitors could possibly not register at the end of the period. %s"
 msgstr "期間終了時に訪問者が登録できない可能性があります。%s"
 
+#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1159
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1826
-#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
 msgid "Volume Level"
 msgstr "音量レベル"
 
@@ -9008,14 +9072,20 @@ msgstr "新規登録がないので %s 待ってください。"
 msgid "Want to add a language?"
 msgstr "言語を追加したいですか？"
 
-#: inc/ex/ex.php:68 inc/assets/class-admin-scripts.php:140
-#: inc/lp/partials/registration_page/optin-form-generate.php:440
+#: inc/assets/class-admin-scripts.php:140
+#: inc/assets/class-frontend-scripts.php:156 inc/ex/ex.php:70
+#: inc/ex/ex-example.php:70
+#: inc/lp/partials/registration_page/optin-form-generate.php:442
 msgid "Want to be added to our mailing list"
 msgstr "メーリングリストへの登録を希望する"
 
 #: UI/create.php:148
 msgid "Want to overwrite language strings?"
 msgstr "言語文字列の上書きをしたい方"
+
+#: UI/dash.php:273
+msgid "Want to see WebinarIgnition in action?"
+msgstr "WebinarIgnition の動作を見たいですか?"
 
 #: UI/app/tab2.php:391
 msgid "warning"
@@ -9025,10 +9095,11 @@ msgstr "警告"
 msgid "WARNING !!"
 msgstr "警告!"
 
-#: inc/lp/replay.php:163 inc/lp/partials/replay_page/webinar-video.php:26
-#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
+#: inc/lp/replay.php:163
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:82
 #: inc/lp/partials/webinar_page/webinar-video.php:85
+#: inc/lp/partials/webinar_page/webinar-video-cta.php:135
+#: inc/lp/partials/replay_page/webinar-video.php:26
 msgid "Watch Replay"
 msgstr "リプレイを見る"
 
@@ -9075,7 +9146,7 @@ msgstr "ウェブフック"
 msgid "Webhooks List"
 msgstr "ウェブフック一覧"
 
-#: inc/class-webinarignition.php:267 inc/Functions/extra_functions.php:1184
+#: inc/class-webinarignition.php:267 inc/Functions/extra_functions.php:1193
 #: inc/lp/thankyou_cp_preview.php:133 UI/app/tab4.php:379
 #: inc/lp/console/index.php:101
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:31
@@ -9090,15 +9161,15 @@ msgstr "ウェビナーで、回答が必要です。クリック"
 msgid "Webinar Auto Video Settings"
 msgstr "ウェビナー自動動画設定"
 
-#: UI/app/tab2.php:1646
+#: UI/app/tab2.php:1657
 msgid "Webinar Background Settings"
 msgstr "ウェビナーの背景設定"
 
-#: UI/app/tab2.php:1586
+#: UI/app/tab2.php:1597
 msgid "Webinar Banner Settings"
 msgstr "ウェビナーバナー設定"
 
-#: UI/app/tab2.php:1976
+#: UI/app/tab2.php:1987
 msgid "Webinar Call In Number"
 msgstr "ウェビナーコールイン番号"
 
@@ -9135,16 +9206,15 @@ msgstr "ウェビナー日程選択"
 msgid "Webinar Description"
 msgstr "ウェビナー内容"
 
-#: UI/create.php:544 UI/app/tab1.php:427
+#: UI/create.php:544 UI/app/tab1.php:389
 msgid "Webinar Event Info"
 msgstr "ウェビナーイベント情報"
 
 #: inc/lp/thankyou_cp_preview.php:139 inc/lp/thankyou_cp_preview.php:158
-#: UI/app/tab4.php:367
+#: UI/app/tab4.php:367 inc/lp/partials/thank_you_page/ty-ticket-webinar.php:33
+#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:45
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar-inline.php:18
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar-inline.php:20
-#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:33
-#: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:45
 msgid "Webinar Event Title"
 msgstr "ウェビナーイベント名"
 
@@ -9156,10 +9226,10 @@ msgstr "ウェビナー・プレゼントコーナーの内容"
 msgid "Webinar Grid Layout"
 msgstr "ウェビナー・グリッド・レイアウト"
 
-#: inc/class.WebinarignitionEmailManager.php:251
-#: inc/class.WebinarignitionEmailManager.php:333
-#: inc/class.WebinarignitionEmailManager.php:400 UI/create.php:582
-#: inc/lp/ics.php:24 inc/lp/google.php:22 inc/lp/icsA.php:18
+#: inc/class.WebinarignitionEmailManager.php:263
+#: inc/class.WebinarignitionEmailManager.php:345
+#: inc/class.WebinarignitionEmailManager.php:412 UI/create.php:582
+#: inc/lp/google.php:22 inc/lp/icsA.php:18 inc/lp/ics.php:24
 #: inc/lp/googleA.php:20 UI/app/tab3.php:1359 UI/app/tab3.php:1689
 msgid "Webinar Host"
 msgstr "ウェビナーホスト"
@@ -9180,7 +9250,7 @@ msgstr "ウェビナーホスト名の部分 / インライン"
 msgid "Webinar Host Photo URL"
 msgstr "ウェビナー開催写真URL"
 
-#: UI/app/tab1.php:472
+#: UI/app/tab1.php:434
 msgid "Webinar Host(s)"
 msgstr "ウェビナーホスト（複数可）"
 
@@ -9200,15 +9270,15 @@ msgstr "ウェビナー情報ブロックコピー"
 msgid "Webinar Info Copy"
 msgstr "ウェビナー情報コピー"
 
-#: UI/shortcodes_descriptions/replay-info.php:13
-#: UI/shortcodes_descriptions/replay-info.php:21
 #: UI/shortcodes_descriptions/webinar-info.php:14
 #: UI/shortcodes_descriptions/webinar-info.php:23
+#: UI/shortcodes_descriptions/replay-info.php:13
+#: UI/shortcodes_descriptions/replay-info.php:21
 msgid "Webinar Info Copy Block"
 msgstr "ウェビナー情報コピーブロック"
 
-#: inc/lp/partials/replay_page/webinar-info.php:16
 #: inc/lp/partials/webinar_page/webinar-info.php:14
+#: inc/lp/partials/replay_page/webinar-info.php:16
 msgid "Webinar Information"
 msgstr "ウェビナー情報"
 
@@ -9223,9 +9293,9 @@ msgstr "ウェビナーは終了しました"
 msgid "Webinar is full, please contact the webinar host."
 msgstr "ウェビナーは満席のため、ウェビナーホストにお問い合わせください。"
 
+#: inc/wi-frontend-functions.php:1660
 #: inc/class.WebinarignitionPowerupsShortcodes.php:794
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1007
-#: inc/wi-frontend-functions.php:1660
 msgid "Webinar Is In Progress"
 msgstr "ウェビナーは進行中です"
 
@@ -9233,11 +9303,11 @@ msgstr "ウェビナーは進行中です"
 msgid "Webinar Is Live"
 msgstr "ウェビナーはライブです"
 
-#: inc/lp/replay.php:57 inc/lp/closed.php:43
+#: inc/lp/closed.php:43 inc/lp/replay.php:57
 msgid "Webinar Is Over"
 msgstr "ウェビナーが終了しました"
 
-#: UI/create.php:138 UI/app/tab1.php:459
+#: UI/create.php:138 UI/app/tab1.php:421
 msgid "Webinar Language"
 msgstr "ウェビナー言語"
 
@@ -9266,7 +9336,7 @@ msgstr "ウェビナー名"
 msgid "Webinar Notification Setting:"
 msgstr "ウェビナー通知設定："
 
-#: inc/Functions/extra_functions.php:1186
+#: inc/Functions/extra_functions.php:1195
 msgid "Webinar Page"
 msgstr "ウェビナーページ"
 
@@ -9278,7 +9348,7 @@ msgstr "ウェビナーのページレイアウト："
 msgid "Webinar Page Shortcodes"
 msgstr "ウェビナー・ページのショートコード"
 
-#: admin/views/tabs/general.php:174 admin/views/tabs/general.php:175
+#: admin/views/tabs/general.php:176 admin/views/tabs/general.php:177
 msgid "Webinar Powered By WebinarIgnition"
 msgstr "ウェビナー Powered By WebinarIgnition"
 
@@ -9290,7 +9360,7 @@ msgstr "ウェビナーの優先順位"
 msgid "Webinar published"
 msgstr "ウェビナー公開"
 
-#: inc/callback2.php:1713 inc/callback2.php:1797
+#: inc/callback2.php:1764 inc/callback2.php:1848
 msgid "Webinar Questions"
 msgstr "ウェビナーに関する質問"
 
@@ -9347,7 +9417,7 @@ msgstr "ウェビナーの条件"
 msgid "Webinar Schedule Type"
 msgstr "ウェビナースケジュールタイプ"
 
-#: UI/app/tab6.php:561 UI/app/tab2.php:36
+#: UI/app/tab2.php:36 UI/app/tab6.php:561
 msgid "Webinar Settings"
 msgstr "ウェビナー設定"
 
@@ -9404,12 +9474,12 @@ msgstr "ウェビナータイム#3"
 msgid "Webinar Time Zone"
 msgstr "ウェビナータイムゾーン"
 
-#: inc/class.WebinarignitionEmailManager.php:249
-#: inc/class.WebinarignitionEmailManager.php:331
-#: inc/class.WebinarignitionEmailManager.php:398 UI/create.php:567
-#: inc/lp/ics.php:22 inc/lp/google.php:20 inc/lp/icsA.php:16
+#: inc/class.WebinarignitionEmailManager.php:261
+#: inc/class.WebinarignitionEmailManager.php:343
+#: inc/class.WebinarignitionEmailManager.php:410 UI/create.php:567
+#: inc/lp/google.php:20 inc/lp/icsA.php:16 inc/lp/ics.php:22
 #: inc/lp/googleA.php:18 UI/shortcodes_descriptions/global-lead-name.php:33
-#: UI/app/tab2.php:257 UI/app/tab1.php:438 UI/app/tab3.php:1358
+#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1358
 #: UI/app/tab3.php:1685 inc/lp/console/dash.php:40
 msgid "Webinar Title"
 msgstr "ウェビナー名"
@@ -9440,7 +9510,7 @@ msgstr "ウェビナーの種類"
 msgid "Webinar updated"
 msgstr "ウェビナー更新"
 
-#: UI/app/tab3.php:1360 UI/app/tab3.php:1693 UI/app/tab4.php:262
+#: UI/app/tab4.php:262 UI/app/tab3.php:1360 UI/app/tab3.php:1693
 msgid "Webinar URL"
 msgstr "ウェビナーURL"
 
@@ -9493,7 +9563,7 @@ msgstr "ウェビナーの視聴時間は %s 分以内となります。詳し�
 msgid "Webinar-Specific Footer"
 msgstr "ウェビナー専用フッター"
 
-#: inc/lp/webinar-modern.php:341 inc/lp/thankyou_cp_preview.php:152
+#: inc/lp/thankyou_cp_preview.php:152 inc/lp/webinar-modern.php:341
 #: inc/lp/partials/thank_you_page/ty-ticket-webinar.php:43
 msgid "Webinar:"
 msgstr "ウェビナーのご案内です："
@@ -9503,15 +9573,15 @@ msgstr "ウェビナーのご案内です："
 msgid "WebinarIgnition"
 msgstr "ウェビナーイグニッション"
 
-#: inc/lp/webinar-modern.php:38 inc/lp/webinar-classic.php:80
+#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
 msgid "Webinarignition"
 msgstr "ウェビナーグニッション"
 
-#: inc/lp/console/register-support.php:13 inc/lp/console/index.php:18
+#: inc/lp/console/index.php:18 inc/lp/console/register-support.php:13
 msgid "WebinarIgnition - Live Webinar Console"
 msgstr "WebinarIgnition - ライブウェビナーコンソール"
 
-#: admin/views/tabs/general.php:247
+#: admin/views/tabs/general.php:249
 msgid ""
 "WebinarIgnition can automatically delete notification logs older than 14 days"
 msgstr "WebinarIgnitionは、14日以上前の通知ログを自動的に削除することができます。"
@@ -9553,7 +9623,7 @@ msgid ""
 msgstr ""
 "WebinarIgnitionは、モダンでプロフェッショナルな、魅力的なさまざまなウェビナールームデザインをあらかじめ用意しています。これらのデザインは、独自のブランディングで簡単にカスタマイズでき、リードジェネレーション・ウェビナー、顧客教育ウェビナー、製品デモなど、さまざまな種類のウェビナーに使用できます。"
 
-#: inc/class.WebinarignitionManager.php:1220
+#: inc/class.WebinarignitionManager.php:1288
 msgid "Webinarignition Profile"
 msgstr "Webinarignitionプロフィール"
 
@@ -9593,20 +9663,24 @@ msgstr "WebnarIgnitionの設定ページ"
 msgid "Wednesday"
 msgstr "水曜日"
 
+#: UI/dash.php:279
+msgid "Wednesday webinar in German"
+msgstr "水曜日のウェビナー(ドイツ語)"
+
+#: inc/wi-frontend-functions.php:2687
 #: inc/class.WebinarignitionPowerupsShortcodes.php:902
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1489
-#: inc/wi-frontend-functions.php:2687
 msgid "Week"
 msgstr "週間"
 
+#: inc/wi-frontend-functions.php:2677
 #: inc/class.WebinarignitionPowerupsShortcodes.php:892
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1479
-#: inc/wi-frontend-functions.php:2677
 msgid "Weeks"
 msgstr "ウィークス"
 
 #. %s: blog name
-#: inc/Functions/extra_functions.php:866
+#: inc/Functions/extra_functions.php:875
 #, php-format
 msgid "Welcome to %s! Here's how to log in:"
 msgstr "%s へようこそ!ログイン方法は次のとおりです。"
@@ -9631,8 +9705,8 @@ msgstr "どの時間がベストなのか？"
 msgid "What You Will Learn On The Webinar..."
 msgstr "ウェビナーで学べること..."
 
-#: inc/lp/partials/replay_page/webinar-info.php:27
 #: inc/lp/partials/webinar_page/webinar-info.php:25
+#: inc/lp/partials/replay_page/webinar-info.php:27
 msgid "What You Will Learn:"
 msgstr "学ぶ内容:"
 
@@ -9650,9 +9724,9 @@ msgstr ""
 "統合をテストするときは、Test Publishable Keyを使用してください。テストが終わったら、Live Publishable "
 "Keyに変更できます。"
 
+#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1147
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1814
-#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 msgid "White"
 msgstr "ホワイト"
 
@@ -9668,9 +9742,9 @@ msgstr "ホワイトリスト"
 msgid "Width"
 msgstr "幅"
 
+#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1156
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1823
-#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 msgid "Window"
 msgstr "窓"
 
@@ -9685,7 +9759,8 @@ msgstr ""
 "ウェビナー・グリッドレイアウト・プレミアム機能を使用すると、eコマース商品の表示方法と同じように、視覚に訴えるグリッド形式でウェビナーを表示することができます（下の画像を参照）。ヒント"
 ": <a href=\"%s\">グローバル設定で色を設定する</a>。"
 
-#: admin/views/tabs/grid.php:21
+#. %s is a link to the global settings page for setting colors.
+#: admin/views/tabs/grid.php:23
 #, php-format
 msgid ""
 "With the Webinar Grid Layout premium feature, you can display your webinars "
@@ -9704,42 +9779,42 @@ msgstr "ウーコマース"
 msgid "WP Head/Footer Integration"
 msgstr "WP Head/Footer Integration"
 
-#: inc/class.WebinarignitionAjax.php:100
+#: inc/class.WebinarignitionAjax.php:104
 msgid "Wrong email"
 msgstr "メールの誤送信"
 
+#: inc/wi-frontend-functions.php:2685
 #: inc/class.WebinarignitionPowerupsShortcodes.php:900
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1487
-#: inc/wi-frontend-functions.php:2685
 msgid "Year"
 msgstr "年"
 
+#: inc/wi-frontend-functions.php:2675
 #: inc/class.WebinarignitionPowerupsShortcodes.php:890
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1477
-#: inc/wi-frontend-functions.php:2675
 msgid "Years"
 msgstr "年"
 
+#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1152
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1819
-#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 msgid "Yellow"
 msgstr "イエロー"
 
-#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab6.php:260
-#: UI/app/tab2.php:674 UI/app/tab2.php:971 UI/app/tab2.php:1269
-#: admin/views/tabs/smtp.php:65 admin/views/tabs/smtp.php:125
-#: admin/views/tabs/email-templates.php:38
+#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab2.php:685
+#: UI/app/tab2.php:982 UI/app/tab2.php:1280 UI/app/tab6.php:260
+#: admin/views/tabs/email-templates.php:38 admin/views/tabs/smtp.php:65
+#: admin/views/tabs/smtp.php:125
 msgid "Yes"
 msgstr "はい"
 
-#: admin/views/tabs/general.php:231
+#: admin/views/tabs/general.php:233
 msgid "Yes, show more!"
 msgstr "はい、もっと見せてください！"
 
+#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1167
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1834
-#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 msgid "You aborted the media playback"
 msgstr "メディア再生を中止した"
 
@@ -9798,7 +9873,7 @@ msgstr "サポートスタッフが質問を受け付け、回答することが
 msgid "You can change the sub title for the count down..."
 msgstr "カウントダウンのサブタイトルを変更することができます..."
 
-#: UI/app/tab2.php:1600
+#: UI/app/tab2.php:1611
 msgid ""
 "You can choose between a simple background color, or to have a background "
 "iamge (repeating horiztonally)"
@@ -9861,7 +9936,7 @@ msgstr "別のサポートスタッフを追加することを選択すること
 msgid "You can choose to add multiple hosts."
 msgstr "複数のホストの追加を選択することができます。"
 
-#: UI/app/tab3.php:692 UI/app/tab4.php:162
+#: UI/app/tab4.php:162 UI/app/tab3.php:692
 msgid ""
 "You can choose to display a video embed code or have an image to be shown "
 "here. A video will get higher results..."
@@ -9881,7 +9956,7 @@ msgid ""
 "redirect users to a custom URL."
 msgstr "WebinarIgnitionのデフォルトの確認ページを維持するか、ユーザーをカスタムURLにリダイレクトするかを選択することができます。"
 
-#: UI/app/tab2.php:1437 UI/app/tab2.php:1520
+#: UI/app/tab2.php:1448 UI/app/tab2.php:1531
 msgid "You can choose to lock out/redirect latecomers"
 msgstr "遅刻者のロックアウト/リダイレクトを選択できる"
 
@@ -9930,7 +10005,7 @@ msgstr ""
 msgid "You can choose users who will receive email notifications."
 msgstr "メール通知を受け取るユーザーを選択することができます。"
 
-#: UI/app/tab2.php:1461 UI/app/tab2.php:1541
+#: UI/app/tab2.php:1472 UI/app/tab2.php:1552
 msgid ""
 "You can choose whether to redirect latecomers to a URL or to the "
 "Registration page."
@@ -9960,7 +10035,7 @@ msgid ""
 "You can edit what the webinar info block says, if you want to translate it..."
 msgstr "ウェビナー情報ブロックに書かれていることを、翻訳したい場合は編集することができます...。"
 
-#: UI/app/tab2.php:1721
+#: UI/app/tab2.php:1732
 msgid ""
 "You can either choose from our built-in Email Q&A (answers will be sent to "
 "attendee via email) or Chat Q&A System (answers will be sent to attendee "
@@ -9969,7 +10044,7 @@ msgid ""
 msgstr ""
 "メールQ&A（回答はメールで参加者に送信）、チャットQ&Aシステム（回答はチャットウィンドウで参加者に即時送信、追加でメール送信可能）、またはサードパーティーのサービスから選択することができます。"
 
-#: UI/app/tab2.php:1730
+#: UI/app/tab2.php:1741
 msgid ""
 "You can either choose from our built-in simple Q/A System, or use a 3rd "
 "party service..."
@@ -9995,13 +10070,13 @@ msgid ""
 "flare to your landing page..."
 msgstr "ランディングページに華を添えるために、背景として表示される画像を繰り返し表示させることができます..."
 
-#: UI/app/tab2.php:1669
+#: UI/app/tab2.php:1680
 msgid ""
 "You can have a repeating image to be shown as the background to add some "
 "flare to your webinar page..."
 msgstr "ウェビナーページに華を添えるために、背景として表示される画像を繰り返し表示させることができます..."
 
-#: UI/app/tab2.php:1397
+#: UI/app/tab2.php:1408
 msgid ""
 "You can have them redirect to any URL you want after the video is done "
 "playing..."
@@ -10012,13 +10087,13 @@ msgstr "動画の再生が終わった後に、好きなURLにリダイレクト
 msgid "You can have this notification sent out or not..."
 msgstr "この通知を出すか出さないかは自由ですが...。"
 
-#: UI/app/tab2.php:1978
+#: UI/app/tab2.php:1989
 msgid ""
 "You can hide or show the call in number if you have a number for viewers to "
 "call in and ask questions... "
 msgstr "視聴者が電話で質問できるような番号があれば、コールイン番号を非表示にしたり表示したりすることができますが...。"
 
-#: UI/app/tab2.php:2071
+#: UI/app/tab2.php:2082
 msgid "You can hide or show the free give away block on the webinar page..."
 msgstr "ウェビナーページの無料プレゼントブロックを非表示にしたり、表示したりすることができます..."
 
@@ -10026,7 +10101,7 @@ msgstr "ウェビナーページの無料プレゼントブロックを非表示
 msgid "You can join the webinar on mobile, tablet or desktop."
 msgstr "モバイル、タブレット、デスクトップでウェビナーに参加することができます。"
 
-#: UI/app/tab2.php:692 UI/app/tab2.php:989 UI/app/tab2.php:1287
+#: UI/app/tab2.php:703 UI/app/tab2.php:1000 UI/app/tab2.php:1298
 #| msgid ""
 #| "You can modify default Advanced Iframe shortcode settings by pasting the "
 #| "shortcode with your own settings here."
@@ -10035,13 +10110,13 @@ msgid ""
 "placeholder with your own settings here."
 msgstr "デフォルトの高度なIframeショートコード設定を変更するには、ここに独自の設定を含むプレースホルダーを貼り付けます。"
 
-#: admin/views/tabs/general.php:165
+#: admin/views/tabs/general.php:167
 msgid ""
 "You can optionally show this text on your WebinarIgnition pages and emails. "
 "Useful for affiliate marketing."
 msgstr "WebinarIgnitionのページやメールに、オプションでこのテキストを表示することができます。アフィリエイトに便利です。"
 
-#: admin/views/tabs/general.php:205
+#: admin/views/tabs/general.php:207
 msgid ""
 "You can optionally show WebinarIgnition's logo in your email footer as part "
 "of the branding"
@@ -10078,7 +10153,7 @@ msgid ""
 "shortcodes below"
 msgstr "以下のショートコードを使用して、GooglecalとOutlookcalリマインダーを別々に使用できます"
 
-#: inc/Functions/extra_functions.php:1250
+#: inc/Functions/extra_functions.php:1259
 msgid ""
 "You cannot change the status of this page, as it is used for one of your "
 "webinars. You need to delete the webinar first."
@@ -10142,7 +10217,7 @@ msgstr "あなたはこの質問に答えている..."
 msgid "You're Registered!"
 msgstr "登録されている"
 
-#: admin/views/tabs/general.php:215 admin/views/tabs/general.php:227
+#: admin/views/tabs/general.php:217 admin/views/tabs/general.php:229
 msgid "Your Affiliate Link"
 msgstr "あなたのアフィリエイトリンク"
 
@@ -10200,7 +10275,7 @@ msgid "Your charge description (for Stripe payment only)"
 msgstr "チャージ内容（Stripe決済のみ）"
 
 #. %s: HTML link to Advanced iFrame plugin
-#: UI/app/tab2.php:706 UI/app/tab2.php:1004 UI/app/tab2.php:1302
+#: UI/app/tab2.php:717 UI/app/tab2.php:1015 UI/app/tab2.php:1313
 #, php-format
 msgid ""
 "Your CTA content is not looking nicely? Then you can show your CTA contents "
@@ -10220,7 +10295,7 @@ msgstr "お客様のEメールアドレス"
 msgid "Your footer for this email only..."
 msgstr "このメールだけのあなたのフッター..."
 
-#: admin/views/tabs/general.php:221
+#: admin/views/tabs/general.php:223
 msgid ""
 "Your freemius affiliate link if you want to earn money from this branding. "
 "This can be used in your webinar reminder emails and in email answers to "
@@ -10232,8 +10307,8 @@ msgstr ""
 msgid "Your Gift"
 msgstr "あなたの贈り物"
 
-#: inc/lp/partials/replay_page/webinar-info.php:21
 #: inc/lp/partials/webinar_page/webinar-info.php:19
+#: inc/lp/partials/replay_page/webinar-info.php:21
 msgid "Your Host:"
 msgstr "あなたのホストです："
 
@@ -10250,9 +10325,9 @@ msgid "Your Name"
 msgstr "あなたのお名前"
 
 #: inc/lp/thankyou_cp_preview.php:178
+#: inc/lp/partials/webinar_page/webinar-info.php:22
 #: inc/lp/partials/replay_page/webinar-info.php:24
 #: inc/lp/partials/registration_page/host-info.php:34
-#: inc/lp/partials/webinar_page/webinar-info.php:22
 #: inc/lp/partials/thank_you_page/ty-ticket-host.php:33
 #: inc/lp/partials/thank_you_page/ty-ticket-host-inline.php:20
 msgid "Your Name Here"
@@ -10274,7 +10349,7 @@ msgstr ""
 msgid "Your questions to the webinar %s"
 msgstr "ウェビナーへのご質問 %s"
 
-#: inc/lp/console/lead.php:83
+#: inc/lp/console/lead.php:45
 msgid "Your Registrants Command Center"
 msgstr "登録者コマンドセンター"
 
@@ -10296,8 +10371,8 @@ msgstr ""
 "WebinarIgnitionからのスパムメールが送信されました。mail-tester.comに戻り、「Then check your "
 "score」をクリックして結果をご覧ください。"
 
-#: inc/lp/partials/replay_page/webinar-giveaway.php:16
 #: inc/lp/partials/webinar_page/webinar-giveaway.php:14
+#: inc/lp/partials/replay_page/webinar-giveaway.php:16
 msgid "Your Special Gift:"
 msgstr "あなたの特別な贈り物："
 
@@ -10313,7 +10388,7 @@ msgstr "ウェビナーのタイトル"
 msgid "Your Webinar URL"
 msgstr "あなたのウェビナーのURL"
 
-#: inc/callback.php:3713
+#: inc/callback.php:3845
 msgid ""
 "Your WebinarIgnition SMTP settings failed in the last attempt to use them. "
 "Webinarignition will not try using them from now on."
@@ -10335,18 +10410,6 @@ msgstr "あなたの<br/>タイムゾーン"
 msgid "YouTube video player"
 msgstr "YouTubeビデオプレーヤー"
 
-#: admin/views/tabs/general.php:36
-msgid "{imprint}"
-msgstr "{インプリント｝"
-
-#: admin/views/tabs/general.php:35
-msgid "{privacy_policy}"
-msgstr "{プライバシーポリシー｝"
-
-#: admin/views/tabs/general.php:38
-msgid "{site_title}"
-msgstr "{サイトタイトル｝"
-
-#: admin/views/tabs/general.php:37
-msgid "{year}"
-msgstr "年"
+#: UI/dash.php:280
+msgid "– or watch an"
+msgstr "– または視聴"

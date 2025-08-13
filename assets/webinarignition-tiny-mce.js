@@ -16,7 +16,19 @@
                 { text: 'Date', value: '{DATE}' },
                 { text: 'Title', value: '{TITLE}' },
                 { text: 'Host', value: '{HOST}' },
-                { text: 'First Name', value: '{FIRSTNAME}' }
+                { text: 'Full Name', value: '{FULLNAME}' },
+                { text: 'Phone No', value: '{PHONENUM}' },
+                { text: 'Custom Field1', value: '{CUSTOM1}' },
+                { text: 'Custom Field2', value: '{CUSTOM2}' },
+                { text: 'Custom Field3', value: '{CUSTOM3}' },
+                { text: 'Custom Field4', value: '{CUSTOM4}' },
+                { text: 'Custom Field5', value: '{CUSTOM5}' },
+                { text: 'Custom Field6', value: '{CUSTOM6}' },
+                { text: 'Custom Field7', value: '{CUSTOM7}' },
+                { text: 'Custom Field15', value: '{CUSTOM15}' },
+                { text: 'Custom Field16', value: '{CUSTOM16}' },
+                { text: 'Custom Field17', value: '{CUSTOM17}' },
+                { text: 'Custom Field18', value: '{CUSTOM18}' }
             ]
         });
     });

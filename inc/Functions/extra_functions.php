@@ -341,6 +341,15 @@ function webinarignition_export_leads() {
 
 add_action( 'wp_ajax_webinarignition_export_leads', 'webinarignition_export_leads' );
 
+// export leads
+add_action( 'admin_post_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
+function webinarignition_export_leads_example() {
+	require_once WEBINARIGNITION_PATH . 'inc/ex/ex-example.php';
+}
+
+
+add_action( 'wp_ajax_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
+
 // extra stuff
 function webinarignition_admin_scripts() {
 	wp_enqueue_script( 'jquery-ui-sortable' );

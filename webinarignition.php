@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.03.33
+ * Version: 4.04.0
  * Requires at least: 5.0
  * Tested up to: 6.8
  * Requires PHP: 7.2.5
@@ -29,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.03.33' );
+        define( 'WEBINARIGNITION_VERSION', '4.04.0' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.03.33 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/release/main' );
+        define( 'WEBINARIGNITION_BRANCH', '4.04.0 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/release/main' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -75,8 +75,33 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
 
     add_filter( 'mce_buttons', 'add_custom_editor_dropdown' );
+    add_filter(
+        'auto_update_plugin',
+        function ( $update, $item ) {
+            // Replace with your plugin's slug
+            $allowed_slugs = array('webinar-ignition', 'webinarignition-premium');
+            if ( isset( $item->slug ) && in_array( $item->slug, $allowed_slugs, true ) ) {
+                return $update;
+                // Not our plugin, leave as is
+            }
+            // Get current installed version
+            $current_version = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_slug )['Version'];
+            $new_version = $item->new_version;
+            // Compare major/minor version
+            $current_parts = explode( '.', $current_version );
+            $new_parts = explode( '.', $new_version );
+            // Allow only minor updates (same major number)
+            if ( $current_parts[0] === $new_parts[0] ) {
+                return true;
+                // Auto update allowed
+            }
+            // Otherwise (major update), disable auto update
+            return false;
+        },
+        10,
+        2
+    );
     function register_custom_editor_plugin(  $plugin_array  ) {
-        error_log( 'register_custom_editor_plugin called: ' . WEBINARIGNITION_URL . 'assets/webinarignition-admin-dashboard.js' );
         $plugin_array['custom_dropdown'] = WEBINARIGNITION_URL . 'assets/webinarignition-tiny-mce.js';
         return $plugin_array;
     }
@@ -230,6 +255,41 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
 
     add_action( 'init', 'webinarignition_my_plugin_load_textdomain' );
+    /**
+     * Force PHP translations to load from this plugin's languages directory first.
+     */
+    function wi_force_plugin_mofile(  $mofile, $domain  ) {
+        if ( 'webinar-ignition' !== $domain ) {
+            return $mofile;
+        }
+        $locale = ( function_exists( 'determine_locale' ) ? determine_locale() : get_locale() );
+        $locale = apply_filters( 'plugin_locale', $locale, $domain );
+        // 1. Path where Loco Translate saves global plugin translations
+        $loco_global_mofile = WP_CONTENT_DIR . '/languages/loco/plugins/' . $domain . '-' . $locale . '.mo';
+        // 2. Path where Loco Translate may save local translations in your plugin folder
+        $loco_local_mofile = plugin_dir_path( __FILE__ ) . 'languages/loco/' . $domain . '-' . $locale . '.mo';
+        // 3. Your plugin's default translation file
+        $plugin_mofile = plugin_dir_path( __FILE__ ) . 'languages/' . $domain . '-' . $locale . '.mo';
+        // Prefer Loco Translate's file if it exists
+        if ( file_exists( $loco_global_mofile ) ) {
+            return $loco_global_mofile;
+        }
+        if ( file_exists( $loco_local_mofile ) ) {
+            return $loco_local_mofile;
+        }
+        // Fallback to plugin's own language file
+        if ( file_exists( $plugin_mofile ) ) {
+            return $plugin_mofile;
+        }
+        return $mofile;
+    }
+
+    add_filter(
+        'load_textdomain_mofile',
+        'wi_force_plugin_mofile',
+        10,
+        2
+    );
 }
 //end if
 if ( !function_exists( 'hide_freemius_notification_bubbles' ) ) {

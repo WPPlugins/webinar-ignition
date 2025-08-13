@@ -261,7 +261,7 @@ function webinarignition_create_callback() {
     $emailSetup = '';
     $emailSetup .= '<p>';
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'Hi', 'webinar-ignition' ) : 'Hi' );
-    $emailSetup .= ' {FIRSTNAME}.</p><p>%%INTRO%%</p><p>';
+    $emailSetup .= ' {FULLNAME}.</p><p>%%INTRO%%</p><p>';
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'Date: Join us live on', 'webinar-ignition' ) : 'Date: Join us live on' );
     $emailSetup .= ' {DATE}</p><p>';
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'Webinar Topic', 'webinar-ignition' ) : 'Webinar Topic' );
@@ -275,7 +275,7 @@ function webinarignition_create_callback() {
     $emailSetup_replay = '';
     $emailSetup_replay .= '<p>';
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Hi', 'webinar-ignition' ) : 'Hi' );
-    $emailSetup_replay .= ' {FIRSTNAME}.</p><p>%%INTRO%%</p><p>';
+    $emailSetup_replay .= ' {FULLNAME}.</p><p>%%INTRO%%</p><p>';
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Webinar Topic', 'webinar-ignition' ) : 'Webinar Topic' );
     $emailSetup_replay .= ': {TITLE}</p><p>';
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Hosts', 'webinar-ignition' ) : 'Hosts' );
@@ -596,7 +596,7 @@ function webinarignition_create_callback() {
                     "air_toggle"           => "on",
                     "isAdvaceIframeActive" => "",
                     "air_amelia_toggle"    => "on",
-                    "response"             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0" width=”100%” height="70vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]',
+                    "response"             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]',
                     "cta_position"         => "outer",
                     "isTabNameAvailable"   => "",
                     "tab_text"             => "Inside Webinar offer",
@@ -1034,7 +1034,50 @@ function webinarignition_edit_callback() {
     $post_input = filter_input_array( INPUT_POST );
     $webinar_iid = sanitize_text_field( $post_input['id'] );
     $webinar_oold_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_iid );
+    $hundered_saved_template = ( !empty( $webinar_oold_data->hunderedms_template ) ? esc_html( $webinar_oold_data->hunderedms_template ) : '' );
+    $room_id = ( isset( $webinar_oold_data->hunderedms_template_room_id ) && !empty( $webinar_oold_data->hunderedms_template_room_id ) ? esc_html( $webinar_oold_data->hunderedms_template_room_id ) : '' );
+    $hundered_ms_template_saved_subdomain = ( isset( $webinar_oold_data->hundered_ms_template_subdomain ) && !empty( $webinar_oold_data->hundered_ms_template_subdomain ) ? esc_html( $webinar_oold_data->hundered_ms_template_subdomain ) : '' );
+    $admin_meeting_code = ( isset( $webinar_oold_data->admin_meeting_code ) && !empty( $webinar_oold_data->admin_meeting_code ) ? esc_html( $webinar_oold_data->admin_meeting_code ) : '' );
+    $attendee_meeting_code = ( isset( $webinar_oold_data->attendee_meeting_code ) && !empty( $webinar_oold_data->attendee_meeting_code ) ? esc_html( $webinar_oold_data->attendee_meeting_code ) : '' );
     $post_input['webinar_switch'] = $webinar_oold_data->webinar_switch;
+    $bearer_token = $post_input['hundered_ms_token'] ?? '';
+    $hundered_ms_template_subdomain = $post_input['hundered_ms_template_subdomain'] ?? '';
+    $hunderedms_template = $post_input['hunderedms_template'] ?? '';
+    update_option( 'hundered_ms_management_token', $bearer_token );
+    if ( ($room_id == '' || $hunderedms_template != $hundered_saved_template || $admin_meeting_code == '' || $attendee_meeting_code == '') && $bearer_token != '' && $hunderedms_template != '' && $hundered_ms_template_subdomain != '' ) {
+        $room_body = '{
+				"name": "webinarignition-room-' . $webinar_iid . '",
+				"description": "This is a webinarignition room for webinar id ' . $webinar_iid . '",
+				"template_id": "' . $hunderedms_template . '"
+			}';
+        $response_room = wp_remote_post( 'https://api.100ms.live/v2/rooms', array(
+            'method'  => 'POST',
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $bearer_token,
+                'Content-Type'  => 'application/json',
+            ),
+            'body'    => $room_body,
+            'timeout' => 60,
+        ) );
+        if ( is_wp_error( $response_room ) ) {
+            error_log( 'Request failed: ' . $response_room->get_error_message() );
+        } else {
+            $status_code = wp_remote_retrieve_response_code( $response_room );
+            $response_body = wp_remote_retrieve_body( $response_room );
+            $response_body = json_decode( $response_body, true );
+            // Decode the JSON response
+            $room_id = $response_body['id'] ?? '';
+            $hundered_ms_room_codes = WebinarignitionManager::generate_100ms_room_codes( $bearer_token, $room_id );
+            foreach ( $hundered_ms_room_codes['data'] as $key => $value ) {
+                $hundered_ms_room_codes[$key] = esc_html( $value );
+                if ( $value['role'] == 'host' || $value['role'] == 'broadcaster' ) {
+                    $admin_meeting_code = $value['code'];
+                } elseif ( $value['role'] == 'participant' || $value['role'] == 'viewer' || $value['role'] == 'guest' || $value['role'] == 'viewer-realtime' ) {
+                    $attendee_meeting_code = $value['code'];
+                }
+            }
+        }
+    }
     // Remove extra spaces from $post_input array values
     $post_input = array_map( function ( $value ) {
         if ( is_string( $value ) ) {
@@ -1323,6 +1366,11 @@ function webinarignition_edit_callback() {
         }
     }
     // Keep webinar settings language intact after saving AR fields
+    $object->hundered_ms_template_subdomain = $hundered_ms_template_subdomain;
+    $object->hunderedms_template = $hunderedms_template;
+    $object->admin_meeting_code = $admin_meeting_code;
+    $object->attendee_meeting_code = $attendee_meeting_code;
+    $object->hunderedms_template_room_id = $room_id;
     $object->settings_language = $old_webinar_data->settings_language;
     // Update Option Field:
     update_option( 'webinarignition_campaign_' . $id, $object );

@@ -1547,6 +1547,8 @@
 
 			if ($data == "new") {
 				//Live
+				$('input[name="day_string"][value="l"]').prop('checked', true);
+				$('input[name="day_string"]').trigger('change');
 				// show all the bits
 				$(
 					"#createToggle1, #createToggle2, #createToggle3, #createToggle4, .weCreateRight, .weDashRight, .date_formats, .time_formats, #webinar_language"
@@ -1585,6 +1587,9 @@
 			} else if ($data == "auto") {
 				//EG
 				// hide time settings...
+				$('input[name="day_string"][value="D"]').prop('checked', true);
+				$('input[name="day_string"]').trigger('change');
+
 				$("#createToggle1, #createToggle2, #createToggle3, #createToggle4, .importArea").hide();
 
 				$(".weCreateRight, .weDashRight, .date_formats, .time_formats").show();
@@ -3590,8 +3595,17 @@
 				$("#wi_show_day_wrap").show();
 				$('input[name="wi_show_day"]').prop("checked", true).trigger("change");
 			} else {
-				$("#wi_show_day_wrap").hide();
-				$('input[name="wi_show_day"]').prop("checked", false).trigger("change");
+			var custom_value = $('input[name="date_format_custom"]').val();
+
+			$("#webinar_date").val(
+				moment()
+					.tz('UTC')
+					.locale($("#applang").val())
+					.format(phpToMoment(custom_value))
+			);
+
+				// $("#wi_show_day_wrap").hide();
+				// $('input[name="wi_show_day"]').prop("checked", false).trigger("change");
 			}
 		});
 		$('input[name="wi_show_day"]').on('click', function() {

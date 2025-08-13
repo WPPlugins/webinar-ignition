@@ -1357,7 +1357,7 @@ if (myPlayer) {
     }
 	$('#webinar_timezone').change(function() {
 		var selectedTimezone = $(this).val();	
-
+		$('#timezone_user').val(selectedTimezone);
 		if(wi.webinarType == 'live'){
 			var data = {
 				action  : 'webinarignition_get_tz_time_date',
@@ -1369,10 +1369,12 @@ if (myPlayer) {
 			// Store Lead - Post
 			$.post(wi.ajaxUrl, data, function (resp) {
 				$('.dateHeadline').html(resp.date);	
-				$('.dateSubHeadline').html(resp.time);	
+				$('.dateSubHeadline').html(resp.time + " | " + resp.duration);	
 
 			})
 		}else{
+			console.log('Changing timezone for fixed type webinar');
+			console.log(selectedTimezone);
 			$('.eventDate').each(function() {
 				if ($(this).hasClass('fixed-type')) {
 
