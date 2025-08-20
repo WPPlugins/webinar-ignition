@@ -22,7 +22,7 @@ if(isset($_GET['preview']) && $_GET['preview'] == 'true') {
 }
 ?>
 <iframe
-  src="https://<?php echo $hundered_ms_template_subdomain; ?>/meeting/<?php echo $meeting_code; ?>?name=<?php echo $user_name; ?>"
+  src="https://<?php echo wp_kses_post($hundered_ms_template_subdomain); ?>/meeting/<?php echo wp_kses_post($meeting_code); ?>?name=<?php echo wp_kses_post($user_name); ?>"
   width="100%"
   height="700"
   allow="camera; microphone; fullscreen; display-capture"

@@ -237,7 +237,11 @@ function webinarignition_add_lead_callback() {
     $converted_time = $date->format( $time_format );
     $wi_calendar_url = ob_get_clean();
     $webinar_duration = ( isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field( $webinar_data->webinar_start_duration ) : 60 );
-    $duration_txt = esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+    $duration_txt = esc_html( sprintf( 
+        /* translators: %s: Webinar duration in minutes. */
+        __( 'Duration: %s minutes', 'webinar-ignition' ),
+        $webinar_duration
+     ) );
     $emailBody = str_replace( '{DATE}', $localized_date . ' @ ' . webinarignition_get_time_tz(
         $converted_time,
         $time_format,
@@ -812,6 +816,7 @@ function webinarignition_webinarignition_get_tz_time_date() {
     $date = date_i18n( $date_format, $webinarTimestamp );
     $translated_date = webinarignition_get_translated_date( $date, $date_format, $date_format );
     if ( !empty( $webinar_data->webinar_start_duration ) ) {
+        /* translators: %s: Webinar duration in minutes. */
         $webinar_duration = esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_data->webinar_start_duration ) );
     } else {
         $webinar_duration = '';
@@ -1057,6 +1062,7 @@ function webinarignition_add_lead_auto_reg_callback() {
         $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
         // Replace
         $webinar_duration = ( isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field( $webinar_data->webinar_start_duration ) : 60 );
+        /* translators: %s: Webinar duration in minutes. */
         $duration_txt = esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
         $emailBody = str_replace( '{DATE}', $localized_date . ' @ ' . webinarignition_get_time_tz(
             $webinar_data->webinar_start_time,
@@ -1715,6 +1721,7 @@ function notification_current_user_callback() {
     global $wpdb;
     $wi_webinar_date_resent_mail = $_POST['wi_webinar_date_resent_mail'];
     $webinar_start_time_submit = $_POST['webinar_start_time_submit'];
+    $wi_webinar_timezone_resend = $_POST['wi_webinar_timezone_resend'];
     $wi_webinar_id_resend_mail = $_POST['wi_webinar_id_resend_mail'];
     $table_db_name = $wpdb->prefix . 'webinarignition_leads';
     $ID = intval( $wi_webinar_id_resend_mail );
@@ -1777,8 +1784,12 @@ function notification_current_user_callback() {
             unload_textdomain( 'webinar-ignition' );
             load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
         }
-        $webinarDateObject = DateTime::createFromFormat( 'm-d-Y h:i A', $wi_webinar_date_resent_mail . ' ' . $webinar_start_time_submit, new DateTimeZone($webinar_data->webinar_timezone) );
-        $webinarDateObjectNew = DateTime::createFromFormat( 'm-d-Y h:i A', $wi_webinar_date_resent_mail . ' ' . $webinar_start_time_submit, new DateTimeZone($webinar_data->webinar_timezone) );
+        $webinarDateObject = DateTime::createFromFormat( 'm-d-Y h:i A', $wi_webinar_date_resent_mail . ' ' . $webinar_start_time_submit, new DateTimeZone($wi_webinar_timezone_resend) );
+        $webinarDateObjectNew = DateTime::createFromFormat( 'm-d-Y h:i A', $wi_webinar_date_resent_mail . ' ' . $webinar_start_time_submit, new DateTimeZone($wi_webinar_timezone_resend) );
+        if ( isset( $lead['lead_browser_and_os'] ) ) {
+            $webinarDateObject->setTimezone( new DateTimeZone($lead['lead_browser_and_os']) );
+            $webinarDateObjectNew->setTimezone( new DateTimeZone($lead['lead_browser_and_os']) );
+        }
         $webinarTime = $webinarDateObject->format( $webinar_data->time_format );
         $webinarDateObject = $webinarDateObject->format( 'm-d-Y' );
         $webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $webinarDateObject, new DateTimeZone('UTC') );
@@ -1789,13 +1800,17 @@ function notification_current_user_callback() {
         $emailBody = str_replace( '{DATE}', $date . ' @ ' . webinarignition_get_time_tz(
             $webinarTime,
             '',
-            $webinar_data->webinar_timezone,
+            $lead['lead_browser_and_os'],
             false,
             $timeonly
         ) . ' ' . $wi_calendar_url, $emailBody );
         $send_mail = true;
         // Format current datetime
-        $current_datetime = new DateTime('now', new DateTimeZone($webinar_data->webinar_timezone));
+        if ( isset( $lead['lead_browser_and_os'] ) && !empty( $lead['lead_browser_and_os'] ) ) {
+            $current_datetime = new DateTime('now', new DateTimeZone($lead['lead_browser_and_os']));
+        } else {
+            $current_datetime = new DateTime('now', new DateTimeZone($webinar_data->webinar_timezone));
+        }
         // Calculate difference in seconds
         $diff_in_seconds = $webinarDateObjectNew->getTimestamp() - $current_datetime->getTimestamp();
         // If webinar is within 5 minutes, use current datetime
@@ -2455,7 +2470,7 @@ function webinarignition_live_lead_import(  $import_data, $arfield_data = array(
     $post_input['phone'] = ( isset( $import_data[WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang )] ) ? $import_data[WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang )] : '' );
     $post_input['gdpr_data'] = NULL;
     $post_input['ip'] = NULL;
-    $post_input['timezone'] = ( !empty( $import_data['webinar_timezone'] ) ? $import_data['webinar_timezone'] : (( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' )) );
+    $post_input['timezone'] = ( !empty( $import_data['webinar_timezone'] ) && $import_data['webinar_timezone'] != '' ? $import_data['webinar_timezone'] : (( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' )) );
     $post_input['gdpr_data'] = NULL;
     $post_input['ip'] = NULL;
     $post_input['created_date'] = gmdate( 'F j, Y' );
@@ -2492,6 +2507,15 @@ function webinarignition_live_lead_import(  $import_data, $arfield_data = array(
             'label' => $field_label,
             'value' => $field_value,
         );
+        $salutation = ( isset( $arfields_array['optSalutation'] ) ? sanitize_text_field( $arfields_array['optSalutation']['value'] ) : '' );
+        $first_name = ( isset( $arfields_array['optFName'] ) ? sanitize_text_field( $arfields_array['optFName']['value'] ) : $arfields_array['optName']['value'] );
+        $last_name = ( isset( $arfields_array['optLName'] ) ? sanitize_text_field( $arfields_array['optLName']['value'] ) : '' );
+        $field_value = $salutation . ' ' . $first_name . ' ' . $last_name;
+        $arfields_array['full_name'] = array(
+            'label' => 'full_name',
+            'value' => $field_value,
+        );
+        // If salutation is
     }
     if ( !empty( $webinar_data->webinar_lang ) ) {
         $applang = $webinar_data->webinar_lang;
@@ -2686,6 +2710,7 @@ function webinarignition_live_lead_import(  $import_data, $arfield_data = array(
     $converted_time = $date->format( $time_format );
     $wi_calendar_url = ob_get_clean();
     $webinar_duration = ( isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field( $webinar_data->webinar_start_duration ) : 60 );
+    /* translators: %s: Webinar duration in minutes. */
     $duration_txt = esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
     $emailBody = str_replace( '{DATE}', $localized_date . ' @ ' . webinarignition_get_time_tz(
         $converted_time,
@@ -2966,7 +2991,6 @@ function webinarignition_reh_wi_handle_csv_upload_mapped_callback() {
         $fields_to_extract = [
             'Registration date',
             'Attended',
-            'full_name',
             WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang ),
             WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang ),
             'webinar_timezone'

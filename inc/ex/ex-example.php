@@ -189,6 +189,7 @@ if(empty($results)) {
 	// Append any remaining fields
 	$field_labels = array_merge($reordered_fields, $field_labels);
 	$show_label = array('optEmail', 'optName', 'optLName', 'optPhone');
+	unset($field_labels['full_name']);
 	foreach($field_labels as $field_name => $label) {
 		if(in_array($field_name, $show_label)) {
 			echo ',';

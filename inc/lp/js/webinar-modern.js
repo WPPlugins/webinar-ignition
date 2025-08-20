@@ -7086,6 +7086,12 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     }, 500);
   });
 
+  $(".down-icon.cta-status-bar").on('click', function (){
+    setTimeout(function () {
+        setWebinarPageDimensions();
+      }, 600);
+  })
+
   $(window).on('wi_webinar_refresh', function () {
     setWebinarPageDimensions();
   });

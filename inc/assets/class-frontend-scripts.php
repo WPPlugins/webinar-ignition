@@ -137,6 +137,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( !isset( $field_labels['full_name'] ) ) {
                 $field_labels['full_name'] = 'full_name';
             }
+            unset($field_labels['full_name']);
             $reordered_fields = [];
             // Append any remaining fields
             $field_labels = array_merge( $reordered_fields, $field_labels );

@@ -67,7 +67,8 @@
 				$webinarTime = $webinarDateObject->format($webinar_data->time_format);
 
 				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-				echo $webinarTime . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+				/* translators: %s: Webinar duration in minutes. */	
+				echo esc_html($webinarTime) . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
 				?>
 			</div>
 		</div>

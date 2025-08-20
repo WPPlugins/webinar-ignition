@@ -6,7 +6,7 @@ Tags: webinar, stream, live, zoom, seminar
 Requires at least: 5.0
 Tested up to: 6.8
 Requires PHP: 7.2.5
-Stable tag: 4.04.0
+Stable tag: 4.04.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -421,55 +421,86 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 4.04.0 2025.08.13 =
+= 4.04.0 - 4.04.5 2025.08.20 =
 
 = Milestones =
 
-* On new webinars only replaced {FIRSTNAME} in mails with {FULLNAME}.
+* NEW built-in / Integrated video meeting and live streaming solution
+
+Benefits:
+
+* Ultra fast video stream, i guess the name 100ms comes from this
+* You can customize room on 100ms.live
+* 1-10000 participants fluent pricing per minute/participant (ZOOM 100, 300, 500 user monthly paid levels)
+* 10.000 free minutes each month
+* No APP needed. Nice integrated in WebinarIgnition and browser
+That is the reason we not integrated ZOOM video SDK. They focus on APP mainly and charge $100/mo for recording.
+* Easy define roles host, guest (video conference), viewer on stage, viewer
+You can switch roles instantly during the webinar. For example: sent request to viewer to be added on stage.
+* Built-in quiz, poll with live updated results
+* Chat you can pause and delete messages. Private messages.
+
+https://www.youtube.com/watch?v=vGu8yh4uBSE
+
+[experience live:](https://webinarignition.com/#signup)
+[KB article]( https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution)
+
+Why new? The other solution was not documented well and we got audio issues not solved.
+The service we use now is total mature and client proofed. A no brainer to use.
+
+* In notification mails, on new webinars only replaced {FIRSTNAME} with {FULLNAME}.
 Looks nice in mail. "Hello Mr. Tobias Conrad,".
 Sure when no salutation or last name given only the first name is shown.
-You can add extra field on registration page.
+You can add extra field on registration page to use this feature.
 
 * import, export
 All registration page lead data can be used in import, export
 Added example lead download button, to get an empty label columns header file to fill #3144
-Make lead info imported transfer via WP2LEADS to KlickTipp
+I personally register once, then export to see CSV file filled with live data. Then add the new data.
+My favorite, unchanged leads in CSV file will be skipped. If name changed it will be updated. Smart yeah.
+In development: Make lead info imported transfer via WP2LEADS to KlickTipp (German E-Mail Marketing)
+At the moment data is different than on normal registration. Normal registration transfer is working well.
 
-* Show full day name on live on create webinar and on registration page
-On live day name was in icon and that icon replaced and not show data. now added after webinar time
+* Show full day name on live on create webinar, on registration page and mails.
+Before on live, day name was in icon and that icon replaced and not show data. now added after webinar time
 So after the update your date and time info will be:
 Thursday, August 7, 2025
 9:15 p.m. | Duration: 60 minutes
 
 * Added code for disable auto update the plugin
-So you see an update, its changes and if you need to react after update
+So you see an update, its changes and if you need to react after update.
 So your webinar when tested working stays working.
+We allow minor autoupdates  4.04.x to be automatic to serve you quickly with a fix in function or security.
 
-* Add only load loco translation or our language files.
-That makes it possible to add a language in minutes.
-Other is a long progress on wp.org to add a verify a person responsible for each language.
-Background, some time ago WP started to auto load translation files even they where outdated.
-If dev not maintain languages on wp.org, that leads to missing translation strings... and not happy admins/user.
+* Language that comes with the plugin, or your overwrites will be only used
+So you get the latest language updates directly from us.
+We not use outdated language files auto loaded from wp.org and are in the system folder.
+When you overwrites are in the loco folder then they will be used too before our files.
+Be aware: When we update the language and you have an custom language file your language files not get update.
+You miss translated strings. May from time to time you delete yours and re-add changes.
+Or with loco translate you sync your file with the latest pot file, code strings and translate missing strings.
+Background become a wp.org translator for each language is a lenghty process.
 
 * Duration now shows nicely on all pages and translations
 like 9:15 p.m. | Duration: 60 minutes
 
-* Language that comes with the plugin, or your overwrites will be only used
-So you get the latest language updates directly from us.
-We delete outdated language files loaded from wp.org and where in the system folder.
-When you overwrites are in the loco folder then they will be used too.
-When we update the language and you have an custom language file your language files not get update.
-You miss translated strings. May from time to time you delete yours and re-add changes.
-Or you sync your file with the latest pot file, code strings and add missing strings.
-
 * Lot of fixes during testing the participants journeys
+* Especially show the participant timezone on registration page, mails, thank you page
 
 = Upcoming Milestones =
 
 * New Gutenberg default pages on create new webinars
-Improved shortcodes registration fields layout, usability and design
+That let us reduce 80% of the design settings and let you edit all directly.
+Comes with Improved shortcodes registration fields layout, usability and design
+[Preview Gutenberg designs:](https://wordpress-1301098-5451085.cloudwaysapps.com/)
+Sure anytime you can get them via the support.
 
 * Update readability in registration fields by Faheem
+
+* In development: Make lead info imported transfer via WP2LEADS to KlickTipp (German E-Mail Marketing)
+At the moment data is different than on normal registration. Normal registration transfer is working well.
+
+* Your ideas
 
 = 4.03.34 - 4.03.38 2025.07.23 =
 

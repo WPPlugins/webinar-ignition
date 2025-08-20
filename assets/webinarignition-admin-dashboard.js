@@ -1023,6 +1023,7 @@
 					wi_webinar_date_resent_mail: $("[name='webinar_date_submit']").val(),
 					webinar_start_time_submit: $("[name='webinar_start_time_submit']").val(),
 					wi_webinar_id_resend_mail: $("#wi_webinar_id_resend_mail").val(),
+					wi_webinar_timezone_resend: $("#webinar_timezone").val(),
 				}, 
 				success: function(response) {
 					// Handle the successful response from the server

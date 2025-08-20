@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.04.0
+ * Version: 4.04.5
  * Requires at least: 5.0
  * Tested up to: 6.8
  * Requires PHP: 7.2.5
@@ -29,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.04.0' );
+        define( 'WEBINARIGNITION_VERSION', '4.04.5' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.04.0 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/release/main' );
+        define( 'WEBINARIGNITION_BRANCH', '4.04.5 https://bitbucket.org/WP-Leads-Plugins/webinarignition/branch/release/main' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -85,7 +85,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
                 // Not our plugin, leave as is
             }
             // Get current installed version
-            $current_version = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_slug )['Version'];
+            $current_version = get_plugin_data( WP_PLUGIN_DIR . '/' . $item->slug )['Version'];
             $new_version = $item->new_version;
             // Compare major/minor version
             $current_parts = explode( '.', $current_version );

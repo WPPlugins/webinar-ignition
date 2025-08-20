@@ -527,8 +527,8 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 	if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
 		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
 		$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
-
-	}elseif($webinar_data->lp_schedule_type == 'fixed'){
+		
+	}elseif(property_exists($webinar_data, 'lp_schedule_type') && $webinar_data->lp_schedule_type == 'fixed'){
 		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
 	} else {
 		if ( is_object($webinar_data) && property_exists( $webinar_data, 'webinar_date' ) ) {
