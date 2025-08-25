@@ -6,7 +6,7 @@ Tags: webinar, stream, live, zoom, seminar
 Requires at least: 5.0
 Tested up to: 6.8
 Requires PHP: 7.2.5
-Stable tag: 4.04.5
+Stable tag: 4.04.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -421,11 +421,31 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 4.04.6 - 4.04.8 2025.08.25 =
+
+* Changelog inside plugin working again with videos...
+* 1-Click registration working again after time zone added.
+Live with login=false to just auto fill data
+Live with login=true to auto fill data and register user and redirect to thank you page or webinar page
+Hint: 1-Click not yet make sense on paid webinars because the form shown after payment done. If you need it we implement it.
+
+We since a while working on make the import leads data as nice as the registration data.
+So later can be easy transfered via webhooks anywhere and via WP2LEADS to KlickTipp.
+
+Lead data long term goal get the enriched lead data from WP2LEADS and add to WI.
+Data like time spent in webinar, CTA1 seen, time left, ...
+
+From the 1.09. we are happy to have M-Ali full-time and implement the 90% ready 3 Gutenberg templates.
+Which is even working on non Gutenberg pages. Benefits: direct editing and 80% drop of design settings.
+3 very nice templates are build in.
+
+Improve the webinar room and make it gutenberg fast and editable.
+
 = 4.04.0 - 4.04.5 2025.08.20 =
 
 = Milestones =
 
-* NEW built-in / Integrated video meeting and live streaming solution
+= NEW built-in / Integrated video meeting and live streaming solution =
 
 Benefits:
 
@@ -447,6 +467,8 @@ https://www.youtube.com/watch?v=vGu8yh4uBSE
 
 Why new? The other solution was not documented well and we got audio issues not solved.
 The service we use now is total mature and client proofed. A no brainer to use.
+
+=  What else? =
 
 * In notification mails, on new webinars only replaced {FIRSTNAME} with {FULLNAME}.
 Looks nice in mail. "Hello Mr. Tobias Conrad,".
@@ -764,7 +786,7 @@ Will be re-added later by making an external professional plugin compatible.
 
 --
 
-[View full changelog](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
+[View full changelog](https://plugins.svn.wordpress.org/webinar-ignition/trunk/changelog.txt)
 
 
 == Upgrade Notice ==

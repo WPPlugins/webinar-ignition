@@ -23,16 +23,19 @@
 		if(is_draft == 'draft'){
 			window.location.href = thank_you_url;
 		}
+		if(!webinar_auto_login_enabeled){
+				window.location.href = webinar_reg_login_url;
+		}
 
 		$('#ar_submit_iframe').on('load', function (event) {
 			if ( ! $(this).data('can_load') ) {
 				return false;
 			}
-			if( webinar_auto_login_enabeled ){
-				window.location.href = thank_you_url;
-			}else{
-				window.location.href = webinar_reg_login_url;
-			}
+			// if( webinar_auto_login_enabeled ){
+			// 	window.location.href = thank_you_url;
+			// }else{
+			// 	window.location.href = webinar_reg_login_url;
+			// }
 		});
 
 		/**
@@ -214,18 +217,11 @@
 					return;
 				} else{
 					thank_you_url = thank_you_url+'&lid='+result['lid']+'&code='+code;   
-					
-					if( jQuery("#AR-INTEGRATION" ).length > 0) {
-						jQuery('#ar_submit_iframe').data('can_load', 'true');
-						HTMLFormElement.prototype.submit.call(jQuery("#AR-INTEGRATION")[0]);
-					}
-					else {
-						if( webinar_auto_login_enabeled ){
-							window.location.href = thank_you_url;
-						}else{
-							window.location.href = webinar_reg_login_url;
-						}
-					}
+				if( webinar_auto_login_enabeled ){
+					window.location.href = thank_you_url;
+				}else{
+					window.location.href = webinar_reg_login_url;
+				}
 				}
 			});
 		}

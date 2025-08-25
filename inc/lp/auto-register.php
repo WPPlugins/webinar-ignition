@@ -38,7 +38,6 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
 $login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
-$reg_page_url  		 = $request_uri.'?first=' . $name . '&email=' . $email . $readonly;//phpcs:ignore
 $thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email . $readonly . $login;//phpcs:ignore
 $name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'] ) : null; // phpcs:ignore
 
@@ -46,6 +45,10 @@ $email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'] ) : nu
 $plain_email         = $email;
 $email               = is_email( $email ) ? $email : base64_decode( $email );//phpcs:ignore
 $ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
+$current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http");
+$current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
+$reg_page_url  		 =  strtok( $current_url, '?' ).'?first=' . $name . '&email=' . $email . $readonly;//phpcs:ignore
+
 ?>
 <body
 	id="auto-register"
