@@ -9,27 +9,28 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	unload_textdomain( 'webinar-ignition' );
 	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration" style="border:none; margin:0px; padding: 0 0 10px 0;">
+<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>" style="border:none; margin:0px;">
 
 	<div class="wiFormGroup wiFormGroup-lg">
 		<?php
 		if ( ! $is_compact ) {
 			?>
-			<label for="webinar_start_date">
-				<h4 class="autoTitle wi_auto_title_3">
+			<label for="webinar_start_date" class="wi-label">
+				
 					<?php
 					webinarignition_display(
 						$webinar_data->auto_translate_headline1,
-						__( 'Choose a date to attend... ', 'webinar-ignition' )
+						__( 'Choose A Date To Attend', 'webinar-ignition' )
 					);
 					?>
-				</h4>
+				
 				<h5 class="autoSubTitle">
 					<?php
 					webinarignition_display(
 						$webinar_data->auto_translate_subheadline1,
-						__( 'Select a date that best suits your schedule...', 'webinar-ignition' )
+						__( 'Select a date that best suits your schedule', 'webinar-ignition' )
 					);
 					?>
 				</h5>
@@ -42,14 +43,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		</select>
 	</div>
 
-	<div class="autoSep" <?php echo 'yes' === $webinar_data->auto_today ? 'style="display: none;"' : ''; ?> ></div>
+	<div class="autoSep autoSep-d" <?php echo 'yes' === $webinar_data->auto_today ? 'style="display: none;"' : ''; ?> ></div>
 	<div id="webinarTime" <?php echo 'yes' === $webinar_data->auto_today ? 'style="display: none;"' : ''; ?> >
 		<div class="wiFormGroup wiFormGroup-lg">
 			<?php
 			if ( ! $is_compact ) {
 				?>
-				<label for="webinar_start_time">
-					<h4 class="autoTitle wi_auto_title_4"><?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You?', 'webinar-ignition' ) ); ?></h4>
+				<label for="webinar_start_time wi-label">
+					<?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You', 'webinar-ignition' ) ); ?>
 				</label>
 				<?php
 			}

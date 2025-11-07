@@ -61,7 +61,17 @@
 				window.location = home_url;
 			}, 20000);
 		}
-
+		if($('#user-purchase-cookie').length){
+		$.post(
+			ajax_url,
+			{
+				action: 'webinarignition_track_order',
+				security: nonce,
+				id: webinar.id,
+				lead: $.cookie('we-trk-' + webinar.id )
+			}
+		);
+		}
 		// facebook share
 		window.fbAsyncInit = function () {
 			FB.init({
@@ -1121,11 +1131,10 @@
 
 			prompt(
 				WEBINARIGNITION.translations.paste_iframe_code,
-				"<iframe src='" +
-				window.webinarUrl +
+				"<img src='"+window.webinarUrl +
 				"?trkorder=" +
 				window.webinarId +
-				"' height='0' width='0' style='display:none;'></iframe>"
+				"' width='1' height='1' style='display:none;'>"
 			);
 		});
 

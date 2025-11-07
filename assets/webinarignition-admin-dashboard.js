@@ -1558,11 +1558,13 @@
 				if (window.matchMedia("(max-width: 786px)").matches) {
 					// Screen size is less than 786px
 					$("#formArea").css("flex-direction", "column");
+					$(".weCreateRight").css("width", "100%");
 				} else {
 					// Screen size is greater than 786px
 					$("#formArea").css("flex-direction", "row");
+					$(".weCreateRight").css("width", "30%");
 				}
-
+				$("#formArea").css("gap","15px");
 				
 				// $(".weCreateLeft").width(530);
 
@@ -1583,7 +1585,7 @@
 				// 	$("#applang").trigger("change");
 				// 	$("#plan_upgrade_notice_live_webinars").show();
 				// }
-				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "800px");
+				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "800px");
 
 			} else if ($data == "auto") {
 				//EG
@@ -1597,10 +1599,13 @@
 				if (window.matchMedia("(max-width: 786px)").matches) {
 					// Screen size is less than 786px
 					$("#formArea").css("flex-direction", "column");
+					$(".weCreateRight").css("width", "100%");
 				} else {
 					// Screen size is greater than 786px
 					$("#formArea").css("flex-direction", "row");
+					$(".weCreateRight").css("width", "30%");
 				}
+				$("#formArea").css("gap","15px");
 
 				/**
 				 * this width will be given using css not javascript
@@ -1623,8 +1628,12 @@
 					$("#applang").trigger("change");
 					$("#plan_upgrade_notice_live_webinars").hide();
 				}
-				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "367px");
+				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "367px");
 			} else if ($data == "import") {
+
+				console.log("user select import");
+				$("#formArea").css("flex-direction","column");
+				$("#formArea").css("gap","0px");
 				// hide side bar and change arrow
 				$(
 					".weDashRight, .date_formats, .time_formats, #webinar_language"
@@ -1633,8 +1642,8 @@
 				$(".weCreateTitleIconI").removeClass("icon-arrow-right");
 				$(".weCreateTitleIconI").addClass("icon-arrow-down");
 				$(".importArea").show();
-				$("#formArea").css("flex-direction","column");
-				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "0px");
+				 $(".weCreateRight").css("width", "100%");
+				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "0px");
 
 	
 
@@ -1648,7 +1657,9 @@
 				$(".weCreateTitleIconI").removeClass("icon-arrow-right");
 				$(".weCreateTitleIconI").addClass("icon-arrow-down");
 				$("#formArea").css("flex-direction","column");
-				$("#wi-create-new-webinar-btn-wrap").css("marginTop", "0px");
+				$("#formArea").css("gap","0px");
+				 $(".weCreateRight").css("width", "100%");
+				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "0px");
 
 			}
 

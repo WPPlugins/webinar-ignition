@@ -19,6 +19,7 @@ if ( !isset( $webinar_data->webinar_status ) || ( 'draft' === $webinar_data->web
 
 if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->custom_ty_url ) ) {
 	$thank_you_page_url = esc_url_raw($webinar_data->custom_ty_url);
+	$reg_page_url = esc_url_raw($webinar_data->custom_ty_url);
 } else {
 	if('AUTO' != $webinar_data->webinar_date){
 		$request_uri = get_the_permalink(WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id));
@@ -35,11 +36,24 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 		$thank_you_page_url .= '&' . rawurlencode( $paid_code );
 	}
 }
+$current_url = ( isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http" );
+$current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
+
+// remove any ?query=string
+$reg_page_url = strtok($current_url, '?');
 
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
 $login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
-$thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email . $readonly . $login;//phpcs:ignore
 $name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'] ) : null; // phpcs:ignore
+$salutation			 = isset( $_GET['sal'] ) ? htmlspecialchars( $_GET['sal'] ) : null; // phpcs:ignore
+$reason			 	 = isset( $_GET['r'] ) ? htmlspecialchars( $_GET['r'] ) : null; // phpcs:ignore
+$last_name			 = isset( $_GET['ln'] ) ? htmlspecialchars( $_GET['ln'] ) : null; // phpcs:ignore
+$ty_salutation		 = isset( $salutation ) ? '&sal='.$salutation: ''; // phpcs:ignore
+$ty_lname		 	 = isset( $last_name ) ? '&ln='.$last_name: ''; // phpcs:ignore
+$ty_reason		 	 = isset( $reason ) ? '&r='.$reason: ''; // phpcs:ignore
+$reg_page_url  		 .= '?n=' . $name . '&e=' . $email .$ty_salutation. $ty_reason. $ty_lname. $readonly ;
+
+$thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email .$ty_salutation. $ty_reason. $ty_lname. $readonly . $login;//phpcs:ignore
 
 $email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'] ) : null;//phpcs:ignore
 $plain_email         = $email;
@@ -47,7 +61,6 @@ $email               = is_email( $email ) ? $email : base64_decode( $email );//p
 $ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
 $current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http");
 $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
-$reg_page_url  		 =  strtok( $current_url, '?' ).'?first=' . $name . '&email=' . $email . $readonly;//phpcs:ignore
 
 ?>
 <body
@@ -55,6 +68,9 @@ $reg_page_url  		 =  strtok( $current_url, '?' ).'?first=' . $name . '&email=' .
 	style="text-align: center;"
 	data-webinar-id="<?php echo absint( $webinar_id ); ?>"
 	data-name="<?php echo esc_attr( $name ); ?>"
+	data-lname="<?php echo esc_attr( $last_name ); ?>"
+	data-salutation="<?php echo esc_attr( $salutation ); ?>"
+	data-reason="<?php echo esc_attr( $reason ); ?>"
 	data-email="<?php echo esc_attr( $email ); ?>"
 	data-ip="<?php echo esc_attr( $ip ); ?>"
 	data-thank-you-page-url="<?php echo esc_url( $thank_you_page_url ); ?>"
@@ -83,6 +99,9 @@ if ( $webinarignition_enable_honeypot_field ) {
 
 <div class="loaderBox">
 	<i class="fa fa-spinner fa-spin fa-4x"></i>
+</div>
+<div class="autoRegisterfalse" style="display:none; margin-top:20px;">
+	<?php isset( $_GET['login'] ) ? $_GET['login'] : false; //phpcs:ignore ?>
 </div>
 
 

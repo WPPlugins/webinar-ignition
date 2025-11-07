@@ -10,9 +10,10 @@
  */
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
- 
+$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0); 
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?>">
+
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>">
 	<!-- code location 289 -->
 	<div class="dateIcon">
 		<div class="dateMonth">

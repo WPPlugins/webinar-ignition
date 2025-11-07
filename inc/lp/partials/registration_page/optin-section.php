@@ -33,7 +33,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 } elseif ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
     ?>
 			
-			<p data-url-redirect="<?php 
+			<p class="wi-webinar-unpublished" data-url-redirect="<?php 
     echo esc_url( get_home_url() );
     ?>"><span style="font-weight:bold;"><?php 
     esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );

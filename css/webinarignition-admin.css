@@ -1771,6 +1771,7 @@ pre code {
 	.container {
 		width: 750px;
 	}
+	
 }
 
 @media (min-width: 992px) {
@@ -11320,7 +11321,7 @@ table.free_license_table.license_registration_table.free a {
 	color: #fff;
 	width: auto;
 	font-weight: 700;
-	font-size: 16px;
+	font-size: 0.875rem;
 	border-radius: 5px;
 	padding: 10px;
 	cursor: pointer;
@@ -11768,13 +11769,17 @@ table.free_license_table.license_registration_table.free a {
 }
 
 .inputField:not(.multiSelectField) {
-	height: 50px !important;
-	line-height: 50px !important;
-	padding-left: 15px !important;
-	padding-right: 15px !important;
+	height: 43px !important;
+	padding-left: 15px;
+	padding-right: 15px;
 	border: 1px solid #dfdfdf !important;
-	font-weight: 700;
-	color: rgba(0, 0, 0, 0.8);
+	font-weight: 600;
+	color: rgba(0, 0, 0, 0.8) !important;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	font-weight: 400;
+	font-size: 0.875rem;
 }
 
 .weDashWebinarInner span {
@@ -12806,8 +12811,9 @@ ul.webinarStatusGroup li{
 	margin-bottom: 0;
 }
 .weDashSection {
-	margin-top: 20px;
+
 	line-height: initial;
+	margin-bottom: 16px;
 }
 
 .weDashSectionIcon {
@@ -12816,11 +12822,15 @@ ul.webinarStatusGroup li{
 }
 
 .weDashSectionTitle {
-	display: block;
-	font-size: 16px;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-size: 0.875rem;
 	font-weight: 600;
-	color: rgba(0, 0, 0, 0.9);
-	margin-bottom: 5px;
+	color: var(--wi-color-black-light);
+	margin-bottom: 6px;
+	justify-content: left;
+	align-items: center;
+	display: flex;
+	gap: 2px;
 }
 
 .weDashSectionSubTitle {
@@ -13204,20 +13214,22 @@ ul.webinarStatusGroup li{
 }
 
 .createTitleCopy1 {
-	font-size: 16px;
-	font-weight: 700;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-size: 0.875rem;
+	font-weight: 600;
 	color: var(--wi-color-black-light);
-	margin-top: 15px;
-	margin-bottom: 7px;
-	font-family: 'Roboto';
-  	font-weight: 600;
+	margin-bottom: 5px;
+	gap: 2px;
+}
+.createTitleCopy1 span{
+	margin-bottom: 1px;
 }
 
 .createTitleCopy2 {
-	font-size: 13px;
-	color: rgba(0,0,0,0.7);
-	margin-top: 5px;
-	font-family: Helvetica;
+	font-size: 0.75rem;   /* 12px */
+	color: #646970;       /* WP default subtle gray */
+	margin-top: 0.25rem;  /* 4px */
+	line-height: 1.4;
 }
 
 .dashViews {
@@ -13845,7 +13857,7 @@ CORE STYLES BELOW - NO TOUCHY
 }
 
 .createWebinar .weDashDateInner {
-	padding: 20px 25px 50px 25px;
+	padding: 20px 25px 10px 25px;
 }
 
 .createWebinar #createnewappBTN {
@@ -13855,9 +13867,17 @@ CORE STYLES BELOW - NO TOUCHY
 }
 #createnewapp{
 	text-decoration: none;
+	
+}
+.wi-btn-create-webinar{
+	padding-top: 0;
+	display: block;	
 }
 .wi-create-new-webinar-btn-wrap{
-	margin-top: 367px;
+	clear: both;
+	float: right;
+	width: 100%;
+	margin-top: 15px;
 }
 .createWebinar select {
 	max-width: initial;
@@ -14850,11 +14870,10 @@ a.wi-dashboard-link:hover {
 }
 
 
-/* Date and time preview tabs style */
-.wi-date-and-time-preview-tab-wrap{
-	margin-top: 30px;
-}
 
+.weCreateLeft .wi-input-wrap{
+	margin-bottom: 16px;
+}
 .wi-date-and-time-preview-tab-wrap .wi_tabs {
 	display: flex;
 	width: 100%;
@@ -14870,12 +14889,16 @@ a.wi-dashboard-link:hover {
 	transition: background 0.3s;
 	min-height: 50px;
 	align-content: center;
-	font-size: 16px;
-	font-weight: bold;
+	font-size: 0.875rem;
+	font-weight: 500;
 	font-family: Helvetica;
 	display: flex;
 	font-family: var(--wi-heading-font);
 	align-items: center;
+
+
+
+  
 }
 .wi-date-and-time-preview-tab-wrap .wi-title{
 	font-size: 12px;
@@ -14926,9 +14949,11 @@ a.wi-dashboard-link:hover {
 }
 
 .wi-create-left-form-wrap {
-	padding: 20px 25px 50px 25px;
+	padding: 20px 25px 25px 25px;
 	background: var(--wi-color-white);
-	margin-bottom: 10px;
+	border-bottom-left-radius: 5px;
+	border-bottom-right-radius: 5px;
+	overflow: hidden;
 }
 
 .wi-create-wrapper input,
@@ -15483,6 +15508,8 @@ a.wi-dashboard-link:hover {
 
 	.wi-create-left-form-wrap {
 		padding: 20px;
+		border-bottom-right-radius: 5px;
+    	border-bottom-left-radius: 5px;
 	}
 
 	.wi-webinar-detail-left {
@@ -15969,9 +15996,7 @@ a.wi-dashboard-link:hover {
 		margin-top: 0;
     	padding-top: 12px;
 	}
-	.wi-create-webinar{
-		flex-direction: row !important;
-	}
+	
 }
 
 /* Global Style for tablet Devices */
@@ -15980,13 +16005,15 @@ a.wi-dashboard-link:hover {
 		width: 40%;
 	}
 	.weCreateRight{
-		width: 100%;
+		width: 100% !important;
 	}
 	.weCreateLeft{
 		width: 100%;
 	}
+	
 	.wi-create-webinar{
 		flex-direction: column !important;
+		
 	}
 	.weDashLeft.wi-webinar-detail-left{
 		padding: 12px;
@@ -16031,6 +16058,14 @@ a.wi-dashboard-link:hover {
 }
 /* Global Style for Mobile Devices */
 @media only screen and (max-width: 768px){
+	.weCreateRight{
+		width: 100% !important;
+		min-width: 100%;
+	}
+	.wi-btn-create-webinar{
+	display: block;
+	
+}
 	.weDashLeft.wi-webinar-detail-left{
 		padding: 0;
 	}

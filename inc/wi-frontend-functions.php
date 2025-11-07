@@ -435,6 +435,9 @@ if ( !function_exists( 'webinarignition_template' ) ) {
             $webinar_status = 'closed';
         }
         // Get the lead's selected date and timezone
+        if ( isset( $input_get['trkorder'] ) ) {
+            do_action( 'webinarignition_order_track_from_leads' );
+        }
         if ( $leadId && isset( $webinar_status ) ) {
             // Include page template based on lead status
             // Added following conditional block to temp fix issue for "live" webinars custom webinar page
@@ -455,7 +458,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
             } else {
                 set_query_var( 'webinarignition_page', $webinar_status );
             }
-            if ( WebinarignitionManager::webinarignition_url_is_calendar_page() || isset( $input_get['trkorder'] ) ) {
+            if ( WebinarignitionManager::webinarignition_url_is_calendar_page() ) {
                 if ( isset( $input_get['googlecalendar'] ) ) {
                     // Add To Calendar
                     include 'lp/google.php';
@@ -468,10 +471,6 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                 } elseif ( isset( $input_get['icsA'] ) ) {
                     // Add To iCal
                     include 'lp/icsA.php';
-                } else {
-                    // trkorder
-                    // Track Order
-                    do_action( 'webinarignition_order_track_from_leads' );
                 }
                 $template = null;
                 // avoid loading default template
@@ -713,6 +712,9 @@ if ( !function_exists( 'webinarignition_display_console_page' ) ) {
             } ) );
             $attendedCount = count( array_filter( $leads, function ( $item ) {
                 return isset( $item['lead_status'] ) && $item['lead_status'] !== 'No' && !empty( $item['lead_status'] );
+            } ) );
+            $purchasedCount = count( array_filter( $leads, function ( $item ) {
+                return isset( $item['trk2'] ) && $item['trk2'] !== 'No' && $item['trk2'] == 'Yes';
             } ) );
             // Get Questions
             $table_db_name = $wpdb->prefix . 'webinarignition_questions';
@@ -1125,6 +1127,12 @@ if ( !function_exists( 'webinarignition_register_frontend_scripts' ) ) {
             array(),
             WEBINARIGNITION_VERSION
         );
+        // Get sanitized color values (fall back to defaults if needed)
+        $brand_color = sanitize_hex_color( get_option( 'webinarignition_brand_color', '#ffffff' ) );
+        $contrast_color = sanitize_hex_color( get_option( 'webinarignition_brand_contrast_color', '#3f3f3f' ) );
+        // Output CSS variables inline
+        $custom_css = ":root {\n\t\t\t\t\t--wi-brand-color: {$brand_color};\n\t\t\t\t\t--wi-brand-contrast-color: {$contrast_color};\n\t\t}";
+        wp_add_inline_style( 'webinarignition_webinar_modern', $custom_css );
         // Register head scripts
         wp_register_script(
             'webinarignition_linkedin_js',

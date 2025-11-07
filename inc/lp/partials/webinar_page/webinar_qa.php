@@ -17,19 +17,19 @@
 
 			<div class="form-group">
 				<input type="text" id="optName" class="optNamer2 wi_optin_name_c"
-						placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter Your Full Name...', 'webinar-ignition' ) ); ?>">
+						placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter your full name', 'webinar-ignition' ) ); ?>">
 			</div>
 
 			<div class="form-group">
 				<input type="text" id="optEmail" class="optEmailr2"
-						placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_email_placeholder, __( 'Enter Your Best Email...', 'webinar-ignition' ) ); ?>">
+						placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_email_placeholder, __( 'Enter your email', 'webinar-ignition' ) ); ?>">
 			</div>
 
 			<input type="hidden" id="leadID">
 
 			<div class="form-group">
 				<textarea class="form-control" id="question"
-							placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_desc_placeholder, __( 'Ask Your Question Here...', 'webinar-ignition' ) ); ?>"
+							placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_desc_placeholder, __( 'Ask your question here', 'webinar-ignition' ) ); ?>"
 							style="height: 80px;"></textarea>
 			</div>
 			<a href="#" id="askQuestion" class="button"

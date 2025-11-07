@@ -83,7 +83,7 @@ webinarignition_display_option(
     ( !empty( $webinar_data->protected_lead_id ) ? $webinar_data->protected_lead_id : 'protected' ),
     esc_html__( 'Protected lead ID', 'webinar-ignition' ),
     'protected_lead_id',
-    esc_html__( 'Choose if webinar should be available only by encoded lead ID, so no can enter webinar without that ID', 'webinar-ignition' ),
+    esc_html__( 'Choose if webinar should be available only by encoded webinar ID, so no can enter webinar without that ID', 'webinar-ignition' ),
     esc_html__( 'Protected', 'webinar-ignition' ) . ' [protected], ' . esc_html__( 'Public', 'webinar-ignition' ) . ' [public]'
 );
 webinarignition_display_field(

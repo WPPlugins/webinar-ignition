@@ -7047,6 +7047,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     setOverlayCtaHeight();
   }
 
+
   $(document).on('ready', function () {
     // console.log('on Document Ready');
 
@@ -7488,4 +7489,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
         $("#orderBTN" + ctaID).show();
         $(this).hide();
     });
+
+  // Make function globally accessible
+  window.setWebinarPageDimensions = setWebinarPageDimensions;
 })(jQuery);

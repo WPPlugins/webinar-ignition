@@ -3,7 +3,6 @@ function getVar(e) {
     for (var n = window.location.search.substring(1).split("&"), t = null, i = 0; i < n.length; i++) if ((t = n[i].split("="))[0] == e) return t[1];
     return !1;
 }
-
 function arCheck() {
     var e = document.getElementById("ar_submit_iframe");
     e &&
@@ -7430,6 +7429,11 @@ jQuery(document).ready(function ($) {
                     .find("." + ar_name)
                     .val();
             }
+            function ar_placeholder_by_name(ar_name) {
+                return $("#ar_templates .labels")
+                    .find("." + ar_name)
+                    .attr("data-placeholder");
+            }
 
             function ar_label_name_by_name(ar_name) {
                 return $("#ar_templates .label_names")
@@ -7438,6 +7442,9 @@ jQuery(document).ready(function ($) {
             }
 
             function ar_add_form_field(field_ar_name, field_label, field_mapping) {
+                console.log("field_ar_name",field_ar_name);
+                console.log("field_label",field_label);
+                console.log("field_mapping",field_mapping);
                 var required_fields = $ar_settings.find('[name^="ar_required_fields"]'),
                     required_fields_array = [];
 
@@ -7497,9 +7504,21 @@ jQuery(document).ready(function ($) {
                 }
                 if (!!field_ar_name) {
                     obtmp.find(".field__ar-name").val(field_ar_name);
-                    var field_ar_label = ar_label_by_name(field_ar_name);
+                    var field_ar_label = ar_label_by_name(field_ar_name); //working_line
+                    const field_ar_placeholder = ar_placeholder_by_name(field_ar_name);
                     obtmp.find(".field__ar-label").val(field_ar_label);
-                    obtmp.find(".field__label-name").val(ar_label_name_by_name(field_ar_name));
+  					 
+
+                    console.log("field_ar_name12", field_ar_name);
+                    console.log("field_label12", field_label);
+                    console.log("if is called even first time");
+					if (field_label == undefined || field_label == "") {
+                        console.log("code insdie if works");
+                        obtmp.find(".field__ar-placeholder").val(field_ar_placeholder);
+                    }
+
+					
+					obtmp.find(".field__label-name").val(ar_label_name_by_name(field_ar_name));
                     if (field_ar_name === "ar_privacy_policy" && !field_label) {
                         obtmp.find(".field__label").val(webinarignitionTranslations.privacyPolicy);
                     }
@@ -7698,6 +7717,7 @@ jQuery(document).ready(function ($) {
                         "ar_email",
                         "ar_phone",
                         "ar_salutation",
+                        "ar_reason",
                         "ar_custom_1",
                         "ar_custom_2",
                         "ar_custom_3",
@@ -7734,6 +7754,8 @@ jQuery(document).ready(function ($) {
                     ];
                     if ($.inArray(current_field, validFields) >= 0) {
                         _label_name = ar_label_name_by_name(current_field);
+                        console.log("$ar_settings",$ar_settings);
+                        console.log("_label_name",_label_name);
                         ar_add_form_field(current_field, $ar_settings.find('[name="' + _label_name + '"]').val(), $ar_settings.find('[name="' + current_field + '"]').val());
                     }
                 });
@@ -7986,10 +8008,10 @@ jQuery(document).ready(function ($) {
     $("#custom_registration_page-shareUrl-1").val(url);
     $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
     if ($("#auto_registration_page-shareUrl-1").length) {
-        $("#auto_registration_page-shareUrl-1").val(url + "?register-now&n=NAME&e=EMAIL&readonly=true");
+        $("#auto_registration_page-shareUrl-1").val(url + webinarignitionoegparama);
     }
     if ($("#auto_registration_page-shareUrl-2").length) {
-        $("#auto_registration_page-shareUrl-2").val(url + "?register-now&n=NAME&e=EMAIL&readonly=true&login=true");
+        $("#auto_registration_page-shareUrl-2").val(url + webinarignitiononeclickparama);
     }
     $(".wi_webinar_preview_box").click(function () {
         var radioInput = $(this).find("input[type=radio][name=default_registration_page]");
@@ -7997,8 +8019,8 @@ jQuery(document).ready(function ($) {
             // Do whatever you want with the radio input here
             var page_url_data = radioInput.data("page_url");
             $("#custom_registration_page-shareUrl-1").val(page_url_data);
-            $("#auto_registration_page-shareUrl-1").val(page_url_data + "?register-now&n=NAME&e=EMAIL&readonly=true");
-            $("#auto_registration_page-shareUrl-2").val(page_url_data + "?register-now&n=NAME&e=EMAIL&readonly=true&login=true");
+            $("#auto_registration_page-shareUrl-1").val(page_url_data + webinarignitionoegparama);
+            $("#auto_registration_page-shareUrl-2").val(page_url_data + webinarignitiononeclickparama);
         } else {
             console.log("Radio input not found within this div.");
         }

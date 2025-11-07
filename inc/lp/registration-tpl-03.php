@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 <!-- Main Area -->
 <div class="mainWrapper">
-	<div class="wiContainer container">
+	<div class="wiContainer container wi-default-reg-page">
 		<!-- HEADLINE AREA -->
 		<div class="headlineArea" style="display: <?php echo empty( $webinar_data->lp_main_headline ) ? 'none' : 'block'; ?>;">
 			<?php webinarignition_display( $webinar_data->lp_main_headline, '' ); ?>

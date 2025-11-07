@@ -3521,3 +3521,13 @@ a.th {
       body#webinarignition .ssHeadline h1, body#webinarignition .ssHeadline h2, body#webinarignition .ssHeadline h3, body#webinarignition .ssHeadline h4 {
           color: #FFF;
       }
+
+
+
+
+      body#webinarignition label.wi-label{
+        font-size: 0.875rem;
+  margin-bottom: 5px;
+  line-height: initial;
+  font-weight: bold;
+      }

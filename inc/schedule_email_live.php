@@ -78,8 +78,16 @@ if ( ! isset( $campaignID ) ) {
 		} else {
 			$notification_date = '';
 		}
-		if ( isset( $webinar_data->{'email_notiff_' . $num} ) && $webinar_data->{'email_notiff_' . $num} != 'off' && isset( $webinar_data->{"email_notiff_status_{$num}"} ) && $webinar_data->{"email_notiff_status_{$num}"} != 'sent' && ( $time - strtotime( $notification_date ) ) >= 0 && ( ( strtotime( $notification_date ) >= $time - 2700 ) )  ) {
-
+		if (
+			isset( $webinar_data->{'email_notiff_' . $num} )
+			&& $webinar_data->{'email_notiff_' . $num} != 'off'
+			&& isset( $webinar_data->{"email_notiff_status_{$num}"} )
+			&& $webinar_data->{"email_notiff_status_{$num}"} != 'sent'
+			&& (
+				( $num == 3 && $time >= strtotime( $notification_date ) - 300 ) // 5 min before or after
+				|| ( $num != 3 && $time - strtotime( $notification_date ) >= 0 && ( ( strtotime( $notification_date ) >= $time - 2700 ) )  ) // all others
+			)
+		) {
 			$dateInWebinarTz = new DateTime( 'now', new DateTimeZone( $webinar_data->webinar_timezone ) );
 			$dateInWebinarTz->setTime( 0, 0 ); // Set the time to the start of the day (midnight)
 			$formattedDate = $dateInWebinarTz->format( 'm-d-Y' );

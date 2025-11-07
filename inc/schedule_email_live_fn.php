@@ -69,7 +69,11 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		$getBodyEmail .= '</html>';
 
 	}
-
+	if ( ! empty( $webinar_data->webinar_lang ) ) {
+		switch_to_locale( $webinar_data->webinar_lang );
+		unload_textdomain( 'webinar-ignition' );
+		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	}
 	$translated_date      = webinarignition_get_localized_date( $webinar_data );
 		$webinarTZ			  = isset($webinar_data->webinar_timezone) ? webinarignition_convert_utc_to_tzid($webinar_data->webinar_timezone) : '';
 		$timeonly             = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
@@ -158,7 +162,13 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
 		);
 		$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-		$duration_txt =  esc_html__( 'Duration:', 'webinar-ignition' ) .' '. esc_html( $webinar_duration ) . esc_html__( 'minutes', 'webinar-ignition' );
+		$duration_txt = esc_html(
+		sprintf(
+				/* translators: %s: Webinar duration in minutes. */
+				__( 'Duration: %s minutes', 'webinar-ignition' ),
+				esc_html( $webinar_duration )
+			)
+		);
 
 		$attachments = [$ics_file];
 		if($num == 2 || $num == 1){

@@ -18,7 +18,7 @@ webinarignition_get_lp_banner( $webinar_data, true );
 ?>
 <!-- Main Area -->
 <div class="mainWrapper">
-	<div class="wiContainer container">
+	<div class="wiContainer container wi-default-reg-page">
 		<!-- HEADLINE AREA -->
 		<div class="headlineArea" style="display: <?php echo empty( $webinar_data->lp_main_headline ) ? 'none' : 'block'; ?>;">
 			<?php webinarignition_display( isset($webinar_data->lp_main_headline) ? $webinar_data->lp_main_headline : '', '' ); ?>

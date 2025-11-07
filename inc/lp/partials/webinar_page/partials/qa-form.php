@@ -33,7 +33,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 				type="<?php echo $allow_qa_edit_name_email ? 'text' : 'hidden'; ?>"
 				id="optName"
 				class="optNamer2 wiRegForm wiFormControl wi_optin_name_e"
-				placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter Your Full Name...', 'webinar-ignition' ) ); ?>"
+				placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_name_placeholder, __( 'Enter your full name', 'webinar-ignition' ) ); ?>"
 			>
 		</div>
 
@@ -43,7 +43,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 				type="<?php echo $allow_qa_edit_name_email ? 'text' : 'hidden'; ?>"
 				id="optEmail"
 				class="optEmailr2 wiRegForm wiFormControl"
-				placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_email_placeholder, __( 'Enter Your Best Email...', 'webinar-ignition' ) ); ?>"
+				placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_email_placeholder, __( 'Enter your email', 'webinar-ignition' ) ); ?>"
 			>
 		</div>
 		<?php

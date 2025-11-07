@@ -144,7 +144,7 @@ if ( !function_exists( 'webinarignition_get_lp_banner_short' ) ) {
             echo esc_attr( $background_color );
             ?>;
 				<?php 
-            echo esc_html( $background_image );
+            echo wp_kses_post( $background_image );
             ?>
 			}
 			</style>
@@ -166,8 +166,17 @@ if ( !function_exists( 'webinarignition_get_lp_banner_short' ) ) {
         if ( !$display ) {
             return $html;
         }
-        echo wp_kses_post( $html );
-        //phpcs:ignore
+        echo wp_kses( $html, array(
+            'style' => array(),
+            'div'   => array(
+                'class' => true,
+                'style' => true,
+            ),
+            'img'   => array(
+                'src' => true,
+                'alt' => true,
+            ),
+        ) );
     }
 
 }
@@ -194,7 +203,7 @@ if ( !function_exists( 'webinarignition_get_lp_banner' ) ) {
             echo esc_attr( $background_color );
             ?>;
 				<?php 
-            echo esc_html( $background_image );
+            echo wp_kses_post( $background_image );
             ?>
 			}
 			</style>
@@ -218,8 +227,17 @@ if ( !function_exists( 'webinarignition_get_lp_banner' ) ) {
         if ( !$display ) {
             return $html;
         }
-        echo wp_kses_post( $html );
-        //phpcs:ignore
+        echo wp_kses( $html, array(
+            'style' => array(),
+            'div'   => array(
+                'class' => true,
+                'style' => true,
+            ),
+            'img'   => array(
+                'src' => true,
+                'alt' => true,
+            ),
+        ) );
     }
 
 }
@@ -985,7 +1003,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates' ) ) {
                 webinarignition_get_lp_auto_event_dates( $webinar_data, false, true );
             } else {
                 ?>
-				<div class="autoSep"></div>
+				<div class="autoSep autoSep-a"></div>
 				<?php 
             }
         } else {
@@ -1212,7 +1230,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates_compact' ) ) {
                 webinarignition_get_lp_auto_event_dates( $webinar_data, true, true );
             } else {
                 ?>
-				<div class="autoSep"></div>
+				<div class="autoSep autoSep-b"></div>
 				<?php 
             }
         } else {
@@ -2402,7 +2420,13 @@ if ( !function_exists( 'webinarignition_get_date_inline' ) ) {
         extract( (array) webinarignition_get_ty_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        echo esc_attr( $autoDate_format );
+        ?>
+		<div class="wi-date-inline">
+			<?php 
+        echo esc_html( $autoDate_format );
+        ?>
+		</div>
+		<?php 
         $html = ob_get_clean();
         if ( !$display ) {
             return $html;
@@ -2422,7 +2446,13 @@ if ( !function_exists( 'webinarignition_get_time_inline' ) ) {
         extract( (array) webinarignition_get_ty_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        echo esc_attr( $autoTimeNoTZ );
+        ?>
+		<div class="wi-time-inline">
+			<?php 
+        echo esc_html( $autoTimeNoTZ );
+        ?>
+		</div>
+		<?php 
         $html = ob_get_clean();
         if ( !$display ) {
             return $html;
@@ -2441,15 +2471,21 @@ if ( !function_exists( 'webinarignition_get_timezone_inline' ) ) {
          * @var $isAuto
          */
         extract( (array) webinarignition_get_ty_templates_vars( $webinar_data ) );
-        //phpcs:ignore
+        // phpcs:ignore
         ob_start();
-        echo esc_attr( $webinar_data->webinar_timezone ) . ' ' . esc_attr( $autoTimeTZ );
+        ?>
+		<div class="wi-timezone-inline">
+			<?php 
+        echo esc_html( $webinar_data->webinar_timezone ) . ' ' . esc_html( $autoTimeTZ );
+        ?>
+		</div>
+		<?php 
         $html = ob_get_clean();
         if ( !$display ) {
             return $html;
         }
         echo wp_kses_post( $html );
-        //phpcs:ignore
+        // phpcs:ignore
     }
 
 }
@@ -4274,7 +4310,7 @@ if ( !function_exists( 'webinarignition_showGDPRHeading' ) ) {
 			<div class="gdprSectionWrapper">
 			<div class="gdprHeading">
 				<?php 
-            echo ( !empty( $webinar->gdpr_heading ) ? esc_attr( $webinar->gdpr_heading ) : esc_html__( 'Please confirm that you:', 'webinar-ignition' ) );
+            echo ( !empty( $webinar->gdpr_heading ) ? esc_attr( $webinar->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
             ?>
 			</div>
 			<?php 

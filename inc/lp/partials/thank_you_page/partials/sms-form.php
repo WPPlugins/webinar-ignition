@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		class="wi_phone_number radius fieldRadius wiRegForm wiFormControl"
 		id="optPhone"
 		value="<?php echo ! empty( $lead->phone ) ? esc_html( $lead->phone ) : ''; ?>"
-		placeholder="<?php webinarignition_display( $webinar_data->txt_placeholder, __( 'Enter Your Mobile Phone Number...', 'webinar-ignition' ) ); ?>"
+		placeholder="<?php webinarignition_display( $webinar_data->txt_placeholder, __( 'Enter your phone number', 'webinar-ignition' ) ); ?>"
 	/>
 </div>
 <a href="#" id="storePhone" class="button addedArrow large wiButton wiButton-primary wiButton-block wiButton-lg">

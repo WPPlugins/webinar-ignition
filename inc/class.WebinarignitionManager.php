@@ -333,18 +333,45 @@ class WebinarignitionManager {
 			}
 		}
 	}
-	public static function webinarignition_ar_field_translated_name( $field_name, $applang = '' ) {
+
+	/**
+	 * Get translated field label or placeholder text for WebinarIgnition fields.
+	 *
+	 * @param string $field_name The field key (e.g., 'optEmail', 'optPhone', 'optName', 'optLName').
+	 * @param string $applang    (Optional) Locale/language code (e.g., 'de_DE', 'fr_FR').
+	 * @param bool   $placeholder (Optional) Pass true to get translated placeholder text.
+	 *                            If false (default), returns the translated field label.
+	 *
+	 * Example:
+	 * webinarignition_ar_field_translated_name( 'optEmail', 'de_DE' );        // returns "Email" in German
+	 * webinarignition_ar_field_translated_name( 'optEmail', 'de_DE', true ); // returns "Enter your email" in German
+	 *
+	 * @return string Translated label or placeholder text for the requested field.
+	 */
+
+	public static function webinarignition_ar_field_translated_name( $field_name, $applang = '', $placeholder = false ) {
 		if ( !empty( $applang ) ) {
 			switch_to_locale( $applang );
 			unload_textdomain( 'webinar-ignition' );
 			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
 		}
-		$ar_field_array = array(
-			'optEmail' => __( 'Enter your email:', 'webinar-ignition' ),
-			'optPhone' => __( 'Enter Your Phone Number...', 'webinar-ignition' ),
-			'optName'  => __( 'Enter your first name:', 'webinar-ignition' ),
-			'optLName' => __( 'Enter Your Last Name...', 'webinar-ignition' ),
-		);
+
+		if($placeholder){
+			$ar_field_array = array(
+				'optEmail' => __( 'Enter email', 'webinar-ignition' ),
+				'optPhone' => __( 'Enter phone number', 'webinar-ignition' ),
+				'optName'  => __( 'Enter first name', 'webinar-ignition' ),
+				'optLName' => __( 'Enter last name', 'webinar-ignition' ),
+			);
+		}else{
+			$ar_field_array = array(
+				'optEmail' => __( 'Email', 'webinar-ignition' ),
+				'optPhone' => __( 'Phone Number', 'webinar-ignition' ),
+				'optName'  => __( 'First Name', 'webinar-ignition' ),
+				'optLName' => __( 'Last Name', 'webinar-ignition' ),
+			);	
+		}
+		
 		return $ar_field_array[$field_name];
 	}
 

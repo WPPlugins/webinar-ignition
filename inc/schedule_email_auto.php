@@ -133,7 +133,7 @@ if ( ! isset( $campaignID ) ) {
 				// Check LIVE Webinar
 				//
 				// ####################################
-				if ( 'sent' !== $result->date_picked_and_live_check && ( $time - strtotime( $result->date_picked_and_live ?? '' ) >= 0 ) ) {
+				if ( 'sent' !== $result->date_picked_and_live_check && $time >= strtotime( $result->date_picked_and_live ) - 300  ) {
 					// Send Out Email
 					// echo "<br><br><b>EMAIL :: EVENT LIVE :: ". $result->email ."</b>";
 					WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 3 ) . " ({$result->date_picked_and_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );

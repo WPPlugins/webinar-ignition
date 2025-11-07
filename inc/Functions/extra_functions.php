@@ -937,22 +937,16 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 			$field_value = is_array($field) && isset($field['value']) ? sanitize_text_field($field['value']) : $field;
 			$lead_meta[ $field_name ] = $field_value;
 		}
-
 		if ( isset( $lead_meta['optName'] ) ) {
-
-			if ( trim( $lead_meta['optName'] ) == '#firstlast#' ) {
-				$names[]           = isset( $lead_meta['optFName'] ) ? trim( sanitize_text_field( $lead_meta['optFName'] ) ) : '';
-				$names[]           = isset( $lead_meta['optLName'] ) ? trim( sanitize_text_field( $lead_meta['optLName'] ) ) : '';
-				$user_display_name = implode( ' ', $names );
-			} else {
-				$user_display_name = trim( sanitize_text_field( $lead_meta['optName'] ) );
-				$names = explode( ' ', $user_display_name, 2 );
-			}
-		}else{
-			$user_display_name = $lead_meta['name'];
-
-			$names[0] = $lead_meta['name'];
+			$names[]           = isset( $lead_meta['optName'] ) ? trim( sanitize_text_field( $lead_meta['optName'] ) ) : '';
+			$user_display_name = isset( $lead_meta['optName'] ) ? trim( sanitize_text_field( $lead_meta['optName'] ) ) : '';
+		
 		}
+		if ( isset( $lead_meta['optLName'] ) ) {
+			$names[]           = isset( $lead_meta['optLName'] ) ? trim( sanitize_text_field( $lead_meta['optLName'] ) ) : '';
+		}
+		
+		
 		
 
 		$user_email = isset($lead_meta['optEmail']) ? sanitize_text_field($lead_meta['optEmail']) : (isset($lead_meta['email']) ? sanitize_text_field($lead_meta['email']) : '');

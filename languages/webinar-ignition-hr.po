@@ -3,8 +3,8 @@ msgstr ""
 "Project-Id-Version: WebinarIgnition\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-04-19 02:00+0000\n"
-"PO-Revision-Date: 2025-08-07 12:19+0000\n"
-"Last-Translator: Liseth\n"
+"PO-Revision-Date: 2025-09-17 17:17+0000\n"
+"Last-Translator: Tobias support@saleswonder.biz\n"
 "Language-Team: Croatian\n"
 "Language: hr\n"
 "Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10 >= 2 && "
@@ -13,7 +13,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Loco https://localise.biz/\n"
-"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.11\n"
+"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.12\n"
 "X-Domain: webinarignition"
 
 #: inc/lp/console/air.php:276 inc/lp/console/air.php:285
@@ -36,7 +36,7 @@ msgstr " sati"
 msgid " minutes into the webinar)"
 msgstr " minuta do početka webinara)"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid " Your data is safe with us "
 msgstr " Vaši su podaci sigurni kod nas "
 
@@ -77,13 +77,13 @@ msgstr ""
 "* Ako to vidite kao bug, prijavite se na svoj administratorski račun u "
 "INNINSU... *"
 
-#: UI/app/tab3.php:1412 UI/app/tab3.php:1440 UI/app/tab3.php:1467
-#: UI/app/tab3.php:1521
+#: UI/app/tab3.php:1416 UI/app/tab3.php:1444 UI/app/tab3.php:1471
+#: UI/app/tab3.php:1525
 msgid "* Not mapped"
 msgstr "* Nije mapirano"
 
 #: inc/shortcode_widget.php:221
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid "* Your data is safe with us *"
 msgstr "* Vaši podaci su sigurni s nama *"
 
@@ -95,7 +95,7 @@ msgstr "-- odaberite stranicu --"
 msgid "-- Select Registration Page(s) --"
 msgstr "-- Odaberite stranicu za registraciju --"
 
-#: inc/Functions/DateTimeFunctions.php:451
+#: inc/Functions/DateTimeFunctions.php:456
 msgid "-- Select Timezone --"
 msgstr "-- Odaberite vremensku zonu --"
 
@@ -121,7 +121,7 @@ msgstr "1 – 1 podrška"
 msgid "2 Hours"
 msgstr "2 sati"
 
-#: inc/assets/class-admin-scripts.php:271
+#: inc/assets/class-admin-scripts.php:316
 msgid ""
 "3 options: Just click >Save & Update< settings, that will update the webinar "
 "start and not change participants list. | No. (Will delete participants list!"
@@ -154,6 +154,24 @@ msgstr "45 minuta"
 #: inc/lp/partials/timeout_page/popup.php:48
 msgid "45 minutes"
 msgstr "45 minuta"
+
+#. %s: Privacy Policy link
+#: inc/assets/class-admin-scripts.php:206
+#, php-format
+msgid "<a href=\"%s\" target=\"_blank\">Privacy Policy</a> read"
+msgstr "<a href=\"%s\" target=\"_blank\">Pravila o privatnosti</a> čitati"
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:209
+#| msgid ""
+#| "Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
+#| "Conditions</a>"
+msgid ""
+"<a href=\"https://example.com\" target=\"_blank\">Terms and Conditions</a> "
+"accepted"
+msgstr ""
+"<a href=\"https://example.com\" target=\"_blank\">Prihvaćeni uvjeti i "
+"odredbe</a>"
 
 #: inc/lp/partials/thank_you_page/ty_message_area.php:106
 #| msgid ""
@@ -225,7 +243,7 @@ msgstr "[Podsjetnik] Vaš Vebinar ::"
 msgid "[Reminder] Your Webinar Information"
 msgstr "[Podsjetnik] informacije o Vašem vebinaru"
 
-#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
+#: inc/wi-frontend-functions.php:2060 inc/wi-frontend-functions.php:2344
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1168
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1835
 msgid "A network error caused the media download to fail part-way."
@@ -249,13 +267,9 @@ msgstr ""
 "vrijeme koje smo već vidjeli. Nakon što je stranica ponovno preuzeta, "
 "nastavljamo igrati video gdje je ostala."
 
-#: inc/assets/class-frontend-scripts.php:149 inc/ex/ex.php:63
-#: inc/ex/ex-example.php:63
+#: inc/assets/class-frontend-scripts.php:159 inc/ex/ex.php:67
+#: inc/ex/ex-example.php:67
 msgid "Accept our Terms & Conditions"
-msgstr "Prihvatite naše Uvjete i odredbe"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:432
-msgid "Accept our Terms &amp; Conditions"
 msgstr "Prihvatite naše Uvjete i odredbe"
 
 #: UI/index.php:302
@@ -303,19 +317,19 @@ msgstr "Aktivna Pitanja"
 msgid "Add"
 msgstr "Dodati"
 
-#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1554
-#: UI/app/tab3.php:1558 UI/app/tab3.php:1562 UI/app/tab3.php:1566
-#: UI/app/tab3.php:1570 UI/app/tab3.php:1575 UI/app/tab3.php:1580
-#: UI/app/tab3.php:1585 UI/app/tab3.php:1590 UI/app/tab3.php:1595
-#: UI/app/tab3.php:1600 UI/app/tab3.php:1605 UI/app/tab3.php:1610
-#: UI/app/tab3.php:1616 UI/app/tab3.php:1621 UI/app/tab3.php:1626
-#: UI/app/tab3.php:1632 UI/app/tab3.php:1637 UI/app/tab3.php:1642
-#: UI/app/tab3.php:1647 UI/app/tab3.php:1652 UI/app/tab3.php:1657
-#: UI/app/tab3.php:1662 UI/app/tab3.php:1667 UI/app/tab3.php:1672
-#: UI/app/tab3.php:1677 UI/app/tab3.php:1684 UI/app/tab3.php:1688
-#: UI/app/tab3.php:1692 UI/app/tab3.php:1696 UI/app/tab3.php:1700
-#: UI/app/tab3.php:1704 UI/app/tab3.php:1708 UI/app/tab3.php:1712
-#: UI/app/tab3.php:1716 UI/app/tab3.php:1720
+#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1558
+#: UI/app/tab3.php:1562 UI/app/tab3.php:1566 UI/app/tab3.php:1570
+#: UI/app/tab3.php:1574 UI/app/tab3.php:1578 UI/app/tab3.php:1583
+#: UI/app/tab3.php:1588 UI/app/tab3.php:1593 UI/app/tab3.php:1598
+#: UI/app/tab3.php:1603 UI/app/tab3.php:1608 UI/app/tab3.php:1613
+#: UI/app/tab3.php:1618 UI/app/tab3.php:1624 UI/app/tab3.php:1629
+#: UI/app/tab3.php:1635 UI/app/tab3.php:1640 UI/app/tab3.php:1645
+#: UI/app/tab3.php:1650 UI/app/tab3.php:1657 UI/app/tab3.php:1663
+#: UI/app/tab3.php:1668 UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1683 UI/app/tab3.php:1688 UI/app/tab3.php:1692
+#: UI/app/tab3.php:1696 UI/app/tab3.php:1700 UI/app/tab3.php:1704
+#: UI/app/tab3.php:1708 UI/app/tab3.php:1712 UI/app/tab3.php:1716
+#: UI/app/tab3.php:1720 UI/app/tab3.php:1724 UI/app/tab3.php:1728
 msgid "add"
 msgstr "dodati"
 
@@ -370,9 +384,9 @@ msgstr "Dodaj U Blok Kalendara"
 msgid "Add To Calendar Headline"
 msgstr "Dodaj U Zaglavlje Kalendara"
 
-#: inc/callback.php:234 inc/callback.php:732 inc/callback.php:1142
-#: inc/callback.php:1907 inc/callback.php:2922 inc/callback.php:3451
-#: inc/schedule_email_live_fn.php:128 inc/schedule_email_live_fn.php:388
+#: inc/callback.php:234 inc/callback.php:737 inc/callback.php:1200
+#: inc/callback.php:1977 inc/callback.php:3011 inc/callback.php:3425
+#: inc/schedule_email_live_fn.php:132 inc/schedule_email_live_fn.php:398
 msgid "Add to Google Calendar"
 msgstr "Dodaj u Google kalendar"
 
@@ -392,6 +406,11 @@ msgstr "Dodavanje web-dojavnika"
 #: inc/lp/console/lead.php:115
 msgid "Add your CSV Code here..."
 msgstr "Ovdje dodajte svoj CSV kod..."
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:202
+msgid "Addition to mailing list requested"
+msgstr "Zatražen dodatak na mailing listu"
 
 #: UI/ui-com2.php:1106 UI/app/tab2.php:575 UI/app/tab2.php:581
 #: UI/app/tab2.php:1170
@@ -434,14 +453,6 @@ msgstr "Status obavijesti e-poštom nakon prvog pitanja"
 #: UI/app/tab8.php:1343
 msgid "After-Webinar-Question Email Notification Status"
 msgstr "Status obavijesti e-poštom o pitanjima nakon webinara"
-
-#: inc/assets/class-admin-scripts.php:142
-msgid ""
-"Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
-"Conditions</a>"
-msgstr ""
-"Slažem se s našim <a href=\"https://example.com\" target=\"_blank\">Uvjeti i "
-"odredbe</a>"
 
 #: inc/lp/console/air.php:317 inc/lp/console/air.php:353
 msgid "Alignment"
@@ -551,11 +562,11 @@ msgstr "Odgovori"
 msgid "API key usage"
 msgstr "Korištenje API ključa"
 
-#: UI/app/tab3.php:1927
+#: UI/app/tab3.php:1937
 msgid "AR Integration Help"
 msgstr "Pomoć za integraciju AR-a"
 
-#: inc/assets/class-admin-scripts.php:238
+#: inc/assets/class-admin-scripts.php:283
 msgid "AR Integration Test"
 msgstr "Integracijski test za snijeg"
 
@@ -571,16 +582,16 @@ msgid "Are you sure you want to activate webinarignition.com PRO license key?"
 msgstr ""
 "Jeste li sigurni da želite aktivirati webinarignition.com PRO licencni ključ?"
 
-#: inc/assets/class-admin-scripts.php:246
+#: inc/assets/class-admin-scripts.php:291
 msgid "Are You Sure You Want To Delete This Campaign?"
 msgstr "Jeste Li Sigurni Da Želite Izbrisati Ovu Kampanju?"
 
-#: inc/assets/class-admin-scripts.php:248
-#: inc/assets/class-frontend-scripts.php:73
+#: inc/assets/class-admin-scripts.php:293
+#: inc/assets/class-frontend-scripts.php:79
 msgid "Are You Sure You Want To Delete This Lead?"
 msgstr "Jeste Li Sigurni Da Želite Ukloniti Taj Trag?"
 
-#: inc/assets/class-admin-scripts.php:159
+#: inc/assets/class-admin-scripts.php:136
 msgid "Are you sure you want to delete?"
 msgstr "Jeste li sigurni da želite ukloniti?"
 
@@ -589,18 +600,21 @@ msgid "Are you sure you want to remove webinarignition.com license key?"
 msgstr ""
 "Jeste li sigurni da želite ukloniti webinarignition.com licencni ključ?"
 
-#: inc/assets/class-admin-scripts.php:250
+#: inc/assets/class-admin-scripts.php:295
 msgid "Are You Sure You Want To Reset ALL The View Stats For This Campaign?"
 msgstr ""
 "Jeste li sigurni da želite resetirati sve statistike prikaza za ovu kampanju?"
 
-#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/webinar_qa.php:32
-#: inc/lp/partials/webinar_page/partials/qa-form.php:62
+#: inc/lp/partials/webinar_page/webinar_qa.php:32
+msgid "Ask your question here"
+msgstr "Postavite svoje pitanje ovdje"
+
+#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/partials/qa-form.php:62
 #: inc/lp/partials/webinar_page/partials/qa-form.php:81
 msgid "Ask Your Question Here..."
 msgstr "Postavite Svoje Pitanje Ovdje..."
 
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:51
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:84
 msgid "At"
 msgstr "Oko"
 
@@ -612,8 +626,8 @@ msgstr "oko"
 msgid "at 5pm Eastern, 2pm Pacific"
 msgstr "u 5 sati ET, u 2 popodne na Pacifiku"
 
-#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:177
-#: inc/ex/ex-example.php:170
+#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:184
+#: inc/ex/ex-example.php:174
 msgid "Attended"
 msgstr "prisutni"
 
@@ -629,19 +643,19 @@ msgstr "prisustvovao događaju uživo"
 msgid "Attendees Webinar Time"
 msgstr "Vrijeme webinara sudionika"
 
-#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
+#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1142
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1809
 msgid "Audio Player"
 msgstr "Audio igrač"
 
-#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
+#: inc/wi-frontend-functions.php:2058 inc/wi-frontend-functions.php:2342
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1166
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1833
 msgid "Audio Track"
 msgstr "Audio tračnica"
 
-#: UI/app/tab3.php:1486
+#: UI/app/tab3.php:1490
 msgid "Australia"
 msgstr "Australija"
 
@@ -701,7 +715,7 @@ msgstr "Automatski se prijavljuje korisnik na webinar registraciji."
 msgid "Autoresponder (AR) data submitted!"
 msgstr "Podaci automatskog odgovora (AR) poslani!"
 
-#: UI/app/tab3.php:1551
+#: UI/app/tab3.php:1555
 msgid "Available Fields:"
 msgstr "Dostupna polja:"
 
@@ -727,7 +741,7 @@ msgstr "Dostupni kratki kodovi"
 msgid "Aweber Integration Tutorial"
 msgstr "Vodič za integraciju Awebera"
 
-#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
+#: inc/wi-frontend-functions.php:2047 inc/wi-frontend-functions.php:2331
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1155
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1822
 msgid "Background"
@@ -797,7 +811,7 @@ msgstr "Sljedeći Članak KB link"
 msgid "Best Email: "
 msgstr "Najbolja e-pošta: "
 
-#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
+#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1148
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1815
 msgid "Black"
@@ -819,10 +833,10 @@ msgstr "Crna lista"
 msgid "Blacklist Dates"
 msgstr "Datumi na crnoj listi"
 
-#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
+#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1151
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1482
-#: UI/app/tab3.php:1493
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1486
+#: UI/app/tab3.php:1497
 msgid "Blue"
 msgstr "Plava"
 
@@ -883,7 +897,7 @@ msgstr "Postavke gumba"
 msgid "Buy Now"
 msgstr "Kupite sada"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "By"
 msgstr "u"
 
@@ -892,7 +906,7 @@ msgstr "u"
 msgid "by"
 msgstr "oko"
 
-#: UI/app/tab3.php:1912
+#: UI/app/tab3.php:1922
 msgid ""
 "By default the AR form will submit date values in MM-DD-YYYY format and in "
 "most cases you can leave this at the default setting. But if your AR service "
@@ -936,22 +950,23 @@ msgid "Call-To-Actions Settings"
 msgstr "Postavke Poziva Na Akciju"
 
 #: templates/free-plan-popup.php:10
-msgid "Cancel Saving"
-msgstr "Otkaži spremanje"
+#| msgid "Cancel Saving"
+msgid "Cancel Save"
+msgstr "Odustani Spremi"
 
-#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
+#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1143
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1810
 msgid "Caption Settings Dialog"
 msgstr "Uređaj za dijalog"
 
-#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
+#: inc/wi-frontend-functions.php:2053 inc/wi-frontend-functions.php:2337
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1161
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1828
 msgid "Captions"
 msgstr "Kapacitet"
 
-#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
+#: inc/wi-frontend-functions.php:2057 inc/wi-frontend-functions.php:2341
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1165
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1832
 msgid "Captions off"
@@ -978,11 +993,11 @@ msgstr "Centar"
 msgid "Change Mail"
 msgstr "Promjena pošte"
 
-#: inc/menu.php:433 admin/views/tabs/changelog.php:112
+#: inc/menu.php:433 admin/views/tabs/changelog.php:241
 msgid "Changelog"
 msgstr "Popis promjena"
 
-#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
+#: inc/wi-frontend-functions.php:2054 inc/wi-frontend-functions.php:2338
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1162
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1829
 msgid "Chapters"
@@ -1017,7 +1032,7 @@ msgstr "Izdaja, ha!!!"
 msgid "Cheating, huh!!!."
 msgstr "Izdaja, da!!!."
 
-#: inc/callback.php:950
+#: inc/callback.php:960
 msgid "Cheating, huh!!!.1"
 msgstr "I to je prevara, huh!!1 ! 1"
 
@@ -1061,9 +1076,9 @@ msgstr ""
 
 #: inc/lp/registration-custom-dates.php:11
 #: inc/lp/partials/registration_page/custom-dates.php:24
-#| msgid "Choose a Date To Attend... "
-msgid "Choose a date to attend... "
-msgstr "Odaberite datum sudjelovanja... "
+#| msgid "Choose a date to attend... "
+msgid "Choose A Date To Attend"
+msgstr "Odaberite datum za prisustvovanje"
 
 #: UI/app/tab3.php:304
 msgid "Choose a fixed date for your evergreen webinar."
@@ -1099,15 +1114,7 @@ msgstr ""
 "Odaberite može li posjetitelj promijeniti ime ili adresu e-pošte u odjeljku "
 "Pitanja i odgovora."
 
-#: UI/app/tab6.php:90
-msgid ""
-"Choose if webinar should be available only by encoded lead ID, so no can "
-"enter webinar without that ID"
-msgstr ""
-"Odaberite hoće li webinar biti dostupan samo putem kodiranog ID-a "
-"potencijalnog klijenta, tako da nitko ne može ući u webinar bez tog ID-a"
-
-#: UI/app/tab6.php:70
+#: UI/app/tab6.php:70 UI/app/tab6.php:90
 msgid ""
 "Choose if webinar should be available only by encoded webinar ID, so no can "
 "enter webinar without that ID"
@@ -1238,7 +1245,7 @@ msgstr "Odaberite davatelja usluga plaćanja."
 msgid "chosen starting date:"
 msgstr "odabrani datum početka:"
 
-#: inc/assets/class-admin-scripts.php:138
+#: inc/assets/class-admin-scripts.php:199
 msgid "clear"
 msgstr "jasno."
 
@@ -1262,7 +1269,7 @@ msgstr ""
 msgid "Click for sound"
 msgstr "Dodirnite za primanje zvuka"
 
-#: inc/assets/class-frontend-scripts.php:55 inc/lp/webinar-modern.php:193
+#: inc/assets/class-frontend-scripts.php:61 inc/lp/webinar-modern.php:193
 #: inc/lp/webinar-modern.php:504
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:67
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:156
@@ -1302,7 +1309,7 @@ msgstr ""
 "Kliknite gornji gumb \"Dodaj\" kako biste definirali dodatna prilagođena "
 "polja."
 
-#: inc/assets/class-admin-scripts.php:240
+#: inc/assets/class-admin-scripts.php:285
 msgid "Click the <strong>test button</strong> below."
 msgstr "Kliknite <strong>donji gumb za testiranje</strong>."
 
@@ -1316,8 +1323,8 @@ msgstr "Kliknite sljedeću vezu da biste se pridružili."
 msgid "Click to send the email test."
 msgstr "Kliknite da biste poslali test e-poštom."
 
-#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
-#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
+#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2065
+#: inc/wi-frontend-functions.php:2320 inc/wi-frontend-functions.php:2349
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1144
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1173
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1811
@@ -1326,7 +1333,7 @@ msgstr "Kliknite da biste poslali test e-poštom."
 msgid "Close"
 msgstr "Zatvoriti"
 
-#: inc/assets/class-admin-scripts.php:139
+#: inc/assets/class-admin-scripts.php:200
 msgid "close"
 msgstr "zatvoriti"
 
@@ -1334,13 +1341,13 @@ msgstr "zatvoriti"
 msgid "Close answer form"
 msgstr "Zatvori obrazac za odgovor"
 
-#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
+#: inc/wi-frontend-functions.php:2055 inc/wi-frontend-functions.php:2339
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1163
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1830
 msgid "Close Modal Dialog"
 msgstr "Zatvori modalni dijalog"
 
-#: vendor/webinarignitiongrid/class.wig.php:612 UI/app/tab1.php:81
+#: vendor/webinarignitiongrid/class.wig.php:614 UI/app/tab1.php:81
 #: inc/lp/console/dash.php:61
 msgid "Closed"
 msgstr "Zatvoreno"
@@ -1349,7 +1356,7 @@ msgstr "Zatvoreno"
 msgid "Color"
 msgstr "Boja"
 
-#: vendor/webinarignitiongrid/class.wig.php:604
+#: vendor/webinarignitiongrid/class.wig.php:606
 msgid "Coming soon"
 msgstr "Dolazim brzo"
 
@@ -1396,9 +1403,9 @@ msgid "Contact site administrator for more details."
 msgstr "Kontaktirajte administratora mjesta za više detalja."
 
 #: templates/free-plan-popup.php:11
-#| msgid "Continue Saving"
-msgid "Continue with saving"
-msgstr "Nastavite sa spremanjem"
+#| msgid "Continue with saving"
+msgid "Continue to Save"
+msgstr "Nastavi spremati"
 
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:80
 msgid "Copied"
@@ -1664,7 +1671,7 @@ msgstr "Izgradnja webinar"
 msgid "Created"
 msgstr "Stvoren"
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "CSS Button"
 msgstr "Gumb CSS"
 
@@ -1760,7 +1767,7 @@ msgstr "Tip CTA:"
 msgid "CTA/Tab name"
 msgstr "CTA/naziv kartice"
 
-#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
+#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1130
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1797
 msgid "Current Time"
@@ -1778,7 +1785,7 @@ msgstr "Trenutno vrijeme:"
 msgid "Current Webinar"
 msgstr "Trenutni webinar"
 
-#: vendor/webinarignitiongrid/class.wig.php:600
+#: vendor/webinarignitiongrid/class.wig.php:602
 msgid "Currently live"
 msgstr "Trenutno uživo"
 
@@ -1786,12 +1793,12 @@ msgstr "Trenutno uživo"
 msgid "Custom"
 msgstr "Običaj"
 
-#: UI/app/tab3.php:1964
+#: UI/app/tab3.php:1974
 msgid "Custom Button Image URL"
 msgstr "Slika slike adin-adresa prilagođenog gumba"
 
-#: UI/app/tab3.php:1339 UI/app/tab3.php:1340 UI/app/tab3.php:1611
-#: UI/app/tab3.php:1617
+#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1619
+#: UI/app/tab3.php:1625
 msgid "Custom Checkbox Field"
 msgstr "Prilagođeno polje potvrdnog okvira"
 
@@ -1804,21 +1811,21 @@ msgstr "Prilagođeni CSS"
 msgid "Custom Date Copy"
 msgstr "Prilagođena Kopija Datuma"
 
-#: UI/app/tab3.php:1910
+#: UI/app/tab3.php:1920
 msgid "Custom Date Format"
 msgstr "Prilagođeni Format Datuma"
 
-#: UI/app/tab3.php:1335 UI/app/tab3.php:1336 UI/app/tab3.php:1337
-#: UI/app/tab3.php:1338 UI/app/tab3.php:1591 UI/app/tab3.php:1596
-#: UI/app/tab3.php:1601 UI/app/tab3.php:1606
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340 UI/app/tab3.php:1599 UI/app/tab3.php:1604
+#: UI/app/tab3.php:1609 UI/app/tab3.php:1614
 msgid "Custom Field"
 msgstr "Prilagođeno polje"
 
-#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1344
 #: UI/app/tab3.php:1345 UI/app/tab3.php:1346 UI/app/tab3.php:1347
-#: UI/app/tab3.php:1348 UI/app/tab3.php:1627 UI/app/tab3.php:1633
-#: UI/app/tab3.php:1638 UI/app/tab3.php:1643 UI/app/tab3.php:1648
-#: UI/app/tab3.php:1653 UI/app/tab3.php:1658
+#: UI/app/tab3.php:1348 UI/app/tab3.php:1349 UI/app/tab3.php:1350
+#: UI/app/tab3.php:1351 UI/app/tab3.php:1658 UI/app/tab3.php:1664
+#: UI/app/tab3.php:1669 UI/app/tab3.php:1674 UI/app/tab3.php:1679
+#: UI/app/tab3.php:1684 UI/app/tab3.php:1689
 msgid "Custom Hidden Field"
 msgstr "Prilagođeno Skriveno Polje"
 
@@ -1834,7 +1841,7 @@ msgstr "Prilagođena kopija"
 msgid "Custom HTML Here..."
 msgstr "Prilagođeno je ovdje..."
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "Custom Image Button"
 msgstr "Gumb prilagođene slike"
 
@@ -1882,7 +1889,7 @@ msgstr "<URL>-adresa stranice za prijavu korisnika"
 msgid "Custom Replay Page Settings (JS / CSS) "
 msgstr "Prilagođene postavke stranice za reprodukciju (NINSUS / NINSUS) "
 
-#: UI/app/tab3.php:1341 UI/app/tab3.php:1622
+#: UI/app/tab3.php:1344 UI/app/tab3.php:1630
 msgid "Custom Textarea Field"
 msgstr "Prilagođeno polje tekstualnog područja"
 
@@ -1890,7 +1897,7 @@ msgstr "Prilagođeno polje tekstualnog područja"
 msgid "Custom Thank You Page Settings (JS / CSS) "
 msgstr "Prilagođene postavke stranice zahvale (NINSI / NINSI) "
 
-#: UI/app/tab3.php:2013
+#: UI/app/tab3.php:2023
 msgid "Custom Thank You URL"
 msgstr "Prilagođena adresa e-pošte za zahvalnicu"
 
@@ -1898,7 +1905,7 @@ msgstr "Prilagođena adresa e-pošte za zahvalnicu"
 msgid "Custom Time Copy"
 msgstr "Prilagođena privremena kopija"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Custom URL"
 msgstr "Prilagođena adresa e-pošte"
 
@@ -1930,7 +1937,7 @@ msgstr "Prilagođeno Ime Webinara"
 msgid "Custom Webinar URL"
 msgstr "Custom INNINESS-adresa Webinara"
 
-#: inc/callback.php:4344 UI/create.php:442 UI/create.php:506
+#: inc/callback.php:4398 UI/create.php:442 UI/create.php:506
 #: UI/app/tab6.php:206 UI/app/tab6.php:243
 msgid "Custom:"
 msgstr "Korišteno je:"
@@ -1945,7 +1952,7 @@ msgstr ""
 msgid "Customized"
 msgstr "Personalizirano"
 
-#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
+#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1154
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1821
 msgid "Cyan"
@@ -1967,7 +1974,7 @@ msgstr "Nadzorna ploča-postavke vašeg webinara"
 msgid "Data Template"
 msgstr "Predložak podataka"
 
-#: inc/callback.php:2330
+#: inc/callback.php:2408
 msgid "Data updated successfully"
 msgstr "Uspješno ažurirani podaci"
 
@@ -2012,7 +2019,7 @@ msgstr "Datum: Pridružite nam se na živo na % s"
 msgid "Dates / Copy for the landing page..."
 msgstr "Datumi / kopija za odredišnu stranicu..."
 
-#: inc/wi-frontend-functions.php:2688
+#: inc/wi-frontend-functions.php:2706
 #: inc/class.WebinarignitionPowerupsShortcodes.php:903
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1490
 msgid "Day"
@@ -2026,7 +2033,7 @@ msgstr "Dan Nakon Obavijesti"
 msgid "Day Before Notification"
 msgstr "Dan Prije Obavijesti"
 
-#: inc/wi-frontend-functions.php:2678
+#: inc/wi-frontend-functions.php:2696
 #: inc/class.WebinarignitionPowerupsShortcodes.php:893
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1480
 msgid "Days"
@@ -2085,7 +2092,7 @@ msgstr "Odgođeno"
 msgid "delete"
 msgstr "izbrisati"
 
-#: inc/assets/class-admin-scripts.php:226 UI/app/tab8.php:1673
+#: inc/assets/class-admin-scripts.php:271 UI/app/tab8.php:1673
 msgid "Delete Additional Host"
 msgstr "Uklonite Dodatni Domaćin"
 
@@ -2101,7 +2108,7 @@ msgstr "Ukloni sliku"
 msgid "Delete Logs"
 msgstr "Uklanjanje dnevnika"
 
-#: inc/assets/class-admin-scripts.php:224
+#: inc/assets/class-admin-scripts.php:269
 msgid "Delete Member"
 msgstr "Ukloni člana"
 
@@ -2126,13 +2133,13 @@ msgstr "izbrisan"
 msgid "Delivery URL"
 msgstr "URL za isporuku"
 
-#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
+#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1145
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1812
 msgid "Descriptions"
 msgstr "Opisi"
 
-#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
+#: inc/wi-frontend-functions.php:2056 inc/wi-frontend-functions.php:2340
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1831
 msgid "Descriptions off"
@@ -2194,7 +2201,7 @@ msgstr "Onemogućite prekasno zaključavanje"
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:170 UI/app/tab8.php:235
 #: UI/app/tab8.php:342 UI/app/tab8.php:440 UI/app/tab8.php:548
@@ -2240,7 +2247,7 @@ msgstr ""
 "Ne uklanjajte rezervirano mjesto < Ninin > {Ninin} < / ninin > iz predloška, "
 "zamijenit će ga sadržaj polja<Ninin>\"vaš odgovor\"</nininin>."
 
-#: inc/assets/class-admin-scripts.php:269
+#: inc/assets/class-admin-scripts.php:314
 msgid "Do you want to notify current attendees?"
 msgstr "Želite li obavijestiti trenutne sudionike?"
 
@@ -2248,12 +2255,12 @@ msgstr "Želite li obavijestiti trenutne sudionike?"
 msgid "Documentation on date and time formatting"
 msgstr "Dokumentacija za oblikovanje datuma i vremena"
 
-#: inc/assets/class-admin-scripts.php:223 UI/app/tab8.php:1548
+#: inc/assets/class-admin-scripts.php:268 UI/app/tab8.php:1548
 #: UI/app/tab8.php:1667
 msgid "Doe"
 msgstr "Doe"
 
-#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:245
+#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:290
 #: UI/opt-in/optin-popup-section-link.php:107
 msgid "Done"
 msgstr "Gotovo"
@@ -2271,9 +2278,9 @@ msgstr "Preuzmite verziju koja se plaća"
 msgid "Draft"
 msgstr "Projekt"
 
-#: UI/app/tab3.php:1350 UI/app/tab3.php:1351 UI/app/tab3.php:1352
-#: UI/app/tab3.php:1353 UI/app/tab3.php:1663 UI/app/tab3.php:1668
-#: UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356 UI/app/tab3.php:1636 UI/app/tab3.php:1641
+#: UI/app/tab3.php:1646 UI/app/tab3.php:1651
 msgid "Dropdown Select Field"
 msgstr "Padajući okvir za odabir"
 
@@ -2292,20 +2299,17 @@ msgstr ""
 "vanjsku hostiranu) i također možemo nastaviti s CTA-ovima i CTA-ovi su "
 "sinkronizirani s videom."
 
-#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
+#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1131
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1798
 msgid "Duration"
 msgstr "Trajanje"
 
-#: inc/schedule_email_live_fn.php:161
-#| msgid "Duration: "
-msgid "Duration:"
-msgstr "Trajanje:"
-
-#: inc/callback.php:255 inc/callback.php:892 inc/callback.php:1151
-#: inc/callback.php:2943 inc/lp/partials/registration_page/live-dates.php:70
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:55
+#. %s: Webinar duration in minutes.
+#: inc/callback.php:258 inc/callback.php:898 inc/callback.php:1222
+#: inc/callback.php:3033 inc/schedule_email_live_fn.php:168
+#: inc/lp/partials/registration_page/live-dates.php:71
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:90
 #, php-format
 msgid "Duration: %s minutes"
 msgstr "Trajanje: %s minuta"
@@ -2316,7 +2320,7 @@ msgstr "Trajanje: %s minuta"
 msgid "E-mail: %s"
 msgstr "E-mail poruka: % s"
 
-#: UI/app/tab3.php:1988
+#: UI/app/tab3.php:1998
 msgid "e.g. * Your data is safe with us *"
 msgstr "E. G. * Vaši podaci su sigurni s nama *"
 
@@ -2386,7 +2390,7 @@ msgstr "na primjer, 4. svibnja"
 msgid "e.g. Mike Smith"
 msgstr "na primjer, Mike Smith"
 
-#: UI/app/tab3.php:1979
+#: UI/app/tab3.php:1989
 msgid "e.g. Register For The Webinar"
 msgstr "na primjer, Registrirajte se za vebinar"
 
@@ -2423,8 +2427,9 @@ msgid "e.g. Webinar Starts In:"
 msgstr "na primjer, vebinar započinje u:"
 
 #: UI/app/tab3.php:445
-msgid "e.g. What Time Is Best For You?"
-msgstr "Na Primjer, Koje Je Vrijeme Najbolje Za Vas?"
+#| msgid "e.g. What Time Is Best For You?"
+msgid "e.g. What Time Is Best For You"
+msgstr "npr. Koje je vrijeme najbolje za vas"
 
 #: UI/app/tab3.php:785
 msgid "e.g. What You Will Learn On The Webinar..."
@@ -2498,7 +2503,7 @@ msgstr "Sinus (2) nije uspio: "
 msgid "EHLO failed: "
 msgstr "Ello nije uspio: "
 
-#: UI/app/tab3.php:1333
+#: inc/class.WebinarignitionManager.php:368 UI/app/tab3.php:1334
 msgid "Email"
 msgstr "E-pošta"
 
@@ -2518,7 +2523,7 @@ msgstr "Odgovor e-poštom"
 msgid "Email Body"
 msgstr "Tekst pisma"
 
-#: UI/app/tab3.php:1567
+#: UI/app/tab3.php:1575
 msgid "Email field"
 msgstr "Polje e-pošte"
 
@@ -2608,11 +2613,16 @@ msgstr "Pitanja i odgovori putem e-pošte"
 msgid "Email Queued"
 msgstr "E-pošta je u redu čekanja"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:418
+#| msgid "Required"
+msgid "Email required"
+msgstr "Potrebna je e-pošta"
+
 #: admin/views/tabs/smtp.php:134
 msgid "Email Sender Settings"
 msgstr "Postavke pošiljatelja e-pošte"
 
-#: inc/schedule_email_live_fn.php:457 inc/schedule_email_live_fn.php:478
+#: inc/schedule_email_live_fn.php:467 inc/schedule_email_live_fn.php:488
 msgid "Email sent to"
 msgstr "E-pošta poslana na adresu"
 
@@ -2644,7 +2654,7 @@ msgstr "e-mail provjera"
 msgid "Email Verification Code For New Registration"
 msgstr "E-mail verifikacijski kod za novu registraciju"
 
-#: inc/callback.php:4208
+#: inc/callback.php:4263
 msgid "Email was successfully sent."
 msgstr "E-mail je uspješno poslao."
 
@@ -2729,7 +2739,7 @@ msgstr "Omogući / Onemogući stranicu zahvale / potvrde"
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:235 UI/app/tab8.php:440
 #: UI/app/tab8.php:645 UI/app/tab8.php:848 UI/app/tab8.php:1052
@@ -2779,9 +2789,40 @@ msgid "Enter a valid product URL. Ex: https://your-domain.com/my-product"
 msgstr ""
 "Unesite valjani URL proizvoda. Primjer: https://your-domain.com/my-product"
 
-#: UI/app/tab3.php:1479
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340
+msgid "Enter custom field"
+msgstr "Unesite prilagođeno polje"
+
+#: UI/app/tab3.php:1483
 msgid "Enter each dropdown option on a new line."
 msgstr "Unesite svaku padajuću opciju u novi redak."
+
+#: inc/class.WebinarignitionManager.php:361 UI/app/tab3.php:1334
+msgid "Enter email"
+msgstr "Unesite e-poštu"
+
+#: inc/class.WebinarignitionManager.php:363 UI/app/tab3.php:1330
+#| msgid "Enter Your First Name..."
+msgid "Enter first name"
+msgstr "Unesite ime"
+
+#: inc/class.WebinarignitionManager.php:364 UI/app/tab3.php:1331
+#| msgid "Enter Your Last Name..."
+msgid "Enter last name"
+msgstr "Unesite prezime"
+
+#: UI/app/tab3.php:1333
+msgid "Enter participation reason"
+msgstr "Unesite razlog sudjelovanja"
+
+#: inc/class.WebinarignitionManager.php:362 UI/app/tab3.php:1335
+msgid "Enter phone number"
+msgstr "Unesite telefonski broj"
+
+#: UI/app/tab3.php:1344
+msgid "Enter text"
+msgstr "Unesite tekst"
 
 #: UI/app/tab6.php:41
 msgid ""
@@ -2807,54 +2848,43 @@ msgstr ""
 "Ovdje unesite izvor iframe videozapisa/koda za ugradnju/itd. WP kratki "
 "kodovi također rade."
 
-#: inc/lp/partials/webinar_page/webinar_qa.php:25
+#: UI/app/tab3.php:1332
+msgid "Enter title"
+msgstr "Unesite naslov"
+
+#: inc/shortcode_widget.php:179 inc/lp/partials/webinar_page/webinar_qa.php:25
 #: inc/lp/partials/webinar_page/partials/qa-form.php:46
-msgid "Enter Your Best Email..."
-msgstr "Unesite Svoju Najbolju Adresu E-Pošte..."
+#| msgid "Enter your email:"
+msgid "Enter your email"
+msgstr "Unesite svoju e-poštu"
 
-#: inc/shortcode_widget.php:179
-msgid "Enter your email address... "
-msgstr "Unesite svoju adresu e-pošte... "
-
-#: inc/class.WebinarignitionManager.php:343
-msgid "Enter your email:"
-msgstr "Unesite svoju adresu e-pošte:"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:199
-msgid "Enter Your First Name..."
-msgstr "Unesite Svoje Ime..."
-
-#: inc/class.WebinarignitionManager.php:345
-msgid "Enter your first name:"
-msgstr "Upišite svoje prvo ime:"
+#: inc/lp/partials/registration_page/optin-form-generate.php:238
+#| msgid "Enter your first name:"
+msgid "Enter your first name"
+msgstr "Unesite svoje ime"
 
 #: inc/lp/partials/webinar_page/webinar_qa.php:20
-#: inc/lp/partials/registration_page/optin-form-generate.php:184
+#: inc/lp/partials/registration_page/optin-form-generate.php:205
 #: inc/lp/partials/webinar_page/partials/qa-form.php:36
-msgid "Enter Your Full Name..."
-msgstr "Unesite Svoje Puno Ime..."
-
-#: inc/class.WebinarignitionManager.php:346
-msgid "Enter Your Last Name..."
-msgstr "Unesite Svoje Prezime..."
-
-#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
-msgid "Enter Your Mobile Phone Number..."
-msgstr "Unesite Svoj Broj Mobitela..."
+#| msgid "Enter Your Full Name..."
+msgid "Enter your full name"
+msgstr "Unesite svoje puno ime i prezime"
 
 #: inc/shortcode_widget.php:178
-msgid "Enter your name... "
-msgstr "Unesite svoje ime... "
+#| msgid "Enter your name... "
+msgid "Enter your name"
+msgstr "Unesite svoje ime"
 
-#: inc/class.WebinarignitionManager.php:344
-msgid "Enter Your Phone Number..."
-msgstr "Unesite Svoj Telefonski Broj..."
+#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
+#| msgid "Enter Your Phone Number..."
+msgid "Enter your phone number"
+msgstr "Unesite svoj telefonski broj"
 
 #: admin/views/tabs/webhooks_form.php:148
 msgid "Equal"
 msgstr "Jednak"
 
-#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:950
+#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:960
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
 #: inc/class.WebinarignitionAjax.php:42 inc/class.WebinarignitionAjax.php:66
 #: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
@@ -2870,14 +2900,14 @@ msgstr "Pogreška"
 msgid "Error occurs in sending email!."
 msgstr "Pogreška se javlja prilikom slanja e-pošte!"
 
-#: inc/schedule_email_live_fn.php:282 inc/schedule_email_live_fn.php:547
-#: inc/schedule_email_live_fn.php:551
+#: inc/schedule_email_live_fn.php:292 inc/schedule_email_live_fn.php:557
+#: inc/schedule_email_live_fn.php:561
 msgid "Error sending TXT to"
 msgstr "Pogreška prilikom slanja EINSINA na"
 
-#: inc/schedule_email_live_fn.php:186 inc/schedule_email_live_fn.php:215
-#: inc/schedule_email_live_fn.php:462 inc/schedule_email_live_fn.php:472
-#: inc/schedule_email_live_fn.php:483 inc/schedule_email_live_fn.php:493
+#: inc/schedule_email_live_fn.php:196 inc/schedule_email_live_fn.php:225
+#: inc/schedule_email_live_fn.php:472 inc/schedule_email_live_fn.php:482
+#: inc/schedule_email_live_fn.php:493 inc/schedule_email_live_fn.php:503
 msgid "ERROR:: Email could not be sent to"
 msgstr "Pogreška:: nije moguće poslati e-poštu na"
 
@@ -2897,7 +2927,7 @@ msgstr "Vrijeme događaja"
 msgid "Event Timezone"
 msgstr "Vremenska zona događaja"
 
-#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:616
+#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:618
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:118
 msgid "Evergreen"
 msgstr "Svakodnevno"
@@ -3011,9 +3041,10 @@ msgstr "Na primjer, mjeseci"
 msgid "Ex. Order Your Copy Now"
 msgstr "Na Primjer, Naručite Svoj Primjerak Odmah"
 
-#: UI/app/tab3.php:1779
-msgid "Ex. Please confirm that you:"
-msgstr "Bivši. Potvrdite da ste:"
+#: UI/app/tab3.php:1787
+#| msgid "Ex. Please confirm that you:"
+msgid "Ex. Please confirm that you"
+msgstr "Ex. Molimo potvrdite da ste"
 
 #: UI/app/tab2.php:357
 msgid "Ex. Please Wait - Webinar Is Loading..."
@@ -3139,13 +3170,13 @@ msgstr "Primjer: 5 (zadano je 7)"
 msgid "Example: [advanced_iframe width=\"100%\" height=\"100\"]"
 msgstr "Primjer: [advanced_iframe širina=\"100%\" visina=\"100\"]"
 
-#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
+#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1139
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1806
 msgid "Exit Fullscreen"
 msgstr "Izlaz iz načina cijelog zaslona"
 
-#: UI/dash.php:272
+#: UI/dash.php:273
 msgid "Experience WebinarIgnition live:"
 msgstr "Doživite webinarIgnition uživo:"
 
@@ -3203,7 +3234,7 @@ msgstr ""
 msgid "Extra Settings:"
 msgstr "Dodatne Postavke:"
 
-#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:786 UI/app/tab6.php:156
+#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:792 UI/app/tab6.php:156
 msgid "F j, Y"
 msgstr "F j, Y"
 
@@ -3224,48 +3255,55 @@ msgstr "Šifriranje nije uspjelo: "
 msgid "Field"
 msgstr "Polje"
 
-#: UI/app/tab3.php:1417
+#: UI/app/tab3.php:1421
 msgid "Field label / placeholder:"
 msgstr "Oznaka polja / rezervirano mjesto:"
 
-#: UI/app/tab3.php:1472
+#: UI/app/tab3.php:1476
 msgid "Field label:"
 msgstr "Oznaka polja:"
 
-#: UI/app/tab3.php:1539
+#: UI/app/tab3.php:1543
 msgid "Field name:"
 msgstr "Naziv polja:"
 
-#: UI/app/tab3.php:1476
+#: UI/app/tab3.php:1480
 msgid "Field options:"
 msgstr "Parametri polja:"
 
 #: inc/class.WebinarignitionAjax.php:102
+#: inc/lp/partials/registration_page/optin-form-generate.php:498
+#: inc/lp/partials/registration_page/optin-form-generate.php:530
+#: inc/lp/partials/registration_page/optin-form-generate.php:562
+#: inc/lp/partials/registration_page/optin-form-generate.php:592
+#: inc/lp/partials/registration_page/optin-form-generate.php:658
+#: inc/lp/partials/registration_page/optin-form-generate.php:718
 msgid "Field required"
 msgstr "Traženo polje"
 
-#: UI/app/tab3.php:1515
+#: UI/app/tab3.php:1519
 msgid "Field Type (Hidden):"
 msgstr "Vrsta polja (Skriveno):"
 
-#: UI/app/tab3.php:1406 UI/app/tab3.php:1434 UI/app/tab3.php:1461
+#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
 msgid "Field Type (Visible):"
 msgstr "Vrsta polja (vidljivo):"
 
-#: UI/app/tab3.php:1543
+#: UI/app/tab3.php:1547
 msgid "Field value:"
 msgstr "Vrijednost polja:"
 
-#: inc/callback.php:183 inc/callback.php:1099 inc/callback.php:1316
-#: inc/callback.php:2871
+#: inc/callback.php:183 inc/callback.php:1157 inc/callback.php:1386
+#: inc/callback.php:2960
 msgid "Firing registration email"
 msgstr "Završetak registracije e-mail"
 
-#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:68
+#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:74
 msgid "First"
 msgstr "Prva"
 
-#: UI/app/tab3.php:1330
+#: inc/class.WebinarignitionManager.php:370 UI/app/tab3.php:1330
+#: inc/lp/partials/registration_page/optin-form-generate.php:226
 msgid "First Name"
 msgstr "Prvo ime"
 
@@ -3273,9 +3311,13 @@ msgstr "Prvo ime"
 msgid "First Name (required)"
 msgstr "Ime (obavezno)"
 
-#: UI/app/tab3.php:1555
+#: UI/app/tab3.php:1559
 msgid "First Name field"
 msgstr "Prvo ime polja"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:249
+msgid "First name required"
+msgstr "Potrebno je ime"
 
 #: UI/app/tab3.php:63 UI/app/tab3.php:278 UI/app/tab3.php:354
 msgid "Fixed"
@@ -3337,7 +3379,7 @@ msgstr ""
 "Za buduće vebinare korisnici će biti poslani na stranicu zahvalnosti / "
 "potvrde nakon registracije. Možete ga isključiti ovdje..."
 
-#: UI/app/tab3.php:1484
+#: UI/app/tab3.php:1488
 msgid ""
 "For more control, you may specify both a value (save to database) and label "
 "(visible in dropdown) like this:"
@@ -3378,24 +3420,24 @@ msgstr "Zabraniti"
 msgid "FORM"
 msgstr "OBRAZAC"
 
-#: UI/app/tab3.php:1735 UI/app/tab3.php:1754 UI/app/tab3.php:1762
+#: UI/app/tab3.php:1743 UI/app/tab3.php:1762 UI/app/tab3.php:1770
 msgid "Form Action URL:"
 msgstr "E-mail-adresa akcije obrasca:"
 
-#: UI/app/tab3.php:1729
+#: UI/app/tab3.php:1737
 msgid "Form Builder"
 msgstr "Graditelj oblika"
 
-#: UI/app/tab3.php:1739
+#: UI/app/tab3.php:1747
 msgid "Form Method:"
 msgstr "Način obrasca:"
 
 #: inc/class.WebinarignitionLicense.php:148 UI/index.php:90 UI/index.php:134
-#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:625
+#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:627
 msgid "Free"
 msgstr "Slobodan"
 
-#: UI/dash.php:270
+#: UI/dash.php:271
 msgid "free setup, training and consulting"
 msgstr "Besplatno postavljanje, obuka i savjetovanje"
 
@@ -3424,10 +3466,15 @@ msgid "From Name"
 msgstr "U Ime"
 
 #: UI/app/tab1.php:824
+#: inc/lp/partials/registration_page/optin-form-generate.php:193
 msgid "Full Name"
 msgstr "puno ime"
 
-#: inc/wi-frontend-functions.php:2854
+#: inc/lp/partials/registration_page/optin-form-generate.php:217
+msgid "Full name required"
+msgstr "Potrebno je puno ime i prezime"
+
+#: inc/wi-frontend-functions.php:2872
 msgid "Full Name, E-mail, Created, Status, Question, Answer"
 msgstr "Puno ime, adresa e-pošte, stvoreno, Status, Pitanje, Odgovor"
 
@@ -3435,7 +3482,7 @@ msgstr "Puno ime, adresa e-pošte, stvoreno, Status, Pitanje, Odgovor"
 msgid "Full Name: "
 msgstr "puno ime: "
 
-#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
+#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1138
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1805
 msgid "Fullscreen"
@@ -3446,11 +3493,11 @@ msgstr "Cijeli zaslon"
 msgid "g:i A"
 msgstr "g:i A"
 
-#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:623
+#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:629
 msgid "g:i a"
 msgstr "g:i a"
 
-#: UI/app/tab3.php:1774
+#: UI/app/tab3.php:1782
 msgid "GDPR Heading"
 msgstr "Naslov GDPR"
 
@@ -3488,7 +3535,7 @@ msgstr "Dohvatite kod narudžbe"
 msgid "get plan here"
 msgstr "Nabavite plan ovdje"
 
-#: UI/app/tab3.php:2025
+#: UI/app/tab3.php:2035
 msgid "Get Registration Notices"
 msgstr "Primajte obavijesti o registraciji"
 
@@ -3597,7 +3644,7 @@ msgstr "Idite Na Stranicu Za Prijavu"
 msgid "Go Ultimate"
 msgstr "U konačnici"
 
-#: inc/wi-frontend-templates-functions.php:1760
+#: inc/wi-frontend-templates-functions.php:1776
 #: inc/lp/thankyou_cp_preview.php:361 inc/lp/thankyou_cp_preview.php:376
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:41
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:75
@@ -3628,10 +3675,10 @@ msgstr "Dobro, prijavimo se."
 msgid "Greater Than (number)"
 msgstr "Veće od (broj)"
 
-#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
+#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1150
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1481
-#: UI/app/tab3.php:1492
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1485
+#: UI/app/tab3.php:1496
 msgid "Green"
 msgstr "Zelena"
 
@@ -3667,13 +3714,12 @@ msgstr "H:I"
 msgid "has asked a question in the"
 msgstr "postavio pitanje u"
 
-#: inc/callback.php:1236 inc/callback.php:1359
+#: inc/callback.php:1307 inc/callback.php:1429
 msgid "has just registered for your webinar"
 msgstr "Upravo ste se prijavili za webinar"
 
-#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:142
-#: inc/ex/ex.php:57 inc/ex/ex-example.php:57
-#: inc/lp/partials/registration_page/optin-form-generate.php:422
+#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:152
+#: inc/ex/ex.php:61 inc/ex/ex-example.php:61
 msgid "Have read and understood our Privacy Policy"
 msgstr "Pročitali i razumjeli našu Politiku privatnosti"
 
@@ -3718,7 +3764,7 @@ msgstr "Boja zaglavlja"
 msgid "Hello"
 msgstr "Pozdrav"
 
-#: UI/app/tab3.php:1497
+#: UI/app/tab3.php:1501
 msgid "Help?"
 msgstr "Pomoći?"
 
@@ -3748,7 +3794,7 @@ msgstr "Evo teksta koji će se prikazati kada otključaju nagradu..."
 msgid "Here is the webinar information you've just signed up for..."
 msgstr "Evo informacija o vebinaru na koji ste se upravo prijavili..."
 
-#: inc/class.WebinarignitionManager.php:1592
+#: inc/class.WebinarignitionManager.php:1619
 msgid "Here is your email verification code."
 msgstr "Evo vašeg e-mail verifikacijskog koda."
 
@@ -3837,11 +3883,11 @@ msgstr "Bok %s,"
 msgid "Hi %s."
 msgstr "Bok %s."
 
-#: UI/app/tab3.php:1445
+#: UI/app/tab3.php:1449
 msgid "Hidden Field Value:"
 msgstr "Vrijednost skrivenog polja:"
 
-#: UI/app/tab3.php:1682
+#: UI/app/tab3.php:1655
 msgid "Hidden Fields"
 msgstr "Skrivena polja"
 
@@ -3902,11 +3948,11 @@ msgstr "Domaćin"
 msgid "Host Email Address"
 msgstr "Adresa E-Pošte Domaćina"
 
-#: inc/assets/class-admin-scripts.php:220
+#: inc/assets/class-admin-scripts.php:265
 msgid "Host Member First Name"
 msgstr "Ime Sudionika Domaćina"
 
-#: inc/assets/class-admin-scripts.php:221
+#: inc/assets/class-admin-scripts.php:266
 msgid "Host Member Last Name"
 msgstr "Prezime Sudionika Domaćina"
 
@@ -3933,7 +3979,7 @@ msgstr "Domaćin:"
 msgid "host@example.com"
 msgstr "host@example.com"
 
-#: inc/assets/class-admin-scripts.php:219 UI/app/tab8.php:1649
+#: inc/assets/class-admin-scripts.php:264 UI/app/tab8.php:1649
 msgid "host_member_email@example.com"
 msgstr "host_member_email@example.com"
 
@@ -3948,7 +3994,7 @@ msgstr "Domaćini"
 msgid "Hosts: %s"
 msgstr "Broj korisnika: % s"
 
-#: inc/wi-frontend-functions.php:2689
+#: inc/wi-frontend-functions.php:2707
 #: inc/class.WebinarignitionPowerupsShortcodes.php:904
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1491
 msgid "Hour"
@@ -3962,7 +4008,7 @@ msgstr "Sat Vremena Nakon Obavijesti"
 msgid "Hour Before Notification"
 msgstr "Sat Vremena Prije Obavijesti"
 
-#: inc/wi-frontend-functions.php:2679
+#: inc/wi-frontend-functions.php:2697
 #: inc/class.WebinarignitionPowerupsShortcodes.php:894
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1481
 msgid "Hours"
@@ -3997,7 +4043,7 @@ msgstr "http://yoursite.com/banner-image.png"
 msgid "http://yoursite.com/cta-image.png"
 msgstr "http://yoursite.com/cta-image.png"
 
-#: UI/app/tab3.php:1967
+#: UI/app/tab3.php:1977
 msgid "http://yoursite.com/custom-optin-image.png"
 msgstr "http://yoursite.com/custom-optin-image.png"
 
@@ -4017,7 +4063,20 @@ msgstr "http://yoursite.com/webinar-name"
 msgid "https://webinarignition.com"
 msgstr "https://webinarignition.com"
 
-#: inc/wi-frontend-templates-functions.php:1804
+#: inc/lp/partials/registration_page/optin-form-generate.php:775
+#| msgid "Accept our Terms &amp; Conditions"
+msgid "I accept the Terms & Conditions"
+msgstr "Prihvaćam Uvjete i odredbe"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:744
+msgid "I have read and understood the Privacy Policy"
+msgstr "Pročitao sam i razumio/la Pravila o privatnosti"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:808
+msgid "I want to be added to your mailing list"
+msgstr "Želim biti dodan na vašu mailing listu"
+
+#: inc/wi-frontend-templates-functions.php:1820
 #: inc/lp/thankyou_cp_preview.php:366 inc/lp/thankyou_cp_preview.php:381
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:46
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:84
@@ -4035,7 +4094,7 @@ msgstr "Kopirajte gumb za Zinin / zininin"
 msgid "id:"
 msgstr "Id:"
 
-#: inc/assets/class-admin-scripts.php:242
+#: inc/assets/class-admin-scripts.php:287
 msgid ""
 "If all went well, the data should be in your autoresponder list. Check your "
 "autoresponder list to confirm."
@@ -4051,7 +4110,7 @@ msgstr ""
 "Ako je sve prošlo dobro, podaci bi trebali biti na vašem popisu automatskih "
 "odgovora. Provjerite popis automatskih odgovora da biste potvrdili."
 
-#: inc/assets/class-frontend-scripts.php:59
+#: inc/assets/class-frontend-scripts.php:65
 msgid ""
 "If Mix iframe non iframe Shortcode, it won't work properly and it's not "
 "recommended. If you have an [advanced_iframe...] shortcode and you want to "
@@ -4221,7 +4280,7 @@ msgid "If you select overlay, CTA section will cover your webinar video."
 msgstr ""
 "Ako odaberete preklapanje, odjeljak CTA pokrit će vaš videozapis s webinara."
 
-#: UI/app/tab3.php:1489
+#: UI/app/tab3.php:1493
 msgid "If you want allow empty value put like this:"
 msgstr "Ako želite dopustiti praznu Vrijednost, unesite je na sljedeći način:"
 
@@ -4352,7 +4411,7 @@ msgstr ""
 "U besplatnoj verziji: Možete kreirati neograničene webinare uživo s "
 "neograničenim registracijama, ali sa starim dizajnom sobe za webinare."
 
-#: inc/assets/class-admin-scripts.php:239
+#: inc/assets/class-admin-scripts.php:284
 msgid "In order to test your AR integration setup, these steps may help:"
 msgstr ""
 "Da biste testirali postavke integracije ALINSA, sljedeći koraci mogu vam "
@@ -4366,7 +4425,7 @@ msgstr ""
 "U konzoli ćete pronaći svoje tragove, pitanja, pozive na akciju (samo uživo)."
 ".."
 
-#: inc/assets/class-admin-scripts.php:241
+#: inc/assets/class-admin-scripts.php:286
 msgid ""
 "In the new window, fill in the registration form with dummy info for testing,"
 " then click <strong>register</strong>."
@@ -4406,7 +4465,8 @@ msgstr "U Ultimate verziji: Imate neograničen broj zimzelenih registracija."
 msgid "Inactive"
 msgstr "Neaktivan"
 
-#: UI/dash.php:269
+#. %s: website page link.
+#: UI/dash.php:270
 #, php-format
 msgid "including %s"
 msgstr "uključujući %s"
@@ -4488,8 +4548,8 @@ msgstr "Ovdje unesite svoj tajni ključ VideoSDK-a"
 msgid "Insert Image"
 msgstr "Umetni sliku"
 
-#: inc/assets/class-admin-scripts.php:129
-#: inc/assets/class-admin-scripts.php:155
+#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:190
 msgid "Insert image"
 msgstr "Umetni sliku"
 
@@ -4497,7 +4557,7 @@ msgstr "Umetni sliku"
 msgid "Insert test email address from mail-tester.com"
 msgstr "Zalijepite probnu adresu e-pošte iz mail-tester.com"
 
-#: inc/assets/class-admin-scripts.php:131
+#: inc/assets/class-admin-scripts.php:192
 msgid "Insert video"
 msgstr "Umetni video"
 
@@ -4507,12 +4567,12 @@ msgstr "Instalirajte napredni iframe"
 
 #: inc/autowebinar_get_dates.php:149
 #: vendor/webinarignitiongrid/class.wig.php:367
-#: vendor/webinarignitiongrid/class.wig.php:412
-#: vendor/webinarignitiongrid/class.wig.php:553
+#: vendor/webinarignitiongrid/class.wig.php:415
+#: vendor/webinarignitiongrid/class.wig.php:555
 msgid "Instant Access"
 msgstr "Trenutni Pristup"
 
-#: UI/app/tab3.php:2015
+#: UI/app/tab3.php:2025
 msgid ""
 "Instead of redirecting the user to the WebinarIgnition confirmation page, "
 "the user will be redirected to a custom thank you page that you define here."
@@ -4540,7 +4600,7 @@ msgstr ""
 msgid "Integration"
 msgstr "Integracija"
 
-#: inc/assets/class-admin-scripts.php:244
+#: inc/assets/class-admin-scripts.php:289
 msgid "Integration Tutorials"
 msgstr "Vodiči za integraciju"
 
@@ -4602,7 +4662,7 @@ msgstr ""
 msgid "j. F Y"
 msgstr "j. F Y"
 
-#: inc/assets/class-admin-scripts.php:222 UI/app/tab8.php:1539
+#: inc/assets/class-admin-scripts.php:267 UI/app/tab8.php:1539
 #: UI/app/tab8.php:1658
 msgid "John"
 msgstr "Ivan"
@@ -4625,7 +4685,8 @@ msgstr "john.doe@maildomain.com"
 msgid "john.smith@gmail.com"
 msgstr "john.smith@gmail.com"
 
-#: UI/dash.php:275
+#. %s: website page link.
+#: UI/dash.php:277
 #, php-format
 msgid "Join the %s"
 msgstr "Pridružite se %s"
@@ -4693,7 +4754,7 @@ msgstr "Samo obrazac za podsjetnike na snijeg"
 msgid "KB article: Paid webinars"
 msgstr "Članak u KB: plaćeni vebinari"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Keep Default"
 msgstr "Spremi zadanu vrijednost"
 
@@ -4701,12 +4762,12 @@ msgstr "Spremi zadanu vrijednost"
 msgid "Keep Defaults"
 msgstr "Spremi zadane vrijednosti"
 
-#: inc/assets/class-admin-scripts.php:257
+#: inc/assets/class-admin-scripts.php:302
 msgid "Kindly select a future date instead of previous to save the webinar."
 msgstr ""
 "Molimo odaberite budući datum umjesto prethodnog da biste spremili webinar."
 
-#: inc/assets/class-admin-scripts.php:256
+#: inc/assets/class-admin-scripts.php:301
 msgid ""
 "Kindly select a future date instead of previous to save the webinar. Hint: "
 "If like to do an instant participant test, register for webinar from "
@@ -4759,11 +4820,11 @@ msgstr "Postavke odredišne stranice:"
 msgid "Language"
 msgstr "Jezik"
 
-#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:69
+#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:75
 msgid "Last"
 msgstr "Posljednji"
 
-#: UI/app/tab3.php:1331
+#: inc/class.WebinarignitionManager.php:371 UI/app/tab3.php:1331
 msgid "Last Name"
 msgstr "prezime"
 
@@ -4771,9 +4832,13 @@ msgstr "prezime"
 msgid "Last Name (required)"
 msgstr "Prezime (obavezno)"
 
-#: UI/app/tab3.php:1559
+#: UI/app/tab3.php:1563
 msgid "Last Name field"
 msgstr "Polje prezimena"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:285
+msgid "Last name required"
+msgstr "Obavezno prezime"
 
 #: UI/app/tab2.php:1483 UI/app/tab2.php:1562
 msgid "Latecomer Redirect URL"
@@ -4863,7 +4928,7 @@ msgstr "Ograničenje će se resetirati u %s."
 msgid "Link To WebinarIgnition"
 msgstr "Poveznica Na Vebinar"
 
-#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
+#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1133
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1800
 msgid "LIVE"
@@ -4943,7 +5008,7 @@ msgstr "Boja vebinara uživo"
 msgid "Live Webinar Copy"
 msgstr "Kopija vebinara uživo"
 
-#: UI/dash.php:276
+#: UI/dash.php:278
 #| msgid "live webinar next Thursday"
 msgid "live webinar next Thursday (English)"
 msgstr "webinar uživo sljedećeg četvrtka (engleski)"
@@ -4957,7 +5022,7 @@ msgstr "Odjeljak o tome-adrese uživo na internetu"
 msgid "Livestreamingservice dashboard URL"
 msgstr "E-adresa nadzorne ploče e-pošte e-mail"
 
-#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
+#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1136
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1803
 msgid "Loaded"
@@ -4972,11 +5037,11 @@ msgstr "Učitavanje dostupnih datuma"
 msgid "Loading URL..."
 msgstr "-Adresa za preuzimanje..."
 
-#: inc/assets/class-frontend-scripts.php:64
+#: inc/assets/class-frontend-scripts.php:70
 msgid "Loading..."
 msgstr "Utovar..."
 
-#: inc/callback.php:2635
+#: inc/callback.php:2713
 msgid "Local Time"
 msgstr "lokalno vrijeme"
 
@@ -5000,14 +5065,14 @@ msgstr "Dugo"
 msgid "Looks like you already watching this webinar on another device/browser."
 msgstr "Čini se da ovaj vebinar već gledate na drugom uređaju / pregledniku."
 
-#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
+#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1153
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1820
 msgid "Magenta"
 msgstr "Magenta"
 
-#: inc/schedule_email_live_fn.php:183 inc/schedule_email_live_fn.php:212
-#: inc/schedule_email_live_fn.php:468 inc/schedule_email_live_fn.php:489
+#: inc/schedule_email_live_fn.php:193 inc/schedule_email_live_fn.php:222
+#: inc/schedule_email_live_fn.php:478 inc/schedule_email_live_fn.php:499
 msgid "Mail Sent."
 msgstr "Pošta Je Poslana."
 
@@ -5019,11 +5084,11 @@ msgstr "Adresa e-pošte Mail-tester"
 msgid "MailChimp Integration Tutorial"
 msgstr "Vodič za integraciju MailChimpa"
 
-#: UI/app/tab3.php:1357
+#: UI/app/tab3.php:1360
 msgid "Mailing List"
 msgstr "Popis e-pošte"
 
-#: UI/app/tab3.php:1586
+#: UI/app/tab3.php:1594
 msgid "Mailing List Checkbox"
 msgstr "Potvrdni okvir mailing liste"
 
@@ -5091,8 +5156,8 @@ msgstr "Upravljajte Svojim Potencijalnim Klijentima"
 msgid "Map"
 msgstr "Karta"
 
-#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
-#: UI/app/tab3.php:1519
+#: UI/app/tab3.php:1414 UI/app/tab3.php:1442 UI/app/tab3.php:1469
+#: UI/app/tab3.php:1523
 msgid "Map to AR Form Field"
 msgstr "Uskladi s (polje obrasca za EINSIN):"
 
@@ -5109,7 +5174,7 @@ msgstr "Medijateka"
 msgid "Meeting"
 msgstr "Sastanak"
 
-#: inc/assets/class-admin-scripts.php:217 UI/app/tab8.php:1645
+#: inc/assets/class-admin-scripts.php:262 UI/app/tab8.php:1645
 msgid "Member Email"
 msgstr "E-pošta člana"
 
@@ -5149,19 +5214,19 @@ msgstr "Naslov Meta stranice"
 msgid "Mini Countdown Area"
 msgstr "Mini zona odbrojavanja"
 
-#: inc/wi-frontend-functions.php:2690
+#: inc/wi-frontend-functions.php:2708
 #: inc/class.WebinarignitionPowerupsShortcodes.php:905
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1492
 msgid "Minute"
 msgstr "Minuta"
 
-#: inc/wi-frontend-functions.php:2680
+#: inc/wi-frontend-functions.php:2698
 #: inc/class.WebinarignitionPowerupsShortcodes.php:895
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1482
 msgid "Minutes"
 msgstr "Minuta"
 
-#: inc/schedule_email_live_fn.php:161 admin/messages/free-license.php:42
+#: admin/messages/free-license.php:42
 msgid "minutes"
 msgstr "minuta"
 
@@ -5177,13 +5242,13 @@ msgstr "Moderne kartice vebinara"
 msgid "Monday"
 msgstr "Ponedjeljak"
 
-#: inc/wi-frontend-functions.php:2686
+#: inc/wi-frontend-functions.php:2704
 #: inc/class.WebinarignitionPowerupsShortcodes.php:901
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1488
 msgid "Month"
 msgstr "Mjesec"
 
-#: inc/wi-frontend-functions.php:2676
+#: inc/wi-frontend-functions.php:2694
 #: inc/class.WebinarignitionPowerupsShortcodes.php:891
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1478
 msgid "Months"
@@ -5197,7 +5262,7 @@ msgstr ""
 "Višestruki pozivi na akciju za povećanje prodaje prikazivanjem relevantnog "
 "sadržaja na video sloju sobe za webinar ili bočnoj traci"
 
-#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
+#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1140
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1807
 msgid "Mute"
@@ -5215,7 +5280,7 @@ msgstr "Rezervirano mjesto polja Imena"
 msgid "Name will be also used for pretty url. ie:"
 msgstr "Ime će se također koristiti za lijepi url. Ie:"
 
-#: UI/app/tab3.php:2042 UI/app/tab8.php:184 UI/app/tab8.php:356
+#: UI/app/tab3.php:2052 UI/app/tab8.php:184 UI/app/tab8.php:356
 #: UI/app/tab8.php:563 UI/app/tab8.php:765 UI/app/tab8.php:968
 #: UI/app/tab8.php:1172
 msgid "name@example.com"
@@ -5254,17 +5319,17 @@ msgstr "Novi naziv polja"
 msgid "New field value"
 msgstr "Nova vrijednost polja"
 
-#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:661
-#: inc/callback.php:1099 inc/callback.php:1316 inc/callback.php:2857
-#: inc/callback.php:2871
+#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:666
+#: inc/callback.php:1157 inc/callback.php:1386 inc/callback.php:2946
+#: inc/callback.php:2960
 msgid "New Lead Added"
 msgstr "Dodano novo vodstvo"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "New Registration For"
 msgstr "Nova registracija za"
 
-#: inc/callback.php:1357
+#: inc/callback.php:1427
 msgid "New Registration For Webinar"
 msgstr "Sljedeći članakNovosti o webinaru"
 
@@ -5272,7 +5337,7 @@ msgstr "Sljedeći članakNovosti o webinaru"
 msgid "New Tab"
 msgstr "Nova kartica"
 
-#: admin/views/tabs/changelog.php:115
+#: admin/views/tabs/changelog.php:244
 msgid "New updates available!"
 msgstr "Dostupna su nova ažuriranja!"
 
@@ -5294,11 +5359,11 @@ msgstr "Naziv nove kategorije webinara"
 msgid "New webinar room design with flexible sidebar"
 msgstr "Novi dizajn sobe za webinar s fleksibilnom bočnom trakom"
 
-#: inc/assets/class-frontend-scripts.php:70
+#: inc/assets/class-frontend-scripts.php:76
 msgid "Next"
 msgstr "Sljedeći"
 
-#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab2.php:684
+#: UI/create.php:316 inc/assets/class-admin-scripts.php:318 UI/app/tab2.php:684
 #: UI/app/tab2.php:981 UI/app/tab2.php:1279 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:39 admin/views/tabs/smtp.php:66
 #: admin/views/tabs/smtp.php:126
@@ -5309,21 +5374,25 @@ msgstr "Ne."
 msgid "No BG transparency is applicable for sidebar CTA"
 msgstr "Za CTA bočne trake nije primjenjiva prozirnost BG-a"
 
-#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
+#: inc/wi-frontend-functions.php:2062 inc/wi-frontend-functions.php:2346
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1170
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1837
 msgid "No compatible source was found for this media."
 msgstr "Nije pronađen kompatibilni izvor za ovaj medij."
 
-#: inc/assets/class-frontend-scripts.php:60
+#: inc/assets/class-frontend-scripts.php:66
 msgid "No data available in table"
 msgstr "Podaci u tablici nedostaju"
 
-#: inc/schedule_email_live_fn.php:287
+#: inc/lp/partials/registration_page/delayed-dates.php:29
+msgid "No date available"
+msgstr "Nije dostupan datum"
+
+#: inc/schedule_email_live_fn.php:297
 msgid "No leads to send TXT to."
 msgstr "Nema tragova za slanje tekstualne poruke."
 
-#: inc/assets/class-frontend-scripts.php:67
+#: inc/assets/class-frontend-scripts.php:73
 msgid "No matching records found"
 msgstr "Nisu pronađeni odgovarajući unosi"
 
@@ -5351,15 +5420,15 @@ msgstr "Nije dostupno - može ga vidjeti samo administrator / voditelj vebinara"
 msgid "Not Equal"
 msgstr "Nije jednako"
 
-#: inc/callback.php:861
+#: inc/callback.php:866
 msgid "Not sending new user sign-up notification email to admin"
 msgstr "Ne slanje novog korisnika Prijavljivanje obavijesti e-mail na Admin"
 
-#: inc/callback.php:169 inc/callback.php:2857
+#: inc/callback.php:169 inc/callback.php:2946
 msgid "Not sending registration email (DISABLED)"
 msgstr "Ne pošaljite registraciju e-mail (neaktivno)"
 
-#: inc/callback.php:672
+#: inc/callback.php:677
 msgid "Not sending user sign-up email"
 msgstr "Ne šalje korisnika Sign-Up e-mail"
 
@@ -5459,7 +5528,7 @@ msgstr "Napomena: Datum vebinara"
 msgid "Notice:"
 msgstr "Obavijest:"
 
-#: UI/app/tab3.php:2039
+#: UI/app/tab3.php:2049
 msgid "Notification Email"
 msgstr "E-pošta s obavijestima"
 
@@ -5514,7 +5583,7 @@ msgstr ""
 "Na drugim platformama za hosting preporučujemo da se obratite podršci za "
 "hosting kako biste primijenili tu postavku."
 
-#: UI/dash.php:281
+#: UI/dash.php:283
 msgid "on-demand demo webinar"
 msgstr "Demo webinar na zahtjev"
 
@@ -5527,7 +5596,7 @@ msgstr "URL za registraciju jednim klikom:"
 msgid "Only one set of shortcodes can be used per page!"
 msgstr "Po stranici se može koristiti samo jedan skup kratkih kodova!"
 
-#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
+#: inc/wi-frontend-functions.php:2049 inc/wi-frontend-functions.php:2333
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1157
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1824
 msgid "Opacity"
@@ -5541,19 +5610,19 @@ msgstr "Sljedeći Članak Opt-in 4 uspjeh"
 msgid "Opt-in for More Free Registrations, License Options"
 msgstr "Uključite se za više besplatnih registracija, opcija licence"
 
-#: UI/app/tab3.php:1951
+#: UI/app/tab3.php:1961
 msgid "Optin Button Color"
 msgstr "Boja gumba za odabir"
 
-#: UI/app/tab3.php:1976
+#: UI/app/tab3.php:1986
 msgid "Optin Button Copy"
 msgstr "Gumb Za Odabir Kopiranja"
 
-#: UI/app/tab3.php:1939
+#: UI/app/tab3.php:1949
 msgid "Optin Button Style"
 msgstr "Stil gumba za odabir"
 
-#: UI/app/tab3.php:1994
+#: UI/app/tab3.php:2004
 msgid "Optin Closed Message"
 msgstr "Odaberite Zatvorenu Poruku"
 
@@ -5570,7 +5639,7 @@ msgstr "Polja obrasca"
 msgid "Optin Headline"
 msgstr "Naslov Optin"
 
-#: UI/app/tab3.php:1985
+#: UI/app/tab3.php:1995
 msgid "Optin Spam Notice"
 msgstr "Obavijest o junk e-pošti"
 
@@ -5587,7 +5656,7 @@ msgstr ""
 msgid "Optional:: Countdown"
 msgstr "Izborno:: Odbrojavanje"
 
-#: UI/dash.php:278
+#: UI/dash.php:280
 msgid "or the"
 msgstr "ili"
 
@@ -5671,7 +5740,7 @@ msgstr "Nametnuti"
 msgid "Overview of your webinar campaign..."
 msgstr "Pregled vaše kampanje..."
 
-#: vendor/webinarignitiongrid/class.wig.php:622
+#: vendor/webinarignitiongrid/class.wig.php:624
 msgid "Paid"
 msgstr "Plaća"
 
@@ -5713,6 +5782,15 @@ msgstr "Kategorija webinara za roditelje:"
 msgid "Participants"
 msgstr "Sudionici"
 
+#: UI/app/tab3.php:1333
+#: inc/lp/partials/registration_page/optin-form-generate.php:336
+msgid "Participation Reason"
+msgstr "Razlog sudjelovanja"
+
+#: UI/app/tab3.php:1571
+msgid "Participation Reason field"
+msgstr "Polje Razlog sudjelovanja"
+
 #. %s: user's password
 #: inc/Functions/extra_functions.php:880
 #, php-format
@@ -5731,7 +5809,7 @@ msgstr ""
 "Zalijepite svoj CSV u područje ispod. <b>Morate slijediti ovaj format: IME, "
 "E-POŠTA, TELEFON"
 
-#: inc/assets/class-frontend-scripts.php:74
+#: inc/assets/class-frontend-scripts.php:80
 msgid "Paste This iFrame Code On Your Download Page:"
 msgstr "Zalijepite ovaj iFrame kod na stranicu za preuzimanje:"
 
@@ -5746,7 +5824,7 @@ msgid ""
 "Paste your secret key in the Stripe Secret Key field, which you can get from"
 msgstr "Umetnite svoj tajni ključ u polje za spavanje koje možete dobiti od"
 
-#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
+#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1128
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1795
 msgid "Pause"
@@ -5784,25 +5862,34 @@ msgstr "Uspješno plaćanje!"
 msgid "Performance"
 msgstr "Izvođenje"
 
-#: UI/app/tab1.php:826 UI/app/tab3.php:1334
+#: UI/app/tab1.php:826 UI/app/tab3.php:1335
+#: inc/lp/partials/registration_page/optin-form-generate.php:429
 msgid "Phone"
 msgstr "Telefon"
 
-#: UI/app/tab3.php:1571
+#: UI/app/tab3.php:1579
 msgid "Phone field"
 msgstr "Telefonsko polje"
+
+#: inc/class.WebinarignitionManager.php:369
+msgid "Phone Number"
+msgstr "Telefonski broj"
 
 #: UI/app/tab2.php:2022
 msgid "Phone Number Color"
 msgstr "Boja telefonskog broja"
 
-#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
+#: inc/lp/partials/registration_page/optin-form-generate.php:464
+msgid "Phone number required"
+msgstr "Potreban je telefonski broj"
+
+#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1127
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1794
 msgid "Play"
 msgstr "Igra"
 
-#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
+#: inc/wi-frontend-functions.php:2064 inc/wi-frontend-functions.php:2348
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1172
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1839
 msgid "Play Video"
@@ -5825,6 +5912,10 @@ msgstr ""
 "Molimo dodajte podršku @ Webinarignition.Com vašem listu i adresnoj knjizi "
 "kako bi vam uspješni tutoriali sigurno došli."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:623
+msgid "Please check this box to proceed"
+msgstr "Označite ovaj okvir za nastavak"
+
 #. %s: Opt-in button text
 #: inc/class.WebinarignitionLicense.php:683
 #, php-format
@@ -5835,32 +5926,50 @@ msgstr ""
 "Kliknite gumb \"%s\" u gornjem desnom kutu, kliknite gumb \"Dopusti i "
 "nastavi\" na sljedećoj stranici da biste dobili:"
 
-#: inc/wi-frontend-templates-functions.php:3691 UI/app/tab3.php:1779
-msgid "Please confirm that you:"
-msgstr "Potvrdite da ste:"
+#: inc/wi-frontend-templates-functions.php:3725 UI/app/tab3.php:1787
+#| msgid "Please confirm that you:"
+msgid "Please confirm that you"
+msgstr "Molimo potvrdite da ste"
 
 #: templates/notices/license-activated-but-free-plugin.php:18
 msgid "Please download the premium version you already paid for here"
 msgstr "Ovdje preuzmite premium verziju koju ste već platili"
 
-#: inc/assets/class-frontend-scripts.php:47
-msgid "Please enter a valid email and try again..."
-msgstr "Molimo vas da unesete važeći e-mail i pokušajte ponovno..."
+#: inc/assets/class-frontend-scripts.php:53
+#| msgid "Please enter a valid email and try again..."
+msgid "Please enter a valid email address"
+msgstr "Unesite valjanu adresu e-pošte"
 
 #: inc/Functions/extra_functions.php:606
 #| msgid "Please enter the code was sent to your email."
 msgid "Please enter the code. It was sent to your email."
 msgstr "Unesite kod. Poslan je na vašu e-poštu."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:109
+msgid "Please fill the required fields *"
+msgstr "Molimo ispunite obavezna polja *"
+
 #: inc/lp/partials/registration_page/optin-headline.php:36
 msgid "Please finalize your registration by filling out the form below:"
 msgstr "Dovršite registraciju ispunjavanjem obrasca u nastavku:"
 
-#: inc/assets/class-frontend-scripts.php:54
+#: inc/assets/class-frontend-scripts.php:60
 msgid "Please install and activate the Advance Iframe plugin"
 msgstr "Instalirajte i aktivirajte dodatak Advance Iframe"
 
-#: inc/assets/class-frontend-scripts.php:57
+#: inc/callback.php:3870
+msgid ""
+"Please make sure to exclude our script \"webinarignition-auto-register\" "
+"from being deferred or optimized, otherwise it may break functionality."
+msgstr ""
+"Obavezno isključite našu skriptu \"webinarignition-auto-register\" iz odgode "
+"ili optimizacije, inače može prekinuti funkcionalnost."
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:695
+msgid "Please select an option"
+msgstr "Molimo odaberite opciju"
+
+#: inc/assets/class-frontend-scripts.php:63
 msgid "Please set the option Display CTA in iFrame to \"on\""
 msgstr "Postavite opciju Prikaži CTA u iFrameu na \"uključeno\""
 
@@ -5889,7 +5998,7 @@ msgstr "POST"
 msgid "Powered by"
 msgstr "Pokreće ga"
 
-#: inc/assets/class-admin-scripts.php:152
+#: inc/assets/class-admin-scripts.php:129
 msgid "Powered By WebinarIgnition"
 msgstr "Djeluje Na Temelju Ainsuin"
 
@@ -5931,11 +6040,11 @@ msgstr "Pregled stranice vebinara"
 msgid "Preview Webinar Replay"
 msgstr "Pregled ponavljanja vebinara"
 
-#: inc/callback.php:4343 UI/app/tab6.php:208 UI/app/tab6.php:245
+#: inc/callback.php:4397 UI/app/tab6.php:208 UI/app/tab6.php:245
 msgid "Preview:"
 msgstr "Predviđanje :"
 
-#: inc/assets/class-frontend-scripts.php:71
+#: inc/assets/class-frontend-scripts.php:77
 msgid "Previous"
 msgstr "Prethodna"
 
@@ -5944,21 +6053,20 @@ msgid "Price Plans"
 msgstr "Cijene planova"
 
 #: inc/wi-admin-functions.php:62 inc/class-wi-emails.php:47
-#: inc/class.WebinarignitionPowerupsShortcodes.php:459
-#: inc/assets/class-admin-scripts.php:97 UI/app/tab3.php:1355
+#: inc/class.WebinarignitionPowerupsShortcodes.php:459 UI/app/tab3.php:1358
 #: inc/lp/partials/powered_by.php:10 admin/views/tabs/general.php:38
 msgid "Privacy Policy"
 msgstr "Politika privatnosti"
 
-#: UI/app/tab3.php:1576
+#: UI/app/tab3.php:1584
 msgid "Privacy Policy Checkbox"
 msgstr "Potvrdni okvir Pravila o privatnosti"
 
-#: inc/assets/class-frontend-scripts.php:65
+#: inc/assets/class-frontend-scripts.php:71
 msgid "Processing..."
 msgstr "Rukovanje..."
 
-#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
+#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1137
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1804
 msgid "Progress"
@@ -5984,7 +6092,7 @@ msgstr "Zaštićeni ID olova"
 msgid "Protected webinar ID"
 msgstr "Zaštićeni ID vebinara"
 
-#: inc/assets/class-admin-scripts.php:235
+#: inc/assets/class-admin-scripts.php:280
 msgid "Provide a phone number to send the SMS to."
 msgstr "Navedite telefonski broj za slanje poruke o e-pošti."
 
@@ -6081,12 +6189,12 @@ msgstr "Rezervirano mjesto polja pitanja"
 msgid "Question Notifications"
 msgstr "Obavijesti o pitanjima"
 
-#: inc/callback.php:1701
+#: inc/callback.php:1770
 msgid "Question successfully deleted"
 msgstr "Pitanje uspješno uklonjeno"
 
-#: inc/callback.php:1518 inc/callback.php:1519 inc/callback.php:1520
-#: inc/callback.php:1554 inc/callback.php:1555 inc/callback.php:1556
+#: inc/callback.php:1586 inc/callback.php:1587 inc/callback.php:1588
+#: inc/callback.php:1623 inc/callback.php:1624 inc/callback.php:1625
 #: inc/callback2.php:1760 inc/callback2.php:1770 inc/callback2.php:1771
 #: inc/callback2.php:1845 inc/callback2.php:1852 inc/callback2.php:1853
 msgid "Questions From Your Webinar"
@@ -6124,12 +6232,16 @@ msgstr "Pročitaj više"
 msgid "Read More..."
 msgstr "opširnije..."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:361
+msgid "Reason required"
+msgstr "Potreban je razlog"
+
 #: UI/shortcodes_descriptions/reg-banner.php:14
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:11
 msgid "Recommended Shortcodes"
 msgstr "Preporučeni kratki kodovi"
 
-#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
+#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1149
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1816
 msgid "Red"
@@ -6161,8 +6273,8 @@ msgid "Register Button URL"
 msgstr "UPSIN-adresa gumba za prijavu"
 
 #: inc/shortcode_widget.php:214
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
 msgid "Register For The Webinar"
 msgstr "Registrirajte Se Za Vebinar"
 
@@ -6182,21 +6294,21 @@ msgstr "Registriran"
 msgid "Registrants Information"
 msgstr "Podaci o podnositeljima registracije"
 
-#: inc/ex/ex.php:176 inc/ex/ex-example.php:169
+#: inc/ex/ex.php:183 inc/ex/ex-example.php:173
 msgid "Registration date"
 msgstr "Datum registracije"
 
-#: inc/callback.php:315 inc/callback.php:320 inc/callback.php:817
-#: inc/callback.php:822 inc/callback.php:1222 inc/callback.php:1227
-#: inc/callback.php:1345 inc/callback.php:1351 inc/callback.php:1983
-#: inc/callback.php:1988 inc/callback.php:3003 inc/callback.php:3008
-#: inc/callback.php:3503 inc/callback.php:3508
+#: inc/callback.php:321 inc/callback.php:326 inc/callback.php:822
+#: inc/callback.php:827 inc/callback.php:1293 inc/callback.php:1298
+#: inc/callback.php:1415 inc/callback.php:1421 inc/callback.php:2062
+#: inc/callback.php:2067 inc/callback.php:3093 inc/callback.php:3098
+#: inc/callback.php:3477 inc/callback.php:3482
 msgid "Registration email could not be sent to"
 msgstr "Prijava e-pošte ne može se poslati na"
 
-#: inc/callback.php:317 inc/callback.php:819 inc/callback.php:1224
-#: inc/callback.php:1348 inc/callback.php:1985 inc/callback.php:3005
-#: inc/callback.php:3505
+#: inc/callback.php:323 inc/callback.php:824 inc/callback.php:1295
+#: inc/callback.php:1418 inc/callback.php:2064 inc/callback.php:3095
+#: inc/callback.php:3479
 msgid "Registration email has been sent."
 msgstr "Prijava e-pošte je poslata."
 
@@ -6245,7 +6357,7 @@ msgstr "Kratki kod za registraciju"
 msgid "Registrations Are Closed! %1$s (%2$s)"
 msgstr "Prijave su zatvorene! %s (%s)"
 
-#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
+#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1132
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1799
 msgid "Remaining Time"
@@ -6255,12 +6367,12 @@ msgstr "Preostalo Vrijeme"
 msgid "Remind Yourself Of The Event"
 msgstr "Podsjetite Se Na Ovaj Događaj"
 
-#: UI/app/tab3.php:1422 UI/app/tab3.php:1450 UI/app/tab3.php:1504
-#: UI/app/tab3.php:1528
+#: UI/app/tab3.php:1426 UI/app/tab3.php:1454 UI/app/tab3.php:1508
+#: UI/app/tab3.php:1532
 msgid "Remove"
 msgstr "Izbrisati"
 
-#: UI/app/tab3.php:1790
+#: UI/app/tab3.php:1798
 msgid "Remove Hidden Fields"
 msgstr "Uklanjanje Skrivenih Polja"
 
@@ -6272,10 +6384,10 @@ msgstr "Uklonite WI.com licencu"
 msgid "Repeating Background Image URL"
 msgstr "Ponavljajuća adresa slike u pozadini"
 
-#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
+#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1129
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1796
-#: vendor/webinarignitiongrid/class.wig.php:608 UI/app/tab1.php:75
+#: vendor/webinarignitiongrid/class.wig.php:610 UI/app/tab1.php:75
 #: inc/lp/console/dash.php:60
 msgid "Replay"
 msgstr "Ponovi"
@@ -6318,11 +6430,7 @@ msgstr "Način zahtjeva"
 msgid "Require payment to sign up & view webinar.."
 msgstr "Potrebno je plaćanje za registraciju i pregled vebinara.."
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:388
-msgid "Required"
-msgstr "Potreban"
-
-#: UI/app/tab3.php:1421 UI/app/tab3.php:1503
+#: UI/app/tab3.php:1425 UI/app/tab3.php:1507
 msgid "Required?"
 msgstr "Potreban?"
 
@@ -6377,28 +6485,32 @@ msgstr "Naslov promotivnog primjerka za INNOSIN"
 msgid "Saleswonder Team"
 msgstr "Proizvodnja Saleswonder"
 
-#: UI/app/tab3.php:1332 inc/lp/console/register-support.php:105
+#: inc/lp/console/register-support.php:105
 msgid "Salutation"
 msgstr "Pozdrav"
 
-#: UI/app/tab3.php:1563
-msgid "Salutation field"
-msgstr "Polje pozdrava"
+#: inc/lp/partials/registration_page/optin-form-generate.php:324
+#| msgid "Salutation field"
+msgid "Salutation required"
+msgstr "Potreban pozdrav"
 
 #: UI/ui-com2.php:386 UI/app/tab3.php:140
 msgid "Saturday"
 msgstr "Subota"
 
+#: inc/assets/class-admin-scripts.php:282
+#: inc/assets/class-frontend-scripts.php:57
+#: inc/assets/class-frontend-scripts.php:59 inc/lp/console/air.php:113
 #: admin/views/tabs/email-templates.php:220 admin/views/tabs/general.php:378
 msgid "Save"
 msgstr "Spremi"
 
-#: UI/app/tab3.php:1921
+#: UI/app/tab3.php:1931
 msgid "Save & Test AR Integration"
 msgstr "Spremi i testiraj AR integraciju"
 
-#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab4.php:685
-#: UI/app/tab2.php:2143 UI/app/tab3.php:2074 UI/app/tab9.php:284
+#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:299 UI/app/tab4.php:685
+#: UI/app/tab2.php:2143 UI/app/tab3.php:2084 UI/app/tab9.php:284
 #: UI/app/tab6.php:680 UI/app/tab8.php:1841 UI/app/tab5.php:258
 msgid "Save & Update"
 msgstr "Spremanje i ažuriranje"
@@ -6412,10 +6524,6 @@ msgstr ""
 "Spremite i označite ovu e-mail adresu tako da možete pristupiti live online "
 "i online reprodukciji..."
 
-#: inc/assets/class-frontend-scripts.php:53 inc/lp/console/air.php:113
-msgid "Save On Air Settings"
-msgstr "Ušteda Na Postavkama Oinsin"
-
 #: admin/views/tabs/webhooks_form.php:239
 msgid "Save webhook"
 msgstr "Spremi webhook"
@@ -6424,14 +6532,9 @@ msgstr "Spremi webhook"
 msgid "saved"
 msgstr "spremljeni"
 
-#: inc/assets/class-frontend-scripts.php:52
+#: inc/assets/class-frontend-scripts.php:58
 msgid "Saved Broadcast Message Settings"
 msgstr "Spremljene Postavke Emitirane Poruke"
-
-#: inc/assets/class-admin-scripts.php:237
-#: inc/assets/class-frontend-scripts.php:51
-msgid "Saving..."
-msgstr "Ušteda..."
 
 #: UI/app/tab8.php:390 UI/app/tab8.php:595 UI/app/tab8.php:798
 #: UI/app/tab8.php:1002 UI/app/tab8.php:1205
@@ -6452,7 +6555,7 @@ msgstr "Zakazano Vrijeme"
 msgid "Screen Share"
 msgstr "Dijeljenje zaslona"
 
-#: inc/assets/class-frontend-scripts.php:72
+#: inc/assets/class-frontend-scripts.php:78
 msgid "Search Through Your Leads Here..."
 msgstr "Pregledajte Svoje Tragove Ovdje..."
 
@@ -6464,17 +6567,17 @@ msgstr "Webinar pretraživanja"
 msgid "Search Webinar Category"
 msgstr "Pretraži kategoriju webinara"
 
-#: inc/assets/class-frontend-scripts.php:66
+#: inc/assets/class-frontend-scripts.php:72
 msgid "Search:"
 msgstr "Pretraživanje:"
 
-#: inc/wi-frontend-functions.php:2691
+#: inc/wi-frontend-functions.php:2709
 #: inc/class.WebinarignitionPowerupsShortcodes.php:906
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1493
 msgid "Second"
 msgstr "Drugi"
 
-#: inc/wi-frontend-functions.php:2681
+#: inc/wi-frontend-functions.php:2699
 #: inc/class.WebinarignitionPowerupsShortcodes.php:896
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1483
 msgid "Seconds"
@@ -6511,13 +6614,13 @@ msgstr "Pogledajte cijeli članak iz baze znanja o zimzelenim webinarima."
 msgid "See you at the webinar!"
 msgstr "Vidimo se na webinaru!"
 
-#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
+#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1134
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1801
 msgid "Seek to live, currently behind live"
 msgstr "Nastojim živjeti, trenutno zaostajem za životom"
 
-#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
+#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1135
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1802
 msgid "Seek to live, currently playing live"
@@ -6539,6 +6642,11 @@ msgstr "Odaberite temu za svoj webinar i stranice za registraciju."
 #: inc/page_link.php:15
 msgid "Select A WebinarIgnition Campaign Page:"
 msgstr "Odaberite Stranicu Kampanje:"
+
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356
+msgid "Select an option"
+msgstr "Odaberite opciju"
 
 #: UI/app/parts/tab2-video_sdk_settings.php:269
 msgid "select host"
@@ -6566,7 +6674,7 @@ msgstr ""
 "trenutni webinar ili ga koristiti globalno za sve webinare osim onih koji "
 "koriste trenutni API ključ webinara."
 
-#: UI/app/tab3.php:1491
+#: UI/app/tab3.php:1495
 msgid "select one"
 msgstr "odaberite jedan"
 
@@ -6692,15 +6800,15 @@ msgstr "Pošaljite Obavijesti O Pitanjima Nakon Završetka Vebinara"
 msgid "Send Questions Notifications To Host"
 msgstr "Pošaljite Obavijesti O Pitanjima Domaćinu"
 
-#: inc/assets/class-admin-scripts.php:225
+#: inc/assets/class-admin-scripts.php:270
 msgid "Send User Notification"
 msgstr "Pošaljite Obavijest Korisniku"
 
-#: inc/callback.php:835
+#: inc/callback.php:840
 msgid "Sending new user sign-up notification email to admin"
 msgstr "Pošaljite novu prijavu korisnika e-mail na Admin"
 
-#: inc/callback.php:674
+#: inc/callback.php:679
 msgid "Sending user sign-up email"
 msgstr "Pošaljite korisniku e-mail prijavu"
 
@@ -6720,11 +6828,11 @@ msgstr ""
 "Pojedinačna stranica:Ovo su postavke za stranicu za odbrojavanje... (prije "
 "vebinara uživo)"
 
-#: UI/app/tab3.php:1746
+#: UI/app/tab3.php:1754
 msgid "set"
 msgstr "skup"
 
-#: UI/app/tab3.php:1747
+#: UI/app/tab3.php:1755
 msgid "Set Action URL and Method from raw html"
 msgstr "Postavite URL i metodu radnje iz neobrađenog html-a"
 
@@ -6759,7 +6867,7 @@ msgstr ""
 "Postavite maksimalnu širinu za podrazumevani odjeljak CTA. Levo blank ili "
 "postavite 0 ako želite postaviti CTA 60% širinu"
 
-#: inc/assets/class-admin-scripts.php:267
+#: inc/assets/class-admin-scripts.php:312
 msgid "Set notifications for new registrations."
 msgstr "Postavite obavijesti za nove registracije."
 
@@ -6771,7 +6879,7 @@ msgstr ""
 "Postavite vrijeme odgode (u sekundama) prije preusmjeravanja, zadano na "
 "\"0\" sekundi, što znači da nema kašnjenja"
 
-#: inc/assets/class-admin-scripts.php:265
+#: inc/assets/class-admin-scripts.php:310
 msgid "Set the master status to \"countdown\""
 msgstr "Postavite glavni status na \"odbrojavanje\""
 
@@ -6928,7 +7036,7 @@ msgstr "Stilovi kratkog koda"
 msgid "Show"
 msgstr "Pokaži mi."
 
-#: inc/assets/class-frontend-scripts.php:63
+#: inc/assets/class-frontend-scripts.php:69
 msgid "Show _MENU_ entries"
 msgstr "Prikaži zapise _ INNINESE_"
 
@@ -7009,11 +7117,11 @@ msgstr[0] "Prikaz %1$s do %2$s unosa %3$s"
 msgstr[1] "Prikaz %1$s do %2$s unosa %3$s"
 msgstr[2] ""
 
-#: inc/assets/class-frontend-scripts.php:62
+#: inc/assets/class-frontend-scripts.php:68
 msgid "Showing 0 to 0 of 0 entries"
 msgstr "Prikaz od 0 do 0 od 0 zapisa"
 
-#: inc/assets/class-frontend-scripts.php:61
+#: inc/assets/class-frontend-scripts.php:67
 msgid "Showing _START_ to _END_ of _TOTAL_ entries"
 msgstr "Prikaz _ INNINI_ do _ INNINI_ od _ INNINI_ records"
 
@@ -7082,13 +7190,13 @@ msgstr "Preskočite stranicu zahvalnosti za buduće vebinare"
 msgid "Skip Thank you page for Instant Access webinars"
 msgstr "Preskočite stranicu zahvale za trenutni pristup vebinarima"
 
-#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
+#: inc/wi-frontend-functions.php:2050 inc/wi-frontend-functions.php:2334
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1158
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1825
 msgid "Slider"
 msgstr "Slidovi"
 
-#: inc/assets/class-admin-scripts.php:236
+#: inc/assets/class-admin-scripts.php:281
 msgid "SMS has been sent."
 msgstr "-Poruka je poslana."
 
@@ -7133,7 +7241,7 @@ msgstr "Postavke SMTP"
 msgid "SMTP Username"
 msgstr "Korisničko ime za EINSIN"
 
-#: inc/assets/class-admin-scripts.php:263
+#: inc/assets/class-admin-scripts.php:308
 msgid "so the plugin will do the following"
 msgstr "Dakle, dodatak će učiniti sljedeće"
 
@@ -7149,15 +7257,15 @@ msgstr "Rješenje i podrška"
 msgid "Solution Center"
 msgstr "Centar rješenja"
 
-#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
+#: inc/wi-frontend-functions.php:2103 inc/wi-frontend-functions.php:2614
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1406
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1870
-#: inc/assets/class-admin-scripts.php:133
-#: inc/assets/class-frontend-scripts.php:50
+#: inc/assets/class-admin-scripts.php:194
+#: inc/assets/class-frontend-scripts.php:56
 msgid "Something went wrong"
 msgstr "Nešto je pošlo po zlu"
 
-#: inc/callback.php:4205
+#: inc/callback.php:4260
 msgid "Sorry; email could not be sent."
 msgstr "Izvinjavam se, e-mail se nije mogao poslati."
 
@@ -7185,7 +7293,7 @@ msgstr ""
 "Navedite opis ploče. To je sve što je potrebno. Ne morate uređivati "
 "vrijednosti u poljima ispod polja u boji gumba."
 
-#: UI/app/tab3.php:2041
+#: UI/app/tab3.php:2051
 msgid ""
 "Specify the email address to which the registration notifications should be "
 "sent"
@@ -7310,7 +7418,7 @@ msgstr "opredijelili"
 msgid "Subscription status:"
 msgstr "Status pretplate:"
 
-#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
+#: inc/wi-frontend-functions.php:2052 inc/wi-frontend-functions.php:2336
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1160
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1827
 msgid "Subtitles"
@@ -7333,36 +7441,36 @@ msgstr "Podrška"
 msgid "support"
 msgstr "Podrška"
 
-#: inc/callback.php:4005
+#: inc/callback.php:4060
 msgid "Support answer email could not be sent to"
 msgstr "Odgovor na e-mail ne može se poslati na"
 
-#: inc/callback.php:1529 inc/callback.php:1536 inc/callback.php:1634
-#: inc/callback.php:1641
+#: inc/callback.php:1597 inc/callback.php:1604 inc/callback.php:1703
+#: inc/callback.php:1710
 msgid "Support request email could not be sent to"
 msgstr "Zahtjev za potporu e-mail nije mogao biti poslan na"
 
-#: inc/callback.php:1568 inc/callback.php:1670
+#: inc/callback.php:1637 inc/callback.php:1739
 msgid "Support request email to webinar host could not be sent"
 msgstr "Zahtjev za potporu e-mail webinar domaćinu ne bi mogao biti poslan"
 
-#: inc/callback.php:1571 inc/callback.php:1673
+#: inc/callback.php:1640 inc/callback.php:1742
 msgid "Support request email to webinar host could not be sent."
 msgstr "Zahtjev za potporu e-mail webinar domaćinu nije mogao biti poslan."
 
-#: inc/callback.php:1533 inc/callback.php:1638
+#: inc/callback.php:1601 inc/callback.php:1707
 msgid "Support request has been sent."
 msgstr "Zahtjev za potporu je poslao."
 
-#: inc/assets/class-admin-scripts.php:227 UI/app/tab8.php:1526
+#: inc/assets/class-admin-scripts.php:272 UI/app/tab8.php:1526
 msgid "Support Staff Email"
 msgstr "E-pošta pomoćnog osoblja"
 
-#: inc/assets/class-admin-scripts.php:234 UI/app/tab8.php:1536
+#: inc/assets/class-admin-scripts.php:279 UI/app/tab8.php:1536
 msgid "Support Staff First Name"
 msgstr "Ime Pomoćnog Osoblja"
 
-#: inc/assets/class-admin-scripts.php:228 UI/app/tab8.php:1545
+#: inc/assets/class-admin-scripts.php:273 UI/app/tab8.php:1545
 msgid "Support Staff Last Name"
 msgstr "Prezime Pomoćnog Osoblja"
 
@@ -7375,7 +7483,7 @@ msgstr "Podržano rezervirano mjesto:"
 msgid "Supported Placeholders:"
 msgstr "Podržana rezervirana mjesta:"
 
-#: inc/assets/class-admin-scripts.php:233
+#: inc/assets/class-admin-scripts.php:278
 msgid "supportmember@example.com"
 msgstr "supportmember@example.com"
 
@@ -7387,7 +7495,7 @@ msgstr "supportmember@website.com"
 msgid "Tab content"
 msgstr "Sadržaj kartice"
 
-#: inc/assets/class-frontend-scripts.php:56
+#: inc/assets/class-frontend-scripts.php:62
 msgid "Tab Name is required"
 msgstr "Naziv kartice je obavezan"
 
@@ -7405,15 +7513,15 @@ msgctxt "taxonomy singular name"
 msgid "Webinar Category"
 msgstr "Kategorija webinara"
 
-#: UI/app/tab3.php:1356
+#: UI/app/tab3.php:1359
 msgid "Terms and Conditions"
 msgstr "uvjeti i odredbe"
 
-#: UI/app/tab3.php:1581
+#: UI/app/tab3.php:1589
 msgid "Terms and Conditions Checkbox"
 msgstr "Potvrdni okvir \"uvjeti i odredbe\""
 
-#: inc/assets/class-admin-scripts.php:243
+#: inc/assets/class-admin-scripts.php:288
 msgid "Test"
 msgstr "Test"
 
@@ -7426,7 +7534,7 @@ msgstr "Testirajte predložak e-pošte koji ste stvorili."
 msgid "Test The Spammyness Of Your Email"
 msgstr "Provjerite Svoju E-Poštu Na Neželjenu Poštu"
 
-#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
+#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1146
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1813
 #: inc/lp/console/air.php:244
@@ -7483,7 +7591,7 @@ msgstr "Postavke Stranice Zahvalnosti:"
 msgid "Thank You Page Shortcodes"
 msgstr "Kratki kodovi na stranici zahvale"
 
-#: UI/app/tab3.php:2002
+#: UI/app/tab3.php:2012
 msgid "Thank You URL"
 msgstr "Hvala ti, sine"
 
@@ -7517,7 +7625,7 @@ msgstr "To će prebrisati dolje navedene postavke. Detalji"
 msgid "The %s Team"
 msgstr "Tim %s"
 
-#: inc/assets/class-frontend-scripts.php:58
+#: inc/assets/class-frontend-scripts.php:64
 msgid ""
 "The Advanced iFrames shortcode and iFrames only work with the Ultimate "
 "Unlimited Plus licence. Please upgrade "
@@ -7607,7 +7715,7 @@ msgstr ""
 "Kopija glavne odredišne stranice koja se pojavljuje u području videozapisa / "
 "slike u filmu..."
 
-#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
+#: inc/wi-frontend-functions.php:2061 inc/wi-frontend-functions.php:2345
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1169
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1836
 msgid ""
@@ -7617,7 +7725,7 @@ msgstr ""
 "Medij se nije mogao učitati, bilo zbog kvara poslužitelja ili mreže ili zato "
 "što format nije podržan."
 
-#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
+#: inc/wi-frontend-functions.php:2063 inc/wi-frontend-functions.php:2347
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1171
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1838
 msgid "The media is encrypted and we do not have the keys to decrypt it."
@@ -7793,7 +7901,7 @@ msgid ""
 msgstr "Ova će se boja koristiti i na stranici zahvale za naslove koraka..."
 
 #: inc/Functions/extra_functions.php:608
-#: inc/assets/class-frontend-scripts.php:48
+#: inc/assets/class-frontend-scripts.php:54
 msgid ""
 "This could be a bot registration, please open the link in the mail in a "
 "different browser."
@@ -7903,7 +8011,7 @@ msgstr ""
 "Ovo je samo pregled-Stvarna stranica zahvale ovisi o datumima koje je poslao "
 "korisnik-napravite lažni izbor za stvarno iskustvo"
 
-#: UI/app/tab3.php:1996
+#: UI/app/tab3.php:2006
 msgid "This is message displayed when the webinar registration is closed."
 msgstr "Ova se poruka prikazuje kada je registracija za vebinar zatvorena."
 
@@ -8066,7 +8174,7 @@ msgstr "To je boja gumba u boji..."
 msgid "This is the color of the order button..."
 msgstr "Ovo je boja gumba za narudžbu..."
 
-#: UI/app/tab3.php:1953
+#: UI/app/tab3.php:1963
 msgid ""
 "This is the color you want the optin button to be... by default it will be "
 "green..."
@@ -8240,7 +8348,7 @@ msgstr ""
 "To je datum, možete koristiti postavke vebinara ili koristiti prilagođeni "
 "datum..."
 
-#: inc/assets/class-admin-scripts.php:218
+#: inc/assets/class-admin-scripts.php:263
 msgid "This is the email address of the additional host member"
 msgstr "Ovo je adresa e-pošte dodatnog člana hostinga"
 
@@ -8248,7 +8356,7 @@ msgstr "Ovo je adresa e-pošte dodatnog člana hostinga"
 msgid "This is the email address of the host staff host_member"
 msgstr "Ovo je adresa e-pošte osoblja domaćina innini_ inniniens"
 
-#: inc/assets/class-admin-scripts.php:232
+#: inc/assets/class-admin-scripts.php:277
 msgid "This is the email address of the support staff"
 msgstr "Ovo je adresa e-pošte osoblja za podršku"
 
@@ -8289,7 +8397,7 @@ msgstr ""
 "Ovo je ugrađeni kod koji vam pruža usluga streaminga uživo, automatski se "
 "mijenja u veličinu: 920 piksela sa 518 piksela..."
 
-#: UI/app/tab3.php:1775
+#: UI/app/tab3.php:1783
 msgid "This is the heading that is shown above the GDPR fields."
 msgstr "Ovo je naslov koji se prikazuje iznad polja za indeksiranje."
 
@@ -8467,7 +8575,7 @@ msgstr ""
 msgid "This is the sign up email subject line..."
 msgstr "Ovo je predmet e-pošte za prijavu..."
 
-#: UI/app/tab3.php:1987
+#: UI/app/tab3.php:1997
 msgid ""
 "This is the spam notice that is shown under the optin area... Helps a lot "
 "for conversion rates..."
@@ -8547,7 +8655,7 @@ msgstr "Ovo je tekst koji se prikazuje iznad videozapisa dok se prenosi..."
 msgid "This is the text that is shown if they want to watch the replay..."
 msgstr "To je tekst koji se prikazuje ako žele gledati ponavljanje..."
 
-#: UI/app/tab3.php:1978
+#: UI/app/tab3.php:1988
 msgid "This is the text that is shown on the optin button..."
 msgstr "To je tekst koji se prikazuje na gumbu za indeksiranje..."
 
@@ -8597,7 +8705,7 @@ msgstr ""
 "nalazi se u sredini, Savršeno za logotip... <89 piksela visok i 960 piksela "
 "širok..."
 
-#: UI/app/tab3.php:1966
+#: UI/app/tab3.php:1976
 msgid ""
 "This is the url for your custom optin button, for best results, it should be "
 "327px wide..."
@@ -8992,6 +9100,10 @@ msgstr "Istek vremena prije preusmjeravanja"
 msgid "Tip: Black / White Lists"
 msgstr "Savjet: Crne / bijele liste"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:299
+msgid "Title"
+msgstr "Naslov"
+
 #: UI/app/tab2.php:241
 msgid "Title Of Info Block"
 msgstr "Naziv Informacijskog Bloka"
@@ -8999,6 +9111,14 @@ msgstr "Naziv Informacijskog Bloka"
 #: UI/app/tab8.php:206
 msgid "Title, "
 msgstr "Titula, "
+
+#: UI/app/tab3.php:1332
+msgid "Title/Salutation"
+msgstr "Naslov/Pozdrav"
+
+#: UI/app/tab3.php:1567
+msgid "Title/Salutation field"
+msgstr "Polje za naslov/pozdrav"
 
 #: UI/app/tab8.php:380 UI/app/tab8.php:585 UI/app/tab8.php:788
 #: UI/app/tab8.php:991 UI/app/tab8.php:1195
@@ -9008,6 +9128,10 @@ msgstr "Titula:"
 #: inc/callback2.php:708 inc/callback2.php:1033 UI/app/tab8.php:1406
 msgid "to answer this question now."
 msgstr "da sada odgovorim na to pitanje."
+
+#: vendor/webinarignitiongrid/class.wig.php:424
+msgid "To be chosen"
+msgstr "Biti odabran"
 
 #: inc/class.WebinarignitionAjax.php:372
 msgid "To continue watching here you need to logout from another device."
@@ -9036,7 +9160,7 @@ msgstr ""
 "Da biste testirali svoju integraciju, možete koristiti testnu kreditnu "
 "karticu za Einsin:"
 
-#: inc/assets/class-admin-scripts.php:137
+#: inc/assets/class-admin-scripts.php:198
 msgid "Today"
 msgstr "Danas"
 
@@ -9140,7 +9264,7 @@ msgstr "Naziv oznake za praćenje"
 msgid "Tracking Tag Time :: Minutes:Seconds"
 msgstr "Vrijeme praćenja oznake:: Minute: Sekunde"
 
-#: inc/assets/class-admin-scripts.php:259
+#: inc/assets/class-admin-scripts.php:304
 msgid "Transfer Leads ..."
 msgstr "Prijenosni vodiči ..."
 
@@ -9222,7 +9346,7 @@ msgstr "Okidač"
 msgid "triggered for"
 msgstr "pokreće se za"
 
-#: inc/schedule_email_live.php:95 inc/schedule_email_live.php:118
+#: inc/schedule_email_live.php:103 inc/schedule_email_live.php:126
 msgid "triggered for webinar starting on"
 msgstr "aktivirano za vebinar koji počinje na"
 
@@ -9262,7 +9386,7 @@ msgstr "Pojačajte Zvučnike"
 msgid "Tweet"
 msgstr "Cvrkut"
 
-#: inc/schedule_email_live_fn.php:544
+#: inc/schedule_email_live_fn.php:554
 msgid "TXT notification Sent."
 msgstr "Poslana je tekstualna obavijest."
 
@@ -9290,10 +9414,6 @@ msgstr ""
 "kodove kao što su <code>[products category=\"women\"]</code>, ankete, kviz "
 "unutra. <a href=\"%s\" target=\"_blank\">Opširnije...</a>"
 
-#: inc/assets/class-admin-scripts.php:141
-msgid "Understand our"
-msgstr "Razumjeti naše"
-
 #: UI/app/tab1.php:154
 msgid "Unique Views"
 msgstr "Jedinstvene Vrste"
@@ -9306,8 +9426,8 @@ msgstr "Neograničeni CTA s kratkim kodovima"
 msgid "Unlisted"
 msgstr "Neregistrirano"
 
-#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
-#: inc/wi-frontend-templates-functions.php:279
+#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-templates-functions.php:295
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1141
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1808
 #: inc/lp/thankyou_cp_preview.php:304
@@ -9315,16 +9435,16 @@ msgstr "Neregistrirano"
 msgid "Unmute"
 msgstr "Uključi zvuk"
 
-#: inc/callback.php:276 inc/callback.php:802 inc/callback.php:1171
-#: inc/callback.php:1943 inc/callback.php:2964 inc/callback.php:3463
-#: inc/schedule_email_live_fn.php:95 inc/schedule_email_live_fn.php:441
+#: inc/callback.php:282 inc/callback.php:807 inc/callback.php:1242
+#: inc/callback.php:2022 inc/callback.php:3054 inc/callback.php:3437
+#: inc/schedule_email_live_fn.php:99 inc/schedule_email_live_fn.php:451
 #: inc/class-wi-emails.php:201
 msgid "Unsubscribe all these webinars"
 msgstr "Otkažite pretplatu na sve ove webinare"
 
-#: inc/callback.php:275 inc/callback.php:801 inc/callback.php:1170
-#: inc/callback.php:1942 inc/callback.php:2963 inc/callback.php:3462
-#: inc/schedule_email_live_fn.php:94 inc/schedule_email_live_fn.php:440
+#: inc/callback.php:281 inc/callback.php:806 inc/callback.php:1241
+#: inc/callback.php:2021 inc/callback.php:3053 inc/callback.php:3436
+#: inc/schedule_email_live_fn.php:98 inc/schedule_email_live_fn.php:450
 #: inc/class-wi-emails.php:200
 msgid "Unsubscribe next webinar"
 msgstr "Otkaži pretplatu na sljedeći webinar"
@@ -9371,7 +9491,7 @@ msgstr "Učitaj Sliku"
 msgid "URL"
 msgstr "Adresa"
 
-#: UI/app/tab3.php:1487
+#: UI/app/tab3.php:1491
 msgid "USA"
 msgstr "SAD"
 
@@ -9409,7 +9529,7 @@ msgid "Use the build in meeting and streaming solution"
 msgstr "Koristite ugrađeno rješenje za sastanke i strujanje"
 
 #. %s: HTML button for testing AR integration
-#: UI/app/tab3.php:1929
+#: UI/app/tab3.php:1939
 #, php-format
 msgid "Use the button below to test your AR Integration setup. %s"
 msgstr "Pomoću donjeg gumba testirajte postavku AR integracije. %s"
@@ -9422,12 +9542,12 @@ msgstr ""
 "Koristite vezu u porukama e-pošte. Zamijeni ime/e-poštu rezerviranim mjestom,"
 " npr. %Pretplatnik:CustomFieldFirstName% %Subscriber:EmailAddress%"
 
-#: inc/assets/class-admin-scripts.php:130
-#: inc/assets/class-admin-scripts.php:156
+#: inc/assets/class-admin-scripts.php:133
+#: inc/assets/class-admin-scripts.php:191
 msgid "Use this image"
 msgstr "Koristite ovu sliku"
 
-#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:193
 msgid "Use this video"
 msgstr "Koristite ovaj videozapis"
 
@@ -9465,7 +9585,7 @@ msgstr "Korisnik specifičan"
 msgid "Username: %s"
 msgstr "Naziv korisnika: % s"
 
-#: UI/app/tab3.php:1366 UI/app/tab3.php:1717
+#: UI/app/tab3.php:1369 UI/app/tab3.php:1725
 msgid "UTM Source"
 msgstr "Izvor UTM"
 
@@ -9490,7 +9610,7 @@ msgstr "Kod za ugradnju videozapisa"
 msgid "Video embed code..."
 msgstr "Kod za ugradnju videozapisa..."
 
-#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
+#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2302
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1126
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1793
 msgid "Video Player"
@@ -9585,7 +9705,7 @@ msgstr "Gumb za pregled vebinara"
 msgid "Virtual Background"
 msgstr "Virtualna pozadina"
 
-#: UI/app/tab3.php:1552
+#: UI/app/tab3.php:1556
 msgid "Visible Fields"
 msgstr "Vidljiva Polja"
 
@@ -9608,7 +9728,7 @@ msgid "Visitors could possibly not register at the end of the period. %s"
 msgstr ""
 "Posjetitelji se eventualno nisu mogli registrirati na kraju razdoblja. %s"
 
-#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-functions.php:2051 inc/wi-frontend-functions.php:2335
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1159
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1826
 msgid "Volume Level"
@@ -9624,10 +9744,8 @@ msgstr "Pričekajte %s bez novih registracija."
 msgid "Want to add a language?"
 msgstr "Želite li dodati jezik?"
 
-#: inc/assets/class-admin-scripts.php:140
-#: inc/assets/class-frontend-scripts.php:156 inc/ex/ex.php:70
-#: inc/ex/ex-example.php:70
-#: inc/lp/partials/registration_page/optin-form-generate.php:442
+#: inc/assets/class-frontend-scripts.php:166 inc/ex/ex.php:74
+#: inc/ex/ex-example.php:74
 msgid "Want to be added to our mailing list"
 msgstr "Želite biti dodani na naš popis e-pošte"
 
@@ -9635,7 +9753,7 @@ msgstr "Želite biti dodani na naš popis e-pošte"
 msgid "Want to overwrite language strings?"
 msgstr "Želite li prebrisati jezične nizove?"
 
-#: UI/dash.php:273
+#: UI/dash.php:274
 msgid "Want to see WebinarIgnition in action?"
 msgstr "Želite li vidjeti WebinarIgnition na djelu?"
 
@@ -9662,6 +9780,12 @@ msgstr "Uživo Smo"
 #: inc/callback2.php:403
 msgid "We are live, on air and ready to go!"
 msgstr "Uživo smo, u eteru i spremni za polazak!"
+
+#. %s: list of detected optimization plugins
+#: inc/callback.php:3862
+#, php-format
+msgid "We detected that the following optimization plugin(s) are active: %s."
+msgstr "Otkrili smo da su sljedeći dodaci za optimizaciju aktivni: %s."
 
 #: UI/shortcodes_descriptions/countdown-headline.php:16
 #: inc/lp/partials/countdown_page/headline-area.php:15
@@ -9737,11 +9861,11 @@ msgstr "Zatvorena kopija vebinara"
 msgid "Webinar Countdown page Shortcodes and templates"
 msgstr "Stranica za odbrojavanje webinara Kratki kodovi i predlošci"
 
-#: UI/webinars-list.php:110 UI/app/tab3.php:1361 UI/app/tab3.php:1697
+#: UI/webinars-list.php:110 UI/app/tab3.php:1364 UI/app/tab3.php:1705
 msgid "Webinar Date"
 msgstr "Datum održavanja vebinara"
 
-#: UI/app/tab3.php:1367 UI/app/tab3.php:1721
+#: UI/app/tab3.php:1370 UI/app/tab3.php:1729
 msgid "Webinar Date & Time"
 msgstr "Datum i vrijeme webinara"
 
@@ -9782,7 +9906,7 @@ msgstr "Izgled rešetke webinara"
 #: inc/class.WebinarignitionEmailManager.php:345
 #: inc/class.WebinarignitionEmailManager.php:412 UI/create.php:582
 #: inc/lp/google.php:22 inc/lp/icsA.php:18 inc/lp/ics.php:24
-#: inc/lp/googleA.php:20 UI/app/tab3.php:1359 UI/app/tab3.php:1689
+#: inc/lp/googleA.php:20 UI/app/tab3.php:1362 UI/app/tab3.php:1697
 msgid "Webinar Host"
 msgstr "Voditelj vebinara"
 
@@ -9845,7 +9969,7 @@ msgstr "Webinar je zatvoren"
 msgid "Webinar is full, please contact the webinar host."
 msgstr "Vebinar je pun, obratite se voditelju vebinara."
 
-#: inc/wi-frontend-functions.php:1660
+#: inc/wi-frontend-functions.php:1678
 #: inc/class.WebinarignitionPowerupsShortcodes.php:794
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1007
 msgid "Webinar Is In Progress"
@@ -9921,7 +10045,7 @@ msgstr "Pitanja vebinara"
 msgid "WEBINAR REGISTRATION"
 msgstr "REGISTRACIJA ZA VEBINAR"
 
-#: UI/app/tab3.php:1364 UI/app/tab3.php:1709
+#: UI/app/tab3.php:1367 UI/app/tab3.php:1717
 msgid "Webinar Registration Date"
 msgstr "Webinar datum registracije"
 
@@ -9929,7 +10053,7 @@ msgstr "Webinar datum registracije"
 msgid "Webinar registration for Evergreen webinars stopped!"
 msgstr "Registracija na webinar za Evergreen webinare zaustavljena!"
 
-#: UI/app/tab3.php:1365 UI/app/tab3.php:1713
+#: UI/app/tab3.php:1368 UI/app/tab3.php:1721
 msgid "Webinar Registration Time"
 msgstr "Webinar za registraciju"
 
@@ -10000,7 +10124,7 @@ msgstr "Kartica Vebinar"
 msgid "Webinar Tab Settings"
 msgstr "Postavke kartice vebinar"
 
-#: UI/app/tab3.php:1362 UI/app/tab3.php:1701
+#: UI/app/tab3.php:1365 UI/app/tab3.php:1709
 msgid "Webinar Time"
 msgstr "Vrijeme vebinara"
 
@@ -10022,7 +10146,7 @@ msgstr "Vrijeme vebinara #2"
 msgid "Webinar Time #3"
 msgstr "Vrijeme vebinara #3"
 
-#: UI/app/tab3.php:1363 UI/app/tab3.php:1705
+#: UI/app/tab3.php:1366 UI/app/tab3.php:1713
 msgid "Webinar Time Zone"
 msgstr "Vremenska zona vebinara"
 
@@ -10031,8 +10155,8 @@ msgstr "Vremenska zona vebinara"
 #: inc/class.WebinarignitionEmailManager.php:410 UI/create.php:567
 #: inc/lp/google.php:20 inc/lp/icsA.php:16 inc/lp/ics.php:22
 #: inc/lp/googleA.php:18 UI/shortcodes_descriptions/global-lead-name.php:33
-#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1358
-#: UI/app/tab3.php:1685 inc/lp/console/dash.php:40
+#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1361
+#: UI/app/tab3.php:1693 inc/lp/console/dash.php:40
 msgid "Webinar Title"
 msgstr "Ime vebinara"
 
@@ -10062,7 +10186,7 @@ msgstr "Vrste webinara"
 msgid "Webinar updated"
 msgstr "Webinar ažuriran"
 
-#: UI/app/tab4.php:262 UI/app/tab3.php:1360 UI/app/tab3.php:1693
+#: UI/app/tab4.php:262 UI/app/tab3.php:1363 UI/app/tab3.php:1701
 msgid "Webinar URL"
 msgstr "<URL>"
 
@@ -10125,12 +10249,9 @@ msgstr "Vebinar:"
 
 #. Name of the plugin
 #: inc/class-webinarignition.php:278 inc/class-webinarignition.php:279
+#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
 msgid "WebinarIgnition"
 msgstr "Vebinar-pozivnica"
-
-#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
-msgid "Webinarignition"
-msgstr "Webinarignition"
 
 #: inc/lp/console/index.php:18 inc/lp/console/register-support.php:13
 msgid "WebinarIgnition - Live Webinar Console"
@@ -10187,17 +10308,13 @@ msgstr ""
 "uključujući webinare vodeće generacije, webinare za obrazovanje klijenata i "
 "Demos proizvoda."
 
-#: inc/class.WebinarignitionManager.php:1288
+#: inc/class.WebinarignitionManager.php:1315
 msgid "Webinarignition Profile"
 msgstr "Profil za sudjelovanje na vebinaru"
 
-#: admin/views/tabs/general.php:12
+#: inc/menu.php:360 admin/views/tabs/general.php:12
 msgid "WebinarIgnition Settings"
 msgstr "Webinariziranje postavki"
-
-#: inc/menu.php:360
-msgid "Webinarignition Settings"
-msgstr "Postavke vebinara"
 
 #: admin/views/tabs/smtp.php:18
 msgid "WebinarIgnition SMTP Settings"
@@ -10207,7 +10324,7 @@ msgstr "Postavke za vebinare"
 msgid "WebinarIgnition Spammyness Test"
 msgstr "Test neželjene aktivnosti vebinara"
 
-#: admin/views/tabs/changelog.php:96
+#: admin/views/tabs/changelog.php:225
 msgid "WebinarIgnition Support"
 msgstr "Podrška vebinara"
 
@@ -10227,17 +10344,17 @@ msgstr "Stranica s postavkama WebnarIgnitiona"
 msgid "Wednesday"
 msgstr "Srijeda"
 
-#: UI/dash.php:279
+#: UI/dash.php:281
 msgid "Wednesday webinar in German"
 msgstr "Webinar u srijedu na njemačkom jeziku"
 
-#: inc/wi-frontend-functions.php:2687
+#: inc/wi-frontend-functions.php:2705
 #: inc/class.WebinarignitionPowerupsShortcodes.php:902
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1489
 msgid "Week"
 msgstr "Tjedan"
 
-#: inc/wi-frontend-functions.php:2677
+#: inc/wi-frontend-functions.php:2695
 #: inc/class.WebinarignitionPowerupsShortcodes.php:892
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1479
 msgid "Weeks"
@@ -10259,8 +10376,9 @@ msgstr "Što je VideoSDK"
 
 #: inc/lp/registration-custom-dates.php:30
 #: inc/lp/partials/registration_page/custom-dates.php:52
-msgid "What Time Is Best For You?"
-msgstr "Koje Je Najbolje Vrijeme Za Vas?"
+#| msgid "What Time Is Best For You?"
+msgid "What Time Is Best For You"
+msgstr "Koje je vrijeme najbolje za vas"
 
 #: inc/lp/registration-tpl-02.php:53 inc/lp/registration-tpl-03.php:68
 #: UI/shortcodes_descriptions/reg-sales-headline.php:12
@@ -10290,7 +10408,7 @@ msgstr ""
 "Prilikom testiranja integracije koristite Testirajte ključ za objavljivanje. "
 "Kada završite s testiranjem, možete prijeći na ključ za objavljivanje uživo."
 
-#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
+#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1147
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1814
 msgid "White"
@@ -10308,7 +10426,7 @@ msgstr "Popis dopuštenih"
 msgid "Width"
 msgstr "Širina"
 
-#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
+#: inc/wi-frontend-functions.php:2048 inc/wi-frontend-functions.php:2332
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1156
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1823
 msgid "Window"
@@ -10353,25 +10471,25 @@ msgstr "Integracija zaglavlja i podnožja od strane Alinea"
 msgid "Wrong email"
 msgstr "Pogrešna adresa e-pošte"
 
-#: inc/wi-frontend-functions.php:2685
+#: inc/wi-frontend-functions.php:2703
 #: inc/class.WebinarignitionPowerupsShortcodes.php:900
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1487
 msgid "Year"
 msgstr "Godina"
 
-#: inc/wi-frontend-functions.php:2675
+#: inc/wi-frontend-functions.php:2693
 #: inc/class.WebinarignitionPowerupsShortcodes.php:890
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1477
 msgid "Years"
 msgstr "Godina"
 
-#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
+#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1152
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1819
 msgid "Yellow"
 msgstr "Žuta"
 
-#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab2.php:685
+#: UI/create.php:317 inc/assets/class-admin-scripts.php:320 UI/app/tab2.php:685
 #: UI/app/tab2.php:982 UI/app/tab2.php:1280 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:38 admin/views/tabs/smtp.php:65
 #: admin/views/tabs/smtp.php:125
@@ -10382,7 +10500,7 @@ msgstr "Da."
 msgid "Yes, show more!"
 msgstr "Da, Pokaži više!"
 
-#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
+#: inc/wi-frontend-functions.php:2059 inc/wi-frontend-functions.php:2343
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1167
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1834
 msgid "You aborted the media playback"
@@ -10473,7 +10591,7 @@ msgstr ""
 "Možete birati između jednostavnog gumba za narudžbu ili prilagođenog koda za "
 "indeksiranje..."
 
-#: UI/app/tab3.php:1941
+#: UI/app/tab3.php:1951
 msgid ""
 "You can choose between our optin button or your own custom image optin "
 "button..."
@@ -10549,7 +10667,7 @@ msgstr "Možete odabrati više domaćina"
 msgid "You can choose to have support to answer questions on your behalf"
 msgstr "Možete odabrati da tim za podršku odgovara na pitanja u Vaše ime"
 
-#: UI/app/tab3.php:2004
+#: UI/app/tab3.php:2014
 msgid ""
 "You can choose to keep default WebinarIgnition confirmation page, or "
 "redirect users to a custom URL."
@@ -10561,7 +10679,7 @@ msgstr ""
 msgid "You can choose to lock out/redirect latecomers"
 msgstr "Možete odabrati blokiranje / preusmjeravanje onih koji kasne"
 
-#: UI/app/tab3.php:2027
+#: UI/app/tab3.php:2037
 msgid ""
 "You can choose to receive an email notification whenever someone registers."
 msgstr "Možete odabrati primanje obavijesti e-poštom kad god se netko prijavi."
@@ -10823,7 +10941,7 @@ msgid "You have availed %s view time. Webinar is closed for you."
 msgstr ""
 "Iskoristili ste %s minuta gledanja vremena. Webinar je zatvoren za vas."
 
-#: inc/assets/class-admin-scripts.php:261
+#: inc/assets/class-admin-scripts.php:306
 msgid "You have changed the webinar date & time,"
 msgstr "Promijenili ste datum i vrijeme webinara,"
 
@@ -10843,7 +10961,19 @@ msgstr ""
 "href=\"https://wordpress.org/plugins/fluent-smtp/ \" target=\"_blank\">"
 "FluentSMTP</a>)."
 
-#: inc/wi-frontend-functions.php:980
+#: inc/lp/partials/registration_page/optin-form-generate.php:782
+msgid "You must accept the Terms & Conditions to proceed"
+msgstr "Morate prihvatiti Uvjete i odredbe da biste nastavili"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:815
+msgid "You must accept to join the mailing list to proceed"
+msgstr "Morate prihvatiti da se pridružite mailing listi da biste nastavili"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:751
+msgid "You must agree to the Privacy Policy to proceed"
+msgstr "Morate se složiti s Pravilima o privatnosti da biste nastavili"
+
+#: inc/wi-frontend-functions.php:984
 msgid "You need to have the correct privileges to access this page."
 msgstr ""
 "Da biste pristupili ovoj stranici, morate imati odgovarajuća prava pristupa."
@@ -10878,11 +11008,11 @@ msgstr "Registrirani ste!"
 msgid "Your Affiliate Link"
 msgstr "Vaša Partnerska Veza"
 
-#: inc/assets/class-admin-scripts.php:150
+#: inc/assets/class-admin-scripts.php:127
 msgid "Your affiliate link should be to freemius!"
 msgstr "Vaš affiliate link bi trebao biti na alinsu!"
 
-#: inc/wi-frontend-templates-functions.php:478
+#: inc/wi-frontend-templates-functions.php:494
 #: inc/lp/registration-tpl-02.php:67 inc/lp/registration-tpl-03.php:79
 #: UI/shortcodes_descriptions/reg-sales-copy.php:16
 #: UI/shortcodes_descriptions/reg-sales-copy.php:28
@@ -10894,7 +11024,7 @@ msgstr ""
 msgid "Your Answer"
 msgstr "vaš odgovor"
 
-#: inc/assets/class-frontend-scripts.php:49
+#: inc/assets/class-frontend-scripts.php:55
 msgid "Your answer was successfully sent"
 msgstr "Vaš je odgovor uspješno poslan"
 
@@ -10919,14 +11049,14 @@ msgstr ""
 "imati visinu od 89 piksela. Također, ponavljajuća grafika vašeg natpisa "
 "trebala bi biti iste visine..."
 
-#: inc/assets/class-admin-scripts.php:151
+#: inc/assets/class-admin-scripts.php:128
 msgid ""
 "Your branding copy should contain \"Webinar Powered By WebinarIgnition\"!"
 msgstr ""
 "Vaša kopija robne marke trebala bi sadržavati \"Webinar powered By "
 "WebinarIgnition\"!"
 
-#: inc/assets/class-admin-scripts.php:252
+#: inc/assets/class-admin-scripts.php:297
 msgid "Your changes are not saved!"
 msgstr "Vaše promjene nisu spremljene!"
 
@@ -11061,7 +11191,7 @@ msgstr "Ime Vašeg Vebinara"
 msgid "Your Webinar URL"
 msgstr "E-mail: <URL>"
 
-#: inc/callback.php:3845
+#: inc/callback.php:3820
 msgid ""
 "Your WebinarIgnition SMTP settings failed in the last attempt to use them. "
 "Webinarignition will not try using them from now on."
@@ -11076,7 +11206,7 @@ msgid ""
 msgstr ""
 "Vaše webinarignition smtp postavke su migrirane. Možete pronaći nove postavke"
 
-#: inc/lp/partials/registration_page/delayed-dates.php:31
+#: inc/lp/partials/registration_page/delayed-dates.php:46
 msgid "YOUR<br/>TIMEZONE"
 msgstr "Vaša vremenska zona"
 
@@ -11084,6 +11214,6 @@ msgstr "Vaša vremenska zona"
 msgid "YouTube video player"
 msgstr "YouTube video igrač"
 
-#: UI/dash.php:280
+#: UI/dash.php:282
 msgid "– or watch an"
 msgstr "– ili pogledajte"

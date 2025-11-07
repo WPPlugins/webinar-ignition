@@ -175,8 +175,8 @@ function webinarignition_widget( $atts ) {
 
 				<form name="input" action="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/posted.php' ); ?>" method="POST">
 				    <input type="hidden" name="campaignID" value="<?php echo esc_attr( $id ); ?>"/>
-    				<input type="text" required class="wi_webinar_input" id="name" name="name" placeholder="<?php esc_attr_e( 'Enter your name... ', 'webinar-ignition' ); ?>">
-    				<input type="email" required class="wi_webinar_input" id="email" name="email" placeholder="<?php esc_attr_e( 'Enter your email address... ', 'webinar-ignition' ); ?>">
+    				<input type="text" required class="wi_webinar_input" id="name" name="name" placeholder="<?php esc_attr_e( 'Enter your name', 'webinar-ignition' ); ?>">
+    				<input type="email" required class="wi_webinar_input" id="email" name="email" placeholder="<?php esc_attr_e( 'Enter your email', 'webinar-ignition' ); ?>">
     				<input type="hidden" name="security" value="<?php echo esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) ); ?>"> 
 
 						<?php if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {

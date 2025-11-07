@@ -24,6 +24,8 @@ $email = '';
 $user_full_name = '';
 $user_first_name = '';
 $user_last_name = '';
+$user_salutation = '';
+$user_reason = '';
 $webinar_user_email = '';
 $applang = $webinar_data->webinar_lang;
 
@@ -34,6 +36,9 @@ if ( isset( $_GET['login'] )&& isset( $_GET['e'] ) && wp_validate_boolean( $_GET
 }
 
 $webinar_user_email = ( isset( $_GET['email'] ) && ! empty( $_GET['email'] ) ) ? trim( sanitize_text_field( $_GET['email'] ) ) : '';
+$user_last_name = ( isset( $_GET['ln'] ) && ! empty( $_GET['ln'] ) ) ? trim( sanitize_text_field( $_GET['ln'] ) ) : '';
+$user_salutation = ( isset( $_GET['sal'] ) && ! empty( $_GET['sal'] ) ) ? trim( sanitize_text_field( $_GET['sal'] ) ) : '';
+$user_reason = ( isset( $_GET['r'] ) && ! empty( $_GET['r'] ) ) ? trim( sanitize_text_field( $_GET['r'] ) ) : '';
 $user_full_name = ( isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) ? trim( sanitize_text_field( $_GET['first'] ) ) : '';
 $user_full_name = is_email( $webinar_user_email ) ? $user_full_name : base64_decode( $user_full_name );
 $webinar_user_email = is_email( $webinar_user_email ) ? $webinar_user_email : base64_decode( $webinar_user_email );
@@ -51,8 +56,9 @@ if ( $order_id ) {
 } elseif ( is_user_logged_in() ) {
     $user = wp_get_current_user();
 }
+$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 ?>
-<div class="optinFormArea optin-form-area" 
+<div class="optinFormArea optin-form-area <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"  
 <?php
 if ( 'no' === $paid_check ) {
 	echo "style='display:none;'";}
@@ -99,6 +105,12 @@ if ( isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
 } elseif ( isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['first'] ) );
 }
+?>
+<p class="wi-required-text">
+    <?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?>
+</p>
+
+<?php
 $webinar_user_email = ( isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( sanitize_text_field( $_GET['e'] ) ) : $webinar_user_email;
 if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
     $alreadyAddedFields = array();
@@ -114,45 +126,48 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 	} 
 	if(!property_exists($webinar_data, 'lp_schedule_type') || ($webinar_data->lp_schedule_type === 'fixed')) {
 		?>
-		<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField running inputFieldDash elem" required>
-			<?php
-			$webinar_tz_string = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : $webinar_data->auto_timezone_fixed;
-			// Get the timezone from WordPress general settings
-			$timezone_string = get_option('timezone_string');
-			$gmt_offset = get_option('gmt_offset');
+		<div class="wiFormGroup wiFormGroup-lg">
+			<label for="webinar_timezone" class="tz-reg-label wi-label">Timezone</label>
+			<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem webinar_timezone_a" required>
+				<?php
+				$webinar_tz_string = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : $webinar_data->auto_timezone_fixed;
+				// Get the timezone from WordPress general settings
+				$timezone_string = get_option('timezone_string');
+				$gmt_offset = get_option('gmt_offset');
 
-			// Check if the timezone is a named timezone or a UTC offset
-			if (!empty($timezone_string)) {
-				// If it's a named timezone, select it in the dropdown
-				echo wp_kses(
-					webinarignition_create_tz_select_list($webinar_tz_string, get_user_locale()),
-					array(
-						'option' => array(
-							'value' => array(),
-							'selected' => array(),
-						),
-						'optgroup' => array(
-							'label' => array(),
+				// Check if the timezone is a named timezone or a UTC offset
+				if (!empty($timezone_string)) {
+					// If it's a named timezone, select it in the dropdown
+					echo wp_kses(
+						webinarignition_create_tz_select_list($webinar_tz_string, get_user_locale()),
+						array(
+							'option' => array(
+								'value' => array(),
+								'selected' => array(),
+							),
+							'optgroup' => array(
+								'label' => array(),
+							)
 						)
-					)
-				);
-			} else {
-				// If it's a UTC offset, display the dropdown without selection
-				echo wp_kses(
-					webinarignition_create_tz_select_list('', get_user_locale()),
-					array(
-						'option' => array(
-							'value' => array(),
-							'selected' => array(),
-						),
-						'optgroup' => array(
-							'label' => array(),
+					);
+				} else {
+					// If it's a UTC offset, display the dropdown without selection
+					echo wp_kses(
+						webinarignition_create_tz_select_list('', get_user_locale()),
+						array(
+							'option' => array(
+								'value' => array(),
+								'selected' => array(),
+							),
+							'optgroup' => array(
+								'label' => array(),
+							)
 						)
-					)
-				);
-			}
-			?>
-		</select>
+					);
+				}
+				?>
+			</select>
+		</div>
 		<?php
 	}
 	if(class_exists('NextendSocialLogin')) {
@@ -174,64 +189,180 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
             case 'ar_name':
                 $required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_name', $webinar_data->ar_required_fields ) ) ? true : false;
 
-                if ( ! in_array( 'ar_lname', $webinar_data->ar_fields_order ) ) {
+                if ( ! in_array( 'ar_lname', $webinar_data->ar_fields_order ) && false ) {
                     ?>
                     <div class="wiFormGroup wiFormGroup-lg">
-                        <input type="text" 
-                            class="wi_optin_name_a radius fieldRadius wiRegForm wiFormControl <?php echo $required ? ' required' : ''; ?>" 
-                            id="optName"
-                            placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter Your Full Name...', 'webinar-ignition' ) );
-                            echo $required ? '*' : '';
-                            ?>"
-                            value="<?php echo esc_html( $user_full_name ); ?>" 
-                            autocomplete="off"
-                        >
-                    </div>
+						<label class="wi-label" for="optName">
+							<?php esc_html_e( 'Full Name', 'webinar-ignition' ); ?>
+							<?php if ( $required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+						
+						<input 
+							type="text" 
+							class="wi-mb-2 wi_optin_name_a radius fieldRadius wiRegForm wiFormControl <?php echo $required ? ' required' : ''; ?>" 
+							id="optName"
+							name="optName"
+							placeholder="<?php
+								webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter your full name', 'webinar-ignition' ) );
+								echo $required ? '*' : '';
+							?>"
+							value="<?php echo esc_html( $user_full_name ); ?>" 
+							autocomplete="off"
+							<?php if ( $required ) : ?>
+								required aria-required="true" 
+							<?php endif; ?>
+							
+						>
+						
+						<span id="fullNameError" class="wi-error-message" aria-live="assertive" role="alert">
+							<?php esc_html_e( 'Full name required', 'webinar-ignition' ); ?>
+						</span>
+					</div>
+
                     <?php
                 } else {
                     ?>
                     <div class="wiFormGroup wiFormGroup-lg">
-                        <input type="text" 
-                            class="radius testclass fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
-                            id="optFName" 
-                            placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter Your First Name...', 'webinar-ignition' ) );
-                            echo $required ? '*' : '';
-                            ?>"
-                            value="<?php echo esc_html( $user_first_name ); ?>" 
-                            autocomplete="off"
-                        >
-                    </div>
+						<label class="wi-label" for="optName">
+							<?php esc_html_e( 'First Name', 'webinar-ignition' ); ?>
+							<?php if ( $required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							class="radius testclass fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
+							id="optName" 
+							name="optName" 
+							placeholder="<?php
+								webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter your first name', 'webinar-ignition' ) );
+							?>"
+							value="<?php echo esc_html( $user_first_name ); ?>" 
+							autocomplete="off"
+							<?php if ( $required ) : ?>
+								required aria-required="true"
+							<?php endif; ?>
+						
+						>
+
+						<span id="firstNameError" class="wi-error-message" role="alert" >
+							<?php esc_html_e( 'First name required', 'webinar-ignition' ); ?>
+						</span>
+					</div>
+
                     <?php
                 }
                 break;
-            case 'ar_lname':
-                $required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_lname', $webinar_data->ar_required_fields, true ) ) ? true : false;
-                ?>
-                <div class="wiFormGroup wiFormGroup-lg">
-                    <input type="text" <?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> class="radius fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" id="optLName"
-                            placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_lname, WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', $applang) );
-                            echo $required ? '*' : '';
-                            ?>"
-                            value="<?php echo esc_html( $user_last_name ); ?>" autocomplete="off" >
-                </div>
-                <input type="hidden" id="optName" class="wi_optin_name_b" value="#firstlast#">
-                <?php
-                break;
+				case 'ar_lname':
+					$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_lname', $webinar_data->ar_required_fields, true ) ) ? true : false;
+					?>
+					<div class="wiFormGroup wiFormGroup-lg">
+						<label class="wi-label" for="optLName">
+							<?php echo esc_html(WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', esc_html($applang))); ?>
+							<?php if ( $required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							<?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> 
+							class="radius fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
+							id="optLName"
+							name="optLName"
+							placeholder="<?php
+								webinarignition_display( $webinar_data->lp_optin_lname, WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', $applang) );
+							?>"
+							value="<?php echo esc_html( $user_last_name ); ?>" 
+							autocomplete="family-name"
+							<?php if ( $required ) : ?>
+								required aria-required="true" 
+							<?php endif; ?>
+							
+						>
+
+						<span id="lastNameError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
+							<?php esc_html_e( 'Last name required', 'webinar-ignition' ); ?>
+						</span>
+					</div>
+					<?php
+					break;
+
 			case 'ar_salutation':
 				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_salutation', $webinar_data->ar_required_fields, true ) ) ? true : false;
 				?>
 				<div class="wiFormGroup wiFormGroup-lg">
-					<input type="text" <?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" id="optSalutation"
-							name="optSalutation"
-							placeholder="<?php
-							webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutations');
-							echo $required ? '*' : '';
-							?>"
-							value="" autocomplete="off" >
+					<label class="wi-label" for="optSalutation">
+						<?php // webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation'); ?>
+						<?php esc_html_e( 'Title', 'webinar-ignition' ); ?>
+						<?php if ( $required ) : ?>
+							<span aria-hidden="true">*</span>
+						<?php endif; ?>
+					</label>
+
+					<input 
+						type="text" 
+						<?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> 
+						class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" 
+						id="optSalutation"
+						name="optSalutation"
+						placeholder="<?php
+							webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation');
+							
+						?>"
+						value="<?php echo esc_html( $user_salutation ?? '' ); ?>" 
+						autocomplete="honorific-prefix"
+						<?php if ( $required ) : ?>
+							required aria-required="true"
+						<?php endif; ?>
+						
+					>
+
+					<span id="salutationError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
+						<?php esc_html_e( 'Salutation required', 'webinar-ignition' ); ?>
+					</span>
 				</div>
+
+				<?php
+				break;
+			case 'ar_reason':
+				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_salutation', $webinar_data->ar_required_fields, true ) ) ? true : false;
+				?>
+				<div class="wiFormGroup wiFormGroup-lg">
+					<label class="wi-label" for="optReason">
+						<?php // webinarignition_display( $webinar_data->lp_optin_reason, 'Reason'); ?>
+						<?php esc_html_e( 'Participation Reason', 'webinar-ignition' ); ?>
+						<?php if ( $required ) : ?>
+							<span aria-hidden="true">*</span>
+						<?php endif; ?>
+					</label>
+
+					<input 
+						type="text" 
+						<?php $WPreadOnlyMethod( $disable_reg_fields, true, true ); ?> 
+						class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" 
+						id="optReason"
+						name="optReason"
+						placeholder="<?php
+							webinarignition_display( $webinar_data->lp_optin_reason, 'Reason');
+							
+						?>"
+						value="<?php echo esc_html( $user_reason ?? '' ); ?>" 
+						autocomplete="honorific-prefix"
+						<?php if ( $required ) : ?>
+							required aria-required="true"
+						<?php endif; ?>
+						
+					>
+
+					<span id="reasonError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
+						<?php esc_html_e( 'Reason required', 'webinar-ignition' ); ?>
+					</span>
+				</div>
+
 				<?php
 				break;
             case 'ar_email':
@@ -261,110 +392,274 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				
                 ?>
                 <div class="wiFormGroup wiFormGroup-lg">
-                    <input type="email" 
-                        class="radius fieldRadius wiRegForm wiFormControl" 
-                        id="optEmail" 
-                        placeholder="<?php
-                        webinarignition_display(
-                            $webinar_data->lp_optin_email,
-                            WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', $applang)
-                        );
-                        ?>*"
-                        value="<?php echo esc_html( $webinar_user_email ); ?>" 
-                        autocomplete="off"
-                        required
+					<label class="wi-label" for="optEmail">
+						<?php echo esc_html(WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', esc_html($applang))); ?>
+						<span aria-hidden="true">*</span>
+					</label>
+
+					<input 
+						type="email" 
+						class="radius fieldRadius wiRegForm wiFormControl" 
+						id="optEmail"
+						name="optEmail"
+						placeholder="<?php
+							webinarignition_display(
+								$webinar_data->lp_optin_email,
+								WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', $applang)
+							);
+						?>"
+						value="<?php echo esc_html( $webinar_user_email ); ?>" 
+						autocomplete="email"
+						required aria-required="true"
+						
 						<?php echo $readonly_email || $disable_reg_fields ? 'readonly' : ''; ?>
-                    >
-                </div>
+					>
+
+					<span id="wiEmailError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
+						<?php esc_html_e('Email required', 'webinar-ignition'); ?>
+					</span>
+				</div>
+
+
                 <?php
                 break;
             case 'ar_phone':
                 ?>
                 <div class="wiFormGroup wiFormGroup-lg">
-                    <input type="tel" class="radius fieldRadius wiRegForm wi_phone_number wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? ' required' : ''; ?>" id="optPhone"
-                            placeholder="<?php
-                            webinarignition_display( $webinar_data->lp_optin_phone, WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang) );
-                            echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
-                            ?>"
-                    >
-                </div>
+					<label class="wi-label" for="optPhone">
+						<?php esc_html_e('Phone', 'webinar-ignition'); ?>
+
+						<?php
+						//  webinarignition_display( 
+						// 	$webinar_data->lp_optin_phone, 
+						// 	WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang) 
+						// );
+						 ?>
+						<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) : ?>
+							<span aria-hidden="true">*</span>
+						<?php endif; ?>
+					</label>
+
+					<input 
+						type="tel" 
+						class="radius fieldRadius wiRegForm wi_phone_number wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? ' required' : ''; ?>" 
+						id="optPhone"
+						name="optPhone"
+						placeholder="<?php
+							webinarignition_display( 
+								$webinar_data->lp_optin_phone, 
+								WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang) 
+							);
+							// echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
+						?>"
+						value="<?php echo esc_html( $user_phone ?? '' ); ?>"
+						autocomplete="tel"
+						<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) : ?>
+							required aria-required="true"
+						<?php endif; ?>
+						
+						pattern="^\+?[0-9\s\-\(\)]{7,}$"
+					>
+
+					<span id="phoneError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
+						<?php esc_html_e( 'Phone number required', 'webinar-ignition' ); ?>
+					</span>
+				</div>
+
                 <?php
                 break;
 
 				case 'ar_custom_1':
-					?>
+					
+					?> 
+					
 					<div class="wiFormGroup wiFormGroup-lg">
-						<input type="text" class="radius fieldRadius wiRegForm wi_optCustom_1 wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_1', $webinar_data->ar_required_fields, true ) ) ? ' required' : ''; ?>" id="optCustom_1"
-								placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_custom_1, '' );
-								echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_1', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
-								?>
-								" >
+						<label class="wi-label" for="optCustom_1">
+							<?php echo esc_html($webinar_data->lp_optin_custom_1); ?>
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_1', $webinar_data->ar_required_fields, true) ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							class="radius fieldRadius wiRegForm wi_optCustom_1 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_1', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
+							id="optCustom_1"
+							name="optCustom_1"
+							placeholder="<?php
+								webinarignition_display($webinar_data->lp_optin_custom_1, '');
+							?>"
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_1', $webinar_data->ar_required_fields, true) ) : ?>
+								required aria-required="true"
+							<?php endif; ?>
+							
+						>
+
+						<span id="custom1Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 
 				case 'ar_custom_2':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<input type="text" class="radius fieldRadius wiRegForm wi_optCustom_2 wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_2', $webinar_data->ar_required_fields, true ) ) ? 'required' : ''; ?>" id="optCustom_2"
-								placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_custom_2, '' );
-								echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_2', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
-								?>
-								" >
+						<label class="wi-label" for="optCustom_2">
+							<?php echo esc_html($webinar_data->lp_optin_custom_2); ?>
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_2', $webinar_data->ar_required_fields, true) ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							class="radius fieldRadius wiRegForm wi_optCustom_2 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_2', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
+							id="optCustom_2"
+							name="optCustom_2" 
+							placeholder="<?php
+								webinarignition_display($webinar_data->lp_optin_custom_2, '');
+							?>"
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_2', $webinar_data->ar_required_fields, true) ) : ?>
+								required aria-required="true"
+							<?php endif; ?>
+							
+						>
+
+						<span id="custom2Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 
 				case 'ar_custom_3':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<input type="text" class="radius fieldRadius wiRegForm wi_optCustom_3 wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_3', $webinar_data->ar_required_fields, true ) ) ? 'required' : ''; ?>" id="optCustom_3"
-								placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_custom_3, '' );
-								echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_3', $webinar_data->ar_required_fields, true ) ) ? '*' : '';
-								?>
-								" >
+						<label class="wi-label" for="optCustom_3">
+							<?php echo esc_html($webinar_data->lp_optin_custom_3); ?>
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_3', $webinar_data->ar_required_fields, true) ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							class="radius fieldRadius wiRegForm wi_optCustom_3 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_3', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
+							id="optCustom_3"
+							name="optCustom_3"
+							placeholder="<?php
+								webinarignition_display($webinar_data->lp_optin_custom_3, '');
+							?>"
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_3', $webinar_data->ar_required_fields, true) ) : ?>
+								required aria-required="true"
+							<?php endif; ?>
+							
+						>
+
+						<span id="custom3Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 
 				case 'ar_custom_4':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<input type="text" class="radius fieldRadius wiRegForm wi_optCustom_4 wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_4', $webinar_data->ar_required_fields ) ) ? 'required' : ''; ?>" id="optCustom_4"
-								placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_custom_4, '' );
-								echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_4', $webinar_data->ar_required_fields ) ) ? '*' : '';
-								?>
-								" >
+						<label class="wi-label" for="optCustom_4">
+							<?php echo esc_html($webinar_data->lp_optin_custom_4); ?>
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<input 
+							type="text" 
+							class="radius fieldRadius wiRegForm wi_optCustom_4 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
+							id="optCustom_4"
+							name="optCustom_4"
+							placeholder="<?php webinarignition_display($webinar_data->lp_optin_custom_4, ''); ?>"
+							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) : ?>
+								required aria-required="true"
+							<?php endif; ?>
+							
+						>
+
+						<span id="custom4Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 
 				case 'ar_custom_5':
 				case 'ar_custom_6':
-					$index               = str_replace( 'ar_custom_', '', $_field );
+					$index               = str_replace('ar_custom_', '', $_field);
 					$options_setting_str = 'lp_optin_custom_' . $index;
-					$is_required         = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields );
+					$is_required         = isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array($_field, $webinar_data->ar_required_fields, true);
 					?>
-					<div class="customFieldDiv wiFormCheckbox wiFormCheckbox-lg">
-						<label for="optCustom_<?php echo absint( $index ); ?>"><?php echo esc_html( $webinar_data->{$options_setting_str} ); ?><?php echo $is_required ? ' *' : ''; ?></label>
-						<input type="checkbox" id="optCustom_<?php echo absint( $index ); ?>" class="wiRegForm wi_optCustom_<?php echo absint( $index ); ?><?php echo $is_required ? ' required' : ''; ?>" <?php echo $is_required ? ' required' : ''; ?>>
+					<div class="customFieldDiv wiFormCheckbox wiFormCheckbox-md">
+						<input 
+							type="checkbox" 
+							id="optCustom_<?php echo absint($index); ?>" 
+							name="optCustom_<?php echo absint($index); ?>" 
+							class="wiRegForm wi_optCustom_<?php echo absint($index); ?><?php echo $is_required ? ' required' : ''; ?>" 
+							<?php echo $is_required ? 'required aria-required="true"' : ''; ?> 
+							
+						>
+
+						<label for="optCustom_<?php echo absint($index); ?>">
+							<?php echo esc_html($webinar_data->{$options_setting_str}); ?>
+							<?php if ($is_required) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+<br>
+						<span id="custom<?php echo absint($index); ?>Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Please check this box to proceed', 'webinar-ignition'); ?>
+						</span>
 					</div>
 					<?php
 					break;
 
+
 				case 'ar_custom_7':
 					?>
+					<?php 
+						// echo "<pre>";
+						// print_r($webinar_data);
+						// echo "</pre>";
+					?>
 					<div class="customFieldDiv wiFormGroup wiFormGroup-lg">
-						<label for="optCustom_7"><?php echo wp_kses_post( $webinar_data->lp_optin_custom_7 ); ?></label>
-						<textarea id="optCustom_7" class="wiRegForm wi_optCustom_7 wiFormControl 
-						<?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_7', $webinar_data->ar_required_fields, true ) ) ? 'required' : ''; ?>" 
-						placeholder="<?php echo wp_kses_post( $webinar_data->lp_optin_custom_7 ); ?><?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_7', $webinar_data->ar_required_fields, true ) ) ? ' (Required)' : ''; ?>" 
-						rows="4" cols="50"></textarea>
+						<label for="optCustom_7">
+							<?php echo wp_kses_post($webinar_data->lp_optin_custom_7); ?>
+							<?php if (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+
+						<textarea 
+							id="optCustom_7" 
+							name="optCustom_7"
+							class="wiRegForm wi_optCustom_7 wiFormControl <?php echo (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) ? 'required' : ''; ?>" 
+							placeholder="<?php echo esc_attr(wp_strip_all_tags($webinar_data->lp_optin_custom_7)); ?>" 
+							rows="4" 
+							cols="50"
+							<?php echo (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) ? 'required aria-required="true"' : ''; ?>
+							
+							
+						></textarea>
+
+						<span id="custom7Error" class="wi-error-message" role="alert">
+							<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 
@@ -383,33 +678,48 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						$options_array = explode( "\n", $options_setting );
 						?>
 						<div class="customFieldDiv customFieldSelectDiv wiFormGroup wiFormGroup-lg">
-							<label for="optCustom_<?php echo absint( $index ); ?>">
-								<span><?php echo wp_kses_post( $webinar_data->{$label_setting} ); ?></span>
-								<?php echo $is_required ? ' <strong>(' . esc_html__( 'Required', 'webinar-ignition' ) . ')</strong>' : ''; ?>
+							<label for="optCustom_<?php echo absint($index); ?>">
+								<span><?php echo wp_kses_post($webinar_data->{$label_setting}); ?></span>
+								<?php if ($is_required) : ?>
+									<span aria-hidden="true">*</span>
+								<?php endif; ?>
 							</label>
 
 							<select
-								id="optCustom_<?php echo absint( $index ); ?>"
-								class="wiRegForm wi_optCustom_<?php echo absint( $index ); ?> wiFormControl<?php echo $is_required ? ' required' : ''; ?>"
+								id="optCustom_<?php echo absint($index); ?>"
+								name="optCustom_<?php echo absint($index); ?>"
+								class="wiRegForm wi_optCustom_<?php echo absint($index); ?> wiFormControl<?php echo $is_required ? ' required' : ''; ?>"
+								<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+								
 							>
+								<option value="">
+									<?php echo esc_html__('Please select an option', 'webinar-ignition'); ?>
+								</option>
 								<?php
-								foreach ( $options_array as $option ) {
-									$option_array = explode( '::', $option );
+								foreach ($options_array as $option) {
+									$option_array = explode('::', $option);
 
-									if ( 1 === count( $option_array ) ) {
-										$value = trim( $option_array[0] );
-										$label = trim( $option_array[0] );
+									if (count($option_array) === 1) {
+										$value = trim($option_array[0]);
+										$label = trim($option_array[0]);
 									} else {
-										$value = trim( $option_array[0] );
-										$label = trim( $option_array[1] );
+										$value = trim($option_array[0]);
+										$label = trim($option_array[1]);
 									}
 									?>
-									<option value="<?php echo esc_attr( $value ); ?>"><?php echo wp_kses_post( $label ); ?></option>
+									<option value="<?php echo esc_attr($value); ?>">
+										<?php echo wp_kses_post($label); ?>
+									</option>
 									<?php
 								}
 								?>
 							</select>
+
+							<span id="custom<?php echo absint($index); ?>Error" class="wi-error-message" role="alert">
+								<?php esc_html_e('Field required', 'webinar-ignition'); ?>
+							</span>
 						</div>
+
 						<?php
 					}
 					break;
@@ -419,9 +729,30 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					webinarignition_showGDPRHeading( $webinar_data );
 					?>
 					<div class="gdprConsentField gdpr-pp wiFormCheckbox wiFormCheckbox-sm">
-						<label for="gdpr-pp"><?php echo ! empty( $webinar_data->lp_optin_privacy_policy ) ? wp_kses_post( $webinar_data->lp_optin_privacy_policy ) : esc_html__( 'Have read and understood our Privacy Policy', 'webinar-ignition' ); ?><?php echo $is_required ? ' *' : ''; ?></label>
-						<input type="checkbox" name="optGDPR_PP" id="gdpr-pp" <?php echo $is_required ? ' required' : ''; ?> class="<?php echo $is_required ? 'required' : ''; ?>" style="margin:4px 0 -5px;">
+						<input 
+							type="checkbox" 
+							name="optGDPR_PP" 
+							id="gdpr-pp"
+							class="<?php echo $is_required ? 'required' : ''; ?>" 
+							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+							
+							style="margin:4px 0 -5px;"
+						>
+						<label for="gdpr-pp">
+							<?php 
+							echo ! empty( $webinar_data->lp_optin_privacy_policy ) 
+								? wp_kses_post( $webinar_data->lp_optin_privacy_policy ) 
+								: esc_html__( 'I have read and understood the Privacy Policy', 'webinar-ignition' ); 
+							?>
+							<?php if ( $is_required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+						<span id="gdprPPError" class="wi-error-message" role="alert">
+							<?php esc_html_e( 'You must agree to the Privacy Policy to proceed', 'webinar-ignition' ); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 				case 'ar_terms_and_conditions':
@@ -429,19 +760,65 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					webinarignition_showGDPRHeading( $webinar_data );
 					?>
 					<div class="gdprConsentField gdpr-tc wiFormCheckbox wiFormCheckbox-sm">
-						<label for="gdpr-tc"><?php echo ! empty( $webinar_data->lp_optin_terms_and_conditions ) ? wp_kses_post( $webinar_data->lp_optin_terms_and_conditions ) : esc_html__( 'Accept our Terms &amp; Conditions', 'webinar-ignition' ); ?><?php echo $is_required ? ' *' : ''; ?></label>
-						<input type="checkbox" name="optGDPR_TC" id="gdpr-tc" <?php echo $is_required ? ' required' : ''; ?> class="<?php echo $is_required ? 'required' : ''; ?>" style="margin:4px 0 -5px;">
+						<input 
+							type="checkbox" 
+							name="optGDPR_TC" 
+							id="gdpr-tc"
+							class="<?php echo $is_required ? 'required' : ''; ?>" 
+							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+							
+							style="margin:4px 0 -5px;"
+						>
+						<label for="gdpr-tc">
+							<?php 
+							echo ! empty( $webinar_data->lp_optin_terms_and_conditions ) 
+								? wp_kses_post( $webinar_data->lp_optin_terms_and_conditions ) 
+								: esc_html__( 'I accept the Terms & Conditions', 'webinar-ignition' ); 
+							?>
+							<?php if ( $is_required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+						<span id="gdprTCError" class="wi-error-message" role="alert">
+							<?php esc_html_e( 'You must accept the Terms & Conditions to proceed', 'webinar-ignition' ); ?>
+						</span>
 					</div>
+
 					<?php
 					break;
 				case 'ar_mailing_list':
 					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields, true );
 					webinarignition_showGDPRHeading( $webinar_data );
 					?>
+					
+
 					<div class="gdprConsentField gdpr-ml wiFormCheckbox wiFormCheckbox-sm">
-						<label for="gdpr-ml"><?php echo ! empty( $webinar_data->lp_optin_mailing_list ) ? wp_kses_post( $webinar_data->lp_optin_mailing_list ) : esc_html__( 'Want to be added to our mailing list', 'webinar-ignition' ); ?><?php echo $is_required ? ' *' : ''; ?></label>
-						<input type="checkbox" name="optGDPR_ML" id="gdpr-ml" <?php echo $is_required ? ' required' : ''; ?> class="<?php echo $is_required ? 'required' : ''; ?>" style="margin:4px 0 -5px;">
+						<input 
+							type="checkbox" 
+							name="optGDPR_ML" 
+							id="gdpr-ml"
+							class="<?php echo $is_required ? 'required' : ''; ?>" 
+							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+							
+							style="margin:4px 0 -5px;"
+						>
+						<label for="gdpr-ml">
+							<?php 
+							echo ! empty( $webinar_data->lp_optin_mailing_list ) 
+								? wp_kses_post( $webinar_data->lp_optin_mailing_list ) 
+								: esc_html__( 'I want to be added to your mailing list', 'webinar-ignition' ); 
+							?>
+							<?php if ( $is_required ) : ?>
+								<span aria-hidden="true">*</span>
+							<?php endif; ?>
+						</label>
+						<span id="gdprMLError" class="wi-error-message" role="alert">
+							<?php esc_html_e( 'You must accept to join the mailing list to proceed', 'webinar-ignition' ); ?>
+						</span>
 					</div>
+
+
+
 					<?php
 					break;
 

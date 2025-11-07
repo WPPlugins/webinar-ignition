@@ -9,9 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	/*TOP AREA CSS STUFF*/
 	.topArea {
 		<?php if ( 'hide' === $webinar_data->lp_banner_bg_style ) : ?> 
-			echo 'display: none;';
+			display: none;
 		<?php endif; ?>
-		background-color:<?php echo esc_attr( $top_area_bg_color ); ?> 
+		background-color:<?php echo esc_attr( $top_area_bg_color ); ?>;
 		<?php
 		if ( empty( $webinar_data->lp_banner_bg_repeater ) ) {
 			echo 'border-top: 3px solid rgba(0,0,0,0.20); border-bottom: 3px solid rgba(0,0,0,0.20);';
@@ -69,8 +69,8 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<?php endif; ?>
 
 	<?php
-		$background_color = empty( $webinar_data->lp_sales_headline_color ) ? '#0496AC;' : $webinar_data->lp_sales_headline_color;
-		$optin_btn_bg_color = empty( $webinar_data->lp_optin_btn_color ) ? '#74BB00;' : $webinar_data->lp_optin_btn_color;
+		$background_color = empty( $webinar_data->lp_sales_headline_color ) ? '#0496AC' : $webinar_data->lp_sales_headline_color;
+		$optin_btn_bg_color = empty( $webinar_data->lp_optin_btn_color ) ? '#74BB00' : $webinar_data->lp_optin_btn_color;
 	?>
 
 	.ctaArea.video {
@@ -78,9 +78,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	}
 
 	.innerHeadline {
-		background-color: <?php echo esc_attr( $background_color ); ?> 
+		background-color: <?php echo esc_attr( $background_color ); ?>;
 	}
 	#optinBTN, #verifyEmailBTN, .wi_arrow_button {
-		background-color: <?php echo esc_attr( $optin_btn_bg_color ); ?>
+		background-color: <?php echo esc_attr( $optin_btn_bg_color ); ?>;
 	}
 </style>

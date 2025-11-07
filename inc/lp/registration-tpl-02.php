@@ -31,7 +31,7 @@
 	</div>
 
 
-	<div class="wiContainer container">
+	<div class="wiContainer container wi-default-reg-page">
 
 		<!-- MAIN AREA -->
 		<div class="cpWrapper">

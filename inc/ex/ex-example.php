@@ -32,8 +32,12 @@ foreach ( $webinar_data->ar_fields_order as $_field ) {
 			break;
 		case 'ar_salutation':
 			$field_name = 'optSalutation';
-			$label = 'Salutations';
-			break;	
+			$label = 'Salutation';
+			break;
+		case 'ar_reason':
+			$field_name = 'optReason';
+			$label = 'Reason';
+			break;
 		case 'ar_custom_1':
 		case 'ar_custom_2':
 		case 'ar_custom_3':

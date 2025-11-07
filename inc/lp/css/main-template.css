@@ -274,6 +274,7 @@ fieldset[disabled] .wiButton-info.focus {
 /*Remove margins when used in Gutenberg*/
 .wp-block-columns .optinFormArea {
     margin:0 !important;
+    background: var(--wp--preset--color--base, #fff);
 }
 
 #optinBTN, #verifyEmailBTN, .wi_arrow_button {
@@ -436,10 +437,10 @@ input[type="checkbox"].required.errorField {
 }
 
 .wiSpamMessage {
-    font-size: 12px;
-    color: #9d9d9d;
+    font-size: 0.875rem;
+    color: var(--wp--preset--color--base, #5c5c5c);
     text-align: center;
-    margin-top: 15px;
+    margin-top: 7px;
 }
 
 @media screen and (-webkit-min-device-pixel-ratio: 0) {
@@ -474,7 +475,7 @@ input[type="checkbox"].required.errorField {
 }
 
 .wiFormGroup {
-    margin-bottom: 15px;
+    margin-bottom: 0px;
 }
 
 .wiFormGroup .intl-tel-input {
@@ -499,8 +500,6 @@ fieldset[disabled] .wiFormCheckbox label {
 
 .wiFormRadio label,
 .wiFormCheckbox label {
-    padding-left: 5px;
-    padding-right: 20px;
     margin-bottom: 0;
     font-weight: 400;
     cursor: pointer;
@@ -509,6 +508,10 @@ fieldset[disabled] .wiFormCheckbox label {
 .gdprHeading {
     padding-left: 5px;
     padding-right: 5px;
+    font-size: 1rem;
+    font-weight: bold;
+    color: var(--wp--preset--color--contrast, rgb(51, 65, 85));
+    font-family: inherit;
 }
 
 .wiFormRadio-sm label,
@@ -723,6 +726,11 @@ select[multiple].input-lg {
 .wiSalesCopy {
     padding: 10px;
 }
+.wiSalesCopy p{
+    color: var(--wp--preset--color--base, #000);
+    font-family: inherit;
+    font-size: 1.2rem;
+}
 
 .wiSalesCopy p:last-child {
     margin-bottom: 0;
@@ -752,7 +760,7 @@ select[multiple].input-lg {
 .autoTitle,
 .autoSubTitle {
     font-weight: normal;
-    text-align: center;
+    text-align: left;
 }
 
 .autoTitle {
@@ -762,7 +770,7 @@ select[multiple].input-lg {
 }
 
 .autoSubTitle {
-    font-size: 18px;
+    font-size: 1rem;
     margin-bottom: 15px;
     margin-top: 0;
 }
@@ -1017,8 +1025,8 @@ select[multiple].input-lg {
 }
 
 .eventDate {
-    border-top: 1px solid #ebebeb;
-    border-bottom: 1px solid #ebebeb;
+    border-top: 1px solid var(--wp--preset--color--contrast, #ebebeb);
+    border-bottom: 1px solid var(--wp--preset--color--contrast, #ebebeb);
     margin-top: 15px;
     margin-bottom: 15px;
     /*padding: 10px;*/
@@ -1026,6 +1034,29 @@ select[multiple].input-lg {
     padding-bottom: 15px;
     display: flex;
     align-items: center;
+    color: var(--wp--preset--color--contrast, #000);
+    font-family: inherit;
+    font-size: 1.2rem;
+    background: var(--wp--preset--color--base, #fff);
+}
+.eventTime{
+       color: var(--wp--preset--color--base, #000); 
+}
+.wi-time-inline{
+    color: var(--wp--preset--color--base, #000);
+    font-family: inherit;
+    font-size: 1.2rem;
+}
+.wi-timezone-inline{
+    color: var(--wp--preset--color--base, #000); 
+    font-family: inherit;
+    font-size: 1.2rem;
+}
+
+.wi-date-inline{
+    color: var(--wp--preset--color--base, #000); 
+    font-family: inherit;
+    font-size: 1.2rem;
 }
 
 .evergreen-Registration{
@@ -1096,11 +1127,13 @@ select[multiple].input-lg {
     font-size: 18px;
     /* padding-top: 20px; */
     font-weight: bold;
+    color: var(--wp--preset--color--contrast, #000);
 }
 
 .dateSubHeadline {
-    font-size: 16px;
+    font-size: 1rem;
     padding-top: 5px;
+    color: var(--wp--preset--color--contrast, #000);
 }
 
 .webinarVideoCtaCombined {
@@ -1195,5 +1228,13 @@ select[multiple].input-lg {
 .powered_by_text_wrap{
     text-align: center;
     margin-top: 5px;
+    color: var(--wp--preset--color--contrast, #000);
+    font-size: 1rem;
+    font-family: inherit;
 }
-
+.powered_by_text_wrap a{
+    text-decoration: none;
+}
+.wi-ignore-fsc .powered_by_text_wrap{
+    color: var(--wi-brand-contrast-color);
+}

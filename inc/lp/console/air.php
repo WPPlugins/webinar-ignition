@@ -114,7 +114,7 @@ esc_html_e( 'Close', 'webinar-ignition' );
 					<button id="add-cta" class="button button-primary">+ Create New CTA</button>
 					<button id="save-cta" class="button button-primary" style="background: #6bba40;"><i class="icon-save"></i> 
 						<span id="saveAirText"><?php 
-esc_html_e( 'Save On Air Settings', 'webinar-ignition' );
+esc_html_e( 'Save', 'webinar-ignition' );
 ?></span>
 					</button>
 				</div>
@@ -229,8 +229,8 @@ esc_html_e( 'Ex: Default Title', 'webinar-ignition' );
 esc_html_e( 'Shortcode examples (need free plugin to work):', 'webinar-ignition' );
 ?></p>
 				<code class="copy-code" data-code='[booking id="1"]'>[booking id="1"] needs any appointment/booking plugin</code><br>
-				<code class="copy-code" data-code='[democracy id="1"]'>[democracy id="1"] needs free Democracy Poll plugin</code><br>
-				<code class="copy-code" data-code='[wise-chat channel="Welcome to QA" collect_user_stats="0" allow_post_links="0" enable_twitter_hashtags="0" show_users="0" show_users_counter="1" user_name_prefix="Visitor" messages_limit="60" messages_order="" multiline_support="1" allow_change_text_color="0" enable_images_uploader="0" enable_attachments_uploader="0" theme="airflow" chat_height="90dvh"]'>[wise-chat channel="Welcome to QA" collect_user_stats="0" allow_post_links="0" enable_twitter_hashtags="0" show_users="0" show_users_counter="1" user_name_prefix="Visitor" messages_limit="60" messages_order="" multiline_support="1" allow_change_text_color="0" enable_images_uploader="0" enable_attachments_uploader="0" theme="airflow" chat_height="90dvh"] needs free Wise Chat plugin</code>
+				<code class="copy-code" data-code='[democracy id="1"]'>[democracy id="1"] needs free Democracy Poll plugin. Works nicely with the admin reload CTA function, to update results after all voted</code><br>
+				<code class="copy-code" data-code='[wise-chat channel="Welcome to QA" collect_user_stats="0" allow_post_links="0" enable_twitter_hashtags="0" show_users="0" show_users_counter="1" user_name_prefix="Visitor" messages_limit="60" messages_order="" multiline_support="1" allow_change_text_color="0" enable_images_uploader="0" enable_attachments_uploader="0" theme="airflow" chat_height="90dvh"]'>[wise-chat channel="Welcome to QA" collect_user_stats="0" allow_post_links="0" enable_twitter_hashtags="0" show_users="0" show_users_counter="1" user_name_prefix="Visitor" messages_limit="60" messages_order="" multiline_support="1" allow_change_text_color="0" enable_images_uploader="0" enable_attachments_uploader="0" theme="airflow" chat_height="90dvh"] Needs free Wise Chat plugin. Not translated!</code>
 				<p><?php 
 esc_html_e( 'Hint: Above shortcodes needs to be loaded in iframe to work.', 'webinar-ignition' );
 ?></p>
@@ -238,10 +238,10 @@ esc_html_e( 'Hint: Above shortcodes needs to be loaded in iframe to work.', 'web
 				<p><?php 
 esc_html_e( 'External services examples:', 'webinar-ignition' );
 ?></p>
-				<code class="copy-code" data-code='[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+				<code class="copy-code" data-code='[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
 					<br>
 					<br>
-				<code class="copy-code" data-code='[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name=&aff=&affiliate=" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name=&aff=&affiliate=" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+				<code class="copy-code" data-code='[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
 					<br><br>
 				<code class="copy-code" data-code='[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width=”100%” height="100dvh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] Do answer questions directly in their app. Needs an free https://www.tawk.to/ account. For little money they offer AI...</code>
 					<br><br>
@@ -250,8 +250,10 @@ esc_html_e( 'External services examples:', 'webinar-ignition' );
 				<p><?php 
 esc_html_e( 'External interaction services examples:', 'webinar-ignition' );
 ?></p>
-				<code class="copy-code" data-code='[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] Tidycal.com link. Hint: Keep text short.</code>
+				<code class="copy-code" data-code='[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] Tidycal.com link. Hint: Keep text short.</code>
 					<br>
+				<code class="copy-code" data-code='[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width=”100%” height="100vh" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] calendly.com. Hint: Keep text short.</code>
+					<br>	
 			</span>
 			<span class="airSwitchInfo code-display special">
 				<a href="https://webinarignition.tawk.help/article/sell-anything-inside-webinar" target="_blank" >Handbook: Sell, interact inside Webinar</a>

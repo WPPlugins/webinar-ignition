@@ -23,8 +23,23 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( is_null( self::$instance ) ) {
                 self::$instance = new self();
             }
+            add_action( 'webinarignition_order_track_from_leads', array(self::$instance, 'webinarignition_load_order_track_from_leads_script') );
             add_action( 'wp_enqueue_scripts', array(self::$instance, 'scripts') );
+            add_filter(
+                'script_loader_tag',
+                array(self::$instance, 'add_data_jetpack_boost_tag'),
+                10,
+                2
+            );
+            // add_filter('tiny_mce_before_init', array( self::$instance, 'tiny_mce_before_init_frontend' ) );
             return self::$instance;
+        }
+
+        function add_data_jetpack_boost_tag( $src, $handle ) {
+            if ( $handle !== 'webinarignition-auto-register' ) {
+                return $src;
+            }
+            return str_replace( ' src', ' data-jetpack-boost="ignore" src', $src );
         }
 
         public function scripts() {
@@ -36,13 +51,13 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $this->webinarignition_register_frontend_scripts();
             $localizeable_data = array(
                 'translations' => array(
-                    'verify_email'                         => esc_html__( 'Please enter a valid email and try again...', 'webinar-ignition' ),
+                    'verify_email'                         => esc_html__( 'Please enter a valid email address', 'webinar-ignition' ),
                     'bot_submission'                       => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
                     'answer_sent_successfully'             => esc_html__( 'Your answer was successfully sent', 'webinar-ignition' ),
                     'something_went_wrong'                 => esc_html__( 'Something went wrong', 'webinar-ignition' ),
-                    'text_saving'                          => esc_html__( 'Saving...', 'webinar-ignition' ),
+                    'text_saving'                          => esc_html__( 'Save', 'webinar-ignition' ),
                     'save_broadcast'                       => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
-                    'save_on_air'                          => esc_html__( 'Save On Air Settings', 'webinar-ignition' ),
+                    'save_on_air'                          => esc_html__( 'Save', 'webinar-ignition' ),
                     'adv_iframe_activate'                  => esc_html__( 'Please install and activate the Advance Iframe plugin', 'webinar-ignition' ),
                     'adv_iframe_activate_link'             => esc_html__( 'Click Here', 'webinar-ignition' ),
                     'tabName_required'                     => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
@@ -96,7 +111,11 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                         break;
                     case 'ar_salutation':
                         $field_name = 'optSalutation';
-                        $label = 'Salutations';
+                        $label = 'Salutation';
+                        break;
+                    case 'ar_reason':
+                        $field_name = 'optReason';
+                        $label = 'Reason';
                         break;
                     case 'ar_custom_1':
                     case 'ar_custom_2':
@@ -260,11 +279,167 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 WEBINARIGNITION_VERSION,
                 true
             );
+            wp_register_script(
+                'webinarignition-webinar-cta-frontend',
+                WEBINARIGNITION_URL . 'assets/webinarignition-cta-live-frontend.js',
+                array('jquery', 'socket-io'),
+                WEBINARIGNITION_VERSION,
+                true
+            );
             wp_localize_script( 'webinarignition-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             $localizeable_data['can_use_multi_cta'] = 0;
+            // Add custom dropdown items for live CTA manager
+            $custom_dropdown_items = array();
+            // Check if we're in console mode and have webinar data
+            if ( isset( $_GET['console'] ) ) {
+                error_log( 'in console - live CTA manager' );
+                $webinar_id = absint( get_query_var( 'webinar_id' ) );
+                $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+                if ( $webinar && isset( $webinar->ar_fields_order ) ) {
+                    $custom_dropdown_items = array(
+                        array(
+                            'text'  => 'Webinar Link',
+                            'value' => '{LINK}',
+                        ),
+                        array(
+                            'text'  => 'Date',
+                            'value' => '{DATE}',
+                        ),
+                        array(
+                            'text'  => 'Title',
+                            'value' => '{TITLE}',
+                        ),
+                        array(
+                            'text'  => 'Host',
+                            'value' => '{HOST}',
+                        ),
+                        array(
+                            'text'  => 'Full Name',
+                            'value' => '{FULLNAME}',
+                        )
+                    );
+                    foreach ( $webinar->ar_fields_order as $_field ) {
+                        switch ( $_field ) {
+                            case 'ar_name':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'First Name',
+                                    'value' => '{FIRSTNAME}',
+                                );
+                                break;
+                            case 'ar_lname':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Last Name',
+                                    'value' => '{LASTNAME}',
+                                );
+                                break;
+                            case 'ar_email':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Email Address',
+                                    'value' => '{EMAIL}',
+                                );
+                                break;
+                            case 'ar_phone':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Phone No',
+                                    'value' => '{PHONENUM}',
+                                );
+                                break;
+                            case 'ar_salutation':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Title/Salutation',
+                                    'value' => '{SALUTATION}',
+                                );
+                                break;
+                            case 'ar_reason':
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Participation Reason',
+                                    'value' => '{REASON}',
+                                );
+                                break;
+                            case 'ar_custom_1':
+                            case 'ar_custom_2':
+                            case 'ar_custom_3':
+                            case 'ar_custom_4':
+                            case 'ar_custom_5':
+                            case 'ar_custom_6':
+                            case 'ar_custom_7':
+                            case 'ar_custom_15':
+                            case 'ar_custom_16':
+                            case 'ar_custom_17':
+                            case 'ar_custom_18':
+                                $index = str_replace( 'ar_custom_', '', $_field );
+                                $custom_dropdown_items[] = array(
+                                    'text'  => 'Custom Field' . $index,
+                                    'value' => '{CUSTOM' . $index . '}',
+                                );
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+            }
+            // Fallback to default items if no webinar-specific data
+            if ( empty( $custom_dropdown_items ) ) {
+                $custom_dropdown_items = array(
+                    array(
+                        'text'  => 'Email Address',
+                        'value' => '{EMAIL}',
+                    ),
+                    array(
+                        'text'  => 'Participation Reason',
+                        'value' => '{REASON}',
+                    ),
+                    array(
+                        'text'  => 'Title/Salutation',
+                        'value' => '{SALUTATION}',
+                    ),
+                    array(
+                        'text'  => 'Webinar Link',
+                        'value' => '{LINK}',
+                    ),
+                    array(
+                        'text'  => 'Date',
+                        'value' => '{DATE}',
+                    ),
+                    array(
+                        'text'  => 'Title',
+                        'value' => '{TITLE}',
+                    ),
+                    array(
+                        'text'  => 'Host',
+                        'value' => '{HOST}',
+                    ),
+                    array(
+                        'text'  => 'Full Name',
+                        'value' => '{FULLNAME}',
+                    ),
+                    array(
+                        'text'  => 'First Name',
+                        'value' => '{FIRSTNAME}',
+                    ),
+                    array(
+                        'text'  => 'Last Name',
+                        'value' => '{LASTNAME}',
+                    ),
+                    array(
+                        'text'  => 'Phone No',
+                        'value' => '{PHONENUM}',
+                    )
+                );
+                // Add custom fields
+                for ($i = 1; $i <= 18; $i++) {
+                    $custom_dropdown_items[] = array(
+                        'text'  => 'Custom Field' . $i,
+                        'value' => '{CUSTOM' . $i . '}',
+                    );
+                }
+            }
+            $localizeable_data['custom_dropdown_items'] = $custom_dropdown_items;
             wp_localize_script( 'webinarignition-live-cta-manager', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition_registration_js', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition-webinar-inline', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
+            wp_localize_script( 'webinarignition-webinar-cta-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             global $post;
             if ( 'auto_register' === get_query_var( 'webinarignition_page' ) || webinarignition_is_webinar_common_page() ) {
                 wp_enqueue_script(
@@ -280,6 +455,14 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             wp_enqueue_script( 'webinarignition-live-cta-manager' );
             if ( (isset( $_GET['webinar'] ) && isset( $_GET['lid'] ) || isset( $_GET['live'] ) && isset( $_GET['lid'] )) && $is_webinar_page ) {
                 wp_enqueue_script( 'webinarignition-webinar-inline' );
+                wp_enqueue_script(
+                    'socket-io',
+                    WEBINARIGNITION_URL . 'assets/socket.io.min.js',
+                    array(),
+                    null,
+                    true
+                );
+                wp_enqueue_script( 'webinarignition-webinar-cta-frontend' );
             }
             $registration_scripts = false;
             if ( $registration_scripts ) {
@@ -408,7 +591,6 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
         public function webinarignition_load_webinar_page_scripts() {
             $webinar_page = get_query_var( 'webinarignition_page' );
             add_action( 'webinarignition_webinar_closed_before_head', array($this, 'webinarignition_load_webinar_closed_page_header_scripts') );
-            add_action( 'webinarignition_order_track_from_leads', array($this, 'webinarignition_load_order_track_from_leads_script') );
             add_action( 'webinarignition_thankyou_cp_page_header', array($this, 'webinarignition_load_thankyou_cp_preview_scripts') );
             switch ( $webinar_page ) {
                 case 'registration':

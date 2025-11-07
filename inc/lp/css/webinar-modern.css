@@ -30,6 +30,13 @@
     rgba(255, 255, 255, 0.15),
     rgba(255, 255, 255, 0)
   );
+  /* FSE Colors with fallback alternative colors */
+    --wi-fse-color-primary: var(--wp--preset--color--primary, #6d6ffc);
+  --wi-fse-color-secondary: var(--wp--preset--color--secondary, #f0f0f0);
+  --wi-fse-color-background: var(--wp--preset--color--background, #ffffff);
+  --wi-fse-color-foreground: var(--wp--preset--color--foreground, #222222);
+  --wi-fse-color-base: var(--wp--preset--color--base, #eaeaea);
+  --wi-fse-color-accent: var(--wp--preset--color--accent, #ff5722);
 }
 
 .wi-h1,
@@ -189,11 +196,13 @@
 }
 
 .wi-register-page-wrapper h2{
-  
-  padding-top: 15px;
-  font-size: 25px;
-  font-family: Arial;
+  color: var(--wp--preset--color--contrast, #000) !important;
+  background: var(--wp--preset--color--base, #fff);
+  padding-top: 0;
+  font-size: 1.7rem;
+  font-family: inherit;
   font-weight: bold;
+  margin-top: 0;
 }
 
 .wi-align-items-start {
@@ -4662,7 +4671,7 @@
   content: "\2014\00A0";
 }
 #webinarignition a {
-  text-decoration: none !important;
+  text-decoration: none;
 }
 
 .wi-nav {
@@ -4804,7 +4813,7 @@
 
 .wi-tab-content {
   position: relative;
-  height: 93lvh;
+  height: 86lvh;
 }
 
 .wi-tab-content > .wi-tab-pane {
@@ -5306,17 +5315,23 @@ fieldset[disabled] .wiButton-info.focus {
   background-color: #ffffff;
 }
 .subheader{
-  color: rgba(0,0,0,0.6);
+  color: var(--wp--preset--color--contrast, #000) !important;
+  background: var(--wp--preset--color--base, #fff);
   font-weight: 500 !important;
-  font-family: Arial;
+  font-family: inherit;
+  padding-bottom: 0px !important;
+  font-size: 1.1rem;
+  margin-bottom: 10px;
 }
 .wiButton-lg {
   padding: 10px 16px;
   font-size: 18px;
   line-height: 1.3333333;
   border-radius: 6px;
-  font-family: Arial;
 
+}
+.wi-text-center{
+  text-align: center;
 }
 
 .wiButton-sm {
@@ -5351,12 +5366,20 @@ fieldset[disabled] .wiButton-info.focus {
   background-repeat: no-repeat;
   background-position: center right;
   text-shadow: initial;
+  font-family: inherit;
+  font-size: 16px;
+  
 }
-
-#optinBTN:hover {
-  color: #fff;
+#optinBTNText{
+  font-size: 1rem;
+  font-weight: 500;
 }
-
+#optinBTN:focus-visible {
+  outline: none;
+}
+#optinBTN:focus{
+  outline: none;
+}
 /* ===================================
     Forms
    =================================== */
@@ -5494,10 +5517,10 @@ textarea.wiFormControl {
 }
 
 .wiSpamMessage {
-  font-size: 14px;
-  color: #9d9d9d;
+  font-size: 0.875rem;
+  color: var(--wp--preset--color--contrast);
   text-align: center;
-  margin-top: 7px;
+  margin-top: 3px;
 }
 
 @media screen and (-webkit-min-device-pixel-ratio: 0) {
@@ -5530,7 +5553,11 @@ textarea.wiFormControl {
 }
 
 .wiFormGroup {
-  margin-bottom: 15px;
+  padding-bottom: 15px;
+  color: var(--wp--preset--color--contrast) !important;
+  font-size: 1rem;
+  font-family: inherit !important;
+  font-weight: 500;
 }
 
 .wiFormGroup .intl-tel-input {
@@ -5545,7 +5572,7 @@ textarea.wiFormControl {
   color: rgba(0, 0, 0, 0.75);
   display: block;
   font-size: 0.875em;
-  margin: 0 0 0.7em 0;
+  margin: 0 0 0.1em 0;
   padding: 1em 1.2em;
   width: 100%;
   -moz-box-sizing: border-box;
@@ -5565,8 +5592,39 @@ textarea.wiFormControl {
   margin-top: 10px;
   margin-bottom: 10px;
   line-height: 1.2;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--wp--preset--color--contrast, #000);
 }
 
+.wi-required-text{
+  color: var(--wp--preset--color--contrast, #000);
+  /* color:  #000; */
+  font-size: 0.875rem; /* 14px */
+  margin: 5px;
+  margin: 0px 0 10px 0;
+  padding-top: 7px;
+}
+.wiFormRadio, .wiFormCheckbox a{
+  color: var(--wp--preset--color--contrast, #000);
+}
+input.wiFormControl:focus {
+  border: 1px solid green;
+  outline: 2px solid #4caf50; /* optional, enhances visibility */
+  outline-offset: 2px;
+}
+.wi-mb-2{
+  margin-bottom: 2px !important;
+}
+.wi-error-message{
+  display: none;
+  font-size: 0.875rem;
+  background: #f72a1b;
+  color: #fff;
+  padding: 0px 4px;
+  border-radius: 2px;
+  font-weight: 500;
+}
 .wiFormRadio.disabled label,
 .wiFormCheckbox.disabled label,
 fieldset[disabled] .wiFormRadio label,
@@ -5585,12 +5643,18 @@ fieldset[disabled] .wiFormCheckbox label {
 
 .wiFormRadio-sm label,
 .wiFormCheckbox-sm label {
-  font-size: 14px;
+  font-size: 0.875rem;  
+  color: var(--wp--preset--color--contrast) !important;
+  font-weight: 400;
+  font-family: inherit !important;
 }
 
 .wiFormRadio-md label,
 .wiFormCheckbox-md label {
-  font-size: 16px;
+  padding-left: 0;
+  color: var(--wp--preset--color--contrast, #000);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .wiFormRadio-lg label,
@@ -5608,11 +5672,13 @@ fieldset[disabled] .wiFormCheckbox label {
 .wiFormCheckbox input[type="checkbox"],
 .wiFormCheckbox-inline input[type="checkbox"] {
   position: absolute;
-  right: 10px;
+  right: 0px;
   top: 50%;
   -webkit-transform: translateY(-50%);
   -ms-transform: translateY(-50%);
   transform: translateY(-50%);
+  accent-color: var(--wp--preset--color--contrast);
+
 }
 
 .wiFormRadio + .wiFormRadio,
@@ -5728,7 +5794,7 @@ select[multiple].input-lg {
 .wiFormGroup-lg input[type="url"].wiFormControl,
 .wiFormGroup-lg textarea.wiFormControl,
 .wiFormGroup-lg .wiFormControl {
-  height: 46px;
+  height: 43px;
   padding: 10px 16px;
   font-size: 16px;
   line-height: 1.3333333;
@@ -5816,7 +5882,7 @@ select[multiple].input-lg {
 .innerHeadline {
   text-align: center;
   color: #fff;
-  font-size: 24px;
+  font-size: 1.3rem;
   font-weight: bold;
   background-color: #0496ac;
   padding: 20px;
@@ -5831,7 +5897,10 @@ select[multiple].input-lg {
 
 .autoTitle,
 .autoSubTitle {
-  font-weight: normal;
+  font-weight: 500;
+  color: var(--wp--preset--color--contrast) !important;
+  margin-top: 0;
+  margin-bottom: 6px;
 }
 
 .hostInfoBlock {
@@ -6073,7 +6142,7 @@ select[multiple].input-lg {
 .eventDate.fixed-type span {
   margin-right: 10px;
   font-weight: 700;
-  font-size: 18px;
+  font-size: 1.1rem;
 }
 .wi_date_time_wrap{
   display: flex;
@@ -6132,21 +6201,23 @@ select[multiple].input-lg {
 
     width: 100%;
 
-  height: 46px;
+  height: 43px;
 
-  margin-bottom: 15px;
+  padding-bottom: 15px;
 
   border-radius: 5px;
 
   padding: 0 15px;
 
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+
 
   border: 1px solid rgba(0, 0, 0, 0.1);
 
   color: #555555;
 
   background-color: #ffffff;
+
+  margin-bottom: 5px;
 
 }
 
@@ -6210,14 +6281,16 @@ select[multiple].input-lg {
 }
 
 .dateHeadline {
-  font-size: 18px;
+  font-size: 1.12rem;
   /* padding-top: 20px; */
   font-weight: bold;
+  font-family: inherit;
 }
 
 .dateSubHeadline {
-  font-size: 18px;
-  padding-top: 0px;
+  font-size: 1.1rem;
+  padding-top: 3px;
+  font-family: inherit;
 }
 
 .webinarVideoCtaCombined .webinarVideoCTA {
@@ -6267,6 +6340,7 @@ select[multiple].input-lg {
   border-radius: 6px;
   display: flex;
   cursor: pointer;
+  z-index: 99999;
 }
 .cta-overlay-hide-icon:hover{
   background: #ced4d9;
@@ -6312,6 +6386,22 @@ select[multiple].input-lg {
   /* #webinarTabsContent{
         height: 600px !important;
     } */
+
+
+    .wiFormGroup-lg input[type="email"].wiFormControl,
+.wiFormGroup-lg input[type="number"].wiFormControl,
+.wiFormGroup-lg input[type="password"].wiFormControl,
+.wiFormGroup-lg input[type="search"].wiFormControl,
+.wiFormGroup-lg input[type="tel"].wiFormControl,
+.wiFormGroup-lg input[type="text"].wiFormControl,
+.wiFormGroup-lg input[type="url"].wiFormControl,
+.wiFormGroup-lg textarea.wiFormControl,
+.wiFormGroup-lg .wiFormControl {
+height: 43px;
+}
+.wi_webinar_timezone{
+  height: 46px;
+}
   .webinarTabsContent-inner .wi-tab-pane.additional_autoaction_item {
     position: relative;
     height: auto;
@@ -6518,6 +6608,8 @@ select[multiple].input-lg {
   width: 99% !important;
 }
 
+
+
 #webinar-content-container-X{
   position: relative;
 }
@@ -6549,7 +6641,7 @@ select[multiple].input-lg {
 }
 
 .ctaArea.video{
-  border-radius: 15px;
+  border-radius: 0px;
   overflow: hidden;
   min-height: 190px;
 }
@@ -6642,7 +6734,7 @@ select[multiple].input-lg {
 .cta-toggle{
   display: flex; 
   align-items: center; 
-  gap: 5px;
+  /* gap: 5px; */
   border-radius: 10px;
   position: relative;
 }
@@ -6664,8 +6756,8 @@ select[multiple].input-lg {
   visibility: hidden;
   opacity: 0;
   position: absolute;
-  top: 0px;
-  left: 100%;
+  top: -10px;
+  left: 30px;
   transform: translateX(-50%);
   background-color: #333;
   color: white;
@@ -6677,7 +6769,7 @@ select[multiple].input-lg {
   font-size: 12px;
   transition: opacity 0.3s, visibility 0.3s;
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  z-index: 9999999999;
+  z-index: 9;
 }
 
 .tooltip-btn:hover::before {
@@ -6708,23 +6800,518 @@ select[multiple].input-lg {
 .down-icon:hover{
   background-color: rgb(215, 210, 210);
 }
+.settings-icon-air{
+  left: 52%;
+}
 .settings-icon-air:hover{
   background-color: rgb(215, 210, 210);
 }
-.settings-icon-air{
+@media (max-width: 1199px) { 
+  .down-icon{
+    left: 47%;
+  }
+  .settings-icon-air{
+    left: 53%;
+  }
+}
+@media (max-width: 768px) {
+  .down-icon{
+    left: 48%;
+  }
+  .settings-icon-air{
+    left: 58%;
+  }
+}
+@media (max-width:480px) {
+  .down-icon{
+    left: 44%;
+  }
+  .settings-icon-air{
+    left: 55%;
+  }
+}
+
+.wi-max-w-80{
+  max-width: 80px;
+}
+.down-icon{
   display: flex;
   justify-content: center;
   align-items: center;
-  position: absolute;
-  left: 52%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  box-shadow: 0px 0px 8px #eaeaea;
-  z-index: 9999;
-  background-color: rgba(255, 255, 255, 0.6);
-  border-radius: 4px;
-  z-index: 9999999;
-  cursor: pointer;
+}
+/* Reuseable Classes For Gutenberg */
+.wi-font-bold{
+  font-weight: bold !important;
+}
+.wi-max-w-1000{
+  max-width: 1000px !important;
+}
+.wi-mt-5{
+  margin-top: 5px;
+}
+.wi-max-w-1340{
+  max-width: 1340px;
+}
+.wi-shadow{
+  box-shadow: rgba(17, 17, 26, 0.05) 0px 1px 0px, rgba(17, 17, 26, 0.1) 0px 0px 8px;
+}
+.wi-font-normal{
+  font-weight: normal;
+}
+.wi-m-auto{
+  margin: auto !important;
+}
+.wi-mt-0{
+  margin-top: 0 !important;
+}
+.wi-mt-175{
+  margin-top: -175px !important;
+}
+.wi-mt-115-nagative{
+  margin-top: -115px !important;
+}
+.wi-border-top-right-15{
+  border-top-right-radius: 15px;
+}
+.wi-border-top-left-15{
+  border-top-left-radius: 15px;
+}
+.wi-border-bottom-right-15{
+  border-bottom-right-radius: 15px;
+}
+.wi-border-bottom-left-15{
+  border-bottom-left-radius: 15px;
+}
+.wi-mt-25{
+  margin-top: 25px !important;
+}
+.wi-space-between-columns > .wp-block-column {
+  flex-grow: 0;
+}
+
+.wi-space-between-columns {
+  justify-content: space-between !important;
+}
+
+.wi-center-columns {
+  justify-content: center !important;
+}
+.wi-center-columns > .wp-block-column {
+  flex-grow: 0;
+}
+
+.wi-gb-container{
+  max-width: 1340px !important;
+}
+
+.wi-label{
+  font-size: 1rem;
+  color: var(--wp--preset--color--contrast, rgb(51, 65, 85));
+  font-weight: 500;
+  font-family: inherit !important;
+
+}
+
+label .autoTitle{
+  font-size: 1rem !important;
+  text-align: left;
+  font-family: inherit;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+
+
+
+.wiFormGroup-lg .wiFormControl{
+  margin-bottom: 5px;
+}
+
+.wiFormGroup.wiFormGroup-lg label{
+  font-size: 1rem;
+  margin-bottom: 5px;
+  line-height: initial;
+  font-weight: 500;
+  color: var(--wp--preset--color--contrast, rgb(51, 65, 85));
+}
+
+.wi-datetime-icon-wrap {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+}
+.wi-datetime-icon-wrap .wi-icon-wrap {
+    width: 55px;
+    height: 55px;
+}
+
+.wi-datetime-icon-wrap .wi-datetime{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+}
+
+.wi-datetime-icon-wrap .wi-date{
+    font-size: 1.3rem !important;
+    line-height: 1;
+
+}
+
+.wi-datetime-icon-wrap .wi-time{
+    font-weight: 500 !important;
+  font-family: inherit;
+  width: 100%;
+  margin-right: 0 !important;
+}
+
+.optinFormArea.optin-form-area{
+  background: var(--wp--preset--color--base, #fff);
+  padding: 0 1rem 1rem 1rem;
+  margin-top: 0;
+}
+
+.wi-register-page-wrapper .optinFormArea.optin-form-area{
+  padding: 0 !important;
+}
+
+
+.wiFormGroup select{
+color: rgb(51, 65, 85);
+}
+.evergreen-Registration .wiFormGroup  label{
+  line-height: 1.4 !important;
+  font-family: inherit;
+  font-weight: 500 !important;
+}
+
+
+
+.wi-register-page-wrapper .ctaArea.video{
+  border-radius: 15px;
+  overflow: hidden;
+}
+.wi-padding{
+  padding: 2rem !important;
+}
+
+.wi-reg-profile-img-wrap img{
+  border-radius: 50%;
+}
+
+.wiFormCheckbox input[type="checkbox"]:focus{
+  color: transparent;
+}
+
+
+.wi-ignore-fsc.optinFormArea.optin-form-area{
+  background: var(--wi-brand-color)
+}
+
+.wi-ignore-fsc .wiFormGroup.wiFormGroup-lg label{
+  color: var(--wi-brand-contrast-color);
+}
+
+.wi-ignore-fsc .wiSpamMessage{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .wi-required-text{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc.wi-live-dates-wrap{
+ background: var(--wi-brand-color);
+}
+.wi-ignore-fsc .dateHeadline{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .dateSubHeadline{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .gdprHeading{
+color: var(--wi-brand-contrast-color);
+}
+
+
+.wi-ignore-fsc .wiFormRadio-sm label,
+.wi-ignore-fsc .wiFormCheckbox-sm label{
+  color: var(--wi-brand-contrast-color) !important;
+}
+.wi-ignore-fsc .wiFormCheckbox a{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .wiFormCheckbox-md label{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .wiFormCheckbox input[type="checkbox"]{
+  accent-color: var(--wi-brand-contrast-color);
+}
+
+.wi-ignore-fsc.eventDate{
+  background: var(--wi-brand-color);
+}
+
+.wi-ignore-fsc .wi-date{
+  color: var(--wi-brand-contrast-color);
+}
+
+.wi-ignore-fsc .wi-time{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .fixed-web-date{
+  color: var(--wi-brand-contrast-color);
+}
+.wi-ignore-fsc .fixed-web-time{
+  color: var(--wi-brand-contrast-color);
+}
+
+.wi-ignore-fsc .autoSubTitle{
+  color: var(--wi-brand-contrast-color) !important;
+}
+
+
+/* style for custom reg page */
+.wi-default-reg-page .evergreen-Registration .wiFormGroup label{
+  font-weight: 600 !important;
+}
+
+.wi-default-reg-page .headlineArea{
+  background-color: #fff;
+}
+
+.wi-default-reg-page .wi-required-text{
+  color: #434343 !important;
+}
+.wi-default-reg-page .wiFormGroup-lg .wiFormControl{
+  margin-bottom: 5px !important;
+}
+
+.wi-default-reg-page  .subheader{
+  color: #434343 !important;
+}
+.wi-default-reg-page .wiFormCheckbox label {
+  color: #434343 !important;
+  line-height: 1.5 !important;
+}
+.wi-default-reg-page .dateHeadline{
+  color: #434343;
+}
+.wi-default-reg-page .dateSubHeadline{
+  color: #434343;
+}
+.wi-default-reg-page .customFieldDiv label{
+  line-height: 1.5 !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  color: #434343 !important;
+}
+.wi-default-reg-page .wiFormCheckbox label{
+  margin-bottom: 0.50rem !important;
+}
+.wi-default-reg-page  .wiFormRadio,
+.wi-default-reg-page  .wiFormCheckbox{
+  line-height: 0 !important;
+}
+.wi-default-reg-page .gdprConsentField label{
+  padding-left: 0 !important;
+}
+.wi-default-reg-page .gdprHeading{
+  padding: 10px 0 !important;
+  color: #434343;
+}
+.wi-default-reg-page .wiSpamMessage{
+  color: #434343;
+}
+.wi-default-reg-page  .customFieldDiv label{
+  width: auto;
+}
+.wi-default-reg-page .autoSubTitle{
+  color: #4d4d4d !important;
+  font-weight: 600 !important;
+  font-size: 0.875rem !important;
+  font-family: inherit !important;
+}
+.wi-default-reg-page .autoTitle {
+    color: #4d4d4d !important;
+  font-weight: 500 !important;
+  font-size: 1rem !important;
+  font-family: inherit !important;
+}
+.wi-default-reg-page .gdprSectionWrapper a{
+  text-decoration: underline !important;
+  color: black;
+} 
+.wi-default-reg-page .eventDate{
+  background-color: #fff !important;
+  padding: 0;
+}
+.wi-default-reg-page .wi-datetime-icon-wrap .wi-datetime{
+  gap: 7px;
+}
+
+.wi-default-reg-page  .optinFormArea.optin-form-area{
+  background-color: white;
+  padding: 0;
+}
+.wi-default-reg-page .subheader{
+  padding: 0 5px;
+}
+
+/* mobile_devices */
+@media only screen and (max-width: 767px) {
+
+  .wi-reg-profile-img-wrap figure{
+    width: 100%;
+    max-width: 100%;
+  }
+  .wi-reg-profile-img-wrap img{
+    border-radius: 100px;
+    width: 150px;
+    max-width: 150px;
+    margin: auto;
+    display: block;
+  }
+  .wi-reg-profile-img-wrap-gb-1 img{
+    width: 70px;
+    max-width: 150px;
+    display: block;
+  }
+
+
+  .wi-padding{
+    padding: 2rem 1rem !important;
+  }
+  .wi-default-reg-page .hostInfoPhoto{
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    margin: 0 auto 10px auto;
+  }
+  .optinFormArea.optin-form-area{
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+  .wi-default-reg-page .wiOptinHeadline2{
+    text-align: center;
+  }
+  .wi-error-message{
+    font-size: 0.875rem;
+  }
+  .wi-label{
+     font-size: 1rem; 
+  }
+  .wi-required-text{
+    font-size: 0.875rem;
+  }
+  .wiFormRadio-md label, .wiFormCheckbox-md label{
+    font-size: 0.875rem;
+  }
+  .wiSpamMessage{
+    font-size: 0.875rem;
+  }
+  .wiSalesCopy p{
+    font-size: 0.875rem;
+  }
+  .wi-timezone-inline{
+    font-size: 1rem;
+  }
+  }
+  
+  .wi-date-inline{
+    font-size: 1rem;
+  }
+  .eventDate{
+    font-size: 1rem;
+    background: var(--wp--preset--color--base, #fff);
+    padding-right: 1rem;
+    padding-left: 1rem;
+    padding-top: 1rem;
+    padding-bottom: 0;
+  }
+  .eventDate.fixed-type{
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .wi-live-dates-wrap{
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+  .wi-register-page-wrapper .eventDate{
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+
+  .wi-register-page-wrapper h2{
+    font-size: 1.3rem;
+  }
+  .dateSubHeadline{
+    font-size: 0.95rem;
+  }
+  #optinBTNText{
+    font-size: 0.875rem;
+  }
+  .gdprHeading{
+    font-size: 0.875rem;
+  }
+  .wiFormGroup{
+    font-size: 1rem;
+  }
+  .wi-time-inline{
+    font-size: 1rem;
+  }
+  .wi-sm-p-15{
+    padding: 15px !important;
+  }
+  .wi-sm-pb-50{
+    padding-bottom: 50px !important;
+  }
+  .wi-sm-p-20{
+    padding: 20px !important;
+  }
+  .wi-sm-font-20{
+    font-size: 20px;
+  }
+  .wi-max-w-50px{
+    max-width: 50px !important;
+  }
+
+  .wi-instructor-col img{
+    max-width: 100px;
+  width: 50px;
+  }
+  .wi-instructor-col   .wp-block-columns {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+  }
+
+  .wi-instructor-col  .wp-block-column {
+    flex-basis: 0;
+    flex-grow: 1;
+  }
+
+  .wiFormGroup-lg input[type="email"].wiFormControl, .wiFormGroup-lg input[type="number"].wiFormControl, .wiFormGroup-lg input[type="password"].wiFormControl, .wiFormGroup-lg input[type="search"].wiFormControl, .wiFormGroup-lg input[type="tel"].wiFormControl, .wiFormGroup-lg input[type="text"].wiFormControl, .wiFormGroup-lg input[type="url"].wiFormControl, .wiFormGroup-lg textarea.wiFormControl, .wiFormGroup-lg .wiFormControl{
+    font-size: 0.875rem;
+    padding: 12px 10px;
+    align-items: center;
+    display: flex;
+    justify-content: left;
+    height: 43px;
+    font-weight: 400;
+    margin-bottom: 0;
+  }
+  .gdprHeading{
+    font-size: 1rem;
+  }
+
+
+}
+
+@media (min-width: 768px) {
+  /* Styles for tablets, laptops, desktops — NOT mobile */
+  .example {
+    background-color: blue;
+  }
+  .wi-md-max-w-500{
+    max-width: 500px !important;
+  }
 }

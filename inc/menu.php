@@ -241,7 +241,7 @@ function webinarignition_admin_menu() {
     );
     add_submenu_page(
         'webinarignition-dashboard',
-        __( 'Webinarignition Settings', 'webinar-ignition' ),
+        __( 'WebinarIgnition Settings', 'webinar-ignition' ),
         __( 'Settings', 'webinar-ignition' ),
         'manage_options',
         'webinarignition_settings',
@@ -536,6 +536,8 @@ function webinarignition_display_general_settings_tab() {
         update_option( 'webinarignition_auto_login_password_email', $post_webinarignition_auto_login_password_email );
         $post_webinarignition_hide_top_admin_bar = absint( filter_input( INPUT_POST, 'webinarignition_hide_top_admin_bar' ) );
         update_option( 'webinarignition_hide_top_admin_bar', $post_webinarignition_hide_top_admin_bar );
+        $webinarignition_enable_third_party_server = ( isset( $_POST['webinarignition_enable_third_party_server'] ) ? absint( $_POST['webinarignition_enable_third_party_server'] ) : 0 );
+        update_option( 'webinarignition_enable_third_party_server', $webinarignition_enable_third_party_server );
         update_option( 'webinarignition_footer_text', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text' ) ) );
         update_option( 'webinarignition_footer_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text_color' ) ) );
         update_option( 'webinarignition_brand_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_color' ) ) );

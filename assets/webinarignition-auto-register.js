@@ -1,5 +1,8 @@
 (function($) {
+
 	$(document).on('ready', function() {
+		if (!window.WEBINARIGNITION_LOADED) {
+			window.WEBINARIGNITION_LOADED = true;
 		var ajax_url              = window.WEBINARIGNITION.ajax_url,
 			nonce                 = window.WEBINARIGNITION.nonce,
 			translations          = window.WEBINARIGNITION.translations,
@@ -11,6 +14,10 @@
 
 		var webinar_id            = auto_register_wrapper.data('webinar-id'),
 			name                  = auto_register_wrapper.data('name'),
+			lname                 = auto_register_wrapper.data('lname'),
+			salutation            = auto_register_wrapper.data('salutation'),
+			reason                = auto_register_wrapper.data('reason'),
+			timezone              = Intl.DateTimeFormat().resolvedOptions().timeZone,
 			email                 = auto_register_wrapper.data('email'),
 			ip                    = auto_register_wrapper.data('ip'),
 			thank_you_url         = auto_register_wrapper.data('thank-you-page-url'),
@@ -23,10 +30,10 @@
 		if(is_draft == 'draft'){
 			window.location.href = thank_you_url;
 		}
-		if(!webinar_auto_login_enabeled){
+		if( !webinar_auto_login_enabeled ){
 				window.location.href = webinar_reg_login_url;
+				return false;
 		}
-
 		$('#ar_submit_iframe').on('load', function (event) {
 			if ( ! $(this).data('can_load') ) {
 				return false;
@@ -62,6 +69,10 @@
 			id:     webinar_id,
 			weibnar_type:  webinar_type,
 			name:   name,
+			lname:   lname,
+			salutation:   salutation,
+			reason:   reason,
+			userTimezone:   timezone,
 			email:  email,
 			ip: ip,
 			source: "AutoReg"
@@ -247,5 +258,7 @@
 	
 
 	// jQuery document.ready function ends... 
+}
+
 	});
 })(jQuery);

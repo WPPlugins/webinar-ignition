@@ -4,9 +4,10 @@
  * @var $uid
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 ?>
 
-<div class="eventDate fixed-type <?php echo esc_attr( $uid ); ?>">
+<div class="eventDate fixed-type <?php echo esc_attr( $uid ); ?> <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>">
 	<?php
 
 	if (preg_match('/UTC([+-]\d+(\.\d+)?)/', $webinar_data->auto_timezone_fixed, $matches)) {

@@ -24,7 +24,113 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 self::$instance = new self();
             }
             add_action( 'admin_enqueue_scripts', array(self::$instance, 'scripts') );
+            add_filter( 'tiny_mce_before_init', array(self::$instance, 'tiny_mce_before_init') );
             return self::$instance;
+        }
+
+        /**
+         * Pass dynamic dropdown items into TinyMCE init.
+         */
+        // 👇 your base items
+        public function tiny_mce_before_init( $init ) {
+            $pluginName = 'webinarignition';
+            if ( function_exists( 'get_current_screen' ) ) {
+                $screen = get_current_screen();
+                if ( 'toplevel_page_webinarignition-dashboard' === $screen->id && !empty( $_GET['id'] ) ) {
+                    $webinar_id = absint( sanitize_text_field( $_GET['id'] ) );
+                    $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
+                    $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+                    $fields_array = array(
+                        array(
+                            'text'  => 'Webinar Link',
+                            'value' => '{LINK}',
+                        ),
+                        array(
+                            'text'  => 'Date',
+                            'value' => '{DATE}',
+                        ),
+                        array(
+                            'text'  => 'Title',
+                            'value' => '{TITLE}',
+                        ),
+                        array(
+                            'text'  => 'Host',
+                            'value' => '{HOST}',
+                        ),
+                        array(
+                            'text'  => 'Full Name',
+                            'value' => '{FULLNAME}',
+                        )
+                    );
+                    foreach ( $webinar->ar_fields_order as $_field ) {
+                        switch ( $_field ) {
+                            case 'ar_name':
+                                $fields_array[] = array(
+                                    'text'  => 'First Name',
+                                    'value' => '{FIRSTNAME}',
+                                );
+                                break;
+                            case 'ar_lname':
+                                $fields_array[] = array(
+                                    'text'  => 'Last Name',
+                                    'value' => '{LASTNAME}',
+                                );
+                                break;
+                            case 'ar_email':
+                                $fields_array[] = array(
+                                    'text'  => 'Email Adress',
+                                    'value' => '{EMAIL}',
+                                );
+                                break;
+                            case 'ar_phone':
+                                $fields_array[] = array(
+                                    'text'  => 'Phone No',
+                                    'value' => '{PHONENUM}',
+                                );
+                                break;
+                            case 'ar_salutation':
+                                $fields_array[] = array(
+                                    'text'  => 'Title/Salutation',
+                                    'value' => '{SALUTATION}',
+                                );
+                                break;
+                            case 'ar_reason':
+                                $fields_array[] = array(
+                                    'text'  => 'Participation Reason',
+                                    'value' => '{REASON}',
+                                );
+                                break;
+                            case 'ar_custom_1':
+                            case 'ar_custom_2':
+                            case 'ar_custom_3':
+                            case 'ar_custom_4':
+                            case 'ar_custom_5':
+                            case 'ar_custom_6':
+                            case 'ar_custom_7':
+                            case 'ar_custom_15':
+                            case 'ar_custom_16':
+                            case 'ar_custom_17':
+                            case 'ar_custom_18':
+                                $index = str_replace( 'ar_custom_', '', $_field );
+                                $fields_array[] = array(
+                                    'text'  => 'Custom Field' . $index,
+                                    'value' => '{Custom Field' . $index . '}',
+                                );
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+                $items = $fields_array;
+                // 🔹 Example: change items conditionally
+                // if ( current_user_can('manage_options') ) {
+                //     $items[] = array('text' => 'Admin Only Placeholder', 'value' => '{ADMIN}');
+                // }
+                // Pass items directly (WP outputs as JS array/object)
+                $init['custom_dropdown_items'] = wp_json_encode( $items );
+            }
+            return $init;
         }
 
         public function scripts() {
@@ -93,25 +199,6 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 WEBINARIGNITION_VERSION . time(),
                 false
             );
-            $privacy_policy_link = get_privacy_policy_url();
-            $privacy_policy = '<a href="' . $privacy_policy_link . '" target="_blank">' . __( 'Privacy Policy', 'webinar-ignition' ) . '</a>';
-            wp_localize_script( 'webinarignition-admin', 'webinarignitionTranslations', array(
-                'wpMediaImgTitle'      => __( 'Insert image', 'webinar-ignition' ),
-                'wpMediaImgButtonText' => __( 'Use this image', 'webinar-ignition' ),
-                'wpMediaVidTitle'      => __( 'Insert video', 'webinar-ignition' ),
-                'wpMediaVidButtonText' => __( 'Use this video', 'webinar-ignition' ),
-                'someWrong'            => __( 'Something went wrong', 'webinar-ignition' ),
-                'monthsArray'          => WiDateHelpers::webinarignition_get_locale_months(),
-                'weekdaysFull'         => WiDateHelpers::webinarignition_get_locale_days(),
-                'weekdaysShort'        => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
-                'today'                => __( 'Today', 'webinar-ignition' ),
-                'clear'                => __( 'clear', 'webinar-ignition' ),
-                'close'                => __( 'close', 'webinar-ignition' ),
-                'mailingList'          => __( 'Want to be added to our mailing list', 'webinar-ignition' ),
-                'privacyPolicy'        => __( 'Understand our', 'webinar-ignition' ) . ' ' . $privacy_policy,
-                'termsAndConditions'   => __( 'Agree to our <a href="https://example.com" target="_blank">Terms and Conditions</a>', 'webinar-ignition' ),
-                'ajax_nonce'           => wp_create_nonce( 'webinarignition_ajax_nonce' ),
-            ) );
             $localizeable_data = array(
                 'settings' => array(
                     'general_settings'  => array(
@@ -140,6 +227,59 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 $webinar_id = absint( sanitize_text_field( $_GET['id'] ) );
                 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
                 $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+                if ( !empty( $webinar->webinar_lang ) ) {
+                    $applang = $webinar->webinar_lang;
+                    switch_to_locale( $applang );
+                    unload_textdomain( 'webinar-ignition' );
+                    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+                }
+                $webinar_params = '?register-now&n=FIRSTNAME';
+                foreach ( $webinar->ar_fields_order as $_field ) {
+                    switch ( $_field ) {
+                        case 'ar_lname':
+                            $webinar_params .= '&ln=LASTNAME';
+                            break;
+                        case 'ar_email':
+                            $webinar_params .= '&e=EMAIL';
+                            break;
+                        case 'ar_salutation':
+                            $webinar_params .= '&sal=TITLE';
+                            break;
+                        case 'ar_reason':
+                            $webinar_params .= '&r=REASON';
+                            break;
+                        default:
+                            break;
+                    }
+                    // $field_labels[ $field_name ] = trim( wp_strip_all_tags( $label ) );
+                }
+                $evergreen_param = $webinar_params;
+                $evergreen_param .= '&readonly=true';
+                $webinar_params .= '&readonly=true&login=true';
+                $privacy_policy_link = get_privacy_policy_url();
+                wp_localize_script( 'webinarignition-admin', 'webinarignitionTranslations', array(
+                    'wpMediaImgTitle'      => __( 'Insert image', 'webinar-ignition' ),
+                    'wpMediaImgButtonText' => __( 'Use this image', 'webinar-ignition' ),
+                    'wpMediaVidTitle'      => __( 'Insert video', 'webinar-ignition' ),
+                    'wpMediaVidButtonText' => __( 'Use this video', 'webinar-ignition' ),
+                    'someWrong'            => __( 'Something went wrong', 'webinar-ignition' ),
+                    'monthsArray'          => WiDateHelpers::webinarignition_get_locale_months(),
+                    'weekdaysFull'         => WiDateHelpers::webinarignition_get_locale_days(),
+                    'weekdaysShort'        => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
+                    'today'                => __( 'Today', 'webinar-ignition' ),
+                    'clear'                => __( 'clear', 'webinar-ignition' ),
+                    'close'                => __( 'close', 'webinar-ignition' ),
+                    'mailingList'          => __( 'Addition to mailing list requested', 'webinar-ignition' ),
+                    'privacyPolicy'        => sprintf( 
+                        /* translators: %s: Privacy Policy link */
+                        __( '<a href="%s" target="_blank">Privacy Policy</a> read', 'webinar-ignition' ),
+                        esc_url_raw( $privacy_policy_link )
+                     ),
+                    'termsAndConditions'   => __( '<a href="https://example.com" target="_blank">Terms and Conditions</a> accepted', 'webinar-ignition' ),
+                    'ajax_nonce'           => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+                ) );
+                wp_localize_script( 'webinarignition-admin', 'webinarignitiononeclickparama', $webinar_params );
+                wp_localize_script( 'webinarignition-admin', 'webinarignitionoegparama', $evergreen_param );
                 $lead_timezone = ( isset( $webinar->lead_timezone ) ? $webinar->lead_timezone : '' );
                 $webinar_timezone = webinarignition_get_webinar_timezone( $webinar, null );
                 $autoTZ_org = trim( $lead_timezone );
@@ -195,7 +335,7 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'support_staff_first_name'        => esc_html__( 'Support Staff First Name', 'webinar-ignition' ),
                 'provide_phone_number'            => esc_html__( 'Provide a phone number to send the SMS to.', 'webinar-ignition' ),
                 'sms_sent'                        => esc_html__( 'SMS has been sent.', 'webinar-ignition' ),
-                'saving'                          => esc_html__( 'Saving...', 'webinar-ignition' ),
+                'saving'                          => esc_html__( 'Save', 'webinar-ignition' ),
                 'ar_integration_test'             => esc_html__( 'AR Integration Test', 'webinar-ignition' ),
                 'in_order_to_test_ar'             => esc_html__( 'In order to test your AR integration setup, these steps may help:', 'webinar-ignition' ),
                 'click_the_button'                => __( 'Click the <strong>test button</strong> below.', 'webinar-ignition' ),

@@ -41,7 +41,7 @@ body {
     text-align: center;
     margin-right: auto;
     margin-left: auto;
-    background: white;
+    background: var(--wp--preset--color--base, #fff);
 }
 .tyHeadlineIcon{
     display: flex;
@@ -88,6 +88,7 @@ padding: 0 !important;
     /* -webkit-box-shadow: 0 1px 11px 1px rgba(0, 0, 0, 0.25);
     -moz-box-shadow: 0 1px 11px 1px rgba(0, 0, 0, 0.25);
     box-shadow: 0 1px 11px 1px rgba(0, 0, 0, 0.25); */
+    padding: 40px 20px;
 }
 
 .ctaRight {
@@ -160,7 +161,7 @@ padding: 0 !important;
 
 .innerCopy {
     
-    padding: 20px 20px 0 20px;
+    /* padding: 20px 20px 0 20px; */
     margin-bottom: 20px;
 
 }
@@ -168,7 +169,7 @@ padding: 0 !important;
 .optinHeadline {
     text-align: center;
     font-size: 22px;
-    line-height: 32px;
+    line-height: 1.4;
 }
 
 .optinHeadline1 {
@@ -266,7 +267,7 @@ padding: 0 !important;
     margin-left: 7px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 7px;
 }
 
 .dateHeadline {
@@ -300,26 +301,39 @@ padding: 0 !important;
 }
 
 .spam {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: #9d9d9d;
     text-align: center;
-    margin-top: 15px;
+    margin-top: 5px;
     padding-top: 7px;
-    border-top: 1px solid #ebebeb;
+    
 }
 
 .gdprSectionWrapper {
-    margin: 35px 0;
+    margin: 20px 0;
     border-top: 1px solid #ebebeb;
 }
 
 .gdprSectionError {
     border: solid thin #972121;
 }
+.cpCopyArea{
+    text-align: center;
+    margin-top: 0.5rem;
+}
 
 .gdprHeading {
     padding: 10px;
-    font-size: .8em;
+    font-size: 0.875rem;
+}
+.wi-default-reg-page .headlineArea h2{
+    color: #000;
+}
+.wi-default-reg-page input[type="checkbox"]{
+    accent-color: #333 !important;
+}
+.wi-default-reg-page .subheader{
+    background-color: white;
 }
 
 .gdprConsentField {
@@ -777,9 +791,9 @@ li b, li strong {
 }
 
 .registration-tpl-01 .ctaArea.video, .registration-tpl-02 .ctaArea.video {
-    /*margin-left: -40px;*/
-    /*margin-right: -40px;*/
-    /*margin-top: -40px;*/
+    
+    border-top-right-radius: 5px;
+  border-top-left-radius: 5px;
 
 }
 
@@ -841,6 +855,13 @@ li b, li strong {
     .hostInfoBlock{
         padding: 30px;
         text-align: center;
+        flex-direction: column;
+    }
+    .hostInfoBlock{
+        padding: 20px 10px;
+    }
+    .hostInfoCopy{
+        padding: 0;
     }
     .hostInfoCopy{
         padding: 0;
@@ -848,7 +869,7 @@ li b, li strong {
     }
     .hostInfoPhoto{
         float: none;
-        margin: 0 auto 25px auto;
+        margin: 0 0 15px 0;
     }
     .ctaArea.video iframe {
         /*position: absolute;*/
@@ -866,6 +887,9 @@ li b, li strong {
     .spam{
         margin: 20px 0;
     }
+    .wi-default-reg-page .spam{
+        margin: 0;
+    }
 
     video,.replayOrder, .autoReplay-dimensions {
       width: 100% !important;
@@ -880,6 +904,7 @@ li b, li strong {
 .innerCopy .hostInfoBlock {
     background-color: #F1F1F1;
     display: flex;
+    gap: 10px;
 }
 
 /* ===================================
@@ -893,6 +918,7 @@ li b, li strong {
 .hostInfoPhoto {
     overflow: hidden;
     text-align: center;
+    border: 1px solid rgba(0,0,0,0.1);
 }
 
 .hostInfoPhoto img {
@@ -901,14 +927,21 @@ li b, li strong {
     width: auto;
     max-width: none;
     display: inline-block;
+    object-fit: cover;
 }
 
 .hostInfoCopy {
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 18px;
-    padding: 5px 15px;
+    padding: 0;
     color: rgba(0,0,0,0.8);
+    display: flex;
+    align-items: center;
+    width: calc(100% - 100px);
 }
+
+
+
 
 @media only screen and (min-width: 576px) {
     .hostInfoBlock {
@@ -918,9 +951,10 @@ li b, li strong {
     .hostInfoPhoto {
         left: 10px;
         top: 10px;
-        width: 200px;
+        width: 100px;
         height: 100px;
-        border-radius: 5px;
+        border-radius: 50px;
+        display: block;
     }
 }
 
@@ -1019,6 +1053,7 @@ li b, li strong {
 
 .wiSalesCopy {
     padding: 10px;
+    text-align: center;
 }
 
 .wiSalesCopy p:last-child {
@@ -1039,6 +1074,7 @@ li b, li strong {
 .webinarWrapper.container,
 .wiContainer.container{
     max-width: 100%;
+    margin-top: 2rem;
 }
 
 @media screen and (min-width: 1480px)  {
@@ -1049,7 +1085,12 @@ li b, li strong {
 
 .powered_by_text_wrap{
     text-align: center;
-    margin-top: 5px;
+    margin-top: 15px;
+    font-size: 1rem;
+    font-family: inherit;
+}
+.powered_by_text_wrap b{
+    color: #4d4d4d;
 }
 .wi_fix_wrap .wi_date_and_time_wrap{
     gap: 7px;
@@ -1203,3 +1244,4 @@ li b, li strong {
     z-index: 9999;
     cursor: pointer;
 }
+

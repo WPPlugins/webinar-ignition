@@ -19,17 +19,18 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
     class Webinar_Ignition_Common_Scripts {
         public function webinarignition_get_default_localizeable() {
             $localizeable_data = array(
-                'ajax_url'             => esc_url( admin_url( 'admin-ajax.php' ) ),
-                'nonce'                => esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) ),
-                'site_url'             => esc_url( get_site_url() ),
-                'home_url'             => esc_url( home_url() ),
-                'plugin_name'          => 'webinarignition',
-                'current_webinar_page' => get_query_var( 'webinarignition_page' ),
-                'current_user'         => wp_get_current_user(),
-                'current_user_can'     => array(
+                'ajax_url'                  => esc_url( admin_url( 'admin-ajax.php' ) ),
+                'nonce'                     => esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) ),
+                'site_url'                  => esc_url( get_site_url() ),
+                'home_url'                  => esc_url( home_url() ),
+                'plugin_name'               => 'webinarignition',
+                'current_webinar_page'      => get_query_var( 'webinarignition_page' ),
+                'current_user'              => wp_get_current_user(),
+                'current_user_can'          => array(
                     'edit_posts' => current_user_can( 'edit_posts' ),
                 ),
-                'branding'             => wp_validate_boolean( get_option( 'webinarignition_show_footer_branding', false ) ),
+                'branding'                  => wp_validate_boolean( get_option( 'webinarignition_show_footer_branding', false ) ),
+                'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 0 ) ),
             );
             if ( is_user_logged_in() ) {
                 $site_url = get_site_url();

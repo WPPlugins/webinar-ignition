@@ -644,7 +644,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     $webinarTZ = ( isset( $webinar_data->webinar_timezone ) ? webinarignition_convert_utc_to_tzid( $webinar_data->webinar_timezone ) : '' );
     ?>
 
-					<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem ">
+					<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem webinar_timezone_b">
 						<?php 
     // Generate the timezone list
     $timezone_options = webinarignition_create_tz_select_list( $webinarTZ, get_user_locale() );

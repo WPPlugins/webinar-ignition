@@ -144,6 +144,33 @@
             return re.test(email);
         },
 
+       fieldError(field, errorId) {
+            field.attr("aria-describedby", errorId);
+            field.attr("aria-invalid", true);
+            field.addClass("errorField");
+            field.removeClass("successField");
+            $("#" + errorId).show();
+            return false;
+        },
+
+        fieldClear(field, errorId) {
+            field.addClass("successField");
+            field.removeClass("errorField");
+            field.removeAttr("aria-describedby");
+            field.removeAttr("aria-invalid");
+            $("#" + errorId).hide();
+        },
+
+         validateField(field, errorId) {
+            if (field.length && field.hasClass("required") && field.val() === "") {
+                return wi.fieldError(field, errorId);
+            } else if (field.val() !== "") {
+                wi.fieldClear(field, errorId);
+            }
+        },
+
+
+
         objectifyForm: function (formArray) {
 
             var returnObj = {};
@@ -155,7 +182,7 @@
 
         validateForm: function() {
             var is_form_valid = true;
-
+ 
             // Get registration form values
             var fullNameField = $("#optName");
             var fullName = fullNameField.val();
@@ -172,6 +199,9 @@
             var phoneField = $("#optPhone");
             var phone = phoneField.val();
 
+            var optSalutationField = $("#optSalutation");
+            var optReasonField = $("#optReason");
+           
             if (fullName == "#firstlast#") {
                 // using first & last name
                 fullName = firstName + " " + lastName;
@@ -184,77 +214,117 @@
 
 
             // Validation
-            if ( fullNameField.hasClass( "required" ) && (fullName == "") ) {
-                fullNameField.addClass("errorField");
+            if (wi.validateField(firstNameField, "firstNameError") == false) {
                 is_form_valid = false;
-            } else if( fullName != "" ) {
-                fullNameField.addClass("successField");
             }
-            
-            if ( firstNameField.length && firstNameField.hasClass( "required" ) && (firstName == "") ) {
-                firstNameField.addClass("errorField");
+
+            if (wi.validateField(lastNameField, "lastNameError") == false) {
                 is_form_valid = false;
-            } else if( firstName != "" ) {
-                firstNameField.addClass("successField");
-            } 
-            
-            if ( lastNameField.length && lastNameField.hasClass( "required" ) && (lastName == "") ) {
-                lastNameField.addClass("errorField");
+            }
+
+            if (wi.validateField(fullNameField, "fullNameError") == false) {
                 is_form_valid = false;
-            } else if( lastName != "" ) {
-                lastNameField.addClass("successField");
-            }             
+            }
+
+            if (wi.validateField(phoneField, "phoneError") == false) {
+                is_form_valid = false;
+            }
+
+            if (wi.validateField(optSalutationField, "salutationError") == false) {
+                is_form_valid = false;
+            }
+
+			if (wi.validateField(optReasonField, "reasonError") == false) {
+                is_form_valid = false;
+            }
 
             if ( ( email == "" ) || ( ! wi.validateEmail(email) ) ) {
                 emailField.addClass("errorField");
+                emailField.removeClass("successField");
                 is_form_valid = false;
+                $("#wiEmailError").show();
             }   else if( email != "" ) {
                 $("#ar-email").val(email);
                 emailField.addClass("successField");
+                emailField.removeClass("errorField");
+                $("#wiEmailError").hide();
             }
 
-            if(phoneField.length && phoneField.hasClass( "required" ) && ( phone == '' ) ){
-                phoneField.addClass("errorField");
-                is_form_valid = false;
-            } else if( phone != '' ) {
-                $("#ar-phone").val(phone);
-                phoneField.addClass("successField");
-            }
 
-            var i;
-            for( i=1; i<=18; i++ ){
-                var optCustom         = $('#optCustom_'  + i);
-                var ar_custom         = $('#ar_custom_'  + i);
+            for (let i = 1; i <= 18; i++) {
+                let optCustom   = $('#optCustom_' + i);
+                let ar_custom   = $('#ar_custom_' + i);
+                let errorId     = "custom" + i + "Error";
 
-                if( optCustom.length ) {
-                    var optCustom_val   = optCustom.val();
+                if (optCustom.length) {
+                    let optCustom_val = optCustom.val();
 
-                    if( optCustom.hasClass( "required" ) && ( optCustom.attr('type') == 'checkbox' && optCustom.is(':checked') === false ) ){
-                        optCustom.addClass("errorField");
-                        optCustom.removeClass("successField");
-                        is_form_valid = false;
-                    } else if( optCustom.hasClass( "required" ) && ( optCustom_val == '' ) ){
-                        optCustom.addClass("errorField");
-                        optCustom.removeClass("successField");
-                        is_form_valid = false;
+                    if (optCustom.hasClass("required")) {
+                        if (optCustom.attr('type') === 'checkbox' && !optCustom.is(':checked')) {
+                            is_form_valid = wi.fieldError(optCustom, errorId);
+                        } else if (optCustom.attr('type') !== 'checkbox' && optCustom_val === '') {
+                            is_form_valid = wi.fieldError(optCustom, errorId);
+                        } else {
+                            wi.fieldClear(optCustom, errorId);
+                        }
                     } else {
-                        optCustom.addClass("successField");
-                        optCustom.removeClass("errorField");
+                        wi.fieldClear(optCustom, errorId);
                     }
 
-                    if ( ar_custom.length ) {
-                        if( optCustom.attr('type') == 'checkbox' ) {
-                            if( optCustom.is(':checked') ) {
-                                ar_custom.val( 'yes' ); //Set "yes" if checked
-                            } else {
-                                ar_custom.val( 'no' );  //"no" otherwise
-                            }
+                    // ✅ Keep your hidden field sync logic
+                    if (ar_custom.length) {
+                        if (optCustom.attr('type') === 'checkbox') {
+                            ar_custom.val(optCustom.is(':checked') ? 'yes' : 'no');
                         } else {
-                            ar_custom.val( optCustom_val );
+                            ar_custom.val(optCustom_val);
                         }
                     }
                 }
             }
+
+
+       
+
+            // var i;
+            // for( i=1; i<=18; i++ ){
+            //     var optCustom         = $('#optCustom_'  + i);
+            //     var ar_custom         = $('#ar_custom_'  + i);
+
+            //     if( optCustom.length ) {
+            //         var optCustom_val   = optCustom.val();
+
+            //         if( optCustom.hasClass( "required" ) && ( optCustom.attr('type') == 'checkbox' && optCustom.is(':checked') === false ) ){
+            //             optCustom.addClass("errorField");
+            //             optCustom.removeClass("successField");
+            //             is_form_valid = false;
+            //             $("#custom" + i + "Error").show();
+            //         } else if( optCustom.hasClass( "required" ) && ( optCustom_val == '' ) ){
+            //             optCustom.addClass("errorField");
+            //             optCustom.removeClass("successField");
+            //             is_form_valid = false;
+            //             $("#custom" + i + "Error").show();
+
+            //         } else {
+            //             optCustom.addClass("successField");
+            //             optCustom.removeClass("errorField");
+            //             $("#custom" + i + "Error").hide();
+
+
+            //         }
+
+            //         if ( ar_custom.length ) {
+            //             if( optCustom.attr('type') == 'checkbox' ) {
+            //                 if( optCustom.is(':checked') ) {
+            //                     ar_custom.val( 'yes' ); //Set "yes" if checked
+            //                 } else {
+            //                     ar_custom.val( 'no' );  //"no" otherwise
+            //                 }
+            //             } else {
+            //                 ar_custom.val( optCustom_val );
+            //             }
+            //         }
+            //     }
+            // }
 
             let gdprFields = ['pp','tc','ml'];
             var gdprFields_valid = true;
@@ -343,6 +413,8 @@
             
             // Get validated data or false if validation failed
             var v = wi.validateForm();
+
+            console.log("v232", v);
 
             // Exit if form validation failed
             if (v === false) {
@@ -978,7 +1050,19 @@
 					}
 				});
 		
-				$("#webinarTime, .autoSep").show();
+
+
+                // Always show webinarTime
+                $("#webinarTime").show();
+                // Check autoSep individually
+                $(".autoSep").each(function () {
+                    if ($.trim($(this).html()) !== "") {
+                        $(this).show();   // show if it has content
+                    }
+                });
+
+
+
 			}
 		
 			return false;
@@ -1168,7 +1252,7 @@
 				const userOffset = getTimezoneOffsetMinutes(wi.userTimezone);
 				// Compare
 				if (siteOffset === userOffset) {
-					$('#webinar_timezone').hide(); // Hide the field
+					$('#webinar_timezone, .tz-reg-label').hide();
 				} else {
 					$('#webinar_timezone').val(wi.userTimezone).trigger('change'); // Set detected TZ
 				}

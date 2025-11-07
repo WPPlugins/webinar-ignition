@@ -19,7 +19,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 } elseif ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
     ?>
 			
-			<p><span style="font-weight:bold;"><?php 
+			<p class="wi-webinar-unpublished"><span style="font-weight:bold;"><?php 
     esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
     ?></span> <span><a target="_blank" href="https://webinarignition.tawk.help/article/this-webinar-is-unpublished-what-to-do-when-your-registration-form-wont-show"><?php 
     esc_html_e( 'Read More...', 'webinar-ignition' );

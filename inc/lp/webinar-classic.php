@@ -54,7 +54,7 @@ if ( !function_exists( 'webinarignition_admin_bar_links' ) ) {
                 // Add parent dropdown menu
                 $wp_admin_bar->add_menu( array(
                     'id'     => 'webinarignition_menu',
-                    'title'  => __( 'Webinarignition', 'webinar-ignition' ),
+                    'title'  => __( 'WebinarIgnition', 'webinar-ignition' ),
                     'href'   => '#',
                     'parent' => 'top-secondary',
                     'meta'   => array(

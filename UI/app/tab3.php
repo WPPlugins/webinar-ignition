@@ -447,7 +447,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Choose Date Sub-Headline', 'webinar-ignition' ),
         'auto_translate_subheadline1',
         esc_html__( 'This is shown under the headline above...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Select a date that best suits your schedule...', 'webinar-ignition' )
+        esc_html__( 'e.g. Select a date that best suits your schedule', 'webinar-ignition' )
     );
     webinarignition_display_field(
         $input_get['id'],
@@ -455,7 +455,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'Choose Time Headline', 'webinar-ignition' ),
         'auto_translate_headline2',
         esc_html__( 'This is the headline text for choosing a time for the webinar...', 'webinar-ignition' ),
-        esc_html__( 'e.g. What Time Is Best For You?', 'webinar-ignition' )
+        esc_html__( 'e.g. What Time Is Best For You', 'webinar-ignition' )
     );
     webinarignition_display_field(
         $input_get['id'],
@@ -1067,31 +1067,56 @@ esc_html_e( 'add', 'webinar-ignition' );
 				<div class="labels">
 					<input type="hidden" class="ar_name" value="<?php 
 esc_html_e( 'First Name', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter first name', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_lname" value="<?php 
 esc_html_e( 'Last Name', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter last name', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_salutation" value="<?php 
-esc_html_e( 'Salutation', 'webinar-ignition' );
+esc_html_e( 'Title/Salutation', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter title', 'webinar-ignition' );
+?>"/>
+					<input type="hidden" class="ar_reason" value="<?php 
+esc_html_e( 'Participation Reason', 'webinar-ignition' );
+?>"  data-placeholder="<?php 
+esc_html_e( 'Enter participation reason', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_email" value="<?php 
 esc_html_e( 'Email', 'webinar-ignition' );
+?>"  data-placeholder="<?php 
+esc_html_e( 'Enter email', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_phone" value="<?php 
 esc_html_e( 'Phone', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter phone number', 'webinar-ignition' );
 ?>"/>
+
 					<input type="hidden" class="ar_custom_1" value="<?php 
 esc_html_e( 'Custom Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter custom field', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_2" value="<?php 
 esc_html_e( 'Custom Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter custom field', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_3" value="<?php 
 esc_html_e( 'Custom Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter custom field', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_4" value="<?php 
 esc_html_e( 'Custom Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter custom field', 'webinar-ignition' );
 ?>"/>
+
 					<input type="hidden" class="ar_custom_5" value="<?php 
 esc_html_e( 'Custom Checkbox Field', 'webinar-ignition' );
 ?>"/>
@@ -1100,6 +1125,8 @@ esc_html_e( 'Custom Checkbox Field', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_7" value="<?php 
 esc_html_e( 'Custom Textarea Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Enter text', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_8" value="<?php 
 esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
@@ -1125,15 +1152,23 @@ esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
 
 					<input type="hidden" class="ar_custom_15" value="<?php 
 esc_html_e( 'Dropdown Select Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Select an option', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_16" value="<?php 
 esc_html_e( 'Dropdown Select Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Select an option', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_17" value="<?php 
 esc_html_e( 'Dropdown Select Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Select an option', 'webinar-ignition' );
 ?>"/>
 					<input type="hidden" class="ar_custom_18" value="<?php 
 esc_html_e( 'Dropdown Select Field', 'webinar-ignition' );
+?>" data-placeholder="<?php 
+esc_html_e( 'Select an option', 'webinar-ignition' );
 ?>"/>
 
 					<input type="hidden" class="ar_privacy_policy" value="<?php 
@@ -1175,12 +1210,13 @@ esc_html_e( 'UTM Source', 'webinar-ignition' );
 					<input type="hidden" class="ar_webinar_date_time" value="<?php 
 esc_html_e( 'Webinar Date & Time', 'webinar-ignition' );
 ?>">
-
 				</div>
+
 				<div class="label_names">
 					<input type="hidden" class="ar_name" value="lp_optin_name"/>
 					<input type="hidden" class="ar_lname" value="lp_optin_lname"/>
 					<input type="hidden" class="ar_salutation" value="lp_optin_salutation"/>					
+					<input type="hidden" class="ar_reason" value="lp_optin_reason"/>					
 					<input type="hidden" class="ar_email" value="lp_optin_email"/>
 					<input type="hidden" class="ar_phone" value="lp_optin_phone"/>
 					<input type="hidden" class="ar_custom_1" value="lp_optin_custom_1"/>
@@ -1233,7 +1269,7 @@ esc_html_e( '* Not mapped', 'webinar-ignition' );
 							<small id="placeHolderText" class="sublabel"><?php 
 esc_html_e( 'Field label / placeholder:', 'webinar-ignition' );
 ?></small>
-							<input class="fieldblock field__label" type="text"/>
+							<input class="fieldblock field__label field__ar-placeholder" type="text"/>
 						</div>
 						<div class="field__actions">
 							<input type="checkbox" class="required_ar" style="width: 20px !important; height: 20px !important; margin-right:15px;"> <span><?php 
@@ -1455,7 +1491,15 @@ esc_html_e( 'Last Name field', 'webinar-ignition' );
 esc_html_e( 'add', 'webinar-ignition' );
 ?></span>
 					<?php 
-esc_html_e( 'Salutation field', 'webinar-ignition' );
+esc_html_e( 'Title/Salutation field', 'webinar-ignition' );
+?>
+				</div>
+				<div class="wi-form-field">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_reason"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Participation Reason field', 'webinar-ignition' );
 ?>
 				</div>
 				<div class="wi-form-field">
@@ -1566,69 +1610,6 @@ esc_html_e( 'Custom Textarea Field', 'webinar-ignition' );
 ?>
 				</div>
 
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_8"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_9"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_10"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_11"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_12"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_13"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
-
-				<div class="wi-form-field">
-					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_14"><?php 
-esc_html_e( 'add', 'webinar-ignition' );
-?></span>
-					<?php 
-esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
-?>
-				</div>
 
 				<div class="wi-form-field">
 					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_15"><?php 
@@ -1670,6 +1651,69 @@ esc_html_e( 'Dropdown Select Field', 'webinar-ignition' );
 				<h3 style="margin-top: 20px;"><?php 
 esc_html_e( 'Hidden Fields', 'webinar-ignition' );
 ?></h3>
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_8"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_9"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_10"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_11"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_12"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_13"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
+
+				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_custom_14"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'Custom Hidden Field', 'webinar-ignition' );
+?>
+				</div>
 				<div class="wi-form-field wi-form-field-invisible">
 					<span class="wi-field-add" data-hidden="false" data-name="ar_webinar_title"><?php 
 esc_html_e( 'add', 'webinar-ignition' );
@@ -1788,9 +1832,9 @@ esc_html_e( 'This is the heading that is shown above the GDPR fields.', 'webinar
 
 								<div class="inputSection" style="width: 100%;">
 									<input class="inputField elem" placeholder="<?php 
-esc_html_e( 'Ex. Please confirm that you:', 'webinar-ignition' );
+esc_html_e( 'Ex. Please confirm that you', 'webinar-ignition' );
 ?>" type="text" name="gdpr_heading" id="gdpr_heading" value="<?php 
-echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm that you:', 'webinar-ignition' ) );
+echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
 ?>">
 								</div>
 								<br clear="left">
@@ -1818,6 +1862,7 @@ $_props = array(
     'ar_name',
     'ar_lname',
     'ar_salutation',
+    'ar_reason',
     'ar_phone',
     'ar_email',
     'ar_privacy_policy',
@@ -1837,6 +1882,7 @@ $_props = array(
     'lp_optin_name',
     'lp_optin_lname',
     'lp_optin_salutation',
+    'lp_optin_reason',
     'lp_optin_email',
     'lp_webinar_host',
     'lp_optin_phone',

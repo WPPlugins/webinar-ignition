@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: webinarignition\n"
 "POT-Creation-Date: 2021-11-26 17:00+0000\n"
-"PO-Revision-Date: 2025-08-07 12:48+0000\n"
-"Last-Translator: Liseth\n"
+"PO-Revision-Date: 2025-09-17 17:12+0000\n"
+"Last-Translator: Tobias support@saleswonder.biz\n"
 "Language-Team: Portuguese (Brazil)\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -15,7 +15,7 @@ msgstr ""
 "X-Poedit-KeywordsList: _e;--\n"
 "X-Poedit-SearchPath-0: .\n"
 "Report-Msgid-Bugs-To: \n"
-"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.11"
+"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.12"
 
 #: inc/lp/console/air.php:276 inc/lp/console/air.php:285
 msgid " Background Transparency"
@@ -37,7 +37,7 @@ msgstr " horas"
 msgid " minutes into the webinar)"
 msgstr " minutos do webinar)"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid " Your data is safe with us "
 msgstr " Seus dados estão seguros conosco "
 
@@ -78,13 +78,13 @@ msgstr ""
 "* Se estiver vendo isso como um erro, faça login na sua área de "
 "administração do WP... *"
 
-#: UI/app/tab3.php:1412 UI/app/tab3.php:1440 UI/app/tab3.php:1467
-#: UI/app/tab3.php:1521
+#: UI/app/tab3.php:1416 UI/app/tab3.php:1444 UI/app/tab3.php:1471
+#: UI/app/tab3.php:1525
 msgid "* Not mapped"
 msgstr "* Não mapeado"
 
 #: inc/shortcode_widget.php:221
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid "* Your data is safe with us *"
 msgstr "* Seus dados estão seguros conosco *"
 
@@ -96,7 +96,7 @@ msgstr "-- selecionar página --"
 msgid "-- Select Registration Page(s) --"
 msgstr "-- Selecione a(s) página(s) de registro --"
 
-#: inc/Functions/DateTimeFunctions.php:451
+#: inc/Functions/DateTimeFunctions.php:456
 msgid "-- Select Timezone --"
 msgstr "-- Selecionar fuso horário --"
 
@@ -122,7 +122,7 @@ msgstr "suporte 1:1"
 msgid "2 Hours"
 msgstr "2 horas"
 
-#: inc/assets/class-admin-scripts.php:271
+#: inc/assets/class-admin-scripts.php:316
 msgid ""
 "3 options: Just click >Save & Update< settings, that will update the webinar "
 "start and not change participants list. | No. (Will delete participants list!"
@@ -155,6 +155,24 @@ msgstr "45 minutos"
 #: inc/lp/partials/timeout_page/popup.php:48
 msgid "45 minutes"
 msgstr "45 minutos"
+
+#. %s: Privacy Policy link
+#: inc/assets/class-admin-scripts.php:206
+#, php-format
+msgid "<a href=\"%s\" target=\"_blank\">Privacy Policy</a> read"
+msgstr "<a href=\"%s\" target=\"_blank\">Leia a Política de Privacidade</a>"
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:209
+#| msgid ""
+#| "Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
+#| "Conditions</a>"
+msgid ""
+"<a href=\"https://example.com\" target=\"_blank\">Terms and Conditions</a> "
+"accepted"
+msgstr ""
+"<a href=\"https://example.com\" target=\"_blank\">Termos e Condições</a> "
+"aceitos"
 
 #: inc/lp/partials/thank_you_page/ty_message_area.php:106
 #| msgid ""
@@ -226,7 +244,7 @@ msgstr "[Lembrete] Seu webinar ::"
 msgid "[Reminder] Your Webinar Information"
 msgstr "[Lembrete] Suas informações sobre o webinar"
 
-#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
+#: inc/wi-frontend-functions.php:2060 inc/wi-frontend-functions.php:2344
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1168
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1835
 msgid "A network error caused the media download to fail part-way."
@@ -251,13 +269,9 @@ msgstr ""
 "já visto. Quando a página for recarregada, continuaremos a reproduzir o "
 "vídeo de onde ele parou."
 
-#: inc/assets/class-frontend-scripts.php:149 inc/ex/ex.php:63
-#: inc/ex/ex-example.php:63
+#: inc/assets/class-frontend-scripts.php:159 inc/ex/ex.php:67
+#: inc/ex/ex-example.php:67
 msgid "Accept our Terms & Conditions"
-msgstr "Aceite nossos Termos e Condições"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:432
-msgid "Accept our Terms &amp; Conditions"
 msgstr "Aceite nossos Termos e Condições"
 
 #: UI/index.php:302
@@ -305,19 +319,19 @@ msgstr "Perguntas ativas"
 msgid "Add"
 msgstr "Adicionar"
 
-#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1554
-#: UI/app/tab3.php:1558 UI/app/tab3.php:1562 UI/app/tab3.php:1566
-#: UI/app/tab3.php:1570 UI/app/tab3.php:1575 UI/app/tab3.php:1580
-#: UI/app/tab3.php:1585 UI/app/tab3.php:1590 UI/app/tab3.php:1595
-#: UI/app/tab3.php:1600 UI/app/tab3.php:1605 UI/app/tab3.php:1610
-#: UI/app/tab3.php:1616 UI/app/tab3.php:1621 UI/app/tab3.php:1626
-#: UI/app/tab3.php:1632 UI/app/tab3.php:1637 UI/app/tab3.php:1642
-#: UI/app/tab3.php:1647 UI/app/tab3.php:1652 UI/app/tab3.php:1657
-#: UI/app/tab3.php:1662 UI/app/tab3.php:1667 UI/app/tab3.php:1672
-#: UI/app/tab3.php:1677 UI/app/tab3.php:1684 UI/app/tab3.php:1688
-#: UI/app/tab3.php:1692 UI/app/tab3.php:1696 UI/app/tab3.php:1700
-#: UI/app/tab3.php:1704 UI/app/tab3.php:1708 UI/app/tab3.php:1712
-#: UI/app/tab3.php:1716 UI/app/tab3.php:1720
+#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1558
+#: UI/app/tab3.php:1562 UI/app/tab3.php:1566 UI/app/tab3.php:1570
+#: UI/app/tab3.php:1574 UI/app/tab3.php:1578 UI/app/tab3.php:1583
+#: UI/app/tab3.php:1588 UI/app/tab3.php:1593 UI/app/tab3.php:1598
+#: UI/app/tab3.php:1603 UI/app/tab3.php:1608 UI/app/tab3.php:1613
+#: UI/app/tab3.php:1618 UI/app/tab3.php:1624 UI/app/tab3.php:1629
+#: UI/app/tab3.php:1635 UI/app/tab3.php:1640 UI/app/tab3.php:1645
+#: UI/app/tab3.php:1650 UI/app/tab3.php:1657 UI/app/tab3.php:1663
+#: UI/app/tab3.php:1668 UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1683 UI/app/tab3.php:1688 UI/app/tab3.php:1692
+#: UI/app/tab3.php:1696 UI/app/tab3.php:1700 UI/app/tab3.php:1704
+#: UI/app/tab3.php:1708 UI/app/tab3.php:1712 UI/app/tab3.php:1716
+#: UI/app/tab3.php:1720 UI/app/tab3.php:1724 UI/app/tab3.php:1728
 msgid "add"
 msgstr "adicionar"
 
@@ -372,9 +386,9 @@ msgstr "Bloco Adicionar ao calendário"
 msgid "Add To Calendar Headline"
 msgstr "Adicionar ao cabeçalho do calendário"
 
-#: inc/callback.php:234 inc/callback.php:732 inc/callback.php:1142
-#: inc/callback.php:1907 inc/callback.php:2922 inc/callback.php:3451
-#: inc/schedule_email_live_fn.php:128 inc/schedule_email_live_fn.php:388
+#: inc/callback.php:234 inc/callback.php:737 inc/callback.php:1200
+#: inc/callback.php:1977 inc/callback.php:3011 inc/callback.php:3425
+#: inc/schedule_email_live_fn.php:132 inc/schedule_email_live_fn.php:398
 msgid "Add to Google Calendar"
 msgstr "Adicionar ao Google Agenda"
 
@@ -394,6 +408,11 @@ msgstr "Adicionar webhook"
 #: inc/lp/console/lead.php:115
 msgid "Add your CSV Code here..."
 msgstr "Adicione seu código CSV aqui..."
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:202
+msgid "Addition to mailing list requested"
+msgstr "Adição à lista de discussão solicitada"
 
 #: UI/ui-com2.php:1106 UI/app/tab2.php:575 UI/app/tab2.php:581
 #: UI/app/tab2.php:1170
@@ -439,14 +458,6 @@ msgstr "Status da notificação por e-mail após a primeira pergunta"
 #: UI/app/tab8.php:1343
 msgid "After-Webinar-Question Email Notification Status"
 msgstr "Status da notificação por e-mail após o webinar"
-
-#: inc/assets/class-admin-scripts.php:142
-msgid ""
-"Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
-"Conditions</a>"
-msgstr ""
-"Concordar com nossos <a href=\"https://example.com\" target=\"_blank\">"
-"Termos e Condições</a>"
 
 #: inc/lp/console/air.php:317 inc/lp/console/air.php:353
 msgid "Alignment"
@@ -555,11 +566,11 @@ msgstr "Respostas"
 msgid "API key usage"
 msgstr "Uso da chave de API"
 
-#: UI/app/tab3.php:1927
+#: UI/app/tab3.php:1937
 msgid "AR Integration Help"
 msgstr "Ajuda para integração de AR"
 
-#: inc/assets/class-admin-scripts.php:238
+#: inc/assets/class-admin-scripts.php:283
 msgid "AR Integration Test"
 msgstr "Teste de integração de AR"
 
@@ -576,16 +587,16 @@ msgstr ""
 "Tem certeza de que deseja ativar a chave de licença do webinarignition.com "
 "PRO?"
 
-#: inc/assets/class-admin-scripts.php:246
+#: inc/assets/class-admin-scripts.php:291
 msgid "Are You Sure You Want To Delete This Campaign?"
 msgstr "Tem certeza de que deseja excluir essa campanha?"
 
-#: inc/assets/class-admin-scripts.php:248
-#: inc/assets/class-frontend-scripts.php:73
+#: inc/assets/class-admin-scripts.php:293
+#: inc/assets/class-frontend-scripts.php:79
 msgid "Are You Sure You Want To Delete This Lead?"
 msgstr "Tem certeza de que deseja excluir esse lead?"
 
-#: inc/assets/class-admin-scripts.php:159
+#: inc/assets/class-admin-scripts.php:136
 msgid "Are you sure you want to delete?"
 msgstr "Tem certeza de que deseja excluir?"
 
@@ -594,19 +605,22 @@ msgid "Are you sure you want to remove webinarignition.com license key?"
 msgstr ""
 "Tem certeza de que deseja remover a chave de licença do webinarignition.com?"
 
-#: inc/assets/class-admin-scripts.php:250
+#: inc/assets/class-admin-scripts.php:295
 msgid "Are You Sure You Want To Reset ALL The View Stats For This Campaign?"
 msgstr ""
 "Tem certeza de que deseja redefinir TODAS as estatísticas de visualização "
 "dessa campanha?"
 
-#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/webinar_qa.php:32
-#: inc/lp/partials/webinar_page/partials/qa-form.php:62
+#: inc/lp/partials/webinar_page/webinar_qa.php:32
+msgid "Ask your question here"
+msgstr "Faça sua pergunta aqui"
+
+#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/partials/qa-form.php:62
 #: inc/lp/partials/webinar_page/partials/qa-form.php:81
 msgid "Ask Your Question Here..."
 msgstr "Faça sua pergunta aqui..."
 
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:51
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:84
 msgid "At"
 msgstr "Em"
 
@@ -618,8 +632,8 @@ msgstr "em"
 msgid "at 5pm Eastern, 2pm Pacific"
 msgstr "às 17h no Leste, 14h no Pacífico"
 
-#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:177
-#: inc/ex/ex-example.php:170
+#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:184
+#: inc/ex/ex-example.php:174
 msgid "Attended"
 msgstr "Participou"
 
@@ -635,19 +649,19 @@ msgstr "participou de um evento ao vivo"
 msgid "Attendees Webinar Time"
 msgstr "Participantes Horário do webinar"
 
-#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
+#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1142
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1809
 msgid "Audio Player"
 msgstr "Reprodutor de áudio"
 
-#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
+#: inc/wi-frontend-functions.php:2058 inc/wi-frontend-functions.php:2342
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1166
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1833
 msgid "Audio Track"
 msgstr "Faixa de áudio"
 
-#: UI/app/tab3.php:1486
+#: UI/app/tab3.php:1490
 msgid "Australia"
 msgstr "Austrália"
 
@@ -707,7 +721,7 @@ msgstr "Fazer o login automático do usuário no registro do webinar."
 msgid "Autoresponder (AR) data submitted!"
 msgstr "Dados de resposta automática (AR) enviados!"
 
-#: UI/app/tab3.php:1551
+#: UI/app/tab3.php:1555
 msgid "Available Fields:"
 msgstr "Campos disponíveis:"
 
@@ -733,7 +747,7 @@ msgstr "Códigos de acesso disponíveis"
 msgid "Aweber Integration Tutorial"
 msgstr "Tutorial de integração do Aweber"
 
-#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
+#: inc/wi-frontend-functions.php:2047 inc/wi-frontend-functions.php:2331
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1155
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1822
 msgid "Background"
@@ -804,7 +818,7 @@ msgstr "Benefícios, link KB"
 msgid "Best Email: "
 msgstr "Melhor e-mail:"
 
-#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
+#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1148
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1815
 msgid "Black"
@@ -826,10 +840,10 @@ msgstr "Lista negra"
 msgid "Blacklist Dates"
 msgstr "Datas da lista negra"
 
-#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
+#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1151
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1482
-#: UI/app/tab3.php:1493
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1486
+#: UI/app/tab3.php:1497
 msgid "Blue"
 msgstr "Azul"
 
@@ -891,7 +905,7 @@ msgstr "Configurações de botões"
 msgid "Buy Now"
 msgstr "Compre agora"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "By"
 msgstr "Por"
 
@@ -900,7 +914,7 @@ msgstr "Por"
 msgid "by"
 msgstr "por"
 
-#: UI/app/tab3.php:1912
+#: UI/app/tab3.php:1922
 msgid ""
 "By default the AR form will submit date values in MM-DD-YYYY format and in "
 "most cases you can leave this at the default setting. But if your AR service "
@@ -945,22 +959,23 @@ msgid "Call-To-Actions Settings"
 msgstr "Configurações de chamadas para ações"
 
 #: templates/free-plan-popup.php:10
-msgid "Cancel Saving"
-msgstr "Cancelar salvamento"
+#| msgid "Cancel Saving"
+msgid "Cancel Save"
+msgstr "Cancelar Salvar"
 
-#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
+#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1143
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1810
 msgid "Caption Settings Dialog"
 msgstr "Diálogo de configurações de legenda"
 
-#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
+#: inc/wi-frontend-functions.php:2053 inc/wi-frontend-functions.php:2337
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1161
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1828
 msgid "Captions"
 msgstr "Legendas"
 
-#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
+#: inc/wi-frontend-functions.php:2057 inc/wi-frontend-functions.php:2341
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1165
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1832
 msgid "Captions off"
@@ -987,11 +1002,11 @@ msgstr "Centro"
 msgid "Change Mail"
 msgstr "Alterar correio eletrônico"
 
-#: inc/menu.php:433 admin/views/tabs/changelog.php:112
+#: inc/menu.php:433 admin/views/tabs/changelog.php:241
 msgid "Changelog"
 msgstr "Registro de alterações"
 
-#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
+#: inc/wi-frontend-functions.php:2054 inc/wi-frontend-functions.php:2338
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1162
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1829
 msgid "Chapters"
@@ -1026,7 +1041,7 @@ msgstr "Trapaça, hein!!!"
 msgid "Cheating, huh!!!."
 msgstr "Trapaça, hein!!!."
 
-#: inc/callback.php:950
+#: inc/callback.php:960
 msgid "Cheating, huh!!!.1"
 msgstr "Trapaça, hein!!!.1"
 
@@ -1070,9 +1085,9 @@ msgstr ""
 
 #: inc/lp/registration-custom-dates.php:11
 #: inc/lp/partials/registration_page/custom-dates.php:24
-#| msgid "Choose a Date To Attend... "
-msgid "Choose a date to attend... "
-msgstr "Escolha uma data para participar... "
+#| msgid "Choose a date to attend... "
+msgid "Choose A Date To Attend"
+msgstr "Escolha uma data para participar"
 
 #: UI/app/tab3.php:304
 msgid "Choose a fixed date for your evergreen webinar."
@@ -1108,15 +1123,7 @@ msgstr ""
 "Escolha se o visitante pode alterar o nome ou o e-mail na seção de perguntas "
 "e respostas."
 
-#: UI/app/tab6.php:90
-msgid ""
-"Choose if webinar should be available only by encoded lead ID, so no can "
-"enter webinar without that ID"
-msgstr ""
-"Escolha se o webinar deve estar disponível apenas por meio da ID de lead "
-"codificada, para que ninguém possa entrar no webinar sem essa ID"
-
-#: UI/app/tab6.php:70
+#: UI/app/tab6.php:70 UI/app/tab6.php:90
 msgid ""
 "Choose if webinar should be available only by encoded webinar ID, so no can "
 "enter webinar without that ID"
@@ -1249,7 +1256,7 @@ msgstr "Escolha seu provedor de pagamento."
 msgid "chosen starting date:"
 msgstr "data de início escolhida:"
 
-#: inc/assets/class-admin-scripts.php:138
+#: inc/assets/class-admin-scripts.php:199
 msgid "clear"
 msgstr "claro"
 
@@ -1274,7 +1281,7 @@ msgstr ""
 msgid "Click for sound"
 msgstr "Clique para ouvir o som"
 
-#: inc/assets/class-frontend-scripts.php:55 inc/lp/webinar-modern.php:193
+#: inc/assets/class-frontend-scripts.php:61 inc/lp/webinar-modern.php:193
 #: inc/lp/webinar-modern.php:504
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:67
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:156
@@ -1312,7 +1319,7 @@ msgstr ""
 "Clique no botão \"Add\" (Adicionar) acima para definir campos personalizados "
 "adicionais."
 
-#: inc/assets/class-admin-scripts.php:240
+#: inc/assets/class-admin-scripts.php:285
 msgid "Click the <strong>test button</strong> below."
 msgstr "Clique no botão <strong>testar</strong> abaixo."
 
@@ -1326,8 +1333,8 @@ msgstr "Clique no link a seguir para participar."
 msgid "Click to send the email test."
 msgstr "Clique para enviar o teste de e-mail."
 
-#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
-#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
+#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2065
+#: inc/wi-frontend-functions.php:2320 inc/wi-frontend-functions.php:2349
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1144
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1173
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1811
@@ -1336,7 +1343,7 @@ msgstr "Clique para enviar o teste de e-mail."
 msgid "Close"
 msgstr "Fechar"
 
-#: inc/assets/class-admin-scripts.php:139
+#: inc/assets/class-admin-scripts.php:200
 msgid "close"
 msgstr "próximo"
 
@@ -1344,13 +1351,13 @@ msgstr "próximo"
 msgid "Close answer form"
 msgstr "Fechar formulário de resposta"
 
-#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
+#: inc/wi-frontend-functions.php:2055 inc/wi-frontend-functions.php:2339
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1163
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1830
 msgid "Close Modal Dialog"
 msgstr "Fechar caixa de diálogo modal"
 
-#: vendor/webinarignitiongrid/class.wig.php:612 UI/app/tab1.php:81
+#: vendor/webinarignitiongrid/class.wig.php:614 UI/app/tab1.php:81
 #: inc/lp/console/dash.php:61
 msgid "Closed"
 msgstr "Fechado"
@@ -1359,7 +1366,7 @@ msgstr "Fechado"
 msgid "Color"
 msgstr "Cor"
 
-#: vendor/webinarignitiongrid/class.wig.php:604
+#: vendor/webinarignitiongrid/class.wig.php:606
 msgid "Coming soon"
 msgstr "Em breve"
 
@@ -1406,9 +1413,9 @@ msgid "Contact site administrator for more details."
 msgstr "Entre em contato com o administrador do site para obter mais detalhes."
 
 #: templates/free-plan-popup.php:11
-#| msgid "Continue Saving"
-msgid "Continue with saving"
-msgstr "Continue com a economia"
+#| msgid "Continue with saving"
+msgid "Continue to Save"
+msgstr "Continuar a salvar"
 
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:80
 msgid "Copied"
@@ -1675,7 +1682,7 @@ msgstr "Criar Webinar"
 msgid "Created"
 msgstr "Criado"
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "CSS Button"
 msgstr "Botão CSS"
 
@@ -1771,7 +1778,7 @@ msgstr "Tipo de CTA:"
 msgid "CTA/Tab name"
 msgstr "CTA/Nome da guia"
 
-#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
+#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1130
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1797
 msgid "Current Time"
@@ -1789,7 +1796,7 @@ msgstr "Hora atual:"
 msgid "Current Webinar"
 msgstr "Webinar atual"
 
-#: vendor/webinarignitiongrid/class.wig.php:600
+#: vendor/webinarignitiongrid/class.wig.php:602
 msgid "Currently live"
 msgstr "Atualmente ao vivo"
 
@@ -1797,12 +1804,12 @@ msgstr "Atualmente ao vivo"
 msgid "Custom"
 msgstr "Personalizado"
 
-#: UI/app/tab3.php:1964
+#: UI/app/tab3.php:1974
 msgid "Custom Button Image URL"
 msgstr "URL da imagem do botão personalizado"
 
-#: UI/app/tab3.php:1339 UI/app/tab3.php:1340 UI/app/tab3.php:1611
-#: UI/app/tab3.php:1617
+#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1619
+#: UI/app/tab3.php:1625
 msgid "Custom Checkbox Field"
 msgstr "Campo de caixa de seleção personalizada"
 
@@ -1815,21 +1822,21 @@ msgstr "CSS personalizado"
 msgid "Custom Date Copy"
 msgstr "Cópia de data personalizada"
 
-#: UI/app/tab3.php:1910
+#: UI/app/tab3.php:1920
 msgid "Custom Date Format"
 msgstr "Formato de data personalizado"
 
-#: UI/app/tab3.php:1335 UI/app/tab3.php:1336 UI/app/tab3.php:1337
-#: UI/app/tab3.php:1338 UI/app/tab3.php:1591 UI/app/tab3.php:1596
-#: UI/app/tab3.php:1601 UI/app/tab3.php:1606
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340 UI/app/tab3.php:1599 UI/app/tab3.php:1604
+#: UI/app/tab3.php:1609 UI/app/tab3.php:1614
 msgid "Custom Field"
 msgstr "Campo personalizado"
 
-#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1344
 #: UI/app/tab3.php:1345 UI/app/tab3.php:1346 UI/app/tab3.php:1347
-#: UI/app/tab3.php:1348 UI/app/tab3.php:1627 UI/app/tab3.php:1633
-#: UI/app/tab3.php:1638 UI/app/tab3.php:1643 UI/app/tab3.php:1648
-#: UI/app/tab3.php:1653 UI/app/tab3.php:1658
+#: UI/app/tab3.php:1348 UI/app/tab3.php:1349 UI/app/tab3.php:1350
+#: UI/app/tab3.php:1351 UI/app/tab3.php:1658 UI/app/tab3.php:1664
+#: UI/app/tab3.php:1669 UI/app/tab3.php:1674 UI/app/tab3.php:1679
+#: UI/app/tab3.php:1684 UI/app/tab3.php:1689
 msgid "Custom Hidden Field"
 msgstr "Campo oculto personalizado"
 
@@ -1845,7 +1852,7 @@ msgstr "Cópia HTML personalizada"
 msgid "Custom HTML Here..."
 msgstr "HTML personalizado aqui..."
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "Custom Image Button"
 msgstr "Botão de imagem personalizado"
 
@@ -1893,7 +1900,7 @@ msgstr "URL personalizado da página de registro"
 msgid "Custom Replay Page Settings (JS / CSS) "
 msgstr "Configurações personalizadas da página de repetição (JS/CSS)"
 
-#: UI/app/tab3.php:1341 UI/app/tab3.php:1622
+#: UI/app/tab3.php:1344 UI/app/tab3.php:1630
 msgid "Custom Textarea Field"
 msgstr "Campo de área de texto personalizado"
 
@@ -1901,7 +1908,7 @@ msgstr "Campo de área de texto personalizado"
 msgid "Custom Thank You Page Settings (JS / CSS) "
 msgstr "Configurações personalizadas da página de agradecimento (JS / CSS)"
 
-#: UI/app/tab3.php:2013
+#: UI/app/tab3.php:2023
 msgid "Custom Thank You URL"
 msgstr "URL de agradecimento personalizado"
 
@@ -1909,7 +1916,7 @@ msgstr "URL de agradecimento personalizado"
 msgid "Custom Time Copy"
 msgstr "Cópia de tempo personalizada"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Custom URL"
 msgstr "URL personalizado"
 
@@ -1941,7 +1948,7 @@ msgstr "Título do webinar personalizado"
 msgid "Custom Webinar URL"
 msgstr "URL personalizado do webinar"
 
-#: inc/callback.php:4344 UI/create.php:442 UI/create.php:506
+#: inc/callback.php:4398 UI/create.php:442 UI/create.php:506
 #: UI/app/tab6.php:206 UI/app/tab6.php:243
 msgid "Custom:"
 msgstr "Personalizado:"
@@ -1957,7 +1964,7 @@ msgstr ""
 msgid "Customized"
 msgstr "Personalizado"
 
-#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
+#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1154
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1821
 msgid "Cyan"
@@ -1979,7 +1986,7 @@ msgstr "Dashboard - Suas configurações de webinar"
 msgid "Data Template"
 msgstr "Modelo de dados"
 
-#: inc/callback.php:2330
+#: inc/callback.php:2408
 msgid "Data updated successfully"
 msgstr "Dados atualizados com sucesso"
 
@@ -2024,7 +2031,7 @@ msgstr "Data: Junte-se a nós ao vivo em %s"
 msgid "Dates / Copy for the landing page..."
 msgstr "Datas / Cópia para a página de destino..."
 
-#: inc/wi-frontend-functions.php:2688
+#: inc/wi-frontend-functions.php:2706
 #: inc/class.WebinarignitionPowerupsShortcodes.php:903
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1490
 msgid "Day"
@@ -2038,7 +2045,7 @@ msgstr "Dia após a notificação"
 msgid "Day Before Notification"
 msgstr "Dia anterior à notificação"
 
-#: inc/wi-frontend-functions.php:2678
+#: inc/wi-frontend-functions.php:2696
 #: inc/class.WebinarignitionPowerupsShortcodes.php:893
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1480
 msgid "Days"
@@ -2097,7 +2104,7 @@ msgstr "Atrasado"
 msgid "delete"
 msgstr "excluir"
 
-#: inc/assets/class-admin-scripts.php:226 UI/app/tab8.php:1673
+#: inc/assets/class-admin-scripts.php:271 UI/app/tab8.php:1673
 msgid "Delete Additional Host"
 msgstr "Excluir host adicional"
 
@@ -2113,7 +2120,7 @@ msgstr "Excluir imagem"
 msgid "Delete Logs"
 msgstr "Excluir registros"
 
-#: inc/assets/class-admin-scripts.php:224
+#: inc/assets/class-admin-scripts.php:269
 msgid "Delete Member"
 msgstr "Excluir membro"
 
@@ -2138,13 +2145,13 @@ msgstr "excluído"
 msgid "Delivery URL"
 msgstr "URL de entrega"
 
-#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
+#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1145
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1812
 msgid "Descriptions"
 msgstr "Descrições"
 
-#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
+#: inc/wi-frontend-functions.php:2056 inc/wi-frontend-functions.php:2340
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1831
 msgid "Descriptions off"
@@ -2207,7 +2214,7 @@ msgstr "Desativar o bloqueio por atraso"
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:170 UI/app/tab8.php:235
 #: UI/app/tab8.php:342 UI/app/tab8.php:440 UI/app/tab8.php:548
@@ -2252,7 +2259,7 @@ msgstr ""
 "Não remova o espaço reservado <strong>{ANSWER}</strong> do modelo, pois ele "
 "será substituído pelo conteúdo do campo <strong>\"Your Answer\"</strong>."
 
-#: inc/assets/class-admin-scripts.php:269
+#: inc/assets/class-admin-scripts.php:314
 msgid "Do you want to notify current attendees?"
 msgstr "Deseja notificar os participantes atuais?"
 
@@ -2260,12 +2267,12 @@ msgstr "Deseja notificar os participantes atuais?"
 msgid "Documentation on date and time formatting"
 msgstr "Documentação sobre formatação de data e hora"
 
-#: inc/assets/class-admin-scripts.php:223 UI/app/tab8.php:1548
+#: inc/assets/class-admin-scripts.php:268 UI/app/tab8.php:1548
 #: UI/app/tab8.php:1667
 msgid "Doe"
 msgstr "Doe"
 
-#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:245
+#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:290
 #: UI/opt-in/optin-popup-section-link.php:107
 msgid "Done"
 msgstr "Feito"
@@ -2283,9 +2290,9 @@ msgstr "Baixar a versão paga"
 msgid "Draft"
 msgstr "Rascunho"
 
-#: UI/app/tab3.php:1350 UI/app/tab3.php:1351 UI/app/tab3.php:1352
-#: UI/app/tab3.php:1353 UI/app/tab3.php:1663 UI/app/tab3.php:1668
-#: UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356 UI/app/tab3.php:1636 UI/app/tab3.php:1641
+#: UI/app/tab3.php:1646 UI/app/tab3.php:1651
 msgid "Dropdown Select Field"
 msgstr "Campo de seleção suspenso"
 
@@ -2304,20 +2311,17 @@ msgstr ""
 "externamente) e também poderemos retomar as CTAs, e as CTAs serão "
 "sincronizadas com o vídeo."
 
-#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
+#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1131
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1798
 msgid "Duration"
 msgstr "Duração"
 
-#: inc/schedule_email_live_fn.php:161
-#| msgid "Duration: "
-msgid "Duration:"
-msgstr "Duração:"
-
-#: inc/callback.php:255 inc/callback.php:892 inc/callback.php:1151
-#: inc/callback.php:2943 inc/lp/partials/registration_page/live-dates.php:70
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:55
+#. %s: Webinar duration in minutes.
+#: inc/callback.php:258 inc/callback.php:898 inc/callback.php:1222
+#: inc/callback.php:3033 inc/schedule_email_live_fn.php:168
+#: inc/lp/partials/registration_page/live-dates.php:71
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:90
 #, php-format
 msgid "Duration: %s minutes"
 msgstr "Duração: %s minutos"
@@ -2328,7 +2332,7 @@ msgstr "Duração: %s minutos"
 msgid "E-mail: %s"
 msgstr "E-mail: %s"
 
-#: UI/app/tab3.php:1988
+#: UI/app/tab3.php:1998
 msgid "e.g. * Your data is safe with us *"
 msgstr "por exemplo, * Seus dados estão seguros conosco *"
 
@@ -2398,7 +2402,7 @@ msgstr "por exemplo, 4 de maio"
 msgid "e.g. Mike Smith"
 msgstr "por exemplo, Mike Smith"
 
-#: UI/app/tab3.php:1979
+#: UI/app/tab3.php:1989
 msgid "e.g. Register For The Webinar"
 msgstr "por exemplo, Registre-se para o webinar"
 
@@ -2435,8 +2439,9 @@ msgid "e.g. Webinar Starts In:"
 msgstr "por exemplo, Webinar Starts In:"
 
 #: UI/app/tab3.php:445
-msgid "e.g. What Time Is Best For You?"
-msgstr "por exemplo, What Time Is Best For You?"
+#| msgid "e.g. What Time Is Best For You?"
+msgid "e.g. What Time Is Best For You"
+msgstr "por exemplo, qual é o melhor horário para você"
 
 #: UI/app/tab3.php:785
 msgid "e.g. What You Will Learn On The Webinar..."
@@ -2508,7 +2513,7 @@ msgstr "EHLO (2) falhou:"
 msgid "EHLO failed: "
 msgstr "EHLO falhou:"
 
-#: UI/app/tab3.php:1333
+#: inc/class.WebinarignitionManager.php:368 UI/app/tab3.php:1334
 msgid "Email"
 msgstr "E-mail"
 
@@ -2528,7 +2533,7 @@ msgstr "Resposta por e-mail"
 msgid "Email Body"
 msgstr "Corpo do e-mail"
 
-#: UI/app/tab3.php:1567
+#: UI/app/tab3.php:1575
 msgid "Email field"
 msgstr "Campo de e-mail"
 
@@ -2618,11 +2623,16 @@ msgstr "Perguntas e respostas por e-mail"
 msgid "Email Queued"
 msgstr "E-mail em fila"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:418
+#| msgid "Required"
+msgid "Email required"
+msgstr "E-mail necessário"
+
 #: admin/views/tabs/smtp.php:134
 msgid "Email Sender Settings"
 msgstr "Configurações do remetente de e-mail"
 
-#: inc/schedule_email_live_fn.php:457 inc/schedule_email_live_fn.php:478
+#: inc/schedule_email_live_fn.php:467 inc/schedule_email_live_fn.php:488
 msgid "Email sent to"
 msgstr "E-mail enviado para"
 
@@ -2654,7 +2664,7 @@ msgstr "Verificação de e-mail"
 msgid "Email Verification Code For New Registration"
 msgstr "Código de verificação de e-mail para novo registro"
 
-#: inc/callback.php:4208
+#: inc/callback.php:4263
 msgid "Email was successfully sent."
 msgstr "O e-mail foi enviado com sucesso."
 
@@ -2740,7 +2750,7 @@ msgstr "Ativar/desativar a página de agradecimento/confirmação"
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:235 UI/app/tab8.php:440
 #: UI/app/tab8.php:645 UI/app/tab8.php:848 UI/app/tab8.php:1052
@@ -2790,9 +2800,40 @@ msgid "Enter a valid product URL. Ex: https://your-domain.com/my-product"
 msgstr ""
 "Digite um URL de produto válido. Ex: https://your-domain.com/my-product"
 
-#: UI/app/tab3.php:1479
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340
+msgid "Enter custom field"
+msgstr "Insira o campo personalizado"
+
+#: UI/app/tab3.php:1483
 msgid "Enter each dropdown option on a new line."
 msgstr "Insira cada opção do menu suspenso em uma nova linha."
+
+#: inc/class.WebinarignitionManager.php:361 UI/app/tab3.php:1334
+msgid "Enter email"
+msgstr "Digite o e-mail"
+
+#: inc/class.WebinarignitionManager.php:363 UI/app/tab3.php:1330
+#| msgid "Enter Your First Name..."
+msgid "Enter first name"
+msgstr "Digite o primeiro nome"
+
+#: inc/class.WebinarignitionManager.php:364 UI/app/tab3.php:1331
+#| msgid "Enter Your Last Name..."
+msgid "Enter last name"
+msgstr "Digite o sobrenome"
+
+#: UI/app/tab3.php:1333
+msgid "Enter participation reason"
+msgstr "Insira o motivo da participação"
+
+#: inc/class.WebinarignitionManager.php:362 UI/app/tab3.php:1335
+msgid "Enter phone number"
+msgstr "Digite o número de telefone"
+
+#: UI/app/tab3.php:1344
+msgid "Enter text"
+msgstr "Inserir texto"
 
 #: UI/app/tab6.php:41
 msgid ""
@@ -2818,54 +2859,43 @@ msgstr ""
 "Digite a fonte do iframe de um vídeo/código de incorporação/etc. aqui. Os "
 "códigos curtos do WP também funcionam."
 
-#: inc/lp/partials/webinar_page/webinar_qa.php:25
+#: UI/app/tab3.php:1332
+msgid "Enter title"
+msgstr "Digite o título"
+
+#: inc/shortcode_widget.php:179 inc/lp/partials/webinar_page/webinar_qa.php:25
 #: inc/lp/partials/webinar_page/partials/qa-form.php:46
-msgid "Enter Your Best Email..."
-msgstr "Digite seu melhor e-mail..."
+#| msgid "Enter your email:"
+msgid "Enter your email"
+msgstr "Digite seu e-mail"
 
-#: inc/shortcode_widget.php:179
-msgid "Enter your email address... "
-msgstr "Digite seu endereço de e-mail..."
-
-#: inc/class.WebinarignitionManager.php:343
-msgid "Enter your email:"
-msgstr "Digite seu e-mail:"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:199
-msgid "Enter Your First Name..."
-msgstr "Digite seu primeiro nome..."
-
-#: inc/class.WebinarignitionManager.php:345
-msgid "Enter your first name:"
-msgstr "Digite seu primeiro nome:"
+#: inc/lp/partials/registration_page/optin-form-generate.php:238
+#| msgid "Enter your first name:"
+msgid "Enter your first name"
+msgstr "Digite seu primeiro nome"
 
 #: inc/lp/partials/webinar_page/webinar_qa.php:20
-#: inc/lp/partials/registration_page/optin-form-generate.php:184
+#: inc/lp/partials/registration_page/optin-form-generate.php:205
 #: inc/lp/partials/webinar_page/partials/qa-form.php:36
-msgid "Enter Your Full Name..."
-msgstr "Digite seu nome completo..."
-
-#: inc/class.WebinarignitionManager.php:346
-msgid "Enter Your Last Name..."
-msgstr "Digite seu sobrenome..."
-
-#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
-msgid "Enter Your Mobile Phone Number..."
-msgstr "Digite seu número de telefone celular..."
+#| msgid "Enter Your Full Name..."
+msgid "Enter your full name"
+msgstr "Digite seu nome completo"
 
 #: inc/shortcode_widget.php:178
-msgid "Enter your name... "
-msgstr "Digite seu nome..."
+#| msgid "Enter your name... "
+msgid "Enter your name"
+msgstr "Digite seu nome"
 
-#: inc/class.WebinarignitionManager.php:344
-msgid "Enter Your Phone Number..."
-msgstr "Digite seu número de telefone..."
+#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
+#| msgid "Enter Your Phone Number..."
+msgid "Enter your phone number"
+msgstr "Digite seu número de telefone"
 
 #: admin/views/tabs/webhooks_form.php:148
 msgid "Equal"
 msgstr "Igual"
 
-#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:950
+#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:960
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
 #: inc/class.WebinarignitionAjax.php:42 inc/class.WebinarignitionAjax.php:66
 #: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
@@ -2881,14 +2911,14 @@ msgstr "Erro"
 msgid "Error occurs in sending email!."
 msgstr "Ocorreu um erro no envio do e-mail!"
 
-#: inc/schedule_email_live_fn.php:282 inc/schedule_email_live_fn.php:547
-#: inc/schedule_email_live_fn.php:551
+#: inc/schedule_email_live_fn.php:292 inc/schedule_email_live_fn.php:557
+#: inc/schedule_email_live_fn.php:561
 msgid "Error sending TXT to"
 msgstr "Erro ao enviar TXT para"
 
-#: inc/schedule_email_live_fn.php:186 inc/schedule_email_live_fn.php:215
-#: inc/schedule_email_live_fn.php:462 inc/schedule_email_live_fn.php:472
-#: inc/schedule_email_live_fn.php:483 inc/schedule_email_live_fn.php:493
+#: inc/schedule_email_live_fn.php:196 inc/schedule_email_live_fn.php:225
+#: inc/schedule_email_live_fn.php:472 inc/schedule_email_live_fn.php:482
+#: inc/schedule_email_live_fn.php:493 inc/schedule_email_live_fn.php:503
 msgid "ERROR:: Email could not be sent to"
 msgstr "ERRO:: O e-mail não pôde ser enviado para"
 
@@ -2908,7 +2938,7 @@ msgstr "Hora do evento"
 msgid "Event Timezone"
 msgstr "Fuso horário do evento"
 
-#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:616
+#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:618
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:118
 msgid "Evergreen"
 msgstr "Evergreen"
@@ -3022,9 +3052,10 @@ msgstr "Ex. meses"
 msgid "Ex. Order Your Copy Now"
 msgstr "Ex. Peça sua cópia agora"
 
-#: UI/app/tab3.php:1779
-msgid "Ex. Please confirm that you:"
-msgstr "Ex. Por favor, confirme que você:"
+#: UI/app/tab3.php:1787
+#| msgid "Ex. Please confirm that you:"
+msgid "Ex. Please confirm that you"
+msgstr "Ex. Por favor, confirme que você"
 
 #: UI/app/tab2.php:357
 msgid "Ex. Please Wait - Webinar Is Loading..."
@@ -3150,13 +3181,13 @@ msgstr "Exemplo: 5 (o padrão é 7)"
 msgid "Example: [advanced_iframe width=\"100%\" height=\"100\"]"
 msgstr "Exemplo: [advanced_iframe width=\"100%\" height=\"100\"]"
 
-#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
+#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1139
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1806
 msgid "Exit Fullscreen"
 msgstr "Sair da tela cheia"
 
-#: UI/dash.php:272
+#: UI/dash.php:273
 msgid "Experience WebinarIgnition live:"
 msgstr "Experimente o WebinarIgnition ao vivo:"
 
@@ -3214,7 +3245,7 @@ msgstr ""
 msgid "Extra Settings:"
 msgstr "Configurações extras:"
 
-#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:786 UI/app/tab6.php:156
+#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:792 UI/app/tab6.php:156
 msgid "F j, Y"
 msgstr "F j, Y"
 
@@ -3235,48 +3266,55 @@ msgstr "Falha ao iniciar a criptografia:"
 msgid "Field"
 msgstr "Campo"
 
-#: UI/app/tab3.php:1417
+#: UI/app/tab3.php:1421
 msgid "Field label / placeholder:"
 msgstr "Rótulo do campo / espaço reservado:"
 
-#: UI/app/tab3.php:1472
+#: UI/app/tab3.php:1476
 msgid "Field label:"
 msgstr "Etiqueta do campo:"
 
-#: UI/app/tab3.php:1539
+#: UI/app/tab3.php:1543
 msgid "Field name:"
 msgstr "Nome do campo:"
 
-#: UI/app/tab3.php:1476
+#: UI/app/tab3.php:1480
 msgid "Field options:"
 msgstr "Opções de campo:"
 
 #: inc/class.WebinarignitionAjax.php:102
+#: inc/lp/partials/registration_page/optin-form-generate.php:498
+#: inc/lp/partials/registration_page/optin-form-generate.php:530
+#: inc/lp/partials/registration_page/optin-form-generate.php:562
+#: inc/lp/partials/registration_page/optin-form-generate.php:592
+#: inc/lp/partials/registration_page/optin-form-generate.php:658
+#: inc/lp/partials/registration_page/optin-form-generate.php:718
 msgid "Field required"
 msgstr "Campo obrigatório"
 
-#: UI/app/tab3.php:1515
+#: UI/app/tab3.php:1519
 msgid "Field Type (Hidden):"
 msgstr "Tipo de campo (oculto):"
 
-#: UI/app/tab3.php:1406 UI/app/tab3.php:1434 UI/app/tab3.php:1461
+#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
 msgid "Field Type (Visible):"
 msgstr "Tipo de campo (visível):"
 
-#: UI/app/tab3.php:1543
+#: UI/app/tab3.php:1547
 msgid "Field value:"
 msgstr "Valor do campo:"
 
-#: inc/callback.php:183 inc/callback.php:1099 inc/callback.php:1316
-#: inc/callback.php:2871
+#: inc/callback.php:183 inc/callback.php:1157 inc/callback.php:1386
+#: inc/callback.php:2960
 msgid "Firing registration email"
 msgstr "Disparo do e-mail de registro"
 
-#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:68
+#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:74
 msgid "First"
 msgstr "Primeiro"
 
-#: UI/app/tab3.php:1330
+#: inc/class.WebinarignitionManager.php:370 UI/app/tab3.php:1330
+#: inc/lp/partials/registration_page/optin-form-generate.php:226
 msgid "First Name"
 msgstr "Primeiro nome"
 
@@ -3284,9 +3322,13 @@ msgstr "Primeiro nome"
 msgid "First Name (required)"
 msgstr "Primeiro nome (obrigatório)"
 
-#: UI/app/tab3.php:1555
+#: UI/app/tab3.php:1559
 msgid "First Name field"
 msgstr "Campo First Name"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:249
+msgid "First name required"
+msgstr "Nome obrigatório"
 
 #: UI/app/tab3.php:63 UI/app/tab3.php:278 UI/app/tab3.php:354
 msgid "Fixed"
@@ -3348,7 +3390,7 @@ msgstr ""
 "Para webinars de datas futuras, os usuários serão enviados para a página de "
 "agradecimento/confirmação após o registro. Você pode desativar isso aqui..."
 
-#: UI/app/tab3.php:1484
+#: UI/app/tab3.php:1488
 msgid ""
 "For more control, you may specify both a value (save to database) and label "
 "(visible in dropdown) like this:"
@@ -3391,24 +3433,24 @@ msgstr "Proibido"
 msgid "FORM"
 msgstr "FORMULÁRIO"
 
-#: UI/app/tab3.php:1735 UI/app/tab3.php:1754 UI/app/tab3.php:1762
+#: UI/app/tab3.php:1743 UI/app/tab3.php:1762 UI/app/tab3.php:1770
 msgid "Form Action URL:"
 msgstr "URL da ação do formulário:"
 
-#: UI/app/tab3.php:1729
+#: UI/app/tab3.php:1737
 msgid "Form Builder"
 msgstr "Criador de formulários"
 
-#: UI/app/tab3.php:1739
+#: UI/app/tab3.php:1747
 msgid "Form Method:"
 msgstr "Método de formulário:"
 
 #: inc/class.WebinarignitionLicense.php:148 UI/index.php:90 UI/index.php:134
-#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:625
+#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:627
 msgid "Free"
 msgstr "Grátis"
 
-#: UI/dash.php:270
+#: UI/dash.php:271
 msgid "free setup, training and consulting"
 msgstr "instalação, treinamento e consultoria gratuitos"
 
@@ -3437,10 +3479,15 @@ msgid "From Name"
 msgstr "Do nome"
 
 #: UI/app/tab1.php:824
+#: inc/lp/partials/registration_page/optin-form-generate.php:193
 msgid "Full Name"
 msgstr "Nome completo"
 
-#: inc/wi-frontend-functions.php:2854
+#: inc/lp/partials/registration_page/optin-form-generate.php:217
+msgid "Full name required"
+msgstr "Nome completo obrigatório"
+
+#: inc/wi-frontend-functions.php:2872
 msgid "Full Name, E-mail, Created, Status, Question, Answer"
 msgstr "Nome completo, e-mail, criado, status, pergunta, resposta"
 
@@ -3448,7 +3495,7 @@ msgstr "Nome completo, e-mail, criado, status, pergunta, resposta"
 msgid "Full Name: "
 msgstr "Nome completo:"
 
-#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
+#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1138
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1805
 msgid "Fullscreen"
@@ -3459,11 +3506,11 @@ msgstr "Tela cheia"
 msgid "g:i A"
 msgstr "g:i A"
 
-#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:623
+#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:629
 msgid "g:i a"
 msgstr "g:i a"
 
-#: UI/app/tab3.php:1774
+#: UI/app/tab3.php:1782
 msgid "GDPR Heading"
 msgstr "Título do GDPR"
 
@@ -3501,7 +3548,7 @@ msgstr "Obter código de pedido"
 msgid "get plan here"
 msgstr "obtenha o plano aqui"
 
-#: UI/app/tab3.php:2025
+#: UI/app/tab3.php:2035
 msgid "Get Registration Notices"
 msgstr "Obter avisos de registro"
 
@@ -3611,7 +3658,7 @@ msgstr "Ir para a página de registro"
 msgid "Go Ultimate"
 msgstr "Ir para o Ultimate"
 
-#: inc/wi-frontend-templates-functions.php:1760
+#: inc/wi-frontend-templates-functions.php:1776
 #: inc/lp/thankyou_cp_preview.php:361 inc/lp/thankyou_cp_preview.php:376
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:41
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:75
@@ -3642,10 +3689,10 @@ msgstr "Ótimo, vamos nos registrar."
 msgid "Greater Than (number)"
 msgstr "Maior que (número)"
 
-#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
+#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1150
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1481
-#: UI/app/tab3.php:1492
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1485
+#: UI/app/tab3.php:1496
 msgid "Green"
 msgstr "Verde"
 
@@ -3681,13 +3728,12 @@ msgstr "H:i"
 msgid "has asked a question in the"
 msgstr "fez uma pergunta na seção"
 
-#: inc/callback.php:1236 inc/callback.php:1359
+#: inc/callback.php:1307 inc/callback.php:1429
 msgid "has just registered for your webinar"
 msgstr "acabou de se registrar para o seu webinar"
 
-#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:142
-#: inc/ex/ex.php:57 inc/ex/ex-example.php:57
-#: inc/lp/partials/registration_page/optin-form-generate.php:422
+#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:152
+#: inc/ex/ex.php:61 inc/ex/ex-example.php:61
 msgid "Have read and understood our Privacy Policy"
 msgstr "Ter lido e compreendido nossa Política de Privacidade"
 
@@ -3732,7 +3778,7 @@ msgstr "Cor dos títulos"
 msgid "Hello"
 msgstr "Olá"
 
-#: UI/app/tab3.php:1497
+#: UI/app/tab3.php:1501
 msgid "Help?"
 msgstr "Ajuda?"
 
@@ -3766,7 +3812,7 @@ msgstr ""
 "Aqui estão as informações sobre o webinar para o qual você acabou de se "
 "inscrever..."
 
-#: inc/class.WebinarignitionManager.php:1592
+#: inc/class.WebinarignitionManager.php:1619
 msgid "Here is your email verification code."
 msgstr "Aqui está seu código de verificação de e-mail."
 
@@ -3854,11 +3900,11 @@ msgstr "Oi %s,"
 msgid "Hi %s."
 msgstr "Oi %s."
 
-#: UI/app/tab3.php:1445
+#: UI/app/tab3.php:1449
 msgid "Hidden Field Value:"
 msgstr "Valor do campo oculto:"
 
-#: UI/app/tab3.php:1682
+#: UI/app/tab3.php:1655
 msgid "Hidden Fields"
 msgstr "Campos ocultos"
 
@@ -3919,11 +3965,11 @@ msgstr "Anfitrião"
 msgid "Host Email Address"
 msgstr "Endereço de e-mail do anfitrião"
 
-#: inc/assets/class-admin-scripts.php:220
+#: inc/assets/class-admin-scripts.php:265
 msgid "Host Member First Name"
 msgstr "Primeiro nome do membro anfitrião"
 
-#: inc/assets/class-admin-scripts.php:221
+#: inc/assets/class-admin-scripts.php:266
 msgid "Host Member Last Name"
 msgstr "Sobrenome do membro anfitrião"
 
@@ -3950,7 +3996,7 @@ msgstr "Anfitrião:"
 msgid "host@example.com"
 msgstr "host@example.com"
 
-#: inc/assets/class-admin-scripts.php:219 UI/app/tab8.php:1649
+#: inc/assets/class-admin-scripts.php:264 UI/app/tab8.php:1649
 msgid "host_member_email@example.com"
 msgstr "host_member_email@example.com"
 
@@ -3965,7 +4011,7 @@ msgstr "Anfitriões"
 msgid "Hosts: %s"
 msgstr "Hosts: %s"
 
-#: inc/wi-frontend-functions.php:2689
+#: inc/wi-frontend-functions.php:2707
 #: inc/class.WebinarignitionPowerupsShortcodes.php:904
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1491
 msgid "Hour"
@@ -3979,7 +4025,7 @@ msgstr "Hora após a notificação"
 msgid "Hour Before Notification"
 msgstr "Hora antes da notificação"
 
-#: inc/wi-frontend-functions.php:2679
+#: inc/wi-frontend-functions.php:2697
 #: inc/class.WebinarignitionPowerupsShortcodes.php:894
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1481
 msgid "Hours"
@@ -4014,7 +4060,7 @@ msgstr "http://yoursite.com/banner-image.png"
 msgid "http://yoursite.com/cta-image.png"
 msgstr "http://yoursite.com/cta-image.png"
 
-#: UI/app/tab3.php:1967
+#: UI/app/tab3.php:1977
 msgid "http://yoursite.com/custom-optin-image.png"
 msgstr "http://yoursite.com/custom-optin-image.png"
 
@@ -4034,7 +4080,20 @@ msgstr "http://yoursite.com/webinar-name"
 msgid "https://webinarignition.com"
 msgstr "https://webinarignition.com"
 
-#: inc/wi-frontend-templates-functions.php:1804
+#: inc/lp/partials/registration_page/optin-form-generate.php:775
+#| msgid "Accept our Terms &amp; Conditions"
+msgid "I accept the Terms & Conditions"
+msgstr "Aceito os Termos e Condições"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:744
+msgid "I have read and understood the Privacy Policy"
+msgstr "Li e compreendi a Política de Privacidade"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:808
+msgid "I want to be added to your mailing list"
+msgstr "Quero ser adicionado à sua lista de e-mails"
+
+#: inc/wi-frontend-templates-functions.php:1820
 #: inc/lp/thankyou_cp_preview.php:366 inc/lp/thankyou_cp_preview.php:381
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:46
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:84
@@ -4052,7 +4111,7 @@ msgstr "cópia de botão do iCal / Outlook"
 msgid "id:"
 msgstr "id:"
 
-#: inc/assets/class-admin-scripts.php:242
+#: inc/assets/class-admin-scripts.php:287
 msgid ""
 "If all went well, the data should be in your autoresponder list. Check your "
 "autoresponder list to confirm."
@@ -4068,7 +4127,7 @@ msgstr ""
 "Se tudo correr bem, os dados devem estar na sua lista de respostas "
 "automáticas. Verifique sua lista de respostas automáticas para confirmar."
 
-#: inc/assets/class-frontend-scripts.php:59
+#: inc/assets/class-frontend-scripts.php:65
 msgid ""
 "If Mix iframe non iframe Shortcode, it won't work properly and it's not "
 "recommended. If you have an [advanced_iframe...] shortcode and you want to "
@@ -4242,7 +4301,7 @@ msgid "If you select overlay, CTA section will cover your webinar video."
 msgstr ""
 "Se você selecionar sobreposição, a seção de CTA cobrirá o vídeo do webinar."
 
-#: UI/app/tab3.php:1489
+#: UI/app/tab3.php:1493
 msgid "If you want allow empty value put like this:"
 msgstr "Se você quiser permitir um valor vazio, coloque assim:"
 
@@ -4376,7 +4435,7 @@ msgstr ""
 "Na versão gratuita: Você pode criar webinars ao vivo ilimitados com "
 "registros ilimitados, mas com o design antigo da sala de webinar."
 
-#: inc/assets/class-admin-scripts.php:239
+#: inc/assets/class-admin-scripts.php:284
 msgid "In order to test your AR integration setup, these steps may help:"
 msgstr ""
 "Para testar sua configuração de integração de AR, estas etapas podem ajudar:"
@@ -4389,7 +4448,7 @@ msgstr ""
 "No console, você encontrará seus leads, perguntas, call-to-actions (somente "
 "ao vivo) ..."
 
-#: inc/assets/class-admin-scripts.php:241
+#: inc/assets/class-admin-scripts.php:286
 msgid ""
 "In the new window, fill in the registration form with dummy info for testing,"
 " then click <strong>register</strong>."
@@ -4430,7 +4489,8 @@ msgstr "Na versão Ultimate: Você tem registros permanentes ilimitados."
 msgid "Inactive"
 msgstr "Inativo"
 
-#: UI/dash.php:269
+#. %s: website page link.
+#: UI/dash.php:270
 #, php-format
 msgid "including %s"
 msgstr "incluindo %s"
@@ -4512,8 +4572,8 @@ msgstr "Insira sua chave secreta do VideoSDK aqui"
 msgid "Insert Image"
 msgstr "Inserir imagem"
 
-#: inc/assets/class-admin-scripts.php:129
-#: inc/assets/class-admin-scripts.php:155
+#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:190
 msgid "Insert image"
 msgstr "Inserir imagem"
 
@@ -4521,7 +4581,7 @@ msgstr "Inserir imagem"
 msgid "Insert test email address from mail-tester.com"
 msgstr "Inserir endereço de e-mail de teste de mail-tester.com"
 
-#: inc/assets/class-admin-scripts.php:131
+#: inc/assets/class-admin-scripts.php:192
 msgid "Insert video"
 msgstr "Inserir vídeo"
 
@@ -4531,12 +4591,12 @@ msgstr "Instalar o Iframe avançado"
 
 #: inc/autowebinar_get_dates.php:149
 #: vendor/webinarignitiongrid/class.wig.php:367
-#: vendor/webinarignitiongrid/class.wig.php:412
-#: vendor/webinarignitiongrid/class.wig.php:553
+#: vendor/webinarignitiongrid/class.wig.php:415
+#: vendor/webinarignitiongrid/class.wig.php:555
 msgid "Instant Access"
 msgstr "Acesso instantâneo"
 
-#: UI/app/tab3.php:2015
+#: UI/app/tab3.php:2025
 msgid ""
 "Instead of redirecting the user to the WebinarIgnition confirmation page, "
 "the user will be redirected to a custom thank you page that you define here."
@@ -4565,7 +4625,7 @@ msgstr ""
 msgid "Integration"
 msgstr "Integração"
 
-#: inc/assets/class-admin-scripts.php:244
+#: inc/assets/class-admin-scripts.php:289
 msgid "Integration Tutorials"
 msgstr "Tutoriais de integração"
 
@@ -4628,7 +4688,7 @@ msgstr ""
 msgid "j. F Y"
 msgstr "j. F Y"
 
-#: inc/assets/class-admin-scripts.php:222 UI/app/tab8.php:1539
+#: inc/assets/class-admin-scripts.php:267 UI/app/tab8.php:1539
 #: UI/app/tab8.php:1658
 msgid "John"
 msgstr "João"
@@ -4651,7 +4711,8 @@ msgstr "john.doe@maildomain.com"
 msgid "john.smith@gmail.com"
 msgstr "john.smith@gmail.com"
 
-#: UI/dash.php:275
+#. %s: website page link.
+#: UI/dash.php:277
 #, php-format
 msgid "Join the %s"
 msgstr "Junte-se aos %s"
@@ -4720,7 +4781,7 @@ msgstr "Formulário de lembrete do Just SMS"
 msgid "KB article: Paid webinars"
 msgstr "Artigo da KB: Webinars pagos"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Keep Default"
 msgstr "Manter padrão"
 
@@ -4728,13 +4789,13 @@ msgstr "Manter padrão"
 msgid "Keep Defaults"
 msgstr "Manter padrões"
 
-#: inc/assets/class-admin-scripts.php:257
+#: inc/assets/class-admin-scripts.php:302
 msgid "Kindly select a future date instead of previous to save the webinar."
 msgstr ""
 "Por favor, selecione uma data futura em vez de anterior para salvar o "
 "webinar."
 
-#: inc/assets/class-admin-scripts.php:256
+#: inc/assets/class-admin-scripts.php:301
 msgid ""
 "Kindly select a future date instead of previous to save the webinar. Hint: "
 "If like to do an instant participant test, register for webinar from "
@@ -4786,11 +4847,11 @@ msgstr "Configurações da página de destino:"
 msgid "Language"
 msgstr "Linguagem"
 
-#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:69
+#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:75
 msgid "Last"
 msgstr "Último"
 
-#: UI/app/tab3.php:1331
+#: inc/class.WebinarignitionManager.php:371 UI/app/tab3.php:1331
 msgid "Last Name"
 msgstr "Sobrenome"
 
@@ -4798,9 +4859,13 @@ msgstr "Sobrenome"
 msgid "Last Name (required)"
 msgstr "Sobrenome (obrigatório)"
 
-#: UI/app/tab3.php:1559
+#: UI/app/tab3.php:1563
 msgid "Last Name field"
 msgstr "Campo Sobrenome"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:285
+msgid "Last name required"
+msgstr "Sobrenome obrigatório"
 
 #: UI/app/tab2.php:1483 UI/app/tab2.php:1562
 msgid "Latecomer Redirect URL"
@@ -4890,7 +4955,7 @@ msgstr "O limite será redefinido em %s."
 msgid "Link To WebinarIgnition"
 msgstr "Link para o WebinarIgnition"
 
-#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
+#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1133
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1800
 msgid "LIVE"
@@ -4970,7 +5035,7 @@ msgstr "Cor do webinar ao vivo"
 msgid "Live Webinar Copy"
 msgstr "Cópia do webinar ao vivo"
 
-#: UI/dash.php:276
+#: UI/dash.php:278
 #| msgid "live webinar next Thursday"
 msgid "live webinar next Thursday (English)"
 msgstr "webinar ao vivo na próxima quinta-feira (inglês)"
@@ -4984,7 +5049,7 @@ msgstr "Seção de URL do webinar ao vivo"
 msgid "Livestreamingservice dashboard URL"
 msgstr "URL do painel do serviço de transmissão ao vivo"
 
-#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
+#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1136
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1803
 msgid "Loaded"
@@ -4999,11 +5064,11 @@ msgstr "Carregando datas disponíveis"
 msgid "Loading URL..."
 msgstr "Carregando URL..."
 
-#: inc/assets/class-frontend-scripts.php:64
+#: inc/assets/class-frontend-scripts.php:70
 msgid "Loading..."
 msgstr "Carregando..."
 
-#: inc/callback.php:2635
+#: inc/callback.php:2713
 msgid "Local Time"
 msgstr "Hora local"
 
@@ -5029,14 +5094,14 @@ msgstr ""
 "Parece que você já está assistindo a esse webinar em outro "
 "dispositivo/navegador."
 
-#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
+#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1153
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1820
 msgid "Magenta"
 msgstr "Magenta"
 
-#: inc/schedule_email_live_fn.php:183 inc/schedule_email_live_fn.php:212
-#: inc/schedule_email_live_fn.php:468 inc/schedule_email_live_fn.php:489
+#: inc/schedule_email_live_fn.php:193 inc/schedule_email_live_fn.php:222
+#: inc/schedule_email_live_fn.php:478 inc/schedule_email_live_fn.php:499
 msgid "Mail Sent."
 msgstr "Correio enviado."
 
@@ -5048,11 +5113,11 @@ msgstr "Endereço de e-mail do testador de correspondência"
 msgid "MailChimp Integration Tutorial"
 msgstr "Tutorial de integração do MailChimp"
 
-#: UI/app/tab3.php:1357
+#: UI/app/tab3.php:1360
 msgid "Mailing List"
 msgstr "Lista de discussão"
 
-#: UI/app/tab3.php:1586
+#: UI/app/tab3.php:1594
 msgid "Mailing List Checkbox"
 msgstr "Caixa de seleção da lista de correio eletrônico"
 
@@ -5121,8 +5186,8 @@ msgstr "Gerencie seus leads"
 msgid "Map"
 msgstr "Mapa"
 
-#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
-#: UI/app/tab3.php:1519
+#: UI/app/tab3.php:1414 UI/app/tab3.php:1442 UI/app/tab3.php:1469
+#: UI/app/tab3.php:1523
 msgid "Map to AR Form Field"
 msgstr "Mapear para o campo do formulário AR"
 
@@ -5139,7 +5204,7 @@ msgstr "Biblioteca de mídia"
 msgid "Meeting"
 msgstr "Reunião"
 
-#: inc/assets/class-admin-scripts.php:217 UI/app/tab8.php:1645
+#: inc/assets/class-admin-scripts.php:262 UI/app/tab8.php:1645
 msgid "Member Email"
 msgstr "E-mail do membro"
 
@@ -5179,19 +5244,19 @@ msgstr "Título do Meta Site"
 msgid "Mini Countdown Area"
 msgstr "Mini área de contagem regressiva"
 
-#: inc/wi-frontend-functions.php:2690
+#: inc/wi-frontend-functions.php:2708
 #: inc/class.WebinarignitionPowerupsShortcodes.php:905
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1492
 msgid "Minute"
 msgstr "Minuto"
 
-#: inc/wi-frontend-functions.php:2680
+#: inc/wi-frontend-functions.php:2698
 #: inc/class.WebinarignitionPowerupsShortcodes.php:895
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1482
 msgid "Minutes"
 msgstr "Minutos"
 
-#: inc/schedule_email_live_fn.php:161 admin/messages/free-license.php:42
+#: admin/messages/free-license.php:42
 msgid "minutes"
 msgstr "minutos"
 
@@ -5207,13 +5272,13 @@ msgstr "Tabs de webinar modernos"
 msgid "Monday"
 msgstr "Segunda-feira"
 
-#: inc/wi-frontend-functions.php:2686
+#: inc/wi-frontend-functions.php:2704
 #: inc/class.WebinarignitionPowerupsShortcodes.php:901
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1488
 msgid "Month"
 msgstr "Mês"
 
-#: inc/wi-frontend-functions.php:2676
+#: inc/wi-frontend-functions.php:2694
 #: inc/class.WebinarignitionPowerupsShortcodes.php:891
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1478
 msgid "Months"
@@ -5227,7 +5292,7 @@ msgstr ""
 "Múltiplos Call-to-Actions para aumentar suas vendas, mostrando conteúdo "
 "relevante na sobreposição de vídeo ou na barra lateral da sala de webinar"
 
-#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
+#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1140
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1807
 msgid "Mute"
@@ -5245,7 +5310,7 @@ msgstr "Nome do espaço reservado do campo"
 msgid "Name will be also used for pretty url. ie:"
 msgstr "O nome também será usado para o URL bonito, ou seja:"
 
-#: UI/app/tab3.php:2042 UI/app/tab8.php:184 UI/app/tab8.php:356
+#: UI/app/tab3.php:2052 UI/app/tab8.php:184 UI/app/tab8.php:356
 #: UI/app/tab8.php:563 UI/app/tab8.php:765 UI/app/tab8.php:968
 #: UI/app/tab8.php:1172
 msgid "name@example.com"
@@ -5285,17 +5350,17 @@ msgstr "Novo nome de campo"
 msgid "New field value"
 msgstr "Novo valor de campo"
 
-#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:661
-#: inc/callback.php:1099 inc/callback.php:1316 inc/callback.php:2857
-#: inc/callback.php:2871
+#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:666
+#: inc/callback.php:1157 inc/callback.php:1386 inc/callback.php:2946
+#: inc/callback.php:2960
 msgid "New Lead Added"
 msgstr "Novo lead adicionado"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "New Registration For"
 msgstr "Novo registro para"
 
-#: inc/callback.php:1357
+#: inc/callback.php:1427
 msgid "New Registration For Webinar"
 msgstr "Novo registro para webinar"
 
@@ -5303,7 +5368,7 @@ msgstr "Novo registro para webinar"
 msgid "New Tab"
 msgstr "Nova guia"
 
-#: admin/views/tabs/changelog.php:115
+#: admin/views/tabs/changelog.php:244
 msgid "New updates available!"
 msgstr "Novas atualizações disponíveis!"
 
@@ -5325,11 +5390,11 @@ msgstr "Nome da nova categoria de webinar"
 msgid "New webinar room design with flexible sidebar"
 msgstr "Novo design de sala de webinar com barra lateral flexível"
 
-#: inc/assets/class-frontend-scripts.php:70
+#: inc/assets/class-frontend-scripts.php:76
 msgid "Next"
 msgstr "Próximo"
 
-#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab2.php:684
+#: UI/create.php:316 inc/assets/class-admin-scripts.php:318 UI/app/tab2.php:684
 #: UI/app/tab2.php:981 UI/app/tab2.php:1279 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:39 admin/views/tabs/smtp.php:66
 #: admin/views/tabs/smtp.php:126
@@ -5340,21 +5405,25 @@ msgstr "Não"
 msgid "No BG transparency is applicable for sidebar CTA"
 msgstr "Nenhuma transparência de BG é aplicável à CTA da barra lateral"
 
-#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
+#: inc/wi-frontend-functions.php:2062 inc/wi-frontend-functions.php:2346
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1170
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1837
 msgid "No compatible source was found for this media."
 msgstr "Não foi encontrada nenhuma fonte compatível para essa mídia."
 
-#: inc/assets/class-frontend-scripts.php:60
+#: inc/assets/class-frontend-scripts.php:66
 msgid "No data available in table"
 msgstr "Não há dados disponíveis na tabela"
 
-#: inc/schedule_email_live_fn.php:287
+#: inc/lp/partials/registration_page/delayed-dates.php:29
+msgid "No date available"
+msgstr "Nenhuma data disponível"
+
+#: inc/schedule_email_live_fn.php:297
 msgid "No leads to send TXT to."
 msgstr "Não há contatos para os quais enviar TXT."
 
-#: inc/assets/class-frontend-scripts.php:67
+#: inc/assets/class-frontend-scripts.php:73
 msgid "No matching records found"
 msgstr "Não foram encontrados registros correspondentes"
 
@@ -5383,17 +5452,17 @@ msgstr ""
 msgid "Not Equal"
 msgstr "Não igual"
 
-#: inc/callback.php:861
+#: inc/callback.php:866
 msgid "Not sending new user sign-up notification email to admin"
 msgstr ""
 "Não enviar e-mail de notificação de registro de novo usuário para o "
 "administrador"
 
-#: inc/callback.php:169 inc/callback.php:2857
+#: inc/callback.php:169 inc/callback.php:2946
 msgid "Not sending registration email (DISABLED)"
 msgstr "Não enviar e-mail de registro (DISABLED)"
 
-#: inc/callback.php:672
+#: inc/callback.php:677
 msgid "Not sending user sign-up email"
 msgstr "Não enviar e-mail de registro de usuário"
 
@@ -5493,7 +5562,7 @@ msgstr "Observação: Data do webinar"
 msgid "Notice:"
 msgstr "Aviso:"
 
-#: UI/app/tab3.php:2039
+#: UI/app/tab3.php:2049
 msgid "Notification Email"
 msgstr "E-mail de notificação"
 
@@ -5548,7 +5617,7 @@ msgstr ""
 "Em outras plataformas de hospedagem, recomendamos entrar em contato com o "
 "suporte de hospedagem para aplicar essa configuração."
 
-#: UI/dash.php:281
+#: UI/dash.php:283
 msgid "on-demand demo webinar"
 msgstr "webinar de demonstração sob demanda"
 
@@ -5561,7 +5630,7 @@ msgstr "URL de registro com um clique:"
 msgid "Only one set of shortcodes can be used per page!"
 msgstr "Somente um conjunto de códigos de acesso pode ser usado por página!"
 
-#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
+#: inc/wi-frontend-functions.php:2049 inc/wi-frontend-functions.php:2333
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1157
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1824
 msgid "Opacity"
@@ -5575,19 +5644,19 @@ msgstr "Sucesso do Opt-in 4"
 msgid "Opt-in for More Free Registrations, License Options"
 msgstr "Opte por mais registros gratuitos e opções de licença"
 
-#: UI/app/tab3.php:1951
+#: UI/app/tab3.php:1961
 msgid "Optin Button Color"
 msgstr "Cor do botão Optin"
 
-#: UI/app/tab3.php:1976
+#: UI/app/tab3.php:1986
 msgid "Optin Button Copy"
 msgstr "Cópia do botão Optin"
 
-#: UI/app/tab3.php:1939
+#: UI/app/tab3.php:1949
 msgid "Optin Button Style"
 msgstr "Estilo do botão Optin"
 
-#: UI/app/tab3.php:1994
+#: UI/app/tab3.php:2004
 msgid "Optin Closed Message"
 msgstr "Mensagem de fechamento de opt-in"
 
@@ -5604,7 +5673,7 @@ msgstr "Campos do formulário Optin"
 msgid "Optin Headline"
 msgstr "Título do Optin"
 
-#: UI/app/tab3.php:1985
+#: UI/app/tab3.php:1995
 msgid "Optin Spam Notice"
 msgstr "Aviso de spam de opt-in"
 
@@ -5622,7 +5691,7 @@ msgstr ""
 msgid "Optional:: Countdown"
 msgstr "Opcional:: Contagem regressiva"
 
-#: UI/dash.php:278
+#: UI/dash.php:280
 msgid "or the"
 msgstr "ou o"
 
@@ -5707,7 +5776,7 @@ msgstr "Sobreposição"
 msgid "Overview of your webinar campaign..."
 msgstr "Visão geral de sua campanha de webinar..."
 
-#: vendor/webinarignitiongrid/class.wig.php:622
+#: vendor/webinarignitiongrid/class.wig.php:624
 msgid "Paid"
 msgstr "Pago"
 
@@ -5750,6 +5819,15 @@ msgstr "Categoria do webinar dos pais:"
 msgid "Participants"
 msgstr "Participantes"
 
+#: UI/app/tab3.php:1333
+#: inc/lp/partials/registration_page/optin-form-generate.php:336
+msgid "Participation Reason"
+msgstr "Motivo da participação"
+
+#: UI/app/tab3.php:1571
+msgid "Participation Reason field"
+msgstr "Campo Motivo da participação"
+
 #. %s: user's password
 #: inc/Functions/extra_functions.php:880
 #, php-format
@@ -5768,7 +5846,7 @@ msgstr ""
 "Cole seu CSV na área abaixo. <b>Deve seguir este formato: NOME, E-MAIL, "
 "TELEFONE"
 
-#: inc/assets/class-frontend-scripts.php:74
+#: inc/assets/class-frontend-scripts.php:80
 msgid "Paste This iFrame Code On Your Download Page:"
 msgstr "Cole este código iFrame em sua página de download:"
 
@@ -5785,7 +5863,7 @@ msgid ""
 msgstr ""
 "Cole sua chave secreta no campo Stripe Secret Key, que você pode obter em"
 
-#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
+#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1128
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1795
 msgid "Pause"
@@ -5823,25 +5901,34 @@ msgstr "Sucesso no pagamento!"
 msgid "Performance"
 msgstr "Desempenho"
 
-#: UI/app/tab1.php:826 UI/app/tab3.php:1334
+#: UI/app/tab1.php:826 UI/app/tab3.php:1335
+#: inc/lp/partials/registration_page/optin-form-generate.php:429
 msgid "Phone"
 msgstr "Telefone"
 
-#: UI/app/tab3.php:1571
+#: UI/app/tab3.php:1579
 msgid "Phone field"
 msgstr "Campo de telefone"
+
+#: inc/class.WebinarignitionManager.php:369
+msgid "Phone Number"
+msgstr "Número de telefone"
 
 #: UI/app/tab2.php:2022
 msgid "Phone Number Color"
 msgstr "Número de telefone Cor"
 
-#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
+#: inc/lp/partials/registration_page/optin-form-generate.php:464
+msgid "Phone number required"
+msgstr "Número de telefone necessário"
+
+#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1127
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1794
 msgid "Play"
 msgstr "Jogar"
 
-#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
+#: inc/wi-frontend-functions.php:2064 inc/wi-frontend-functions.php:2348
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1172
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1839
 msgid "Play Video"
@@ -5865,6 +5952,10 @@ msgstr ""
 "ao seu catálogo de endereços para que os tutoriais de sucesso cheguem até "
 "você com segurança."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:623
+msgid "Please check this box to proceed"
+msgstr "Por favor, marque esta caixa para prosseguir"
+
 #. %s: Opt-in button text
 #: inc/class.WebinarignitionLicense.php:683
 #, php-format
@@ -5875,32 +5966,51 @@ msgstr ""
 "Clique no botão \"%s\" no canto superior direito, clique no botão \"Allow & "
 "Continue\" na próxima página para obter:"
 
-#: inc/wi-frontend-templates-functions.php:3691 UI/app/tab3.php:1779
-msgid "Please confirm that you:"
-msgstr "Por favor, confirme que você:"
+#: inc/wi-frontend-templates-functions.php:3725 UI/app/tab3.php:1787
+#| msgid "Please confirm that you:"
+msgid "Please confirm that you"
+msgstr "Por favor, confirme que você"
 
 #: templates/notices/license-activated-but-free-plugin.php:18
 msgid "Please download the premium version you already paid for here"
 msgstr "Faça o download da versão premium pela qual você já pagou aqui"
 
-#: inc/assets/class-frontend-scripts.php:47
-msgid "Please enter a valid email and try again..."
-msgstr "Digite um e-mail válido e tente novamente..."
+#: inc/assets/class-frontend-scripts.php:53
+#| msgid "Please enter a valid email and try again..."
+msgid "Please enter a valid email address"
+msgstr "Insira um endereço de e-mail válido"
 
 #: inc/Functions/extra_functions.php:606
 #| msgid "Please enter the code was sent to your email."
 msgid "Please enter the code. It was sent to your email."
 msgstr "Por favor, digite o código. Foi enviado para o seu e-mail."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:109
+msgid "Please fill the required fields *"
+msgstr "Por favor, preencha os campos obrigatórios *"
+
 #: inc/lp/partials/registration_page/optin-headline.php:36
 msgid "Please finalize your registration by filling out the form below:"
 msgstr "Finalize sua inscrição preenchendo o formulário abaixo:"
 
-#: inc/assets/class-frontend-scripts.php:54
+#: inc/assets/class-frontend-scripts.php:60
 msgid "Please install and activate the Advance Iframe plugin"
 msgstr "Instale e ative o plug-in Advance Iframe"
 
-#: inc/assets/class-frontend-scripts.php:57
+#: inc/callback.php:3870
+msgid ""
+"Please make sure to exclude our script \"webinarignition-auto-register\" "
+"from being deferred or optimized, otherwise it may break functionality."
+msgstr ""
+"Certifique-se de excluir nosso script \"webinarignition-auto-register\" de "
+"ser adiado ou otimizado, caso contrário, ele pode interromper a "
+"funcionalidade."
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:695
+msgid "Please select an option"
+msgstr "Selecione uma opção"
+
+#: inc/assets/class-frontend-scripts.php:63
 msgid "Please set the option Display CTA in iFrame to \"on\""
 msgstr "Defina a opção Exibir CTA no iFrame como \"on\""
 
@@ -5929,7 +6039,7 @@ msgstr "POST"
 msgid "Powered by"
 msgstr "Desenvolvido por"
 
-#: inc/assets/class-admin-scripts.php:152
+#: inc/assets/class-admin-scripts.php:129
 msgid "Powered By WebinarIgnition"
 msgstr "Desenvolvido por WebinarIgnition"
 
@@ -5971,11 +6081,11 @@ msgstr "Página de visualização do webinar"
 msgid "Preview Webinar Replay"
 msgstr "Visualizar a reprodução do webinar"
 
-#: inc/callback.php:4343 UI/app/tab6.php:208 UI/app/tab6.php:245
+#: inc/callback.php:4397 UI/app/tab6.php:208 UI/app/tab6.php:245
 msgid "Preview:"
 msgstr "Prévia:"
 
-#: inc/assets/class-frontend-scripts.php:71
+#: inc/assets/class-frontend-scripts.php:77
 msgid "Previous"
 msgstr "Anterior"
 
@@ -5984,21 +6094,20 @@ msgid "Price Plans"
 msgstr "Planos de preços"
 
 #: inc/wi-admin-functions.php:62 inc/class-wi-emails.php:47
-#: inc/class.WebinarignitionPowerupsShortcodes.php:459
-#: inc/assets/class-admin-scripts.php:97 UI/app/tab3.php:1355
+#: inc/class.WebinarignitionPowerupsShortcodes.php:459 UI/app/tab3.php:1358
 #: inc/lp/partials/powered_by.php:10 admin/views/tabs/general.php:38
 msgid "Privacy Policy"
 msgstr "Política de privacidade"
 
-#: UI/app/tab3.php:1576
+#: UI/app/tab3.php:1584
 msgid "Privacy Policy Checkbox"
 msgstr "Caixa de seleção da política de privacidade"
 
-#: inc/assets/class-frontend-scripts.php:65
+#: inc/assets/class-frontend-scripts.php:71
 msgid "Processing..."
 msgstr "Processamento..."
 
-#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
+#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1137
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1804
 msgid "Progress"
@@ -6024,7 +6133,7 @@ msgstr "ID do lead protegido"
 msgid "Protected webinar ID"
 msgstr "ID de webinar protegido"
 
-#: inc/assets/class-admin-scripts.php:235
+#: inc/assets/class-admin-scripts.php:280
 msgid "Provide a phone number to send the SMS to."
 msgstr "Forneça um número de telefone para o qual enviar o SMS."
 
@@ -6124,12 +6233,12 @@ msgstr "Placeholder do campo de perguntas"
 msgid "Question Notifications"
 msgstr "Notificações de perguntas"
 
-#: inc/callback.php:1701
+#: inc/callback.php:1770
 msgid "Question successfully deleted"
 msgstr "Pergunta excluída com sucesso"
 
-#: inc/callback.php:1518 inc/callback.php:1519 inc/callback.php:1520
-#: inc/callback.php:1554 inc/callback.php:1555 inc/callback.php:1556
+#: inc/callback.php:1586 inc/callback.php:1587 inc/callback.php:1588
+#: inc/callback.php:1623 inc/callback.php:1624 inc/callback.php:1625
 #: inc/callback2.php:1760 inc/callback2.php:1770 inc/callback2.php:1771
 #: inc/callback2.php:1845 inc/callback2.php:1852 inc/callback2.php:1853
 msgid "Questions From Your Webinar"
@@ -6167,12 +6276,16 @@ msgstr "Leia mais"
 msgid "Read More..."
 msgstr "Leia mais..."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:361
+msgid "Reason required"
+msgstr "Motivo necessário"
+
 #: UI/shortcodes_descriptions/reg-banner.php:14
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:11
 msgid "Recommended Shortcodes"
 msgstr "Shortcodes recomendados"
 
-#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
+#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1149
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1816
 msgid "Red"
@@ -6204,8 +6317,8 @@ msgid "Register Button URL"
 msgstr "URL do botão de registro"
 
 #: inc/shortcode_widget.php:214
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
 msgid "Register For The Webinar"
 msgstr "Registre-se para o webinar"
 
@@ -6225,21 +6338,21 @@ msgstr "Registrado"
 msgid "Registrants Information"
 msgstr "Informações dos registrantes"
 
-#: inc/ex/ex.php:176 inc/ex/ex-example.php:169
+#: inc/ex/ex.php:183 inc/ex/ex-example.php:173
 msgid "Registration date"
 msgstr "Data de registro"
 
-#: inc/callback.php:315 inc/callback.php:320 inc/callback.php:817
-#: inc/callback.php:822 inc/callback.php:1222 inc/callback.php:1227
-#: inc/callback.php:1345 inc/callback.php:1351 inc/callback.php:1983
-#: inc/callback.php:1988 inc/callback.php:3003 inc/callback.php:3008
-#: inc/callback.php:3503 inc/callback.php:3508
+#: inc/callback.php:321 inc/callback.php:326 inc/callback.php:822
+#: inc/callback.php:827 inc/callback.php:1293 inc/callback.php:1298
+#: inc/callback.php:1415 inc/callback.php:1421 inc/callback.php:2062
+#: inc/callback.php:2067 inc/callback.php:3093 inc/callback.php:3098
+#: inc/callback.php:3477 inc/callback.php:3482
 msgid "Registration email could not be sent to"
 msgstr "O e-mail de registro não pôde ser enviado para"
 
-#: inc/callback.php:317 inc/callback.php:819 inc/callback.php:1224
-#: inc/callback.php:1348 inc/callback.php:1985 inc/callback.php:3005
-#: inc/callback.php:3505
+#: inc/callback.php:323 inc/callback.php:824 inc/callback.php:1295
+#: inc/callback.php:1418 inc/callback.php:2064 inc/callback.php:3095
+#: inc/callback.php:3479
 msgid "Registration email has been sent."
 msgstr "O e-mail de registro foi enviado."
 
@@ -6288,7 +6401,7 @@ msgstr "Código curto de registro"
 msgid "Registrations Are Closed! %1$s (%2$s)"
 msgstr "As inscrições estão encerradas! %1$s (%2$s)"
 
-#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
+#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1132
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1799
 msgid "Remaining Time"
@@ -6298,12 +6411,12 @@ msgstr "Tempo restante"
 msgid "Remind Yourself Of The Event"
 msgstr "Lembre-se do evento"
 
-#: UI/app/tab3.php:1422 UI/app/tab3.php:1450 UI/app/tab3.php:1504
-#: UI/app/tab3.php:1528
+#: UI/app/tab3.php:1426 UI/app/tab3.php:1454 UI/app/tab3.php:1508
+#: UI/app/tab3.php:1532
 msgid "Remove"
 msgstr "Remover"
 
-#: UI/app/tab3.php:1790
+#: UI/app/tab3.php:1798
 msgid "Remove Hidden Fields"
 msgstr "Remover campos ocultos"
 
@@ -6315,10 +6428,10 @@ msgstr "Remover a licença do WI.com"
 msgid "Repeating Background Image URL"
 msgstr "Repetição do URL da imagem de fundo"
 
-#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
+#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1129
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1796
-#: vendor/webinarignitiongrid/class.wig.php:608 UI/app/tab1.php:75
+#: vendor/webinarignitiongrid/class.wig.php:610 UI/app/tab1.php:75
 #: inc/lp/console/dash.php:60
 msgid "Replay"
 msgstr "Repetição"
@@ -6361,11 +6474,7 @@ msgstr "Método de solicitação"
 msgid "Require payment to sign up & view webinar.."
 msgstr "Exigir pagamento para se inscrever e visualizar o webinar..."
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:388
-msgid "Required"
-msgstr "Necessário"
-
-#: UI/app/tab3.php:1421 UI/app/tab3.php:1503
+#: UI/app/tab3.php:1425 UI/app/tab3.php:1507
 msgid "Required?"
 msgstr "Necessário?"
 
@@ -6420,28 +6529,32 @@ msgstr "Cor de fundo do título da cópia de vendas"
 msgid "Saleswonder Team"
 msgstr "Equipe Saleswonder"
 
-#: UI/app/tab3.php:1332 inc/lp/console/register-support.php:105
+#: inc/lp/console/register-support.php:105
 msgid "Salutation"
 msgstr "Saudação"
 
-#: UI/app/tab3.php:1563
-msgid "Salutation field"
-msgstr "Campo de saudação"
+#: inc/lp/partials/registration_page/optin-form-generate.php:324
+#| msgid "Salutation field"
+msgid "Salutation required"
+msgstr "Saudação necessária"
 
 #: UI/ui-com2.php:386 UI/app/tab3.php:140
 msgid "Saturday"
 msgstr "Sábado"
 
+#: inc/assets/class-admin-scripts.php:282
+#: inc/assets/class-frontend-scripts.php:57
+#: inc/assets/class-frontend-scripts.php:59 inc/lp/console/air.php:113
 #: admin/views/tabs/email-templates.php:220 admin/views/tabs/general.php:378
 msgid "Save"
 msgstr "Salvar"
 
-#: UI/app/tab3.php:1921
+#: UI/app/tab3.php:1931
 msgid "Save & Test AR Integration"
 msgstr "Salvar e testar a integração de AR"
 
-#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab4.php:685
-#: UI/app/tab2.php:2143 UI/app/tab3.php:2074 UI/app/tab9.php:284
+#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:299 UI/app/tab4.php:685
+#: UI/app/tab2.php:2143 UI/app/tab3.php:2084 UI/app/tab9.php:284
 #: UI/app/tab6.php:680 UI/app/tab8.php:1841 UI/app/tab5.php:258
 msgid "Save & Update"
 msgstr "Salvar e atualizar"
@@ -6455,10 +6568,6 @@ msgstr ""
 "Salve e marque este URL para ter acesso ao webinar ao vivo e à reprodução do "
 "webinar..."
 
-#: inc/assets/class-frontend-scripts.php:53 inc/lp/console/air.php:113
-msgid "Save On Air Settings"
-msgstr "Economize nas configurações de ar"
-
 #: admin/views/tabs/webhooks_form.php:239
 msgid "Save webhook"
 msgstr "Salvar webhook"
@@ -6467,14 +6576,9 @@ msgstr "Salvar webhook"
 msgid "saved"
 msgstr "salvos"
 
-#: inc/assets/class-frontend-scripts.php:52
+#: inc/assets/class-frontend-scripts.php:58
 msgid "Saved Broadcast Message Settings"
 msgstr "Configurações de mensagens de difusão salvas"
-
-#: inc/assets/class-admin-scripts.php:237
-#: inc/assets/class-frontend-scripts.php:51
-msgid "Saving..."
-msgstr "Salvando..."
 
 #: UI/app/tab8.php:390 UI/app/tab8.php:595 UI/app/tab8.php:798
 #: UI/app/tab8.php:1002 UI/app/tab8.php:1205
@@ -6495,7 +6599,7 @@ msgstr "Hora programada"
 msgid "Screen Share"
 msgstr "Compartilhamento de tela"
 
-#: inc/assets/class-frontend-scripts.php:72
+#: inc/assets/class-frontend-scripts.php:78
 msgid "Search Through Your Leads Here..."
 msgstr "Pesquise seus leads aqui..."
 
@@ -6507,17 +6611,17 @@ msgstr "Pesquisar Webinar"
 msgid "Search Webinar Category"
 msgstr "Pesquisar categoria de webinar"
 
-#: inc/assets/class-frontend-scripts.php:66
+#: inc/assets/class-frontend-scripts.php:72
 msgid "Search:"
 msgstr "Pesquisar:"
 
-#: inc/wi-frontend-functions.php:2691
+#: inc/wi-frontend-functions.php:2709
 #: inc/class.WebinarignitionPowerupsShortcodes.php:906
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1493
 msgid "Second"
 msgstr "Segundo"
 
-#: inc/wi-frontend-functions.php:2681
+#: inc/wi-frontend-functions.php:2699
 #: inc/class.WebinarignitionPowerupsShortcodes.php:896
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1483
 msgid "Seconds"
@@ -6555,13 +6659,13 @@ msgstr "Veja o artigo completo da KB sobre webinars perenes."
 msgid "See you at the webinar!"
 msgstr "Vejo você no webinar!"
 
-#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
+#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1134
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1801
 msgid "Seek to live, currently behind live"
 msgstr "Buscar viver, atualmente atrás de viver"
 
-#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
+#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1135
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1802
 msgid "Seek to live, currently playing live"
@@ -6583,6 +6687,11 @@ msgstr "Selecione um tema para as páginas do webinar e de registro."
 #: inc/page_link.php:15
 msgid "Select A WebinarIgnition Campaign Page:"
 msgstr "Selecione uma página de campanha do WebinarIgnition:"
+
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356
+msgid "Select an option"
+msgstr "Selecione uma opção"
 
 #: UI/app/parts/tab2-video_sdk_settings.php:269
 msgid "select host"
@@ -6610,7 +6719,7 @@ msgstr ""
 "webinar atual ou usá-la globalmente para todos os webinars, exceto aqueles "
 "que usam a chave de API do webinar atual."
 
-#: UI/app/tab3.php:1491
+#: UI/app/tab3.php:1495
 msgid "select one"
 msgstr "selecione uma"
 
@@ -6742,17 +6851,17 @@ msgstr "Enviar notificações de perguntas após o término do webinar"
 msgid "Send Questions Notifications To Host"
 msgstr "Enviar notificações de perguntas ao anfitrião"
 
-#: inc/assets/class-admin-scripts.php:225
+#: inc/assets/class-admin-scripts.php:270
 msgid "Send User Notification"
 msgstr "Enviar notificação ao usuário"
 
-#: inc/callback.php:835
+#: inc/callback.php:840
 msgid "Sending new user sign-up notification email to admin"
 msgstr ""
 "Envio de e-mail de notificação de registro de novo usuário para o "
 "administrador"
 
-#: inc/callback.php:674
+#: inc/callback.php:679
 msgid "Sending user sign-up email"
 msgstr "Envio de e-mail de registro de usuário"
 
@@ -6772,11 +6881,11 @@ msgstr ""
 "PÁGINA SEPARADA: Esta é a configuração para a página de contagem regressiva.."
 ". (antes do webinar estar no ar)"
 
-#: UI/app/tab3.php:1746
+#: UI/app/tab3.php:1754
 msgid "set"
 msgstr "definir"
 
-#: UI/app/tab3.php:1747
+#: UI/app/tab3.php:1755
 msgid "Set Action URL and Method from raw html"
 msgstr "Definir URL e método da ação a partir de html bruto"
 
@@ -6812,7 +6921,7 @@ msgstr ""
 "Defina a largura máxima para a seção de CTA padrão. Deixado em branco ou "
 "definido como 0 se você quiser definir a largura de 60% da CTA"
 
-#: inc/assets/class-admin-scripts.php:267
+#: inc/assets/class-admin-scripts.php:312
 msgid "Set notifications for new registrations."
 msgstr "Defina notificações para novos registros."
 
@@ -6824,7 +6933,7 @@ msgstr ""
 "Defina o tempo de atraso (em segundos) antes do redirecionamento; o padrão é "
 "\"0\" segundos, o que significa que não há atraso"
 
-#: inc/assets/class-admin-scripts.php:265
+#: inc/assets/class-admin-scripts.php:310
 msgid "Set the master status to \"countdown\""
 msgstr "Defina o status do mestre como \"contagem regressiva\""
 
@@ -6981,7 +7090,7 @@ msgstr "Estilos de códigos curtos"
 msgid "Show"
 msgstr "Mostrar"
 
-#: inc/assets/class-frontend-scripts.php:63
+#: inc/assets/class-frontend-scripts.php:69
 msgid "Show _MENU_ entries"
 msgstr "Mostrar entradas do _MENU_"
 
@@ -7061,11 +7170,11 @@ msgid_plural "Showing %1$s to %2$s of %3$s entries"
 msgstr[0] "Mostrando %1$s a %2$s da entrada %3$s"
 msgstr[1] "Mostrando %1$s a %2$s de %3$s entradas"
 
-#: inc/assets/class-frontend-scripts.php:62
+#: inc/assets/class-frontend-scripts.php:68
 msgid "Showing 0 to 0 of 0 entries"
 msgstr "Mostrando 0 a 0 de 0 entradas"
 
-#: inc/assets/class-frontend-scripts.php:61
+#: inc/assets/class-frontend-scripts.php:67
 msgid "Showing _START_ to _END_ of _TOTAL_ entries"
 msgstr "Mostrando do _INÍCIO_ ao _FIM_ do _TOTAL_ de entradas"
 
@@ -7134,13 +7243,13 @@ msgstr "Pular a página de agradecimento para webinars de datas futuras"
 msgid "Skip Thank you page for Instant Access webinars"
 msgstr "Pular a página de agradecimento dos webinars de acesso instantâneo"
 
-#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
+#: inc/wi-frontend-functions.php:2050 inc/wi-frontend-functions.php:2334
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1158
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1825
 msgid "Slider"
 msgstr "Controle deslizante"
 
-#: inc/assets/class-admin-scripts.php:236
+#: inc/assets/class-admin-scripts.php:281
 msgid "SMS has been sent."
 msgstr "O SMS foi enviado."
 
@@ -7185,7 +7294,7 @@ msgstr "Configurações de SMTP"
 msgid "SMTP Username"
 msgstr "Nome de usuário SMTP"
 
-#: inc/assets/class-admin-scripts.php:263
+#: inc/assets/class-admin-scripts.php:308
 msgid "so the plugin will do the following"
 msgstr "portanto, o plug-in fará o seguinte"
 
@@ -7201,15 +7310,15 @@ msgstr "Solução e suporte"
 msgid "Solution Center"
 msgstr "Centro de Soluções"
 
-#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
+#: inc/wi-frontend-functions.php:2103 inc/wi-frontend-functions.php:2614
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1406
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1870
-#: inc/assets/class-admin-scripts.php:133
-#: inc/assets/class-frontend-scripts.php:50
+#: inc/assets/class-admin-scripts.php:194
+#: inc/assets/class-frontend-scripts.php:56
 msgid "Something went wrong"
 msgstr "Algo deu errado"
 
-#: inc/callback.php:4205
+#: inc/callback.php:4260
 msgid "Sorry; email could not be sent."
 msgstr "Desculpe, não foi possível enviar o e-mail."
 
@@ -7237,7 +7346,7 @@ msgstr ""
 "Especifique a descrição da cobrança. Isso é tudo o que é necessário. Não é "
 "necessário editar os valores nos campos abaixo do campo Button Color."
 
-#: UI/app/tab3.php:2041
+#: UI/app/tab3.php:2051
 msgid ""
 "Specify the email address to which the registration notifications should be "
 "sent"
@@ -7368,7 +7477,7 @@ msgstr "Subscrito"
 msgid "Subscription status:"
 msgstr "Status da assinatura:"
 
-#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
+#: inc/wi-frontend-functions.php:2052 inc/wi-frontend-functions.php:2336
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1160
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1827
 msgid "Subtitles"
@@ -7391,40 +7500,40 @@ msgstr "Suporte"
 msgid "support"
 msgstr "suporte"
 
-#: inc/callback.php:4005
+#: inc/callback.php:4060
 msgid "Support answer email could not be sent to"
 msgstr "O e-mail de resposta do suporte não pôde ser enviado para"
 
-#: inc/callback.php:1529 inc/callback.php:1536 inc/callback.php:1634
-#: inc/callback.php:1641
+#: inc/callback.php:1597 inc/callback.php:1604 inc/callback.php:1703
+#: inc/callback.php:1710
 msgid "Support request email could not be sent to"
 msgstr "O e-mail de solicitação de suporte não pôde ser enviado para"
 
-#: inc/callback.php:1568 inc/callback.php:1670
+#: inc/callback.php:1637 inc/callback.php:1739
 msgid "Support request email to webinar host could not be sent"
 msgstr ""
 "Não foi possível enviar o e-mail de solicitação de suporte para o host do "
 "webinar"
 
-#: inc/callback.php:1571 inc/callback.php:1673
+#: inc/callback.php:1640 inc/callback.php:1742
 msgid "Support request email to webinar host could not be sent."
 msgstr ""
 "Não foi possível enviar o e-mail de solicitação de suporte para o host do "
 "webinar."
 
-#: inc/callback.php:1533 inc/callback.php:1638
+#: inc/callback.php:1601 inc/callback.php:1707
 msgid "Support request has been sent."
 msgstr "A solicitação de suporte foi enviada."
 
-#: inc/assets/class-admin-scripts.php:227 UI/app/tab8.php:1526
+#: inc/assets/class-admin-scripts.php:272 UI/app/tab8.php:1526
 msgid "Support Staff Email"
 msgstr "E-mail da equipe de suporte"
 
-#: inc/assets/class-admin-scripts.php:234 UI/app/tab8.php:1536
+#: inc/assets/class-admin-scripts.php:279 UI/app/tab8.php:1536
 msgid "Support Staff First Name"
 msgstr "Primeiro nome da equipe de suporte"
 
-#: inc/assets/class-admin-scripts.php:228 UI/app/tab8.php:1545
+#: inc/assets/class-admin-scripts.php:273 UI/app/tab8.php:1545
 msgid "Support Staff Last Name"
 msgstr "Sobrenome da equipe de suporte"
 
@@ -7437,7 +7546,7 @@ msgstr "Espaço reservado suportado:"
 msgid "Supported Placeholders:"
 msgstr "Espaços reservados suportados:"
 
-#: inc/assets/class-admin-scripts.php:233
+#: inc/assets/class-admin-scripts.php:278
 msgid "supportmember@example.com"
 msgstr "supportmember@example.com"
 
@@ -7449,7 +7558,7 @@ msgstr "supportmember@website.com"
 msgid "Tab content"
 msgstr "Conteúdo da guia"
 
-#: inc/assets/class-frontend-scripts.php:56
+#: inc/assets/class-frontend-scripts.php:62
 msgid "Tab Name is required"
 msgstr "O nome da guia é obrigatório"
 
@@ -7467,15 +7576,15 @@ msgctxt "taxonomy singular name"
 msgid "Webinar Category"
 msgstr "Categoria do webinar"
 
-#: UI/app/tab3.php:1356
+#: UI/app/tab3.php:1359
 msgid "Terms and Conditions"
 msgstr "Termos e condições"
 
-#: UI/app/tab3.php:1581
+#: UI/app/tab3.php:1589
 msgid "Terms and Conditions Checkbox"
 msgstr "Caixa de seleção Termos e condições"
 
-#: inc/assets/class-admin-scripts.php:243
+#: inc/assets/class-admin-scripts.php:288
 msgid "Test"
 msgstr "Teste"
 
@@ -7488,7 +7597,7 @@ msgstr "Teste o modelo de e-mail que você criou."
 msgid "Test The Spammyness Of Your Email"
 msgstr "Teste o spam de seu e-mail"
 
-#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
+#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1146
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1813
 #: inc/lp/console/air.php:244
@@ -7546,7 +7655,7 @@ msgstr "Configurações da página de agradecimento:"
 msgid "Thank You Page Shortcodes"
 msgstr "Shortcodes da página de agradecimento"
 
-#: UI/app/tab3.php:2002
+#: UI/app/tab3.php:2012
 msgid "Thank You URL"
 msgstr "URL de agradecimento"
 
@@ -7580,7 +7689,7 @@ msgstr "Isso substituirá as configurações abaixo. Detalhes"
 msgid "The %s Team"
 msgstr "A equipe %s"
 
-#: inc/assets/class-frontend-scripts.php:58
+#: inc/assets/class-frontend-scripts.php:64
 msgid ""
 "The Advanced iFrames shortcode and iFrames only work with the Ultimate "
 "Unlimited Plus licence. Please upgrade "
@@ -7670,7 +7779,7 @@ msgstr ""
 "O texto da página de destino principal que aparece sob a área de "
 "vídeo/imagem da CTA..."
 
-#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
+#: inc/wi-frontend-functions.php:2061 inc/wi-frontend-functions.php:2345
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1169
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1836
 msgid ""
@@ -7680,7 +7789,7 @@ msgstr ""
 "A mídia não pôde ser carregada porque o servidor ou a rede falhou ou porque "
 "o formato não é compatível."
 
-#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
+#: inc/wi-frontend-functions.php:2063 inc/wi-frontend-functions.php:2347
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1171
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1838
 msgid "The media is encrypted and we do not have the keys to decrypt it."
@@ -7860,7 +7969,7 @@ msgstr ""
 "etapas..."
 
 #: inc/Functions/extra_functions.php:608
-#: inc/assets/class-frontend-scripts.php:48
+#: inc/assets/class-frontend-scripts.php:54
 msgid ""
 "This could be a bot registration, please open the link in the mail in a "
 "different browser."
@@ -7973,7 +8082,7 @@ msgstr ""
 "Esta é apenas uma prévia. A página de agradecimento real depende das datas "
 "enviadas pelo usuário - Faça um Optin falso para obter uma experiência real"
 
-#: UI/app/tab3.php:1996
+#: UI/app/tab3.php:2006
 msgid "This is message displayed when the webinar registration is closed."
 msgstr "Essa é a mensagem exibida quando o registro do webinar é encerrado."
 
@@ -8142,7 +8251,7 @@ msgstr "Essa é a cor do botão de CTA..."
 msgid "This is the color of the order button..."
 msgstr "Esta é a cor do botão de pedido..."
 
-#: UI/app/tab3.php:1953
+#: UI/app/tab3.php:1963
 msgid ""
 "This is the color you want the optin button to be... by default it will be "
 "green..."
@@ -8323,7 +8432,7 @@ msgstr ""
 "Essa é a data, você pode usar as configurações do webinar ou usar uma data "
 "personalizada..."
 
-#: inc/assets/class-admin-scripts.php:218
+#: inc/assets/class-admin-scripts.php:263
 msgid "This is the email address of the additional host member"
 msgstr "Esse é o endereço de e-mail do membro adicional do host"
 
@@ -8331,7 +8440,7 @@ msgstr "Esse é o endereço de e-mail do membro adicional do host"
 msgid "This is the email address of the host staff host_member"
 msgstr "Este é o endereço de e-mail da equipe do host host_member"
 
-#: inc/assets/class-admin-scripts.php:232
+#: inc/assets/class-admin-scripts.php:277
 msgid "This is the email address of the support staff"
 msgstr "Este é o endereço de e-mail da equipe de suporte"
 
@@ -8374,7 +8483,7 @@ msgstr ""
 "Este é o código de incorporação que o serviço de transmissão ao vivo fornece "
 "a você. Ele é redimensionado automaticamente para caber: 920px por 518px..."
 
-#: UI/app/tab3.php:1775
+#: UI/app/tab3.php:1783
 msgid "This is the heading that is shown above the GDPR fields."
 msgstr "Esse é o título que é mostrado acima dos campos do GDPR."
 
@@ -8553,7 +8662,7 @@ msgstr ""
 msgid "This is the sign up email subject line..."
 msgstr "Esta é a linha de assunto do e-mail de inscrição..."
 
-#: UI/app/tab3.php:1987
+#: UI/app/tab3.php:1997
 msgid ""
 "This is the spam notice that is shown under the optin area... Helps a lot "
 "for conversion rates..."
@@ -8634,7 +8743,7 @@ msgstr "Este é o texto que aparece acima do vídeo quando ele é carregado..."
 msgid "This is the text that is shown if they want to watch the replay..."
 msgstr "Este é o texto que é exibido se o usuário quiser assistir ao replay..."
 
-#: UI/app/tab3.php:1978
+#: UI/app/tab3.php:1988
 msgid "This is the text that is shown on the optin button..."
 msgstr "Este é o texto que é exibido no botão de opt-in..."
 
@@ -8684,7 +8793,7 @@ msgstr ""
 "colocada no meio, perfeita para um logotipo... <br><br><b>Melhores "
 "resultados:</b> 89px de altura e 960px de largura..."
 
-#: UI/app/tab3.php:1966
+#: UI/app/tab3.php:1976
 msgid ""
 "This is the url for your custom optin button, for best results, it should be "
 "327px wide..."
@@ -9077,6 +9186,10 @@ msgstr "Tempo limite antes do redirecionamento"
 msgid "Tip: Black / White Lists"
 msgstr "Dica: Listas em preto e branco"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:299
+msgid "Title"
+msgstr "Título"
+
 #: UI/app/tab2.php:241
 msgid "Title Of Info Block"
 msgstr "Título do bloco de informações"
@@ -9084,6 +9197,14 @@ msgstr "Título do bloco de informações"
 #: UI/app/tab8.php:206
 msgid "Title, "
 msgstr "Título,"
+
+#: UI/app/tab3.php:1332
+msgid "Title/Salutation"
+msgstr "Título/Saudação"
+
+#: UI/app/tab3.php:1567
+msgid "Title/Salutation field"
+msgstr "Campo Título/Saudação"
 
 #: UI/app/tab8.php:380 UI/app/tab8.php:585 UI/app/tab8.php:788
 #: UI/app/tab8.php:991 UI/app/tab8.php:1195
@@ -9093,6 +9214,10 @@ msgstr "Título:"
 #: inc/callback2.php:708 inc/callback2.php:1033 UI/app/tab8.php:1406
 msgid "to answer this question now."
 msgstr "para responder a essa pergunta agora."
+
+#: vendor/webinarignitiongrid/class.wig.php:424
+msgid "To be chosen"
+msgstr "A ser escolhido"
 
 #: inc/class.WebinarignitionAjax.php:372
 msgid "To continue watching here you need to logout from another device."
@@ -9122,7 +9247,7 @@ msgstr ""
 "Para testar sua integração, você pode usar o cartão de crédito de teste do "
 "Stripe:"
 
-#: inc/assets/class-admin-scripts.php:137
+#: inc/assets/class-admin-scripts.php:198
 msgid "Today"
 msgstr "Hoje"
 
@@ -9226,7 +9351,7 @@ msgstr "Nome da etiqueta de rastreamento"
 msgid "Tracking Tag Time :: Minutes:Seconds"
 msgstr "Tempo da etiqueta de rastreamento :: Minutos:Segundos"
 
-#: inc/assets/class-admin-scripts.php:259
+#: inc/assets/class-admin-scripts.php:304
 msgid "Transfer Leads ..."
 msgstr "Transferir leads ..."
 
@@ -9308,7 +9433,7 @@ msgstr "Gatilho"
 msgid "triggered for"
 msgstr "acionado para"
 
-#: inc/schedule_email_live.php:95 inc/schedule_email_live.php:118
+#: inc/schedule_email_live.php:103 inc/schedule_email_live.php:126
 msgid "triggered for webinar starting on"
 msgstr "acionado para o webinar a partir de"
 
@@ -9346,7 +9471,7 @@ msgstr "Aumente o volume dos alto-falantes"
 msgid "Tweet"
 msgstr "Tweet"
 
-#: inc/schedule_email_live_fn.php:544
+#: inc/schedule_email_live_fn.php:554
 msgid "TXT notification Sent."
 msgstr "Notificação TXT Enviada."
 
@@ -9374,10 +9499,6 @@ msgstr ""
 "acesso como <code>[products category=\"women\"]</code>, enquetes, "
 "questionário dentro. <a href=\"%s\" target=\"_blank\">Leia mais...</a>"
 
-#: inc/assets/class-admin-scripts.php:141
-msgid "Understand our"
-msgstr "Entenda nossa"
-
 #: UI/app/tab1.php:154
 msgid "Unique Views"
 msgstr "Visualizações exclusivas"
@@ -9390,8 +9511,8 @@ msgstr "CTA ilimitada com códigos de acesso"
 msgid "Unlisted"
 msgstr "Não listado"
 
-#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
-#: inc/wi-frontend-templates-functions.php:279
+#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-templates-functions.php:295
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1141
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1808
 #: inc/lp/thankyou_cp_preview.php:304
@@ -9399,16 +9520,16 @@ msgstr "Não listado"
 msgid "Unmute"
 msgstr "Desativar o áudio"
 
-#: inc/callback.php:276 inc/callback.php:802 inc/callback.php:1171
-#: inc/callback.php:1943 inc/callback.php:2964 inc/callback.php:3463
-#: inc/schedule_email_live_fn.php:95 inc/schedule_email_live_fn.php:441
+#: inc/callback.php:282 inc/callback.php:807 inc/callback.php:1242
+#: inc/callback.php:2022 inc/callback.php:3054 inc/callback.php:3437
+#: inc/schedule_email_live_fn.php:99 inc/schedule_email_live_fn.php:451
 #: inc/class-wi-emails.php:201
 msgid "Unsubscribe all these webinars"
 msgstr "Cancelar a inscrição de todos esses webinars"
 
-#: inc/callback.php:275 inc/callback.php:801 inc/callback.php:1170
-#: inc/callback.php:1942 inc/callback.php:2963 inc/callback.php:3462
-#: inc/schedule_email_live_fn.php:94 inc/schedule_email_live_fn.php:440
+#: inc/callback.php:281 inc/callback.php:806 inc/callback.php:1241
+#: inc/callback.php:2021 inc/callback.php:3053 inc/callback.php:3436
+#: inc/schedule_email_live_fn.php:98 inc/schedule_email_live_fn.php:450
 #: inc/class-wi-emails.php:200
 msgid "Unsubscribe next webinar"
 msgstr "Cancelar a inscrição no próximo webinar"
@@ -9455,7 +9576,7 @@ msgstr "Carregar imagem"
 msgid "URL"
 msgstr "URL"
 
-#: UI/app/tab3.php:1487
+#: UI/app/tab3.php:1491
 msgid "USA"
 msgstr "EUA"
 
@@ -9493,7 +9614,7 @@ msgid "Use the build in meeting and streaming solution"
 msgstr "Use a solução integrada de reunião e streaming"
 
 #. %s: HTML button for testing AR integration
-#: UI/app/tab3.php:1929
+#: UI/app/tab3.php:1939
 #, php-format
 msgid "Use the button below to test your AR Integration setup. %s"
 msgstr ""
@@ -9507,12 +9628,12 @@ msgstr ""
 "Use o link em e-mails. Substitua NAME/EMAIL por um espaço reservado, por "
 "exemplo, %Subscriber:CustomFieldFirstName% %Subscriber:EmailAddress%"
 
-#: inc/assets/class-admin-scripts.php:130
-#: inc/assets/class-admin-scripts.php:156
+#: inc/assets/class-admin-scripts.php:133
+#: inc/assets/class-admin-scripts.php:191
 msgid "Use this image"
 msgstr "Use esta imagem"
 
-#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:193
 msgid "Use this video"
 msgstr "Use este vídeo"
 
@@ -9550,7 +9671,7 @@ msgstr "Específico do usuário"
 msgid "Username: %s"
 msgstr "Nome de usuário: %s"
 
-#: UI/app/tab3.php:1366 UI/app/tab3.php:1717
+#: UI/app/tab3.php:1369 UI/app/tab3.php:1725
 msgid "UTM Source"
 msgstr "Fonte UTM"
 
@@ -9575,7 +9696,7 @@ msgstr "Código de incorporação de vídeo"
 msgid "Video embed code..."
 msgstr "Código de incorporação de vídeo..."
 
-#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
+#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2302
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1126
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1793
 msgid "Video Player"
@@ -9670,7 +9791,7 @@ msgstr "Botão Exibir Webinar"
 msgid "Virtual Background"
 msgstr "Plano de fundo virtual"
 
-#: UI/app/tab3.php:1552
+#: UI/app/tab3.php:1556
 msgid "Visible Fields"
 msgstr "Campos visíveis"
 
@@ -9693,7 +9814,7 @@ msgid "Visitors could possibly not register at the end of the period. %s"
 msgstr ""
 "Os visitantes possivelmente não puderam se registrar no final do período. %s"
 
-#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-functions.php:2051 inc/wi-frontend-functions.php:2335
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1159
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1826
 msgid "Volume Level"
@@ -9709,10 +9830,8 @@ msgstr "Aguarde %s sem novos registros."
 msgid "Want to add a language?"
 msgstr "Deseja adicionar um idioma?"
 
-#: inc/assets/class-admin-scripts.php:140
-#: inc/assets/class-frontend-scripts.php:156 inc/ex/ex.php:70
-#: inc/ex/ex-example.php:70
-#: inc/lp/partials/registration_page/optin-form-generate.php:442
+#: inc/assets/class-frontend-scripts.php:166 inc/ex/ex.php:74
+#: inc/ex/ex-example.php:74
 msgid "Want to be added to our mailing list"
 msgstr "Deseja ser adicionado à nossa lista de correspondência"
 
@@ -9720,7 +9839,7 @@ msgstr "Deseja ser adicionado à nossa lista de correspondência"
 msgid "Want to overwrite language strings?"
 msgstr "Deseja substituir as cadeias de idiomas?"
 
-#: UI/dash.php:273
+#: UI/dash.php:274
 msgid "Want to see WebinarIgnition in action?"
 msgstr "Deseja ver o WebinarIgnition em ação?"
 
@@ -9747,6 +9866,12 @@ msgstr "Estamos ao vivo"
 #: inc/callback2.php:403
 msgid "We are live, on air and ready to go!"
 msgstr "Estamos ao vivo, no ar e prontos para começar!"
+
+#. %s: list of detected optimization plugins
+#: inc/callback.php:3862
+#, php-format
+msgid "We detected that the following optimization plugin(s) are active: %s."
+msgstr "Detectamos que os seguintes plug-ins de otimização estão ativos: %s."
 
 #: UI/shortcodes_descriptions/countdown-headline.php:16
 #: inc/lp/partials/countdown_page/headline-area.php:15
@@ -9822,11 +9947,11 @@ msgstr "Cópia fechada do webinar"
 msgid "Webinar Countdown page Shortcodes and templates"
 msgstr "Página de contagem regressiva do webinar Shortcodes e modelos"
 
-#: UI/webinars-list.php:110 UI/app/tab3.php:1361 UI/app/tab3.php:1697
+#: UI/webinars-list.php:110 UI/app/tab3.php:1364 UI/app/tab3.php:1705
 msgid "Webinar Date"
 msgstr "Data do webinar"
 
-#: UI/app/tab3.php:1367 UI/app/tab3.php:1721
+#: UI/app/tab3.php:1370 UI/app/tab3.php:1729
 msgid "Webinar Date & Time"
 msgstr "Data e hora do webinar"
 
@@ -9867,7 +9992,7 @@ msgstr "Layout da grade do webinar"
 #: inc/class.WebinarignitionEmailManager.php:345
 #: inc/class.WebinarignitionEmailManager.php:412 UI/create.php:582
 #: inc/lp/google.php:22 inc/lp/icsA.php:18 inc/lp/ics.php:24
-#: inc/lp/googleA.php:20 UI/app/tab3.php:1359 UI/app/tab3.php:1689
+#: inc/lp/googleA.php:20 UI/app/tab3.php:1362 UI/app/tab3.php:1697
 msgid "Webinar Host"
 msgstr "Anfitrião do webinar"
 
@@ -9930,7 +10055,7 @@ msgstr "O webinar está encerrado"
 msgid "Webinar is full, please contact the webinar host."
 msgstr "O webinar está cheio, entre em contato com o anfitrião do webinar."
 
-#: inc/wi-frontend-functions.php:1660
+#: inc/wi-frontend-functions.php:1678
 #: inc/class.WebinarignitionPowerupsShortcodes.php:794
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1007
 msgid "Webinar Is In Progress"
@@ -10006,7 +10131,7 @@ msgstr "Perguntas sobre o webinar"
 msgid "WEBINAR REGISTRATION"
 msgstr "REGISTRO DE WEBINAR"
 
-#: UI/app/tab3.php:1364 UI/app/tab3.php:1709
+#: UI/app/tab3.php:1367 UI/app/tab3.php:1717
 msgid "Webinar Registration Date"
 msgstr "Data de registro do webinar"
 
@@ -10014,7 +10139,7 @@ msgstr "Data de registro do webinar"
 msgid "Webinar registration for Evergreen webinars stopped!"
 msgstr "O registro de webinar para os webinars da Evergreen foi interrompido!"
 
-#: UI/app/tab3.php:1365 UI/app/tab3.php:1713
+#: UI/app/tab3.php:1368 UI/app/tab3.php:1721
 msgid "Webinar Registration Time"
 msgstr "Horário de registro do webinar"
 
@@ -10085,7 +10210,7 @@ msgstr "Guia Webinar"
 msgid "Webinar Tab Settings"
 msgstr "Configurações da guia Webinar"
 
-#: UI/app/tab3.php:1362 UI/app/tab3.php:1701
+#: UI/app/tab3.php:1365 UI/app/tab3.php:1709
 msgid "Webinar Time"
 msgstr "Horário do webinar"
 
@@ -10107,7 +10232,7 @@ msgstr "Hora do webinar nº 2"
 msgid "Webinar Time #3"
 msgstr "Hora do webinar nº 3"
 
-#: UI/app/tab3.php:1363 UI/app/tab3.php:1705
+#: UI/app/tab3.php:1366 UI/app/tab3.php:1713
 msgid "Webinar Time Zone"
 msgstr "Fuso horário do webinar"
 
@@ -10116,8 +10241,8 @@ msgstr "Fuso horário do webinar"
 #: inc/class.WebinarignitionEmailManager.php:410 UI/create.php:567
 #: inc/lp/google.php:20 inc/lp/icsA.php:16 inc/lp/ics.php:22
 #: inc/lp/googleA.php:18 UI/shortcodes_descriptions/global-lead-name.php:33
-#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1358
-#: UI/app/tab3.php:1685 inc/lp/console/dash.php:40
+#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1361
+#: UI/app/tab3.php:1693 inc/lp/console/dash.php:40
 msgid "Webinar Title"
 msgstr "Título do webinar"
 
@@ -10147,7 +10272,7 @@ msgstr "Tipos de webinar"
 msgid "Webinar updated"
 msgstr "Webinar atualizado"
 
-#: UI/app/tab4.php:262 UI/app/tab3.php:1360 UI/app/tab3.php:1693
+#: UI/app/tab4.php:262 UI/app/tab3.php:1363 UI/app/tab3.php:1701
 msgid "Webinar URL"
 msgstr "URL do webinar"
 
@@ -10209,12 +10334,9 @@ msgstr "Webinar:"
 
 #. Name of the plugin
 #: inc/class-webinarignition.php:278 inc/class-webinarignition.php:279
+#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
 msgid "WebinarIgnition"
 msgstr "WebinarIgnition"
-
-#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
-msgid "Webinarignition"
-msgstr "Assinatura de webinar"
 
 #: inc/lp/console/index.php:18 inc/lp/console/register-support.php:13
 msgid "WebinarIgnition - Live Webinar Console"
@@ -10272,17 +10394,13 @@ msgstr ""
 "variedade de tipos diferentes de webinars, incluindo webinars de geração de "
 "leads, webinars de educação de clientes e demonstrações de produtos."
 
-#: inc/class.WebinarignitionManager.php:1288
+#: inc/class.WebinarignitionManager.php:1315
 msgid "Webinarignition Profile"
 msgstr "Perfil da Webinarignition"
 
-#: admin/views/tabs/general.php:12
+#: inc/menu.php:360 admin/views/tabs/general.php:12
 msgid "WebinarIgnition Settings"
 msgstr "Configurações de inicialização do webinar"
-
-#: inc/menu.php:360
-msgid "Webinarignition Settings"
-msgstr "Configurações de ignição do webinar"
 
 #: admin/views/tabs/smtp.php:18
 msgid "WebinarIgnition SMTP Settings"
@@ -10292,7 +10410,7 @@ msgstr "Configurações de SMTP do WebinarIgnition"
 msgid "WebinarIgnition Spammyness Test"
 msgstr "WebinarTeste de spam de ignição"
 
-#: admin/views/tabs/changelog.php:96
+#: admin/views/tabs/changelog.php:225
 msgid "WebinarIgnition Support"
 msgstr "Suporte do WebinarIgnition"
 
@@ -10312,17 +10430,17 @@ msgstr "Página de configurações do WebnarIgnition"
 msgid "Wednesday"
 msgstr "Quarta-feira"
 
-#: UI/dash.php:279
+#: UI/dash.php:281
 msgid "Wednesday webinar in German"
 msgstr "Webinar de quarta-feira em alemão"
 
-#: inc/wi-frontend-functions.php:2687
+#: inc/wi-frontend-functions.php:2705
 #: inc/class.WebinarignitionPowerupsShortcodes.php:902
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1489
 msgid "Week"
 msgstr "Semana"
 
-#: inc/wi-frontend-functions.php:2677
+#: inc/wi-frontend-functions.php:2695
 #: inc/class.WebinarignitionPowerupsShortcodes.php:892
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1479
 msgid "Weeks"
@@ -10344,8 +10462,9 @@ msgstr "O que é o VideoSDK"
 
 #: inc/lp/registration-custom-dates.php:30
 #: inc/lp/partials/registration_page/custom-dates.php:52
-msgid "What Time Is Best For You?"
-msgstr "Qual é o melhor horário para você?"
+#| msgid "What Time Is Best For You?"
+msgid "What Time Is Best For You"
+msgstr "Qual é o melhor horário para você"
 
 #: inc/lp/registration-tpl-02.php:53 inc/lp/registration-tpl-03.php:68
 #: UI/shortcodes_descriptions/reg-sales-headline.php:12
@@ -10375,7 +10494,7 @@ msgstr ""
 "Ao testar sua integração, use a Test Publishable Key. Você pode mudar para a "
 "Live Publishable Key quando terminar o teste."
 
-#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
+#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1147
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1814
 msgid "White"
@@ -10393,7 +10512,7 @@ msgstr "Lista de permissões"
 msgid "Width"
 msgstr "Largura"
 
-#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
+#: inc/wi-frontend-functions.php:2048 inc/wi-frontend-functions.php:2332
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1156
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1823
 msgid "Window"
@@ -10438,25 +10557,25 @@ msgstr "Integração do cabeçalho/rodapé do WP"
 msgid "Wrong email"
 msgstr "E-mail errado"
 
-#: inc/wi-frontend-functions.php:2685
+#: inc/wi-frontend-functions.php:2703
 #: inc/class.WebinarignitionPowerupsShortcodes.php:900
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1487
 msgid "Year"
 msgstr "Ano"
 
-#: inc/wi-frontend-functions.php:2675
+#: inc/wi-frontend-functions.php:2693
 #: inc/class.WebinarignitionPowerupsShortcodes.php:890
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1477
 msgid "Years"
 msgstr "Anos"
 
-#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
+#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1152
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1819
 msgid "Yellow"
 msgstr "Amarelo"
 
-#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab2.php:685
+#: UI/create.php:317 inc/assets/class-admin-scripts.php:320 UI/app/tab2.php:685
 #: UI/app/tab2.php:982 UI/app/tab2.php:1280 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:38 admin/views/tabs/smtp.php:65
 #: admin/views/tabs/smtp.php:125
@@ -10467,7 +10586,7 @@ msgstr "Sim"
 msgid "Yes, show more!"
 msgstr "Sim, mostre mais!"
 
-#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
+#: inc/wi-frontend-functions.php:2059 inc/wi-frontend-functions.php:2343
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1167
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1834
 msgid "You aborted the media playback"
@@ -10560,7 +10679,7 @@ msgstr ""
 "Você pode escolher entre um simples botão de pedido ou um HTML personalizado."
 ".."
 
-#: UI/app/tab3.php:1941
+#: UI/app/tab3.php:1951
 msgid ""
 "You can choose between our optin button or your own custom image optin "
 "button..."
@@ -10637,7 +10756,7 @@ msgid "You can choose to have support to answer questions on your behalf"
 msgstr ""
 "Você pode optar por ter um suporte para responder às perguntas em seu nome"
 
-#: UI/app/tab3.php:2004
+#: UI/app/tab3.php:2014
 msgid ""
 "You can choose to keep default WebinarIgnition confirmation page, or "
 "redirect users to a custom URL."
@@ -10649,7 +10768,7 @@ msgstr ""
 msgid "You can choose to lock out/redirect latecomers"
 msgstr "Você pode optar por bloquear/redirecionar os retardatários"
 
-#: UI/app/tab3.php:2027
+#: UI/app/tab3.php:2037
 msgid ""
 "You can choose to receive an email notification whenever someone registers."
 msgstr ""
@@ -10921,7 +11040,7 @@ msgid "You have availed %s view time. Webinar is closed for you."
 msgstr ""
 "Você utilizou %s do tempo de exibição. O webinar está fechado para você."
 
-#: inc/assets/class-admin-scripts.php:261
+#: inc/assets/class-admin-scripts.php:306
 msgid "You have changed the webinar date & time,"
 msgstr "Você alterou a data e o horário do webinar,"
 
@@ -10941,7 +11060,19 @@ msgstr ""
 "SMTP (como <a href=\"https://wordpress.org/plugins/fluent-smtp/ \" "
 "target=\"_blank\">FluentSMTP).</a>"
 
-#: inc/wi-frontend-functions.php:980
+#: inc/lp/partials/registration_page/optin-form-generate.php:782
+msgid "You must accept the Terms & Conditions to proceed"
+msgstr "Você deve aceitar os Termos e Condições para prosseguir"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:815
+msgid "You must accept to join the mailing list to proceed"
+msgstr "Você deve aceitar entrar na lista de discussão para prosseguir"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:751
+msgid "You must agree to the Privacy Policy to proceed"
+msgstr "Você deve concordar com a Política de Privacidade para prosseguir"
+
+#: inc/wi-frontend-functions.php:984
 msgid "You need to have the correct privileges to access this page."
 msgstr "É necessário ter os privilégios corretos para acessar esta página."
 
@@ -10976,11 +11107,11 @@ msgstr "Você está registrado!"
 msgid "Your Affiliate Link"
 msgstr "Seu link de afiliado"
 
-#: inc/assets/class-admin-scripts.php:150
+#: inc/assets/class-admin-scripts.php:127
 msgid "Your affiliate link should be to freemius!"
 msgstr "Seu link de afiliado deve ser para o freemius!"
 
-#: inc/wi-frontend-templates-functions.php:478
+#: inc/wi-frontend-templates-functions.php:494
 #: inc/lp/registration-tpl-02.php:67 inc/lp/registration-tpl-03.php:79
 #: UI/shortcodes_descriptions/reg-sales-copy.php:16
 #: UI/shortcodes_descriptions/reg-sales-copy.php:28
@@ -10991,7 +11122,7 @@ msgstr "Sua incrível cópia de vendas para seu webinar apareceria aqui..."
 msgid "Your Answer"
 msgstr "Sua resposta"
 
-#: inc/assets/class-frontend-scripts.php:49
+#: inc/assets/class-frontend-scripts.php:55
 msgid "Your answer was successfully sent"
 msgstr "Sua resposta foi enviada com sucesso"
 
@@ -11016,13 +11147,13 @@ msgstr ""
 "tenha 89 px. Além disso, o gráfico de repetição do banner deve ter a mesma "
 "altura..."
 
-#: inc/assets/class-admin-scripts.php:151
+#: inc/assets/class-admin-scripts.php:128
 msgid ""
 "Your branding copy should contain \"Webinar Powered By WebinarIgnition\"!"
 msgstr ""
 "O texto de sua marca deve conter \"Webinar Powered By WebinarIgnition\"!"
 
-#: inc/assets/class-admin-scripts.php:252
+#: inc/assets/class-admin-scripts.php:297
 msgid "Your changes are not saved!"
 msgstr "Suas alterações não foram salvas!"
 
@@ -11157,7 +11288,7 @@ msgstr "Título de seu webinar"
 msgid "Your Webinar URL"
 msgstr "URL de seu webinar"
 
-#: inc/callback.php:3845
+#: inc/callback.php:3820
 msgid ""
 "Your WebinarIgnition SMTP settings failed in the last attempt to use them. "
 "Webinarignition will not try using them from now on."
@@ -11173,7 +11304,7 @@ msgstr ""
 "Suas configurações de SMTP do WebinarIgnition foram migradas. Você pode "
 "encontrar as novas configurações"
 
-#: inc/lp/partials/registration_page/delayed-dates.php:31
+#: inc/lp/partials/registration_page/delayed-dates.php:46
 msgid "YOUR<br/>TIMEZONE"
 msgstr "SEU<br/>TIMEZONE"
 
@@ -11181,6 +11312,6 @@ msgstr "SEU<br/>TIMEZONE"
 msgid "YouTube video player"
 msgstr "Reprodutor de vídeo do YouTube"
 
-#: UI/dash.php:280
+#: UI/dash.php:282
 msgid "– or watch an"
 msgstr "- ou assista a um"

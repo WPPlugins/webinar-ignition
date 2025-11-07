@@ -3,8 +3,8 @@ msgstr ""
 "Project-Id-Version: WebinarIgnition\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-04-07 20:53+0000\n"
-"PO-Revision-Date: 2025-08-07 12:37+0000\n"
-"Last-Translator: Liseth\n"
+"PO-Revision-Date: 2025-09-17 18:30+0000\n"
+"Last-Translator: Tobias support@saleswonder.biz\n"
 "Language-Team: Hindi\n"
 "Language: hi_IN\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Loco https://localise.biz/\n"
-"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.11\n"
+"X-Loco-Version: 2.8.0; wp-6.8.2; php-8.4.12\n"
 "X-Domain: webinarignition"
 
 #: inc/lp/console/air.php:276 inc/lp/console/air.php:285
@@ -35,7 +35,7 @@ msgstr " घंटे"
 msgid " minutes into the webinar)"
 msgstr " मिनट में webinar)"
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid " Your data is safe with us "
 msgstr " आपका डेटा हमारे पास सुरक्षित है "
 
@@ -77,13 +77,13 @@ msgstr ""
 "* यदि आप इसे एक त्रुटि के रूप में देख रहे हैं, तो कृपया अपने डब्ल्यूपी "
 "व्यवस्थापक क्षेत्र में लॉग इन करें । .. *"
 
-#: UI/app/tab3.php:1412 UI/app/tab3.php:1440 UI/app/tab3.php:1467
-#: UI/app/tab3.php:1521
+#: UI/app/tab3.php:1416 UI/app/tab3.php:1444 UI/app/tab3.php:1471
+#: UI/app/tab3.php:1525
 msgid "* Not mapped"
 msgstr "* मैप नहीं किया गया"
 
 #: inc/shortcode_widget.php:221
-#: inc/lp/partials/registration_page/optin-form-generate.php:487
+#: inc/lp/partials/registration_page/optin-form-generate.php:863
 msgid "* Your data is safe with us *"
 msgstr "* आपका डेटा हमारे साथ सुरक्षित है *"
 
@@ -95,7 +95,7 @@ msgstr "-- पेज चुनें --"
 msgid "-- Select Registration Page(s) --"
 msgstr "-- पंजीकरण पृष्ठ (पृष्ठों) का चयन करें --"
 
-#: inc/Functions/DateTimeFunctions.php:451
+#: inc/Functions/DateTimeFunctions.php:456
 msgid "-- Select Timezone --"
 msgstr "- टाइमज़ोन चुनें -"
 
@@ -121,7 +121,7 @@ msgstr "1 : 1 समर्थन"
 msgid "2 Hours"
 msgstr "2 घंटे"
 
-#: inc/assets/class-admin-scripts.php:271
+#: inc/assets/class-admin-scripts.php:316
 msgid ""
 "3 options: Just click >Save & Update< settings, that will update the webinar "
 "start and not change participants list. | No. (Will delete participants list!"
@@ -154,6 +154,22 @@ msgstr "45 मिनट"
 #: inc/lp/partials/timeout_page/popup.php:48
 msgid "45 minutes"
 msgstr "45 मिनट"
+
+#. %s: Privacy Policy link
+#: inc/assets/class-admin-scripts.php:206
+#, php-format
+msgid "<a href=\"%s\" target=\"_blank\">Privacy Policy</a> read"
+msgstr "<a href=\"%s\" target=\"_blank\">गोपनीयता नीति</a> पढ़ें"
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:209
+#| msgid ""
+#| "Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
+#| "Conditions</a>"
+msgid ""
+"<a href=\"https://example.com\" target=\"_blank\">Terms and Conditions</a> "
+"accepted"
+msgstr ""
 
 #: inc/lp/partials/thank_you_page/ty_message_area.php:106
 #| msgid ""
@@ -225,7 +241,7 @@ msgstr "[अनुस्मारक] अपने Webinar ::"
 msgid "[Reminder] Your Webinar Information"
 msgstr "[अनुस्मारक] आपकी वेबिनार जानकारी"
 
-#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
+#: inc/wi-frontend-functions.php:2060 inc/wi-frontend-functions.php:2344
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1168
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1835
 msgid "A network error caused the media download to fail part-way."
@@ -249,13 +265,9 @@ msgstr ""
 "पहले से ही देखा गया समय बचा सकते हैं। जब पृष्ठ फिर से लोड किया जाता है, तो "
 "हम वीडियो को वहां खेलना जारी रखते हैं जहां यह छोड़ दिया गया है।"
 
-#: inc/assets/class-frontend-scripts.php:149 inc/ex/ex.php:63
-#: inc/ex/ex-example.php:63
+#: inc/assets/class-frontend-scripts.php:159 inc/ex/ex.php:67
+#: inc/ex/ex-example.php:67
 msgid "Accept our Terms & Conditions"
-msgstr "हमारे नियम और शर्तें स्वीकार करें"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:432
-msgid "Accept our Terms &amp; Conditions"
 msgstr "हमारे नियम और शर्तें स्वीकार करें"
 
 #: UI/index.php:302
@@ -303,19 +315,19 @@ msgstr "सक्रिय प्रश्न"
 msgid "Add"
 msgstr "आगे कहना"
 
-#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1554
-#: UI/app/tab3.php:1558 UI/app/tab3.php:1562 UI/app/tab3.php:1566
-#: UI/app/tab3.php:1570 UI/app/tab3.php:1575 UI/app/tab3.php:1580
-#: UI/app/tab3.php:1585 UI/app/tab3.php:1590 UI/app/tab3.php:1595
-#: UI/app/tab3.php:1600 UI/app/tab3.php:1605 UI/app/tab3.php:1610
-#: UI/app/tab3.php:1616 UI/app/tab3.php:1621 UI/app/tab3.php:1626
-#: UI/app/tab3.php:1632 UI/app/tab3.php:1637 UI/app/tab3.php:1642
-#: UI/app/tab3.php:1647 UI/app/tab3.php:1652 UI/app/tab3.php:1657
-#: UI/app/tab3.php:1662 UI/app/tab3.php:1667 UI/app/tab3.php:1672
-#: UI/app/tab3.php:1677 UI/app/tab3.php:1684 UI/app/tab3.php:1688
-#: UI/app/tab3.php:1692 UI/app/tab3.php:1696 UI/app/tab3.php:1700
-#: UI/app/tab3.php:1704 UI/app/tab3.php:1708 UI/app/tab3.php:1712
-#: UI/app/tab3.php:1716 UI/app/tab3.php:1720
+#: UI/app/tab3.php:1321 UI/app/tab3.php:1325 UI/app/tab3.php:1558
+#: UI/app/tab3.php:1562 UI/app/tab3.php:1566 UI/app/tab3.php:1570
+#: UI/app/tab3.php:1574 UI/app/tab3.php:1578 UI/app/tab3.php:1583
+#: UI/app/tab3.php:1588 UI/app/tab3.php:1593 UI/app/tab3.php:1598
+#: UI/app/tab3.php:1603 UI/app/tab3.php:1608 UI/app/tab3.php:1613
+#: UI/app/tab3.php:1618 UI/app/tab3.php:1624 UI/app/tab3.php:1629
+#: UI/app/tab3.php:1635 UI/app/tab3.php:1640 UI/app/tab3.php:1645
+#: UI/app/tab3.php:1650 UI/app/tab3.php:1657 UI/app/tab3.php:1663
+#: UI/app/tab3.php:1668 UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1683 UI/app/tab3.php:1688 UI/app/tab3.php:1692
+#: UI/app/tab3.php:1696 UI/app/tab3.php:1700 UI/app/tab3.php:1704
+#: UI/app/tab3.php:1708 UI/app/tab3.php:1712 UI/app/tab3.php:1716
+#: UI/app/tab3.php:1720 UI/app/tab3.php:1724 UI/app/tab3.php:1728
 msgid "add"
 msgstr "जोड़ें"
 
@@ -370,9 +382,9 @@ msgstr "कैलेंडर ब्लॉक में जोड़ें"
 msgid "Add To Calendar Headline"
 msgstr "कैलेंडर शीर्षक में जोड़ें"
 
-#: inc/callback.php:234 inc/callback.php:732 inc/callback.php:1142
-#: inc/callback.php:1907 inc/callback.php:2922 inc/callback.php:3451
-#: inc/schedule_email_live_fn.php:128 inc/schedule_email_live_fn.php:388
+#: inc/callback.php:234 inc/callback.php:737 inc/callback.php:1200
+#: inc/callback.php:1977 inc/callback.php:3011 inc/callback.php:3425
+#: inc/schedule_email_live_fn.php:132 inc/schedule_email_live_fn.php:398
 msgid "Add to Google Calendar"
 msgstr "Google कैलेंडर में जोड़ें"
 
@@ -392,6 +404,11 @@ msgstr "वेबहुक जोड़ें"
 #: inc/lp/console/lead.php:115
 msgid "Add your CSV Code here..."
 msgstr "अपना CSV कोड यहां जोड़ें..."
+
+#. Keep the translation neutral (neither formal nor informal).
+#: inc/assets/class-admin-scripts.php:202
+msgid "Addition to mailing list requested"
+msgstr "मेलिंग सूची में अतिरिक्त का अनुरोध किया गया"
 
 #: UI/ui-com2.php:1106 UI/app/tab2.php:575 UI/app/tab2.php:581
 #: UI/app/tab2.php:1170
@@ -433,14 +450,6 @@ msgstr "पहले प्रश्न के बाद ईमेल अधि�
 #: UI/app/tab8.php:1343
 msgid "After-Webinar-Question Email Notification Status"
 msgstr "के बाद-वेबिनार-प्रश्न ईमेल अधिसूचना स्थिति"
-
-#: inc/assets/class-admin-scripts.php:142
-msgid ""
-"Agree to our <a href=\"https://example.com\" target=\"_blank\">Terms and "
-"Conditions</a>"
-msgstr ""
-"हमारे लिए सहमत हैं <a href=\"https://example.com\" target=\"_blank\">नियम और "
-"शर्तें</a>"
 
 #: inc/lp/console/air.php:317 inc/lp/console/air.php:353
 msgid "Alignment"
@@ -549,11 +558,11 @@ msgstr "उत्तर"
 msgid "API key usage"
 msgstr "एपीआई कुंजी उपयोग"
 
-#: UI/app/tab3.php:1927
+#: UI/app/tab3.php:1937
 msgid "AR Integration Help"
 msgstr "AR एकीकरण मदद"
 
-#: inc/assets/class-admin-scripts.php:238
+#: inc/assets/class-admin-scripts.php:283
 msgid "AR Integration Test"
 msgstr "एआर एकीकरण परीक्षण"
 
@@ -568,16 +577,16 @@ msgid "Are you sure you want to activate webinarignition.com PRO license key?"
 msgstr ""
 "क्या आप वाकई webinarignition.com PRO लायसेंस कुंजी सक्रिय करना चाहते हैं?"
 
-#: inc/assets/class-admin-scripts.php:246
+#: inc/assets/class-admin-scripts.php:291
 msgid "Are You Sure You Want To Delete This Campaign?"
 msgstr "क्या आप वाकई इस अभियान को हटाना चाहते हैं?"
 
-#: inc/assets/class-admin-scripts.php:248
-#: inc/assets/class-frontend-scripts.php:73
+#: inc/assets/class-admin-scripts.php:293
+#: inc/assets/class-frontend-scripts.php:79
 msgid "Are You Sure You Want To Delete This Lead?"
 msgstr "क्या आप वाकई इस लीड को हटाना चाहते हैं?"
 
-#: inc/assets/class-admin-scripts.php:159
+#: inc/assets/class-admin-scripts.php:136
 msgid "Are you sure you want to delete?"
 msgstr "क्या आप निश्चित हैं कि आप इसे हटाना चाहते हैं?"
 
@@ -585,17 +594,20 @@ msgstr "क्या आप निश्चित हैं कि आप इस
 msgid "Are you sure you want to remove webinarignition.com license key?"
 msgstr "क्या आप वाकई webinarignition.com लायसेंस कुंजी निकालना चाहते हैं?"
 
-#: inc/assets/class-admin-scripts.php:250
+#: inc/assets/class-admin-scripts.php:295
 msgid "Are You Sure You Want To Reset ALL The View Stats For This Campaign?"
 msgstr "क्या आप वाकई इस अभियान के सभी दृश्य आँकड़े रीसेट करना चाहते हैं?"
 
-#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/webinar_qa.php:32
-#: inc/lp/partials/webinar_page/partials/qa-form.php:62
+#: inc/lp/partials/webinar_page/webinar_qa.php:32
+msgid "Ask your question here"
+msgstr "अपना प्रश्न यहाँ पूछें"
+
+#: inc/lp/replay.php:418 inc/lp/partials/webinar_page/partials/qa-form.php:62
 #: inc/lp/partials/webinar_page/partials/qa-form.php:81
 msgid "Ask Your Question Here..."
 msgstr "अपना प्रश्न यहां पूछें।.."
 
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:51
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:84
 msgid "At"
 msgstr "पर"
 
@@ -607,8 +619,8 @@ msgstr "पर"
 msgid "at 5pm Eastern, 2pm Pacific"
 msgstr "5 पर एशियाई, 2pm प्रशांत"
 
-#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:177
-#: inc/ex/ex-example.php:170
+#: inc/class.WebinarignitionWebhooks.php:96 inc/ex/ex.php:184
+#: inc/ex/ex-example.php:174
 msgid "Attended"
 msgstr "मौजूदा"
 
@@ -624,19 +636,19 @@ msgstr "लाइव इवेंट में भाग लिया"
 msgid "Attendees Webinar Time"
 msgstr "उपस्थित लोग वेबिनार समय"
 
-#: inc/wi-frontend-functions.php:2016 inc/wi-frontend-functions.php:2300
+#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1142
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1809
 msgid "Audio Player"
 msgstr "ऑडियो प्लेयर"
 
-#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
+#: inc/wi-frontend-functions.php:2058 inc/wi-frontend-functions.php:2342
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1166
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1833
 msgid "Audio Track"
 msgstr "ध्वनि ट्रैक"
 
-#: UI/app/tab3.php:1486
+#: UI/app/tab3.php:1490
 msgid "Australia"
 msgstr "ऑस्ट्रेलिया"
 
@@ -696,7 +708,7 @@ msgstr "Webinar रजिस्ट्रेशन पर स्वचालि�
 msgid "Autoresponder (AR) data submitted!"
 msgstr "ऑटोरेस्पोन्डर (एआर) डेटा सबमिट किया गया!"
 
-#: UI/app/tab3.php:1551
+#: UI/app/tab3.php:1555
 msgid "Available Fields:"
 msgstr "उपलब्ध फ़ील्ड:"
 
@@ -722,7 +734,7 @@ msgstr "उपलब्ध शॉर्टकोड"
 msgid "Aweber Integration Tutorial"
 msgstr "Aweber एकीकरण ट्यूटोरियल"
 
-#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
+#: inc/wi-frontend-functions.php:2047 inc/wi-frontend-functions.php:2331
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1155
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1822
 msgid "Background"
@@ -791,7 +803,7 @@ msgstr "लाभ के लिए, KB लिंक"
 msgid "Best Email: "
 msgstr "सर्वश्रेष्ठ ईमेल: "
 
-#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
+#: inc/wi-frontend-functions.php:2040 inc/wi-frontend-functions.php:2324
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1148
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1815
 msgid "Black"
@@ -813,10 +825,10 @@ msgstr "ब्लैकलिस्ट"
 msgid "Blacklist Dates"
 msgstr "ब्लैकलिस्ट तिथियां"
 
-#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
+#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1151
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1482
-#: UI/app/tab3.php:1493
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1818 UI/app/tab3.php:1486
+#: UI/app/tab3.php:1497
 msgid "Blue"
 msgstr "नीला"
 
@@ -877,7 +889,7 @@ msgstr "बटन सेटिंग्स"
 msgid "Buy Now"
 msgstr "अब खरीदें"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "By"
 msgstr "के द्वारा"
 
@@ -886,7 +898,7 @@ msgstr "के द्वारा"
 msgid "by"
 msgstr "द्वारा"
 
-#: UI/app/tab3.php:1912
+#: UI/app/tab3.php:1922
 msgid ""
 "By default the AR form will submit date values in MM-DD-YYYY format and in "
 "most cases you can leave this at the default setting. But if your AR service "
@@ -931,22 +943,23 @@ msgid "Call-To-Actions Settings"
 msgstr "कॉल-टू-एक्शन सेटिंग्स"
 
 #: templates/free-plan-popup.php:10
-msgid "Cancel Saving"
-msgstr "सहेजना रद्द करें"
+#| msgid "Cancel Saving"
+msgid "Cancel Save"
+msgstr ""
 
-#: inc/wi-frontend-functions.php:2017 inc/wi-frontend-functions.php:2301
+#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1143
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1810
 msgid "Caption Settings Dialog"
 msgstr "कैप्शन सेटिंग्स संवाद"
 
-#: inc/wi-frontend-functions.php:2035 inc/wi-frontend-functions.php:2319
+#: inc/wi-frontend-functions.php:2053 inc/wi-frontend-functions.php:2337
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1161
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1828
 msgid "Captions"
 msgstr "कैप्शन"
 
-#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
+#: inc/wi-frontend-functions.php:2057 inc/wi-frontend-functions.php:2341
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1165
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1832
 msgid "Captions off"
@@ -973,11 +986,11 @@ msgstr "केंद्र"
 msgid "Change Mail"
 msgstr "मेल बदलना"
 
-#: inc/menu.php:433 admin/views/tabs/changelog.php:112
+#: inc/menu.php:433 admin/views/tabs/changelog.php:241
 msgid "Changelog"
 msgstr "चैंज"
 
-#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2320
+#: inc/wi-frontend-functions.php:2054 inc/wi-frontend-functions.php:2338
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1162
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1829
 msgid "Chapters"
@@ -1012,7 +1025,7 @@ msgstr "धोखा, हुह!!!"
 msgid "Cheating, huh!!!."
 msgstr "धोखा, हुह!!!."
 
-#: inc/callback.php:950
+#: inc/callback.php:960
 msgid "Cheating, huh!!!.1"
 msgstr "धोखा है, हाय !! 1"
 
@@ -1056,9 +1069,9 @@ msgstr ""
 
 #: inc/lp/registration-custom-dates.php:11
 #: inc/lp/partials/registration_page/custom-dates.php:24
-#| msgid "Choose a Date To Attend... "
-msgid "Choose a date to attend... "
-msgstr "उपस्थित होने के लिए एक तिथि चुनें... "
+#| msgid "Choose a date to attend... "
+msgid "Choose A Date To Attend"
+msgstr "भाग लेने के लिए एक तिथि चुनें"
 
 #: UI/app/tab3.php:304
 msgid "Choose a fixed date for your evergreen webinar."
@@ -1092,15 +1105,7 @@ msgstr "दिनांक उप-शीर्षक चुनें"
 msgid "Choose if visitor can change name or email in Q&A section."
 msgstr "चुनें कि क्या आगंतुक क्यू एंड ए अनुभाग में नाम या ईमेल बदल सकता है । "
 
-#: UI/app/tab6.php:90
-msgid ""
-"Choose if webinar should be available only by encoded lead ID, so no can "
-"enter webinar without that ID"
-msgstr ""
-"चुनें कि क्या वेबिनार केवल एन्कोडेड लीड आईडी द्वारा उपलब्ध होना चाहिए, इसलिए "
-"कोई भी उस आईडी के बिना वेबिनार में प्रवेश नहीं कर सकता है"
-
-#: UI/app/tab6.php:70
+#: UI/app/tab6.php:70 UI/app/tab6.php:90
 msgid ""
 "Choose if webinar should be available only by encoded webinar ID, so no can "
 "enter webinar without that ID"
@@ -1229,7 +1234,7 @@ msgstr "अपना भुगतान प्रदाता चुनें."
 msgid "chosen starting date:"
 msgstr "चुना शुरू करने की तारीख:"
 
-#: inc/assets/class-admin-scripts.php:138
+#: inc/assets/class-admin-scripts.php:199
 msgid "clear"
 msgstr "स्पष्ट"
 
@@ -1253,7 +1258,7 @@ msgstr ""
 msgid "Click for sound"
 msgstr "ध्वनि के लिए क्लिक करें"
 
-#: inc/assets/class-frontend-scripts.php:55 inc/lp/webinar-modern.php:193
+#: inc/assets/class-frontend-scripts.php:61 inc/lp/webinar-modern.php:193
 #: inc/lp/webinar-modern.php:504
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:67
 #: inc/lp/partials/webinar_page/webinar-sidebar.php:156
@@ -1291,7 +1296,7 @@ msgstr ""
 "अतिरिक्त कस्टम फ़ील्ड को परिभाषित करने के लिए ऊपर \"जोड़ें\" बटन पर क्लिक "
 "करें।"
 
-#: inc/assets/class-admin-scripts.php:240
+#: inc/assets/class-admin-scripts.php:285
 msgid "Click the <strong>test button</strong> below."
 msgstr "नीचे <strong>दिए गए परीक्षण बटन</strong> पर क्लिक करें।"
 
@@ -1305,8 +1310,8 @@ msgstr "जुड़ने के लिए निम्न लिंक पर 
 msgid "Click to send the email test."
 msgstr "ईमेल परीक्षण भेजने के लिए क्लिक करें । "
 
-#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2047
-#: inc/wi-frontend-functions.php:2302 inc/wi-frontend-functions.php:2331
+#: inc/wi-frontend-functions.php:2036 inc/wi-frontend-functions.php:2065
+#: inc/wi-frontend-functions.php:2320 inc/wi-frontend-functions.php:2349
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1144
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1173
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1811
@@ -1315,7 +1320,7 @@ msgstr "ईमेल परीक्षण भेजने के लिए क�
 msgid "Close"
 msgstr "बंद करें"
 
-#: inc/assets/class-admin-scripts.php:139
+#: inc/assets/class-admin-scripts.php:200
 msgid "close"
 msgstr "बंद करें"
 
@@ -1323,13 +1328,13 @@ msgstr "बंद करें"
 msgid "Close answer form"
 msgstr "उत्तर प्रपत्र बंद करें"
 
-#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
+#: inc/wi-frontend-functions.php:2055 inc/wi-frontend-functions.php:2339
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1163
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1830
 msgid "Close Modal Dialog"
 msgstr "मोडल डायलॉग बंद करें"
 
-#: vendor/webinarignitiongrid/class.wig.php:612 UI/app/tab1.php:81
+#: vendor/webinarignitiongrid/class.wig.php:614 UI/app/tab1.php:81
 #: inc/lp/console/dash.php:61
 msgid "Closed"
 msgstr "बंद"
@@ -1338,7 +1343,7 @@ msgstr "बंद"
 msgid "Color"
 msgstr "रंग"
 
-#: vendor/webinarignitiongrid/class.wig.php:604
+#: vendor/webinarignitiongrid/class.wig.php:606
 msgid "Coming soon"
 msgstr "जल्दी ही आगमन"
 
@@ -1385,9 +1390,9 @@ msgid "Contact site administrator for more details."
 msgstr "अधिक जानकारी के लिए साइट व्यवस्थापक से संपर्क करें।"
 
 #: templates/free-plan-popup.php:11
-#| msgid "Continue Saving"
-msgid "Continue with saving"
-msgstr "बचत के साथ जारी रखें"
+#| msgid "Continue with saving"
+msgid "Continue to Save"
+msgstr ""
 
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:80
 msgid "Copied"
@@ -1652,7 +1657,7 @@ msgstr "Webinar बनाने के लिए"
 msgid "Created"
 msgstr "बनाया गया"
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "CSS Button"
 msgstr "सीएसएस बटन"
 
@@ -1748,7 +1753,7 @@ msgstr "सीटीए प्रकार:"
 msgid "CTA/Tab name"
 msgstr "CTA/टॅब नाव"
 
-#: inc/wi-frontend-functions.php:2004 inc/wi-frontend-functions.php:2288
+#: inc/wi-frontend-functions.php:2022 inc/wi-frontend-functions.php:2306
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1130
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1797
 msgid "Current Time"
@@ -1766,7 +1771,7 @@ msgstr "वर्तमान समय:"
 msgid "Current Webinar"
 msgstr "वर्तमान वेबिनार"
 
-#: vendor/webinarignitiongrid/class.wig.php:600
+#: vendor/webinarignitiongrid/class.wig.php:602
 msgid "Currently live"
 msgstr "वर्तमान में लाइव"
 
@@ -1774,12 +1779,12 @@ msgstr "वर्तमान में लाइव"
 msgid "Custom"
 msgstr "परम्परा"
 
-#: UI/app/tab3.php:1964
+#: UI/app/tab3.php:1974
 msgid "Custom Button Image URL"
 msgstr "कस्टम बटन छवि URL"
 
-#: UI/app/tab3.php:1339 UI/app/tab3.php:1340 UI/app/tab3.php:1611
-#: UI/app/tab3.php:1617
+#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1619
+#: UI/app/tab3.php:1625
 msgid "Custom Checkbox Field"
 msgstr "कस्टम चेकबॉक्स फ़ील्ड"
 
@@ -1792,21 +1797,21 @@ msgstr "कस्टम सीएसएस"
 msgid "Custom Date Copy"
 msgstr "कस्टम दिनांक प्रतिलिपि"
 
-#: UI/app/tab3.php:1910
+#: UI/app/tab3.php:1920
 msgid "Custom Date Format"
 msgstr "कस्टम दिनांक प्रारूप"
 
-#: UI/app/tab3.php:1335 UI/app/tab3.php:1336 UI/app/tab3.php:1337
-#: UI/app/tab3.php:1338 UI/app/tab3.php:1591 UI/app/tab3.php:1596
-#: UI/app/tab3.php:1601 UI/app/tab3.php:1606
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340 UI/app/tab3.php:1599 UI/app/tab3.php:1604
+#: UI/app/tab3.php:1609 UI/app/tab3.php:1614
 msgid "Custom Field"
 msgstr "कस्टम फ़ील्ड"
 
-#: UI/app/tab3.php:1342 UI/app/tab3.php:1343 UI/app/tab3.php:1344
 #: UI/app/tab3.php:1345 UI/app/tab3.php:1346 UI/app/tab3.php:1347
-#: UI/app/tab3.php:1348 UI/app/tab3.php:1627 UI/app/tab3.php:1633
-#: UI/app/tab3.php:1638 UI/app/tab3.php:1643 UI/app/tab3.php:1648
-#: UI/app/tab3.php:1653 UI/app/tab3.php:1658
+#: UI/app/tab3.php:1348 UI/app/tab3.php:1349 UI/app/tab3.php:1350
+#: UI/app/tab3.php:1351 UI/app/tab3.php:1658 UI/app/tab3.php:1664
+#: UI/app/tab3.php:1669 UI/app/tab3.php:1674 UI/app/tab3.php:1679
+#: UI/app/tab3.php:1684 UI/app/tab3.php:1689
 msgid "Custom Hidden Field"
 msgstr "कस्टम छिपे हुए क्षेत्र"
 
@@ -1822,7 +1827,7 @@ msgstr "कस्टम HTML की प्रतिलिपि"
 msgid "Custom HTML Here..."
 msgstr "कस्टम HTML यहाँ..."
 
-#: UI/app/tab3.php:1942
+#: UI/app/tab3.php:1952
 msgid "Custom Image Button"
 msgstr "कस्टम छवि बटन"
 
@@ -1870,7 +1875,7 @@ msgstr "कस्टम पंजीकरण पृष्ठ URL"
 msgid "Custom Replay Page Settings (JS / CSS) "
 msgstr "कस्टम खेलना पृष्ठ सेटिंग्स (जे एस / सीएसएस) "
 
-#: UI/app/tab3.php:1341 UI/app/tab3.php:1622
+#: UI/app/tab3.php:1344 UI/app/tab3.php:1630
 msgid "Custom Textarea Field"
 msgstr "कस्टम Textarea क्षेत्र"
 
@@ -1878,7 +1883,7 @@ msgstr "कस्टम Textarea क्षेत्र"
 msgid "Custom Thank You Page Settings (JS / CSS) "
 msgstr "कस्टम धन्यवाद पेज सेटिंग्स (जे एस / सीएसएस) "
 
-#: UI/app/tab3.php:2013
+#: UI/app/tab3.php:2023
 msgid "Custom Thank You URL"
 msgstr "कस्टम धन्यवाद URL"
 
@@ -1886,7 +1891,7 @@ msgstr "कस्टम धन्यवाद URL"
 msgid "Custom Time Copy"
 msgstr "कस्टम समय कॉपी"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Custom URL"
 msgstr "कस्टम यूआरएल"
 
@@ -1918,7 +1923,7 @@ msgstr "कस्टम वेबिनार शीर्षक"
 msgid "Custom Webinar URL"
 msgstr "कस्टम Webinar URL"
 
-#: inc/callback.php:4344 UI/create.php:442 UI/create.php:506
+#: inc/callback.php:4398 UI/create.php:442 UI/create.php:506
 #: UI/app/tab6.php:206 UI/app/tab6.php:243
 msgid "Custom:"
 msgstr "कस्टम के लिए:"
@@ -1934,7 +1939,7 @@ msgstr ""
 msgid "Customized"
 msgstr "अनुकूलित"
 
-#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
+#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1154
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1821
 msgid "Cyan"
@@ -1956,7 +1961,7 @@ msgstr "डैशबोर्ड - अपने Webinar सेटिंग्स
 msgid "Data Template"
 msgstr "डेटा टेम्पलेट"
 
-#: inc/callback.php:2330
+#: inc/callback.php:2408
 msgid "Data updated successfully"
 msgstr "सफलतापूर्वक अपडेट किए गए डेटा"
 
@@ -2001,7 +2006,7 @@ msgstr "तारीख:% s पर हमसे जुड़ें"
 msgid "Dates / Copy for the landing page..."
 msgstr "लैंडिंग पृष्ठ के लिए दिनांक / प्रतिलिपि।.."
 
-#: inc/wi-frontend-functions.php:2688
+#: inc/wi-frontend-functions.php:2706
 #: inc/class.WebinarignitionPowerupsShortcodes.php:903
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1490
 msgid "Day"
@@ -2015,7 +2020,7 @@ msgstr "अधिसूचना के बाद का दिन"
 msgid "Day Before Notification"
 msgstr "अधिसूचना से पहले दिन"
 
-#: inc/wi-frontend-functions.php:2678
+#: inc/wi-frontend-functions.php:2696
 #: inc/class.WebinarignitionPowerupsShortcodes.php:893
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1480
 msgid "Days"
@@ -2074,7 +2079,7 @@ msgstr "विलंबित"
 msgid "delete"
 msgstr "मिटाना"
 
-#: inc/assets/class-admin-scripts.php:226 UI/app/tab8.php:1673
+#: inc/assets/class-admin-scripts.php:271 UI/app/tab8.php:1673
 msgid "Delete Additional Host"
 msgstr "अतिरिक्त होस्ट हटाएं"
 
@@ -2090,7 +2095,7 @@ msgstr "छवि हटाएं"
 msgid "Delete Logs"
 msgstr "लॉग हटाएं"
 
-#: inc/assets/class-admin-scripts.php:224
+#: inc/assets/class-admin-scripts.php:269
 msgid "Delete Member"
 msgstr "सदस्य हटाएं"
 
@@ -2115,13 +2120,13 @@ msgstr "हटाए गए"
 msgid "Delivery URL"
 msgstr "डिलीवरी URL"
 
-#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
+#: inc/wi-frontend-functions.php:2037 inc/wi-frontend-functions.php:2321
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1145
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1812
 msgid "Descriptions"
 msgstr "वर्णन"
 
-#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
+#: inc/wi-frontend-functions.php:2056 inc/wi-frontend-functions.php:2340
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1831
 msgid "Descriptions off"
@@ -2183,7 +2188,7 @@ msgstr "बहुत देर से तालाबंदी अक्षम �
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:170 UI/app/tab8.php:235
 #: UI/app/tab8.php:342 UI/app/tab8.php:440 UI/app/tab8.php:548
@@ -2229,7 +2234,7 @@ msgstr ""
 "को दूर नहीं करते <strong>{जवाब}</strong> प्लेसहोल्डर टेम्पलेट से, यह के साथ "
 "प्रतिस्थापित किया जाएगा <मजबूत>\"आपका जवाब है,\"</strong> क्षेत्र की सामग्री."
 
-#: inc/assets/class-admin-scripts.php:269
+#: inc/assets/class-admin-scripts.php:314
 msgid "Do you want to notify current attendees?"
 msgstr "क्या आप वर्तमान सहभागियों को सूचित करना चाहते हैं?"
 
@@ -2237,12 +2242,12 @@ msgstr "क्या आप वर्तमान सहभागियों �
 msgid "Documentation on date and time formatting"
 msgstr "दिनांक और समय स्वरूपण पर दस्तावेज़ीकरण"
 
-#: inc/assets/class-admin-scripts.php:223 UI/app/tab8.php:1548
+#: inc/assets/class-admin-scripts.php:268 UI/app/tab8.php:1548
 #: UI/app/tab8.php:1667
 msgid "Doe"
 msgstr "डीओई"
 
-#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:245
+#: inc/Functions/extra_functions.php:604 inc/assets/class-admin-scripts.php:290
 #: UI/opt-in/optin-popup-section-link.php:107
 msgid "Done"
 msgstr "हो गया।"
@@ -2260,9 +2265,9 @@ msgstr "डाउनलोड भुगतान किया संस्कर
 msgid "Draft"
 msgstr "ड्राफ्ट"
 
-#: UI/app/tab3.php:1350 UI/app/tab3.php:1351 UI/app/tab3.php:1352
-#: UI/app/tab3.php:1353 UI/app/tab3.php:1663 UI/app/tab3.php:1668
-#: UI/app/tab3.php:1673 UI/app/tab3.php:1678
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356 UI/app/tab3.php:1636 UI/app/tab3.php:1641
+#: UI/app/tab3.php:1646 UI/app/tab3.php:1651
 msgid "Dropdown Select Field"
 msgstr "ड्रॉपडाउन फ़ील्ड चुनें"
 
@@ -2280,20 +2285,17 @@ msgstr ""
 "फिर से शुरू होगा। MP4 फ़ाइल (बाहरी होस्ट भी) का उपयोग करें और हम CTA को फिर "
 "से शुरू कर सकते हैं और CTA वीडियो के साथ सिंक्रनाइज़ हो जाते हैं।"
 
-#: inc/wi-frontend-functions.php:2005 inc/wi-frontend-functions.php:2289
+#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1131
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1798
 msgid "Duration"
 msgstr "अवधि"
 
-#: inc/schedule_email_live_fn.php:161
-#| msgid "Duration: "
-msgid "Duration:"
-msgstr "मियाद:"
-
-#: inc/callback.php:255 inc/callback.php:892 inc/callback.php:1151
-#: inc/callback.php:2943 inc/lp/partials/registration_page/live-dates.php:70
-#: inc/lp/partials/thank_you_page/ty-ticket-date.php:55
+#. %s: Webinar duration in minutes.
+#: inc/callback.php:258 inc/callback.php:898 inc/callback.php:1222
+#: inc/callback.php:3033 inc/schedule_email_live_fn.php:168
+#: inc/lp/partials/registration_page/live-dates.php:71
+#: inc/lp/partials/thank_you_page/ty-ticket-date.php:90
 #, php-format
 msgid "Duration: %s minutes"
 msgstr "अवधि: %s मिनट"
@@ -2304,7 +2306,7 @@ msgstr "अवधि: %s मिनट"
 msgid "E-mail: %s"
 msgstr "ई-मेल: %s"
 
-#: UI/app/tab3.php:1988
+#: UI/app/tab3.php:1998
 msgid "e.g. * Your data is safe with us *"
 msgstr "जी जी जी * आपका डेटा हमारे साथ सुरक्षित है *"
 
@@ -2372,7 +2374,7 @@ msgstr "जैसे 4 मई"
 msgid "e.g. Mike Smith"
 msgstr "जैसे माइक स्मिथ"
 
-#: UI/app/tab3.php:1979
+#: UI/app/tab3.php:1989
 msgid "e.g. Register For The Webinar"
 msgstr "जैसे वेबिनार के लिए पंजीकरण करें"
 
@@ -2411,8 +2413,9 @@ msgid "e.g. Webinar Starts In:"
 msgstr "जैसे वेबिनार शुरू होता है:"
 
 #: UI/app/tab3.php:445
-msgid "e.g. What Time Is Best For You?"
-msgstr "उदाहरण के लिए आपके लिए कौन सा समय सबसे अच्छा है?"
+#| msgid "e.g. What Time Is Best For You?"
+msgid "e.g. What Time Is Best For You"
+msgstr "उदाहरण के लिए कौन सा समय आपके लिए सबसे अच्छा है"
 
 #: UI/app/tab3.php:785
 msgid "e.g. What You Will Learn On The Webinar..."
@@ -2485,7 +2488,7 @@ msgstr "एहलो (2) विफल: "
 msgid "EHLO failed: "
 msgstr "EHLO में विफल रहा है: "
 
-#: UI/app/tab3.php:1333
+#: inc/class.WebinarignitionManager.php:368 UI/app/tab3.php:1334
 msgid "Email"
 msgstr "ईमेल"
 
@@ -2505,7 +2508,7 @@ msgstr "ईमेल उत्तर"
 msgid "Email Body"
 msgstr "ईमेल बॉडी"
 
-#: UI/app/tab3.php:1567
+#: UI/app/tab3.php:1575
 msgid "Email field"
 msgstr "ईमेल फ़ील्ड"
 
@@ -2595,11 +2598,16 @@ msgstr "ईमेल क्यू एंड ए"
 msgid "Email Queued"
 msgstr "ईमेल कतारबद्ध"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:418
+#| msgid "Required"
+msgid "Email required"
+msgstr "ईमेल आवश्यक है"
+
 #: admin/views/tabs/smtp.php:134
 msgid "Email Sender Settings"
 msgstr "ईमेल प्रेषक सेटिंग्स"
 
-#: inc/schedule_email_live_fn.php:457 inc/schedule_email_live_fn.php:478
+#: inc/schedule_email_live_fn.php:467 inc/schedule_email_live_fn.php:488
 msgid "Email sent to"
 msgstr "ईमेल भेजा गया"
 
@@ -2631,7 +2639,7 @@ msgstr "ईमेल की पुष्टि"
 msgid "Email Verification Code For New Registration"
 msgstr "नए पंजीकरण के लिए ईमेल पुष्टिकरण कोड"
 
-#: inc/callback.php:4208
+#: inc/callback.php:4263
 msgid "Email was successfully sent."
 msgstr "ईमेल सफलतापूर्वक भेजा गया है।"
 
@@ -2716,7 +2724,7 @@ msgstr "सक्षम / अक्षम धन्यवाद / पुष्�
 #: UI/app/tab2.php:368 UI/app/tab2.php:436 UI/app/tab3.php:74
 #: UI/app/tab3.php:101 UI/app/tab3.php:110 UI/app/tab3.php:119
 #: UI/app/tab3.php:127 UI/app/tab3.php:135 UI/app/tab3.php:143
-#: UI/app/tab3.php:151 UI/app/tab3.php:2028 UI/app/tab6.php:80
+#: UI/app/tab3.php:151 UI/app/tab3.php:2038 UI/app/tab6.php:80
 #: UI/app/tab6.php:114 UI/app/tab6.php:605 UI/app/tab6.php:613
 #: UI/app/tab8.php:58 UI/app/tab8.php:235 UI/app/tab8.php:440
 #: UI/app/tab8.php:645 UI/app/tab8.php:848 UI/app/tab8.php:1052
@@ -2766,9 +2774,40 @@ msgid "Enter a valid product URL. Ex: https://your-domain.com/my-product"
 msgstr ""
 "एक मान्य उत्पाद URL दर्ज करें. उदा.: https://your-domain.com/my-product"
 
-#: UI/app/tab3.php:1479
+#: UI/app/tab3.php:1337 UI/app/tab3.php:1338 UI/app/tab3.php:1339
+#: UI/app/tab3.php:1340
+msgid "Enter custom field"
+msgstr "कस्टम फ़ील्ड दर्ज करें"
+
+#: UI/app/tab3.php:1483
 msgid "Enter each dropdown option on a new line."
 msgstr "एक नई लाइन पर प्रत्येक ड्रॉपडाउन विकल्प दर्ज करें । "
+
+#: inc/class.WebinarignitionManager.php:361 UI/app/tab3.php:1334
+msgid "Enter email"
+msgstr "ईमेल दर्ज करें"
+
+#: inc/class.WebinarignitionManager.php:363 UI/app/tab3.php:1330
+#| msgid "Enter Your First Name..."
+msgid "Enter first name"
+msgstr "पहला नाम दर्ज करें"
+
+#: inc/class.WebinarignitionManager.php:364 UI/app/tab3.php:1331
+#| msgid "Enter Your Last Name..."
+msgid "Enter last name"
+msgstr "अंतिम नाम दर्ज करें"
+
+#: UI/app/tab3.php:1333
+msgid "Enter participation reason"
+msgstr "भागीदारी का कारण दर्ज करें"
+
+#: inc/class.WebinarignitionManager.php:362 UI/app/tab3.php:1335
+msgid "Enter phone number"
+msgstr "फ़ोन नंबर दर्ज करें"
+
+#: UI/app/tab3.php:1344
+msgid "Enter text"
+msgstr "पाठ दर्ज करें"
 
 #: UI/app/tab6.php:41
 msgid ""
@@ -2793,54 +2832,43 @@ msgid ""
 msgstr ""
 "यहां वीडियो/एम्बेडिंग कोड/आदि का आईफ्रेम स्रोत दर्ज करें। WP शॉर्टकोड भी काम."
 
-#: inc/lp/partials/webinar_page/webinar_qa.php:25
+#: UI/app/tab3.php:1332
+msgid "Enter title"
+msgstr "शीर्षक दर्ज करें"
+
+#: inc/shortcode_widget.php:179 inc/lp/partials/webinar_page/webinar_qa.php:25
 #: inc/lp/partials/webinar_page/partials/qa-form.php:46
-msgid "Enter Your Best Email..."
-msgstr "अपना सर्वश्रेष्ठ ईमेल दर्ज करें । .."
+#| msgid "Enter your email:"
+msgid "Enter your email"
+msgstr "अपना ईमेल दर्ज करें"
 
-#: inc/shortcode_widget.php:179
-msgid "Enter your email address... "
-msgstr "अपना ईमेल पता दर्ज करें । .. "
-
-#: inc/class.WebinarignitionManager.php:343
-msgid "Enter your email:"
-msgstr "अपना ईमेल दर्ज करें:"
-
-#: inc/lp/partials/registration_page/optin-form-generate.php:199
-msgid "Enter Your First Name..."
-msgstr "अपना पहला नाम दर्ज करें । .."
-
-#: inc/class.WebinarignitionManager.php:345
-msgid "Enter your first name:"
-msgstr "अपना पहला नाम दर्ज करें:"
+#: inc/lp/partials/registration_page/optin-form-generate.php:238
+#| msgid "Enter your first name:"
+msgid "Enter your first name"
+msgstr "अपना पहला नाम दर्ज करें"
 
 #: inc/lp/partials/webinar_page/webinar_qa.php:20
-#: inc/lp/partials/registration_page/optin-form-generate.php:184
+#: inc/lp/partials/registration_page/optin-form-generate.php:205
 #: inc/lp/partials/webinar_page/partials/qa-form.php:36
-msgid "Enter Your Full Name..."
-msgstr "अपना पूरा नाम दर्ज करें । .."
-
-#: inc/class.WebinarignitionManager.php:346
-msgid "Enter Your Last Name..."
-msgstr "अपना अंतिम नाम दर्ज करें । .."
-
-#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
-msgid "Enter Your Mobile Phone Number..."
-msgstr "अपना मोबाइल फ़ोन नंबर दर्ज करें । .."
+#| msgid "Enter Your Full Name..."
+msgid "Enter your full name"
+msgstr "अपना पूरा नाम दर्ज करें"
 
 #: inc/shortcode_widget.php:178
-msgid "Enter your name... "
-msgstr "अपना नाम दर्ज करें । .. "
+#| msgid "Enter your name... "
+msgid "Enter your name"
+msgstr "अपना नाम दर्ज करें"
 
-#: inc/class.WebinarignitionManager.php:344
-msgid "Enter Your Phone Number..."
-msgstr "अपना फ़ोन नंबर दर्ज करें । .."
+#: inc/lp/partials/thank_you_page/partials/sms-form.php:12
+#| msgid "Enter Your Phone Number..."
+msgid "Enter your phone number"
+msgstr "अपना फ़ोन नंबर दर्ज करें"
 
 #: admin/views/tabs/webhooks_form.php:148
 msgid "Equal"
 msgstr "समान"
 
-#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:950
+#: inc/class.WebinarignitionLicense.php:806 inc/callback.php:960
 #: inc/class.WebinarignitionAjax.php:15 inc/class.WebinarignitionAjax.php:21
 #: inc/class.WebinarignitionAjax.php:42 inc/class.WebinarignitionAjax.php:66
 #: inc/class.WebinarignitionAjax.php:80 inc/class.WebinarignitionAjax.php:88
@@ -2856,14 +2884,14 @@ msgstr "त्रुटि"
 msgid "Error occurs in sending email!."
 msgstr "ईमेल भेजने में त्रुटि होती है!"
 
-#: inc/schedule_email_live_fn.php:282 inc/schedule_email_live_fn.php:547
-#: inc/schedule_email_live_fn.php:551
+#: inc/schedule_email_live_fn.php:292 inc/schedule_email_live_fn.php:557
+#: inc/schedule_email_live_fn.php:561
 msgid "Error sending TXT to"
 msgstr "टीएक्सटी भेजने में त्रुटि"
 
-#: inc/schedule_email_live_fn.php:186 inc/schedule_email_live_fn.php:215
-#: inc/schedule_email_live_fn.php:462 inc/schedule_email_live_fn.php:472
-#: inc/schedule_email_live_fn.php:483 inc/schedule_email_live_fn.php:493
+#: inc/schedule_email_live_fn.php:196 inc/schedule_email_live_fn.php:225
+#: inc/schedule_email_live_fn.php:472 inc/schedule_email_live_fn.php:482
+#: inc/schedule_email_live_fn.php:493 inc/schedule_email_live_fn.php:503
 msgid "ERROR:: Email could not be sent to"
 msgstr "त्रुटि:: ईमेल नहीं भेजा जा सका"
 
@@ -2883,7 +2911,7 @@ msgstr "घटना का समय"
 msgid "Event Timezone"
 msgstr "इवेंट टाइमज़ोन"
 
-#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:616
+#: UI/create.php:61 vendor/webinarignitiongrid/class.wig.php:618
 #: vendor/webinarignitiongrid/includes/shortcode/shortcode.php:118
 msgid "Evergreen"
 msgstr "हर ग्रीन"
@@ -2997,9 +3025,10 @@ msgstr "पूर्व. महीने"
 msgid "Ex. Order Your Copy Now"
 msgstr "पूर्व. अब अपनी कॉपी ऑर्डर करें"
 
-#: UI/app/tab3.php:1779
-msgid "Ex. Please confirm that you:"
-msgstr "पूर्व. कृपया पुष्टि करें कि आप:"
+#: UI/app/tab3.php:1787
+#| msgid "Ex. Please confirm that you:"
+msgid "Ex. Please confirm that you"
+msgstr "पूर्व। कृपया पुष्टि करें कि आप"
 
 #: UI/app/tab2.php:357
 msgid "Ex. Please Wait - Webinar Is Loading..."
@@ -3125,13 +3154,13 @@ msgstr "उदाहरण: 5 (डिफ़ॉल्ट से 7)"
 msgid "Example: [advanced_iframe width=\"100%\" height=\"100\"]"
 msgstr "उदाहरण: [advanced_iframe चौड़ाई =\"100%\" ऊंचाई =\"100\"]"
 
-#: inc/wi-frontend-functions.php:2013 inc/wi-frontend-functions.php:2297
+#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1139
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1806
 msgid "Exit Fullscreen"
 msgstr "फुलस्क्रीन से बाहर निकलें"
 
-#: UI/dash.php:272
+#: UI/dash.php:273
 msgid "Experience WebinarIgnition live:"
 msgstr "वेबिनारइग्निशन लाइव का अनुभव करें:"
 
@@ -3187,7 +3216,7 @@ msgstr "अतिरिक्त सेटिंग्स> सुरक्षि
 msgid "Extra Settings:"
 msgstr "अतिरिक्त सेटिंग्स:"
 
-#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:786 UI/app/tab6.php:156
+#: UI/create.php:88 inc/Functions/DateTimeFunctions.php:792 UI/app/tab6.php:156
 msgid "F j, Y"
 msgstr "एफ जे, वाई"
 
@@ -3208,48 +3237,55 @@ msgstr "एन्क्रिप्शन शुरू करने में �
 msgid "Field"
 msgstr "खेत"
 
-#: UI/app/tab3.php:1417
+#: UI/app/tab3.php:1421
 msgid "Field label / placeholder:"
 msgstr "फ़ील्ड लेबल / प्लेसहोल्डर:"
 
-#: UI/app/tab3.php:1472
+#: UI/app/tab3.php:1476
 msgid "Field label:"
 msgstr "फील्ड लेबल:"
 
-#: UI/app/tab3.php:1539
+#: UI/app/tab3.php:1543
 msgid "Field name:"
 msgstr "क्षेत्र का नाम:"
 
-#: UI/app/tab3.php:1476
+#: UI/app/tab3.php:1480
 msgid "Field options:"
 msgstr "फ़ील्ड विकल्प:"
 
 #: inc/class.WebinarignitionAjax.php:102
+#: inc/lp/partials/registration_page/optin-form-generate.php:498
+#: inc/lp/partials/registration_page/optin-form-generate.php:530
+#: inc/lp/partials/registration_page/optin-form-generate.php:562
+#: inc/lp/partials/registration_page/optin-form-generate.php:592
+#: inc/lp/partials/registration_page/optin-form-generate.php:658
+#: inc/lp/partials/registration_page/optin-form-generate.php:718
 msgid "Field required"
 msgstr "फ़ील्ड आवश्यक है"
 
-#: UI/app/tab3.php:1515
+#: UI/app/tab3.php:1519
 msgid "Field Type (Hidden):"
 msgstr "फ़ील्ड प्रकार (छिपा हुआ):"
 
-#: UI/app/tab3.php:1406 UI/app/tab3.php:1434 UI/app/tab3.php:1461
+#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
 msgid "Field Type (Visible):"
 msgstr "फ़ील्ड प्रकार (दृश्यमान):"
 
-#: UI/app/tab3.php:1543
+#: UI/app/tab3.php:1547
 msgid "Field value:"
 msgstr "फ़ील्ड मान:"
 
-#: inc/callback.php:183 inc/callback.php:1099 inc/callback.php:1316
-#: inc/callback.php:2871
+#: inc/callback.php:183 inc/callback.php:1157 inc/callback.php:1386
+#: inc/callback.php:2960
 msgid "Firing registration email"
 msgstr "इलेक्ट्रिक रजिस्ट्रेशन ईमेल"
 
-#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:68
+#: inc/WebinarIgnition_Logs.php:260 inc/assets/class-frontend-scripts.php:74
 msgid "First"
 msgstr "पहले"
 
-#: UI/app/tab3.php:1330
+#: inc/class.WebinarignitionManager.php:370 UI/app/tab3.php:1330
+#: inc/lp/partials/registration_page/optin-form-generate.php:226
 msgid "First Name"
 msgstr "पहला नाम"
 
@@ -3257,9 +3293,13 @@ msgstr "पहला नाम"
 msgid "First Name (required)"
 msgstr "पहला नाम (आवश्यक)"
 
-#: UI/app/tab3.php:1555
+#: UI/app/tab3.php:1559
 msgid "First Name field"
 msgstr "पहला नाम फ़ील्ड"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:249
+msgid "First name required"
+msgstr "प्रथम नाम आवश्यक"
 
 #: UI/app/tab3.php:63 UI/app/tab3.php:278 UI/app/tab3.php:354
 msgid "Fixed"
@@ -3321,7 +3361,7 @@ msgstr ""
 "भविष्य की तारीख के वेबिनार के लिए, उपयोगकर्ताओं को पंजीकरण के बाद "
 "धन्यवाद/पुष्टि पृष्ठ पर भेजा जाएगा ।  आप इसे यहां अक्षम कर सकते हैं । .."
 
-#: UI/app/tab3.php:1484
+#: UI/app/tab3.php:1488
 msgid ""
 "For more control, you may specify both a value (save to database) and label "
 "(visible in dropdown) like this:"
@@ -3362,24 +3402,24 @@ msgstr "न करे"
 msgid "FORM"
 msgstr "रूप"
 
-#: UI/app/tab3.php:1735 UI/app/tab3.php:1754 UI/app/tab3.php:1762
+#: UI/app/tab3.php:1743 UI/app/tab3.php:1762 UI/app/tab3.php:1770
 msgid "Form Action URL:"
 msgstr "फार्म कार्रवाई URL:"
 
-#: UI/app/tab3.php:1729
+#: UI/app/tab3.php:1737
 msgid "Form Builder"
 msgstr "फॉर्म बिल्डर"
 
-#: UI/app/tab3.php:1739
+#: UI/app/tab3.php:1747
 msgid "Form Method:"
 msgstr "बनाने की विधि:"
 
 #: inc/class.WebinarignitionLicense.php:148 UI/index.php:90 UI/index.php:134
-#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:625
+#: UI/index.php:135 vendor/webinarignitiongrid/class.wig.php:627
 msgid "Free"
 msgstr "उचित"
 
-#: UI/dash.php:270
+#: UI/dash.php:271
 msgid "free setup, training and consulting"
 msgstr "नि: शुल्क सेटअप, प्रशिक्षण और परामर्श"
 
@@ -3408,10 +3448,15 @@ msgid "From Name"
 msgstr "नाम से"
 
 #: UI/app/tab1.php:824
+#: inc/lp/partials/registration_page/optin-form-generate.php:193
 msgid "Full Name"
 msgstr "पूरा नाम"
 
-#: inc/wi-frontend-functions.php:2854
+#: inc/lp/partials/registration_page/optin-form-generate.php:217
+msgid "Full name required"
+msgstr "पूरा नाम आवश्यक है"
+
+#: inc/wi-frontend-functions.php:2872
 msgid "Full Name, E-mail, Created, Status, Question, Answer"
 msgstr "पूरा नाम, ई-मेल, बनाया, स्थिति, प्रश्न, उत्तर"
 
@@ -3419,7 +3464,7 @@ msgstr "पूरा नाम, ई-मेल, बनाया, स्थित�
 msgid "Full Name: "
 msgstr "पूरा नाम: "
 
-#: inc/wi-frontend-functions.php:2012 inc/wi-frontend-functions.php:2296
+#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1138
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1805
 msgid "Fullscreen"
@@ -3430,11 +3475,11 @@ msgstr "पूर्णस्क्रीन"
 msgid "g:i A"
 msgstr "जी: मैं ए"
 
-#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:623
+#: UI/create.php:484 inc/Functions/DateTimeFunctions.php:629
 msgid "g:i a"
 msgstr "जी: मैं ए"
 
-#: UI/app/tab3.php:1774
+#: UI/app/tab3.php:1782
 msgid "GDPR Heading"
 msgstr "GDPR शीर्षक"
 
@@ -3472,7 +3517,7 @@ msgstr "ऑर्डर कोड प्राप्त करें"
 msgid "get plan here"
 msgstr "यहां योजना प्राप्त करें"
 
-#: UI/app/tab3.php:2025
+#: UI/app/tab3.php:2035
 msgid "Get Registration Notices"
 msgstr "पंजीकरण नोटिस प्राप्त करें"
 
@@ -3582,7 +3627,7 @@ msgstr "पंजीकरण पृष्ठ पर जाएं"
 msgid "Go Ultimate"
 msgstr "अंतिम हो जाओ"
 
-#: inc/wi-frontend-templates-functions.php:1760
+#: inc/wi-frontend-templates-functions.php:1776
 #: inc/lp/thankyou_cp_preview.php:361 inc/lp/thankyou_cp_preview.php:376
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:41
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:75
@@ -3613,10 +3658,10 @@ msgstr "महान रजिस्टर की सुविधा देत�
 msgid "Greater Than (number)"
 msgstr "इससे बड़ा (संख्या)"
 
-#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
+#: inc/wi-frontend-functions.php:2042 inc/wi-frontend-functions.php:2326
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1150
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1481
-#: UI/app/tab3.php:1492
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1817 UI/app/tab3.php:1485
+#: UI/app/tab3.php:1496
 msgid "Green"
 msgstr "ग्रीन"
 
@@ -3652,13 +3697,12 @@ msgstr "एच: मैं"
 msgid "has asked a question in the"
 msgstr "में एक सवाल पूछा है"
 
-#: inc/callback.php:1236 inc/callback.php:1359
+#: inc/callback.php:1307 inc/callback.php:1429
 msgid "has just registered for your webinar"
 msgstr "आप अपने Webinar के लिए साइन अप कर रहे हैं"
 
-#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:142
-#: inc/ex/ex.php:57 inc/ex/ex-example.php:57
-#: inc/lp/partials/registration_page/optin-form-generate.php:422
+#: inc/shortcode_widget.php:198 inc/assets/class-frontend-scripts.php:152
+#: inc/ex/ex.php:61 inc/ex/ex-example.php:61
 msgid "Have read and understood our Privacy Policy"
 msgstr "हमारी गोपनीयता नीति को पढ़ा और समझा है"
 
@@ -3703,7 +3747,7 @@ msgstr "शीर्षकों का रंग"
 msgid "Hello"
 msgstr "नमस्ते"
 
-#: UI/app/tab3.php:1497
+#: UI/app/tab3.php:1501
 msgid "Help?"
 msgstr "मदद?"
 
@@ -3732,7 +3776,7 @@ msgstr "यहाँ वे एक इनाम अनलॉक जब दिख
 msgid "Here is the webinar information you've just signed up for..."
 msgstr "यहां वह वेबिनार जानकारी है जिसके लिए आपने अभी साइन अप किया है । .."
 
-#: inc/class.WebinarignitionManager.php:1592
+#: inc/class.WebinarignitionManager.php:1619
 msgid "Here is your email verification code."
 msgstr "यहाँ आपका ईमेल पुष्टिकरण कोड है।"
 
@@ -3821,11 +3865,11 @@ msgstr "नमस्ते %s,"
 msgid "Hi %s."
 msgstr "नमस्ते %s."
 
-#: UI/app/tab3.php:1445
+#: UI/app/tab3.php:1449
 msgid "Hidden Field Value:"
 msgstr "हिडन फील्ड वैल्यू:"
 
-#: UI/app/tab3.php:1682
+#: UI/app/tab3.php:1655
 msgid "Hidden Fields"
 msgstr "छिपे हुए क्षेत्र"
 
@@ -3886,11 +3930,11 @@ msgstr "मेजबान"
 msgid "Host Email Address"
 msgstr "होस्ट ईमेल पता"
 
-#: inc/assets/class-admin-scripts.php:220
+#: inc/assets/class-admin-scripts.php:265
 msgid "Host Member First Name"
 msgstr "मेजबान सदस्य पहला नाम"
 
-#: inc/assets/class-admin-scripts.php:221
+#: inc/assets/class-admin-scripts.php:266
 msgid "Host Member Last Name"
 msgstr "मेजबान सदस्य अंतिम नाम"
 
@@ -3917,7 +3961,7 @@ msgstr "मेज़बान:"
 msgid "host@example.com"
 msgstr "host@example.com"
 
-#: inc/assets/class-admin-scripts.php:219 UI/app/tab8.php:1649
+#: inc/assets/class-admin-scripts.php:264 UI/app/tab8.php:1649
 msgid "host_member_email@example.com"
 msgstr "host_member_email@example.com"
 
@@ -3932,7 +3976,7 @@ msgstr "मेजबान"
 msgid "Hosts: %s"
 msgstr "होस्ट: %s"
 
-#: inc/wi-frontend-functions.php:2689
+#: inc/wi-frontend-functions.php:2707
 #: inc/class.WebinarignitionPowerupsShortcodes.php:904
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1491
 msgid "Hour"
@@ -3946,7 +3990,7 @@ msgstr "अधिसूचना के बाद घंटे"
 msgid "Hour Before Notification"
 msgstr "अधिसूचना से एक घंटा पहले"
 
-#: inc/wi-frontend-functions.php:2679
+#: inc/wi-frontend-functions.php:2697
 #: inc/class.WebinarignitionPowerupsShortcodes.php:894
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1481
 msgid "Hours"
@@ -3981,7 +4025,7 @@ msgstr "http://yoursite.com/banner-image.png"
 msgid "http://yoursite.com/cta-image.png"
 msgstr "http://yoursite.com/cta-image.png"
 
-#: UI/app/tab3.php:1967
+#: UI/app/tab3.php:1977
 msgid "http://yoursite.com/custom-optin-image.png"
 msgstr "http://yoursite.com/custom-optin-image.png"
 
@@ -4001,7 +4045,20 @@ msgstr "http://yoursite.com/webinar-name"
 msgid "https://webinarignition.com"
 msgstr "https://webinarignition.com"
 
-#: inc/wi-frontend-templates-functions.php:1804
+#: inc/lp/partials/registration_page/optin-form-generate.php:775
+#| msgid "Accept our Terms &amp; Conditions"
+msgid "I accept the Terms & Conditions"
+msgstr "मैं नियम और शर्तें स्वीकार करता हूं"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:744
+msgid "I have read and understood the Privacy Policy"
+msgstr "मैंने गोपनीयता नीति को पढ़ा और समझा है"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:808
+msgid "I want to be added to your mailing list"
+msgstr "मैं आपकी मेलिंग सूची में शामिल होना चाहता हूं"
+
+#: inc/wi-frontend-templates-functions.php:1820
 #: inc/lp/thankyou_cp_preview.php:366 inc/lp/thankyou_cp_preview.php:381
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:46
 #: inc/lp/partials/thank_you_page/ty-calendar-reminder.php:84
@@ -4019,7 +4076,7 @@ msgstr "राजनैतिक / Outlook बटन की नकल"
 msgid "id:"
 msgstr "परिचय:"
 
-#: inc/assets/class-admin-scripts.php:242
+#: inc/assets/class-admin-scripts.php:287
 msgid ""
 "If all went well, the data should be in your autoresponder list. Check your "
 "autoresponder list to confirm."
@@ -4035,7 +4092,7 @@ msgstr ""
 "यदि सब कुछ ठीक हो गया, तो डेटा आपकी ऑटोरेस्पोन्डर सूची में होना चाहिए। "
 "पुष्टि करने के लिए अपनी ऑटोरेस्पोन्डर सूची देखें।"
 
-#: inc/assets/class-frontend-scripts.php:59
+#: inc/assets/class-frontend-scripts.php:65
 msgid ""
 "If Mix iframe non iframe Shortcode, it won't work properly and it's not "
 "recommended. If you have an [advanced_iframe...] shortcode and you want to "
@@ -4206,7 +4263,7 @@ msgid "If you select overlay, CTA section will cover your webinar video."
 msgstr ""
 "यदि आप ओवरले का चयन करते हैं, तो CTA अनुभाग आपके वेबिनार वीडियो को कवर करेगा।"
 
-#: UI/app/tab3.php:1489
+#: UI/app/tab3.php:1493
 msgid "If you want allow empty value put like this:"
 msgstr "यदि आप खाली मान को इस तरह रखना चाहते हैं:"
 
@@ -4339,7 +4396,7 @@ msgstr ""
 "नि: शुल्क संस्करण में: आप असीमित पंजीकरण के साथ असीमित लाइव वेबिनार बना सकते "
 "हैं, लेकिन पुराने वेबिनार कक्ष डिजाइन के साथ।"
 
-#: inc/assets/class-admin-scripts.php:239
+#: inc/assets/class-admin-scripts.php:284
 msgid "In order to test your AR integration setup, these steps may help:"
 msgstr "अपने एआर एकीकरण सेटअप का परीक्षण करने के लिए, ये चरण मदद कर सकते हैं:"
 
@@ -4350,7 +4407,7 @@ msgid ""
 msgstr ""
 "कंसोल में, आपको अपने लीड, प्रश्न, कॉल-टू-एक्शन (केवल लाइव) मिलेंगे । .."
 
-#: inc/assets/class-admin-scripts.php:241
+#: inc/assets/class-admin-scripts.php:286
 msgid ""
 "In the new window, fill in the registration form with dummy info for testing,"
 " then click <strong>register</strong>."
@@ -4392,7 +4449,8 @@ msgstr "अंतिम संस्करण में: आपके पास 
 msgid "Inactive"
 msgstr "निष्क्रिय"
 
-#: UI/dash.php:269
+#. %s: website page link.
+#: UI/dash.php:270
 #, php-format
 msgid "including %s"
 msgstr "%s सहित"
@@ -4474,8 +4532,8 @@ msgstr "अपनी VideoSDK गुप्त कुंजी यहां इ�
 msgid "Insert Image"
 msgstr "छवि डालें"
 
-#: inc/assets/class-admin-scripts.php:129
-#: inc/assets/class-admin-scripts.php:155
+#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:190
 msgid "Insert image"
 msgstr "छवि डालें"
 
@@ -4483,7 +4541,7 @@ msgstr "छवि डालें"
 msgid "Insert test email address from mail-tester.com"
 msgstr "से परीक्षण ईमेल पता डालें mail-tester.com"
 
-#: inc/assets/class-admin-scripts.php:131
+#: inc/assets/class-admin-scripts.php:192
 msgid "Insert video"
 msgstr "वीडियो डालें"
 
@@ -4493,12 +4551,12 @@ msgstr "उन्नत Iframe स्थापित करें"
 
 #: inc/autowebinar_get_dates.php:149
 #: vendor/webinarignitiongrid/class.wig.php:367
-#: vendor/webinarignitiongrid/class.wig.php:412
-#: vendor/webinarignitiongrid/class.wig.php:553
+#: vendor/webinarignitiongrid/class.wig.php:415
+#: vendor/webinarignitiongrid/class.wig.php:555
 msgid "Instant Access"
 msgstr "त्वरित पहुँच"
 
-#: UI/app/tab3.php:2015
+#: UI/app/tab3.php:2025
 msgid ""
 "Instead of redirecting the user to the WebinarIgnition confirmation page, "
 "the user will be redirected to a custom thank you page that you define here."
@@ -4527,7 +4585,7 @@ msgstr ""
 msgid "Integration"
 msgstr "एकीकरण"
 
-#: inc/assets/class-admin-scripts.php:244
+#: inc/assets/class-admin-scripts.php:289
 msgid "Integration Tutorials"
 msgstr "एकीकरण ट्यूटोरियल"
 
@@ -4589,7 +4647,7 @@ msgstr ""
 msgid "j. F Y"
 msgstr "ज. एफ वाई"
 
-#: inc/assets/class-admin-scripts.php:222 UI/app/tab8.php:1539
+#: inc/assets/class-admin-scripts.php:267 UI/app/tab8.php:1539
 #: UI/app/tab8.php:1658
 msgid "John"
 msgstr "जॉन"
@@ -4612,7 +4670,8 @@ msgstr "john.doe@maildomain.com"
 msgid "john.smith@gmail.com"
 msgstr "john.smith@gmail.com"
 
-#: UI/dash.php:275
+#. %s: website page link.
+#: UI/dash.php:277
 #, php-format
 msgid "Join the %s"
 msgstr "%s में शामिल हों"
@@ -4681,7 +4740,7 @@ msgstr "बस एसएमएस अनुस्मारक फार्म"
 msgid "KB article: Paid webinars"
 msgstr "KB आलेख: भुगतान वेबिनार"
 
-#: UI/app/tab3.php:2005
+#: UI/app/tab3.php:2015
 msgid "Keep Default"
 msgstr "डिफ़ॉल्ट रखें"
 
@@ -4689,12 +4748,12 @@ msgstr "डिफ़ॉल्ट रखें"
 msgid "Keep Defaults"
 msgstr "चूक रखें"
 
-#: inc/assets/class-admin-scripts.php:257
+#: inc/assets/class-admin-scripts.php:302
 msgid "Kindly select a future date instead of previous to save the webinar."
 msgstr ""
 "वेबिनार को सहेजने के लिए कृपया पिछले के बजाय भविष्य की तारीख का चयन करें।"
 
-#: inc/assets/class-admin-scripts.php:256
+#: inc/assets/class-admin-scripts.php:301
 msgid ""
 "Kindly select a future date instead of previous to save the webinar. Hint: "
 "If like to do an instant participant test, register for webinar from "
@@ -4749,11 +4808,11 @@ msgstr "लैंडिंग पृष्ठ सेटिंग:"
 msgid "Language"
 msgstr "भाषा"
 
-#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:69
+#: inc/WebinarIgnition_Logs.php:288 inc/assets/class-frontend-scripts.php:75
 msgid "Last"
 msgstr "अंतिम"
 
-#: UI/app/tab3.php:1331
+#: inc/class.WebinarignitionManager.php:371 UI/app/tab3.php:1331
 msgid "Last Name"
 msgstr "अंतिम नाम"
 
@@ -4761,9 +4820,13 @@ msgstr "अंतिम नाम"
 msgid "Last Name (required)"
 msgstr "अंतिम नाम (आवश्यक)"
 
-#: UI/app/tab3.php:1559
+#: UI/app/tab3.php:1563
 msgid "Last Name field"
 msgstr "अंतिम नाम फ़ील्ड"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:285
+msgid "Last name required"
+msgstr "अंतिम नाम की आवश्यकता है"
 
 #: UI/app/tab2.php:1483 UI/app/tab2.php:1562
 msgid "Latecomer Redirect URL"
@@ -4853,7 +4916,7 @@ msgstr "सीमा %s में रीसेट की जाएगी."
 msgid "Link To WebinarIgnition"
 msgstr "लिंक करने के लिए WebinarIgnition"
 
-#: inc/wi-frontend-functions.php:2007 inc/wi-frontend-functions.php:2291
+#: inc/wi-frontend-functions.php:2025 inc/wi-frontend-functions.php:2309
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1133
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1800
 msgid "LIVE"
@@ -4933,7 +4996,7 @@ msgstr "लाइव वेबिनार रंग"
 msgid "Live Webinar Copy"
 msgstr "लाइव वेबिनार कॉपी"
 
-#: UI/dash.php:276
+#: UI/dash.php:278
 #| msgid "live webinar next Thursday"
 msgid "live webinar next Thursday (English)"
 msgstr "लाइव वेबिनार अगले गुरुवार (अंग्रेजी)"
@@ -4947,7 +5010,7 @@ msgstr "लाइव वेबिनार URL अनुभाग"
 msgid "Livestreamingservice dashboard URL"
 msgstr "Livestreamingservice डैशबोर्ड URL"
 
-#: inc/wi-frontend-functions.php:2010 inc/wi-frontend-functions.php:2294
+#: inc/wi-frontend-functions.php:2028 inc/wi-frontend-functions.php:2312
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1136
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1803
 msgid "Loaded"
@@ -4962,11 +5025,11 @@ msgstr "उपलब्ध तिथियाँ लोड हो रही ह�
 msgid "Loading URL..."
 msgstr "यूआरएल लोड हो रहा है । .."
 
-#: inc/assets/class-frontend-scripts.php:64
+#: inc/assets/class-frontend-scripts.php:70
 msgid "Loading..."
 msgstr "लोड हो रहा है । .."
 
-#: inc/callback.php:2635
+#: inc/callback.php:2713
 msgid "Local Time"
 msgstr "स्थानीय समय"
 
@@ -4992,14 +5055,14 @@ msgstr ""
 "ऐसा लगता है कि आप पहले से ही इस वेबिनार को किसी अन्य डिवाइस/ब्राउज़र पर देख "
 "रहे हैं । "
 
-#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
+#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1153
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1820
 msgid "Magenta"
 msgstr "मैग्नीशियम"
 
-#: inc/schedule_email_live_fn.php:183 inc/schedule_email_live_fn.php:212
-#: inc/schedule_email_live_fn.php:468 inc/schedule_email_live_fn.php:489
+#: inc/schedule_email_live_fn.php:193 inc/schedule_email_live_fn.php:222
+#: inc/schedule_email_live_fn.php:478 inc/schedule_email_live_fn.php:499
 msgid "Mail Sent."
 msgstr "मेल भेजा।"
 
@@ -5011,11 +5074,11 @@ msgstr "मेल-परीक्षक ईमेल पता"
 msgid "MailChimp Integration Tutorial"
 msgstr "MailChimp एकीकरण ट्यूटोरियल"
 
-#: UI/app/tab3.php:1357
+#: UI/app/tab3.php:1360
 msgid "Mailing List"
 msgstr "मेलिंग सूची"
 
-#: UI/app/tab3.php:1586
+#: UI/app/tab3.php:1594
 msgid "Mailing List Checkbox"
 msgstr "मेलिंग सूची चेकबॉक्स"
 
@@ -5083,8 +5146,8 @@ msgstr "अपने लीड प्रबंधित करें"
 msgid "Map"
 msgstr "मानचित्र"
 
-#: UI/app/tab3.php:1410 UI/app/tab3.php:1438 UI/app/tab3.php:1465
-#: UI/app/tab3.php:1519
+#: UI/app/tab3.php:1414 UI/app/tab3.php:1442 UI/app/tab3.php:1469
+#: UI/app/tab3.php:1523
 msgid "Map to AR Form Field"
 msgstr "मैप टू (एआर फॉर्म फील्ड):"
 
@@ -5101,7 +5164,7 @@ msgstr "मीडिया लाइब्रेरी"
 msgid "Meeting"
 msgstr "मीटिंग"
 
-#: inc/assets/class-admin-scripts.php:217 UI/app/tab8.php:1645
+#: inc/assets/class-admin-scripts.php:262 UI/app/tab8.php:1645
 msgid "Member Email"
 msgstr "सदस्य ईमेल"
 
@@ -5141,19 +5204,19 @@ msgstr "मेटा साइट शीर्षक"
 msgid "Mini Countdown Area"
 msgstr "मिनी उलटी गिनती क्षेत्र"
 
-#: inc/wi-frontend-functions.php:2690
+#: inc/wi-frontend-functions.php:2708
 #: inc/class.WebinarignitionPowerupsShortcodes.php:905
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1492
 msgid "Minute"
 msgstr "मिनट"
 
-#: inc/wi-frontend-functions.php:2680
+#: inc/wi-frontend-functions.php:2698
 #: inc/class.WebinarignitionPowerupsShortcodes.php:895
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1482
 msgid "Minutes"
 msgstr "मिनट"
 
-#: inc/schedule_email_live_fn.php:161 admin/messages/free-license.php:42
+#: admin/messages/free-license.php:42
 msgid "minutes"
 msgstr "मिनट"
 
@@ -5169,13 +5232,13 @@ msgstr "आधुनिक webinar टैब"
 msgid "Monday"
 msgstr "सोमवार"
 
-#: inc/wi-frontend-functions.php:2686
+#: inc/wi-frontend-functions.php:2704
 #: inc/class.WebinarignitionPowerupsShortcodes.php:901
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1488
 msgid "Month"
 msgstr "महीना"
 
-#: inc/wi-frontend-functions.php:2676
+#: inc/wi-frontend-functions.php:2694
 #: inc/class.WebinarignitionPowerupsShortcodes.php:891
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1478
 msgid "Months"
@@ -5189,7 +5252,7 @@ msgstr ""
 "अपने वेबिनार रूम, वीडियो ओवरले या साइडबार पर प्रासंगिक सामग्री दिखाकर अपनी "
 "बिक्री बढ़ाने के लिए एकाधिक कॉल-टू-एक्शन"
 
-#: inc/wi-frontend-functions.php:2014 inc/wi-frontend-functions.php:2298
+#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1140
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1807
 msgid "Mute"
@@ -5207,7 +5270,7 @@ msgstr "नाम फ़ील्ड प्लेसहोल्डर"
 msgid "Name will be also used for pretty url. ie:"
 msgstr "नाम भी सुंदर यूआरएल के लिए इस्तेमाल किया जाएगा. अर्थात:"
 
-#: UI/app/tab3.php:2042 UI/app/tab8.php:184 UI/app/tab8.php:356
+#: UI/app/tab3.php:2052 UI/app/tab8.php:184 UI/app/tab8.php:356
 #: UI/app/tab8.php:563 UI/app/tab8.php:765 UI/app/tab8.php:968
 #: UI/app/tab8.php:1172
 msgid "name@example.com"
@@ -5245,17 +5308,17 @@ msgstr "नई फ़ील्ड का नाम"
 msgid "New field value"
 msgstr "नया फ़ील्ड मान"
 
-#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:661
-#: inc/callback.php:1099 inc/callback.php:1316 inc/callback.php:2857
-#: inc/callback.php:2871
+#: inc/callback.php:169 inc/callback.php:183 inc/callback.php:666
+#: inc/callback.php:1157 inc/callback.php:1386 inc/callback.php:2946
+#: inc/callback.php:2960
 msgid "New Lead Added"
 msgstr "नई लीड जोड़ें"
 
-#: inc/callback.php:326 inc/callback.php:841
+#: inc/callback.php:332 inc/callback.php:846
 msgid "New Registration For"
 msgstr "नए रजिस्ट्रेशन के लिए"
 
-#: inc/callback.php:1357
+#: inc/callback.php:1427
 msgid "New Registration For Webinar"
 msgstr "Webinar के लिए नए रजिस्ट्रेशन"
 
@@ -5263,7 +5326,7 @@ msgstr "Webinar के लिए नए रजिस्ट्रेशन"
 msgid "New Tab"
 msgstr "नया टैब"
 
-#: admin/views/tabs/changelog.php:115
+#: admin/views/tabs/changelog.php:244
 msgid "New updates available!"
 msgstr "नए अपडेट उपलब्ध हैं!"
 
@@ -5285,11 +5348,11 @@ msgstr "नई वेबिनार श्रेणी का नाम"
 msgid "New webinar room design with flexible sidebar"
 msgstr "लचीले साइडबार के साथ नया वेबिनार रूम डिज़ाइन"
 
-#: inc/assets/class-frontend-scripts.php:70
+#: inc/assets/class-frontend-scripts.php:76
 msgid "Next"
 msgstr "अगला"
 
-#: UI/create.php:316 inc/assets/class-admin-scripts.php:273 UI/app/tab2.php:684
+#: UI/create.php:316 inc/assets/class-admin-scripts.php:318 UI/app/tab2.php:684
 #: UI/app/tab2.php:981 UI/app/tab2.php:1279 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:39 admin/views/tabs/smtp.php:66
 #: admin/views/tabs/smtp.php:126
@@ -5300,21 +5363,25 @@ msgstr "नहीं।"
 msgid "No BG transparency is applicable for sidebar CTA"
 msgstr "साइडबार CTA के लिए कोई BG पारदर्शिता लागू नहीं है"
 
-#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
+#: inc/wi-frontend-functions.php:2062 inc/wi-frontend-functions.php:2346
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1170
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1837
 msgid "No compatible source was found for this media."
 msgstr "इस मीडिया के लिए कोई संगत स्रोत नहीं मिला । "
 
-#: inc/assets/class-frontend-scripts.php:60
+#: inc/assets/class-frontend-scripts.php:66
 msgid "No data available in table"
 msgstr "तालिका में कोई डेटा उपलब्ध नहीं है"
 
-#: inc/schedule_email_live_fn.php:287
+#: inc/lp/partials/registration_page/delayed-dates.php:29
+msgid "No date available"
+msgstr "कोई तारीख उपलब्ध नहीं है"
+
+#: inc/schedule_email_live_fn.php:297
 msgid "No leads to send TXT to."
 msgstr "टीएक्सटी को भेजने के लिए कोई सुराग नहीं है । "
 
-#: inc/assets/class-frontend-scripts.php:67
+#: inc/assets/class-frontend-scripts.php:73
 msgid "No matching records found"
 msgstr "कोई मिलान रिकॉर्ड नहीं मिला"
 
@@ -5342,15 +5409,15 @@ msgstr "उपलब्ध नहीं-केवल व्यवस्थाप
 msgid "Not Equal"
 msgstr "समान नहीं"
 
-#: inc/callback.php:861
+#: inc/callback.php:866
 msgid "Not sending new user sign-up notification email to admin"
 msgstr "नहीं भेजने के लिए नए उपयोगकर्ता साइन अप सूचना ईमेल एडमिन"
 
-#: inc/callback.php:169 inc/callback.php:2857
+#: inc/callback.php:169 inc/callback.php:2946
 msgid "Not sending registration email (DISABLED)"
 msgstr "नहीं भेजने के लिए रजिस्ट्रेशन ईमेल (अक्षम)"
 
-#: inc/callback.php:672
+#: inc/callback.php:677
 msgid "Not sending user sign-up email"
 msgstr "उपयोगकर्ता साइन-अप ईमेल नहीं भेजें"
 
@@ -5450,7 +5517,7 @@ msgstr "नोट: वेबिनार तिथि"
 msgid "Notice:"
 msgstr "नोटिस:"
 
-#: UI/app/tab3.php:2039
+#: UI/app/tab3.php:2049
 msgid "Notification Email"
 msgstr "अधिसूचना ईमेल"
 
@@ -5505,7 +5572,7 @@ msgstr ""
 "अन्य होस्टिंग प्लेटफ़ॉर्म पर, हम इस सेटिंग को लागू करने के लिए अपने होस्टिंग "
 "समर्थन से संपर्क करने की सलाह देते हैं।"
 
-#: UI/dash.php:281
+#: UI/dash.php:283
 msgid "on-demand demo webinar"
 msgstr "ऑन-डिमांड डेमो वेबिनार"
 
@@ -5518,7 +5585,7 @@ msgstr "एक क्लिक पंजीकरण URL:"
 msgid "Only one set of shortcodes can be used per page!"
 msgstr "प्रति पृष्ठ शॉर्टकोड का केवल एक सेट इस्तेमाल किया जा सकता है!"
 
-#: inc/wi-frontend-functions.php:2031 inc/wi-frontend-functions.php:2315
+#: inc/wi-frontend-functions.php:2049 inc/wi-frontend-functions.php:2333
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1157
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1824
 msgid "Opacity"
@@ -5532,19 +5599,19 @@ msgstr "4 में परिणाम सफलता"
 msgid "Opt-in for More Free Registrations, License Options"
 msgstr "अधिक निःशुल्क पंजीकरण, लाइसेंस विकल्पों के लिए ऑप्ट-इन करें"
 
-#: UI/app/tab3.php:1951
+#: UI/app/tab3.php:1961
 msgid "Optin Button Color"
 msgstr "Optin बटन रंग"
 
-#: UI/app/tab3.php:1976
+#: UI/app/tab3.php:1986
 msgid "Optin Button Copy"
 msgstr "Optin बटन की नकल"
 
-#: UI/app/tab3.php:1939
+#: UI/app/tab3.php:1949
 msgid "Optin Button Style"
 msgstr "Optin बटन शैली"
 
-#: UI/app/tab3.php:1994
+#: UI/app/tab3.php:2004
 msgid "Optin Closed Message"
 msgstr "Optin बंद कर दिया संदेश"
 
@@ -5561,7 +5628,7 @@ msgstr "Optin प्रपत्र फ़ील्ड्स"
 msgid "Optin Headline"
 msgstr "Optin शीर्षक"
 
-#: UI/app/tab3.php:1985
+#: UI/app/tab3.php:1995
 msgid "Optin Spam Notice"
 msgstr "Optin स्पैम नोटिस"
 
@@ -5578,7 +5645,7 @@ msgstr ""
 msgid "Optional:: Countdown"
 msgstr "वैकल्पिक:: उलटी गिनती"
 
-#: UI/dash.php:278
+#: UI/dash.php:280
 msgid "or the"
 msgstr "या"
 
@@ -5661,7 +5728,7 @@ msgstr "ओवरले"
 msgid "Overview of your webinar campaign..."
 msgstr "अवलोकन के अपने webinar अभियान..."
 
-#: vendor/webinarignitiongrid/class.wig.php:622
+#: vendor/webinarignitiongrid/class.wig.php:624
 msgid "Paid"
 msgstr "भुगतान किया"
 
@@ -5703,6 +5770,15 @@ msgstr "अभिभावक वेबिनार श्रेणी:"
 msgid "Participants"
 msgstr "प्रतिभागियों"
 
+#: UI/app/tab3.php:1333
+#: inc/lp/partials/registration_page/optin-form-generate.php:336
+msgid "Participation Reason"
+msgstr "भागीदारी का कारण"
+
+#: UI/app/tab3.php:1571
+msgid "Participation Reason field"
+msgstr "भागीदारी कारण क्षेत्र"
+
 #. %s: user's password
 #: inc/Functions/extra_functions.php:880
 #, php-format
@@ -5721,7 +5797,7 @@ msgstr ""
 "नीचे दिए गए क्षेत्र में अपना CSV पेस्ट करें. <b>इस प्रारूप का पालन करना "
 "चाहिए: नाम, ईमेल, फोन"
 
-#: inc/assets/class-frontend-scripts.php:74
+#: inc/assets/class-frontend-scripts.php:80
 msgid "Paste This iFrame Code On Your Download Page:"
 msgstr "इस iFrame कोड को अपने डाउनलोड पृष्ठ पर पेस्ट करें:"
 
@@ -5740,7 +5816,7 @@ msgstr ""
 "अपनी गुप्त कुंजी को स्ट्राइप सीक्रेट की फ़ील्ड में पेस्ट करें, जिससे आप "
 "प्राप्त कर सकते हैं"
 
-#: inc/wi-frontend-functions.php:2002 inc/wi-frontend-functions.php:2286
+#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1128
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1795
 msgid "Pause"
@@ -5778,25 +5854,34 @@ msgstr "भुगतान सफलता!"
 msgid "Performance"
 msgstr "प्रदर्शन"
 
-#: UI/app/tab1.php:826 UI/app/tab3.php:1334
+#: UI/app/tab1.php:826 UI/app/tab3.php:1335
+#: inc/lp/partials/registration_page/optin-form-generate.php:429
 msgid "Phone"
 msgstr "फ़ोन"
 
-#: UI/app/tab3.php:1571
+#: UI/app/tab3.php:1579
 msgid "Phone field"
 msgstr "फोन क्षेत्र"
+
+#: inc/class.WebinarignitionManager.php:369
+msgid "Phone Number"
+msgstr "फोन संख्या"
 
 #: UI/app/tab2.php:2022
 msgid "Phone Number Color"
 msgstr "फोन नंबर रंग"
 
-#: inc/wi-frontend-functions.php:2001 inc/wi-frontend-functions.php:2285
+#: inc/lp/partials/registration_page/optin-form-generate.php:464
+msgid "Phone number required"
+msgstr "फ़ोन नंबर आवश्यक है"
+
+#: inc/wi-frontend-functions.php:2019 inc/wi-frontend-functions.php:2303
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1127
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1794
 msgid "Play"
 msgstr "प्ले"
 
-#: inc/wi-frontend-functions.php:2046 inc/wi-frontend-functions.php:2330
+#: inc/wi-frontend-functions.php:2064 inc/wi-frontend-functions.php:2348
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1172
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1839
 msgid "Play Video"
@@ -5819,6 +5904,10 @@ msgstr ""
 "कृपया अपने व्हाइटलिस्ट और पते पुस्तक में समर्थन @ Webinarignition.Com जोड़ें "
 "ताकि सफलता ट्यूटोरियल आपको सुरक्षित रूप से पहुंच सकें।"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:623
+msgid "Please check this box to proceed"
+msgstr "आगे बढ़ने के लिए कृपया इस बॉक्स को चेक करें"
+
 #. %s: Opt-in button text
 #: inc/class.WebinarignitionLicense.php:683
 #, php-format
@@ -5829,9 +5918,10 @@ msgstr ""
 "कृपया ऊपरी दाएं कोने में \"% s\" बटन पर क्लिक करें, प्राप्त करने के लिए अगले "
 "पृष्ठ पर \"अनुमति दें और जारी रखें\" बटन पर क्लिक करें:"
 
-#: inc/wi-frontend-templates-functions.php:3691 UI/app/tab3.php:1779
-msgid "Please confirm that you:"
-msgstr "कृपया पुष्टि करें कि आप:"
+#: inc/wi-frontend-templates-functions.php:3725 UI/app/tab3.php:1787
+#| msgid "Please confirm that you:"
+msgid "Please confirm that you"
+msgstr "कृपया पुष्टि करें कि आप"
 
 #: templates/notices/license-activated-but-free-plugin.php:18
 msgid "Please download the premium version you already paid for here"
@@ -5839,24 +5929,42 @@ msgstr ""
 "कृपया वह प्रीमियम संस्करण डाउनलोड करें जिसके लिए आपने पहले ही भुगतान कर दिया "
 "है यहाँ"
 
-#: inc/assets/class-frontend-scripts.php:47
-msgid "Please enter a valid email and try again..."
-msgstr "कृपया एक वैध ईमेल दर्ज करें और फिर से कोशिश करें ..."
+#: inc/assets/class-frontend-scripts.php:53
+#| msgid "Please enter a valid email and try again..."
+msgid "Please enter a valid email address"
+msgstr "कृपया एक मान्य ईमेल पता दर्ज करें"
 
 #: inc/Functions/extra_functions.php:606
 #| msgid "Please enter the code was sent to your email."
 msgid "Please enter the code. It was sent to your email."
 msgstr "कृपया कोड दर्ज करें। यह आपके ईमेल पर भेजा गया था।"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:109
+msgid "Please fill the required fields *"
+msgstr "कृपया आवश्यक फ़ील्ड भरें *"
+
 #: inc/lp/partials/registration_page/optin-headline.php:36
 msgid "Please finalize your registration by filling out the form below:"
 msgstr "कृपया नीचे दिए गए फॉर्म को भरकर अपने पंजीकरण को अंतिम रूप दें:"
 
-#: inc/assets/class-frontend-scripts.php:54
+#: inc/assets/class-frontend-scripts.php:60
 msgid "Please install and activate the Advance Iframe plugin"
 msgstr "कृपया एडवांस आईफ्रेम प्लगइन स्थापित और सक्रिय करें"
 
-#: inc/assets/class-frontend-scripts.php:57
+#: inc/callback.php:3870
+msgid ""
+"Please make sure to exclude our script \"webinarignition-auto-register\" "
+"from being deferred or optimized, otherwise it may break functionality."
+msgstr ""
+"कृपया हमारी स्क्रिप्ट \"webinarignition-auto-register\" को स्थगित या "
+"अनुकूलित होने से बाहर करना सुनिश्चित करें, अन्यथा यह कार्यक्षमता को तोड़ "
+"सकता है।"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:695
+msgid "Please select an option"
+msgstr "कृपया एक विकल्प चुनें"
+
+#: inc/assets/class-frontend-scripts.php:63
 msgid "Please set the option Display CTA in iFrame to \"on\""
 msgstr "कृपया विकल्प सेट करें CTA को iFrame में \"चालू\" पर प्रदर्शित करें"
 
@@ -5885,7 +5993,7 @@ msgstr "के बाद"
 msgid "Powered by"
 msgstr "द्वारा संचालित"
 
-#: inc/assets/class-admin-scripts.php:152
+#: inc/assets/class-admin-scripts.php:129
 msgid "Powered By WebinarIgnition"
 msgstr "द्वारा संचालित WebinarIgnition"
 
@@ -5927,11 +6035,11 @@ msgstr "पूर्वावलोकन Webinar पृष्ठ"
 msgid "Preview Webinar Replay"
 msgstr "पूर्वावलोकन वेबिनार फिर से खेलना"
 
-#: inc/callback.php:4343 UI/app/tab6.php:208 UI/app/tab6.php:245
+#: inc/callback.php:4397 UI/app/tab6.php:208 UI/app/tab6.php:245
 msgid "Preview:"
 msgstr "पूर्वावलोकन :"
 
-#: inc/assets/class-frontend-scripts.php:71
+#: inc/assets/class-frontend-scripts.php:77
 msgid "Previous"
 msgstr "पिछला"
 
@@ -5940,21 +6048,20 @@ msgid "Price Plans"
 msgstr "कीमत योजनाएं"
 
 #: inc/wi-admin-functions.php:62 inc/class-wi-emails.php:47
-#: inc/class.WebinarignitionPowerupsShortcodes.php:459
-#: inc/assets/class-admin-scripts.php:97 UI/app/tab3.php:1355
+#: inc/class.WebinarignitionPowerupsShortcodes.php:459 UI/app/tab3.php:1358
 #: inc/lp/partials/powered_by.php:10 admin/views/tabs/general.php:38
 msgid "Privacy Policy"
 msgstr "गोपनीयता नीति"
 
-#: UI/app/tab3.php:1576
+#: UI/app/tab3.php:1584
 msgid "Privacy Policy Checkbox"
 msgstr "गोपनीयता नीति चेकबॉक्स"
 
-#: inc/assets/class-frontend-scripts.php:65
+#: inc/assets/class-frontend-scripts.php:71
 msgid "Processing..."
 msgstr "प्रसंस्करण।.."
 
-#: inc/wi-frontend-functions.php:2011 inc/wi-frontend-functions.php:2295
+#: inc/wi-frontend-functions.php:2029 inc/wi-frontend-functions.php:2313
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1137
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1804
 msgid "Progress"
@@ -5980,7 +6087,7 @@ msgstr "संरक्षित लीड आईडी"
 msgid "Protected webinar ID"
 msgstr "संरक्षित webinar आईडी"
 
-#: inc/assets/class-admin-scripts.php:235
+#: inc/assets/class-admin-scripts.php:280
 msgid "Provide a phone number to send the SMS to."
 msgstr "एसएमएस भेजने के लिए एक फोन नंबर प्रदान करें । "
 
@@ -6076,12 +6183,12 @@ msgstr "प्रश्न फ़ील्ड प्लेसहोल्डर"
 msgid "Question Notifications"
 msgstr "प्रश्न सूचनाएं"
 
-#: inc/callback.php:1701
+#: inc/callback.php:1770
 msgid "Question successfully deleted"
 msgstr "प्रश्न सफलतापूर्वक हटा दिया गया"
 
-#: inc/callback.php:1518 inc/callback.php:1519 inc/callback.php:1520
-#: inc/callback.php:1554 inc/callback.php:1555 inc/callback.php:1556
+#: inc/callback.php:1586 inc/callback.php:1587 inc/callback.php:1588
+#: inc/callback.php:1623 inc/callback.php:1624 inc/callback.php:1625
 #: inc/callback2.php:1760 inc/callback2.php:1770 inc/callback2.php:1771
 #: inc/callback2.php:1845 inc/callback2.php:1852 inc/callback2.php:1853
 msgid "Questions From Your Webinar"
@@ -6119,12 +6226,16 @@ msgstr "Read more"
 msgid "Read More..."
 msgstr "और पढ़ें।.."
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:361
+msgid "Reason required"
+msgstr "कारण की आवश्यकता है"
+
 #: UI/shortcodes_descriptions/reg-banner.php:14
 #: UI/shortcodes_descriptions/webinar-video-cta-comb.php:11
 msgid "Recommended Shortcodes"
 msgstr "अनुशंसित शॉर्टकोड"
 
-#: inc/wi-frontend-functions.php:2023 inc/wi-frontend-functions.php:2307
+#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1149
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1816
 msgid "Red"
@@ -6156,8 +6267,8 @@ msgid "Register Button URL"
 msgstr "रजिस्टर बटन यूआरएल"
 
 #: inc/shortcode_widget.php:214
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
-#: inc/lp/partials/registration_page/optin-form-generate.php:470
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
+#: inc/lp/partials/registration_page/optin-form-generate.php:846
 msgid "Register For The Webinar"
 msgstr "वेबिनार के लिए पंजीकरण करें"
 
@@ -6177,21 +6288,21 @@ msgstr "पंजीकृत"
 msgid "Registrants Information"
 msgstr "पंजीकरणकर्ता सूचना"
 
-#: inc/ex/ex.php:176 inc/ex/ex-example.php:169
+#: inc/ex/ex.php:183 inc/ex/ex-example.php:173
 msgid "Registration date"
 msgstr "पंजीकरण की तारीख"
 
-#: inc/callback.php:315 inc/callback.php:320 inc/callback.php:817
-#: inc/callback.php:822 inc/callback.php:1222 inc/callback.php:1227
-#: inc/callback.php:1345 inc/callback.php:1351 inc/callback.php:1983
-#: inc/callback.php:1988 inc/callback.php:3003 inc/callback.php:3008
-#: inc/callback.php:3503 inc/callback.php:3508
+#: inc/callback.php:321 inc/callback.php:326 inc/callback.php:822
+#: inc/callback.php:827 inc/callback.php:1293 inc/callback.php:1298
+#: inc/callback.php:1415 inc/callback.php:1421 inc/callback.php:2062
+#: inc/callback.php:2067 inc/callback.php:3093 inc/callback.php:3098
+#: inc/callback.php:3477 inc/callback.php:3482
 msgid "Registration email could not be sent to"
 msgstr "रजिस्ट्रेशन ईमेल नहीं भेजा जा सकता"
 
-#: inc/callback.php:317 inc/callback.php:819 inc/callback.php:1224
-#: inc/callback.php:1348 inc/callback.php:1985 inc/callback.php:3005
-#: inc/callback.php:3505
+#: inc/callback.php:323 inc/callback.php:824 inc/callback.php:1295
+#: inc/callback.php:1418 inc/callback.php:2064 inc/callback.php:3095
+#: inc/callback.php:3479
 msgid "Registration email has been sent."
 msgstr "रजिस्ट्रेशन ईमेल भेजा गया है।"
 
@@ -6240,7 +6351,7 @@ msgstr "रजिस्ट्रेशन Shortcode"
 msgid "Registrations Are Closed! %1$s (%2$s)"
 msgstr "पंजीकरण बंद हैं! %s (%s)"
 
-#: inc/wi-frontend-functions.php:2006 inc/wi-frontend-functions.php:2290
+#: inc/wi-frontend-functions.php:2024 inc/wi-frontend-functions.php:2308
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1132
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1799
 msgid "Remaining Time"
@@ -6250,12 +6361,12 @@ msgstr "शेष समय"
 msgid "Remind Yourself Of The Event"
 msgstr "अपने आप को घटना की याद दिलाएं"
 
-#: UI/app/tab3.php:1422 UI/app/tab3.php:1450 UI/app/tab3.php:1504
-#: UI/app/tab3.php:1528
+#: UI/app/tab3.php:1426 UI/app/tab3.php:1454 UI/app/tab3.php:1508
+#: UI/app/tab3.php:1532
 msgid "Remove"
 msgstr "निकालें"
 
-#: UI/app/tab3.php:1790
+#: UI/app/tab3.php:1798
 msgid "Remove Hidden Fields"
 msgstr "छिपे हुए फ़ील्ड निकालें"
 
@@ -6267,10 +6378,10 @@ msgstr "WI.com लाइसेंस निकालें"
 msgid "Repeating Background Image URL"
 msgstr "दोहरा पृष्ठभूमि छवि यूआरएल"
 
-#: inc/wi-frontend-functions.php:2003 inc/wi-frontend-functions.php:2287
+#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1129
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1796
-#: vendor/webinarignitiongrid/class.wig.php:608 UI/app/tab1.php:75
+#: vendor/webinarignitiongrid/class.wig.php:610 UI/app/tab1.php:75
 #: inc/lp/console/dash.php:60
 msgid "Replay"
 msgstr "रिप्ले"
@@ -6313,11 +6424,7 @@ msgstr "अनुरोध विधि"
 msgid "Require payment to sign up & view webinar.."
 msgstr "साइन अप करने और वेबिनार देखने के लिए भुगतान की आवश्यकता है । ."
 
-#: inc/lp/partials/registration_page/optin-form-generate.php:388
-msgid "Required"
-msgstr "आवश्यक है"
-
-#: UI/app/tab3.php:1421 UI/app/tab3.php:1503
+#: UI/app/tab3.php:1425 UI/app/tab3.php:1507
 msgid "Required?"
 msgstr "आवश्यक है?"
 
@@ -6372,28 +6479,32 @@ msgstr "बिक्री की नकल शीर्षक बीजी र�
 msgid "Saleswonder Team"
 msgstr "बेचने की टीम"
 
-#: UI/app/tab3.php:1332 inc/lp/console/register-support.php:105
+#: inc/lp/console/register-support.php:105
 msgid "Salutation"
 msgstr "अभिवादन"
 
-#: UI/app/tab3.php:1563
-msgid "Salutation field"
-msgstr "अभिवादन क्षेत्र"
+#: inc/lp/partials/registration_page/optin-form-generate.php:324
+#| msgid "Salutation field"
+msgid "Salutation required"
+msgstr "अभिवादन की आवश्यकता है"
 
 #: UI/ui-com2.php:386 UI/app/tab3.php:140
 msgid "Saturday"
 msgstr "शनिवार"
 
+#: inc/assets/class-admin-scripts.php:282
+#: inc/assets/class-frontend-scripts.php:57
+#: inc/assets/class-frontend-scripts.php:59 inc/lp/console/air.php:113
 #: admin/views/tabs/email-templates.php:220 admin/views/tabs/general.php:378
 msgid "Save"
 msgstr "सहेजें"
 
-#: UI/app/tab3.php:1921
+#: UI/app/tab3.php:1931
 msgid "Save & Test AR Integration"
 msgstr "Save & परीक्षण AR एकीकरण"
 
-#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:254 UI/app/tab4.php:685
-#: UI/app/tab2.php:2143 UI/app/tab3.php:2074 UI/app/tab9.php:284
+#: UI/editapp.php:91 inc/assets/class-admin-scripts.php:299 UI/app/tab4.php:685
+#: UI/app/tab2.php:2143 UI/app/tab3.php:2084 UI/app/tab9.php:284
 #: UI/app/tab6.php:680 UI/app/tab8.php:1841 UI/app/tab5.php:258
 msgid "Save & Update"
 msgstr "सहेजें और अपडेट करें"
@@ -6407,10 +6518,6 @@ msgstr ""
 "इस यूआरएल को सहेजें और बुकमार्क करें ताकि आप लाइव वेबिनार और वेबिनार रीप्ले "
 "तक पहुंच प्राप्त कर सकें । .."
 
-#: inc/assets/class-frontend-scripts.php:53 inc/lp/console/air.php:113
-msgid "Save On Air Settings"
-msgstr "एयर सेटिंग्स पर सहेजें"
-
 #: admin/views/tabs/webhooks_form.php:239
 msgid "Save webhook"
 msgstr "वेबहुक सहेजें"
@@ -6419,14 +6526,9 @@ msgstr "वेबहुक सहेजें"
 msgid "saved"
 msgstr "सहेजा"
 
-#: inc/assets/class-frontend-scripts.php:52
+#: inc/assets/class-frontend-scripts.php:58
 msgid "Saved Broadcast Message Settings"
 msgstr "सहेजे गए प्रसारण संदेश सेटिंग्स"
-
-#: inc/assets/class-admin-scripts.php:237
-#: inc/assets/class-frontend-scripts.php:51
-msgid "Saving..."
-msgstr "बचत।.."
 
 #: UI/app/tab8.php:390 UI/app/tab8.php:595 UI/app/tab8.php:798
 #: UI/app/tab8.php:1002 UI/app/tab8.php:1205
@@ -6447,7 +6549,7 @@ msgstr "निर्धारित समय"
 msgid "Screen Share"
 msgstr "स्क्रीन शेयर"
 
-#: inc/assets/class-frontend-scripts.php:72
+#: inc/assets/class-frontend-scripts.php:78
 msgid "Search Through Your Leads Here..."
 msgstr "यहां अपने लीड के माध्यम से खोजें । .."
 
@@ -6459,17 +6561,17 @@ msgstr "खोज वेबिनार"
 msgid "Search Webinar Category"
 msgstr "वेबिनार श्रेणी खोजें"
 
-#: inc/assets/class-frontend-scripts.php:66
+#: inc/assets/class-frontend-scripts.php:72
 msgid "Search:"
 msgstr "खोज:"
 
-#: inc/wi-frontend-functions.php:2691
+#: inc/wi-frontend-functions.php:2709
 #: inc/class.WebinarignitionPowerupsShortcodes.php:906
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1493
 msgid "Second"
 msgstr "दूसरा"
 
-#: inc/wi-frontend-functions.php:2681
+#: inc/wi-frontend-functions.php:2699
 #: inc/class.WebinarignitionPowerupsShortcodes.php:896
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1483
 msgid "Seconds"
@@ -6506,13 +6608,13 @@ msgstr "सदाबहार वेबिनार के बारे मे�
 msgid "See you at the webinar!"
 msgstr "वेबिनार में मिलते हैं!"
 
-#: inc/wi-frontend-functions.php:2008 inc/wi-frontend-functions.php:2292
+#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1134
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1801
 msgid "Seek to live, currently behind live"
 msgstr "जीने की तलाश, वर्तमान में लाइव के पीछे"
 
-#: inc/wi-frontend-functions.php:2009 inc/wi-frontend-functions.php:2293
+#: inc/wi-frontend-functions.php:2027 inc/wi-frontend-functions.php:2311
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1135
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1802
 msgid "Seek to live, currently playing live"
@@ -6534,6 +6636,11 @@ msgstr "अपने वेबिनार और पंजीकरण पृ�
 #: inc/page_link.php:15
 msgid "Select A WebinarIgnition Campaign Page:"
 msgstr "एक वेबिनारइग्निशन अभियान पृष्ठ चुनें:"
+
+#: UI/app/tab3.php:1353 UI/app/tab3.php:1354 UI/app/tab3.php:1355
+#: UI/app/tab3.php:1356
+msgid "Select an option"
+msgstr "एक विकल्प चुनें"
 
 #: UI/app/parts/tab2-video_sdk_settings.php:269
 msgid "select host"
@@ -6561,7 +6668,7 @@ msgstr ""
 "के लिए करना चाहते हैं, या इसे अपने वर्तमान वेबिनार API कुंजी का उपयोग करने "
 "वाले वेबिनार को छोड़कर सभी वेबिनार के लिए विश्व स्तर पर उपयोग करें।"
 
-#: UI/app/tab3.php:1491
+#: UI/app/tab3.php:1495
 msgid "select one"
 msgstr "एक का चयन करें"
 
@@ -6687,15 +6794,15 @@ msgstr "वेबिनार समाप्त होने के बाद �
 msgid "Send Questions Notifications To Host"
 msgstr "होस्ट करने के लिए प्रश्न सूचनाएं भेजें"
 
-#: inc/assets/class-admin-scripts.php:225
+#: inc/assets/class-admin-scripts.php:270
 msgid "Send User Notification"
 msgstr "उपयोगकर्ता अधिसूचना भेजें"
 
-#: inc/callback.php:835
+#: inc/callback.php:840
 msgid "Sending new user sign-up notification email to admin"
 msgstr "नए उपयोगकर्ता साइन अप नोटिस भेजें ईमेल एडमैन को"
 
-#: inc/callback.php:674
+#: inc/callback.php:679
 msgid "Sending user sign-up email"
 msgstr "उपयोगकर्ता हस्ताक्षर ईमेल भेजें"
 
@@ -6715,11 +6822,11 @@ msgstr ""
 "अलग पृष्ठ: यह उलटी गिनती पृष्ठ के लिए सेटिंग्स है । .. (वेबिनार लाइव होने से "
 "पहले)"
 
-#: UI/app/tab3.php:1746
+#: UI/app/tab3.php:1754
 msgid "set"
 msgstr "अस्त हो"
 
-#: UI/app/tab3.php:1747
+#: UI/app/tab3.php:1755
 msgid "Set Action URL and Method from raw html"
 msgstr "कच्चे एचटीएमएल से एक्शन यूआरएल और विधि सेट करें"
 
@@ -6755,7 +6862,7 @@ msgstr ""
 "डिफ़ॉल्ट सीटीए अनुभाग के लिए अधिकतम चौड़ाई सेट करें। बाएं सफेद या 0 सेट करें "
 "यदि आप CTA 60% चौड़ाई सेट करना चाहते हैं"
 
-#: inc/assets/class-admin-scripts.php:267
+#: inc/assets/class-admin-scripts.php:312
 msgid "Set notifications for new registrations."
 msgstr "नए पंजीकरण के लिए सूचनाएं सेट करें।"
 
@@ -6767,7 +6874,7 @@ msgstr ""
 "पुनर्निर्देशन से पहले विलंब समय (सेकंड में) सेट करें, डिफ़ॉल्ट रूप से \"0\" "
 "सेकंड पर पहुंच जाता है जिसका अर्थ है कि कोई देरी नहीं"
 
-#: inc/assets/class-admin-scripts.php:265
+#: inc/assets/class-admin-scripts.php:310
 msgid "Set the master status to \"countdown\""
 msgstr "मास्टर स्थिति को \"उलटी गिनती\" पर सेट करें"
 
@@ -6921,7 +7028,7 @@ msgstr "शॉर्टकोड शैलियाँ"
 msgid "Show"
 msgstr "दिखाएँ"
 
-#: inc/assets/class-frontend-scripts.php:63
+#: inc/assets/class-frontend-scripts.php:69
 msgid "Show _MENU_ entries"
 msgstr "दिखाएँ _मेनू _ प्रविष्टियाँ"
 
@@ -7001,11 +7108,11 @@ msgid_plural "Showing %1$s to %2$s of %3$s entries"
 msgstr[0] "%3$s प्रविष्टि का %1$s से %2$s दिखा रहा है"
 msgstr[1] "%3$s प्रविष्टियों में %1$s से %2$s दिखा रहा है"
 
-#: inc/assets/class-frontend-scripts.php:62
+#: inc/assets/class-frontend-scripts.php:68
 msgid "Showing 0 to 0 of 0 entries"
 msgstr "0 प्रविष्टियों में से 0 से 0 दिखा रहा है"
 
-#: inc/assets/class-frontend-scripts.php:61
+#: inc/assets/class-frontend-scripts.php:67
 msgid "Showing _START_ to _END_ of _TOTAL_ entries"
 msgstr "_स्टार्ट_ को _अंत_ _टोटल_ प्रविष्टियों का दिखा रहा है"
 
@@ -7073,13 +7180,13 @@ msgstr "भविष्य की तारीख वेबिनार के �
 msgid "Skip Thank you page for Instant Access webinars"
 msgstr "त्वरित पहुँच वेबिनार के लिए धन्यवाद पृष्ठ छोड़ें"
 
-#: inc/wi-frontend-functions.php:2032 inc/wi-frontend-functions.php:2316
+#: inc/wi-frontend-functions.php:2050 inc/wi-frontend-functions.php:2334
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1158
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1825
 msgid "Slider"
 msgstr "स्लाइडर"
 
-#: inc/assets/class-admin-scripts.php:236
+#: inc/assets/class-admin-scripts.php:281
 msgid "SMS has been sent."
 msgstr "एसएमएस भेजा गया है । "
 
@@ -7124,7 +7231,7 @@ msgstr "SMTP सेटिंग"
 msgid "SMTP Username"
 msgstr "SMTP उपयोगकर्ता नाम"
 
-#: inc/assets/class-admin-scripts.php:263
+#: inc/assets/class-admin-scripts.php:308
 msgid "so the plugin will do the following"
 msgstr "तो प्लगइन निम्न कार्य करेगा"
 
@@ -7140,15 +7247,15 @@ msgstr "समाधान और समर्थन"
 msgid "Solution Center"
 msgstr "समाधान केंद्र"
 
-#: inc/wi-frontend-functions.php:2085 inc/wi-frontend-functions.php:2596
+#: inc/wi-frontend-functions.php:2103 inc/wi-frontend-functions.php:2614
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1406
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1870
-#: inc/assets/class-admin-scripts.php:133
-#: inc/assets/class-frontend-scripts.php:50
+#: inc/assets/class-admin-scripts.php:194
+#: inc/assets/class-frontend-scripts.php:56
 msgid "Something went wrong"
 msgstr "कुछ गलत हो गया"
 
-#: inc/callback.php:4205
+#: inc/callback.php:4260
 msgid "Sorry; email could not be sent."
 msgstr "क्षमा करें, ईमेल नहीं भेजा जा सकता है।"
 
@@ -7176,7 +7283,7 @@ msgstr ""
 "चार्ज के लिए विवरण निर्दिष्ट करें ।  यह सब जरूरत है ।  आपको बटन रंग फ़ील्ड "
 "के नीचे फ़ील्ड में मानों को संपादित करने की आवश्यकता नहीं है । "
 
-#: UI/app/tab3.php:2041
+#: UI/app/tab3.php:2051
 msgid ""
 "Specify the email address to which the registration notifications should be "
 "sent"
@@ -7302,7 +7409,7 @@ msgstr "सदस्यता"
 msgid "Subscription status:"
 msgstr "सदस्यता की स्थिति:"
 
-#: inc/wi-frontend-functions.php:2034 inc/wi-frontend-functions.php:2318
+#: inc/wi-frontend-functions.php:2052 inc/wi-frontend-functions.php:2336
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1160
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1827
 msgid "Subtitles"
@@ -7325,36 +7432,36 @@ msgstr "समर्थन"
 msgid "support"
 msgstr "समर्थन"
 
-#: inc/callback.php:4005
+#: inc/callback.php:4060
 msgid "Support answer email could not be sent to"
 msgstr "समर्थन जवाब ईमेल नहीं भेजा जा सकता है"
 
-#: inc/callback.php:1529 inc/callback.php:1536 inc/callback.php:1634
-#: inc/callback.php:1641
+#: inc/callback.php:1597 inc/callback.php:1604 inc/callback.php:1703
+#: inc/callback.php:1710
 msgid "Support request email could not be sent to"
 msgstr "समर्थन अनुरोध ईमेल नहीं भेजा जा सकता है"
 
-#: inc/callback.php:1568 inc/callback.php:1670
+#: inc/callback.php:1637 inc/callback.php:1739
 msgid "Support request email to webinar host could not be sent"
 msgstr "समर्थन अनुरोध Webinar होस्ट को ईमेल नहीं भेजा जा सकता है"
 
-#: inc/callback.php:1571 inc/callback.php:1673
+#: inc/callback.php:1640 inc/callback.php:1742
 msgid "Support request email to webinar host could not be sent."
 msgstr "समर्थन अनुरोध Webinar होस्ट को ईमेल नहीं भेजा जा सकता था।"
 
-#: inc/callback.php:1533 inc/callback.php:1638
+#: inc/callback.php:1601 inc/callback.php:1707
 msgid "Support request has been sent."
 msgstr "समर्थन के लिए अनुरोध भेजा गया है।"
 
-#: inc/assets/class-admin-scripts.php:227 UI/app/tab8.php:1526
+#: inc/assets/class-admin-scripts.php:272 UI/app/tab8.php:1526
 msgid "Support Staff Email"
 msgstr "सपोर्ट स्टाफ ईमेल"
 
-#: inc/assets/class-admin-scripts.php:234 UI/app/tab8.php:1536
+#: inc/assets/class-admin-scripts.php:279 UI/app/tab8.php:1536
 msgid "Support Staff First Name"
 msgstr "सपोर्ट स्टाफ पहला नाम"
 
-#: inc/assets/class-admin-scripts.php:228 UI/app/tab8.php:1545
+#: inc/assets/class-admin-scripts.php:273 UI/app/tab8.php:1545
 msgid "Support Staff Last Name"
 msgstr "सहायक कर्मचारी अंतिम नाम"
 
@@ -7367,7 +7474,7 @@ msgstr "समर्थित प्लेसहोल्डर:"
 msgid "Supported Placeholders:"
 msgstr "समर्थित प्लेसहोल्डर:"
 
-#: inc/assets/class-admin-scripts.php:233
+#: inc/assets/class-admin-scripts.php:278
 msgid "supportmember@example.com"
 msgstr "supportmember@example.com"
 
@@ -7379,7 +7486,7 @@ msgstr "supportmember@website.com"
 msgid "Tab content"
 msgstr "टैब सामग्री"
 
-#: inc/assets/class-frontend-scripts.php:56
+#: inc/assets/class-frontend-scripts.php:62
 msgid "Tab Name is required"
 msgstr "टैब नाम आवश्यक है"
 
@@ -7397,15 +7504,15 @@ msgctxt "taxonomy singular name"
 msgid "Webinar Category"
 msgstr "वेबिनार श्रेणी"
 
-#: UI/app/tab3.php:1356
+#: UI/app/tab3.php:1359
 msgid "Terms and Conditions"
 msgstr "नियम और शर्तें"
 
-#: UI/app/tab3.php:1581
+#: UI/app/tab3.php:1589
 msgid "Terms and Conditions Checkbox"
 msgstr "नियम और शर्तें चेकबॉक्स"
 
-#: inc/assets/class-admin-scripts.php:243
+#: inc/assets/class-admin-scripts.php:288
 msgid "Test"
 msgstr "परीक्षा"
 
@@ -7418,7 +7525,7 @@ msgstr "आपके द्वारा बनाए गए ईमेल टे�
 msgid "Test The Spammyness Of Your Email"
 msgstr "अपने ईमेल की स्पैमनेस का परीक्षण करें"
 
-#: inc/wi-frontend-functions.php:2020 inc/wi-frontend-functions.php:2304
+#: inc/wi-frontend-functions.php:2038 inc/wi-frontend-functions.php:2322
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1146
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1813
 #: inc/lp/console/air.php:244
@@ -7475,7 +7582,7 @@ msgstr "धन्यवाद पेज सेटिंग्स:"
 msgid "Thank You Page Shortcodes"
 msgstr "धन्यवाद पृष्ठ शॉर्टकोड"
 
-#: UI/app/tab3.php:2002
+#: UI/app/tab3.php:2012
 msgid "Thank You URL"
 msgstr "धन्यवाद आप URL"
 
@@ -7509,7 +7616,7 @@ msgstr "यह नीचे दी गई सेटिंग्स को अध
 msgid "The %s Team"
 msgstr "%s टीम के लिए"
 
-#: inc/assets/class-frontend-scripts.php:58
+#: inc/assets/class-frontend-scripts.php:64
 msgid ""
 "The Advanced iFrames shortcode and iFrames only work with the Ultimate "
 "Unlimited Plus licence. Please upgrade "
@@ -7599,7 +7706,7 @@ msgstr ""
 "मुख्य लैंडिंग पृष्ठ प्रतिलिपि जो सीटीए वीडियो / छवि क्षेत्र के अंतर्गत दिखाई "
 "देती है । .."
 
-#: inc/wi-frontend-functions.php:2043 inc/wi-frontend-functions.php:2327
+#: inc/wi-frontend-functions.php:2061 inc/wi-frontend-functions.php:2345
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1169
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1836
 msgid ""
@@ -7609,7 +7716,7 @@ msgstr ""
 "मीडिया को लोड नहीं किया जा सका, या तो क्योंकि सर्वर या नेटवर्क विफल हो गया "
 "या क्योंकि प्रारूप समर्थित नहीं है । "
 
-#: inc/wi-frontend-functions.php:2045 inc/wi-frontend-functions.php:2329
+#: inc/wi-frontend-functions.php:2063 inc/wi-frontend-functions.php:2347
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1171
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1838
 msgid "The media is encrypted and we do not have the keys to decrypt it."
@@ -7788,7 +7895,7 @@ msgstr ""
 "इस रंग का उपयोग स्टेप हेडलाइंस के लिए धन्यवाद पृष्ठ में भी किया जाएगा । .."
 
 #: inc/Functions/extra_functions.php:608
-#: inc/assets/class-frontend-scripts.php:48
+#: inc/assets/class-frontend-scripts.php:54
 msgid ""
 "This could be a bot registration, please open the link in the mail in a "
 "different browser."
@@ -7899,7 +8006,7 @@ msgstr ""
 "यह सिर्फ एक पूर्वावलोकन है - वास्तविक धन्यवाद पृष्ठ उपयोगकर्ता द्वारा सबमिट "
 "की गई तिथियों पर निर्भर करता है - वास्तविक अनुभव के लिए एक नकली ऑप्टिन करें"
 
-#: UI/app/tab3.php:1996
+#: UI/app/tab3.php:2006
 msgid "This is message displayed when the webinar registration is closed."
 msgstr "वेबिनार पंजीकरण बंद होने पर यह संदेश प्रदर्शित होता है । "
 
@@ -8061,7 +8168,7 @@ msgstr "यह सीटीए बटन का रंग है । .."
 msgid "This is the color of the order button..."
 msgstr "यह ऑर्डर बटन का रंग है ..."
 
-#: UI/app/tab3.php:1953
+#: UI/app/tab3.php:1963
 msgid ""
 "This is the color you want the optin button to be... by default it will be "
 "green..."
@@ -8233,7 +8340,7 @@ msgstr ""
 "यह आप वेबिनार सेटिंग्स का उपयोग करें, या कस्टम तिथि का उपयोग कर सकते हैं, "
 "तारीख है । .."
 
-#: inc/assets/class-admin-scripts.php:218
+#: inc/assets/class-admin-scripts.php:263
 msgid "This is the email address of the additional host member"
 msgstr "यह अतिरिक्त होस्ट सदस्य का ईमेल पता है"
 
@@ -8241,7 +8348,7 @@ msgstr "यह अतिरिक्त होस्ट सदस्य का �
 msgid "This is the email address of the host staff host_member"
 msgstr "यह होस्ट स्टाफ होस्ट_मेम्बर का ईमेल पता है"
 
-#: inc/assets/class-admin-scripts.php:232
+#: inc/assets/class-admin-scripts.php:277
 msgid "This is the email address of the support staff"
 msgstr "यह सहायक कर्मचारियों का ईमेल पता है"
 
@@ -8281,7 +8388,7 @@ msgstr ""
 "यह एम्बेड कोड है जो लाइव स्ट्रीमिंग सेवा आपको देती है, इसे स्वचालित रूप से "
 "फिट करने के लिए आकार दिया जाता है: 920 पीएक्स 518 पीएक्स द्वारा । .."
 
-#: UI/app/tab3.php:1775
+#: UI/app/tab3.php:1783
 msgid "This is the heading that is shown above the GDPR fields."
 msgstr "यह वह शीर्षक है जो जीडीपीआर फ़ील्ड के ऊपर दिखाया गया है । "
 
@@ -8454,7 +8561,7 @@ msgstr ""
 msgid "This is the sign up email subject line..."
 msgstr "यह साइन अप ईमेल विषय पंक्ति है । .."
 
-#: UI/app/tab3.php:1987
+#: UI/app/tab3.php:1997
 msgid ""
 "This is the spam notice that is shown under the optin area... Helps a lot "
 "for conversion rates..."
@@ -8534,7 +8641,7 @@ msgstr "यह वह पाठ है जो वीडियो के ऊप�
 msgid "This is the text that is shown if they want to watch the replay..."
 msgstr "यह वह पाठ है जो दिखाया गया है यदि वे रिप्ले देखना चाहते हैं । .."
 
-#: UI/app/tab3.php:1978
+#: UI/app/tab3.php:1988
 msgid "This is the text that is shown on the optin button..."
 msgstr "यह वह पाठ है जो ऑप्टिन बटन पर दिखाया गया है । .."
 
@@ -8584,7 +8691,7 @@ msgstr ""
 "बीच में रखा जाता है, लोगो के लिए एकदम सही । .. <br><br><b>अच्छे परिणाम:</b> "
 "89px उच्च और 960px चौड़ा है । .."
 
-#: UI/app/tab3.php:1966
+#: UI/app/tab3.php:1976
 msgid ""
 "This is the url for your custom optin button, for best results, it should be "
 "327px wide..."
@@ -8974,6 +9081,10 @@ msgstr "रीडायरेक्ट से पहले टाइमआउट
 msgid "Tip: Black / White Lists"
 msgstr "टिप: ब्लैक / व्हाइट लिस्ट"
 
+#: inc/lp/partials/registration_page/optin-form-generate.php:299
+msgid "Title"
+msgstr "उपाधि"
+
 #: UI/app/tab2.php:241
 msgid "Title Of Info Block"
 msgstr "जानकारी ब्लॉक का शीर्षक"
@@ -8981,6 +9092,14 @@ msgstr "जानकारी ब्लॉक का शीर्षक"
 #: UI/app/tab8.php:206
 msgid "Title, "
 msgstr "शीर्षक, "
+
+#: UI/app/tab3.php:1332
+msgid "Title/Salutation"
+msgstr "शीर्षक/अभिवादन"
+
+#: UI/app/tab3.php:1567
+msgid "Title/Salutation field"
+msgstr "शीर्षक/अभिवादन क्षेत्र"
 
 #: UI/app/tab8.php:380 UI/app/tab8.php:585 UI/app/tab8.php:788
 #: UI/app/tab8.php:991 UI/app/tab8.php:1195
@@ -8990,6 +9109,10 @@ msgstr "शीर्षक:"
 #: inc/callback2.php:708 inc/callback2.php:1033 UI/app/tab8.php:1406
 msgid "to answer this question now."
 msgstr "इस सवाल का जवाब अब."
+
+#: vendor/webinarignitiongrid/class.wig.php:424
+msgid "To be chosen"
+msgstr "चुने जाने के लिए"
 
 #: inc/class.WebinarignitionAjax.php:372
 msgid "To continue watching here you need to logout from another device."
@@ -9017,7 +9140,7 @@ msgstr ""
 "अपने एकीकरण का परीक्षण करने के लिए आप स्ट्राइप के टेस्ट क्रेडिट कार्ड का "
 "उपयोग कर सकते हैं:"
 
-#: inc/assets/class-admin-scripts.php:137
+#: inc/assets/class-admin-scripts.php:198
 msgid "Today"
 msgstr "आज"
 
@@ -9121,7 +9244,7 @@ msgstr "ट्रैकिंग टैग नाम"
 msgid "Tracking Tag Time :: Minutes:Seconds"
 msgstr "ट्रैकिंग टैग समय:: मिनट: सेकंड"
 
-#: inc/assets/class-admin-scripts.php:259
+#: inc/assets/class-admin-scripts.php:304
 msgid "Transfer Leads ..."
 msgstr "ट्रांसफर लीड्स ..."
 
@@ -9203,7 +9326,7 @@ msgstr "किसी"
 msgid "triggered for"
 msgstr "के लिए ट्रिगर किया गया"
 
-#: inc/schedule_email_live.php:95 inc/schedule_email_live.php:118
+#: inc/schedule_email_live.php:103 inc/schedule_email_live.php:126
 msgid "triggered for webinar starting on"
 msgstr "शुरू होने वाले वेबिनार के लिए ट्रिगर"
 
@@ -9242,7 +9365,7 @@ msgstr "अपने वक्ताओं को चालू करें"
 msgid "Tweet"
 msgstr "ट्वीट"
 
-#: inc/schedule_email_live_fn.php:544
+#: inc/schedule_email_live_fn.php:554
 msgid "TXT notification Sent."
 msgstr "TXT अधिसूचना भेजा है । "
 
@@ -9270,10 +9393,6 @@ msgstr ""
 "[products category=\"women\"]</code>जोड़ें, चुनाव, प्रश्नोत्तरी अंदर. <a "
 "href=\"%s\" target=\"_blank\">अधिक पढ़ें...</a>"
 
-#: inc/assets/class-admin-scripts.php:141
-msgid "Understand our"
-msgstr "हमारे समझें"
-
 #: UI/app/tab1.php:154
 msgid "Unique Views"
 msgstr "अद्वितीय दृश्य"
@@ -9286,8 +9405,8 @@ msgstr "शॉर्टकोड के साथ असीमित CTA"
 msgid "Unlisted"
 msgstr "असूचीबद्ध"
 
-#: inc/wi-frontend-functions.php:2015 inc/wi-frontend-functions.php:2299
-#: inc/wi-frontend-templates-functions.php:279
+#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-templates-functions.php:295
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1141
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1808
 #: inc/lp/thankyou_cp_preview.php:304
@@ -9295,16 +9414,16 @@ msgstr "असूचीबद्ध"
 msgid "Unmute"
 msgstr "अनम्यूट करें"
 
-#: inc/callback.php:276 inc/callback.php:802 inc/callback.php:1171
-#: inc/callback.php:1943 inc/callback.php:2964 inc/callback.php:3463
-#: inc/schedule_email_live_fn.php:95 inc/schedule_email_live_fn.php:441
+#: inc/callback.php:282 inc/callback.php:807 inc/callback.php:1242
+#: inc/callback.php:2022 inc/callback.php:3054 inc/callback.php:3437
+#: inc/schedule_email_live_fn.php:99 inc/schedule_email_live_fn.php:451
 #: inc/class-wi-emails.php:201
 msgid "Unsubscribe all these webinars"
 msgstr "इन सभी वेबिनार को अनसब्सक्राइब करें"
 
-#: inc/callback.php:275 inc/callback.php:801 inc/callback.php:1170
-#: inc/callback.php:1942 inc/callback.php:2963 inc/callback.php:3462
-#: inc/schedule_email_live_fn.php:94 inc/schedule_email_live_fn.php:440
+#: inc/callback.php:281 inc/callback.php:806 inc/callback.php:1241
+#: inc/callback.php:2021 inc/callback.php:3053 inc/callback.php:3436
+#: inc/schedule_email_live_fn.php:98 inc/schedule_email_live_fn.php:450
 #: inc/class-wi-emails.php:200
 msgid "Unsubscribe next webinar"
 msgstr "अगले वेबिनार की सदस्यता समाप्त करें"
@@ -9350,7 +9469,7 @@ msgstr "छवि अपलोड करें"
 msgid "URL"
 msgstr "URL"
 
-#: UI/app/tab3.php:1487
+#: UI/app/tab3.php:1491
 msgid "USA"
 msgstr "यूएसए"
 
@@ -9388,7 +9507,7 @@ msgid "Use the build in meeting and streaming solution"
 msgstr "मीटिंग और स्ट्रीमिंग समाधान में बिल्ड का उपयोग करें"
 
 #. %s: HTML button for testing AR integration
-#: UI/app/tab3.php:1929
+#: UI/app/tab3.php:1939
 #, php-format
 msgid "Use the button below to test your AR Integration setup. %s"
 msgstr ""
@@ -9402,12 +9521,12 @@ msgstr ""
 "ईमेल में लिंक का उपयोग करें ।  प्लेसहोल्डर के साथ नाम/ईमेल बदलें जैसे "
 "%सब्सक्राइबर:कस्टमफील्डफर्स्टनाम% %सब्सक्राइबर:ईमेल एड्रेस%"
 
-#: inc/assets/class-admin-scripts.php:130
-#: inc/assets/class-admin-scripts.php:156
+#: inc/assets/class-admin-scripts.php:133
+#: inc/assets/class-admin-scripts.php:191
 msgid "Use this image"
 msgstr "इस छवि का उपयोग करें"
 
-#: inc/assets/class-admin-scripts.php:132
+#: inc/assets/class-admin-scripts.php:193
 msgid "Use this video"
 msgstr "इस वीडियो का उपयोग करें"
 
@@ -9445,7 +9564,7 @@ msgstr "उपयोगकर्ता विशिष्ट"
 msgid "Username: %s"
 msgstr "उपयोक्तानाम: %s"
 
-#: UI/app/tab3.php:1366 UI/app/tab3.php:1717
+#: UI/app/tab3.php:1369 UI/app/tab3.php:1725
 msgid "UTM Source"
 msgstr "UTM स्रोत"
 
@@ -9470,7 +9589,7 @@ msgstr "वीडियो एम्बेड कोड"
 msgid "Video embed code..."
 msgstr "वीडियो एम्बेड कोड।.."
 
-#: inc/wi-frontend-functions.php:2000 inc/wi-frontend-functions.php:2284
+#: inc/wi-frontend-functions.php:2018 inc/wi-frontend-functions.php:2302
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1126
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1793
 msgid "Video Player"
@@ -9564,7 +9683,7 @@ msgstr "देखें Webinar बटन"
 msgid "Virtual Background"
 msgstr "आभासी पृष्ठभूमि"
 
-#: UI/app/tab3.php:1552
+#: UI/app/tab3.php:1556
 msgid "Visible Fields"
 msgstr "दृश्यमान क्षेत्र"
 
@@ -9586,7 +9705,7 @@ msgstr ""
 msgid "Visitors could possibly not register at the end of the period. %s"
 msgstr "आगंतुक संभवतः अवधि के अंत में पंजीकरण नहीं कर सकते थे। %s"
 
-#: inc/wi-frontend-functions.php:2033 inc/wi-frontend-functions.php:2317
+#: inc/wi-frontend-functions.php:2051 inc/wi-frontend-functions.php:2335
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1159
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1826
 msgid "Volume Level"
@@ -9602,10 +9721,8 @@ msgstr "नए पंजीकरण के बिना%s प्रतीक्
 msgid "Want to add a language?"
 msgstr "एक भाषा जोड़ना चाहते हैं?"
 
-#: inc/assets/class-admin-scripts.php:140
-#: inc/assets/class-frontend-scripts.php:156 inc/ex/ex.php:70
-#: inc/ex/ex-example.php:70
-#: inc/lp/partials/registration_page/optin-form-generate.php:442
+#: inc/assets/class-frontend-scripts.php:166 inc/ex/ex.php:74
+#: inc/ex/ex-example.php:74
 msgid "Want to be added to our mailing list"
 msgstr "हमारी मेलिंग सूची में जोड़ा जाना चाहते हैं"
 
@@ -9613,7 +9730,7 @@ msgstr "हमारी मेलिंग सूची में जोड़�
 msgid "Want to overwrite language strings?"
 msgstr "भाषा स्ट्रिंग्स को अधिलेखित करना चाहते हैं?"
 
-#: UI/dash.php:273
+#: UI/dash.php:274
 msgid "Want to see WebinarIgnition in action?"
 msgstr "WebinarIgnition को कार्रवाई में देखना चाहते हैं?"
 
@@ -9640,6 +9757,12 @@ msgstr "हम लाइव हैं"
 #: inc/callback2.php:403
 msgid "We are live, on air and ready to go!"
 msgstr "हम लाइव हैं, हवा में हैं और जाने के लिए तैयार हैं!"
+
+#. %s: list of detected optimization plugins
+#: inc/callback.php:3862
+#, php-format
+msgid "We detected that the following optimization plugin(s) are active: %s."
+msgstr "हमने पाया कि निम्न ऑप्टिमाइज़ेशन प्लगइन सक्रिय हैं: %s."
 
 #: UI/shortcodes_descriptions/countdown-headline.php:16
 #: inc/lp/partials/countdown_page/headline-area.php:15
@@ -9715,11 +9838,11 @@ msgstr "वेबिनार बंद कॉपी"
 msgid "Webinar Countdown page Shortcodes and templates"
 msgstr "वेबिनार उलटी गिनती पृष्ठ शॉर्टकोड और टेम्पलेट्स"
 
-#: UI/webinars-list.php:110 UI/app/tab3.php:1361 UI/app/tab3.php:1697
+#: UI/webinars-list.php:110 UI/app/tab3.php:1364 UI/app/tab3.php:1705
 msgid "Webinar Date"
 msgstr "वेबिनार तिथि"
 
-#: UI/app/tab3.php:1367 UI/app/tab3.php:1721
+#: UI/app/tab3.php:1370 UI/app/tab3.php:1729
 msgid "Webinar Date & Time"
 msgstr "वेबिनार दिनांक और समय"
 
@@ -9760,7 +9883,7 @@ msgstr "वेबिनार ग्रिड लेआउट"
 #: inc/class.WebinarignitionEmailManager.php:345
 #: inc/class.WebinarignitionEmailManager.php:412 UI/create.php:582
 #: inc/lp/google.php:22 inc/lp/icsA.php:18 inc/lp/ics.php:24
-#: inc/lp/googleA.php:20 UI/app/tab3.php:1359 UI/app/tab3.php:1689
+#: inc/lp/googleA.php:20 UI/app/tab3.php:1362 UI/app/tab3.php:1697
 msgid "Webinar Host"
 msgstr "वेबिनार होस्ट"
 
@@ -9823,7 +9946,7 @@ msgstr "वेबिनार बंद है"
 msgid "Webinar is full, please contact the webinar host."
 msgstr "वेबिनार भरा हुआ है, कृपया वेबिनार होस्ट से संपर्क करें । "
 
-#: inc/wi-frontend-functions.php:1660
+#: inc/wi-frontend-functions.php:1678
 #: inc/class.WebinarignitionPowerupsShortcodes.php:794
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1007
 msgid "Webinar Is In Progress"
@@ -9899,7 +10022,7 @@ msgstr "वेबिनार प्रश्न"
 msgid "WEBINAR REGISTRATION"
 msgstr "वेबिनार पंजीकरण"
 
-#: UI/app/tab3.php:1364 UI/app/tab3.php:1709
+#: UI/app/tab3.php:1367 UI/app/tab3.php:1717
 msgid "Webinar Registration Date"
 msgstr "Webinar रजिस्टर की तारीख"
 
@@ -9907,7 +10030,7 @@ msgstr "Webinar रजिस्टर की तारीख"
 msgid "Webinar registration for Evergreen webinars stopped!"
 msgstr "एवरग्रीन वेबिनार के लिए वेबिनार पंजीकरण बंद"
 
-#: UI/app/tab3.php:1365 UI/app/tab3.php:1713
+#: UI/app/tab3.php:1368 UI/app/tab3.php:1721
 msgid "Webinar Registration Time"
 msgstr "Webinar रजिस्ट्रेशन का समय"
 
@@ -9978,7 +10101,7 @@ msgstr "वेबिनार टैब"
 msgid "Webinar Tab Settings"
 msgstr "वेबिनार टैब सेटिंग्स"
 
-#: UI/app/tab3.php:1362 UI/app/tab3.php:1701
+#: UI/app/tab3.php:1365 UI/app/tab3.php:1709
 msgid "Webinar Time"
 msgstr "वेबिनार समय"
 
@@ -10000,7 +10123,7 @@ msgstr "वेबिनार समय #2"
 msgid "Webinar Time #3"
 msgstr "वेबिनार समय # 3"
 
-#: UI/app/tab3.php:1363 UI/app/tab3.php:1705
+#: UI/app/tab3.php:1366 UI/app/tab3.php:1713
 msgid "Webinar Time Zone"
 msgstr "वेबिनार समय क्षेत्र"
 
@@ -10009,8 +10132,8 @@ msgstr "वेबिनार समय क्षेत्र"
 #: inc/class.WebinarignitionEmailManager.php:410 UI/create.php:567
 #: inc/lp/google.php:20 inc/lp/icsA.php:16 inc/lp/ics.php:22
 #: inc/lp/googleA.php:18 UI/shortcodes_descriptions/global-lead-name.php:33
-#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1358
-#: UI/app/tab3.php:1685 inc/lp/console/dash.php:40
+#: UI/app/tab2.php:257 UI/app/tab1.php:400 UI/app/tab3.php:1361
+#: UI/app/tab3.php:1693 inc/lp/console/dash.php:40
 msgid "Webinar Title"
 msgstr "वेबिनार शीर्षक"
 
@@ -10040,7 +10163,7 @@ msgstr "वेबिनार के प्रकार"
 msgid "Webinar updated"
 msgstr "वेबिनार अद्यतन"
 
-#: UI/app/tab4.php:262 UI/app/tab3.php:1360 UI/app/tab3.php:1693
+#: UI/app/tab4.php:262 UI/app/tab3.php:1363 UI/app/tab3.php:1701
 msgid "Webinar URL"
 msgstr "वेबिनार URL"
 
@@ -10102,12 +10225,9 @@ msgstr "वेबिनार:"
 
 #. Name of the plugin
 #: inc/class-webinarignition.php:278 inc/class-webinarignition.php:279
+#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
 msgid "WebinarIgnition"
 msgstr "WebinarIgnition"
-
-#: inc/lp/webinar-classic.php:80 inc/lp/webinar-modern.php:38
-msgid "Webinarignition"
-msgstr "वेबिनारइग्निशन"
 
 #: inc/lp/console/index.php:18 inc/lp/console/register-support.php:13
 msgid "WebinarIgnition - Live Webinar Console"
@@ -10164,16 +10284,12 @@ msgstr ""
 "लिए उपयोग किए जा सकते हैं, जिनमें प्रमुख पीढ़ी वेबइनर, ग्राहक शिक्षा वेबइनर, "
 "और उत्पाद डेमो शामिल हैं।"
 
-#: inc/class.WebinarignitionManager.php:1288
+#: inc/class.WebinarignitionManager.php:1315
 msgid "Webinarignition Profile"
 msgstr "Webinarignition प्रोफ़ाइल"
 
-#: admin/views/tabs/general.php:12
+#: inc/menu.php:360 admin/views/tabs/general.php:12
 msgid "WebinarIgnition Settings"
-msgstr "Webinarignition सेटिंग्स"
-
-#: inc/menu.php:360
-msgid "Webinarignition Settings"
 msgstr "Webinarignition सेटिंग्स"
 
 #: admin/views/tabs/smtp.php:18
@@ -10184,7 +10300,7 @@ msgstr "WebinarIgnition SMTP सेटिंग"
 msgid "WebinarIgnition Spammyness Test"
 msgstr "WebinarIgnition Spammyness परीक्षण"
 
-#: admin/views/tabs/changelog.php:96
+#: admin/views/tabs/changelog.php:225
 msgid "WebinarIgnition Support"
 msgstr "WebinarIgnition समर्थन"
 
@@ -10204,17 +10320,17 @@ msgstr "WebnarIgnition का सेटिंग पेज"
 msgid "Wednesday"
 msgstr "बुधवार"
 
-#: UI/dash.php:279
+#: UI/dash.php:281
 msgid "Wednesday webinar in German"
 msgstr "जर्मन में बुधवार वेबिनार"
 
-#: inc/wi-frontend-functions.php:2687
+#: inc/wi-frontend-functions.php:2705
 #: inc/class.WebinarignitionPowerupsShortcodes.php:902
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1489
 msgid "Week"
 msgstr "सप्ताह"
 
-#: inc/wi-frontend-functions.php:2677
+#: inc/wi-frontend-functions.php:2695
 #: inc/class.WebinarignitionPowerupsShortcodes.php:892
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1479
 msgid "Weeks"
@@ -10236,8 +10352,9 @@ msgstr "वीडियोएसडीके क्या है"
 
 #: inc/lp/registration-custom-dates.php:30
 #: inc/lp/partials/registration_page/custom-dates.php:52
-msgid "What Time Is Best For You?"
-msgstr "आपके लिए कौन सा समय सबसे अच्छा है?"
+#| msgid "What Time Is Best For You?"
+msgid "What Time Is Best For You"
+msgstr "आपके लिए कौन सा समय सबसे अच्छा है"
 
 #: inc/lp/registration-tpl-02.php:53 inc/lp/registration-tpl-03.php:68
 #: UI/shortcodes_descriptions/reg-sales-headline.php:12
@@ -10267,7 +10384,7 @@ msgstr ""
 "अपने एकीकरण का परीक्षण करते समय, परीक्षण प्रकाशन योग्य कुंजी का उपयोग करें। "
 "परीक्षण पूरा होने पर आप लाइव प्रकाशन योग्य कुंजी में बदल सकते हैं।"
 
-#: inc/wi-frontend-functions.php:2021 inc/wi-frontend-functions.php:2305
+#: inc/wi-frontend-functions.php:2039 inc/wi-frontend-functions.php:2323
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1147
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1814
 msgid "White"
@@ -10285,7 +10402,7 @@ msgstr "श्वेतसूची"
 msgid "Width"
 msgstr "चौड़ाई"
 
-#: inc/wi-frontend-functions.php:2030 inc/wi-frontend-functions.php:2314
+#: inc/wi-frontend-functions.php:2048 inc/wi-frontend-functions.php:2332
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1156
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1823
 msgid "Window"
@@ -10330,25 +10447,25 @@ msgstr "डब्ल्यूपी हेड / पाद एकीकरण"
 msgid "Wrong email"
 msgstr "गलत ईमेल"
 
-#: inc/wi-frontend-functions.php:2685
+#: inc/wi-frontend-functions.php:2703
 #: inc/class.WebinarignitionPowerupsShortcodes.php:900
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1487
 msgid "Year"
 msgstr "वर्ष"
 
-#: inc/wi-frontend-functions.php:2675
+#: inc/wi-frontend-functions.php:2693
 #: inc/class.WebinarignitionPowerupsShortcodes.php:890
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1477
 msgid "Years"
 msgstr "साल"
 
-#: inc/wi-frontend-functions.php:2026 inc/wi-frontend-functions.php:2310
+#: inc/wi-frontend-functions.php:2044 inc/wi-frontend-functions.php:2328
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1152
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1819
 msgid "Yellow"
 msgstr "ग्रीन"
 
-#: UI/create.php:317 inc/assets/class-admin-scripts.php:275 UI/app/tab2.php:685
+#: UI/create.php:317 inc/assets/class-admin-scripts.php:320 UI/app/tab2.php:685
 #: UI/app/tab2.php:982 UI/app/tab2.php:1280 UI/app/tab6.php:260
 #: admin/views/tabs/email-templates.php:38 admin/views/tabs/smtp.php:65
 #: admin/views/tabs/smtp.php:125
@@ -10359,7 +10476,7 @@ msgstr "हाँ"
 msgid "Yes, show more!"
 msgstr "हाँ, और दिखाओ!"
 
-#: inc/wi-frontend-functions.php:2041 inc/wi-frontend-functions.php:2325
+#: inc/wi-frontend-functions.php:2059 inc/wi-frontend-functions.php:2343
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1167
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1834
 msgid "You aborted the media playback"
@@ -10449,7 +10566,7 @@ msgstr ""
 msgid "You can choose between a simple order button or custom HTML..."
 msgstr "आप एक साधारण ऑर्डर बटन या कस्टम एचटीएमएल के बीच चयन कर सकते हैं । .."
 
-#: UI/app/tab3.php:1941
+#: UI/app/tab3.php:1951
 msgid ""
 "You can choose between our optin button or your own custom image optin "
 "button..."
@@ -10523,7 +10640,7 @@ msgstr "आप एक से अधिक होस्ट चुन सकते
 msgid "You can choose to have support to answer questions on your behalf"
 msgstr "आप अपनी ओर से सवालों के जवाब देने के लिए समर्थन चुन सकते हैं"
 
-#: UI/app/tab3.php:2004
+#: UI/app/tab3.php:2014
 msgid ""
 "You can choose to keep default WebinarIgnition confirmation page, or "
 "redirect users to a custom URL."
@@ -10535,7 +10652,7 @@ msgstr ""
 msgid "You can choose to lock out/redirect latecomers"
 msgstr "आप देर से आने वालों को लॉक/रीडायरेक्ट करना चुन सकते हैं"
 
-#: UI/app/tab3.php:2027
+#: UI/app/tab3.php:2037
 msgid ""
 "You can choose to receive an email notification whenever someone registers."
 msgstr ""
@@ -10797,7 +10914,7 @@ msgstr "आपके पास इस पृष्ठ तक पहुंचन�
 msgid "You have availed %s view time. Webinar is closed for you."
 msgstr "आपने %s मिनट के व्यू टाइम का लाभ उठाया है। वेबिनार आपके लिए बंद है।"
 
-#: inc/assets/class-admin-scripts.php:261
+#: inc/assets/class-admin-scripts.php:306
 msgid "You have changed the webinar date & time,"
 msgstr "आपने वेबिनार की तारीख और समय बदल दिया है,"
 
@@ -10817,7 +10934,20 @@ msgstr ""
 "<a href=\"https://wordpress.org/plugins/fluent-smtp/ \" target=\"_blank\">"
 "फ्लुएंटएसएमटीपी</a>) से सेटिंग्स।"
 
-#: inc/wi-frontend-functions.php:980
+#: inc/lp/partials/registration_page/optin-form-generate.php:782
+msgid "You must accept the Terms & Conditions to proceed"
+msgstr "आगे बढ़ने के लिए आपको नियम और शर्तों को स्वीकार करना होगा"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:815
+msgid "You must accept to join the mailing list to proceed"
+msgstr ""
+"आगे बढ़ने के लिए आपको मेलिंग सूची में शामिल होने के लिए स्वीकार करना होगा"
+
+#: inc/lp/partials/registration_page/optin-form-generate.php:751
+msgid "You must agree to the Privacy Policy to proceed"
+msgstr "आगे बढ़ने के लिए आपको गोपनीयता नीति से सहमत होना होगा"
+
+#: inc/wi-frontend-functions.php:984
 msgid "You need to have the correct privileges to access this page."
 msgstr "इस पृष्ठ तक पहुँचने के लिए आपके पास सही विशेषाधिकार होने चाहिए । "
 
@@ -10851,11 +10981,11 @@ msgstr "आप पंजीकृत हैं!"
 msgid "Your Affiliate Link"
 msgstr "आपका सहबद्ध लिंक"
 
-#: inc/assets/class-admin-scripts.php:150
+#: inc/assets/class-admin-scripts.php:127
 msgid "Your affiliate link should be to freemius!"
 msgstr "अपने affilliate लिंक करने के लिए होना चाहिए freemius!"
 
-#: inc/wi-frontend-templates-functions.php:478
+#: inc/wi-frontend-templates-functions.php:494
 #: inc/lp/registration-tpl-02.php:67 inc/lp/registration-tpl-03.php:79
 #: UI/shortcodes_descriptions/reg-sales-copy.php:16
 #: UI/shortcodes_descriptions/reg-sales-copy.php:28
@@ -10866,7 +10996,7 @@ msgstr "आपके वेबिनार के लिए आपकी अद�
 msgid "Your Answer"
 msgstr "आपका जवाब"
 
-#: inc/assets/class-frontend-scripts.php:49
+#: inc/assets/class-frontend-scripts.php:55
 msgid "Your answer was successfully sent"
 msgstr "आपका जवाब सफलतापूर्वक भेजा गया था"
 
@@ -10891,14 +11021,14 @@ msgstr ""
 "सबसे अच्छा है ।  साथ ही, आपका बैनर दोहराए जाने वाला ग्राफिक समान ऊंचाई का "
 "होना चाहिए । .."
 
-#: inc/assets/class-admin-scripts.php:151
+#: inc/assets/class-admin-scripts.php:128
 msgid ""
 "Your branding copy should contain \"Webinar Powered By WebinarIgnition\"!"
 msgstr ""
 "आपकी ब्रांडिंग कॉपी में \"वेबिनार इग्निशन द्वारा संचालित वेबिनार\" होना "
 "चाहिए!"
 
-#: inc/assets/class-admin-scripts.php:252
+#: inc/assets/class-admin-scripts.php:297
 msgid "Your changes are not saved!"
 msgstr "आपके परिवर्तन सहेजे नहीं गए हैं!"
 
@@ -11033,7 +11163,7 @@ msgstr "आपका वेबिनार शीर्षक"
 msgid "Your Webinar URL"
 msgstr "अपने Webinar URL"
 
-#: inc/callback.php:3845
+#: inc/callback.php:3820
 msgid ""
 "Your WebinarIgnition SMTP settings failed in the last attempt to use them. "
 "Webinarignition will not try using them from now on."
@@ -11049,7 +11179,7 @@ msgstr ""
 "आपके Webinarignition Smtp सेटिंग्स को स्थानांतरित कर दिया गया है। आप नए "
 "सेटिंग्स पा सकते हैं"
 
-#: inc/lp/partials/registration_page/delayed-dates.php:31
+#: inc/lp/partials/registration_page/delayed-dates.php:46
 msgid "YOUR<br/>TIMEZONE"
 msgstr "अपने<br/>समय क्षेत्र"
 
@@ -11057,6 +11187,6 @@ msgstr "अपने<br/>समय क्षेत्र"
 msgid "YouTube video player"
 msgstr "Youtube वीडियो प्लेयर"
 
-#: UI/dash.php:280
+#: UI/dash.php:282
 msgid "– or watch an"
 msgstr "- या एक घड़ी"

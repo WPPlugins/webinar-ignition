@@ -29,6 +29,30 @@ class WebinarignitionEmailManager {
 			} else {
 				$email_body = str_replace( '{FULLNAME}', $name, $email_body );
 			}
+		if(in_array('optReason', array_keys($lead_meta_data))) {
+			$email_body = str_replace( '{REASON}', $lead_meta_data['optReason']['value'], $email_body );
+		}
+		if(in_array('optSalutation', array_keys($lead_meta_data))) {
+			$email_body = str_replace( '{SALUTATION}', $lead_meta_data['optSalutation']['value'], $email_body );
+		}
+		if(in_array('optPhone', array_keys($lead_meta_data))) {
+			$email_body = str_replace( '{PHONENUM}', $lead_meta_data['optPhone']['value'], $email_body );
+		}
+		if(in_array('optName', array_keys($lead_meta_data))) {
+			$email_body = str_replace( '{FIRSTNAME}', $lead_meta_data['optName']['value'], $email_body );
+		}
+		if(in_array('optLName', array_keys($lead_meta_data))) {
+			$email_body = str_replace( '{LASTNAME}', $lead_meta_data['optLName']['value'], $email_body );
+		}
+		// Handle optCustom_1 to optCustom_18
+		for ($i = 1; $i <= 18; $i++) {
+			$meta_key = 'optCustom_' . $i;
+			$placeholder = '{CUSTOM' . $i . '}';
+
+			if (isset($lead_meta_data[$meta_key]['value'])) {
+				$email_body = str_replace($placeholder, $lead_meta_data[$meta_key]['value'], $email_body);
+			}
+		}
 		$email_body = str_replace( '{LEAD_NAME}', $name, $email_body );
 		$email_body = str_replace( '{NAME}', $name, $email_body );
 		$email_body = str_replace( '{TITLE}', $webinar_data->webinar_desc, $email_body );

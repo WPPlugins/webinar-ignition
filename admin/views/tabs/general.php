@@ -89,7 +89,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 					<div class="form-group">
 						<label for="webinarignition_use_grid_custom_color" class="col-sm-3 control-label">
-							<?php esc_html_e( 'Use Custom colors for Grid Layout', 'webinar-ignition' ); ?>
+							<?php esc_html_e( 'Use custom colors for grid and registration layout', 'webinar-ignition' ); ?>
 						</label>
 						<div class="col-sm-9">
 							<input type="checkbox" 
@@ -112,7 +112,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <div id="wiWrapBrandColors" class="wi_wrap_brand_colors <?php if($wi_is_block_theme && $webinarignition_use_grid_custom_color == 0){ echo "wi_hidden";}  ?>">
 		<div class="form-group">
 			<label
-			class="col-sm-3 control-label"><?php esc_attr_e( 'Brand Color', 'webinar-ignition' ); ?></label>
+			class="col-sm-3 control-label"><?php esc_attr_e( 'Base Color', 'webinar-ignition' ); ?></label>
 			<div class="col-sm-9">
 			<input type="text" class="form-control color_picker"
 			name="webinarignition_brand_color"
@@ -126,7 +126,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		</div>
 		<div class="form-group">
 			<label
-			class="col-sm-3 control-label"><?php esc_attr_e( 'Brand Contrast Color', 'webinar-ignition' ); ?></label>
+			class="col-sm-3 control-label"><?php esc_attr_e( 'Contrast Color', 'webinar-ignition' ); ?></label>
 			<div class="col-sm-9">
 			<input type="text" class="form-control color_picker"
 			name="webinarignition_brand_contrast_color"
@@ -143,15 +143,23 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 
 
-		<?php if ( ! empty( $latest_webinar_permalink ) ) : ?>
-			<div class="form-group">
-				<div class="col-sm-offset-3 col-sm-9">
-					<p><a target="_blank"
-						href="<?php echo esc_attr( $latest_webinar_permalink ); ?>"><?php esc_attr_e( 'Click here to preview your webinar page template', 'webinar-ignition' ); ?></a>.
-					</p>
+				<?php 
+			/*
+			<?php if ( ! empty( $latest_webinar_permalink ) ) : ?>
+				<div class="form-group">
+					<div class="col-sm-offset-3 col-sm-9">
+						<p>
+							<a target="_blank"
+							href="<?php echo esc_attr( $latest_webinar_permalink ); ?>">
+								<?php esc_attr_e( 'Click here to preview your webinar page template', 'webinar-ignition' ); ?>
+							</a>.
+						</p>
+					</div>
 				</div>
-			</div>
-		<?php endif; ?>
+			<?php endif; ?>
+			*/
+			?>
+
 		<div id="branding_settings">
 			<div class="form-group">
 				<label
@@ -369,6 +377,18 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 			value="1" <?php checked( 1 === absint($webinarignition_hide_top_admin_bar), true ); ?>>
 		<span class="help-block">
 			<?php esc_attr_e( 'Enable to hide admin bar for logged-in users from webinar pages. Users with administrator role can still see it.', 'webinar-ignition' ); ?>
+		</span>
+	</div>
+</div>
+<div class="form-group">
+	<label
+		class="col-sm-3 control-label"><?php esc_attr_e( 'Enable third party server for CTAs of live webinar?', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="checkbox" class="form-control" id="webinarignition_enable_third_party_server"
+			name="webinarignition_enable_third_party_server"
+			value="1" <?php checked( 1 === absint(get_option('webinarignition_enable_third_party_server', 0)), true ); ?>>
+		<span class="help-block">
+			<?php esc_attr_e( 'Enable third party server for CTAs of live webinar or keep the ajax on own server?', 'webinar-ignition' ); ?>
 		</span>
 	</div>
 </div>

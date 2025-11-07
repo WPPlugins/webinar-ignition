@@ -50,6 +50,57 @@ $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&
 $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
+if ( $lead ) {
+    $lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead->ID, 'wiRegForm', ( 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' ) );
+    if ( !empty( $lead_meta['meta_value'] ) ) {
+        $lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
+        $lead_meta_data = WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta_data );
+    } else {
+        $lead_meta_data = array();
+    }
+    $cta_content = str_replace( '{EMAIL}', $lead->email, $cta_content );
+    if ( in_array( 'full_name', array_keys( $lead_meta_data ) ) ) {
+        $cta_content = str_replace( '{FULLNAME}', $lead_meta_data['full_name']['value'], $cta_content );
+    } else {
+        $cta_content = str_replace( '{FULLNAME}', $lead->name, $cta_content );
+    }
+    if ( in_array( 'optReason', array_keys( $lead_meta_data ) ) ) {
+        $cta_content = str_replace( '{REASON}', $lead_meta_data['optReason']['value'], $cta_content );
+    } else {
+        $cta_content = str_replace( '{REASON}', '', $cta_content );
+    }
+    if ( in_array( 'optSalutation', array_keys( $lead_meta_data ) ) ) {
+        $cta_content = str_replace( '{SALUTATION}', $lead_meta_data['optSalutation']['value'], $cta_content );
+    } else {
+        $cta_content = str_replace( '{SALUTATION}', '', $cta_content );
+    }
+    if ( in_array( 'optPhone', array_keys( $lead_meta_data ) ) ) {
+        $phone_clean = preg_replace( '/\\s+/', '', $lead_meta_data['optPhone']['value'] );
+        $cta_content = str_replace( '{PHONENUM}', $phone_clean, $cta_content );
+    } else {
+        $cta_content = str_replace( '{PHONENUM}', '', $cta_content );
+    }
+    if ( in_array( 'optName', array_keys( $lead_meta_data ) ) ) {
+        $cta_content = str_replace( '{FIRSTNAME}', $lead_meta_data['optName']['value'], $cta_content );
+    } else {
+        $cta_content = str_replace( '{FIRSTNAME}', $lead->name, $cta_content );
+    }
+    if ( in_array( 'optLName', array_keys( $lead_meta_data ) ) ) {
+        $cta_content = str_replace( '{LASTNAME}', $lead_meta_data['optLName']['value'], $cta_content );
+    } else {
+        $cta_content = str_replace( '{LASTNAME}', '', $cta_content );
+    }
+    // Handle optCustom_1 to optCustom_18
+    for ($i = 1; $i <= 18; $i++) {
+        $meta_key = 'optCustom_' . $i;
+        $placeholder = '{CUSTOM' . $i . '}';
+        if ( isset( $lead_meta_data[$meta_key]['value'] ) ) {
+            $cta_content = str_replace( $placeholder, $lead_meta_data[$meta_key]['value'], $cta_content );
+        } else {
+            $cta_content = str_replace( $placeholder, '', $cta_content );
+        }
+    }
+}
 $webinar_id = absint( $webinar_data->id );
 $cta_content = apply_filters( 'webinarignition_additional_cta_content', $cta_content );
 if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {

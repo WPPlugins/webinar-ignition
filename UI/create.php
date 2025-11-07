@@ -57,15 +57,19 @@ esc_html_e( 'Here you can set up a new webinar...', 'webinar-ignition' );
 esc_html_e( 'Select the webinar type...', 'webinar-ignition' );
 ?></span> -->
 					<div class="wi-input-wrap">
-						<div class="createTitleCopy1 flex gap-5 items-center"><svg fill="#000000" height="18px" width="18px" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-								viewBox="0 0 512 512" xml:space="preserve">
-								<g>
-									<g>
-										<path d="M486.4,64H25.6C11.46,64,0,75.46,0,89.6v256c0,14.14,11.46,25.6,25.6,25.6h213.333v51.2H153.6V448h204.8v-25.6h-93.867
-			v-51.2H486.4c14.14,0,25.6-11.46,25.6-25.6v-256C512,75.46,500.54,64,486.4,64z M486.4,345.6H25.6v-256h460.8V345.6z" />
-									</g>
-								</g>
-							</svg> <span> Select Webinar Type</span> </div>
+						<div class="createTitleCopy1 flex items-center">
+							
+						
+
+							<svg fill="currentColor"  height="16px" width="16px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M128 128C92.7 128 64 156.7 64 192L64 448C64 483.3 92.7 512 128 512L384 512C419.3 512 448 483.3 448 448L448 192C448 156.7 419.3 128 384 128L128 128zM496 400L569.5 458.8C573.7 462.2 578.9 464 584.3 464C597.4 464 608 453.4 608 440.3L608 199.7C608 186.6 597.4 176 584.3 176C578.9 176 573.7 177.8 569.5 181.2L496 240L496 400z"/></svg>
+
+
+							
+							<span><?php 
+echo esc_attr__( 'Type', 'webinar-ignition' );
+?></span>
+							
+						 </div>
 						<select class="inputField inputFieldDash2" name="cloneapp" id="cloneapp" autocomplete="off">
 							<optgroup label="<?php 
 echo esc_attr__( 'Create New', 'webinar-ignition' );
@@ -121,29 +125,18 @@ esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a 
 // echo esc_html__('Give your new webinar a name / pretty url...','webinar-ignition');
 ?></span> -->
 
-					<div class="wi-input-wrap mt-20">
+					<div class="wi-input-wrap">
 						<div class="createTitleCopy1 flex gap-1 items-center">
-							<svg width="18px" height="18px" viewBox="-5 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:sketch="http://www.bohemiancoding.com/sketch/ns">
 
-								<title>microphone</title>
-								<desc>Created with Sketch Beta.</desc>
-								<defs>
+						<svg fill="currentColor"  height="16px" width="16px"  xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M160 96C124.7 96 96 124.7 96 160L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 160C544 124.7 515.3 96 480 96L160 96zM421.8 203.7L436.2 218.1C451.8 233.7 451.8 259 436.2 274.7L412.4 298.5L341.4 227.5L365.2 203.7C380.8 188.1 406.1 188.1 421.8 203.7zM215.9 353L307.4 261.4L378.4 332.4L286.8 423.9C282.7 428 277.6 430.9 271.9 432.3L211.8 447.3C206.3 448.7 200.6 447.1 196.6 443.1C192.6 439.1 191 433.4 192.4 427.9L207.4 367.8C208.8 362.2 211.7 357 215.8 352.9z"/></svg>
 
-								</defs>
-								<g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd" sketch:type="MSPage">
-									<g id="Icon-Set" sketch:type="MSLayerGroup" transform="translate(-105.000000, -307.000000)" fill="#000000">
-										<path d="M111,314 C111,311.238 113.239,309 116,309 C118.761,309 121,311.238 121,314 L121,324 C121,326.762 118.761,329 116,329 C113.239,329 111,326.762 111,324 L111,314 L111,314 Z M116,331 C119.866,331 123,327.866 123,324 L123,314 C123,310.134 119.866,307 116,307 C112.134,307 109,310.134 109,314 L109,324 C109,327.866 112.134,331 116,331 L116,331 Z M127,326 L125,326 C124.089,330.007 120.282,333 116,333 C111.718,333 107.911,330.007 107,326 L105,326 C105.883,330.799 110.063,334.51 115,334.955 L115,337 L114,337 C113.448,337 113,337.448 113,338 C113,338.553 113.448,339 114,339 L118,339 C118.552,339 119,338.553 119,338 C119,337.448 118.552,337 118,337 L117,337 L117,334.955 C121.937,334.51 126.117,330.799 127,326 L127,326 Z" id="microphone" sketch:type="MSShapeGroup">
-
-										</path>
-									</g>
-								</g>
-							</svg><span>
+							<span>
 								<?php 
-echo esc_html__( 'Webinar Name', 'webinar-ignition' );
-?></span>
+echo esc_html__( 'Name', 'webinar-ignition' );
+?> * </span>
 						</div>
 						<input class="inputField inputFieldDash2" placeholder="<?php 
-echo esc_attr__( 'Webinar Name', 'webinar-ignition' );
+echo esc_attr__( 'Enter webinar name', 'webinar-ignition' );
 ?>" type="text" name="appname" id="appname" value="">
 
 						<p class="createTitleCopy2"><?php 
@@ -155,25 +148,25 @@ echo esc_html__( 'http://yoursite.com/webinar-name', 'webinar-ignition' );
 
 					<div class="wi-input-wrap">
 
-						<div id="webinar_language">
+						<div id="webinar_language" style="margin-bottom: 16px;">
 
 							<div class="flex justify-between items-center">
-								<p class="createTitleCopy1 flex items-center gap-5">
+								<p class="createTitleCopy1 flex items-center">
 
-									<svg width="18px" height="18px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-										<path d="M8 15H3.5A2.502 2.502 0 0 1 1 12.5v-9A2.502 2.502 0 0 1 3.5 1h9A2.502 2.502 0 0 1 15 3.5V8h-1V3.5A1.502 1.502 0 0 0 12.5 2h-9A1.502 1.502 0 0 0 2 3.5v9A1.502 1.502 0 0 0 3.5 14H8zm-.038-4.811a9.77 9.77 0 0 1-3.766 1.796l-.242-.97a8.816 8.816 0 0 0 3.282-1.532A9.264 9.264 0 0 1 4.888 5H4V4h3.279l-.544-.544.707-.707L8.692 4H12v1h-.914A9.836 9.836 0 0 1 9.78 8.152a3.853 3.853 0 0 0-1.82 2.037zm.032-1.383A8.167 8.167 0 0 0 10.058 5H5.922a8.18 8.18 0 0 0 2.072 3.806zM23 20.447v-8.894A2.525 2.525 0 0 0 20.484 9h-8.931A2.556 2.556 0 0 0 9 11.553v8.894A2.556 2.556 0 0 0 11.553 23h8.894A2.556 2.556 0 0 0 23 20.447zM20.484 10A1.517 1.517 0 0 1 22 11.516v8.968A1.517 1.517 0 0 1 20.484 22h-8.968A1.517 1.517 0 0 1 10 20.484v-8.968A1.517 1.517 0 0 1 11.516 10zm-2.086 8h-4.796l-1.159 2.23-.886-.46L16 11.215l4.443 8.555-.886.46zm-.52-1L16 13.385 14.122 17z" />
-										<path fill="none" d="M0 0h24v24H0z" />
-									</svg>
+									<svg  width="16px" height="16px" fill="currentColor"  xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M192 64C209.7 64 224 78.3 224 96L224 128L352 128C369.7 128 384 142.3 384 160C384 177.7 369.7 192 352 192L342.4 192L334 215.1C317.6 260.3 292.9 301.6 261.8 337.1C276 345.9 290.8 353.7 306.2 360.6L356.6 383L418.8 243C423.9 231.4 435.4 224 448 224C460.6 224 472.1 231.4 477.2 243L605.2 531C612.4 547.2 605.1 566.1 589 573.2C572.9 580.3 553.9 573.1 546.8 557L526.8 512L369.3 512L349.3 557C342.1 573.2 323.2 580.4 307.1 573.2C291 566 283.7 547.1 290.9 531L330.7 441.5L280.3 419.1C257.3 408.9 235.3 396.7 214.5 382.7C193.2 399.9 169.9 414.9 145 427.4L110.3 444.6C94.5 452.5 75.3 446.1 67.4 430.3C59.5 414.5 65.9 395.3 81.7 387.4L116.2 370.1C132.5 361.9 148 352.4 162.6 341.8C148.8 329.1 135.8 315.4 123.7 300.9L113.6 288.7C102.3 275.1 104.1 254.9 117.7 243.6C131.3 232.3 151.5 234.1 162.8 247.7L173 259.9C184.5 273.8 197.1 286.7 210.4 298.6C237.9 268.2 259.6 232.5 273.9 193.2L274.4 192L64.1 192C46.3 192 32 177.7 32 160C32 142.3 46.3 128 64 128L160 128L160 96C160 78.3 174.3 64 192 64zM448 334.8L397.7 448L498.3 448L448 334.8z"/></svg>
+
 
 									<span> <?php 
-echo esc_html__( 'Webinar Language', 'webinar-ignition' );
+echo esc_html__( 'Language', 'webinar-ignition' );
 ?></span>
 								</p>
 
-								<div class="h-25 wi-help-icon-wrap relative">
-									<svg class="cursor-pointer wi-help-icon" width="20px" height="20px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-										<path fill-rule="evenodd" clip-rule="evenodd" d="M12 19.5C16.1421 19.5 19.5 16.1421 19.5 12C19.5 7.85786 16.1421 4.5 12 4.5C7.85786 4.5 4.5 7.85786 4.5 12C4.5 16.1421 7.85786 19.5 12 19.5ZM12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21ZM12.75 15V16.5H11.25V15H12.75ZM10.5 10.4318C10.5 9.66263 11.1497 9 12 9C12.8503 9 13.5 9.66263 13.5 10.4318C13.5 10.739 13.3151 11.1031 12.9076 11.5159C12.5126 11.9161 12.0104 12.2593 11.5928 12.5292L11.25 12.7509V14.25H12.75V13.5623C13.1312 13.303 13.5828 12.9671 13.9752 12.5696C14.4818 12.0564 15 11.3296 15 10.4318C15 8.79103 13.6349 7.5 12 7.5C10.3651 7.5 9 8.79103 9 10.4318H10.5Z" fill="#000000" />
-									</svg>
+								<div class=" wi-help-icon-wrap relative">
+
+
+								<svg fill="currentColor" width="16px" height="16px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M320 576C461.4 576 576 461.4 576 320C576 178.6 461.4 64 320 64C178.6 64 64 178.6 64 320C64 461.4 178.6 576 320 576zM288 224C288 206.3 302.3 192 320 192C337.7 192 352 206.3 352 224C352 241.7 337.7 256 320 256C302.3 256 288 241.7 288 224zM280 288L328 288C341.3 288 352 298.7 352 312L352 400L360 400C373.3 400 384 410.7 384 424C384 437.3 373.3 448 360 448L280 448C266.7 448 256 437.3 256 424C256 410.7 266.7 400 280 400L304 400L304 336L280 336C266.7 336 256 325.3 256 312C256 298.7 266.7 288 280 288z"/></svg>
+
+
 									<div class="wi-help-content absolute">
 
 
@@ -291,71 +284,10 @@ esc_html_e( 'You can choose your preferred language for internationalization.', 
 
 
 
-						<div class="wi-input-wrap mt-20">
-							<div class="createTitleCopy1 flex items-center gap-5">
+						<div class="wi-input-wrap">
+							<div class="createTitleCopy1 flex items-center">
 
-								<svg height="18px" width="18px" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-									viewBox="0 0 490.175 490.175" xml:space="preserve">
-									<g>
-										<g>
-											<path id="XMLID_698_" style="fill:#94A4A4;" d="M221.675,167.838h17.8c2.8,14.2,8.4,27.3,16.1,38.9l-12.6,12.6
-			c-4.5,4.5-4.5,11.8,0,16.3l13.7,13.7c4.5,4.5,11.8,4.5,16.3,0l12.6-12.6c11.6,7.8,24.8,13.3,38.9,16.1v17.8
-			c0,6.4,5.2,11.5,11.5,11.5h19.4c6.4,0,11.5-5.2,11.5-11.5v-17.8c14.2-2.8,27.3-8.4,38.9-16.1l12.6,12.6c4.5,4.5,11.8,4.5,16.3,0
-			l13.7-13.7c4.5-4.5,4.5-11.8,0-16.3l-12.6-12.6c7.8-11.6,13.3-24.8,16.1-38.9h17.8c6.4,0,11.5-5.2,11.5-11.5v-19.3
-			c0-6.4-5.2-11.5-11.5-11.5h-17.8c-2.8-14.2-8.4-27.3-16.1-38.9l12.6-12.6c4.5-4.5,4.5-11.8,0-16.3l-13.8-13.7
-			c-4.5-4.5-11.8-4.5-16.3,0l-12.6,12.6c-11.6-7.8-24.8-13.3-38.9-16.1v-17.8c0-6.4-5.2-11.5-11.5-11.5h-19.4
-			c-6.4,0-11.5,5.2-11.5,11.5v17.8c-14.2,2.8-27.3,8.4-38.9,16.1l-12.5-12.6c-4.5-4.5-11.8-4.5-16.3,0l-13.7,13.7
-			c-4.5,4.5-4.5,11.8,0,16.3l12.6,12.6c-7.8,11.6-13.3,24.8-16.1,38.9h-17.8c-6.4,0-11.5,5.2-11.5,11.5v19.4
-			C210.175,162.738,215.275,167.838,221.675,167.838z M345.575,97.638c27.1,0,49.1,22,49.1,49.1s-22,49.1-49.1,49.1
-			s-49.1-22-49.1-49.1S318.475,97.638,345.575,97.638z" />
-											<path style="fill:#2C2F33;" d="M346.275,380.538c-1.4,3.5-5.4,5.1-8.8,3.7l-22.6-9.4c-4-1.7-8.6-0.3-11,3.3
-			c-10.2,15.3-23.2,28.3-38.5,38.5c-3.6,2.4-5,7-3.3,11l9.3,22.6c1.4,3.4-0.2,7.4-3.7,8.8l-24.6,10.3c-3.4,1.4-7.4-0.2-8.8-3.7
-			l-9.4-22.6c-1.7-4-5.9-6.3-10.1-5.4c-18,3.6-36.3,3.6-54.4,0c-4.2-0.8-8.5,1.4-10.1,5.4l-9.4,22.6c-1.4,3.4-5.4,5.1-8.8,3.7
-			l-24.6-10.2c-1.7-0.7-3-2-3.7-3.7s-0.7-3.5,0-5.2l9.4-22.6c1.7-4,0.3-8.6-3.3-11c-15.3-10.2-28.3-23.2-38.5-38.5
-			c-2.4-3.6-7-5-11-3.3l-22.6,9.4c-3.5,1.4-7.4-0.2-8.8-3.7l-10.2-24.6c-1.4-3.4,0.2-7.4,3.7-8.8l22.6-9.4c4-1.7,6.3-5.9,5.4-10.1
-			c-3.6-18-3.6-36.3,0-54.4c0.8-4.2-1.4-8.5-5.4-10.1l-22.6-9.4c-1.7-0.7-3-2-3.7-3.7s-0.7-3.5,0-5.2l10.2-24.6c0.7-1.7,2-3,3.7-3.7
-			s3.5-0.7,5.2,0l22.6,9.4c4,1.7,8.6,0.3,11-3.3c10.2-15.3,23.2-28.3,38.5-38.5c3.6-2.4,5-7,3.3-11l-9.4-22.6
-			c-0.7-1.7-0.7-3.5,0-5.2s2-3,3.7-3.7l24.6-10.2c3.4-1.4,7.4,0.2,8.8,3.7l9.4,22.6c1.9,4.6,7.2,6.8,11.8,4.9
-			c4.6-1.9,6.8-7.2,4.9-11.8l-9.4-22.6c-5.3-12.7-19.8-18.7-32.5-13.5l-24.6,10.2c-6.1,2.5-10.9,7.3-13.5,13.5
-			c-2.5,6.1-2.5,12.9,0,19.1l6.6,15.9c-12.6,9.3-23.7,20.4-33.1,33.1l-15.9-6.6c-6.1-2.5-12.9-2.5-19.1,0
-			c-6.1,2.5-10.9,7.3-13.5,13.5l-10.2,24.6c-2.5,6.1-2.5,12.9,0,19.1c2.5,6.1,7.3,10.9,13.5,13.5l15.9,6.6
-			c-2.4,15.6-2.4,31.2,0,46.8l-15.9,6.6c-12.7,5.3-18.7,19.8-13.5,32.5l10.2,24.3c5.2,12.7,19.8,18.7,32.5,13.5l15.9-6.6
-			c9.3,12.6,20.4,23.7,33.1,33.1l-6.6,15.9c-2.5,6.1-2.5,12.9,0,19.1c2.5,6.1,7.3,10.9,13.5,13.5l24.6,10.2
-			c12.7,5.2,27.3-0.8,32.5-13.5l6.6-15.9c15.6,2.4,31.2,2.4,46.8,0l6.6,15.9c4,9.6,13.3,15.4,23,15.4c3.2,0,6.4-0.6,9.5-1.9
-			l24.6-10.2c12.7-5.3,18.7-19.8,13.5-32.5l-6.6-15.9c12.6-9.3,23.7-20.4,33.1-33.1l15.9,6.6c12.7,5.3,27.3-0.8,32.5-13.5l10.2-24.6
-			c2.5-6.1,2.5-12.9,0-19.1c-2.5-6.1-7.3-10.9-13.5-13.5l-22.6-9.4c-4.6-1.9-9.9,0.3-11.8,4.9s0.3,9.9,4.9,11.8l22.6,9.4
-			c1.7,0.7,3,2,3.7,3.7s0.7,3.5,0,5.2L346.275,380.538z" />
-											<path style="fill:#2C2F33;" d="M187.075,238.538c5,0,9-4.1,9-9.1s-4.1-9-9.1-9c0,0,0,0-0.1,0c-21.4,0.2-41.4,8.6-56.4,23.8
-			c-15,15.2-23.2,35.4-23,56.7c0.2,21.4,8.6,41.4,23.8,56.4c15.1,14.9,35,23,56.1,23c0.2,0,0.4,0,0.6,0c21.4-0.2,41.4-8.6,56.4-23.8
-			c15-15.2,23.2-35.4,23-56.7c0-5-4.1-9-9.1-9c0,0,0,0-0.1,0c-5,0-9,4.1-9,9.1c0.1,16.5-6.2,32.1-17.8,43.9s-27.1,18.3-43.6,18.4
-			c-0.2,0-0.3,0-0.5,0c-16.3,0-31.8-6.3-43.4-17.8c-11.8-11.6-18.3-27.1-18.4-43.6s6.2-32.1,17.8-43.9
-			C155.075,245.238,170.575,238.638,187.075,238.538z" />
-											<path style="fill:#2C2F33;" d="M469.575,176.938c11.3,0,20.6-9.2,20.6-20.6v-19.3c0-11.3-9.2-20.6-20.6-20.6h-10.5
-			c-2.7-10-6.6-19.6-11.8-28.5l7.5-7.5c8-8,8-21.1,0-29.1l-13.7-13.7c-3.9-3.9-9.1-6-14.5-6c-5.5,0-10.7,2.1-14.5,6l-7.5,7.5
-			c-9-5.2-18.5-9.2-28.5-11.8v-10.6c0-11.3-9.2-20.6-20.6-20.6h-19.4c-11.3,0-20.6,9.2-20.6,20.6v10.6c-10,2.7-19.6,6.6-28.5,11.8
-			l-7.5-7.5c-3.9-3.9-9.1-6-14.5-6c-5.5,0-10.7,2.1-14.5,6l-13.7,13.7c-8,8-8,21.1,0,29.1l7.5,7.5c-5.2,9-9.2,18.5-11.8,28.5h-10.6
-			c-11.3,0-20.6,9.2-20.6,20.6v19.4c0,11.3,9.2,20.6,20.6,20.6h10.6c2.7,10,6.6,19.6,11.8,28.5l-7.5,7.5c-8,8-8,21.1,0,29.1
-			l13.7,13.7c3.9,3.9,9.1,6,14.5,6c5.5,0,10.7-2.1,14.5-6l7.5-7.5c9,5.2,18.5,9.2,28.5,11.8v10.6c0,11.3,9.2,20.6,20.6,20.6h19.4
-			c11.3,0,20.6-9.2,20.6-20.6v-10.7c10-2.7,19.6-6.6,28.5-11.8l7.5,7.5c3.9,3.9,9.1,6,14.5,6c5.5,0,10.7-2.1,14.5-6l13.7-13.7
-			c8-8,8-21.1,0-29.1l-7.5-7.5c5.2-9,9.2-18.5,11.8-28.5L469.575,176.938L469.575,176.938z M442.975,166.138
-			c-2.5,12.8-7.5,24.8-14.8,35.7c-2.4,3.6-1.9,8.4,1.1,11.4l12.6,12.6c1,1,1,2.5,0,3.5l-13.7,13.7c-0.6,0.6-1.3,0.7-1.7,0.7
-			c-0.5,0-1.1-0.1-1.7-0.7l-12.6-12.6c-3.1-3.1-7.9-3.5-11.4-1.1c-10.9,7.3-22.9,12.2-35.7,14.8c-4.2,0.8-7.3,4.6-7.3,8.9v17.8
-			c0,1.3-1.1,2.4-2.4,2.4h-19.4c-1.3,0-2.4-1.1-2.4-2.4v-17.8c0-4.3-3.1-8-7.3-8.9c-12.8-2.5-24.8-7.5-35.7-14.8
-			c-1.5-1-3.3-1.5-5-1.5c-2.3,0-4.7,0.9-6.4,2.7l-12.6,12.6c-0.6,0.6-1.3,0.7-1.7,0.7c-0.5,0-1.1-0.1-1.7-0.7l-13.7-13.7
-			c-1-1-1-2.5,0-3.5l12.6-12.6c3.1-3.1,3.5-7.9,1.1-11.4c-7.3-10.9-12.2-22.9-14.8-35.7c-0.8-4.2-4.6-7.3-8.9-7.3h-17.8
-			c-1.3,0-2.4-1.1-2.4-2.4v-19.5c0-1.3,1.1-2.4,2.4-2.4h17.8c4.3,0,8-3.1,8.9-7.3c2.5-12.8,7.5-24.8,14.8-35.7
-			c2.4-3.6,1.9-8.4-1.1-11.4l-12.6-12.6c-0.6-0.6-0.7-1.3-0.7-1.7c0-0.5,0.1-1.1,0.7-1.7l13.6-13.8c0.6-0.6,1.3-0.7,1.7-0.7
-			c0.5,0,1.1,0.1,1.7,0.7l12.6,12.6c3.1,3.1,7.9,3.5,11.4,1.1c10.9-7.3,22.9-12.2,35.7-14.8c4.2-0.8,7.3-4.6,7.3-8.9v-17.7
-			c0-1.3,1.1-2.4,2.4-2.4h19.4c1.3,0,2.4,1.1,2.4,2.4v17.8c0,4.3,3.1,8,7.3,8.9c12.8,2.5,24.8,7.5,35.7,14.8
-			c3.6,2.4,8.4,1.9,11.4-1.1l12.6-12.6c0.6-0.6,1.3-0.7,1.7-0.7c0.5,0,1.1,0.1,1.7,0.7l13.7,13.7c1,1,1,2.5,0,3.5l-12.6,12.6
-			c-3.1,3.1-3.5,7.9-1.1,11.4c7.3,10.9,12.2,22.9,14.8,35.7c0.8,4.2,4.6,7.3,8.9,7.3h17.8c1.3,0,2.4,1.1,2.4,2.4v19.4
-			c0,1.3-1.1,2.4-2.4,2.4h-17.8C447.475,158.838,443.775,161.838,442.975,166.138z" />
-											<path style="fill:#2C2F33;" d="M345.675,88.538c-32.1,0-58.1,26.1-58.1,58.1c0,32.1,26.1,58.1,58.1,58.1
-			c32.1,0,58.1-26.1,58.1-58.1S377.675,88.538,345.675,88.538z M345.675,186.638c-22.1,0-40-17.9-40-40s17.9-40,40-40s40,17.9,40,40
-			S367.675,186.638,345.675,186.638z" />
-										</g>
-									</g>
-								</svg>
+								<svg width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M259.1 73.5C262.1 58.7 275.2 48 290.4 48L350.2 48C365.4 48 378.5 58.7 381.5 73.5L396 143.5C410.1 149.5 423.3 157.2 435.3 166.3L503.1 143.8C517.5 139 533.3 145 540.9 158.2L570.8 210C578.4 223.2 575.7 239.8 564.3 249.9L511 297.3C511.9 304.7 512.3 312.3 512.3 320C512.3 327.7 511.8 335.3 511 342.7L564.4 390.2C575.8 400.3 578.4 417 570.9 430.1L541 481.9C533.4 495 517.6 501.1 503.2 496.3L435.4 473.8C423.3 482.9 410.1 490.5 396.1 496.6L381.7 566.5C378.6 581.4 365.5 592 350.4 592L290.6 592C275.4 592 262.3 581.3 259.3 566.5L244.9 496.6C230.8 490.6 217.7 482.9 205.6 473.8L137.5 496.3C123.1 501.1 107.3 495.1 99.7 481.9L69.8 430.1C62.2 416.9 64.9 400.3 76.3 390.2L129.7 342.7C128.8 335.3 128.4 327.7 128.4 320C128.4 312.3 128.9 304.7 129.7 297.3L76.3 249.8C64.9 239.7 62.3 223 69.8 209.9L99.7 158.1C107.3 144.9 123.1 138.9 137.5 143.7L205.3 166.2C217.4 157.1 230.6 149.5 244.6 143.4L259.1 73.5zM320.3 400C364.5 399.8 400.2 363.9 400 319.7C399.8 275.5 363.9 239.8 319.7 240C275.5 240.2 239.8 276.1 240 320.3C240.2 364.5 276.1 400.2 320.3 400z"/></svg>
 								<span>
 									<?php 
 esc_html_e( 'Use webinar language in webinar settings?', 'webinar-ignition' );
@@ -386,9 +318,11 @@ echo esc_attr( determine_locale() );
 
 
 					<div class="importArea" style="display:none;">
-						<div class="createTitleCopy1"><?php 
+						<div class="createTitleCopy1 flex items-center">
+							<svg width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M192 64C156.7 64 128 92.7 128 128L128 368L310.1 368L279.1 337C269.7 327.6 269.7 312.4 279.1 303.1C288.5 293.8 303.7 293.7 313 303.1L385 375.1C394.4 384.5 394.4 399.7 385 409L313 481C303.6 490.4 288.4 490.4 279.1 481C269.8 471.6 269.7 456.4 279.1 447.1L310.1 416.1L128 416.1L128 512.1C128 547.4 156.7 576.1 192 576.1L448 576.1C483.3 576.1 512 547.4 512 512.1L512 234.6C512 217.6 505.3 201.3 493.3 189.3L386.7 82.7C374.7 70.7 358.5 64 341.5 64L192 64zM453.5 240L360 240C346.7 240 336 229.3 336 216L336 122.5L453.5 240z"/></svg>
+						<span> <?php 
 esc_html_e( 'Import Campaign', 'webinar-ignition' );
-?>: 
+?> </span>
 						</div>
 						<p class="createTitleCopy2"><?php 
 esc_html_e( 'Paste in the export code below from another WI campaign...', 'webinar-ignition' );
@@ -402,27 +336,10 @@ esc_html_e( 'Add import code here...', 'webinar-ignition' );
 
 
 					<div class="wi-date-and-time-preview-tab-wrap">
-						<p class="createTitleCopy1 flex items-center gap-5">
+						<p class="createTitleCopy1 flex items-center">
 
-							<svg width="18px" height="18px" viewBox="0 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-								<g id="icomoon-ignore">
-								</g>
-								<path d="M3.205 3.205v25.59h25.59v-25.59h-25.59zM27.729 4.271v4.798h-23.457v-4.798h23.457zM4.271 27.729v-17.593h23.457v17.593h-23.457z" fill="#000000">
+						<svg  width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M224 64C206.3 64 192 78.3 192 96L192 128L160 128C124.7 128 96 156.7 96 192L96 240L544 240L544 192C544 156.7 515.3 128 480 128L448 128L448 96C448 78.3 433.7 64 416 64C398.3 64 384 78.3 384 96L384 128L256 128L256 96C256 78.3 241.7 64 224 64zM96 288L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 288L96 288z"/></svg>
 
-								</path>
-								<path d="M11.201 5.871h1.6v1.599h-1.6v-1.599z" fill="#000000">
-
-								</path>
-								<path d="M19.199 5.871h1.599v1.599h-1.599v-1.599z" fill="#000000">
-
-								</path>
-								<path d="M12.348 13.929c-0.191 1.297-0.808 1.32-2.050 1.365l-0.193 0.007v0.904h2.104v5.914h1.116v-8.361h-0.953l-0.025 0.171z" fill="#000000">
-
-								</path>
-								<path d="M18.642 16.442c-0.496 0-1.005 0.162-1.408 0.433l0.38-1.955h3.515v-1.060h-4.347l-0.848 4.528h0.965l0.059-0.092c0.337-0.525 0.952-0.852 1.606-0.852 1.064 0 1.836 0.787 1.836 1.87 0 0.98-0.615 1.972-1.79 1.972-1.004 0-1.726-0.678-1.756-1.649l-0.006-0.194h-1.115l0.005 0.205c0.036 1.58 1.167 2.641 2.816 2.641 1.662 0 2.963-1.272 2.963-2.895-0-1.766-1.154-2.953-2.872-2.953z" fill="#000000">
-
-								</path>
-							</svg>
 
 							<span> <?php 
 echo esc_html__( 'Date and Time Format', 'webinar-ignition' );
@@ -657,40 +574,34 @@ esc_html_e( 'The core settings for your webinar event...', 'webinar-ignition' );
 				<div class="weDashDateInner">
 
 					<div class="weDashSection">
-						<span class="weDashSectionTitle flex items-center gap-5">
+						<span class="weDashSectionTitle flex items-center">
 
 
-							<svg fill="#000000" height="18px" width="18px" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-								viewBox="0 0 512 512" xml:space="preserve">
-								<g>
-									<g>
-										<path d="M486.4,64H25.6C11.46,64,0,75.46,0,89.6v256c0,14.14,11.46,25.6,25.6,25.6h213.333v51.2H153.6V448h204.8v-25.6h-93.867
-			v-51.2H486.4c14.14,0,25.6-11.46,25.6-25.6v-256C512,75.46,500.54,64,486.4,64z M486.4,345.6H25.6v-256h460.8V345.6z" />
-									</g>
-								</g>
-							</svg>
+						<svg height="16px" width="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M96.5 160L96.5 309.5C96.5 326.5 103.2 342.8 115.2 354.8L307.2 546.8C332.2 571.8 372.7 571.8 397.7 546.8L547.2 397.3C572.2 372.3 572.2 331.8 547.2 306.8L355.2 114.8C343.2 102.7 327 96 310 96L160.5 96C125.2 96 96.5 124.7 96.5 160zM208.5 176C226.2 176 240.5 190.3 240.5 208C240.5 225.7 226.2 240 208.5 240C190.8 240 176.5 225.7 176.5 208C176.5 190.3 190.8 176 208.5 176z"/></svg>
+
+
 							<span><?php 
-esc_html_e( 'Webinar Title', 'webinar-ignition' );
-?>*</span>
+esc_html_e( 'Title', 'webinar-ignition' );
+?> *</span>
 
 						</span>
 
 						<input type="text" class="inputField inputFieldDash elem" name="webinar_desc" id="webinar_desc" value=""
 							placeholder="<?php 
-esc_attr_e( 'Your Webinar Title', 'webinar-ignition' );
-?>...">
+esc_attr_e( 'Enter webinar title', 'webinar-ignition' );
+?>">
 					</div>
 
 					<div class="weDashSection">
 						<span class="weDashSectionTitle">
 
-							<svg width="18px" height="18px" viewBox="0 0 24 24" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="personIconTitle" stroke="#000000" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter" fill="none" color="#000000">
-								<title id="personIconTitle">Person</title>
-								<path d="M4,20 C4,17 8,17 10,15 C11,14 8,14 8,9 C8,5.667 9.333,4 12,4 C14.667,4 16,5.667 16,9 C16,14 13,14 14,15 C16,17 20,17 20,20" />
-							</svg>
+
+						<svg width="16px" height="16px" fill="currentColor"  xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M256.1 72C322.4 72 376.1 125.7 376.1 192C376.1 258.3 322.4 312 256.1 312C189.8 312 136.1 258.3 136.1 192C136.1 125.7 189.8 72 256.1 72zM226.4 368L285.8 368C292.5 368 299 368.4 305.5 369.1C304.6 374 304.1 379 304.1 384.1L304.1 476.2C304.1 501.7 314.2 526.1 332.2 544.1L364.1 576L77.8 576C61.4 576 48.1 562.7 48.1 546.3C48.1 447.8 127.9 368 226.4 368zM352.1 476.2L352.1 384.1C352.1 366.4 366.4 352.1 384.1 352.1L476.2 352.1C488.9 352.1 501.1 357.2 510.1 366.2L606.1 462.2C624.8 480.9 624.8 511.3 606.1 530.1L530 606.2C511.3 624.9 480.9 624.9 462.1 606.2L366.1 510.2C357.1 501.2 352 489 352 476.3zM456.1 432C456.1 418.7 445.4 408 432.1 408C418.8 408 408.1 418.7 408.1 432C408.1 445.3 418.8 456 432.1 456C445.4 456 456.1 445.3 456.1 432z"/></svg>
+
+
 							<span> <?php 
 esc_html_e( 'Webinar Host', 'webinar-ignition' );
-?>* </span>
+?> * </span>
 
 						</span>
 
@@ -710,7 +621,7 @@ esc_attr_e( 'The Name Of The Host(s)', 'webinar-ignition' );
 esc_html_e( 'Event Date', 'webinar-ignition' );
 ?> * <span class="weDashSectionIcon"><i class="icon-calendar"></i></span>
 						</span>
-						<br clear="right">
+						<!-- <br clear="right"> -->
 						<input type="text" class="inputField inputFieldDash elem dp-date" name="webinar_date" id="webinar_date" value="<?php 
 echo esc_attr( date_i18n( $default_date_format ) );
 ?>">
@@ -722,7 +633,7 @@ esc_html_e( 'Event Time', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 						</span>
-						<br clear="right">
+						<!-- <br clear="right"> -->
 						<input type="text" class="timepicker inputField inputFieldDash elem" name="webinar_start_time" id="webinar_start_time" value="<?php 
 echo esc_attr( date_i18n( $time_format ) );
 ?>" />
@@ -734,7 +645,7 @@ esc_html_e( 'Event Duration', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 						</span>
-						<br clear="right">
+						<!-- <br clear="right"> -->
 						<input type="number" class="inputField inputFieldDash elem" name="webinar_start_duration" id="webinar_start_duration" value="60" />
 					</div>
 
@@ -744,7 +655,7 @@ esc_html_e( 'Event Timezone', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-globe"></i></span>
 						</span>
-						<br clear="right">
+						<!-- <br clear="right"> -->
 						<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone  inputField inputFieldDash elem" required>
 							<?php 
 // Get the timezone from WordPress general settings
@@ -807,7 +718,7 @@ echo esc_url( admin_url( '?page=webinarignition-dashboard&create' ) );
 ?>">
 					<div class="blue-btn-2create btn wi-btn-create-wb" id="createnewappBTN">
 
-						<i class="icon-plus-sign" style="margin-right: 5px;"></i>
+						<i class="icon-plus-sign" style="margin-right: 2px;"></i>
 						<?php 
 esc_html_e( 'Create New Webinar', 'webinar-ignition' );
 ?>
