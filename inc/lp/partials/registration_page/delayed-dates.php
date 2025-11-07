@@ -2,11 +2,33 @@
 /**
  * @var $webinar_data
  * @var $uid
+ * @var $webinarignition_shortcode_params;
  */
+
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+global $webinarignition_shortcode_params;
+
 $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
-?>
-<div class="eventDate fixed-type delayed-dates <?php echo esc_attr( $uid ); ?> <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>">
+if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
+
+if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+	$wi_shortcode_contrast_color_only = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id, true );	
+	
+}
+
+?> 
+<div class="eventDate fixed-type delayed-dates <?php echo esc_attr( $uid ); ?> <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"
+
+<?php 
+		if ( ! empty( $wi_shortcode_background_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
+		}
+	?>
+	
+	>
 	<?php
 	$dateTime     = webinarignition_make_delayed_date( $webinar_data );
 	$tz_abbr      = $dateTime->format( 'T' );
@@ -21,7 +43,11 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 	</div>
 	<div class="wi-datetime">
 		
-		<span class="wi-date">
+		<span class="wi-date"
+		<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+			>
 			<?php 
 				if ( ! empty( $delayed_date ) ) {
 					echo esc_html( $delayed_date );
@@ -31,7 +57,11 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 				}
 			?>								
 		</span>
-		<span class="wi-time">
+		<span class="wi-time"
+		<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+			>
 		<?php
 		echo esc_html( $webinar_data->auto_time_delayed ) . ' ';
 		if ( 'user_specific' !== $webinar_data->delayed_timezone_type ) {

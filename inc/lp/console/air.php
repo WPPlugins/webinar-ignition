@@ -131,13 +131,13 @@ esc_html_e( 'Save', 'webinar-ignition' );
 
 <script type="text/template" id="cta-template">
 	<div class="additional_auto_action_item" data-cta-id="{{ctaId}}">
-		<div class="airSwitchRight airSwitchOnTeepa">
+		<!-- <div class="airSwitchRight airSwitchOnTeepa">
 			<p class="field switch">
 				<input type="hidden" id="airToggle{{ctaId}}" name="airToggle{{ctaId}}" value="off">
 				<label class="cb-enable airToggleO" for="airToggleOn{{ctaId}}" id="airToggleLableOn{{ctaId}}"><span>On</span></label>
 				<label class="cb-disable airToggleO selected" id="airToggleLableOff{{ctaId}}"><span>Off</span></label>
 			</p>
-		</div>
+		</div> -->
 		<div class="auto_action_header">
 			<h4> CTA <span class="index_holder">{{ctaId}}</span>:
 				<span class="cta_position_desc_holder">Sidebar</span>
@@ -260,11 +260,16 @@ esc_html_e( 'External interaction services examples:', 'webinar-ignition' );
 			</span>
 			<textarea type="text" id="aircodyEditor{{ctaId}}" class="wp-editor-area" placeholder="write your cta's content" ></textarea>
 
-			<div>
-				<?php 
-webinarignition_display_info( esc_html__( 'Supported Placeholder:', 'webinar-ignition' ), '{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . ' {FIRSTNAME} : ' . esc_html__( 'Lead First Name, ', 'webinar-ignition' ) );
-?>
+			<div style="margin-top: 10px;display:flex;">
+				<p class="wi-heading" ><?php 
+esc_html_e( 'Supported Placeholder:', 'webinar-ignition' );
+?> <?php 
+wiShowTooltip( 'The placeholder are available in the editor above. See "Insert Placeholder" drop-down.' );
+?></p>
 			</div>
+			<?php 
+echo '{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . '{FIRSTNAME}: ' . esc_html__( 'Lead First Name', 'webinar-ignition' );
+?>
 
 			<div class="flex items-center gap-3 mt-20 wi-grid-item-heading">
 				<img src="<?php 

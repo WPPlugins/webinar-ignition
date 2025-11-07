@@ -41,7 +41,9 @@ $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
 
 // remove any ?query=string
 $reg_page_url = strtok($current_url, '?');
-
+$email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'] ) : null;//phpcs:ignore
+$plain_email         = $email;
+$email               = is_email( $email ) ? $email : base64_decode( $email );//phpcs:ignore
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
 $login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
 $name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'] ) : null; // phpcs:ignore
@@ -55,9 +57,7 @@ $reg_page_url  		 .= '?n=' . $name . '&e=' . $email .$ty_salutation. $ty_reason.
 
 $thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email .$ty_salutation. $ty_reason. $ty_lname. $readonly . $login;//phpcs:ignore
 
-$email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'] ) : null;//phpcs:ignore
-$plain_email         = $email;
-$email               = is_email( $email ) ? $email : base64_decode( $email );//phpcs:ignore
+
 $ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
 $current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http");
 $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
@@ -111,3 +111,4 @@ if ( $webinarignition_enable_honeypot_field ) {
 </div>
 </body>
 </html>
+<?php wp_footer(  ); ?>

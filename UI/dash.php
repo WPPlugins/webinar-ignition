@@ -271,21 +271,21 @@ esc_html_e( 'Licenses', 'webinar-ignition' );
 								<td></td>
 								<td>
 									<a class="webinarignition-buy-now-button" href="<?php 
-echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) );
+echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) );
 ?>"><?php 
 esc_html_e( 'Buy Now', 'webinar-ignition' );
 ?></a>
 								</td>
 								<td>
 									<a class="webinarignition-buy-now-button" href="<?php 
-echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) );
+echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) );
 ?>"><?php 
 esc_html_e( 'Buy Now', 'webinar-ignition' );
 ?></a>
 								</td>
 								<td>
 									<a class="webinarignition-buy-now-button" href="<?php 
-echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) );
+echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) );
 ?>"><?php 
 esc_html_e( 'Buy Now', 'webinar-ignition' );
 ?></a>
@@ -342,7 +342,7 @@ echo wp_kses_post( sprintf(
     %s<br>
     %s %s %s',
     esc_html__( 'Try WebinarIgnition for free:', 'webinar-ignition' ),
-    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now for a free 30-day trial of the Plus Plan.', 'webinar-ignition' ) . '</a>',
+    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now for a free 30-day trial of the Plus Plan.', 'webinar-ignition' ) . '</a>',
     sprintf( 
         /* translators: %s: website page link. */
         esc_html__( 'including %s', 'webinar-ignition' ),

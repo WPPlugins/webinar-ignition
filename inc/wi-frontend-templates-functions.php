@@ -4303,16 +4303,18 @@ if ( !function_exists( 'webinarignition_get_lead_status' ) ) {
 }
 //end if
 if ( !function_exists( 'webinarignition_showGDPRHeading' ) ) {
-    function webinarignition_showGDPRHeading(  $webinar  ) {
+    function webinarignition_showGDPRHeading(  $webinar, $inline_style = ''  ) {
         global $wi_showingGDPRHeading;
         if ( !$wi_showingGDPRHeading ) {
             ?>
 			<div class="gdprSectionWrapper">
-			<div class="gdprHeading">
-				<?php 
+				<div class="gdprHeading" <?php 
+            echo ( !empty( $inline_style ) ? 'style="' . esc_attr( $inline_style ) . '"' : '' );
+            ?>>
+					<?php 
             echo ( !empty( $webinar->gdpr_heading ) ? esc_attr( $webinar->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
             ?>
-			</div>
+				</div>
 			<?php 
             $wi_showingGDPRHeading = true;
         }

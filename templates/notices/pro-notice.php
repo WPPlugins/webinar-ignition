@@ -2,7 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-$pricing_page_link = admin_url( 'admin.php?page=webinarignition-dashboard-pricing' );
+$pricing_page_link = admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' );
 $upgrade_link      = $pricing_page_link;
 ?>
 <div class="ultimate-container">

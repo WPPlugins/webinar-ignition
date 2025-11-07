@@ -271,4 +271,9 @@ function webinarignition_installer() {
 			// update_option('webinarignition_db_version', WEBINARIGNITION_DB_VERSION);
 
 			update_option( 'webinarignition_installer_version', WEBINARIGNITION_DB_VERSION );
+
+			// // Set default value for third party server option
+			// if ( get_option( 'webinarignition_enable_third_party_server' ) === false ) {
+			// 	update_option( 'webinarignition_enable_third_party_server', 1 );
+			// }
 }

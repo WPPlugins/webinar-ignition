@@ -386,7 +386,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<div class="col-sm-9">
 		<input type="checkbox" class="form-control" id="webinarignition_enable_third_party_server"
 			name="webinarignition_enable_third_party_server"
-			value="1" <?php checked( 1 === absint(get_option('webinarignition_enable_third_party_server', 0)), true ); ?>>
+			value="1" <?php checked( 1 === absint(get_option('webinarignition_enable_third_party_server', 1)), true ); ?>>
 		<span class="help-block">
 			<?php esc_attr_e( 'Enable third party server for CTAs of live webinar or keep the ajax on own server?', 'webinar-ignition' ); ?>
 		</span>

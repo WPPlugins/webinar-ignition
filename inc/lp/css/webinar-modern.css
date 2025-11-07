@@ -4813,7 +4813,7 @@
 
 .wi-tab-content {
   position: relative;
-  height: 86lvh;
+  max-height: 86lvh;
 }
 
 .wi-tab-content > .wi-tab-pane {
@@ -5608,6 +5608,13 @@ textarea.wiFormControl {
 .wiFormRadio, .wiFormCheckbox a{
   color: var(--wp--preset--color--contrast, #000);
 }
+
+/* .wi-shortcode-color a{ 
+  color: white; 
+} */
+.gdpr-tc input[type="checkbox"] {
+  margin: 0;
+}
 input.wiFormControl:focus {
   border: 1px solid green;
   outline: 2px solid #4caf50; /* optional, enhances visibility */
@@ -5680,6 +5687,11 @@ fieldset[disabled] .wiFormCheckbox label {
   accent-color: var(--wp--preset--color--contrast);
 
 }
+/* .wi-shortcode-color input[type="radio"],
+.wi-shortcode-color input[type="checkbox"]
+{
+  accent-color: white;
+} */
 
 .wiFormRadio + .wiFormRadio,
 .wiFormCheckbox + .wiFormCheckbox {
@@ -6350,14 +6362,15 @@ select[multiple].input-lg {
 }
 .cta-overlay-show-icon{
   position: absolute;
-  top: -60vh;
+  top: -70vh;
   left: 10px;
-  background: #ced4d969;
+  background: rgba(255, 255, 255, 0.6);
   box-shadow: 0px 0px 8px #eaeaea;
   border-radius: 6px;
   display: flex;
   cursor: pointer;
   display: none;
+  z-index: 99999;
 }
 .cta-overlay-show-icon:hover{
   background: #ced4d9;

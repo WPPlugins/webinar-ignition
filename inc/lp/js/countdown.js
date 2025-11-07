@@ -820,13 +820,15 @@
             }
         });
     };
-
+	
     /* Initialise the countdown functionality. */
     var plugin = $.wi_countdown = new Countdown(); // Singleton instance
 		jQuery(document).ready(function ($) {
 			var webinarData = window.webinarData;
-            // console.log("countdown window:", window)
-	
+			if (window.webinarData.currentPage == 'thank_you' && !sessionStorage.getItem('reloadedAfterLogin')) {
+				sessionStorage.setItem('reloadedAfterLogin', '1');
+				window.location.reload();
+			}
 			var austDay = new Date();
 	
 			if (webinarData && webinarData.webinar_date === 'AUTO') {
@@ -886,17 +888,18 @@
 					}
 			}
 	
-			if (webinarData.webinar_date != 'AUTO') {
+			if (webinarData.currentPage == 'thank_you') {
 					function checkMasterSwitchStatus() {
-							var ajaxurl = webinarData.admin_ajax_url;
+							var ajaxurl = window.MyAjax.ajaxurl;
+							var security = webinarData.security;
 							var data = {
 									action: 'webinarignition_get_master_switch_status',
-									security: webinarData.ajax_nonce,
+									security: security,
 									id: webinarData.webinar_id
 							};
 							$.post(ajaxurl, data, function (results) {
 									if (results["webinar_switch_status"] != "countdown") {
-											webinarignition_expired_cd();
+										window.location.href = window.location.href;
 									}
 							});
 					}

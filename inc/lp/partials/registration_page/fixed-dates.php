@@ -2,12 +2,31 @@
 /**
  * @var $webinar_data
  * @var $uid
+ * @var $webinarignition_shortcode_params;
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+global $webinarignition_shortcode_params;
 $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
+
+if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
+
+if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );	
+	$wi_shortcode_contrast_color_only = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id, true );	
+}
 ?>
 
-<div class="eventDate fixed-type <?php echo esc_attr( $uid ); ?> <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>">
+<div 
+	class="eventDate fixed-type <?php echo esc_attr( $uid ); ?> <?php echo ( $wi_use_fse_colors == 1 ) ? 'wi-ignore-fsc' : ''; ?>"
+	<?php 
+		if ( ! empty( $wi_shortcode_background_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
+		}
+	?>
+>
+
 	<?php
 
 	if (preg_match('/UTC([+-]\d+(\.\d+)?)/', $webinar_data->auto_timezone_fixed, $matches)) {
@@ -45,9 +64,28 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 
 		<div class="wi_date_and_time_wrap">
 
-			<span class="fixed-web-date"><?php echo esc_html( $auto_date ); ?></span>
+			<span 
+				class="fixed-web-date"
+				<?php 
+					if ( ! empty( $wi_shortcode_contrast_color ) ) {
+						echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+					}
+				?>
+			>
+				<?php echo esc_html( $auto_date ); ?>
+			</span>
 
-		<span class="fixed-web-time"><?php echo esc_html( $webinar_data->auto_time_fixed); ?> <div class="wi_fixed_timezone"><?php echo esc_html($tz_abbr); ?></div></span>
+
+		<span 
+			class="fixed-web-time" 
+			<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+		>
+			<?php echo esc_html( $webinar_data->auto_time_fixed ); ?> 
+			<div class="wi_fixed_timezone"><?php echo esc_html( $tz_abbr ); ?></div>
+		</span>
+
 
 		</div>
 

@@ -214,8 +214,8 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
         $statusCheck->title = 'Free';
         $statusCheck->member_area = '';
         $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing';
+        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
@@ -372,14 +372,24 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         $statusCheck->title = 'Free';
         $statusCheck->member_area = '';
         $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing';
+        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
         $lead_id = ( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '' );
         if ( isset( $lead_id ) && $lead_id != '' ) {
             $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+        }
+        if ( isset( $_GET['register-now'] ) ) {
+            // Build the path to your file in the plugin
+            $file_path = plugin_dir_path( __FILE__ ) . 'lp/auto-register.php';
+            if ( file_exists( $file_path ) ) {
+                set_query_var( 'webinarignition_page', 'auto_register' );
+                include $file_path;
+                return;
+                // stop further WordPress execution
+            }
         }
         // TODO: Split default & custom page logics further for better code control and understanding
         $input_get = [
@@ -808,6 +818,76 @@ if ( !function_exists( 'webinarignition_display_replay_page' ) ) {
             set_query_var( 'webinarignition_page', 'replay_page' );
             include 'lp/replay.php';
         }
+    }
+
+}
+if ( !function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    /**
+     * Generate inline background color style for a webinar block.
+     *
+     * @param array $webinarignition_shortcode_params Shortcode parameters array.
+     * @param int   $webinar_id Webinar post ID.
+     * @return string Inline background color style or empty string.
+     */
+    function wi_get_shortcode_background_color_style(  $webinarignition_shortcode_params, $webinar_id  ) {
+        if ( !empty( $webinarignition_shortcode_params[$webinar_id] ) && isset( $webinarignition_shortcode_params[$webinar_id]['background_color'] ) && stripos( $webinarignition_shortcode_params[$webinar_id]['background_color'], 'example' ) === false ) {
+            $bg_color = esc_attr( trim( $webinarignition_shortcode_params[$webinar_id]['background_color'] ) );
+            if ( !empty( $bg_color ) ) {
+                return "background-color: {$bg_color};";
+            }
+        }
+        // Return empty string if no valid color found.
+        return '';
+    }
+
+}
+if ( !function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    /**
+     * Generate inline contrast color (text color) style for a webinar block.
+     *
+     * @param array $webinarignition_shortcode_params Shortcode parameters array.
+     * @param int   $webinar_id Webinar post ID.
+     * @param bool  $only_color Optional. If true, return only the color code (e.g., #ff0000). Default false.
+     * @return string Inline contrast color style or empty string.
+     */
+    function wi_get_shortcode_contrast_color_style(  $webinarignition_shortcode_params, $webinar_id, $only_color = false  ) {
+        if ( !empty( $webinarignition_shortcode_params[$webinar_id] ) && isset( $webinarignition_shortcode_params[$webinar_id]['contrast_color'] ) && stripos( $webinarignition_shortcode_params[$webinar_id]['contrast_color'], 'example' ) === false ) {
+            $contrast_color = esc_attr( trim( $webinarignition_shortcode_params[$webinar_id]['contrast_color'] ) );
+            if ( !empty( $contrast_color ) ) {
+                // Return based on $only_color flag.
+                return ( $only_color ? $contrast_color : "color: {$contrast_color} !important;" );
+            }
+        }
+        // Return empty string if no valid color found.
+        return '';
+    }
+
+}
+/**
+ * Add inline color style to <a> elements in given HTML if they exist.
+ *
+ * @param string $html  The HTML content (e.g., $webinar_data->lp_optin_terms_and_conditions).
+ * @param string $color The color code to apply (e.g., "#FFF" or "red").
+ * @return string Modified HTML with inline color style added to <a> tags (if any).
+ */
+if ( !function_exists( 'wi_add_color_style_to_a_tag' ) ) {
+    function wi_add_color_style_to_a_tag(  $html, $color  ) {
+        // Ensure we have valid HTML
+        if ( empty( $html ) || empty( $color ) ) {
+            return $html;
+        }
+        // Check if HTML contains <a> tag
+        if ( strpos( $html, '<a' ) === false ) {
+            return $html;
+            // No <a> tag, return as is
+        }
+        // Add style if <a> tag has no existing style
+        $html = preg_replace_callback( '/<a\\b(?![^>]*\\bstyle=)([^>]*)>/i', function ( $matches ) use($color) {
+            return '<a style="color: ' . esc_attr( $color ) . ' !important;" ' . $matches[1] . '>';
+        }, $html );
+        // If <a> already has a style, append color property
+        $html = preg_replace( '/<a\\b([^>]*)style=["\']([^"\']*)["\']([^>]*)>/i', '<a\\1style="\\2 color: ' . esc_attr( $color ) . ' !important;"\\3>', $html );
+        return $html;
     }
 
 }
@@ -1496,7 +1576,9 @@ if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
             $ex_hr = esc_attr( $ex_time[0] ) ?? '0';
             $ex_min = esc_attr( str_replace( array(' ', 'AM', 'PM'), '', $ex_time[1] ) ) ?? '0';
             $tz_offset = esc_attr( $auto_tz );
+            $webinarignition_page = ( !empty( $webinarignition_page ) ? $webinarignition_page : get_query_var( 'webinarignition_page' ) );
             // Enqueue the JavaScript file and pass the variables
+            $secutirytoken = wp_create_nonce( 'webinarignition_ajax_nonce' );
             wp_localize_script( 'webinarignition_after_footer_js', 'webinarData', array(
                 'ajaxurl'           => $ajax_url,
                 'trackingCookie'    => $tracking_cookie,
@@ -1517,6 +1599,9 @@ if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
                 'webinarInProgress' => __( 'Webinar Is In Progress', 'webinar-ignition' ),
                 'isAuto'            => webinarignition_is_auto( $webinar_data ),
                 'webinarDate'       => $webinar_data->webinar_date,
+                'security'          => $secutirytoken,
+                'currentPage'       => $webinarignition_page,
+                'webinar_id'        => $webinar_data->id,
             ) );
         }
         //end if

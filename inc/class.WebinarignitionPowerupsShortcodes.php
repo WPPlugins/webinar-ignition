@@ -492,6 +492,8 @@ class WebinarignitionPowerupsShortcodes {
 			'readonly'         => 'false',
 			'custom_video_url' => '',
 			'border'           => 'false',
+			'background_color' => 'default',
+        	'contrast_color' => 'default',
 		);
 
 		$params = shortcode_atts( $params, $atts );

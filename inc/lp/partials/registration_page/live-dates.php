@@ -7,13 +7,32 @@
  * @var $autoDate_format
  * @var $autoTime
  * @var $is_compact
+ * @var $webinarignition_shortcode_params;
  */
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+ global $webinarignition_shortcode_params;
 $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0); 
-?>
+if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
 
-<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>">
+if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );	
+    $wi_shortcode_contrast_color_only = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id, true );	
+}
+?>
+ 
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"
+
+<?php 
+		if ( ! empty( $wi_shortcode_background_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
+		}
+
+	?>
+	
+	>
 	<!-- code location 289 -->
 	<div class="dateIcon">
 		<div class="dateMonth">
@@ -60,11 +79,23 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 		
 		?>
 		<div class="dateInfo wi_date_time_wrap">
-			<div class="dateHeadline"><?php  echo esc_html( $localized_date ); ?></div>
+			<div class="dateHeadline"
+				<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+			><?php  echo esc_html( $localized_date ); ?></div>
 			
-			<div class="dateSubHeadline">
+			<div class="dateSubHeadline"
+				<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+			>
 				<?php
 				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				if($webinarDateObject === false) {
+    				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y '.$webinar_data->time_format, $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+
+				}
 				$webinarTime = $webinarDateObject->format($webinar_data->time_format);
 
 				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;

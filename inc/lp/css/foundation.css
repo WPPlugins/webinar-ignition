@@ -1501,14 +1501,20 @@ form .row textarea.columns {
   padding-left: 0.5em; }
 
 /* Label Styles */
-body#webinarignition label {
+/* Apply styles exclusively to webinarignition labels */
+body#webinarignition label.wi-label,
+body#webinarignition .wiFormCheckbox label,
+body#webinarignition .wiFormGroup label {
   font-size: 0.875em;
   color: #4d4d4d;
   cursor: pointer;
   display: block;
   font-weight: 500;
   line-height: 47px;
-  margin-bottom: 0.1875em; }
+  margin-bottom: 0.1875em; 
+}
+
+
 body#webinarignition  label.right {
     float: none;
     text-align: right; }

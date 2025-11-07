@@ -4,20 +4,51 @@
  * @var $uid
  * @var $is_compact
  */
-if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-	switch_to_locale( $webinar_data->webinar_lang );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit; // Exit if accessed directly
+}
+
+global $webinarignition_shortcode_params;
+
+// Default inline style
+
+// Check if a background color is set for this webinar ID and is not "default"
+$inline_style = 'border:none; margin:0px;';
+
+/*
+ * This check is important; otherwise, due to the plugin structure, 
+ * sometimes when we visit wp-admin it tries to check this function,
+ * and if it’s not found, it throws an error.
+ */
+
+$wi_shortcode_contrast_color = ''; // Define empty variable to prevent undefined variable errors
+
+if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
+
+if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    $inline_style .= wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
+switch_to_locale( $webinar_data->webinar_lang );
+unload_textdomain( 'webinar-ignition' );
+load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>" style="border:none; margin:0px;">
+<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>" style="<?php echo esc_attr( $inline_style ); ?>">
 
 	<div class="wiFormGroup wiFormGroup-lg">
 		<?php
 		if ( ! $is_compact ) {
 			?>
-			<label for="webinar_start_date" class="wi-label">
+			<label 
+				for="webinar_start_date" 
+				class="wi-label" 
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			>
 				
 					<?php
 					webinarignition_display(
@@ -26,7 +57,10 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 					);
 					?>
 				
-				<h5 class="autoSubTitle">
+					<h5 
+					class="autoSubTitle"
+					style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+					>
 					<?php
 					webinarignition_display(
 						$webinar_data->auto_translate_subheadline1,
@@ -49,9 +83,18 @@ $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 			<?php
 			if ( ! $is_compact ) {
 				?>
-				<label for="webinar_start_time wi-label">
-					<?php webinarignition_display( $webinar_data->auto_translate_headline2, __( 'What Time Is Best For You', 'webinar-ignition' ) ); ?>
-				</label>
+				
+				<label 
+    for="webinar_start_time" 
+    class="wi-label" 
+    style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+>
+    <?php webinarignition_display( 
+        $webinar_data->auto_translate_headline2, 
+        __( 'What Time Is Best For You', 'webinar-ignition' ) 
+    ); ?>
+</label>
+
 				<?php
 			}
 			?>

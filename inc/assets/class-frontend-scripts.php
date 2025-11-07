@@ -43,7 +43,11 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
         }
 
         public function scripts() {
+            global $post;
             $webinar_page = get_query_var( 'webinarignition_page' );
+            if ( isset( $post->post_content ) && has_shortcode( $post->post_content, 'wi_grid' ) ) {
+                $this->webinarignition_register_grid_scripts();
+            }
             if ( empty( $webinar_page ) && !webinarignition_is_webinar_common_page() ) {
                 return;
             }
@@ -447,7 +451,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     WEBINARIGNITION_URL . 'assets/webinarignition-auto-register.js',
                     array('jquery'),
                     WEBINARIGNITION_VERSION,
-                    false
+                    true
                 );
                 wp_localize_script( 'webinarignition-auto-register', 'WEBINARIGNITION', apply_filters( 'webinarignition_auto_reg_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             }

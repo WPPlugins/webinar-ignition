@@ -44,14 +44,26 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 $lkey->title = 'Free';
                 $lkey->member_area = '';
                 $lkey->is_pending_activation = 1;
-                $lkey->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing';
-                $lkey->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing';
+                $lkey->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+                $lkey->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
                 $lkey->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
                 $lkey->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
                 $lkey->name = '';
                 $lkey->is_trial = null;
             }
             return apply_filters( 'webinarignition_common_localizeable_scripts', $localizeable_data );
+        }
+
+        function webinarignition_register_grid_scripts() {
+            $assets = WEBINARIGNITION_URL . 'inc/lp/';
+            wp_register_script(
+                'webinarignition_grid_js',
+                $assets . 'js/webinar-grid.js',
+                array('jquery'),
+                WEBINARIGNITION_VERSION,
+                false
+            );
+            wp_enqueue_script( 'webinarignition_grid_js' );
         }
 
         function webinarignition_register_frontend_scripts() {

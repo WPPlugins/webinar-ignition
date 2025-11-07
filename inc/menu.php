@@ -166,8 +166,8 @@ function webinarignition_admin_menu() {
     $statusCheck->title = 'Free';
     $statusCheck->member_area = '';
     $statusCheck->is_pending_activation = 1;
-    $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing';
-    $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing';
+    $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+    $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
     $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
     $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
     $statusCheck->name = '';
@@ -266,6 +266,7 @@ function webinarignition_admin_menu() {
         'webinarignition_grid',
         'webinarignition_grid_submenu_page'
     );
+    // KB for new integration
     add_submenu_page(
         'webinarignition-dashboard',
         __( 'NEW Built in Meeting', 'webinar-ignition' ),
@@ -308,7 +309,7 @@ function webinarignition_admin_menu() {
 }
 
 // KB for new integration
-add_action( 'admin_footer', 'webinarignition_modify_submenu_link' );
+add_action( 'admin_head', 'webinarignition_modify_submenu_link' );
 function webinarignition_modify_submenu_link() {
     ?>
 		<script>
@@ -317,6 +318,10 @@ function webinarignition_modify_submenu_link() {
 				if (menuItem) {
 					menuItem.setAttribute("target", "_blank"); // Open in new tab
 					menuItem.setAttribute("href", "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution"); // Set external link
+				}
+				const menuupgrade = document.querySelector("a[href='admin.php?page=webinarignition-dashboard-pricing']");
+				if (menuupgrade) {
+					menuupgrade.setAttribute("href", "admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true"); // Set external link
 				}
 			});
 		</script>

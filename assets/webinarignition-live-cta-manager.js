@@ -54,6 +54,12 @@
                 }
                 const blockData = this.getBlockData($block);
                 blockData.response = editorContent;
+                // Preserve the air_toggle status - use explicit check
+                const toggleStatus = $block.data('air-toggle-status');
+                blockData.air_toggle = (toggleStatus !== undefined && toggleStatus !== null) 
+                    ? toggleStatus 
+                    : 'off';
+                console.log(`reindexCTAs: Preserving CTA ${$block.data('cta-id')} air_toggle = ${blockData.air_toggle}`);
                 blocksData.push(blockData);
             });
             
@@ -63,6 +69,7 @@
             // Recreate all CTAs with sequential IDs
             blocksData.forEach((data, index) => {
                 const newId = index + 1;
+                console.log(`reindexCTAs: Creating CTA ${newId} with air_toggle = ${data.air_toggle}`);
                 this.addCTA({
                     ...data,
                     ctaId: newId
@@ -170,53 +177,120 @@
                     return; // Stop if validation fails
                 }
 
-                let data = this.generateData();
-                
-                if (this.isPremium == 1) {
-                    data = data;
-                } else {
-                    // Get first key
-                    const firstKey = Object.keys(data)[0];
+                // First, fetch the latest air_toggle values from the database
+                this.fetchLatestAirToggleAndSave();
+            });
+        }
 
-                    // Get the value
-                    const firstValue = data[firstKey];
-
-                    // Combine both key and value
-                    data = {
-                        [firstKey]: firstValue
-                    };
-                }
-                // $('#cta-output').text(JSON.stringify(data, null, 4));
-                // Here you would typically AJAX save the data
-                $.ajax({
-                    url: window.ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'webinarignition_save_air',
-                        ctas: JSON.stringify(data),
-                        id: this.webinarId,
-                        nonce: window.wiRegJS.ajax_nonce  // Add your nonce here
-                    },
-                    success: (response) => {
-                        // alert('CTAs saved successfully!');
-                        var message = WEBINARIGNITION.translations.save_broadcast;
-
-						$("#wi-notification-message").text(message);
-						$("#wi-notification-message").css("color", "black");
-						$("#wi-close-notification").css("background-color", "#457a1a");
-						$("#wi-close-notification").css("color", "#fff");
-
-						
-						$("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-
-						$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-
-						$("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-                    },
-                    error: () => {
-                        alert('Error saving CTAs');
+        fetchLatestAirToggleAndSave() {
+            console.log('Fetching latest air_toggle values from database...');
+            
+            // Fetch latest air_toggle values from the database
+            $.ajax({
+                url: window.ajaxurl,
+                type: 'GET',
+                data: {
+                    action: 'webinarignition_get_latest_air_toggle',
+                    id: this.webinarId,
+                    nonce: window.wiRegJS.ajax_nonce
+                },
+                success: (response) => {
+                    if (response.success && response.data.air_toggle_values) {
+                        const latestAirToggleValues = response.data.air_toggle_values;
+                        console.log('Latest air_toggle values from DB:', latestAirToggleValues);
+                        
+                        // Update the data attributes with latest values
+                        this.$container.find('.additional_auto_action_item').each((i, blockEl) => {
+                            const $block = $(blockEl);
+                            const ctaId = $block.data('cta-id');
+                            
+                            // If we have a latest value for this CTA, update the data attribute
+                            if (latestAirToggleValues[ctaId] !== undefined) {
+                                const oldValue = $block.data('air-toggle-status');
+                                const newValue = latestAirToggleValues[ctaId];
+                                
+                                if (oldValue !== newValue) {
+                                    console.log(`CTA ${ctaId}: Updating air_toggle from "${oldValue}" to "${newValue}" (from live page)`);
+                                    $block.data('air-toggle-status', newValue);
+                                } else {
+                                    console.log(`CTA ${ctaId}: air_toggle already up-to-date ("${oldValue}")`);
+                                }
+                            }
+                        });
+                        
+                        // Now proceed with saving
+                        this.saveCtaData();
+                    } else {
+                        console.warn('Failed to fetch latest air_toggle values, proceeding with save anyway');
+                        // If fetch fails, still proceed with save (use current values)
+                        this.saveCtaData();
                     }
-                });
+                },
+                error: (xhr, status, error) => {
+                    console.error('Error fetching latest air_toggle values:', error);
+                    // If fetch fails, still proceed with save (use current values)
+                    this.saveCtaData();
+                }
+            });
+        }
+
+        saveCtaData() {
+            let data = this.generateData();
+            
+            // Log the air_toggle status for each CTA being saved
+            console.log('Saving CTAs with air_toggle status:', 
+                Object.entries(data).map(([key, cta]) => ({
+                    ctaId: key, 
+                    air_toggle: cta.air_toggle,
+                    tab_text: cta.tab_text,
+                    cta_position: cta.cta_position
+                }))
+            );
+            
+            if (this.isPremium == 1) {
+                data = data;
+            } else {
+                // Get first key
+                const firstKey = Object.keys(data)[0];
+
+                // Get the value
+                const firstValue = data[firstKey];
+
+                // Combine both key and value
+                data = {
+                    [firstKey]: firstValue
+                };
+            }
+            
+            // Save the data
+            $.ajax({
+                url: window.ajaxurl,
+                type: 'POST',
+                data: {
+                    action: 'webinarignition_save_air',
+                    ctas: JSON.stringify(data),
+                    id: this.webinarId,
+                    nonce: window.wiRegJS.ajax_nonce
+                },
+                success: (response) => {
+                    var message = WEBINARIGNITION.translations.save_broadcast;
+
+                    $("#wi-notification-message").text(message);
+                    $("#wi-notification-message").css("color", "black");
+                    $("#wi-close-notification").css("background-color", "#457a1a");
+                    $("#wi-close-notification").css("color", "#fff");
+
+                    
+                    $("#wi-notification-box").removeClass("wi-hidden").fadeIn();
+
+                    $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
+
+                    $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
+                },
+                error: () => {
+                    alert('Error saving CTAs');
+                    $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
+                }
             });
         }
 
@@ -299,7 +373,7 @@
                 	$("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 
                 	var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-                		var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing';
+                		var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
                 
                 		var anchor = $('<a></a>')
                 			.attr('href', pluginLink)
@@ -403,13 +477,14 @@
             
             const $block = $(newHTML).attr('data-cta-id', ctaId);
 
-            if(settings.air_toggle){
-                $block.find('#airToggle' + ctaId).val(settings.air_toggle);
-            } else{
-                $block.find('#airToggle' + ctaId).val('on');
-                $block.find('#airToggleLableOn' + ctaId).addClass('selected');
-                $block.find('#airToggleLableOff' + ctaId).removeClass('selected');
-            }
+            // Store the air_toggle status from settings
+            // Use explicit check to differentiate between undefined/null and the string 'off'
+            const airToggleStatus = (settings.air_toggle !== undefined && settings.air_toggle !== null) 
+                ? settings.air_toggle 
+                : 'off';
+            $block.data('air-toggle-status', airToggleStatus);
+            
+            console.log(`addCTA: CTA ${ctaId} created with air_toggle = ${airToggleStatus} (from settings: ${settings.air_toggle}), position = ${settings.cta_position || 'default'}`);
             
             // Initialize toggles for new block
             this.initToggleSwitches($block);
@@ -460,6 +535,12 @@
             const $original = $(e.target).closest('.additional_auto_action_item');
             const settings = this.getBlockData($original);
             settings.ctaId = this.nextId++; // New unique ID for clone
+            // Preserve the air_toggle status from the original
+            const originalToggle = $original.data('air-toggle-status');
+            settings.air_toggle = (originalToggle !== undefined && originalToggle !== null) 
+                ? originalToggle 
+                : 'off';
+            console.log(`cloneCTA: Original CTA had air_toggle = ${originalToggle}, clone will have ${settings.air_toggle}`);
             // Get editor content if it exists
             const originalEditorId = 'aircodyEditor' + $original.data('cta-id');
             if (typeof tinyMCE !== 'undefined' && tinyMCE.get(originalEditorId)) {
@@ -470,11 +551,11 @@
 
         applySettingsToBlock($block, settings) {
             // Main toggle
-            if (settings.air_toggle === "on") {
-                $block.find('#airToggle' + $block.data('cta-id')).val('on');
-                $block.find('#airToggleLableOn' + $block.data('cta-id')).addClass('selected');
-                $block.find('#airToggleLableOff' + $block.data('cta-id')).removeClass('selected');
-            }
+            // if (settings.air_toggle === "on") {
+            //     $block.find('#airToggle' + $block.data('cta-id')).val('on');
+            //     $block.find('#airToggleLableOn' + $block.data('cta-id')).addClass('selected');
+            //     $block.find('#airToggleLableOff' + $block.data('cta-id')).removeClass('selected');
+            // }
             
             // Iframe toggle
             if (settings.air_amelia_toggle === "on") {
@@ -546,9 +627,31 @@
             const ctaId = $block.data('cta-id');
             this.initWpEditor($block);
             let editor = tinymce.get('aircodyEditor'+ctaId);
+            
+            // Try to get air_toggle from multiple sources in priority order:
+            // 1. Data attribute (most reliable)
+            // 2. Hidden input (if it exists)
+            // 3. Default to 'off'
+            let airToggleStatus = $block.data('air-toggle-status');
+            
+            // If data attribute doesn't exist, try hidden input
+            if (!airToggleStatus) {
+                const hiddenInput = $block.find('#airToggle' + ctaId);
+                if (hiddenInput.length) {
+                    airToggleStatus = hiddenInput.val();
+                }
+            }
+            
+            // Final fallback
+            if (!airToggleStatus) {
+                airToggleStatus = 'off';
+            }
+            
+            console.log(`getBlockData for CTA ${ctaId}: air_toggle = ${airToggleStatus}`);
+            
             return {
                 ctaId: ctaId,
-                air_toggle: $block.find('#airToggle' + ctaId).val(),
+                air_toggle: airToggleStatus, // Preserve the current on/off status
                 isAdvaceIframeActive: $block.find('#isAdvaceIframeActive' + ctaId).val(),
                 air_amelia_toggle: $block.find('#airAmeliaToggle' + ctaId).val(),
                 cta_position: $block.find(`input[name="ctaPosition${ctaId}"]:checked`).val(),
@@ -566,17 +669,43 @@
 
         generateData() {
             const data = {};
-            let index = 1;
             
             this.$container.find('.additional_auto_action_item').each((i, blockEl) => {
                 const $block = $(blockEl);
                 let ctaId = $block.data('cta-id');
 
                 let editor = tinymce.get('aircodyEditor'+ctaId);
+                
+                // Try to get air_toggle from multiple sources in priority order:
+                // 1. Data attribute (most reliable)
+                // 2. Hidden input (if it exists)
+                // 3. Default to 'off'
+                let airToggleStatus = $block.data('air-toggle-status');
+                
+                // If data attribute doesn't exist, try hidden input
+                if (!airToggleStatus) {
+                    const hiddenInput = $block.find('#airToggle' + ctaId);
+                    if (hiddenInput.length) {
+                        airToggleStatus = hiddenInput.val();
+                    }
+                }
+                
+                // Final fallback
+                if (!airToggleStatus) {
+                    airToggleStatus = 'off';
+                }
+                
+                console.log(`generateData for CTA ${ctaId}: air_toggle = ${airToggleStatus}`);
+                
+                // Get the box_width value and log it for debugging
+                const boxWidth = $block.find('#air_broadcast_message_width' + ctaId).val();
+                console.log(`generateData for CTA ${ctaId}: box_width = ${boxWidth}`);
+                
                 // Get all current values from the UI
-                data[index] = {
-                    ctaId: index,
-                    air_toggle: $block.find('#airToggle' + ctaId).val(),
+                // Use ctaId as the key instead of index to ensure correct mapping
+                data[ctaId] = {
+                    ctaId: ctaId,
+                    air_toggle: airToggleStatus, // Preserve the current on/off status
                     isAdvaceIframeActive: $block.find('#isAdvaceIframeActive' + ctaId).val(),
                     air_amelia_toggle: $block.find('#airAmeliaToggle' + ctaId).val(),
                     cta_position: $block.find(`input[name="ctaPosition${ctaId}"]:checked`).val() || 'outer',
@@ -585,13 +714,12 @@
                     button_text: $block.find('#air_btn_copy' + ctaId).val(),
                     button_url: $block.find('#air_btn_url' + ctaId).val(),
                     button_color: $block.find('#air_btn_color' + ctaId).val(),
-                    box_width: $block.find('#air_broadcast_message_width' + ctaId).val(),
+                    box_width: boxWidth,
                     bg_transparency: $block.find('#air_broadcast_message_bg_transparency' + ctaId).val(),
                     box_alignment: $block.find(`input[name="alignment${ctaId}"]:checked`).val() || 'center',
                     // Add any other fields you need to capture
                     response: editor ? editor.getContent() : '' // Example for editor content
                 };
-                index++;
             });
             
             return data;
@@ -602,11 +730,26 @@
                 return;
             }
             
+            console.log('Loading existing CTAs with air_toggle status:', 
+                Object.entries(this.existingCTAs).map(([ctaId, ctaData]) => ({
+                    ctaId: ctaId,
+                    air_toggle: ctaData.air_toggle,
+                    cta_position: ctaData.cta_position,
+                    tab_text: ctaData.tab_text
+                }))
+            );
+            
             Object.entries(this.existingCTAs).forEach(([ctaId, ctaData]) => {
+                console.log(`Loading CTA ${ctaId}: air_toggle = ${ctaData.air_toggle}, position = ${ctaData.cta_position}`);
                 this.addCTA({
                     ctaId: ctaId,
                     ...ctaData
                 });
+                
+                // Verify the data attribute was set correctly after adding
+                const $addedBlock = this.$container.find(`.additional_auto_action_item[data-cta-id="${ctaId}"]`);
+                const verifyStatus = $addedBlock.data('air-toggle-status');
+                console.log(`Verified CTA ${ctaId} after adding: data attribute = ${verifyStatus}`);
             });
         }
 
@@ -615,6 +758,9 @@
             const $radio = $block.find(`input[name="ctaPosition${ctaId}"]:checked`);
             const position = $radio.val();
             // const position = $block.find(`input[name="ctaPosition${$block.data('cta-id')}"]:checked`).val();
+
+            const airToggleBefore = $block.data('air-toggle-status');
+            console.log(`handlePositionChange for CTA ${ctaId}: position = ${position}, air_toggle before = ${airToggleBefore}`);
 
             if (position === 'overlay') {
                 $block.find('.console-if-overlay-container' + $block.data('cta-id')).show();
@@ -635,6 +781,8 @@
 
             }
             
+            const airToggleAfter = $block.data('air-toggle-status');
+            console.log(`handlePositionChange for CTA ${ctaId}: air_toggle after = ${airToggleAfter}`);
         }
 
         handleAlignmentChange($block) {
@@ -654,14 +802,14 @@
         initToggleSwitches($container = null) {
             const $context = $container || $(document);
             
-            $context.find('.airToggleO').off('click').on('click', function() {
-                const $this = $(this);
-                const isOn = $this.hasClass('cb-enable');
-                const $container = $this.closest('.airSwitchRight');
+            // $context.find('.airToggleO').off('click').on('click', function() {
+            //     const $this = $(this);
+            //     const isOn = $this.hasClass('cb-enable');
+            //     const $container = $this.closest('.airSwitchRight');
                 
-                $this.addClass('selected').siblings('.airToggleO').removeClass('selected');
-                $container.find('input[type="hidden"][id^="airToggle"]').val(isOn ? 'on' : 'off');
-            });
+            //     $this.addClass('selected').siblings('.airToggleO').removeClass('selected');
+            //     $container.find('input[type="hidden"][id^="airToggle"]').val(isOn ? 'on' : 'off');
+            // });
             
             // Iframe toggle switch
             $context.find('.airAmeliaToggleO').off('click').on('click', function() {

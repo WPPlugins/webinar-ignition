@@ -28,6 +28,7 @@ $user_salutation = '';
 $user_reason = '';
 $webinar_user_email = '';
 $applang = $webinar_data->webinar_lang;
+global $webinarignition_shortcode_params;
 
 
 // Only get the required values from INPUT_GET
@@ -56,14 +57,55 @@ if ( $order_id ) {
 } elseif ( is_user_logged_in() ) {
     $user = wp_get_current_user();
 }
+
+
+/*
+ * This check is important; otherwise, due to the plugin structure, 
+ * sometimes when we visit wp-admin it tries to check these functions,
+ * and if they’re not found, it throws an error.
+ */
+
+$wi_shortcode_background_color = ''; // Define empty variable to prevent undefined variable errors
+$wi_shortcode_contrast_color   = ''; // Define empty variable to prevent undefined variable errors
+
+if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
+    $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+}
+
+if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
+    $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+    $wi_shortcode_contrast_color_code_only = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id, true );
+	
+}
+
 $wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
+
+
 ?>
-<div class="optinFormArea optin-form-area <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"  
-<?php
-if ( 'no' === $paid_check ) {
-	echo "style='display:none;'";}
-?>
+
+<div 
+	class="optinFormArea optin-form-area <?php echo ( $wi_use_fse_colors == 1 ) ? 'wi-ignore-fsc' : ''; ?>"  
+	<?php
+		// Build inline style dynamically
+		$inline_style = '';
+
+		// Hide if paid_check is 'no'
+		if ( isset( $paid_check ) && $paid_check === 'no' ) {
+			$inline_style .= 'display:none;';
+		}
+
+		// Append background color if available
+		if ( ! empty( $wi_shortcode_background_color ) ) {
+			$inline_style .= $wi_shortcode_background_color;
+		}
+
+		// Output final style attribute if style exists
+		if ( ! empty( $inline_style ) ) {
+			echo 'style="' . esc_attr( $inline_style ) . '"';
+		}
+	?>
 >
+
 <?php
 if ( ! empty( $user ) ) {
     $user_full_name  = $user->display_name;
@@ -106,9 +148,18 @@ if ( isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['first'] ) );
 }
 ?>
-<p class="wi-required-text">
-    <?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?>
+<p 
+	class="wi-required-text"
+	<?php 
+		// Apply inline contrast color if available
+		if ( ! empty( $wi_shortcode_contrast_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+		}
+	?>
+>
+	<?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?>
 </p>
+
 
 <?php
 $webinar_user_email = ( isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( sanitize_text_field( $_GET['e'] ) ) : $webinar_user_email;
@@ -127,7 +178,12 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 	if(!property_exists($webinar_data, 'lp_schedule_type') || ($webinar_data->lp_schedule_type === 'fixed')) {
 		?>
 		<div class="wiFormGroup wiFormGroup-lg">
-			<label for="webinar_timezone" class="tz-reg-label wi-label">Timezone</label>
+			<label
+			<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
+				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
+			<?php endif; ?>
+			 for="webinar_timezone"
+			class="tz-reg-label wi-label">Timezone</label>
 			<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem webinar_timezone_a" required>
 				<?php
 				$webinar_tz_string = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : $webinar_data->auto_timezone_fixed;
@@ -225,12 +281,21 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                 } else {
                     ?>
                     <div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optName">
-							<?php esc_html_e( 'First Name', 'webinar-ignition' ); ?>
-							<?php if ( $required ) : ?>
-								<span aria-hidden="true">*</span>
-							<?php endif; ?>
-						</label>
+					<label 
+						class="wi-label" 
+						for="optName"
+						<?php 
+							// Apply inline contrast color if available
+							if ( ! empty( $wi_shortcode_contrast_color ) ) {
+								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+							}
+						?>
+					>
+						<?php esc_html_e( 'First Name', 'webinar-ignition' ); ?>
+						<?php if ( $required ) : ?>
+							<span aria-hidden="true">*</span>
+						<?php endif; ?>
+					</label>
 
 						<input 
 							type="text" 
@@ -260,12 +325,30 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_lname', $webinar_data->ar_required_fields, true ) ) ? true : false;
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optLName">
-							<?php echo esc_html(WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', esc_html($applang))); ?>
-							<?php if ( $required ) : ?>
-								<span aria-hidden="true">*</span>
-							<?php endif; ?>
-						</label>
+						<label 
+								class="wi-label" 
+								for="optLName"
+								<?php 
+									// Apply inline contrast color if available
+									if ( ! empty( $wi_shortcode_contrast_color ) ) {
+										echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+									}
+								?>
+							>
+								<?php 
+									echo esc_html(
+										WebinarignitionManager::webinarignition_ar_field_translated_name(
+											'optLName',
+											esc_html( $applang )
+										)
+									);
+								?>
+
+								<?php if ( $required ) : ?>
+									<span aria-hidden="true">*</span>
+								<?php endif; ?>
+							</label>
+
 
 						<input 
 							type="text" 
@@ -295,13 +378,22 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_salutation', $webinar_data->ar_required_fields, true ) ) ? true : false;
 				?>
 				<div class="wiFormGroup wiFormGroup-lg">
-					<label class="wi-label" for="optSalutation">
+					<label 
+						class="wi-label" 
+						for="optSalutation"
+						<?php 
+							if ( ! empty( $wi_shortcode_contrast_color ) ) {
+								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+							}
+						?>
+					>
 						<?php // webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation'); ?>
 						<?php esc_html_e( 'Title', 'webinar-ignition' ); ?>
 						<?php if ( $required ) : ?>
 							<span aria-hidden="true">*</span>
 						<?php endif; ?>
 					</label>
+
 
 					<input 
 						type="text" 
@@ -329,16 +421,25 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				<?php
 				break;
 			case 'ar_reason':
-				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_salutation', $webinar_data->ar_required_fields, true ) ) ? true : false;
+				$required = ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_reason', $webinar_data->ar_required_fields, true ) ) ? true : false;
 				?>
 				<div class="wiFormGroup wiFormGroup-lg">
-					<label class="wi-label" for="optReason">
+					<label 
+						class="wi-label" 
+						for="optReason"
+						<?php 
+							if ( ! empty( $wi_shortcode_contrast_color ) ) {
+								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+							}
+						?>
+					>
 						<?php // webinarignition_display( $webinar_data->lp_optin_reason, 'Reason'); ?>
 						<?php esc_html_e( 'Participation Reason', 'webinar-ignition' ); ?>
 						<?php if ( $required ) : ?>
 							<span aria-hidden="true">*</span>
 						<?php endif; ?>
 					</label>
+
 
 					<input 
 						type="text" 
@@ -392,10 +493,27 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				
                 ?>
                 <div class="wiFormGroup wiFormGroup-lg">
-					<label class="wi-label" for="optEmail">
-						<?php echo esc_html(WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', esc_html($applang))); ?>
+					<label 
+						class="wi-label" 
+						for="optEmail"
+						<?php 
+							// Apply inline contrast color if available
+							if ( ! empty( $wi_shortcode_contrast_color ) ) {
+								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+							}
+						?>
+					>
+						<?php 
+							echo esc_html(
+								WebinarignitionManager::webinarignition_ar_field_translated_name(
+									'optEmail',
+									esc_html( $applang )
+								)
+							); 
+						?>
 						<span aria-hidden="true">*</span>
 					</label>
+
 
 					<input 
 						type="email" 
@@ -426,19 +544,29 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
             case 'ar_phone':
                 ?>
                 <div class="wiFormGroup wiFormGroup-lg">
-					<label class="wi-label" for="optPhone">
-						<?php esc_html_e('Phone', 'webinar-ignition'); ?>
+					<label 
+						class="wi-label" 
+						for="optPhone"
+						<?php 
+							if ( ! empty( $wi_shortcode_contrast_color ) ) {
+								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+							}
+						?>
+					>
+						<?php esc_html_e( 'Phone', 'webinar-ignition' ); ?>
 
 						<?php
 						//  webinarignition_display( 
 						// 	$webinar_data->lp_optin_phone, 
 						// 	WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang) 
 						// );
-						 ?>
+						?>
+
 						<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) : ?>
 							<span aria-hidden="true">*</span>
 						<?php endif; ?>
 					</label>
+
 
 					<input 
 						type="tel" 
@@ -474,12 +602,21 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					?> 
 					
 					<div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optCustom_1">
-							<?php echo esc_html($webinar_data->lp_optin_custom_1); ?>
-							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_1', $webinar_data->ar_required_fields, true) ) : ?>
+						<label 
+							class="wi-label" 
+							for="optCustom_1"
+							<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
+							<?php echo esc_html( $webinar_data->lp_optin_custom_1 ); ?>
+							<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_1', $webinar_data->ar_required_fields, true ) ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 
 						<input 
 							type="text" 
@@ -506,12 +643,21 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				case 'ar_custom_2':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optCustom_2">
-							<?php echo esc_html($webinar_data->lp_optin_custom_2); ?>
-							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_2', $webinar_data->ar_required_fields, true) ) : ?>
+						<label 
+							class="wi-label" 
+							for="optCustom_2"
+							<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
+							<?php echo esc_html( $webinar_data->lp_optin_custom_2 ); ?>
+							<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_2', $webinar_data->ar_required_fields, true ) ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 
 						<input 
 							type="text" 
@@ -538,12 +684,21 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				case 'ar_custom_3':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optCustom_3">
-							<?php echo esc_html($webinar_data->lp_optin_custom_3); ?>
-							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_3', $webinar_data->ar_required_fields, true) ) : ?>
+						<label 
+							class="wi-label" 
+							for="optCustom_3"
+							<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
+							<?php echo esc_html( $webinar_data->lp_optin_custom_3 ); ?>
+							<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_3', $webinar_data->ar_required_fields, true ) ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 
 						<input 
 							type="text" 
@@ -570,12 +725,21 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				case 'ar_custom_4':
 					?>
 					<div class="wiFormGroup wiFormGroup-lg">
-						<label class="wi-label" for="optCustom_4">
-							<?php echo esc_html($webinar_data->lp_optin_custom_4); ?>
-							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) : ?>
+						<label 
+							class="wi-label" 
+							for="optCustom_4"
+							<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
+							<?php echo esc_html( $webinar_data->lp_optin_custom_4 ); ?>
+							<?php if ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_custom_4', $webinar_data->ar_required_fields, true ) ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 
 						<input 
 							type="text" 
@@ -613,12 +777,20 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							
 						>
 
-						<label for="optCustom_<?php echo absint($index); ?>">
+						<label 
+							for="optCustom_<?php echo absint($index); ?>"
+							<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
 							<?php echo esc_html($webinar_data->{$options_setting_str}); ?>
 							<?php if ($is_required) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 <br>
 						<span id="custom<?php echo absint($index); ?>Error" class="wi-error-message" role="alert">
 							<?php esc_html_e('Please check this box to proceed', 'webinar-ignition'); ?>
@@ -636,12 +808,20 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						// echo "</pre>";
 					?>
 					<div class="customFieldDiv wiFormGroup wiFormGroup-lg">
-						<label for="optCustom_7">
-							<?php echo wp_kses_post($webinar_data->lp_optin_custom_7); ?>
-							<?php if (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) : ?>
-								<span aria-hidden="true">*</span>
-							<?php endif; ?>
-						</label>
+						<label 
+	for="optCustom_7"
+	<?php 
+		if ( ! empty( $wi_shortcode_contrast_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+		}
+	?>
+>
+	<?php echo wp_kses_post($webinar_data->lp_optin_custom_7); ?>
+	<?php if (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) : ?>
+		<span aria-hidden="true">*</span>
+	<?php endif; ?>
+</label>
+
 
 						<textarea 
 							id="optCustom_7" 
@@ -678,12 +858,23 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						$options_array = explode( "\n", $options_setting );
 						?>
 						<div class="customFieldDiv customFieldSelectDiv wiFormGroup wiFormGroup-lg">
-							<label for="optCustom_<?php echo absint($index); ?>">
-								<span><?php echo wp_kses_post($webinar_data->{$label_setting}); ?></span>
-								<?php if ($is_required) : ?>
+							
+							<label 
+								for="optCustom_<?php echo absint($index); ?>"
+								<?php 
+									if ( ! empty( $wi_shortcode_contrast_color ) ) {
+										echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+									}
+								?>
+							>
+								<span><?php echo wp_kses_post( $webinar_data->{$label_setting} ); ?></span>
+								<?php if ( $is_required ) : ?>
 									<span aria-hidden="true">*</span>
 								<?php endif; ?>
 							</label>
+
+
+
 
 							<select
 								id="optCustom_<?php echo absint($index); ?>"
@@ -726,7 +917,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 
 				case 'ar_privacy_policy':
 					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields );
-					webinarignition_showGDPRHeading( $webinar_data );
+					webinarignition_showGDPRHeading( $webinar_data, $wi_shortcode_contrast_color  );
 					?>
 					<div class="gdprConsentField gdpr-pp wiFormCheckbox wiFormCheckbox-sm">
 						<input 
@@ -738,16 +929,32 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							
 							style="margin:4px 0 -5px;"
 						>
-						<label for="gdpr-pp">
+						<label 
+							for="gdpr-pp"
 							<?php 
-							echo ! empty( $webinar_data->lp_optin_privacy_policy ) 
-								? wp_kses_post( $webinar_data->lp_optin_privacy_policy ) 
-								: esc_html__( 'I have read and understood the Privacy Policy', 'webinar-ignition' ); 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'class="wi-shortcode-color" style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
 							?>
+						>
+
+							<?php 
+									$privacy_html = ! empty( $webinar_data->lp_optin_privacy_policy ) 
+										? wp_kses_post( $webinar_data->lp_optin_privacy_policy ) 
+										: esc_html__( 'I have read and understood the Privacy Policy', 'webinar-ignition' ); 
+
+									// Privacy HTML
+									if ( function_exists( 'wi_add_color_style_to_a_tag' ) ) {
+										echo wi_add_color_style_to_a_tag( $privacy_html, $wi_shortcode_contrast_color_code_only );
+									} else {
+										echo $privacy_html;
+									}								?>
+
 							<?php if ( $is_required ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 						<span id="gdprPPError" class="wi-error-message" role="alert">
 							<?php esc_html_e( 'You must agree to the Privacy Policy to proceed', 'webinar-ignition' ); ?>
 						</span>
@@ -757,28 +964,56 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					break;
 				case 'ar_terms_and_conditions':
 					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields, true );
-					webinarignition_showGDPRHeading( $webinar_data );
+					webinarignition_showGDPRHeading( $webinar_data , $wi_shortcode_contrast_color );
 					?>
-					<div class="gdprConsentField gdpr-tc wiFormCheckbox wiFormCheckbox-sm">
-						<input 
-							type="checkbox" 
-							name="optGDPR_TC" 
-							id="gdpr-tc"
-							class="<?php echo $is_required ? 'required' : ''; ?>" 
-							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+					
+					<div class="gdprConsentField gdpr-tc wiFormCheckbox wiFormCheckbox-sm a <?php if ( ! empty( $wi_shortcode_contrast_color ) ) { echo 'wi-shortcode-color'; }?>">
+
+
+					<?php // echo esc_attr( $checkbox_style ); ?>
+						<?php
+							// $checkbox_style = 'margin:4px 0 -5px;';
 							
-							style="margin:4px 0 -5px;"
-						>
-						<label for="gdpr-tc">
-							<?php 
-							echo ! empty( $webinar_data->lp_optin_terms_and_conditions ) 
-								? wp_kses_post( $webinar_data->lp_optin_terms_and_conditions ) 
-								: esc_html__( 'I accept the Terms & Conditions', 'webinar-ignition' ); 
 							?>
+
+							<input 
+								type="checkbox" 
+								name="optGDPR_TC" 
+								id="gdpr-tc"
+								class="<?php echo $is_required ? 'required' : ''; ?>" 
+								<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+								style="accent-color: blue !important; appearance: auto !important;"
+							>
+
+						
+							<label 
+								for="gdpr-tc"
+								<?php 
+									if ( ! empty( $wi_shortcode_contrast_color ) ) {
+										echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+									}
+								?>
+							>
+
+
+							<?php 
+									$terms_html = ! empty( $webinar_data->lp_optin_terms_and_conditions ) 
+										? wp_kses_post( $webinar_data->lp_optin_terms_and_conditions ) 
+										: esc_html__( 'I accept the Terms & Conditions', 'webinar-ignition' ); 
+
+									if ( function_exists( 'wi_add_color_style_to_a_tag' ) ) {
+										echo wi_add_color_style_to_a_tag( $terms_html, $wi_shortcode_contrast_color_code_only );
+									} else {
+										echo $terms_html;
+									}
+
+								?>
+
 							<?php if ( $is_required ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
+
 						<span id="gdprTCError" class="wi-error-message" role="alert">
 							<?php esc_html_e( 'You must accept the Terms & Conditions to proceed', 'webinar-ignition' ); ?>
 						</span>
@@ -788,7 +1023,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					break;
 				case 'ar_mailing_list':
 					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields, true );
-					webinarignition_showGDPRHeading( $webinar_data );
+					webinarignition_showGDPRHeading( $webinar_data, $wi_shortcode_contrast_color);
 					?>
 					
 
@@ -802,7 +1037,14 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							
 							style="margin:4px 0 -5px;"
 						>
-						<label for="gdpr-ml">
+						<label 
+						for="gdpr-ml"
+						<?php 
+								if ( ! empty( $wi_shortcode_contrast_color ) ) {
+									echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+								}
+							?>
+						>
 							<?php 
 							echo ! empty( $webinar_data->lp_optin_mailing_list ) 
 								? wp_kses_post( $webinar_data->lp_optin_mailing_list ) 
@@ -860,11 +1102,38 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
     <?php
 }
 ?>
-<div class="spam wiSpamMessage">
-    <?php echo isset($webinar_data->lp_optin_spam) ? wp_kses_post( webinarignition_display( $webinar_data->lp_optin_spam, esc_html( __( ' Your data is safe with us ', 'webinar-ignition' ) ) ) ) : esc_html( __( '* Your data is safe with us *', 'webinar-ignition' ) ); ?>
+<div 
+	class="spam wiSpamMessage"
+	<?php 
+		// Apply inline contrast color if available
+		if ( ! empty( $wi_shortcode_contrast_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+		}
+	?>
+>
+	<?php 
+		echo isset( $webinar_data->lp_optin_spam ) 
+			? wp_kses_post( 
+				webinarignition_display( 
+					$webinar_data->lp_optin_spam, 
+					esc_html__( 'Your data is safe with us', 'webinar-ignition' ) 
+				) 
+			) 
+			: esc_html__( '* Your data is safe with us *', 'webinar-ignition' ); 
+	?>
 </div>
+
 <?php if ( get_option( 'webinarignition_show_footer_branding' ) ) { ?>
-    <div class="powered_by_text_wrap"><a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b></a> </div>
+    <div 
+	<?php 
+		// Apply inline contrast color if available
+		if ( ! empty( $wi_shortcode_contrast_color ) ) {
+			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
+		}
+	?>
+	class="powered_by_text_wrap">
+	<a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b></a> 
+</div>
 <?php } 
 		restore_previous_locale();
 

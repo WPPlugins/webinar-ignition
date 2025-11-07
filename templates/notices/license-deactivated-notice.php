@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="ultimate-content">
 			<h2>Upgrade to Ultimate Version and Unleash Your Potential</h2>
 			<p>
-				<div class="download-legacy-version" href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) ); ?>">
+				<div class="download-legacy-version" href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) ); ?>">
 					<a href="<?php echo esc_url( $account_page_link ); ?>">To get updates and support use ultimate plan again</a>
 					<a href="<?php echo esc_url( $pricing_page_link ); ?>">click here to buy</a>,
 				</div> or switch to <a class="download-legacy-version" href="<?php echo esc_url( admin_url( 'plugin-install.php?s=webinarignition&tab=search&type=term' ) ); ?>">free version</a></p>

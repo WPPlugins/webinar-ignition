@@ -1,4 +1,463 @@
-= 3.05.0 2023.12.05 =webinarignition_getLogs(
+= 4.05.13 – 2025-10-07 =
+
+**MILESTONE: Gutenberg Templates (preparations) & Registration UX Redesign**
+
+* Registration fields now screen reader compatible, redesigned, and fully translated
+* Forms may appear longer due to new accessibility labels (column layout support coming soon)
+* Updated field settings appear when you delete/re-add fields or create a new webinar
+* New "Participant Reason" registration field added with 1-click setup, import/export, and editor dropdown
+* Added support for 1-click URLs with "Lastname", "Participant Reason", and "Title" fields
+* On-Air section: added reload icon for CTAs, enabling real-time updates (benefits: polls show live results)
+* Added notices for optimization plugin compatibility (Jetpack auto-excluded for WordPress.com hosting)
+* Added dropdown with all registration fields in emails and CTAs for easy auto-fill
+
+**Improvements**
+
+* Auto-fill data in WooCommerce checkout forms
+* Major registration form improvements: inherits color palettes from Gutenberg/FSE themes, integrates smoothly with other WordPress themes
+* Improved "Create Webinar" button usability
+* Improved reliability of 1-click links and `login=false` setups on some sites
+* Expanded and refined translation strings across all supported languages
+
+= 4.04.8 – 2025-08-25 =
+
+**Bug Fixes & Core Improvements**
+
+* Changelog inside plugin working again with videos
+* 1-Click registration working again after timezone added
+* Live with `login=false` to auto-fill data; `login=true` to auto-fill, register, and redirect to thank you/webinar page
+
+= 4.04.0 – 2025-08-20 =
+
+**MILESTONE: Built-In 100ms Video Meetings Integration**
+
+* Ultra-fast video streaming (100ms latency)
+* 1–10,000 participants with fluent pricing per minute/participant
+* 10,000 free minutes each month (no app needed, browser-based)
+* Easy role definition: host, guest, viewer on stage, viewer—switch roles instantly during webinar
+* Built-in quiz, poll with live-updated results
+* Chat with pause/delete messages and private messaging
+
+**Additional Features**
+
+* Notification emails: replaced `{FIRSTNAME}` with `{FULLNAME}` for formal salutations
+* Import/export: all registration page lead data can be used; added example lead download button
+* Show full day name on live webinar creation, registration page, and emails
+* Code added for disabling auto-update (allows testing before applying updates)
+* Duration now shows nicely on all pages and translations (e.g., "9:15 p.m. | Duration: 60 minutes")
+* Participant timezone shown on registration page, emails, and thank you page
+
+= 4.03.0 – 2025-06-04 =
+
+**MILESTONE: Unlimited Live CTAs**
+
+* Each CTA loads individually
+* Prepare all CTAs and publish with 2 clicks
+* Added CTA parameter `{EMAIL}` `{FIRSTNAME}` to auto-fill name and email via URL inside iframes of external calendar, checkout pages
+* Added CTA examples inside "On Air" tab in live console: tidycal, WooCommerce, Mentimeter, Digistore24, Freemius, booking/appointment calendar, democracy polls, group chat
+
+**Additional Features**
+
+* Live duration on pages, emails, calendars
+* New webinar grid design following FSE (Gutenberg) colors
+* New live calendar icons and date/time on the side
+* Added honeypot on live registration to filter bots (no settings needed, especially useful on 1-click registration)
+* Meeting audio improvement (more to come via premium beta release inside account)
+* Meeting admin improvement: unlimited admins can preview the webinar room before the webinar starts without setting status to live
+
+= 4.02.0 – 2025-04-13 =
+
+**MILESTONE: Calendar Integration & CTA Overhaul**
+
+* Functionality for sending ICS file, Google calendar link with registration confirmation, 1 hour and 1 day emails (so calendar reminders also notify attendees)
+* Live Console: new logo, responsive design, and overhauled CTA content tab
+* Registration page video now continues when the page reloads (important for social registration)
+* Send site logo by default in email header (if you have a site logo, it will be used instead of placeholder for better brand recognition)
+* Added to one-click registration: `login=false` option (auto-fill but not register user; manual registration by clicking button avoids mail server bots auto-registering)
+
+**Bug Fixes**
+
+* Live Only: CTA not showing due to nonce issue (page now reloads automatically if nonce issue occurs)
+* VDOCipher integration working again
+* Video elements (play, pause, jump) working when enabled in settings
+* Exporting status and order of participants fixed
+* Code improvements (seen in debug.log and PCP plugin)
+* Import file now sends registration email and adds to participants list
+* Text area leads now import correctly
+* 1 hour before reminder triggers at correct time
+* Future message showing on translated webinar
+* Live webinar now auto-closes correctly
+* Live CTA 60% width issue fixed (CTA/webinar settings save width correctly)
+* Leads no longer rearrange on console (top lead is last registered)
+* Import and clone webinars working again
+* Secret code now works with thank you URL
+* Live attendee count and "already attended" status fixed on live console
+* Preview working in incognito; URL manipulation no longer possible (redirects to registration page if URL is wrong)
+* LIVE only: When switch to closed status, users are redirected to the closed webinar page
+
+= 4.04.6 - 4.04.8 2025.08.25 =
+
+* Changelog inside plugin working again with videos...
+* 1-Click registration working again after time zone added.
+Live with login=false to just auto fill data
+Live with login=true to auto fill data and register user and redirect to thank you page or webinar page
+Hint: 1-Click not yet make sense on paid webinars because the form shown after payment done. If you need it we implement it.
+
+We since a while working on make the import leads data as nice as the registration data.
+So later can be easy transfered via webhooks anywhere and via WP2LEADS to KlickTipp.
+
+Lead data long term goal get the enriched lead data from WP2LEADS and add to WI.
+Data like time spent in webinar, CTA1 seen, time left, ...
+
+From the 1.09. we are happy to have M-Ali full-time and implement the 90% ready 3 Gutenberg templates.
+Which is even working on non Gutenberg pages. Benefits: direct editing and 80% drop of design settings.
+3 very nice templates are build in.
+
+Improve the webinar room and make it gutenberg fast and editable.
+
+= 4.04.0 - 4.04.5 2025.08.20 =
+
+= Milestones =
+
+= NEW built-in / Integrated video meeting and live streaming solution =
+
+Benefits:
+
+* Ultra fast video stream, i guess the name 100ms comes from this
+* You can customize room on 100ms.live
+* 1-10000 participants fluent pricing per minute/participant (ZOOM 100, 300, 500 user monthly paid levels)
+* 10.000 free minutes each month
+* No APP needed. Nice integrated in WebinarIgnition and browser
+That is the reason we not integrated ZOOM video SDK. They focus on APP mainly and charge $100/mo for recording.
+* Easy define roles host, guest (video conference), viewer on stage, viewer
+You can switch roles instantly during the webinar. For example: sent request to viewer to be added on stage.
+* Built-in quiz, poll with live updated results
+* Chat you can pause and delete messages. Private messages.
+
+https://www.youtube.com/watch?v=vGu8yh4uBSE
+
+[experience live:](https://webinarignition.com/#signup)
+[KB article]( https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution)
+
+Why new? The other solution was not documented well and we got audio issues not solved.
+The service we use now is total mature and client proofed. A no brainer to use.
+
+=  What else? =
+
+* In notification mails, on new webinars only replaced {FIRSTNAME} with {FULLNAME}.
+Looks nice in mail. "Hello Mr. Tobias Conrad,".
+Sure when no salutation or last name given only the first name is shown.
+You can add extra field on registration page to use this feature.
+
+* import, export
+All registration page lead data can be used in import, export
+Added example lead download button, to get an empty label columns header file to fill #3144
+I personally register once, then export to see CSV file filled with live data. Then add the new data.
+My favorite, unchanged leads in CSV file will be skipped. If name changed it will be updated. Smart yeah.
+In development: Make lead info imported transfer via WP2LEADS to KlickTipp (German E-Mail Marketing)
+At the moment data is different than on normal registration. Normal registration transfer is working well.
+
+* Show full day name on live on create webinar, on registration page and mails.
+Before on live, day name was in icon and that icon replaced and not show data. now added after webinar time
+So after the update your date and time info will be:
+Thursday, August 7, 2025
+9:15 p.m. | Duration: 60 minutes
+
+* Added code for disable auto update the plugin
+So you see an update, its changes and if you need to react after update.
+So your webinar when tested working stays working.
+We allow minor autoupdates  4.04.x to be automatic to serve you quickly with a fix in function or security.
+
+* Language that comes with the plugin, or your overwrites will be only used
+So you get the latest language updates directly from us.
+We not use outdated language files auto loaded from wp.org and are in the system folder.
+When you overwrites are in the loco folder then they will be used too before our files.
+Be aware: When we update the language and you have an custom language file your language files not get update.
+You miss translated strings. May from time to time you delete yours and re-add changes.
+Or with loco translate you sync your file with the latest pot file, code strings and translate missing strings.
+Background become a wp.org translator for each language is a lenghty process.
+
+* Duration now shows nicely on all pages and translations
+like 9:15 p.m. | Duration: 60 minutes
+
+* Lot of fixes during testing the participants journeys
+* Especially show the participant timezone on registration page, mails, thank you page
+
+= Upcoming Milestones =
+
+* New Gutenberg default pages on create new webinars
+That let us reduce 80% of the design settings and let you edit all directly.
+Comes with Improved shortcodes registration fields layout, usability and design
+[Preview Gutenberg designs:](https://wordpress-1301098-5451085.cloudwaysapps.com/)
+Sure anytime you can get them via the support.
+
+* Update readability in registration fields by Faheem
+
+* In development: Make lead info imported transfer via WP2LEADS to KlickTipp (German E-Mail Marketing)
+At the moment data is different than on normal registration. Normal registration transfer is working well.
+
+* Your ideas
+
+= 4.03.34 - 4.03.38 2025.07.23 =
+
+* bugfixes
+
+= 4.03.32 + 4.03.33 2025.07.23 =
+
+* Security fix. All update please! 
+Thanks Wordfence for finding, Thx WP.org to get all details and thanks Talha for fixing.
+
+= 4.03.31 2025.07.16 =
+
+= Unlimited Live CTAs triggered with 1 click inside the webinar = 
+
+* Screencast with details soon
+* Added shortcode dropdown in the Maill Editor
+So you can easy fill parameters in CTA URLs
+So forms get prefilled when show inside Webinar CTAs
+
+= import/export =
+
+* Added fields full name, salutation, last name, phone, time zone
+* auto mapping per language
+You export and import with the same column headers/labels
+* with fields mapping beta 
+You import a CSV and can map not matching headers/labels
+On 4.04.0 out of beta
+
+improved:
+
+* Webhooks 
+custom user links fixed
+added salutation and last name
+* Language translations
+fixed a lot of mistranslation
+* Grid view
+matching FSE colors
+or own colors in global settings
+
+= 4.03.0 2025.06.04 =
+
+= Unlimited Live CTAs = 
+
+* Each loading individual
+* Prepare all CTAs and then by 2 clicks publish them
+* Added CTA parameter {EMAIL} {FIRSTNAME}
+To autofill name and email via URL inside iframes of external calendar, checkout, ... pages
+* Added CTA examples inside the "On Air" tab in the live console: 
+tidycal, WooCommerce, Mentimeter, Digistore24, Freemius, Booking/Appointment calendar, democracy polls, group chat wise chat
+
+* Webinar switch function without saving
+To avoid saving wrong status, when save settings and throw participants out.
+* Added Live duration on pages, mails, calendards
+* New webinar grid design
+Following the FSE (Gutenberg) colors
+Other set brand colors in global settings please
+Enhance the UI of webinar grid settings and add menu item
+* New live calendar icons and date & time on the side
+On the side because date and time could get very long
+* Added honeypot on the live registration to filter bots
+No settings needed. Especially useful on 1-click registration
+* Meeting Audio improvement
+More to come soon via premium beta release inside the account
+* Meeting Admin improvement
+Now unlimited admins can be preview the webinar before the webinar starts
+Without setting status to live, just by click preview webinar room.
+Sure each one should have its on user.
+* improved translation source
+So the auto translation is better
+If you find a more common string, help us
+
+All free to use in the trial. [Sign up now](https://webinarignition.com/#signup) up for a 30-day free trial and enjoy our [free setup service](https://webinarignition.com/meet-us/#unlimited-plus-license).
+Want to see it in action? Join the [live webinar next Thursday](https://webinarignition.com/the-webinar-driving-school/), [(Wednesday in german)](https://webinar.campfiremarketing.de/webinar-fahrschule/) or [watch demo examples on-demand](https://demo.webinarignition.com/).
+
+
+= Soon =
+
+* Time zone of the visitors (80% finished)
+Show the webinar in the right timezone
+* Last 5 minutes registered leads get less mails
+* Trigger Unlimited live CTAs directly inside the webinar
+For easy on host webinars
+
+= Milestones =
+
+* New registrations, Thanks, webinar pages
+Remove most of the settings, because directly to editable
+* Live CTA scene
+to set multiple CTA at once
+* 10000+ streaming users
+* Meeting video scene ideas
+Allow 50 : 50, 66 : 33 videos
+
+= 4.02.0 2025.04.13 =
+
+Join now "Your ideas in webinar and Q&A" free webinar: 
+
+[register here:](https://webinarignition.com/qa-webinar-2/)
+
+= New =
+
+* Card#2785 added functionality for sending ics file, google calendar link with reg. confirmation, 1 hour and 1 day emails
+So in calendar there is also an reminder and you have more attending user.
+
+* Live Console 
+New, logo, responsive design and overhault the CTA content tab
+* Card#2488 Live: future d&t&tz selection now show the re-notification message if the selected date is 15 minutes in the future.
+Before you needed to switch to a new date to see the message and could re-notificate.
+* Registration page video now continues when reload the page 
+We implemented this because on social register the page reloads and video would start again.
+Soon we will add on the right side of the video a restart video button, so if the visitor missed the beginning because muted, video can be started again.
+* Card#2836 send site logo by default in email header
+We added to have nice mails out of the box.
+If you have a site logo it will be used inside the mails by default instead of the placeholder.
+Change/see in settings. If you set an logo then sure it is kept. User better remind you and click in mails.
+
+* #2860 Added to one-click registration login=false
+Now you can autofill and do read-only but not register the user. 
+I find it handy because often mail server bots click and register.
+So a manual registration by click the button avoid this. 
+Just set in the 1-click URL login=false
+
+
+= Fixed =
+
+* Live Only: CTA was not showing because of a nonce issue
+On page load and if a nonce issue occurs, the page reloads. 
+That results in CTA is showing beginning or mid webinar.
+* VDOCipher integration working again, Thanks Victor (3+ years, 8+ languages agency client) (secure the video by show mail address ect. in video)
+* #2920 Make work again video elements (play, pause, jump) when enabled in settings (by default off), Thx Robert
+* #2916 resolved exporting status and order of the participants issue
+* Several code improvements, seen in debug.log and PCP plugin (WP org toolbox)
+* #2902 fixed issue of the import file not sending the registration email and add to participants list
+* #2902 solved the issue of text area leads not importing
+* #2902 solved the issue of one hour before triggering on wrong time
+* #2902 solved the issue of the future message not showing on translated webinar
+* #2888 solved the issue of live webinar not autoclosing
+* 2895: Fixed the 60% width issue on the live cta
+No you can save CTA or webinar settings and width settings will not be overwritten.
+* #2863 issue of leads rearranging solved on console
+Top lead is the last registered.
+* Now again can import and clone webinars
+Button to create webinar was missing due to re-styling.
+
+* #2834 solved issue of secret code not working with the thankyou url
+* #2863 solved issue of live attendent count and already attendend status on Live console
+We still need to work on this as not tracked on all web hosting. 
+Please give feedback if not working on your hosting and what hosting you have.
+* #2838 solved issue of preview working in incognito and url manipulation possible
+Now redirect to registration page if not have right URL.
+* Re-designed the "Create new webinar screen"
+* #2838 LIVE only: When switch to closed status, user are redirected to the closed webinar page.
+Benefits: Webinar and offers are gone. Important for sales.
+We can redirect to an other page too. What you suggest? Registration page, webinars list?
+
+= Usability =
+
+* Add check if meeting assets request settings is correct (WordPress site should handle feedback)
+Especially on WordPress com hosting the settings needs to be switched.
+After switched the meeting is working well.
+
+= Coming soon =
+
+* Video about each new features and if benefits: Meeting, calendar files and links in mails, unlimited live CTAs
+* #2953 Fix Evergreen when no sidebar	tab is shown, timed CTA is always showing. 
+Workaround add a modern Tab with tawk.to chat for example. https://webinarignition.tawk.help/article/chat-integration-3rd-party-live-chat-service
+* #2953 CTA content editor issue
+* Unlimited LIVE CTAs (Final testing and fixing.)
+and trigger them directly inside the webinar
+so prepare all CTAs and trigger then when you need them
+* Nice built in quick start ready webinars 
+* Registration video autoplaying and continue: Soon we will add on the right side of the video a restart video button.
+
+* streaming integration for 10.000+ participants and a live chat for this amount
+* Show the Timezone the user is in and calculate the webinar time to it.
+Show then the users local time in mails ect. 
+* Re-notify paid webinars (Comming later as need to big change WooCommerce integration)
+* Add option to define webinar closed page, can be the next webinar, webinars list, or other page like main page ...
+
+= Idea =
+
+* Idea: if the participant attended the webinar get him to the "next level" webinar, if not attended show him the registration page or webinars overview.
+Idea of auto writing to the participants who not attended and ask why and show next webinar.
+
+Please write us what we missed to make WebinarIgnition working best for you. Or tell in the Q&A webinar.
+
+= Join now "Your ideas in webinar and Q&A" free webinar: =
+
+[register here:](https://webinarignition.com/qa-webinar-2/)
+
+= Please read also below, what has changed in V4.00.0 =
+
+= 4.01.1 2025.04.01 Premium only =
+
+* Fix the meeting room, now all can access. Thanks Vlad.
+
+= What you get with 4.x =
+
+= Notice =
+
+If you use the WordPress.org version and 
+upgrade to new version you will lose enabled webhooks, admin notifications on new users, paid webinars, 
+CTA alignment in overlay to see speaker, send users via HTML subscription code, view and export leads.
+
+The 2013-2024 licensing system has been removed, and nice offers have been made to switch.
+Background: To follow wp.org rules, free and pro code must be separated. 
+On WordPress.org only free code allowed and Free must always be free without restrictions 
+(like counting free registrations) and contain only free code (We had both in Free).
+
+= Good news coming with 4.x = 
+
+* 10 months of reworked plugin by 4 developers according to WordPress coding standards
+* You can opt-in separately and the plugin stays the same.
+* More compatible with other plugins and theme (Own CSS classes)
+* More secure, as all possible data is secured (escaped)
+* Modern, mobile responsive backend, after save stay in tab and section (Thanks Faheem)
+* Huge amount of fixes during intensive testing (Thanks Arman and team)
+* Unlimited support (Thanks Ehtisham)
+* Free "New to WebinarIgnition 1:1 Meeting" [here:](https://webinarignition.com/meet-us/)
+* Free chat support [here:](https://webinarignition.com/#contact-us)
+* Unlimited updates
+* Unlimited webinars
+* Unlimited registrations
+* Unlimited attendees
+* Unlimited webinar time
+* Unlimited custom webinar funnels
+* Unlimited feature requests sent to us that will be reviewed and considered developed
+
+* Our own meeting integration, 
+10.000 minutes free/month after pay per minute and participant. (Unlimited plus and free Trial)
+see it live every Thursday in the your ideas and Q&A webinar: 
+[register here:](https://webinarignition.com/qa-webinar-2/)
+meet with 300+ users, directly in the webinar
+Not settings for the attendee, only need a browser and accept camera and microphone.
+You can allow one attendee to screen share
+Stuning noice canceling
+Stunning video quality 1080p+
+Settings to hide features for participants
+Settings to add hosts
+https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution
+For streaming integration, with unlimited users, see upcoming below
+* Social registration 
+with 22+ providers by one expert plugin by default, but can do/add any other plugin.
+https://webinarignition.tawk.help/article/social-webinar-registration
+* Remind registered live webinar leads for next webinar, with one click.
+* Unsubscribe from next webinar or all types of this webinar
+With unsubscribe header, links in all mails, pages and status shown in live console > participants
+For live webinars with the re-notification function makes most sense.
+For Evergreen can stop the current notification sending.
+
+* Sell mid Webinars made easy, with advanced iframe examples where you just replace the URL. (Unlimited plus and free Trial)
+https://webinarignition.tawk.help/article/sell-anything-inside-webinar
+[see demos::](https://demo.webinarignition.com/)
+* On save plugin, plugin now remembers which settings where open last and open and scroll to it after reload.
+
+= You will only miss, because we removed =
+
+* the SMS/TXT notification 
+Will be re-added later by making an external professional plugin compatible.
+
+= 3.05.0 2023.12.05 =
 
 = Webhooks update, Video mute feature, Helper texts, Up coming new version  = 
 

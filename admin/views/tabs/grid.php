@@ -3,7 +3,7 @@ if (! defined('ABSPATH')) {
 	exit; // Exit if accessed directly
 }
 $assets_url = trailingslashit(WEBINARIGNITION_URL . 'inc/lp');
-$upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing');
+$upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true');
 ?>
 <div class="wi-grid-wrapper">
 	<div class="wi-grid-box">

@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.05.14
+ * Version: 4.06.00
  * Requires at least: 5.0
  * Tested up to: 6.8
  * Requires PHP: 7.2.5
@@ -29,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.05.14' );
+        define( 'WEBINARIGNITION_VERSION', '4.06.00' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.05.14 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release/main' );
+        define( 'WEBINARIGNITION_BRANCH', '4.06.00 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release/main' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -53,7 +53,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
     }
     if ( !defined( 'WEBINARIGNITION_UPGRADE_LINK' ) ) {
-        define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing' ) );
+        define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) );
     }
     // Plugin dev mode.
     define( 'WEBINARIGNITION_DEV_MODE', false );
@@ -153,6 +153,53 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         do_action( 'webinarignition_fs_loaded' );
     }
     //end if
+    // Customize opt-in screen
+    function webinarignition_customize_freemius_optin() {
+        // Change button labels (BALANCED LENGTH)
+        webinarignition_fs()->override_i18n( array(
+            'opt-in-connect' => __( 'Yes! Enable Trial Access & Save $99 on Premium Plans', 'webinar-ignition' ),
+            'skip'           => __( 'No Thanks, I\'ll Use Free Version (Miss Trial Benefits)', 'webinar-ignition' ),
+        ) );
+        // Custom header message
+        webinarignition_fs()->add_filter(
+            'connect_header',
+            function (
+                $message,
+                $user_first_name,
+                $plugin_title,
+                $user_login,
+                $site_link,
+                $freemius_link
+            ) {
+                return sprintf( __( '🎉 Welcome! Unlock Your %s Trial Benefits', 'webinar-ignition' ), '<b>' . $plugin_title . '</b>' );
+            },
+            10,
+            6
+        );
+        // Custom message body
+        webinarignition_fs()->add_filter(
+            'connect_message',
+            function (
+                $message,
+                $user_first_name,
+                $plugin_title,
+                $user_login,
+                $site_link,
+                $freemius_link
+            ) {
+                return sprintf( __( 'Enable trial access to unlock <strong>30-day free trial + $99 savings</strong>:<br><br>
+            ✅ <strong>WooCommerce checkout inside webinars</strong> (55%% conversion vs 10%% with redirects)<br>
+            ✅ <strong>Unlimited CTAs & automation</strong> (forms, polls, booking—unlimited interactions)<br>
+            ✅ <strong>Done4U setup service</strong> (SMTP, email, hosting—we set it up for you)<br>
+            ✅ <strong>Priority support & instant updates</strong> (security patches, new features first)<br><br>
+            <em>This enables trial access inside the plugin. Skip to use free version—it still works great!</em>', 'webinar-ignition' ), $user_first_name, '<b>' . $plugin_title . '</b>' );
+            },
+            10,
+            6
+        );
+    }
+
+    webinarignition_customize_freemius_optin();
     // Include the main WebinarIgnition class.
     if ( !class_exists( 'WebinarIgnition' ) ) {
         include_once __DIR__ . '/inc/class-webinarignition.php';
