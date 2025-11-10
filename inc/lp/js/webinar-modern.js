@@ -7136,9 +7136,12 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
                     iframe.style.height = maxHeight-132 + 'px';
                 }
                 else{
-                    console.log('_____________________orderBTNArea does not exist');
-                    iframe.style.height = maxHeight-58 + 'px';
-                    pTag.style.marginBottom = '0px';
+                    if(pTag){
+                        console.log('_____________________orderBTNArea does not exist');
+                        iframe.style.height = maxHeight-58 + 'px';
+                        pTag.style.marginBottom = '0px';
+                    }
+                    
                 }
 				// iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
 			}

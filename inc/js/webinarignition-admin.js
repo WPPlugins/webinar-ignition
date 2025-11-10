@@ -7614,43 +7614,54 @@ jQuery(document).ready(function ($) {
 
             function get_form_fields($form) {
 				try {
-					var formContent = $form.val();
-				
-					// Function to check if the string is a valid URL
-					function isValidURL(string) {
-						try {
-							new URL(string);
-							return true;
-						} catch (_) {
-							return false;
-						}
-					}
-				
-					if (formContent) {
-						// Check if formContent is a URL
-						if (isValidURL(formContent)) {
-							console.warn("URL detected instead of form HTML.");
-							return $(); // Return an empty jQuery object
-						}
-				
-						// Try to parse formContent as HTML
-						var $parsedForm = $(formContent);
-				
-						// Ensure the parsed content is a form
-						if ($parsedForm.is("form")) {
-							return $parsedForm.find("input, textarea, select");
-						} else {
-							console.warn("The content is not a valid form.");
-							return $(); // Return an empty jQuery object
-						}
+					// Try to get form HTML correctly depending on element type
+					var formContent = '';
+
+					if ($form.is('textarea, input')) {
+					formContent = $form.val();
 					} else {
-						console.warn("No valid content found in $form.val().");
+					formContent = $form.html() || $form.prop('outerHTML');
+					}
+
+					// Function to check if string is a valid URL
+					function isValidURL(string) {
+					try {
+						new URL(string);
+						return true;
+					} catch (_) {
+						return false;
+					}
+					}
+
+					if (formContent) {
+					// Check if formContent is a URL
+					if (isValidURL(formContent)) {
+						console.warn("URL detected instead of form HTML.");
 						return $(); // Return an empty jQuery object
+					}
+
+					// Parse as HTML
+					var $parsedForm = $(formContent);
+
+					// If outer div contains the form inside it, find it
+					if (!$parsedForm.is('form')) {
+						$parsedForm = $parsedForm.find('form').first();
+					}
+
+					if ($parsedForm.length) {
+						return $parsedForm.find('input, textarea, select');
+					} else {
+						console.warn("No form found in the provided HTML.");
+						return $();
+					}
+					} else {
+					console.warn("No valid content found in $form.");
+					return $();
 					}
 				} catch (e) {
 					console.error("Error parsing form content:", e);
-					return $(); // Return an empty jQuery object to prevent further errors
-				}          
+					return $();
+				}
 			}
 
             function generate_ar_settings() {
