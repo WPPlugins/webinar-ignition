@@ -1,7 +1,100 @@
 (function ($) {
 
+jQuery(document).ready(function ($) {
+	$(document).on('click', '.editURLWE', function (e) {
+		e.preventDefault();
 
+		var $btn = $(this);
+		var $wrapper = $btn.closest('.appTitle');
 
+		// If already in SAVE mode → save
+		if ($btn.hasClass('is-saving')) {
+			$("#saveIt").click();
+			return;
+		}
+
+		// Otherwise → edit mode
+		$wrapper.find('.weName').hide();
+		$wrapper.find('.weNameField').show();
+		$wrapper.find('#webinarURLName2').focus();
+
+		$btn.text('SAVE');
+		$btn.addClass('is-saving');
+	});
+
+	$(document).on('input', '.webinar-title-input', function () {
+		var value = $(this).val();
+
+		$('.webinar-title-input').not(this).val(value);
+
+		// Optional: live preview title text
+		$('.weName').text(value);
+	});
+});
+	document.addEventListener("DOMContentLoaded", function () {
+		 $('#load-import-file').on('click', function () {
+
+			const fileInput = $('#import-file')[0];
+
+			if (!fileInput.files.length) {
+				alert('Please select a file first.');
+				return;
+			}
+
+			const file = fileInput.files[0];
+			const reader = new FileReader();
+
+			reader.onload = function (e) {
+				$('#importcode').val(e.target.result);
+			};
+
+			reader.onerror = function () {
+				alert(WEBINARIGNITION.translations.failed_read_alert_message);
+			};
+
+			reader.readAsText(file);
+		});
+		const btn = document.getElementById("download-campaign-code");
+		const textarea = document.querySelector("#export-campaign textarea");
+
+		btn.addEventListener("click", function () {
+			try {
+				// Parse the minified JSON
+				const parsed = JSON.parse(textarea.value);
+
+				// Convert to pretty JSON
+				const pretty = JSON.stringify(parsed, null, 4);
+
+				// Create date in YYYY-MM-DD format
+				const now = new Date();
+				const date =
+					now.getFullYear() + '-' +
+					String(now.getMonth() + 1).padStart(2, '0') + '-' +
+					String(now.getDate()).padStart(2, '0');
+
+				// Webinar ID (fallback safe)
+				var webinar_id = (typeof WEBINARIGNITION !== 'undefined' && WEBINARIGNITION.webinar)
+					? WEBINARIGNITION.webinar.id
+					: 'unknown';
+
+				// Build filename
+				const filename = `webinar-campaign_${date}_${webinar_id}.txt`;
+
+				const blob = new Blob([pretty], { type: "application/json" });
+				const url = URL.createObjectURL(blob);
+
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = filename;
+				a.click();
+
+				URL.revokeObjectURL(url);
+
+			} catch (e) {
+				alert(WEBINARIGNITION.translations.invalid_json_alert_message);
+			}
+		});
+	});
 	$(document).on("ready", function () {
 
 		// js code here
@@ -91,6 +184,9 @@
 		}
 		// Create NEW Webinar ::
 		$("#createnewapp").on("click", function () {
+			if ( $("#createnewappBTN").hasClass("disabled") ) {
+				return false;
+			}
 			$("#mWrapper .invalid").removeClass("invalid");
 
 			var $appname = $("#appname").val(),
@@ -123,7 +219,7 @@
 				day_string = $("input[name='day_string']:checked").val(),
 				webinar_timezone_field = $("#webinar_timezone").val();
 		
-			if ($appname === "") {
+			if ($appname === "" && $("#cloneapp").val() != "import" && $("#cloneapp").val() != "ailive" && $("#cloneapp").val() != "aievergreen") {
 				$("#appname").addClass("invalid");
 			}
 			if($("#cloneapp").val() === "new") {
@@ -155,6 +251,7 @@
 		
 					// Now continue with submission (inside the promise)
 					$("#createnewappBTN").html(WEBINARIGNITION.translations.saving);
+					$("#createnewappBTN").addClass("disabled");
 		
 					var data = {
 						action: "webinarignition_create",
@@ -188,6 +285,8 @@
 		
 			// Fallback for non-cloneapp="new"
 			$("#createnewappBTN").html(WEBINARIGNITION.translations.saving);
+			$("#createnewappBTN").addClass("disabled");
+
 			var data = {
 				action: "webinarignition_create",
 				security: wp_nonce,
@@ -1554,6 +1653,13 @@
 			var wi_segl = $("#wi_segl").val();
 
 			if ($data == "new") {
+				$(".wi-date-and-time-preview-tab-wrap").show();
+				$(".wi-input-wrap").show();
+				$("#wi_tab1").show();
+				$(".weCreateRight").show();
+				$(".ai-genrated-area").hide();
+				$(".name-fixed").show();
+
 				//Live
 				$('input[name="day_string"][value="l"]').prop('checked', true);
 				$('input[name="day_string"]').trigger('change');
@@ -1597,6 +1703,13 @@
 			} else if ($data == "auto") {
 				//EG
 				// hide time settings...
+				$(".wi-date-and-time-preview-tab-wrap").show();
+				$(".wi-input-wrap").show();
+				$("#wi_tab1").show();
+				$(".weCreateRight").show();
+				$(".ai-genrated-area").hide();
+				$(".name-fixed").show();
+
 				$('input[name="day_string"][value="D"]').prop('checked', true);
 				$('input[name="day_string"]').trigger('change');
 
@@ -1636,11 +1749,55 @@
 					$("#plan_upgrade_notice_live_webinars").hide();
 				}
 				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "367px");
-			} else if ($data == "import") {
+			} else if ($data == "aievergreen" || $data == "ailive") {
+			    $("#webinar_type option").prop("selected", false);
 
+				if($data == "aievergreen") {
+					$("#webinar_type option[value='evergreen']")
+            			.prop("selected", true);
+					$("#webinar_type")
+							.parent().hide();   				
+				}else if($data == "ailive") {
+					$("#webinar_type option[value='live']")
+            			.prop("selected", true);
+					 $("#webinar_type")
+						.parent().hide(); 
+				}
 				console.log("user select import");
 				$("#formArea").css("flex-direction","column");
 				$("#formArea").css("gap","0px");
+				$(".name-fixed").hide();
+				$(".wi-date-and-time-preview-tab-wrap").hide();
+				$(".wi-input-wrap").hide();
+				$("#wi_tab1").hide();
+				// $(".weCreateRight").hide();
+				$("#cloneapp").parent().show();
+				$(".importArea").show();
+
+				// hide side bar and change arrow
+				$(
+					".weDashRight, .date_formats, .time_formats, #webinar_language"
+				).hide();
+				$(".weCreateLeft").animate({ width: "100%" }, "fast");
+				$(".weCreateTitleIconI").removeClass("icon-arrow-right");
+				$(".weCreateTitleIconI").addClass("icon-arrow-down");
+				$(".ai-genrated-area").show();
+				 $(".weCreateRight").css("width", "100%");
+				// $("#wi-create-new-webinar-btn-wrap").css("marginTop", "0px");
+
+	
+
+			}else if ($data == "import") {
+
+				console.log("user select import");
+				$(".wi-date-and-time-preview-tab-wrap").show();
+				$(".wi-input-wrap").show();
+				$("#wi_tab1").show();
+				$(".weCreateRight").show();
+				$(".ai-genrated-area").hide();
+				$("#formArea").css("flex-direction","column");
+				$("#formArea").css("gap","0px");
+				$(".name-fixed").hide();
 				// hide side bar and change arrow
 				$(
 					".weDashRight, .date_formats, .time_formats, #webinar_language"
@@ -1656,6 +1813,11 @@
 
 			} else {
 				// hide side bar and change arrow 
+				$(".wi-date-and-time-preview-tab-wrap").show();
+				$(".wi-input-wrap").show();
+				$("#wi_tab1").show();
+				$(".ai-genrated-area").hide();
+				$(".weCreateRight").show();
 				$(
 					".weDashRight, .date_formats, .time_formats, #webinar_language, .importArea"
 				).hide();

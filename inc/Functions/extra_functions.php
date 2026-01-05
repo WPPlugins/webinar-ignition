@@ -334,64 +334,21 @@ function webinarignition_prettifyNotificationTitle( $num ) {
 
 // export leads
 add_action( 'admin_post_webinarignition_export_leads', 'webinarignition_export_leads' );
-add_action( 'wp_ajax_webinarignition_export_leads', 'webinarignition_export_leads' );
-
 function webinarignition_export_leads() {
-		// Check user capabilities
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		if ( wp_doing_ajax() ) {
-			wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
-			wp_die();
-		} else {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'webinar-ignition' ) );
-		}
-	}
-	
-	// Verify nonce - handle both admin_post and ajax
-	if ( wp_doing_ajax() ) {
-		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
-			wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
-			wp_die();
-		}
-	} else {
-		if ( ! isset( $_POST['webinarignition_export_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['webinarignition_export_nonce'] ) ), 'webinarignition_export_leads' ) ) {
-			wp_die( esc_html__( 'Security check failed.', 'webinar-ignition' ) );
-		}
-	}
-	
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex.php';
 }
 
 
+add_action( 'wp_ajax_webinarignition_export_leads', 'webinarignition_export_leads' );
 
 // export leads
 add_action( 'admin_post_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
-add_action( 'wp_ajax_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
 function webinarignition_export_leads_example() {
-		// Check user capabilities
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		if ( wp_doing_ajax() ) {
-			wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
-			wp_die();
-		} else {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'webinar-ignition' ) );
-		}
-	}
-	
-	// Verify nonce - handle both admin_post and ajax
-	if ( wp_doing_ajax() ) {
-		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
-			wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
-			wp_die();
-		}
-	} else {
-		if ( ! isset( $_POST['webinarignition_export_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['webinarignition_export_nonce'] ) ), 'webinarignition_export_leads_example' ) ) {
-			wp_die( esc_html__( 'Security check failed.', 'webinar-ignition' ) );
-		}
-	}
-	
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex-example.php';
 }
+
+
+add_action( 'wp_ajax_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
 
 // extra stuff
 function webinarignition_admin_scripts() {

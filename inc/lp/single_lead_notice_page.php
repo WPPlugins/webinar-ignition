@@ -9,11 +9,11 @@
 <head>
 
 	<!-- META INFO -->
-	<title><?php webinarignition_display( $webinar_data->webinar_desc, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?></title>
+	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
 	__( 'Join this amazing webinar May the 4th, and discover industry trade secrets!', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
-	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinar_desc, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?>"/>
+	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>
 	<meta http-equiv="refresh" content="10;URL='<?php echo esc_url( WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' ) ); ?>'" />
 

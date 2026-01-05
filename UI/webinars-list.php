@@ -19,7 +19,7 @@
 			// Get Date // Date
 			$ID           = $results->ID;
 			$results2     = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
-			$webinar_icon = isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ? 'refresh' : 'microphone';
+			$webinar_icon = ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ) ? 'refresh' : 'microphone';
 			$webinar_url  = add_query_arg(
 				array(
 					'page' => 'webinarignition-dashboard',
@@ -66,7 +66,7 @@
 							<span class="appedit">
 								<?php
 								// Get Total Leads
-								if ( isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ) {
+								if ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ) {
 									$table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
 									// Sanitize input values
 									$ID = intval( $ID ); // Ensure $ID is an integer
@@ -99,15 +99,22 @@
 
 								?>
 								<?php
-								if ( isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ) {
-									// Auto Webinar
-									?>
-									<span class="ctrl" style="margin-right: 6px;">EVERGREEN</span>
-									<?php
+								if ( $results2 && is_object( $results2 ) ) {
+									if ( isset( $results2->webinar_date ) && 'AUTO' === $results2->webinar_date ) {
+										// Auto Webinar
+										?>
+										<span class="ctrl" style="margin-right: 6px;">EVERGREEN</span>
+										<?php
+									} else {
+										// Live Webinar								
+										?>
+										<span class="ctrl" style="margin-right: 6px;"><span style="font-weight:normal;"><?php esc_html_e('Webinar Date', 'webinar-ignition') ?>:</span> <?php echo esc_html(webinarignition_get_localized_date($results2)); ?></span>
+										<?php
+									}
 								} else {
-									// Live Webinar								
+									// Webinar data not found
 									?>
-									<span class="ctrl" style="margin-right: 6px;"><span style="font-weight:normal;"><?php esc_html_e('Webinar Date', 'webinar-ignition') ?>:</span> <?php echo esc_html(webinarignition_get_localized_date($results2)); ?></span>
+									<span class="ctrl" style="margin-right: 6px;"><span style="font-weight:normal;"><?php esc_html_e('Webinar Date', 'webinar-ignition') ?>:</span> <?php esc_html_e('N/A', 'webinar-ignition'); ?></span>
 									<?php
 								}
 								?>
@@ -117,7 +124,7 @@
 					</div>
 
 					<span class="editableSectionToggle">
-						<?php if ( ! empty( $results2->webinar_status ) && ( 'draft' === $results2->webinar_status ) ) : ?>
+						<?php if ( $results2 && is_object( $results2 ) && ! empty( $results2->webinar_status ) && ( 'draft' === $results2->webinar_status ) ) : ?>
 							<i class="toggleIcon icon-edit-sign icon-2x" title="<?php esc_html_e( 'Draft', 'webinar-ignition' ); ?>"></i>
 						<?php else : ?>
 							<i class="toggleIcon icon-edit-sign icon-2x published" title="<?php esc_html_e( 'Published', 'webinar-ignition' ); ?>"></i>

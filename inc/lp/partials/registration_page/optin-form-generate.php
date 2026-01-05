@@ -78,13 +78,12 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	
 }
 
-$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 
 
 ?>
 
 <div 
-	class="optinFormArea optin-form-area <?php echo ( $wi_use_fse_colors == 1 ) ? 'wi-ignore-fsc' : ''; ?>"  
+	class="optinFormArea optin-form-area"  
 	<?php
 		// Build inline style dynamically
 		$inline_style = '';
@@ -238,7 +237,9 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 
 	// $rowOpen = true; // tracks if we're inside a row multi col
 ?>
+<?php
 // <div class="wi-reg-row wi-flex wi-gap-4 wi-mb-3">
+?>
 <?php
     foreach ( $webinar_data->ar_fields_order as $_field ) {
         if ( in_array( $_field, $alreadyAddedFields ) ) {
@@ -1109,15 +1110,25 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 	switch_to_locale( $webinar_data->webinar_lang );
 	unload_textdomain( 'webinar-ignition' );
 	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-	$btn_color = isset($webinar_data->lp_optin_btn_color) && $webinar_data->lp_optin_btn_color !== '' ? $webinar_data->lp_optin_btn_color : '#74BB00';
+	$btn_color = $webinar_data->lp_optin_btn_color;
 	$color_array = webinarignition_btn_color($btn_color);
 	$hover_color = $color_array['hover_color'];
 	$text_color = $color_array['text_color'];
+	// Build style attribute only if btn_color is not empty
+	$button_style = '';
+	$button_onmouseover = '';
+	$button_onmouseout = '';
+	
+	if ( ! empty( $btn_color ) ) {
+		$button_style = 'style="background-color: ' . esc_attr($btn_color) . ' !important; color: ' . esc_attr($text_color) . ';"';
+		$button_onmouseover = 'onmouseover="this.style.backgroundColor=\'' . esc_attr($hover_color) . '\'"';
+		$button_onmouseout = 'onmouseout="this.style.backgroundColor=\'' . esc_attr($btn_color) . '\' !important;"';
+	}
     ?>
-	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow"
-    style="background-color: <?php echo esc_attr($btn_color); ?> !important; color: <?php echo esc_attr($text_color); ?>;"
-    onmouseover="this.style.backgroundColor='<?php echo esc_attr($hover_color); ?>'"
-    onmouseout="this.style.backgroundColor='<?php echo esc_attr($btn_color); ?>' !important;">
+	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wp-block-button__link "
+	<?php echo $button_style; ?>
+    <?php echo $button_onmouseover; ?>
+    <?php echo $button_onmouseout; ?> >
     <span id="optinBTNText">
         <?php echo isset($webinar_data->lp_optin_btn) ? wp_kses_post(webinarignition_display( $webinar_data->lp_optin_btn, esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ) )) : esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ); ?>
     </span>

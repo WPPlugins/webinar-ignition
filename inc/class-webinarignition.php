@@ -633,6 +633,7 @@ final class WebinarIgnition {
         require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-assets-manager.php';
         include_once WEBINARIGNITION_PATH . 'inc/class-webinar-ignition-helper.php';
+        include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-formatting-functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/WebinarIgnition_Logs.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-admin-functions.php';
@@ -678,6 +679,10 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/shortcode_widget.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-templates-functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-general-functions.php';
+        // Include Block Editor theme override for admin requests
+        if ( is_admin() ) {
+            include_once WEBINARIGNITION_PATH . 'inc/block-editor-theme-override.php';
+        }
         if ( $this->webinarignition_is_request( 'frontend' ) ) {
             $this->frontend_includes();
         }

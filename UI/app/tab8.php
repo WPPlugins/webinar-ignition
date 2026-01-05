@@ -1,5 +1,11 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
+if ( ! empty( $settings_language ) ) {
+	switch_to_locale( $settings_language );
+	unload_textdomain( 'webinar-ignition' );
+	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+}
 ?>
 <div class="tabber wi-notifications-tab" id="tab8" style="display: none;">
 
@@ -203,7 +209,7 @@ global $current_user;
 
 					webinarignition_display_info(
 						esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-						'{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . ' {LINK} : ' . esc_html__( 'Webinar Link, ', 'webinar-ignition' ) . ' {DATE}:  ' . esc_html__( 'Date', 'webinar-ignition' ) . ' {TITLE}: - ' . esc_html__( 'Title, ', 'webinar-ignition' ) .
+						'{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . ' {LINK} : ' . esc_html__( 'Webinar HTML link, ', 'webinar-ignition' ) . ' {DATE}:  ' . esc_html__( 'Date', 'webinar-ignition' ) . ' {TITLE}: - ' . esc_html__( 'Title, ', 'webinar-ignition' ) .
 						' {HOST}: -  ' . esc_html__( 'Webinar Host:', 'webinar-ignition' )
 					);
 
@@ -377,7 +383,7 @@ global $current_user;
 
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
+				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
@@ -582,7 +588,7 @@ global $current_user;
 
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
+				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
@@ -785,7 +791,7 @@ global $current_user;
 
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
+				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
@@ -988,7 +994,7 @@ global $current_user;
 
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
+				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
@@ -1192,7 +1198,7 @@ global $current_user;
 
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
-				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar Link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
+				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 

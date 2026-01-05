@@ -511,6 +511,11 @@ function webinarignition_get_locale_month( $webinar_data, $lead = null ) {
 
 function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 
+	// Check if webinar_data is valid
+	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+		return null;
+	}
+
 	if ( $webinar_data->webinar_date == 'AUTO' ) {
 		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
 		$webinarDateArray       = explode( '-', $autoDate_info[0] );
@@ -522,8 +527,7 @@ function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 }
 
 function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
-			global $wp_locale;
-	
+	global $wp_locale;
 	if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
 		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
 		$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
@@ -531,12 +535,14 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 	}elseif(property_exists($webinar_data, 'lp_schedule_type') && $webinar_data->lp_schedule_type == 'fixed'){
 		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
 	} else {
-		if ( is_object($webinar_data) && property_exists( $webinar_data, 'webinar_date' ) ) {
+		if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'webinar_date' ) ) {
 			if($lead && is_array($lead) && array_key_exists('lead_browser_and_os', $lead)){
 				$email_lead_timezone = $lead['lead_browser_and_os'];
 				
 				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-				
+				if($webinarDateObject === false){
+					$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				}
 				$webinarDateObject->setTimezone(new DateTimeZone($email_lead_timezone));
 				$webinarDateObject = $webinarDateObject->format('m-d-Y');
 				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinarDateObject, new DateTimeZone( 'UTC' ) );					
@@ -558,13 +564,18 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 function webinarignition_get_live_date( $webinar_data, $lead = null ) {
 	global $wp_locale;
 
+	// Check if webinar_data is valid
+	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+		return __( 'N/A', 'webinar-ignition' );
+	}
+
 if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
 
 $autoDate_info          = explode( ' ', $lead->date_picked_and_live );
 $webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
 
 } else {
-if ( property_exists( $webinar_data, 'webinar_date' ) ) {
+if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'webinar_date' ) ) {
 	$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );
 }
 }

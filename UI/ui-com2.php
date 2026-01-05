@@ -156,6 +156,31 @@ function webinarignition_display_edit_toggle($icon, $title, $ID, $exta)
 <?php
 }
 
+function get_webinar_registration_pages($webinar_id) {
+    $args = array(
+        'post_type'      => 'page',
+        'posts_per_page' => -1, // Get all matching pages
+        'meta_query'     => array(
+            array(
+                'key'   => 'webinarignitionx_webinar_id',
+                'value' => $webinar_id,
+                'type'  => 'NUMERIC' // Ensures numeric comparison
+            )
+        ),
+        'orderby'        => 'meta_value_num', // Order by page number
+        'meta_key'       => 'webinarignition_registration_page_number',
+        'order'          => 'ASC'
+    );
+
+    $pages = new WP_Query($args);
+    
+    if ($pages->have_posts()) {
+        return $pages->posts; // Returns array of WP_Post objects
+    }
+    
+    return array(); // Return empty array instead of false for consistency
+}
+
 
 // Display Info Block
 function webinarignition_display_info($title, $info)

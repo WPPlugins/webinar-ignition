@@ -8,9 +8,3 @@
 node_modules
 debug.json
 qa
-
-# Local-only staging credentials (never commit)
-STAGING-ACCESS.local.md
-
-# Playwright test artifacts
-.playwright-cli/

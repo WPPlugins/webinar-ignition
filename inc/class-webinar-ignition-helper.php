@@ -43,7 +43,6 @@ if ( ! class_exists( 'Webinar_Ignition_Helper' ) ) {
 				var_dump( $var );
 			}
 
-			error_log( ob_get_clean() );
 		}
 
 		public static function webinarignition_doing_cron() {

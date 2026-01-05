@@ -167,7 +167,8 @@
 
 #wi_ctaVideo > .wi_videoPlayerUnmute {
 	position: absolute;
-	width: 124px;
+	width: fit-content;
+  height: 13%;
 	top: 50%;
 	margin-top: -22px;
 	left: 50%;
@@ -5518,7 +5519,7 @@ textarea.wiFormControl {
 
 .wiSpamMessage {
   font-size: 0.875rem;
-  color: var(--wp--preset--color--contrast);
+  /* color: var(--wp--preset--color--contrast); */
   text-align: center;
   margin-top: 3px;
 }
@@ -5554,7 +5555,7 @@ textarea.wiFormControl {
 
 .wiFormGroup {
   padding-bottom: 15px;
-  color: var(--wp--preset--color--contrast) !important;
+  /* color: var(--wp--preset--color--contrast) !important; */
   font-size: 1rem;
   font-family: inherit !important;
   font-weight: 500;
@@ -5598,7 +5599,7 @@ textarea.wiFormControl {
 }
 
 .wi-required-text{
-  color: var(--wp--preset--color--contrast, #000);
+  /* color: var(--wp--preset--color--contrast, #000); */
   /* color:  #000; */
   font-size: 0.875rem; /* 14px */
   margin: 5px;
@@ -6919,7 +6920,7 @@ height: 43px;
 
 .wi-label{
   font-size: 1rem;
-  color: var(--wp--preset--color--contrast, rgb(51, 65, 85));
+  /* color: var(--wp--preset--color--contrast, rgb(51, 65, 85)); */
   font-weight: 500;
   font-family: inherit !important;
 
@@ -6944,7 +6945,7 @@ label .autoTitle{
   margin-bottom: 5px;
   line-height: initial;
   font-weight: 500;
-  color: var(--wp--preset--color--contrast, rgb(51, 65, 85));
+  /* color: var(--wp--preset--color--contrast, rgb(51, 65, 85)); */
 }
 
 .wi-datetime-icon-wrap {

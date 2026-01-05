@@ -1,0 +1,256 @@
+<?php
+if (!defined('ABSPATH')) exit;
+?>
+<div class="wi-wizard-container">
+    <div class="wi-wizard-card">
+        <div class="wi-card-header">
+            <h1><?php echo esc_html__('🚀 AI Webinar Generator', 'webinar-ignition'); ?></h1>
+            <p class="wi-subtitle"><?php echo esc_html__('Any language possible. One per form run', 'webinar-ignition'); ?></p>
+        </div>
+
+        <div class="wi-card-body">
+            <!-- =================== STEP 1: BASIC INFO =================== -->
+            <div id="wi-step-1" class="wi-step wi-step-active">
+                <h2><?php echo esc_html__('Step 1 of 2: Webinar Details', 'webinar-ignition'); ?></h2>
+                <p class="wi-step-description"><?php echo esc_html__('Tell us about your webinar idea', 'webinar-ignition'); ?></p>
+
+                <div class="wi-form-group">
+                    <label for="webinar_type"><?php echo esc_html__('Webinar Type', 'webinar-ignition'); ?></label>
+                    <select id="webinar_type" class="wi-form-input">
+                        <option value="live"><?php echo esc_html__('Live Webinar', 'webinar-ignition'); ?></option>
+                        <option value="evergreen"><?php echo esc_html__('Evergreen Webinar', 'webinar-ignition'); ?></option>
+                    </select>
+                </div>
+
+                <div class="wi-form-group">
+                    <label for="webinar_title"><?php echo esc_html__('Webinar Title', 'webinar-ignition'); ?></label>
+                    <input type="text" id="webinar_title" placeholder="<?php echo esc_attr__('e.g., How to Detox Naturally', 'webinar-ignition'); ?>" class="wi-form-input" />
+                </div>
+
+                <div class="wi-form-group">
+                    <label for="target_audience"><?php echo esc_html__('Target Audience', 'webinar-ignition'); ?></label>
+                    <textarea id="target_audience" placeholder="<?php echo esc_attr__('e.g., Health-conscious people aged 25-55 interested in natural wellness...', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                </div>
+
+                <div class="wi-form-group">
+                    <label for="primary_goal"><?php echo esc_html__('Primary Goal', 'webinar-ignition'); ?></label>
+                    <textarea id="primary_goal" placeholder="<?php echo esc_attr__('e.g., Convert attendees to a $50/month wellness subscription program...', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                </div>
+
+                <button id="wi-btn-start" class="wi-btn wi-btn-primary wi-btn-lg">
+                    <?php echo esc_html__('Continue to Content Sources →', 'webinar-ignition'); ?>
+                </button>
+            </div>
+
+            <!-- =================== STEP 2: CONTENT URLS =================== -->
+            <div id="wi-step-2" class="wi-step" style="display: none;">
+                <h2><?php echo esc_html__('Step 2 of 2: Content Sources (Optional)', 'webinar-ignition'); ?></h2>
+                <p class="wi-step-description"><?php echo esc_html__('Share your website & social media so AI can match your tone & style', 'webinar-ignition'); ?></p>
+
+                <div class="wi-form-group">
+                    <label for="website_url"><?php echo esc_html__('Website URL (optional)', 'webinar-ignition'); ?></label>
+                    <input type="url" id="website_url" placeholder="<?php echo esc_attr__('https://yoursite.com', 'webinar-ignition'); ?>" class="wi-form-input" />
+                </div>
+
+                <div class="wi-form-group">
+                    <label for="social_urls"><?php echo esc_html__('Social Media URLs (optional, one per line)', 'webinar-ignition'); ?></label>
+                    <textarea id="social_urls" placeholder="<?php echo esc_attr__('https://instagram.com/yourprofile', 'webinar-ignition') . "\n" . esc_attr__('https://facebook.com/yourpage', 'webinar-ignition') . "\n" . esc_attr__('https://linkedin.com/company/yourcompany', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                </div>
+
+                <button id="wi-btn-generate" class="wi-btn wi-btn-primary wi-btn-lg">
+                    <?php echo esc_html__('🤖 Generate Webinar Content', 'webinar-ignition'); ?>
+                </button>
+
+                <div id="wi-loading" style="display: none; margin-top: 20px; text-align: center;">
+                    <div class="wi-spinner"></div>
+                    <p><?php echo esc_html__('Analyzing content & generating your webinar... (this may take 30-60 seconds)', 'webinar-ignition'); ?></p>
+                </div>
+
+                <div id="wi-success-message" style="display: none; margin-top: 20px; padding: 15px; background-color: #d4edda; border-radius: 6px; color: #155724;"></div>
+            </div>
+        </div>
+
+        <div class="wi-card-footer">
+            <p class="wi-footer-text"><?php echo esc_html__('Your data is processed securely with Perplexity AI | No data stored permanently', 'webinar-ignition'); ?></p>
+        </div>
+    </div>
+</div>
+
+<style>
+    .wi-wizard-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 400px;
+        padding: 20px;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    }
+
+    .wi-wizard-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 600px;
+        overflow: hidden;
+    }
+
+    .wi-card-header {
+        background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+        color: white;
+        padding: 30px 20px;
+        text-align: center;
+    }
+
+    .wi-card-header h1 {
+        margin: 0 0 10px 0;
+        font-size: 28px;
+    }
+
+    .wi-subtitle {
+        margin: 0;
+        font-size: 14px;
+        opacity: 0.9;
+    }
+
+    .wi-card-body {
+        padding: 30px;
+    }
+
+    .wi-card-footer {
+        background: #f9f9f9;
+        padding: 15px 20px;
+        border-top: 1px solid #eee;
+        text-align: center;
+    }
+
+    .wi-footer-text {
+        margin: 0;
+        font-size: 12px;
+        color: #999;
+    }
+
+    .wi-step {
+        animation: fadeIn 0.3s ease-in;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .wi-step h2 {
+        margin: 0 0 5px 0;
+        font-size: 22px;
+        color: #333;
+    }
+
+    .wi-step-description {
+        margin: 0 0 20px 0;
+        color: #666;
+        font-size: 14px;
+    }
+
+    .wi-form-group {
+        margin-bottom: 18px;
+    }
+
+    .wi-form-group label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 600;
+        font-size: 14px;
+        color: #333;
+    }
+
+    .wi-form-input,
+    .wi-form-textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 14px;
+        transition: border-color 0.2s;
+    }
+
+    .wi-form-input:focus,
+    .wi-form-textarea:focus {
+        outline: none;
+        border-color: #2196F3;
+        box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.1);
+    }
+
+    .wi-form-textarea {
+        min-height: 100px;
+        resize: vertical;
+    }
+
+    .wi-btn {
+        display: inline-block;
+        padding: 12px 24px;
+        border: none;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-align: center;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .wi-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .wi-btn-primary {
+        background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+        color: white;
+    }
+
+    .wi-btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #1976D2 0%, #1565C0 100%);
+        box-shadow: 0 4px 12px rgba(33, 150, 243, 0.4);
+    }
+
+    .wi-btn-lg {
+        padding: 14px 28px;
+        font-size: 16px;
+        margin-top: 10px;
+    }
+
+    .wi-spinner {
+        display: inline-block;
+        width: 40px;
+        height: 40px;
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #2196F3;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 600px) {
+        .wi-wizard-card {
+            border-radius: 8px;
+        }
+
+        .wi-card-header {
+            padding: 20px;
+        }
+
+        .wi-card-header h1 {
+            font-size: 24px;
+        }
+
+        .wi-card-body {
+            padding: 20px;
+        }
+    }
+</style>

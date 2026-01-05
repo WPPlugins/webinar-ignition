@@ -4,9 +4,11 @@
 
 global $wpdb;
 $table_db_name = $wpdb->prefix . WEBINARIGNITION_PLUGIN_NAME;
-$ID = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+$ID            = isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null;
+$sql           = "SELECT * FROM $table_db_name WHERE ID = %d";
 // Check if ID is valid before proceeding
 if ( $ID ) {
+    // Use placeholders directly in the prepared query
     $data = $wpdb->get_row(
         $wpdb->prepare(
             "SELECT * FROM {$table_db_name} WHERE ID = %d",
@@ -15,11 +17,29 @@ if ( $ID ) {
         OBJECT
     );
 } else {
-    $data = null;
+    $data = null; // Handle the case where ID is not valid
 }
 
 // Return Option Object:
 $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+
+// Safety check: If webinar_data is false or null, create a default object to prevent errors
+if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+	$webinar_data = (object) array(
+		'id' => $ID,
+		'webinar_date' => 'AUTO',
+		'date_format' => get_option( 'date_format' ),
+		'settings_language' => '',
+		'webinar_status' => 'published',
+		'webinar_lang' => get_locale(),
+		'time_format' => get_option( 'time_format' ),
+		'webinar_start_duration' => 60,
+		// Add other default properties as needed
+	);
+	
+	// Log the issue for debugging
+	error_log( "WebinarIgnition: Warning - webinar_data was false for ID: {$ID}. Using default object to prevent errors." );
+}
 
 function webinarIgnition_stripslashesFull( $input ) {
 	if ( is_array( $input ) ) {
@@ -35,11 +55,12 @@ function webinarIgnition_stripslashesFull( $input ) {
 	return $input;
 }
 
-$webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+$webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
 if($webinar_data){
 	$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
 }
 $settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
+error_log( "WebinarIgnition: Warning - settings_language: {$settings_language}" );
 if ( ! empty( $settings_language ) ) {
 	switch_to_locale( $settings_language );
 	unload_textdomain( 'webinar-ignition' );
@@ -54,7 +75,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 
 		<div class="apptopIcon">
 			<i class="icon-<?php
-			if ( $webinar_data->webinar_date == 'AUTO' ) {
+			if ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) {
 				echo 'refresh ';
 			} else {
 				echo 'microphone ';
@@ -64,12 +85,26 @@ $default_page_url = get_edit_post_link( $data->postID );
 
 		<div class="apptopTitle">
 			<span class="appTitle">
-				<span class="weName"><?php echo esc_attr( get_the_title( $data->postID ) ); ?></span>
-				<span class="weNameField" style="display:none;">
-					<input type="text" class="inputField inputFieldNameEdit" name="webinarURLName" id="webinarURLName" value="<?php echo esc_attr( get_the_title( $data->postID ) ); ?>">
+				<span class="weName">
+					<?php echo esc_html( get_the_title( $data->postID ) ); ?>
 				</span>
-				<a href="<?php echo esc_url( $default_page_url ); ?>" target="_blank" class="editURLWE"><?php esc_html_e( 'EDIT', 'webinar-ignition' ); ?></a>
+
+				<span class="weNameField" style="display:none;">
+					<input type="text"
+						class="webinar-title-input"
+						name="webinarURLName2"
+						id="webinarURLName2_title"
+						value="<?php echo esc_attr( get_the_title( $data->postID ) ); ?>"
+						style="background: transparent;color: white;font-size: 22px;border: unset;font-weight: 700;"
+					>
+				</span>
+
+				<a href="#"
+				class="editURLWE">
+					<?php esc_html_e( 'EDIT', 'webinar-ignition' ); ?>
+				</a>
 			</span>
+
 			<span class="appMeta"><b><?php esc_html_e( 'Created', 'webinar-ignition' ); ?>:</b> <?php echo esc_html( stripcslashes( $data->created ) ); ?></span>
 		</div>
 
@@ -121,7 +156,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 	<div class="editItem" tab="tab2">
 		<i class="icon-microphone icon-3x"></i>
 		<?php
-		if ( $webinar_data->webinar_date == 'AUTO' ) {
+		if ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) {
 			esc_html_e( 'Auto Webinar', 'webinar-ignition' );
 		} else {
 			esc_html_e( 'Live Webinar', 'webinar-ignition' );

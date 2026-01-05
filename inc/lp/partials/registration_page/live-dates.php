@@ -12,7 +12,6 @@
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  global $webinarignition_shortcode_params;
-$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0); 
 if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
     $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
 }
@@ -23,7 +22,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 }
 ?>
  
-<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
@@ -93,10 +92,17 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 				<?php
 				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
 				if($webinarDateObject === false) {
+    				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				}
+				if($webinarDateObject === false) {
     				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y '.$webinar_data->time_format, $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
 
 				}
-				$webinarTime = $webinarDateObject->format($webinar_data->time_format);
+				if($webinarDateObject === false) {
+					$webinarTime = '';
+				}else{
+					$webinarTime = $webinarDateObject->format($webinar_data->time_format);
+				}
 
 				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
 				/* translators: %s: Webinar duration in minutes. */	

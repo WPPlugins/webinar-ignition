@@ -1,7 +1,10 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly 
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
+if ( ! empty( $settings_language ) ) {
+	switch_to_locale( $settings_language );
+	unload_textdomain( 'webinar-ignition' );
+	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+}
 ?>
 <div class="tabber" id="tab4" style="display: none;">
 

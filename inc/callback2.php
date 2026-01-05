@@ -5,6 +5,38 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+// Ensure theme installation function is available
+if ( !function_exists( 'webinarignition_ensure_twentytwentyfive_theme' ) ) {
+    function webinarignition_ensure_twentytwentyfive_theme() {
+        // Check if the download function exists
+        if ( function_exists( 'webinarignition_download_twenty_twenty_five_theme' ) ) {
+            try {
+                webinarignition_download_twenty_twenty_five_theme();
+                return true;
+            } catch ( Exception $e ) {
+                return false;
+            }
+        } else {
+            // If the download function doesn't exist, try to include the frontend functions
+            $frontend_functions_file = __DIR__ . '/wi-frontend-functions.php';
+            if ( file_exists( $frontend_functions_file ) ) {
+                include_once $frontend_functions_file;
+                // Try again after including
+                if ( function_exists( 'webinarignition_download_twenty_twenty_five_theme' ) ) {
+                    try {
+                        webinarignition_download_twenty_twenty_five_theme();
+                        return true;
+                    } catch ( Exception $e ) {
+                        return false;
+                    }
+                }
+            }
+            // If all else fails, just log and continue
+            return false;
+        }
+    }
+
+}
 // Edit Campaign // Save
 add_action( 'wp_ajax_webinarignition_test_sms', 'webinarignition_test_sms' );
 add_action( 'wp_ajax_webinarignition_process_stripe_charge', 'webinarignition_process_stripe_charge' );
@@ -138,12 +170,53 @@ function webinarignition_create_callback() {
     if ( !current_user_can( 'edit_posts' ) ) {
         wp_die( esc_html__( 'You do not have permissions to access this page.', 'webinar-ignition' ) );
     }
+    // Ensure Twenty Twenty-Five theme is installed
+    if ( function_exists( 'webinarignition_ensure_twentytwentyfive_theme' ) ) {
+        webinarignition_ensure_twentytwentyfive_theme();
+    }
     // WP DB Include
     global $wpdb;
     global $wp_locale;
     $table_db_name = $wpdb->prefix . 'webinarignition';
     $clone = ( isset( $_POST['cloneapp'] ) ? sanitize_text_field( wp_unslash( $_POST['cloneapp'] ) ) : null );
-    $importcode = ( isset( $_POST['importcode'] ) ? sanitize_text_field( wp_unslash( $_POST['importcode'] ) ) : null );
+    $template_names = array();
+    $importcode = ( isset( $_POST['importcode'] ) ? $_POST['importcode'] : null );
+    if ( 'import' === $clone || 'ailive' === $clone || 'aievergreen' === $clone ) {
+        $clean = preg_replace( '/^\\xEF\\xBB\\xBF/', '', trim( $importcode ) );
+        // Fix escaped quotes
+        $clean = stripslashes( $clean );
+        // Remove first & last quotes if present
+        if ( substr( $clean, 0, 1 ) === '"' && substr( $clean, -1 ) === '"' ) {
+            $clean = substr( $clean, 1, -1 );
+        }
+        $webinar_imported = json_decode( $clean, true );
+        //phpcs:ignore
+        $webinar_imported = webinarignition_array_to_object( $webinar_imported );
+        $_POST['appname'] = ( isset( $webinar_imported->webinarURLName2 ) ? sanitize_text_field( wp_unslash( $webinar_imported->webinarURLName2 ) ) : $_POST['appname'] );
+        $template_names = [
+            'template_1_title' => $webinar_imported->custom_registration_pages['template_1']['title'],
+            'template_2_title' => $webinar_imported->custom_registration_pages['template_2']['title'],
+            'template_3_title' => $webinar_imported->custom_registration_pages['template_3']['title'],
+        ];
+    } elseif ( 'new' != $clone && 'auto' != $clone ) {
+        // get option from parent campaign
+        $cloneParent = WebinarignitionManager::webinarignition_get_webinar_data( $clone );
+        $imported_custom_pages = ( isset( $cloneParent->custom_registration_pages ) ? $cloneParent->custom_registration_pages : array() );
+        foreach ( $created_registration_page_ids as $index => $page_id ) {
+            $template_key = 'template_' . ($index + 1);
+            if ( isset( $imported_custom_pages[$template_key] ) ) {
+                // Get imported content (it's JSON encoded string in the export)
+                $imported_title = $imported_custom_pages[$template_key]['title'] ?? '';
+                $template_names['template_' . ($index + 1) . '_title'] = $imported_title;
+            }
+        }
+    } else {
+        $template_names = [
+            'template_1_title' => $_POST['appname'] . ' Register Now 1',
+            'template_2_title' => $_POST['appname'] . ' Register Now 2',
+            'template_3_title' => $_POST['appname'] . ' Register Now 3',
+        ];
+    }
     // Save DB Info - Name & Created Date
     $wpdb->insert( $table_db_name, array(
         'appname'      => sanitize_text_field( wp_unslash( $_POST['appname'] ) ),
@@ -156,7 +229,7 @@ function webinarignition_create_callback() {
     ) );
     // Return The ID Of Campaign Created
     $campaignID = $wpdb->insert_id;
-    do_action( 'webinarignition_campaign_created', $campaignID );
+    $campaignID = intval( $campaignID );
     // CREATE A CORRESPONDING POST ::
     $my_post = array(
         'post_title'   => sanitize_text_field( wp_unslash( $_POST['appname'] ) ),
@@ -166,9 +239,6 @@ function webinarignition_create_callback() {
     );
     // Insert the post into the database
     $getPostID = wp_insert_post( $my_post );
-    // Add postID to db:
-    $campaignID = intval( $campaignID );
-    // Assuming $campaignID is an integer
     // Prepare the data and where clauses
     $data = array(
         'postID' => $getPostID,
@@ -180,6 +250,32 @@ function webinarignition_create_callback() {
     $wpdb->update( $table_db_name, $data, $where );
     // Set Meta Info so it links this page with the bonus page::
     update_post_meta( $getPostID, 'webinarignitionx_meta_box_select', esc_attr( $campaignID ) );
+    // Set the option for webinar post id so helpers can find it
+    update_option( 'wi_webinar_post_id_' . $campaignID, $getPostID );
+    // Save Language Meta early
+    $applang = ( isset( $_POST['applang'] ) ? sanitize_text_field( wp_unslash( $_POST['applang'] ) ) : null );
+    if ( !empty( $applang ) ) {
+        update_post_meta( $getPostID, 'wi_webinar_lang', $applang );
+    }
+    $created_registration_page_ids = webinarignition_create_registration_pages( $campaignID, $applang, $template_names );
+    $templates = [];
+    foreach ( $created_registration_page_ids as $index => $page_id ) {
+        // Raw Gutenberg content
+        $raw = get_post_field( 'post_content', $page_id );
+        // Template name: template_1, template_2, template_3...
+        $template_key = 'template_' . ($index + 1);
+        // Add mapped data
+        $templates[$template_key] = [
+            'page_id' => $page_id,
+            'title'   => get_the_title( $page_id ),
+            'content' => json_encode( $raw ),
+        ];
+    }
+    // Get the third registration page ID to set as default (Template 3)
+    $default_registration_page_id = ( !empty( $created_registration_page_ids ) && isset( $created_registration_page_ids[2] ) ? intval( $created_registration_page_ids[2] ) : (( !empty( $created_registration_page_ids ) && isset( $created_registration_page_ids[0] ) ? intval( $created_registration_page_ids[0] ) : 0 )) );
+    // Set all created registration pages as selected in custom_registration_page array
+    $all_registration_page_ids = ( !empty( $created_registration_page_ids ) && is_array( $created_registration_page_ids ) ? array_map( 'intval', array_filter( $created_registration_page_ids ) ) : array() );
+    do_action( 'webinarignition_campaign_created', $campaignID );
     $site_url = get_site_url();
     $statusCheck = new stdClass();
     $statusCheck->switch = 'free';
@@ -331,9 +427,11 @@ function webinarignition_create_callback() {
             $timezone,
             $webinar_duration
         );
+        error_log( 'notification times' . var_export( $notification_times, true ) );
         // Data For New Webinar
         $dataArray = array(
             'id'                                         => (string) $campaignID,
+            'webinarURLName2'                            => ( $_POST['appname'] ? sanitize_text_field( $_POST['appname'] ) : '' ),
             'webinar_lang'                               => $applang,
             'webinar_desc'                               => $desc,
             'webinar_host'                               => $host,
@@ -631,19 +729,130 @@ function webinarignition_create_callback() {
             'time_format'                                => ( isset( $_POST['time_format'] ) ? sanitize_text_field( wp_unslash( $_POST['time_format'] ) ) : '' ),
             'settings_language'                          => ( isset( $_POST['settings_language'] ) ? sanitize_text_field( wp_unslash( $_POST['settings_language'] ) ) : '' ),
             'display_tz'                                 => 'no',
+            'custom_registration_page'                   => $all_registration_page_ids,
+            'default_registration_page'                  => ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' ),
+            'custom_registration_pages'                  => $templates,
         );
         $obj = webinarignition_array_to_object( $dataArray );
         // no clone - new
         update_option( 'webinarignition_campaign_' . $campaignID, $obj );
     } elseif ( 'import' === $clone ) {
         // importing campaign -- update Name & Permalink
-        $importcode = trim( $importcode );
-        $webinar = json_decode( base64_decode( $importcode ) );
+        // Remove BOM (Byte Order Mark)
+        $clean = preg_replace( '/^\\xEF\\xBB\\xBF/', '', trim( $importcode ) );
+        // Fix escaped quotes
+        $clean = stripslashes( $clean );
+        // Remove first & last quotes if present
+        if ( substr( $clean, 0, 1 ) === '"' && substr( $clean, -1 ) === '"' ) {
+            $clean = substr( $clean, 1, -1 );
+        }
+        $webinar = json_decode( $clean, true );
         //phpcs:ignore
+        $webinar = webinarignition_array_to_object( $webinar );
         $webinar->webinarURLName2 = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
         //phpcs:ignore
         $webinar->webinar_permalink = get_permalink( $getPostID );
         $webinar->id = (string) $campaignID;
+        // Update registration pages content from import if available
+        if ( isset( $webinar->custom_registration_pages ) ) {
+            // Normalize to array (export can be stored as object in options)
+            $imported_custom_pages = $webinar->custom_registration_pages;
+            if ( is_object( $imported_custom_pages ) ) {
+                $imported_custom_pages = json_decode( wp_json_encode( $imported_custom_pages ), true );
+            }
+            if ( is_array( $imported_custom_pages ) ) {
+                foreach ( $created_registration_page_ids as $index => $page_id ) {
+                    $template_key = 'template_' . ($index + 1);
+                    if ( isset( $imported_custom_pages[$template_key] ) ) {
+                        // Get imported content (it's JSON encoded string in the export)
+                        $imported_content_encoded = $imported_custom_pages[$template_key]['content'] ?? '';
+                        // Decode to get the raw HTML/Block content (fallback to raw if decode fails)
+                        $imported_content = json_decode( $imported_content_encoded, true );
+                        if ( empty( $imported_content ) && !empty( $imported_content_encoded ) ) {
+                            $imported_content = $imported_content_encoded;
+                        }
+                        // Replace placeholder IDs with the newly created webinar ID
+                        $imported_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=")(\\d+)(")/', '${1}' . $campaignID . '${3}', $imported_content );
+                        // Update the page content
+                        if ( !empty( $imported_content ) ) {
+                            wp_update_post( array(
+                                'ID'           => $page_id,
+                                'post_content' => $imported_content,
+                            ) );
+                        }
+                        // Update the ID in the webinar object to the new page ID
+                        $imported_custom_pages[$template_key]['page_id'] = $page_id;
+                        // Persist content with the correct webinar ID for future edits/exports
+                        if ( !empty( $imported_content ) ) {
+                            $imported_custom_pages[$template_key]['content'] = json_encode( $imported_content );
+                        }
+                    }
+                }
+                // Store the normalized structure back on the webinar object
+                $webinar->custom_registration_pages = webinarignition_array_to_object( $imported_custom_pages );
+            }
+        }
+        $webinar->custom_registration_page = $all_registration_page_ids;
+        $webinar->default_registration_page = ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' );
+        update_option( 'webinarignition_campaign_' . $campaignID, $webinar );
+    } elseif ( 'ailive' === $clone || 'aievergreen' === $clone ) {
+        // importing campaign -- update Name & Permalink
+        // Remove BOM (Byte Order Mark)
+        $clean = preg_replace( '/^\\xEF\\xBB\\xBF/', '', trim( $importcode ) );
+        // Fix escaped quotes
+        $clean = stripslashes( $clean );
+        // Remove first & last quotes if present
+        if ( substr( $clean, 0, 1 ) === '"' && substr( $clean, -1 ) === '"' ) {
+            $clean = substr( $clean, 1, -1 );
+        }
+        $webinar = json_decode( $clean, true );
+        //phpcs:ignore
+        $webinar = webinarignition_array_to_object( $webinar );
+        $webinar->webinarURLName2 = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
+        //phpcs:ignore
+        $webinar->webinar_permalink = get_permalink( $getPostID );
+        $webinar->id = (string) $campaignID;
+        // Update registration pages content from import if available
+        if ( isset( $webinar->custom_registration_pages ) ) {
+            // Normalize to array (export can be stored as object in options)
+            $imported_custom_pages = $webinar->custom_registration_pages;
+            if ( is_object( $imported_custom_pages ) ) {
+                $imported_custom_pages = json_decode( wp_json_encode( $imported_custom_pages ), true );
+            }
+            if ( is_array( $imported_custom_pages ) ) {
+                foreach ( $created_registration_page_ids as $index => $page_id ) {
+                    $template_key = 'template_' . ($index + 1);
+                    if ( isset( $imported_custom_pages[$template_key] ) ) {
+                        // Get imported content (it's JSON encoded string in the export)
+                        $imported_content_encoded = $imported_custom_pages[$template_key]['content'] ?? '';
+                        // Decode to get the raw HTML/Block content (fallback to raw if decode fails)
+                        $imported_content = json_decode( $imported_content_encoded, true );
+                        if ( empty( $imported_content ) && !empty( $imported_content_encoded ) ) {
+                            $imported_content = $imported_content_encoded;
+                        }
+                        // Replace placeholder IDs with the newly created webinar ID
+                        $imported_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=")(\\d+)(")/', '${1}' . $campaignID . '${3}', $imported_content );
+                        // Update the page content
+                        if ( !empty( $imported_content ) ) {
+                            wp_update_post( array(
+                                'ID'           => $page_id,
+                                'post_content' => $imported_content,
+                            ) );
+                        }
+                        // Update the ID in the webinar object to the new page ID
+                        $imported_custom_pages[$template_key]['page_id'] = $page_id;
+                        // Persist content with the correct webinar ID for future edits/exports
+                        if ( !empty( $imported_content ) ) {
+                            $imported_custom_pages[$template_key]['content'] = json_encode( $imported_content );
+                        }
+                    }
+                }
+                // Store the normalized structure back on the webinar object
+                $webinar->custom_registration_pages = webinarignition_array_to_object( $imported_custom_pages );
+            }
+        }
+        $webinar->custom_registration_page = $all_registration_page_ids;
+        $webinar->default_registration_page = ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' );
         update_option( 'webinarignition_campaign_' . $campaignID, $webinar );
     } elseif ( 'auto' === $clone ) {
         // Data For New Webinar
@@ -652,6 +861,7 @@ function webinarignition_create_callback() {
         $dataArray = array(
             'id'                                         => (string) $campaignID,
             'webinar_lang'                               => $applang,
+            'webinarURLName2'                            => ( $_POST['appname'] ? sanitize_text_field( $_POST['appname'] ) : '' ),
             'settings_language'                          => ( isset( $_POST['settings_language'] ) ? sanitize_text_field( $_POST['settings_language'] ) : '' ),
             'webinar_desc'                               => $desc,
             'webinar_host'                               => $host,
@@ -980,6 +1190,9 @@ function webinarignition_create_callback() {
                 'sun'
             ),
             'display_tz'                                 => 'no',
+            'custom_registration_page'                   => $all_registration_page_ids,
+            'default_registration_page'                  => ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' ),
+            'custom_registration_pages'                  => $templates,
         );
         $obj = webinarignition_array_to_object( $dataArray );
         $obj->wi_show_day = ( isset( $_POST['wi_show_day'] ) && !empty( $_POST['wi_show_day'] ) ? 1 : 0 );
@@ -991,10 +1204,44 @@ function webinarignition_create_callback() {
         $cloneParent = WebinarignitionManager::webinarignition_get_webinar_data( $clone );
         $cloneParent->id = (string) $campaignID;
         $cloneParent->webinarURLName2 = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
-        $cloneParent->webinar_desc = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
+        $cloneParent->webinar_desc = sanitize_text_field( wp_unslash( $_POST['webinar_desc'] ) );
         $cloneParent->lp_metashare_title = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
         $cloneParent->lp_metashare_desc = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
-        $cloneParent->default_registration_page = '';
+        $cloneParent->custom_registration_page = $all_registration_page_ids;
+        $cloneParent->default_registration_page = ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' );
+        $imported_custom_pages = ( isset( $cloneParent->custom_registration_pages ) ? $cloneParent->custom_registration_pages : array() );
+        if ( is_object( $imported_custom_pages ) ) {
+            $imported_custom_pages = json_decode( wp_json_encode( $imported_custom_pages ), true );
+        }
+        foreach ( $created_registration_page_ids as $index => $page_id ) {
+            $template_key = 'template_' . ($index + 1);
+            if ( isset( $imported_custom_pages[$template_key] ) ) {
+                // Get imported content (it's JSON encoded string in the export)
+                $imported_content_encoded = $imported_custom_pages[$template_key]['content'] ?? '';
+                $imported_title = $imported_custom_pages[$template_key]['title'] ?? '';
+                // Decode to get the raw HTML/Block content (fallback to raw if decode fails)
+                $imported_content = json_decode( $imported_content_encoded, true );
+                if ( empty( $imported_content ) && !empty( $imported_content_encoded ) ) {
+                    $imported_content = $imported_content_encoded;
+                }
+                // Replace placeholder IDs with the newly created webinar ID
+                $imported_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=")(\\d+)(")/', '${1}' . $campaignID . '${3}', $imported_content );
+                // Update the page content
+                if ( !empty( $imported_content ) ) {
+                    wp_update_post( array(
+                        'ID'           => $page_id,
+                        'post_title'   => wp_strip_all_tags( $imported_title ),
+                        'post_content' => $imported_content,
+                    ) );
+                }
+                // Update the ID in the webinar object to the new page ID
+                $imported_custom_pages[$template_key]['page_id'] = $page_id;
+                // Persist content with the correct webinar ID for future edits/exports
+                if ( !empty( $imported_content ) ) {
+                    $imported_custom_pages[$template_key]['content'] = json_encode( $imported_content );
+                }
+            }
+        }
         $cloneParent->lp_main_headline = "<h4 class='subheader'>" . $lp_main_headline . ' ' . $cloneParent->webinar_host . "</h4><h2 style='margin-top: -10px;'>" . $desc . '</h2>';
         update_option( 'webinarignition_campaign_' . $campaignID, $cloneParent );
     }
@@ -1014,8 +1261,96 @@ function webinarignition_create_callback() {
     update_option( 'webinarignition_map_campaign_hash_to_id', $map );
     update_option( 'webinarignition_map_campaign_id_to_hash', $map_rev );
     switch_to_locale( $current_locale_temp );
+    // $webinar_data_readable = $webinar;
+    // if ( isset( $webinar_data_readable['option_value'] ) ) {
+    // 	$webinar_data_readable['option_value'] = maybe_unserialize( $webinar_data_readable['option_value'] );
+    // }
     // *****************************************************************************
     die;
+}
+
+/**
+ * Creates three registration pages and associates them with a webinar
+ * 
+ * @param int $campaignID The ID of the webinar to associate with the pages
+ * @param string $force_lang Optional. Force a specific locale.
+ * @return array Array of created page IDs
+ */
+function webinarignition_create_registration_pages(  $campaignID, $force_lang = null, $template_names = array()  ) {
+    $page_ids = array();
+    $page_templates = array(
+        1 => WEBINARIGNITION_PATH . 'templates/registration/template-1.php',
+        2 => WEBINARIGNITION_PATH . 'templates/registration/template-2.php',
+        3 => WEBINARIGNITION_PATH . 'templates/registration/template-3.php',
+    );
+    // Retrieve webinar data to access the language setting
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaignID );
+    // Switch to webinar locale so translations in templates are applied correctly
+    if ( !empty( $force_lang ) ) {
+        if ( !is_object( $webinar_data ) ) {
+            $webinar_data = new stdClass();
+        }
+        $webinar_data->webinar_lang = $force_lang;
+    }
+    if ( !empty( $webinar_data ) ) {
+        WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+    }
+    // Create three registration pages
+    for ($i = 1; $i <= 3; $i++) {
+        $page_title = ( $template_names && isset( $template_names['template_' . $i . '_title'] ) ? $template_names['template_' . $i . '_title'] : 'Webinar Registration Page ' . $i );
+        // Get template content
+        $template_path = $page_templates[$i];
+        if ( file_exists( $template_path ) ) {
+            // Get the template content and process it for the database
+            ob_start();
+            // Define placeholder if template uses PHP variable
+            $webinar_id = '[WEBINAR_ID]';
+            include $template_path;
+            $template_content = ob_get_clean();
+            // Clean up the shortcode format for Gutenberg
+            $template_content = str_replace( 'echo do_shortcode(\'[wi_webinar_block id="\' . [WEBINAR_ID] . \'" block="reg_video_area" custom_video_url="" border="false"]\');', '[wi_webinar_block id="[WEBINAR_ID]" block="reg_video_area" custom_video_url="" border="false"]', $template_content );
+            $template_content = str_replace( 'echo do_shortcode(\'[wi_webinar_block id="\' . [WEBINAR_ID] . \'" block="reg_main_headline"]\');', '[wi_webinar_block id="[WEBINAR_ID]" block="reg_main_headline"]', $template_content );
+            $template_content = str_replace( 'echo do_shortcode(\'[wi_webinar_block id="\' . [WEBINAR_ID] . \'" block="reg_optin_section" readonly="false"]\');', '[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" readonly="false"]', $template_content );
+            $template_content = str_replace( 'echo do_shortcode(\'[webinarignition_footer]\');', '[webinarignition_footer]', $template_content );
+            $page_args = array(
+                'post_title'   => $page_title,
+                'post_type'    => 'page',
+                'post_content' => $template_content,
+                'post_status'  => 'publish',
+                'post_author'  => get_current_user_id(),
+            );
+            // Insert the page
+            $page_id = wp_insert_post( $page_args );
+            if ( $page_id ) {
+                // Set the webinar ID as meta for the page
+                update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaignID );
+                // Also set the meta box select for compatibility
+                update_post_meta( $page_id, 'webinarignitionx_meta_box_select', $campaignID );
+                // Optionally, you could also store which registration page this is
+                update_post_meta( $page_id, 'webinarignition_registration_page_number', $i );
+                // Set template
+                update_post_meta( $page_id, 'wi_reg_page_template', 'template-' . $i );
+                // Assign the custom block template for registration pages (no header/footer)
+                // Block templates use a different format: theme-slug//template-slug
+                update_post_meta( $page_id, '_wp_page_template', 'twentytwentyfive//page-webinar-registration' );
+                // IMPORTANT: Replace [WEBINAR_ID] placeholder with actual webinar ID
+                $updated_content = str_replace( '[WEBINAR_ID]', $campaignID, $template_content );
+                // Update the page content with the actual webinar ID
+                wp_update_post( array(
+                    'ID'           => $page_id,
+                    'post_content' => $updated_content,
+                ) );
+                $page_ids[] = $page_id;
+                // Ensure Twenty Twenty-Five theme is available for this registration page
+                webinarignition_ensure_twentytwentyfive_theme();
+                // Ensure the template exists in DB so it can be edited without ID errors
+                if ( class_exists( 'WebinarIgnition_Theme_Manager' ) ) {
+                    WebinarIgnition_Theme_Manager::ensure_template_in_db();
+                }
+            }
+        }
+    }
+    return $page_ids;
 }
 
 // Edit Campaign
@@ -1288,6 +1623,42 @@ function webinarignition_edit_callback() {
             $data[$key] = $value;
         }
     }
+    // Handle registration page selection from tab1 (multi-select array)
+    // Tab1 has priority - if it sends data, use it (allows selecting any pages)
+    if ( isset( $data['custom_registration_page'] ) && is_array( $data['custom_registration_page'] ) ) {
+        // Filter out empty values and ensure all are integers
+        $selected_pages = array_map( 'intval', array_filter( $data['custom_registration_page'] ) );
+        if ( !empty( $selected_pages ) ) {
+            $data['custom_registration_page'] = array_unique( $selected_pages );
+        } else {
+            // If no pages selected, set to empty array
+            $data['custom_registration_page'] = array();
+        }
+        // Remove tab9's selection since tab1 takes priority
+        unset($data['custom_registration_page_selected']);
+    } elseif ( isset( $data['custom_registration_page_selected'] ) && !empty( $data['custom_registration_page_selected'] ) ) {
+        $tab9_selected_pages = explode( ',', $data['custom_registration_page_selected'] );
+        $tab9_selected_pages = array_map( 'intval', array_filter( $tab9_selected_pages ) );
+        // Get existing selections from old_webinar_data to preserve tab1 selections
+        // $old_webinar_data is already fetched earlier in the function
+        $existing_selections = array();
+        if ( isset( $old_webinar_data->custom_registration_page ) && is_array( $old_webinar_data->custom_registration_page ) ) {
+            $existing_selections = array_map( 'intval', array_filter( $old_webinar_data->custom_registration_page ) );
+        }
+        // Merge tab9 selections with existing selections (preserve pages not in tab9)
+        $merged_selections = array_unique( array_merge( $existing_selections, $tab9_selected_pages ) );
+        if ( !empty( $merged_selections ) ) {
+            $data['custom_registration_page'] = $merged_selections;
+        } elseif ( !empty( $tab9_selected_pages ) ) {
+            $data['custom_registration_page'] = array_unique( $tab9_selected_pages );
+        }
+        unset($data['custom_registration_page_selected']);
+    }
+    // Handle empty color values - explicitly set to empty string if field is empty or not set
+    // This allows users to clear the color field and save it as empty
+    if ( !isset( $post_input['lp_optin_btn_color'] ) || trim( $post_input['lp_optin_btn_color'] ?? '' ) === '' ) {
+        $data['lp_optin_btn_color'] = '';
+    }
     // Convert Array To Object
     $object = webinarignition_array_to_object( $data );
     if ( strpos( $object->webinar_date, '-' ) ) {
@@ -1372,30 +1743,32 @@ function webinarignition_edit_callback() {
     $object->attendee_meeting_code = $attendee_meeting_code;
     $object->hunderedms_template_room_id = $room_id;
     $object->settings_language = $old_webinar_data->settings_language;
+    $object->custom_registration_pages = $old_webinar_data->custom_registration_pages;
+    $object->webinarURLName2 = ( !empty( $object->webinarURLName2 ) ? $object->webinarURLName2 : $object->webinar_desc );
     // Update Option Field:
     update_option( 'webinarignition_campaign_' . $id, $object );
     // Resave & Redo URL
-    $webinarName = $object->webinarURLName2;
+    $webinarName = ( !empty( $object->webinarURLName2 ) ? $object->webinarURLName2 : $object->webinar_desc );
     // Get Current Name From DB
     global $wpdb;
     $table_db_name = $wpdb->prefix . 'webinarignition';
     // Sanitize the input value
     $id = intval( $id );
     // Assuming $id is an integer
-    $webinars = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE id = %d", $id ), OBJECT );
+    $webinars = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE ID = %d", $id ), OBJECT );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery
     if ( count( $webinars ) ) {
         $webinar = $webinars[0];
         if ( $webinar->appname !== $webinarName ) {
-            $wpdb->update( $table_db_name, array(
+            $result = $wpdb->update( $table_db_name, array(
                 'appname' => $webinarName,
             ), array(
-                'id' => $id,
+                'ID' => $id,
             ) );
             // ReName permalink URL
             $my_post = array();
             $my_post['ID'] = $webinar->postID;
-            $my_post['post_name'] = $webinarName;
+            $my_post['post_title'] = $webinarName;
             wp_update_post( $my_post );
         }
     }
@@ -1670,12 +2043,6 @@ function webinarignition_after_auto_webinar_callback() {
 // Delete Campaign
 add_action( 'wp_ajax_webinarignition_delete_campaign', 'webinarignition_delete_campaign_callback' );
 function webinarignition_delete_campaign_callback() {
-    if ( !current_user_can( 'edit_posts' ) ) {
-        wp_send_json_error( [
-            'message' => 'Insufficient permissions',
-        ], 403 );
-        wp_die();
-    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -1714,6 +2081,91 @@ function webinarignition_delete_campaign_callback() {
     if ( !$has_old_webinars ) {
         set_transient( 'wi_has_old_webinars', 0 );
     }
-    wp_send_json_success();
-    wp_die();
+    // Delete related registration page templates
+    $registration_pages = get_posts( array(
+        'post_type'   => 'page',
+        'meta_key'    => 'webinarignitionx_webinar_id',
+        'meta_value'  => $ID,
+        'numberposts' => -1,
+        'fields'      => 'ids',
+    ) );
+    if ( !empty( $registration_pages ) ) {
+        foreach ( $registration_pages as $page_id ) {
+            wp_delete_post( $page_id, true );
+        }
+    }
 }
+
+// Function to fix existing registration pages with [WEBINAR_ID] placeholder
+function webinarignition_fix_existing_registration_pages() {
+    // Get all pages that have webinar meta
+    $pages = get_posts( array(
+        'post_type'      => 'page',
+        'posts_per_page' => -1,
+        'meta_query'     => array(array(
+            'key'     => 'webinarignitionx_webinar_id',
+            'compare' => 'EXISTS',
+        )),
+    ) );
+    $fixed_count = 0;
+    foreach ( $pages as $page ) {
+        // Check if the page content contains [WEBINAR_ID] placeholder
+        if ( strpos( $page->post_content, '[WEBINAR_ID]' ) !== false ) {
+            // Get the actual webinar ID from meta
+            $webinar_id = get_post_meta( $page->ID, 'webinarignitionx_webinar_id', true );
+            if ( !empty( $webinar_id ) ) {
+                // Replace the placeholder with actual webinar ID
+                $updated_content = str_replace( '[WEBINAR_ID]', $webinar_id, $page->post_content );
+                // Update the page
+                wp_update_post( array(
+                    'ID'           => $page->ID,
+                    'post_content' => $updated_content,
+                ) );
+                $fixed_count++;
+            }
+        }
+    }
+    return $fixed_count;
+}
+
+// AJAX handler to fix existing pages
+add_action( 'wp_ajax_webinarignition_fix_webinar_ids', 'webinarignition_fix_webinar_ids_callback' );
+function webinarignition_fix_webinar_ids_callback() {
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( 'Insufficient permissions' );
+        return;
+    }
+    if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
+        wp_send_json_error( 'Invalid security token' );
+        return;
+    }
+    $fixed_count = webinarignition_fix_existing_registration_pages();
+    wp_send_json_success( array(
+        'message'     => "Fixed {$fixed_count} registration pages",
+        'fixed_count' => $fixed_count,
+    ) );
+}
+
+// Debug function to check webinar ID replacement
+function webinarignition_debug_webinar_id_replacement() {
+    if ( !current_user_can( 'manage_options' ) || !is_admin() ) {
+        return;
+    }
+    // Check if we're editing a post
+    if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && $_GET['action'] === 'edit' ) {
+        $post_id = intval( $_GET['post'] );
+        $post = get_post( $post_id );
+        if ( $post ) {
+            $webinar_id = get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+            if ( !empty( $webinar_id ) ) {
+                $has_placeholder = strpos( $post->post_content, '[WEBINAR_ID]' ) !== false;
+                $has_actual_id = strpos( $post->post_content, $webinar_id ) !== false;
+                if ( $has_placeholder ) {
+                    error_log( "WebinarIgnition: WARNING - Post {$post_id} still contains [WEBINAR_ID] placeholder!" );
+                }
+            }
+        }
+    }
+}
+
+add_action( 'admin_init', 'webinarignition_debug_webinar_id_replacement' );

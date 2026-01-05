@@ -8,7 +8,6 @@
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 global $webinarignition_shortcode_params;
 
-$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
     $wi_shortcode_background_color = wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
 }
@@ -20,7 +19,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 }
 
 ?> 
-<div class="eventDate fixed-type delayed-dates <?php echo esc_attr( $uid ); ?> <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>"
+<div class="eventDate fixed-type delayed-dates <?php echo esc_attr( $uid ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {

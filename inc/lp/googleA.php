@@ -15,7 +15,7 @@ $results = $webinar_data;
 $data    = $leadinfo;
 
 // Webinar Info
-$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+$webinar_title = $results->webinarURLName2 ? $results->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
 $desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
 $host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
 

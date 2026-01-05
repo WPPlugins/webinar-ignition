@@ -153,7 +153,10 @@
         setupSettingsIconHandler() {
             $('body').on('click', '.settings-icon-air', (e) => {
                 e.preventDefault();
-                window.open(`${this.settings.webinar.webinar_permalink}?console`, '_blank');
+                // Get current URL from browser, strip query string and hash, then add console#/dashboard
+                const currentUrl = window.location.origin + window.location.pathname;
+                const consoleUrl = `${currentUrl}?console#/dashboard`;
+                window.open(consoleUrl, '_blank');
             });
         }
         
@@ -1548,7 +1551,7 @@
 
             
             // Set background transparency
-            this.setBackgroundTransparency(".timedUnderArea.test-7", cta.bg_transparency);
+            this.setBackgroundTransparency(`#overlayCta${ctaId} .timedUnderArea.test-7`, cta.bg_transparency);
             
             // Show the CTA, but preserve manual hide state if user manually hid it
             // The show icon is only visible when user clicks hide, so check that as the indicator
@@ -1759,21 +1762,19 @@
             const existingContent = $(`#tab-new-tab-content${ctaId}`);
             
             if (existingTab.length && existingContent.length) {
+                // Check if it was hidden (just toggled on)
+                const wasHidden = existingTab.closest('.wi-nav-item').css('display') === 'none';
+
                 // Show the nav item
                 existingTab.closest('.wi-nav-item').css('display', 'block');
                 $('#webinarSidebar').addClass("wi-col-lg-3");
                 $('#webinarVideo').addClass("wi-col-lg-9");
                 
-                // Only make it active if no other tab is currently active
+                // Only make it active if no other tab is currently active OR it was just revealed (toggled on)
                 const hasActiveTab = $('#webinarTabs .wi-nav-link.active:visible').length > 0;
-                if (!hasActiveTab) {
-                    // Remove active from all tabs first
-                    $('#webinarTabs .wi-nav-link').removeClass('active').attr('aria-selected', 'false');
-                    $('.wi-tab-content .wi-tab-pane').removeClass('active');
-                    
-                    // Make this tab active
-                    existingTab.addClass('active').attr('aria-selected', 'true');
-                    existingContent.addClass('active');
+                
+                if (!hasActiveTab || wasHidden) {
+                    this.activateSidebarCTATab(ctaId);
                 }
             }
         }

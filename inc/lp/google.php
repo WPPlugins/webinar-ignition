@@ -17,7 +17,7 @@ $data = $wpdb->get_row(
     OBJECT
 );
 // Webinar Info
-$webinar_title = $webinar_data->webinar_desc ? $webinar_data->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+$webinar_title = $webinar_data->webinarURLName2 ? $webinar_data->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
 $desc          = $webinar_data->webinar_desc ? $webinar_data->webinar_desc : __( 'Info for what you will learn on the webinar...', 'webinar-ignition' );
 $host          = $webinar_data->webinar_host ? $webinar_data->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
 

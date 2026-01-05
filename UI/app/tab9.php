@@ -1,5 +1,11 @@
 <?php
 if (! defined('ABSPATH')) exit; // Exit if accessed directly
+$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
+if ( ! empty( $settings_language ) ) {
+	switch_to_locale( $settings_language );
+	unload_textdomain( 'webinar-ignition' );
+	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+}
 ?>
 <div class="tabber wi-tab-design-and-shortcodes" id="tab9" style="display: none;">
 	<div class="titleBar">
@@ -15,6 +21,11 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 
 		<?php
+		// Get registration page data early to determine what to show
+		$webinar_id = $_GET['id'];
+		$registration_pages = get_webinar_registration_pages($webinar_id);
+		$has_registration_pages = $registration_pages && !empty($registration_pages);
+
 		webinarignition_display_edit_toggle(
 			' icon-picture',
 			esc_html__('Themes and Layouts', 'webinar-ignition'),
@@ -25,14 +36,266 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 		?>
 		<div id="wi_design_theme_layout" class="we_edit_area p-12">
 
+			<?php if ($has_registration_pages): ?>
+				<!-- Show Registration Page Templates First -->
+				<?php
+				$param_webinar_id = WebinarignitionManager::webinarignition_is_webinar_public($webinar_data) ? $webinar_data->id : $webinar_data->hash_id;
+				$default_registration_page_id = WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id);
+				
+				// Determine selected pages - prioritize registration pages over default webinar page
+				$first_reg_page_id = $registration_pages[0]->ID;
+				
+				$selected_page_id = isset($webinar_data->custom_registration_page) && !empty($webinar_data->custom_registration_page)
+					? (array) $webinar_data->custom_registration_page 
+					: array($first_reg_page_id);
+				$selected_page_id = is_array($selected_page_id) ? array_unique(array_filter($selected_page_id)) : $selected_page_id;
+				
+				$saved_registration_page = empty($webinar_data->default_registration_page) || get_post_type($webinar_data->default_registration_page) != 'page' 
+					? absint($first_reg_page_id) 
+					: absint($webinar_data->default_registration_page);
+				
+				// Ensure we have at least the first registration page selected
+				if (empty($selected_page_id)) {
+					$selected_page_id[] = $first_reg_page_id;
+				}
+				
+				// If saved page is not in registration pages, use first registration page
+				$reg_page_ids = array_map(function($page) { return $page->ID; }, $registration_pages);
+				if (!in_array($saved_registration_page, $reg_page_ids)) {
+					$saved_registration_page = $first_reg_page_id;
+				}
+				?>
+				
+				<div class="editSection flex flex-col px-20 py-25 bg-white">
+					<div class="inputTitle" style="float: none;width: 100%;">
+						<div class="inputTitleCopy text-md"><?php echo esc_html__('Registration Page Templates:', 'webinar-ignition'); ?></div>
+						<div class="inputTitleHelp"><?php echo esc_html__('Select your preferred registration page template. Click on a template to select it as your default registration page.', 'webinar-ignition'); ?></div>
+					</div>
+					
+					<div class="registration-pages-grid">
+					<?php
+					// Remove admin bar from preview
+					add_filter('show_admin_bar', function($show) {
+						if (isset($_GET['preview_frame'])) {
+							return false;
+						}
+						return $show;
+					});
+
+					foreach ($registration_pages as $page) {
+						$page_number = get_post_meta($page->ID, 'webinarignition_registration_page_number', true);
+						$page_url = get_permalink($page->ID);
+						// Add preview_frame parameter to hide admin bar in iframe
+						$page_url_with_preview = add_query_arg('preview_frame', '1', $page_url);
+						$template_name = get_post_meta($page->ID, 'wi_reg_page_template', true);
+						
+						// Check if this page is selected and if it's the default
+						$is_selected = in_array($page->ID, $selected_page_id);
+						$is_default = ($saved_registration_page == $page->ID);
+						$selection_class = $is_selected ? 'selected' : '';
+						$default_class = $is_default ? 'default-selected' : '';
+						?>
+						<div class="page-preview-container registration-template-selector <?php echo esc_attr($selection_class . ' ' . $default_class); ?>" 
+							 data-page-id="<?php echo esc_attr($page->ID); ?>"
+							 data-page-url="<?php echo esc_url($page_url); ?>"
+							 data-template="<?php echo esc_attr($template_name); ?>">
+							
+							<div class="page-preview-header">
+								<div class="template-selection-controls">
+									<!-- Hidden radio button for form submission -->
+									<input type="radio" 
+										   name="default_registration_page" 
+										   class="default_registration_page" 
+										   value="<?php echo esc_attr($page->ID); ?>" 
+										   data-page_url="<?php echo esc_url($page_url); ?>"
+										   <?php checked($is_default, true); ?>
+										   style="display: none;">
+									<h4 style="display: inline; margin: 0; font-size: 14px; font-weight: 600;">
+										<?php echo esc_html__('Template', 'webinar-ignition') . ' ' . esc_html($page_number); ?>
+										<?php if ($is_default): ?>
+											<span class="default-badge"><?php echo esc_html__('(Default)', 'webinar-ignition'); ?></span>
+										<?php endif; ?>
+									</h4>
+								</div>
+								<div class="template-actions">
+									<a href="<?php echo esc_url($page_url); ?>" target="_blank" class="preview-link" onclick="event.stopPropagation();">
+										<i class="icon-external-link"></i> <?php echo esc_html__('Preview', 'webinar-ignition'); ?>
+									</a>
+								</div>
+							</div>
+							
+							<div class="page-preview-frame-wrapper">
+								<iframe 
+									src="<?php echo esc_url($page_url_with_preview); ?>" 
+									class="page-preview-frame"
+									title="Registration Page <?php echo esc_attr($page_number); ?> Preview"
+									loading="lazy"
+									style="pointer-events: none;">
+								</iframe>
+								
+								<!-- Selection overlay -->
+								<div class="selection-overlay">
+									<div class="selection-indicator">
+										<i class="icon-ok-circle"></i>
+										<span><?php echo esc_html__('Selected', 'webinar-ignition'); ?></span>
+									</div>
+								</div>
+								
+								<!-- Click overlay to prevent iframe interactions -->
+								<div class="click-overlay"></div>
+							</div>
+						</div>
+						<?php
+					}
+					
+					// Add hidden input for custom_registration_page (multi-select equivalent)
+					?>
+					<input type="hidden" name="custom_registration_page_selected" id="custom_registration_page_selected" 
+						   value="<?php echo esc_attr(implode(',', $selected_page_id)); ?>" class="elem">
+					</div>
+					<script>
+						document.addEventListener("DOMContentLoaded", () => {
+							const iframes = document.querySelectorAll(".page-preview-frame");
+
+							// Function to mute video in an iframe
+							function muteVideoInIframe(iframe, retryCount = 0) {
+								const maxRetries = 20; // Try for up to 10 seconds (20 * 500ms)
+								
+								try {
+									const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+									if (!iframeDoc) {
+										if (retryCount < maxRetries) {
+											setTimeout(() => muteVideoInIframe(iframe, retryCount + 1), 500);
+										}
+										return;
+									}
+
+									// Try to find and click the mute button (class selector, not ID)
+									const muteButton = iframeDoc.querySelector(".wi_videoPlayerMute");
+									
+									// Also try to mute via videojs player if available
+									const videoPlayer = iframeDoc.getElementById("wi_ctaVideoPlayer");
+									
+									if (muteButton && muteButton.offsetParent !== null) {
+										// Button is visible, click it
+										muteButton.click();
+										console.log("Muted video via button in:", iframe.src);
+									} else if (videoPlayer) {
+										// Try to mute the video directly
+										try {
+											// Check if videojs is available
+											if (iframe.contentWindow.videojs && iframe.contentWindow.videojs.getPlayer) {
+												const player = iframe.contentWindow.videojs.getPlayer("wi_ctaVideoPlayer");
+												if (player) {
+													player.muted(true);
+													console.log("Muted video via videojs player in:", iframe.src);
+												} else if (retryCount < maxRetries) {
+													// Player not ready yet, retry
+													setTimeout(() => muteVideoInIframe(iframe, retryCount + 1), 500);
+												}
+											} else {
+												// Fallback: mute the video element directly
+												videoPlayer.muted = true;
+												console.log("Muted video element directly in:", iframe.src);
+											}
+										} catch (e) {
+											// If videojs method fails, try direct mute
+											videoPlayer.muted = true;
+											console.log("Muted video element directly (fallback) in:", iframe.src);
+										}
+									} else if (retryCount < maxRetries) {
+										// Neither button nor video found yet, retry
+										setTimeout(() => muteVideoInIframe(iframe, retryCount + 1), 500);
+									} else {
+										console.warn("Could not find mute button or video player in:", iframe.src);
+									}
+								} catch (err) {
+									if (retryCount < maxRetries) {
+										// Cross-origin or other error, retry
+										setTimeout(() => muteVideoInIframe(iframe, retryCount + 1), 500);
+									} else {
+										console.warn("Cannot access iframe (cross-origin?):", iframe.src, err);
+									}
+								}
+							}
+
+							// Process each iframe when it loads
+							iframes.forEach(iframe => {
+								iframe.addEventListener("load", () => {
+									// Wait a bit for the page to fully initialize, then try to mute
+									setTimeout(() => {
+										muteVideoInIframe(iframe);
+									}, 1000); // Initial delay to let scripts load
+								});
+								
+								// Also try immediately if iframe is already loaded
+								if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
+									setTimeout(() => {
+										muteVideoInIframe(iframe);
+									}, 1000);
+								}
+							});
+						});
+					</script>
+				</div>
+
+			<?php else: ?>
+				<!-- Show Legacy Template Selection for Existing Webinars -->
+				<?php
+				$fe_template 	= ! empty($webinar_data->fe_template) ? $webinar_data->fe_template : '';
+				$template_items = "$sitePath" . "images/lp1.png [lp],
+												$sitePath" . "images/lp2.png [ss],
+												$sitePath" . 'images/lp3.png [cp]';
+				$template_items = explode(',', $template_items);
+				?>
+
+				<div class="editSection wi-edit-section flex flex-col bg-white px-20 py-25">
+					<div class="inputTitle" style="float: none;width: 100%;">
+						<div class="inputTitleCopy text-md"><?php echo esc_html__('Registration Funnel Theme: ', 'webinar-ignition'); ?></div>
+						<div class="inputTitleHelp"><?php echo esc_html__('You can choose between the styles on the right. This is for the landing page/registration page and for the thank you page styles...', 'webinar-ignition'); ?></div>
+					</div>
+
+					<div class="wi-wrap">
+						<?php
+						$i = 0; // Counter
+						$selectedClass = '';
+
+						foreach ($template_items as $item) {
+
+							// parse value
+
+							$item = explode('[', $item);
+							$item[0] = trim($item[0]);
+							$item[1] = str_replace(']', '', $item[1]);
+
+							if ($fe_template == '' && $i == '0') {
+								// Is First Element && Data is null
+								$selectedClass = 'dub_select_image_selected';
+							}
+
+						?>
+							<div class="dub_select_image ds_fe_template <?php echo esc_attr($selectedClass); ?> <?php if ($fe_template == $item[1]) {
+																													echo 'dub_select_image_selected';
+																												} ?>" dsData="<?php echo esc_attr($item[1]); ?>" dsID="fe_template">
+
+								<img src="<?php echo esc_url($item[0]); ?>" />
+
+							</div>
+						<?php
+
+							++$i; // add to counter
+							$selectedClass = ''; // Reset Class
+						} //end foreach
+
+						?>
+					</div>
+					<br clear="all" />
+					<input type='hidden' class="elem" name="fe_template" id="fe_template" value="<?php echo esc_attr(isset($webinar_data->fe_template) ? $webinar_data->fe_template : 'lp'); ?>" />
+				</div>
+			<?php endif; ?>
 
 			<?php
-			$fe_template 	= ! empty($webinar_data->fe_template) ? $webinar_data->fe_template : '';
-			$template_items = "$sitePath" . "images/lp1.png [lp],
-											$sitePath" . "images/lp2.png [ss],
-											$sitePath" . 'images/lp3.png [cp]';
-			$template_items = explode(',', $template_items);
-
+			// Show webinar template selection for both cases
 			$webinar_template_selected = ! empty($webinar_data->webinar_template) ? $webinar_data->webinar_template : 'modern';
 
 			$webinar_templates = array(
@@ -43,54 +306,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 					'preview' => $sitePath . 'images/webip-classic.png',
 				),
 			);
-			?>
 
-			<div class="editSection wi-edit-section flex flex-col bg-white px-20 py-25">
-				<div class="inputTitle" style="float: none;width: 100%;">
-					<div class="inputTitleCopy text-md"><?php echo esc_html__('Registration Funnel Theme: ', 'webinar-ignition'); ?></div>
-					<div class="inputTitleHelp"><?php echo esc_html__('You can choose between the styles on the right. This is for the landing page/registration page and for the thank you page styles...', 'webinar-ignition'); ?></div>
-				</div>
-
-
-				<div class="wi-wrap">
-					<?php
-					$i = 0; // Counter
-					$selectedClass = '';
-
-					foreach ($template_items as $item) {
-
-						// parse value
-
-						$item = explode('[', $item);
-						$item[0] = trim($item[0]);
-						$item[1] = str_replace(']', '', $item[1]);
-
-						if ($fe_template == '' && $i == '0') {
-							// Is First Element && Data is null
-							$selectedClass = 'dub_select_image_selected';
-						}
-
-					?>
-						<div class="dub_select_image ds_fe_template <?php echo esc_attr($selectedClass); ?> <?php if ($fe_template == $item[1]) {
-																												echo 'dub_select_image_selected';
-																											} ?>" dsData="<?php echo esc_attr($item[1]); ?>" dsID="fe_template">
-
-							<img src="<?php echo esc_url($item[0]); ?>" />
-
-						</div>
-					<?php
-
-						++$i; // add to counter
-						$selectedClass = ''; // Reset Class
-					} //end foreach
-
-					?>
-				</div>
-				<br clear="all" />
-				<input type='hidden' class="elem" name="fe_template" id="fe_template" value="<?php echo esc_attr(isset($webinar_data->fe_template) ? $webinar_data->fe_template : 'lp'); ?>" />
-			</div>
-
-			<?php
 			if ($webinar_data && ! WebinarignitionPowerups::webinarignition_is_modern_template_enabled($webinar_data)) {
 			?>
 				<div style="display: none">
@@ -126,15 +342,19 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 					<input type='hidden' class="elem" name="webinar_template" id="webinar_template" value="<?php echo esc_attr($webinar_template_selected); ?>" />
 				</div>
-				</div>
 				<?php
 				if ($webinar_data && ! WebinarignitionPowerups::webinarignition_is_modern_template_enabled($webinar_data)) {
+				?>
+				</div>
+				<?php
+				}
 				?>
 		</div>
 
 
 
-	<?php } ?>
+	<?php 
+// } ?>
 
 
 	<?php
@@ -150,17 +370,10 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 
 	<?php if (! WebinarignitionPowerupsShortcodes::webinarignition_is_enabled($webinar_data)) {	?>
-
-
-
-
 		<div style="display: none;">
-
-
 		<?php
 	}
 		?>
-
 
 		<div id="wi_design_global_shortcodes" class="we_edit_area p-12">
 
@@ -191,7 +404,13 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 				?>
 			</div>
 		</div>
+		<?php
+		if (! WebinarignitionPowerupsShortcodes::webinarignition_is_enabled($webinar_data)) {
+		?>
 		</div>
+		<?php
+		}
+		?>
 
 		<?php
 
@@ -273,17 +492,11 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 			$webinarignition_shortcodes_is_list = false;
 		} else {
 		} //end if
-		if (! WebinarignitionPowerupsShortcodes::webinarignition_is_enabled($webinar_data)) {
-		?>
-	</div>
-<?php
-		}
 ?>
 
 <div class="bottomSaveArea">
 	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e('Save & Update', 'webinar-ignition'); ?></a>
 </div>
-
 
 </div>
 

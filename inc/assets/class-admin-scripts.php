@@ -42,8 +42,12 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                     $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
                     $fields_array = array(
                         array(
-                            'text'  => 'Webinar Link',
+                            'text'  => 'Webinar HTML link',
                             'value' => '{LINK}',
+                        ),
+                        array(
+                            'text'  => 'Webinar URL',
+                            'value' => '{WEBINARURL}',
                         ),
                         array(
                             'text'  => 'Date',
@@ -335,7 +339,7 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'support_staff_first_name'        => esc_html__( 'Support Staff First Name', 'webinar-ignition' ),
                 'provide_phone_number'            => esc_html__( 'Provide a phone number to send the SMS to.', 'webinar-ignition' ),
                 'sms_sent'                        => esc_html__( 'SMS has been sent.', 'webinar-ignition' ),
-                'saving'                          => esc_html__( 'Save', 'webinar-ignition' ),
+                'saving'                          => esc_html__( 'Creating the webinar at the moment …', 'webinar-ignition' ),
                 'ar_integration_test'             => esc_html__( 'AR Integration Test', 'webinar-ignition' ),
                 'in_order_to_test_ar'             => esc_html__( 'In order to test your AR integration setup, these steps may help:', 'webinar-ignition' ),
                 'click_the_button'                => __( 'Click the <strong>test button</strong> below.', 'webinar-ignition' ),
@@ -353,6 +357,8 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'save_past_message_new'           => esc_html__( 'Kindly select a future date instead of previous to save the webinar.', 'webinar-ignition' ),
                 'search_leads_placeholder'        => esc_html__( 'Transfer Leads ...', 'webinar-ignition' ),
                 'future_date_message_line_1'      => esc_html__( 'You have changed the webinar date & time,', 'webinar-ignition' ),
+                'invalid_json_alert_message'      => esc_html__( 'Invalid JSON — cannot format.', 'webinar-ignition' ),
+                'failed_read_alert_message'       => esc_html__( 'Failed to read file.', 'webinar-ignition' ),
                 'future_date_message_line_2'      => esc_html__( 'so the plugin will do the following', 'webinar-ignition' ),
                 'future_date_message_line_3'      => esc_html__( 'Set the master status to "countdown"', 'webinar-ignition' ),
                 'future_date_message_line_4'      => esc_html__( 'Set notifications for new registrations.', 'webinar-ignition' ),
@@ -360,6 +366,7 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                 'future_date_message_line_6'      => esc_html__( '3 options: Just click >Save & Update< settings, that will update the webinar start and not change participants list. | No. (Will delete participants list! You can export before) | Yes. Start re-notification immediately with "Confirmation e-mail"', 'webinar-ignition' ),
                 'future_date_NO_text'             => esc_html__( 'No', 'webinar-ignition' ),
                 'future_date_Yes_text'            => esc_html__( 'Yes', 'webinar-ignition' ),
+                'default_text'                    => esc_html__( '(Default)', 'webinar-ignition' ),
             );
             wp_localize_script( 'webinarignition-admin', 'WEBINARIGNITION', apply_filters( 'webinarignition_admin_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             if ( 'webinarignition_page_webinarignition_settings' === $screen->id ) {

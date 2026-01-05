@@ -276,4 +276,5 @@ function webinarignition_installer() {
 			// if ( get_option( 'webinarignition_enable_third_party_server' ) === false ) {
 			// 	update_option( 'webinarignition_enable_third_party_server', 1 );
 			// }
+			
 }

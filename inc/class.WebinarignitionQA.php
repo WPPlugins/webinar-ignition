@@ -18,42 +18,31 @@ class WebinarignitionQA {
 		return $table_db_name;
 	}
 
-	public static function webinarignition_get_chat_messages( $app_id, $email = null, $status = null, $where = '', $after_id = null ) {
+	public static function webinarignition_get_chat_messages( $app_id, $email = null, $status = null, $where = '' ) {
 		global $wpdb;
 		$table = self::webinarignition_get_table();
 
-		// Only fixed fragments; never concatenate user input into SQL (prevents UNION injection via last_message).
-		$allowed_extra = array(
-			'',
-			'AND status IN ("deleted")',
-			' AND status NOT IN ("deleted")',
-		);
-		if ( ! in_array( $where, $allowed_extra, true ) ) {
-			$where = '';
+		// Start with the basic query
+		$sql = "";
+
+		// Array to hold the values to prepare
+		$query_values = [$app_id];
+
+		// Check if $email is provided and not empty
+		if (!empty($email)) {
+			$query_values[] = $email;
+			if (!empty($where)) {
+				$chat_messages = $wpdb->get_results($wpdb->prepare("SELECT ID, name, email, question, status, created, type, parent_id, answer_text, attr3 FROM {$table} WHERE app_id = %d {$where} AND email = %s ORDER BY ID ASC", $query_values), ARRAY_A);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}else{
+				$chat_messages = $wpdb->get_results($wpdb->prepare("SELECT ID, name, email, question, status, created, type, parent_id, answer_text, attr3 FROM {$table} WHERE app_id = %d AND email = %s ORDER BY ID ASC", $query_values), ARRAY_A);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
+		}else{
+			if (!empty($where)) {
+				$chat_messages = $wpdb->get_results($wpdb->prepare("SELECT ID, name, email, question, status, created, type, parent_id, answer_text, attr3 FROM {$table} WHERE app_id = %d {$where} ORDER BY ID ASC", $query_values), ARRAY_A);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}else{
+				$chat_messages = $wpdb->get_results($wpdb->prepare("SELECT ID, name, email, question, status, created, type, parent_id, answer_text, attr3 FROM {$table} WHERE app_id = %d ORDER BY ID ASC", $query_values), ARRAY_A);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
 		}
-
-		$app_id = absint( $app_id );
-
-		$sql  = "SELECT ID, name, email, question, status, created, type, parent_id, answer_text, attr3 FROM `{$table}` WHERE app_id = %d";
-		$args = array( $app_id );
-
-		if ( '' !== $where ) {
-			$sql .= ' ' . ltrim( $where );
-		}
-
-		if ( null !== $after_id && false !== $after_id && '' !== $after_id ) {
-			$sql    .= ' AND ID > %d';
-			$args[] = absint( $after_id );
-		}
-
-		if ( ! empty( $email ) ) {
-			$sql   .= ' AND email = %s';
-			$args[] = $email;
-		}
-
-		$sql .= ' ORDER BY ID ASC';
-
-		$chat_messages = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		if ( empty( $chat_messages ) ) {
 			return array();
 		}

@@ -61,6 +61,12 @@ add_action( 'save_post', 'webinarignitionx_meta_box_save' );
 
 function webinarignitionx_meta_box_save( $post_id ) {
 
+	// Only run this on webinar pages
+	$webinar_id = get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+	if ( empty( $webinar_id ) ) {
+		return;
+	}
+
 	// Bail if we're doing an auto save
 	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 		return;

@@ -39,7 +39,7 @@ if ( !function_exists( 'webinarignition_get_webinar_title' ) ) {
         extract( webinarignition_get_global_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        echo ( !empty( $webinar_data->webinar_desc ) ? wp_kses_post( $webinar_data->webinar_desc ) : '' );
+        echo ( !empty( $webinar_data->webinarURLName2 ) ? wp_kses_post( $webinar_data->webinarURLName2 ) : wp_kses_post( $webinar_data->webinar_desc ) );
         $html = ob_get_clean();
         if ( !$display ) {
             return $html;
@@ -262,11 +262,11 @@ if ( !function_exists( 'webinarignition_get_lp_main_headline' ) ) {
 if ( !function_exists( 'webinarignition_get_video_area' ) ) {
     function webinarignition_get_video_area(  $webinar_data, $display = false, $content_width = null  ) {
         global $webinarignition_shortcode_params;
-        $settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
-        if ( !empty( $settings_language ) ) {
-            switch_to_locale( $settings_language );
+        $webinar_lang = ( isset( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : '' );
+        if ( !empty( $webinar_lang ) ) {
+            switch_to_locale( $webinar_lang );
             unload_textdomain( 'webinar-ignition' );
-            load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+            load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_lang . '.mo' );
         }
         $uid = wp_unique_id( 'ctaAreaVideo-' );
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
@@ -292,17 +292,24 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
                 $is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
                 wp_enqueue_style( 'webinarignition_video_css' );
                 wp_enqueue_script( 'webinarignition_video_js' );
-                $btn_color = ( isset( $webinar_data->lp_optin_btn_color ) && $webinar_data->lp_optin_btn_color !== '' ? $webinar_data->lp_optin_btn_color : '#74BB00' );
+                $btn_color = $webinar_data->lp_optin_btn_color;
                 $color_array = webinarignition_btn_color( $btn_color );
                 $hover_color = $color_array['hover_color'];
                 $text_color = $color_array['text_color'];
                 // Add dynamic inline styles
-                $dynamic_css = "\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button {\n\t\t\t\t\t\t\tbackground-color: {$btn_color};\n\t\t\t\t\t\t\tcolor: {$text_color};\n\t\t\t\t\t\t}\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button:hover {\n\t\t\t\t\t\t\tbackground-color: {$hover_color};\n\t\t\t\t\t\t\tcolor: {$text_color};\n\t\t\t\t\t\t}\n\t\t\t\t\t";
+                $dynamic_css = "\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button {\n\t\t\t\t\t\t\tbackground-color: {$btn_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button:hover {\n\t\t\t\t\t\t\tbackground-color: {$hover_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t";
                 wp_add_inline_style( 'webinarignition_main', $dynamic_css );
+                if ( !empty( $btn_color ) ) {
+                    $button_style = 'style="background-color: ' . esc_attr( $btn_color ) . ' !important; color: ' . esc_attr( $text_color ) . ';"';
+                } else {
+                    $button_style = '';
+                }
                 ?>
 
 					<div id="wi_ctaVideo">
-						<button class="wi_arrow_button button wiButton wiButton-block wiButton-lg addedArrow wi_videoPlayerUnmute">
+						<button class="wi_arrow_button button wiButton wiButton-block wiButton-lg addedArrow wi_videoPlayerUnmute wp-block-button__link" <?php 
+                echo $button_style;
+                ?> >
 							<?php 
                 echo esc_html( apply_filters( 'wi_cta_video_unmute_text', __( 'Unmute', 'webinar-ignition' ) ) );
                 ?>
@@ -795,6 +802,9 @@ if ( !function_exists( 'webinarignition_get_lp_optin_form_compact' ) ) {
 if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
     function webinarignition_generate_optin_form(  $webinar_data, $display = false  ) {
         $html = webinarignition_get_lp_block_template( $webinar_data, 'optin-form-generate.php' );
+        switch_to_locale( $webinar_data->webinar_lang );
+        unload_textdomain( 'webinar-ignition' );
+        load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
         if ( !$display ) {
             return $html;
         }
@@ -1707,7 +1717,7 @@ if ( !function_exists( 'webinarignition_get_lp_block_template' ) ) {
         ob_start();
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
         require_once WEBINARIGNITION_PATH . "inc/lp/partials/registration_page/{$path}";
-        WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+        // WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
         return ob_get_clean();
     }
 
@@ -4196,10 +4206,9 @@ if ( !function_exists( 'webinarignition_get_global_templates_vars' ) ) {
                     $getLiveIDByEmail = webinarignition_live_get_lead_by_email( $webinarId, $input_get['email'], $is_lead_protected );
                     $leadId = ( isset( $getLiveIDByEmail->ID ) ? $getLiveIDByEmail->ID : '' );
                 }
-                /*
-                				if ( ! empty( $_COOKIE[ 'we-trk-' . $webinarId ] ) ) {
-                					$leadId = ! empty( $input_get['lid'] ) ? $input_get['lid'] : $_COOKIE[ 'we-trk-' . $webinarId ];
-                				}*/
+                if ( !empty( $_COOKIE['we-trk-' . $webinarId] ) ) {
+                    $leadId = ( !empty( $input_get['lid'] ) ? $input_get['lid'] : $_COOKIE['we-trk-' . $webinarId] );
+                }
                 if ( !empty( $leadId ) ) {
                     $lead = webinarignition_get_lead_info( $leadId, $webinar_data );
                 }

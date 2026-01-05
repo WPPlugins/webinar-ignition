@@ -17,9 +17,7 @@ $checkKeys = [
 ];
 $shouldGenerateLiveCtas = false;
 foreach ( $checkKeys as $key ) {
-    error_log( "looping the keys: {$key}" );
     if ( isset( $results->{$key} ) && $results->{$key} !== '' ) {
-        error_log( "match found for {$key} with value: " . print_r( $results->{$key}, true ) );
         $shouldGenerateLiveCtas = true;
         break;
     }

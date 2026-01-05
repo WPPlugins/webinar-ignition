@@ -48,11 +48,12 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 <div class="wi-code-example-wrap grid-col-start mt-20 grid-col-end-3">
 	<h4>
-		<?php echo esc_html__('All Shortcodes', 'webinar-ignition'); ?>
+		<?php 
+		// echo esc_html__('All Shortcodes', 'webinar-ignition'); ?>
 	</h4>
 </div>
 
-
+<?php /*
 <div class="wi-code-example-wrap">
 	<?php
 	$webinarId = esc_attr($webinar_data->id);
@@ -71,3 +72,4 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 		<hr>
 	<?php } ?>
 </div>
+*/ ?>

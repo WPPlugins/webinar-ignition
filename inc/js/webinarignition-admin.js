@@ -8035,14 +8035,20 @@ jQuery(document).ready(function ($) {
         $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
     });
 
-    let url = $(".wi_webinar_preview_box.checked .default_registration_page").data("page_url");
-    $("#custom_registration_page-shareUrl-1").val(url);
-    $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
-    if ($("#auto_registration_page-shareUrl-1").length) {
-        $("#auto_registration_page-shareUrl-1").val(url + webinarignitionoegparama);
-    }
-    if ($("#auto_registration_page-shareUrl-2").length) {
-        $("#auto_registration_page-shareUrl-2").val(url + webinarignitiononeclickparama);
+    // Only set URL if there's a checked preview box (no auto-selection)
+    var $checkedBox = $(".wi_webinar_preview_box.checked .default_registration_page");
+    if ($checkedBox.length) {
+        var url = $checkedBox.data("page_url");
+        if (url) {
+            $("#custom_registration_page-shareUrl-1").val(url);
+            $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
+            if ($("#auto_registration_page-shareUrl-1").length) {
+                $("#auto_registration_page-shareUrl-1").val(url + webinarignitionoegparama);
+            }
+            if ($("#auto_registration_page-shareUrl-2").length) {
+                $("#auto_registration_page-shareUrl-2").val(url + webinarignitiononeclickparama);
+            }
+        }
     }
     $(".wi_webinar_preview_box").click(function () {
         var radioInput = $(this).find("input[type=radio][name=default_registration_page]");

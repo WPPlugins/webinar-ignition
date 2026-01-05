@@ -522,9 +522,6 @@ function webinarignition_display_general_settings_tab() {
         $email_verification = ( isset( $_POST['webinarignition_email_verification'] ) ? sanitize_text_field( $_POST['webinarignition_email_verification'] ) : '' );
         $email_verification = ( $email_verification ? absint( $email_verification ) : 0 );
         update_option( 'webinarignition_email_verification', absint( $email_verification ) );
-        $use_grid_custom_color = ( isset( $_POST['webinarignition_use_grid_custom_color'] ) ? sanitize_text_field( $_POST['webinarignition_use_grid_custom_color'] ) : '' );
-        $use_grid_custom_color = ( $use_grid_custom_color ? absint( $use_grid_custom_color ) : 0 );
-        update_option( 'webinarignition_use_grid_custom_color', absint( $use_grid_custom_color ) );
         update_option( 'webinarignition_email_verification_template', sanitize_textarea_field( filter_input( INPUT_POST, 'webinarignition_email_verification_template' ) ) );
         $post_webinarignition_registration_auto_login = sanitize_text_field( $_POST['webinarignition_registration_auto_login'] );
         $webinarignition_enable_honeypot_field = ( isset( $_POST['webinarignition_enable_honeypot_field'] ) ? sanitize_text_field( $_POST['webinarignition_enable_honeypot_field'] ) : 0 );
@@ -564,7 +561,6 @@ function webinarignition_display_general_settings_tab() {
     $webinarignition_registration_auto_login = absint( get_option( 'webinarignition_registration_auto_login', 1 ) );
     $webinarignition_enable_honeypot_field = absint( get_option( 'webinarignition_enable_honeypot_field', 1 ) );
     $webinarignition_email_verification = get_option( 'webinarignition_email_verification', 0 );
-    $webinarignition_use_grid_custom_color = get_option( 'webinarignition_use_grid_custom_color', 0 );
     $webinarignition_email_verification_template = WebinarignitionManager::webinarignition_get_webinarignition_email_verification_template();
     $webinarignition_auto_login_password_email = absint( get_option( 'webinarignition_auto_login_password_email', 0 ) );
     $webinarignition_hide_top_admin_bar = absint( get_option( 'webinarignition_hide_top_admin_bar', 1 ) );

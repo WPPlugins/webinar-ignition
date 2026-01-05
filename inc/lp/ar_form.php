@@ -79,7 +79,7 @@
 						?><input type="hidden" name="<?php echo esc_attr( $webinar_data->ar_mailing_list ); ?>" id="ar-mailing-list" value="yes" /><?php
 						break;
 					case 'ar_webinar_title':
-						?><input type="hidden" name="<?php echo esc_attr( $webinar_data->ar_webinar_title ); ?>" id="ar-webinar-title" value="<?php echo esc_html( $webinar_data->webinar_desc ); ?>" /><?php
+						?><input type="hidden" name="<?php echo esc_attr( $webinar_data->ar_webinar_title ); ?>" id="ar-webinar-title" value="<?php echo esc_html( $webinar_data->webinarURLName2 ); ?>" /><?php
 						break;
 					case 'ar_webinar_host':
 						?><input type="hidden" name="<?php echo esc_attr( $webinar_data->ar_webinar_host ); ?>"  id="ar-webinar-host" value="<?php echo esc_html( $webinar_data->webinar_host ); ?>" /><?php

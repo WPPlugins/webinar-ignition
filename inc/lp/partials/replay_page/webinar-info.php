@@ -27,7 +27,7 @@ $uid = wp_unique_id( $prefix );
 			<?php webinarignition_display( $webinar_data->webinar_info_block_desc, __( 'What You Will Learn:', 'webinar-ignition' ) ); ?>
 		</div>
 		<div class="webinarInfoCopy">
-			<?php webinarignition_display( $webinar_data->webinar_desc, __( 'In this webinar, you will learn everything you need to know about the webinar...', 'webinar-ignition' ) ); ?>
+			<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'In this webinar, you will learn everything you need to know about the webinar...', 'webinar-ignition' ) ); ?>
 		</div>
 	</div>
 </div>

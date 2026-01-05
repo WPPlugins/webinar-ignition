@@ -58,9 +58,14 @@ class WebinarignitionManager {
 
 		$webinar_data = get_option( 'webinarignition_campaign_' . $id );
 		
+		// Safety check: If webinar_data is false, log and return false
+		if ( ! $webinar_data ) {
+			return false;
+		}
+		
 		$id_to_hash = get_option( 'webinarignition_map_campaign_id_to_hash', array() );
 
-		if ( ! empty( $id_to_hash[ $id ] ) && $id_to_hash[ $id ] && $webinar_data ) {
+		if ( ! empty( $id_to_hash[ $id ] ) && $id_to_hash[ $id ] && $webinar_data && is_object( $webinar_data ) ) {
 			$webinar_data->hash_id = $id_to_hash[ $id ];
 		}
 		$webinar_data = self::webinarignition_trimObject($webinar_data);
@@ -115,7 +120,6 @@ class WebinarignitionManager {
 			] );
 
 			if ( is_wp_error( $response ) ) {
-				error_log( '100ms API error: ' . $response->get_error_message() );
 				return false;
 			}
 
@@ -216,10 +220,6 @@ class WebinarignitionManager {
 
 	public static function webinarignition_get_webinar_record_by_id( $webinar_id, $type = 'a_array' ) {
 		global $wpdb;
-		$webinar_id = absint( $webinar_id );
-		if ( ! $webinar_id ) {
-			return null;
-		}
 		$table = "{$wpdb->prefix}webinarignition";
 
 		if ( 'object' === $type ) {
@@ -256,7 +256,6 @@ class WebinarignitionManager {
 		$mopath = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
 
 		$current_locale = self::webinarignition_get_current_locale();
-
 		if ( isset( $webinar_data->webinar_lang ) && ! empty( $webinar_data->webinar_lang ) && $current_locale !== $webinar_data->webinar_lang ) {
 			$switched = switch_to_locale( $webinar_data->webinar_lang );
 			if ( $switched ) {
@@ -275,7 +274,7 @@ class WebinarignitionManager {
 		$current_locale = self::webinarignition_get_current_locale();
 
 		if ( isset( $webinar_data->webinar_lang ) && ! empty( $webinar_data->webinar_lang ) && $current_locale === $webinar_data->webinar_lang ) {
-			restore_previous_locale();
+			// restore_previous_locale();
 		}
 	}
 
@@ -297,6 +296,11 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_is_webinar_public( $webinar_data ) {
+		// Safety check: If webinar_data is not an object, assume public
+		if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+			return true; // Default to public if data is invalid
+		}
+		
 		$webinar_access = ! empty( $webinar_data->protected_webinar_id ) ? $webinar_data->protected_webinar_id : 'public';
 
 		return 'public' === $webinar_access;
@@ -1008,7 +1012,12 @@ class WebinarignitionManager {
 
 		$webinar_data = get_option( 'webinarignition_campaign_' . $id );
 
-		if ( $webinar_data && empty( $webinar_data->host_presenters_url ) ) {
+		// Safety check: If webinar_data is false or not an object, return empty string
+		if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+			return '';
+		}
+
+		if ( empty( $webinar_data->host_presenters_url ) ) {
 
 			$host_presenters_url = sha1( serialize( $webinar_data ) . time() . 'host_presenters_url' );
 			$webinar_data->host_presenters_url = $host_presenters_url;
@@ -1018,11 +1027,16 @@ class WebinarignitionManager {
 			return $webinar_data->host_presenters_url;
 		}
 
-		return '';
+		return isset( $webinar_data->host_presenters_url ) ? $webinar_data->host_presenters_url : '';
 	}
 
 	public static function webinarignition_get_support_stuff_url( $id ) {
 		$webinar_data = get_option( 'webinarignition_campaign_' . $id );
+
+		// Safety check: If webinar_data is false or not an object, return a default URL
+		if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+			return sha1( 'default_support_stuff_url_' . $id . time() );
+		}
 
 		if ( empty( $webinar_data->support_stuff_url ) ) {
 			$support_stuff_url = sha1( serialize( $webinar_data ) . time() . 'support_stuff_url' );

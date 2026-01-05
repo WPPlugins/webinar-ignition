@@ -55,7 +55,7 @@ class WebinarignitionEmailManager {
 		}
 		$email_body = str_replace( '{LEAD_NAME}', $name, $email_body );
 		$email_body = str_replace( '{NAME}', $name, $email_body );
-		$email_body = str_replace( '{TITLE}', $webinar_data->webinar_desc, $email_body );
+		$email_body = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $email_body );
 		$email_body = str_replace( '{HOST}', $webinar_data->webinar_host, $email_body );
 		$email_body = str_replace( '{YEAR}', gmdate( 'Y' ), $email_body );
 		$email_body = str_replace( '{EMAIL}', ! empty( $lead->email ) ? $lead->email : '', $email_body );
@@ -91,6 +91,7 @@ class WebinarignitionEmailManager {
 		}
 		$webinar_landing_page = $webinar_landing_page.'&webinar';
 		$webinar_landing_link = $webinar_landing_page.'&webinar';
+		$email_body = str_replace( '{WEBINARURL}', $webinar_landing_page, $email_body );
 
 		if ( empty( $args['is_sms'] ) ) {
 			$webinar_landing_page = sprintf( '<a target="_blank" href="%s">%s</a>', $webinar_landing_page, __( 'Join the webinar!', 'webinar-ignition' ) );
@@ -282,7 +283,7 @@ function generate_ics_file($event_data) {
 
 
 	// Webinar Info
-	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$webinar_title = $results->webinarURLName2 ? $results->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
 	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
 	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
 
@@ -364,7 +365,7 @@ function generate_renotification_ics_file($event_data) {
 	
 
 	// Webinar Info
-	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$webinar_title = $results->webinarURLName2 ? $results->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
 	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
 	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
 
@@ -383,6 +384,9 @@ function generate_renotification_ics_file($event_data) {
 	$timezone_sign   = $timezone[0];
 	$timezone_offset = str_pad( str_replace( '0', '', substr( $timezone, 1 ) ), 4, '0', STR_PAD_BOTH );	
 	$date      		 = DateTime::createFromFormat( 'm-d-Y h:i A', $event_data['webdate']. ' '. $event_data['webtime'], new DateTimeZone( $timezone_offset ) );	
+	if ($date === false) {
+		$date      		 = DateTime::createFromFormat( 'm-d-Y H:i', $event_data['webdate']. ' '. $event_data['webtime'], new DateTimeZone( $timezone_offset ) );	
+	}
 	if ( ! defined( 'WEBINARIGNITION_DATE_FORMAT' ) ) {
 		define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
 	}
@@ -431,7 +435,7 @@ function generate_icsA_file($event_data) {
 		return false;
 	}
 	// Webinar Info
-	$webinar_title = $results->webinar_desc ? $results->webinar_desc : __( 'Webinar Title', 'webinar-ignition' );
+	$webinar_title = $results->webinarURLName2 ? $results->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
 	$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
 	$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
 

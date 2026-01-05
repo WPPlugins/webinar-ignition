@@ -31,17 +31,12 @@ function webinarignition_get_webinar() {
 	wp_send_json_success(array(
 		'webinar' => $webinar,
 	));
-	wp_die();
-
 }
 
 
 add_action( 'wp_ajax_webinarignition_save_on_air_settings', 'webinarignition_save_on_air_settings' );
 function webinarignition_save_on_air_settings() {
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
-		wp_die();
-	}
+
 	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
 		wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
 		exit;
@@ -49,8 +44,6 @@ function webinarignition_save_on_air_settings() {
 
 	if ( ! isset( $_POST['id'] ) || ! is_numeric( $_POST['id'] ) ) {
 		wp_send_json_error( array( 'error' => 'Invalid Webinar ID' ) );
-		wp_die();
-
 	}
 
 	$id = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : null;
@@ -60,8 +53,6 @@ function webinarignition_save_on_air_settings() {
 	$onairStatus = sanitize_text_field( wp_unslash( $_POST['onair_status'] ) );
 	if ( ! in_array( $onairStatus, array( 'on', 'off' ), true ) ) {
 		wp_send_json_error( array( __( 'on air message could not be toggled', 'webinar-ignition' ) ) );
-		wp_die();
-
 	}
 
 	$option->air_toggle = $onairStatus;
@@ -81,17 +72,12 @@ function webinarignition_save_on_air_settings() {
 	update_option( $optionName, $option );
 
 	wp_send_json_success();
-	wp_die();
-
 }
 
 
 add_action( 'wp_ajax_webinarignition_toggle_on_air_message', 'webinarignition_toggle_on_air_message' );
 function webinarignition_toggle_on_air_message() {
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
-		wp_die();
-	}
+
 	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
 		wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
 		exit;
@@ -99,7 +85,6 @@ function webinarignition_toggle_on_air_message() {
 
 	if ( ! isset( $_POST['id'] ) || ! is_numeric( $_POST['id'] ) ) {
 		wp_send_json_error( array( 'error' => __( 'Invalid Webinar ID', 'webinar-ignition' ) ) );
-		wp_die();
 	}
 
 	$webinar_id = sanitize_text_field( wp_unslash( $_POST['id'] ) );
@@ -108,30 +93,23 @@ function webinarignition_toggle_on_air_message() {
 
 	if ( ! isset( $_POST['onair_status'] ) ) {
 		wp_send_json_error( array( __( 'on air status is required', 'webinar-ignition' ) ) );
-		wp_die();
 	}
 
 	$onairStatus = sanitize_text_field( wp_unslash( $_POST['onair_status'] ) );
 	if ( ! in_array( $onairStatus, array( 'on', 'off' ), true ) ) {
 		wp_send_json_error( array( __( 'on air message could not be toggled', 'webinar-ignition' ) ) );
-		wp_die();
 	}
 
 	$option->air_toggle = $onairStatus;
 	update_option( $optionName, $option );
 
 	wp_send_json_success();
-	wp_die();
 }
 
 add_action( 'wp_ajax_webinarignition_get_leads', 'webinarignition_get_leads' );
 
 function webinarignition_get_leads() {
 
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
-		wp_die();
-	}
 	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
 		wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
 		exit;

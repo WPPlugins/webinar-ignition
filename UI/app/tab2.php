@@ -4,6 +4,12 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
+if ( !empty( $settings_language ) ) {
+    switch_to_locale( $settings_language );
+    unload_textdomain( 'webinar-ignition' );
+    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+}
 /**
  * @var $webinar_data
  */
@@ -357,9 +363,9 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'This is the text that is shown above the video as it loads...', 'webinar-ignition' ),
         esc_html__( 'Ex. Please Wait - Webinar Is Loading...', 'webinar-ignition' )
     );
-    switch_to_locale( $webinar_data->webinar_lang );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+    // switch_to_locale( $webinar_data->webinar_lang );
+    // unload_textdomain( 'webinar-ignition' );
+    // load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
     webinarignition_display_option(
         $input_get['id'],
         $webinar_data->webinar_live_overlay,
@@ -369,9 +375,9 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         esc_html__( 'enabled', 'webinar-ignition' ) . ' [1], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [0]'
     );
     restore_previous_locale();
-    switch_to_locale( $webinar_data->webinar_lang );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+    // switch_to_locale( $webinar_data->webinar_lang );
+    // unload_textdomain( 'webinar-ignition' );
+    // load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
     webinarignition_display_option(
         $input_get['id'],
         $webinar_data->webinar_show_videojs_controls,
@@ -404,7 +410,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
     ?>
 				<?php 
     $kb_iframe_url = 'https://webinarignition.tawk.help/article/auto-webinar-setting-up-an-evergreen-webinar';
-    $kb_iframe_link = sprintf( '<a href="%s" target="_blank">%s</a>', esc_url( $kb_iframe_url ), esc_html__( 'See whole KB article about evergreen webinars.', 'webinar-ignition' ) );
+    $kb_iframe_link = sprintf( '<a href="%s" target="_blank">%s</a>', esc_url( $kb_iframe_url ), esc_html__( 'See whole KB article about Evergreen Webinars.', 'webinar-ignition' ) );
     echo esc_html( $kb_iframe_link );
     ?>
 			</p>
@@ -506,9 +512,15 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 </div>
 
 <?php 
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
+if ( !empty( $settings_language ) ) {
+    switch_to_locale( $settings_language );
+    unload_textdomain( 'webinar-ignition' );
+    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+}
+// switch_to_locale( $webinar_data->webinar_lang );
+// unload_textdomain( 'webinar-ignition' );
+// load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 if ( $webinar_data->webinar_date == 'AUTO' ) {
     webinarignition_display_edit_toggle(
         'money',

@@ -154,7 +154,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 													<div class="ticketInfoNewHeadline">
 														<?php
 														webinarignition_display(
-															$webinar_data->webinar_desc,
+															$webinar_data->webinarURLName2,
 															__('Webinar Event Title', 'webinar-ignition')
 														);
 														?>

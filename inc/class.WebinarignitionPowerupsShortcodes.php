@@ -461,7 +461,7 @@ class WebinarignitionPowerupsShortcodes {
 		$imprint_page           = wi_get_page_by_title( 'Imprint' );
 		$imprint_page           = empty( $imprint_page ) ? wi_get_page_by_title( 'Impressum' ) : $imprint_page;
 		$imprint_page_url       = ! empty( $imprint_page ) ? get_permalink( $imprint_page->ID ) : '';
-		$imprint_page_link      = '<a href="' . $imprint_page_url . '" target="_blank">' . $imprint_page->post_title . '</a>';
+		$imprint_page_link      = is_object( $imprint_page ) && $imprint_page ? '<a href="' . $imprint_page_url . '" target="_blank">' . $imprint_page->post_title . '</a>' : '';
 		$footer_copy            = is_object( $imprint_page ) ? str_replace( '{imprint}', $imprint_page_link, $footer_copy ) : str_replace( '{imprint}', ' ', $footer_copy );
 		return $footer_copy;
 	}
@@ -610,13 +610,24 @@ class WebinarignitionPowerupsShortcodes {
 
 		$template_cb = $template_cb_array[ $block ]['cb'];
 
+		// Store locale before switching to track if we actually changed it
+		$locale_before = WebinarignitionManager::webinarignition_get_current_locale();
+		
 		// Switch to webinar language before getting shortcode HTML
 		WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+		
+		// Check if locale was actually changed
+		$locale_after = WebinarignitionManager::webinarignition_get_current_locale();
+		$locale_was_changed = ( $locale_before !== $locale_after );
 
 		$html = $template_cb( $webinar_data );
 
-		// Restore back to previous language after getting shortcode HTML
-		WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+		// Only restore locale if we actually changed it
+		// This prevents restoring when template already set the locale (e.g., on registration pages)
+		// Critical: if we don't restore when we DID change it, subsequent shortcodes will use the wrong locale
+		if ( $locale_was_changed ) {
+			WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+		}
 
 		return $html;
 	}

@@ -88,6 +88,10 @@ if ( ! isset( $campaignID ) ) {
 				|| ( $num != 3 && $time - strtotime( $notification_date ) >= 0 && ( ( strtotime( $notification_date ) >= $time - 2700 ) )  ) // all others
 			)
 		) {
+			$webinar_data->webinar_timezone = ! empty( $webinar_data->webinar_timezone )
+				&& in_array( $webinar_data->webinar_timezone, timezone_identifiers_list(), true )
+				? $webinar_data->webinar_timezone
+				: wp_timezone_string();
 			$dateInWebinarTz = new DateTime( 'now', new DateTimeZone( $webinar_data->webinar_timezone ) );
 			$dateInWebinarTz->setTime( 0, 0 ); // Set the time to the start of the day (midnight)
 			$formattedDate = $dateInWebinarTz->format( 'm-d-Y' );

@@ -20,11 +20,16 @@ if($webinar_type == 'live'){
 	$lead_timezone = $lead->lead_browser_and_os != '' ? $lead->lead_browser_and_os : $webinar_data->webinar_timezone;
 
 	$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+	if($webinarDateObject === false){
+		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+	}
 	$webinarTime = $webinarDateObject->format($webinar_data->time_format);
 
 	$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
 	$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-	
+	if($webinarDateObject === false){
+		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+	}
 	$webinarDateObject->setTimezone(new DateTimeZone($lead_timezone));
 	$webinarTime = $webinarDateObject->format($webinar_data->time_format);
 	$webinarDateObject = $webinarDateObject->format('m-d-Y');
@@ -35,6 +40,9 @@ if($webinar_type == 'live'){
 }else{
 	if($webinar_data->lp_schedule_type == 'fixed'){
 		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->auto_date_fixed_submit. ' ' . $webinar_data->auto_time_fixed_submit, new DateTimeZone( $webinar_data->auto_timezone_fixed  ) );
+		if($webinarDateObject === false){
+			$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->auto_date_fixed_submit. ' ' . $webinar_data->auto_time_fixed_submit, new DateTimeZone( $webinar_data->auto_timezone_fixed  ) );	
+		}
 		$lead_timezone = $lead->lead_timezone;
 		$webinarDateObject->setTimezone(new DateTimeZone($lead->lead_timezone));
 		$webinarTime = $webinarDateObject->format($webinar_data->time_format);

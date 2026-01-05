@@ -30,7 +30,7 @@ if (! empty($is_list)) {
 				--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 			</p>
 			<p class="text-base text-light">
-				<?php echo esc_html__('Webinar Title', 'webinar-ignition'); ?>: <?php echo ! empty($webinar_data->webinar_desc) ? esc_attr($webinar_data->webinar_desc) : ''; ?>
+				<?php echo esc_html__('Webinar Title', 'webinar-ignition'); ?>: <?php echo ! empty($webinar_data->webinarURLName2) ? esc_attr($webinar_data->webinarURLName2) : esc_attr($webinar_data->webinar_desc); ?>
 			</p>
 
 

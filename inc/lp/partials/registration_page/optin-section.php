@@ -183,4 +183,4 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 			<?php 
 }
 //end if
-WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+// WebinarignitionManager::webinarignition_restore_locale( $webinar_data );

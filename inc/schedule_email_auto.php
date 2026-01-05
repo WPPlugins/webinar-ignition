@@ -216,7 +216,6 @@ if ( ! isset( $campaignID ) ) {
 
 					// Check if the DateTime object was created successfully
 					if ($date_picked === false) {
-						error_log('Failed to create DateTime object. Invalid format: ' . $input_date);
 						return; // Handle the error or return early
 					}
 

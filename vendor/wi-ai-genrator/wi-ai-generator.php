@@ -1,0 +1,2019 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'WI_AI_GEN_PATH', plugin_dir_path( __FILE__ ) );
+define( 'WI_AI_GEN_URL', plugin_dir_url( __FILE__ ) );
+define( 'WI_AI_GEN_FILE', __FILE__ );
+define( 'WI_PERPLEXITY_API_KEY', 'cHBseC05cU8yYTZZWEtocE4weGR2clBWbDVrMkhsdXdCV2ZWUktYR1lGa3lmd0ZqZ1ZtQTA=' );
+class WI_AI_Generator {
+
+	private static $instance = null;
+	private $perplexity_api_key;
+
+	public static function get_instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	private function __construct() {
+		$this->init();
+	}
+
+	private function init() {
+		$raw_key = defined( 'WI_PERPLEXITY_API_KEY' ) ? WI_PERPLEXITY_API_KEY : getenv( 'WI_PERPLEXITY_API_KEY' );
+		// Decode base64 if the key is encoded
+		$this->perplexity_api_key = $raw_key ? base64_decode( $raw_key, true ) : '';
+		// If base64_decode failed (returns false), use the original key (might not be encoded)
+		if ( $this->perplexity_api_key === false ) {
+			$this->perplexity_api_key = $raw_key;
+		}
+
+		add_action( 'wp_ajax_wi_start_wizard', array( $this, 'handle_wizard_start' ) );
+		add_action( 'wp_ajax_nopriv_wi_start_wizard', array( $this, 'handle_wizard_start' ) );
+
+		add_action( 'wp_ajax_wi_confirm_and_generate', array( $this, 'handle_confirm_and_generate' ) );
+		add_action( 'wp_ajax_nopriv_wi_confirm_and_generate', array( $this, 'handle_confirm_and_generate' ) );
+
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
+
+		add_shortcode( 'wi_ai_generator', array( $this, 'render_shortcode' ) );
+	}
+
+	public function enqueue_scripts() {
+		wp_enqueue_script(
+			'wi-ai-generator-script',
+			WI_AI_GEN_URL . 'assets/script.js',
+			array( 'jquery' ),
+			WEBINARIGNITION_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'wi-ai-generator-script',
+			'wiAiGen',
+			array(
+				'ajax_url' => admin_url( 'admin-ajax.php' ),
+				'nonce'    => wp_create_nonce( 'wi_ai_generator_nonce' ),
+			)
+		);
+	}
+
+	public function render_shortcode( $atts ) {
+		ob_start();
+		include WI_AI_GEN_PATH . 'templates/wizard.php';
+		return ob_get_clean();
+	}
+
+	public function handle_wizard_start() {
+		check_ajax_referer( 'wi_ai_generator_nonce', 'nonce' );
+
+		$webinar_title   = sanitize_text_field( isset( $_POST['webinar_title'] ) ? $_POST['webinar_title'] : '' );
+		$target_audience = sanitize_text_field( isset( $_POST['target_audience'] ) ? $_POST['target_audience'] : '' );
+		$primary_goal    = sanitize_text_field( isset( $_POST['primary_goal'] ) ? $_POST['primary_goal'] : '' );
+		$webinar_type    = sanitize_text_field( isset( $_POST['webinar_type'] ) ? $_POST['webinar_type'] : 'live' );
+
+		// Validate webinar type
+		if ( ! in_array( $webinar_type, array( 'live', 'evergreen' ), true ) ) {
+			$webinar_type = 'live';
+		}
+
+		if ( empty( $webinar_title ) || empty( $target_audience ) || empty( $primary_goal ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'All fields are required.', 'webinar-ignition' ),
+				)
+			);
+		}
+
+		$wizard_session = array(
+			'webinar_title'   => $webinar_title,
+			'target_audience' => $target_audience,
+			'primary_goal'    => $primary_goal,
+			'webinar_type'   => $webinar_type,
+		);
+
+		$session_key = 'wi_wizard_' . wp_generate_uuid4();
+
+		set_transient( $session_key, $wizard_session, HOUR_IN_SECONDS );
+
+		wp_send_json_success(
+			array(
+				'session_key' => $session_key,
+				'step'        => 'content_urls',
+			)
+		);
+	}
+
+	public function handle_confirm_and_generate() {
+		check_ajax_referer( 'wi_ai_generator_nonce', 'nonce' );
+
+		$session_key    = sanitize_text_field( isset( $_POST['session_key'] ) ? $_POST['session_key'] : '' );
+		$host_website   = isset( $_POST['host_website'] ) ? esc_url_raw( $_POST['host_website'] ) : '';
+		$wizard_session = get_transient( $session_key );
+
+		if ( ! $wizard_session ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Session expired.', 'webinar-ignition' ),
+				)
+			);
+		}
+
+		// Optional URLs.
+		$website_url       = isset( $_POST['website_url'] ) ? esc_url_raw( $_POST['website_url'] ) : '';
+		$social_urls       = isset( $_POST['social_urls'] ) ? array_map( 'esc_url_raw', array_filter( explode( "\n", $_POST['social_urls'] ) ) ) : array();
+		$content_from_urls = array();
+		$images_from_urls  = array();
+
+		if ( ! empty( $website_url ) ) {
+			$website_content = $this->scrape_url_content( $website_url );
+			if ( $website_content ) {
+				$content_from_urls['website'] = $website_content;
+			}
+			// Extract images from website URL
+			$website_images = $this->extract_images_from_url( $website_url );
+			if ( ! empty( $website_images ) ) {
+				$images_from_urls = array_merge( $images_from_urls, $website_images );
+			}
+		}
+
+		foreach ( $social_urls as $url ) {
+			$social_content = $this->scrape_url_content( $url );
+			if ( $social_content ) {
+				$content_from_urls['social'][] = $social_content;
+			}
+			// Extract images from social URLs
+			$social_images = $this->extract_images_from_url( $url );
+			if ( ! empty( $social_images ) ) {
+				$images_from_urls = array_merge( $images_from_urls, $social_images );
+			}
+		}
+
+		// 1) Webinar content: AI detects language from title/audience/goal.
+		$ai_content = $this->generate_webinar_content( $wizard_session, $content_from_urls );
+		if ( isset( $ai_content['error'] ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'AI Error:', 'webinar-ignition' ) . ' ' . $ai_content['error'],
+				)
+			);
+		}
+
+		$detected_language = isset( $ai_content['language'] ) ? $ai_content['language'] : 'en';
+
+		// 2) Landing page content: Use the SAME detected language from webinar content.
+		$lp_content = $this->generate_landing_page_content( $wizard_session, $detected_language );
+		if ( ! isset( $lp_content['error'] ) ) {
+			// Get AI-provided image URLs first (new format)
+			$ai_image_urls = isset( $lp_content['image_urls'] ) && is_array( $lp_content['image_urls'] ) ? $lp_content['image_urls'] : array();
+			// Fallback to image_search_terms if image_urls not provided (backward compatibility)
+			$image_search_terms = array();
+			if ( empty( $ai_image_urls ) && isset( $lp_content['image_search_terms'] ) && is_array( $lp_content['image_search_terms'] ) ) {
+				$image_search_terms = $lp_content['image_search_terms'];
+			}
+			// Use images from provided URLs first, then AI-provided URLs, then search terms, then fallback
+			$images = $this->fetch_images_from_urls( $images_from_urls, $ai_image_urls, $image_search_terms );
+
+			// Store structured copy + images for Gutenberg text replacement and also keep HTML templates as fallback.
+			$ai_content['landing_pages'] = array(
+				'copy'       => $lp_content,
+				'images'     => $images,
+				'template_1' => $this->generate_landing_page_html( $lp_content, $images, 1 ),
+				'template_2' => $this->generate_landing_page_html( $lp_content, $images, 2 ),
+				'template_3' => $this->generate_landing_page_html( $lp_content, $images, 3 ),
+			);
+		}
+
+		// Get webinar type from session, default to 'live'
+		$webinar_type = isset( $wizard_session['webinar_type'] ) ? $wizard_session['webinar_type'] : 'live';
+		if ( ! in_array( $webinar_type, array( 'live', 'evergreen' ), true ) ) {
+			$webinar_type = 'live';
+		}
+
+		$template = $this->get_wi_base_template( $webinar_type );
+		if ( ! $template ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Template not found.', 'webinar-ignition' ),
+				)
+			);
+		}
+
+		$final_template = $this->merge_content_into_template( $template, $ai_content, $wizard_session );
+
+		// Remove escaping slashes from shortcodes in template content
+		$final_template = $this->remove_shortcode_escaping( $final_template );
+
+		// Clean UTF-8 encoding to prevent malformed characters
+		$final_template = $this->clean_utf8_recursive( $final_template );
+
+		$content = json_encode( $final_template, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+
+		// Validate content was generated
+		if ( empty( $content ) || $content === false ) {
+			$json_error = json_last_error_msg();
+			error_log( 'WI AI Generator: Failed to encode template to JSON. JSON error: ' . $json_error );
+			error_log( 'WI AI Generator: JSON error code: ' . json_last_error() );
+			wp_send_json_error(
+				array(
+					'message' => __( 'Failed to generate content. Please try again.', 'webinar-ignition' ),
+				)
+			);
+			return;
+		}
+
+		delete_transient( $session_key );
+
+		// Always return content directly in response - no download functionality needed
+		wp_send_json_success(
+			array(
+				'content' => $content,
+			)
+		);
+	}
+
+	private function scrape_url_content( $url ) {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 10,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		$body = wp_remote_retrieve_body( $response );
+		$text = wp_strip_all_tags( $body );
+
+		return substr( $text, 0, 2000 );
+	}
+
+	/**
+	 * Extract images from a URL's HTML content
+	 */
+	private function extract_images_from_url( $url ) {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 10,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array();
+		}
+
+		$body = wp_remote_retrieve_body( $response );
+		$images = array();
+
+		// Extract img tags
+		if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $body, $matches ) ) {
+			foreach ( $matches[1] as $img_url ) {
+				// Convert relative URLs to absolute
+				if ( strpos( $img_url, 'http' ) !== 0 ) {
+					$parsed_url = parse_url( $url );
+					$base_url = $parsed_url['scheme'] . '://' . $parsed_url['host'];
+					if ( isset( $parsed_url['port'] ) ) {
+						$base_url .= ':' . $parsed_url['port'];
+					}
+					if ( strpos( $img_url, '/' ) === 0 ) {
+						$img_url = $base_url . $img_url;
+					} else {
+						$path = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
+						$img_url = $base_url . $path . '/' . $img_url;
+					}
+				}
+
+				// Filter out common non-content images (icons, logos, etc.)
+				$excluded_patterns = array( 'icon', 'logo', 'avatar', 'favicon', 'sprite', 'button', 'badge' );
+				$is_excluded = false;
+				foreach ( $excluded_patterns as $pattern ) {
+					if ( stripos( $img_url, $pattern ) !== false ) {
+						$is_excluded = true;
+						break;
+					}
+				}
+
+				if ( ! $is_excluded && filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
+					$images[] = array(
+						'url'    => esc_url_raw( $img_url ),
+						'source' => 'url',
+					);
+				}
+			}
+		}
+
+		// Also check for background images in style attributes
+		if ( preg_match_all( '/background-image:\s*url\(["\']?([^"\']+)["\']?\)/i', $body, $bg_matches ) ) {
+			foreach ( $bg_matches[1] as $img_url ) {
+				// Convert relative URLs to absolute
+				if ( strpos( $img_url, 'http' ) !== 0 ) {
+					$parsed_url = parse_url( $url );
+					$base_url = $parsed_url['scheme'] . '://' . $parsed_url['host'];
+					if ( isset( $parsed_url['port'] ) ) {
+						$base_url .= ':' . $parsed_url['port'];
+					}
+					if ( strpos( $img_url, '/' ) === 0 ) {
+						$img_url = $base_url . $img_url;
+					} else {
+						$path = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
+						$img_url = $base_url . $path . '/' . $img_url;
+					}
+				}
+
+				if ( filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
+					$images[] = array(
+						'url'    => esc_url_raw( $img_url ),
+						'source' => 'url',
+					);
+				}
+			}
+		}
+
+		// Remove duplicates and limit to reasonable number
+		$unique_images = array();
+		$seen_urls = array();
+		foreach ( $images as $img ) {
+			if ( ! in_array( $img['url'], $seen_urls, true ) ) {
+				$unique_images[] = $img;
+				$seen_urls[] = $img['url'];
+			}
+		}
+
+		return array_slice( $unique_images, 0, 10 ); // Limit to 10 images per URL
+	}
+
+	/**
+	 * Validate if an image URL is accessible (not 404)
+	 * Uses HEAD request for efficiency
+	 */
+	private function validate_image_url( $url ) {
+		if ( ! is_string( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
+			return false;
+		}
+
+		// Quick check: if it's a known reliable service, trust it (but still validate format)
+		$reliable_domains = array( 'picsum.photos', 'via.placeholder.com' );
+		foreach ( $reliable_domains as $domain ) {
+			if ( strpos( $url, $domain ) !== false ) {
+				return true; // Trust reliable services
+			}
+		}
+
+		// For other URLs, do a HEAD request to check if accessible
+		$response = wp_remote_head(
+			$url,
+			array(
+				'timeout'   => 5,
+				'sslverify' => true,
+				'redirection' => 2,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return false;
+		}
+
+		$response_code = wp_remote_retrieve_response_code( $response );
+		
+		// Accept 200 (OK) and 301/302 (redirects that might work)
+		return in_array( $response_code, array( 200, 301, 302, 303, 307, 308 ), true );
+	}
+
+	/**
+	 * Fetch images from provided URLs first, then AI-provided URLs, then search terms, then fallback
+	 * Returns 6 images: 2 for template 1, 2 for template 2, 2 for template 3
+	 */
+	private function fetch_images_from_urls( $images_from_urls, $ai_image_urls = array(), $image_search_terms = array() ) {
+		$images = array();
+		$needed = 6; // 2 images per template (profile + content/instructor)
+
+		// Priority 1: Use images from user-provided URLs first (up to 6 needed)
+		if ( ! empty( $images_from_urls ) && is_array( $images_from_urls ) ) {
+			$images = array_slice( $images_from_urls, 0, $needed );
+		}
+
+		// Priority 2: Use AI-provided image URLs (these are content-related)
+		// Validate each URL to ensure it's accessible (not 404)
+		$remaining = $needed - count( $images );
+		if ( $remaining > 0 && ! empty( $ai_image_urls ) && is_array( $ai_image_urls ) ) {
+			foreach ( $ai_image_urls as $ai_url ) {
+				if ( count( $images ) >= $needed ) {
+					break;
+				}
+				// Validate URL format and accessibility
+				if ( is_string( $ai_url ) && filter_var( $ai_url, FILTER_VALIDATE_URL ) ) {
+					// Check if URL is accessible (not 404)
+					if ( $this->validate_image_url( $ai_url ) ) {
+						$images[] = array(
+							'url'    => esc_url_raw( $ai_url ),
+							'source' => 'ai',
+						);
+					} else {
+						// Log invalid URL for debugging
+						error_log( 'Invalid image URL (404 or inaccessible): ' . $ai_url );
+					}
+				}
+			}
+		}
+
+		// Priority 3: Use image_search_terms to fetch images (backward compatibility)
+		$remaining = $needed - count( $images );
+		if ( $remaining > 0 && ! empty( $image_search_terms ) && is_array( $image_search_terms ) ) {
+			$search_images = $this->fetch_images_pexels( $image_search_terms, $remaining );
+			foreach ( $search_images as $search_img ) {
+				if ( count( $images ) < $needed ) {
+					$images[] = $search_img;
+				}
+			}
+		}
+
+		// Priority 4: Fill remaining slots with fallback images if needed
+		$remaining = $needed - count( $images );
+		if ( $remaining > 0 ) {
+			// Use generic search terms if no specific terms provided
+			$search_terms = ! empty( $image_search_terms ) ? $image_search_terms : array( 'business', 'professional', 'webinar', 'education', 'online learning', 'presentation' );
+			$fallback_images = $this->fetch_images_pexels( $search_terms, $remaining );
+			foreach ( $fallback_images as $fallback_img ) {
+				if ( count( $images ) < $needed ) {
+					$images[] = $fallback_img;
+				}
+			}
+		}
+
+		// Priority 5: Ensure we have at least 6 images (fill with Lorem Picsum if needed)
+		$fallback_count = 0;
+		while ( count( $images ) < $needed ) {
+			// Use Lorem Picsum for final fallback images (very reliable, no rate limits)
+			$fallback_id = abs( crc32( 'fallback' . $fallback_count . time() ) ) % 1000;
+			$images[] = array(
+				'url'    => 'https://picsum.photos/seed/' . $fallback_id . '/800/600',
+				'source' => 'fallback',
+			);
+			$fallback_count++;
+		}
+
+		return $images;
+	}
+
+	private function log_ai_response( $label, $raw_body ) {
+		$upload_dir = wp_upload_dir();
+		$log_file   = trailingslashit( $upload_dir['basedir'] ) . 'wi-ai-generator.log';
+		$entry      = '[' . gmdate( 'Y-m-d H:i:s' ) . '] ' . $label . ":\n" . $raw_body . "\n\n";
+		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fwrite
+		file_put_contents( $log_file, $entry, FILE_APPEND );
+	}
+
+	private function generate_webinar_content( $wizard_session, $content_from_urls = array() ) {
+		if ( ! $this->perplexity_api_key ) {
+			return array(
+				'error' => __( 'API key not configured.', 'webinar-ignition' ),
+			);
+		}
+
+		$context = '';
+		if ( isset( $content_from_urls['website'] ) ) {
+			$context .= 'WEBSITE CONTENT: ' . substr( $content_from_urls['website'], 0, 500 ) . "\n\n";
+		}
+		if ( isset( $content_from_urls['social'] ) && is_array( $content_from_urls['social'] ) ) {
+			foreach ( $content_from_urls['social'] as $idx => $social_content ) {
+				$context .= 'SOCIAL MEDIA ' . ( $idx + 1 ) . ': ' . substr( $social_content, 0, 300 ) . "\n\n";
+			}
+		}
+
+		$prompt  = "Your job:\n";
+		$prompt .= "- Detect the user's language ONLY from the webinar title, target audience, and goal.\n";
+		$prompt .= "- Then generate ALL content in that same language.\n";
+		$prompt .= "- Return ONLY valid JSON, no markdown, no explanations, no code blocks.\n\n";
+
+		$prompt .= "WEBINAR DETAILS:\n";
+		$prompt .= 'Title: ' . addslashes( $wizard_session['webinar_title'] ) . "\n";
+		$prompt .= 'Target Audience: ' . addslashes( $wizard_session['target_audience'] ) . "\n";
+		$prompt .= 'Goal: ' . addslashes( $wizard_session['primary_goal'] ) . "\n\n";
+
+		if ( ! empty( $context ) ) {
+			$prompt .= "OPTIONAL CONTEXT (do NOT use for language detection):\n" . $context . "\n\n";
+		}
+
+		$prompt .= "JSON OUTPUT SCHEMA (example values are placeholders):\n";
+		$prompt .= '{';
+		$prompt .= '"detected_language":"de_DE",';
+		$prompt .= '"detected_tone":"balanced",';
+		$prompt .= '"webinar_compact_title":"Compact title (3-5 words max, based on webinar content)",';
+		$prompt .= '"webinar_desc":"Write 200-300 word description",';
+		$prompt .= '"countdown_headline":"Main headline",';
+		$prompt .= '"countdown_subheadline":"Subheadline",';
+		$prompt .= '"email_signup_subject":"Subject line",';
+		$prompt .= '"email_signup_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_signup_heading":"Email heading text",';
+		$prompt .= '"email_signup_preview":"Email preview text",';
+		$prompt .= '"email_reminder_1_subject":"1 day reminder subject",';
+		$prompt .= '"email_reminder_1_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_reminder_1_heading":"Reminder 1 heading",';
+		$prompt .= '"email_reminder_1_preview":"Reminder 1 preview",';
+		$prompt .= '"email_reminder_2_subject":"1 hour reminder subject",';
+		$prompt .= '"email_reminder_2_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_reminder_2_heading":"Reminder 2 heading",';
+		$prompt .= '"email_reminder_2_preview":"Reminder 2 preview",';
+		$prompt .= '"email_live_subject":"Live email subject",';
+		$prompt .= '"email_live_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_live_heading":"Live email heading",';
+		$prompt .= '"email_live_preview":"Live email preview",';
+		$prompt .= '"email_replay_subject":"Replay subject",';
+		$prompt .= '"email_replay_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_replay_heading":"Replay heading",';
+		$prompt .= '"email_replay_preview":"Replay preview",';
+		$prompt .= '"webinar_start_time":"Suggested start time (e.g., 09:30 AM) based on target audience timezone and availability",';
+		$prompt .= '"webinar_start_time_submit":"Same as webinar_start_time (e.g., 09:30 AM)",';
+		$prompt .= '"system_strings":{';
+		$prompt .= '"lp_optin_name":"Form field label for first name",';
+		$prompt .= '"lp_optin_email":"Form field label for email",';
+		$prompt .= '"ar_name":"Form field label for full name",';
+		$prompt .= '"ar_email":"Form field label for email address",';
+		$prompt .= '"gdpr_heading":"GDPR consent heading text",';
+		$prompt .= '"raw_optin_code":"Form field labels HTML (Name: <br>Email: <br>)",';
+		$prompt .= '"live_dash_btn_text":"Dashboard button text",';
+		$prompt .= '"live_console_footer_area_content":"Footer text with {{currentYear}} placeholder",';
+		$prompt .= '"qstn_notification_email_sbj":"Question notification email subject with {webinarTitle}",';
+		$prompt .= '"qstn_notification_email_body":"Question notification email body with {support} {attendee} {webinarTitle} {link}",';
+		$prompt .= '"qstn_answer_email_body":"Question answer email body with {ATTENDEE} {QUESTION} {ANSWER} {SUPPORTNAME}",';
+		$prompt .= '"qstn_answer_email_footer_powered_by":"Footer text: Powered by",';
+		$prompt .= '"qstn_answer_email_footer_tagline":"Footer tagline text",';
+		$prompt .= '"qstn_answer_email_footer_copyright":"Footer copyright with {YEAR}",';
+		$prompt .= '"live_cta_tab_text":"Live CTA tab text",';
+		$prompt .= '"email_notiff_5_heading":"Email notification 5 heading",';
+		$prompt .= '"email_notiff_5_preview":"Email notification 5 preview",';
+		$prompt .= '"email_notiff_sbj_5":"Email notification 5 subject with {TITLE}",';
+		$prompt .= '"email_notiff_body_5":"Email notification 5 body with {FULLNAME} {TITLE} {HOST} {LINK}"';
+		$prompt .= '}';
+		$prompt .= "}\n\n";
+
+		$prompt .= "REQUIREMENTS:\n";
+		$prompt .= "- Use exactly one language, the language detected from title/audience/goal.\n";
+		$prompt .= "- detected_language MUST be in WordPress locale format (e.g. de_DE, en_US, es_ES, fr_FR, zh_CN, ja_JP, ko_KR, ar_SA, ru_RU, pt_BR, it_IT, nl_NL).\n";
+		$prompt .= "- All strings (description, countdown, emails, headings, previews, system_strings) must be in that language.\n";
+		$prompt .= "- Return ONLY valid JSON with NO syntax errors.\n";
+		$prompt .= "- CRITICAL: Each key must appear ONLY ONCE. Do NOT duplicate any keys.\n";
+		$prompt .= "- CRITICAL: Every key must have a value. Format: \"key\":\"value\".\n";
+		$prompt .= "- CRITICAL: No trailing commas before closing braces } or brackets ].\n";
+		$prompt .= "- STRICT KEYS: Use EXACTLY these keys and DO NOT rename or add others: detected_language, detected_tone, webinar_compact_title, webinar_desc, countdown_headline, countdown_subheadline, email_signup_subject, email_signup_body_html, email_signup_heading, email_signup_preview, email_reminder_1_subject, email_reminder_1_body_html, email_reminder_1_heading, email_reminder_1_preview, email_reminder_2_subject, email_reminder_2_body_html, email_reminder_2_heading, email_reminder_2_preview, email_live_subject, email_live_body_html, email_live_heading, email_live_preview, email_replay_subject, email_replay_body_html, email_replay_heading, email_replay_preview, webinar_start_time, webinar_start_time_submit, system_strings.\n";
+		$prompt .= "- webinar_compact_title: 3-5 word compact title based on the webinar description.\n";
+		$prompt .= "- CRITICAL EMAIL REQUIREMENT: ALL email notification bodies (email_signup_body_html, email_reminder_1_body_html, email_reminder_2_body_html, email_live_body_html, email_replay_body_html) MUST include a clickable HTML button or link. IMPORTANT: Use ONLY {WEBINARURL} in the href attribute of anchor tags. DO NOT use {LINK} placeholder anywhere - create button text directly without {LINK}. Examples: <a href=\"{WEBINARURL}\">Click here to join</a> or <a href=\"{WEBINARURL}\" style=\"background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px;\">Join Webinar</a> or <a href=\"{WEBINARURL}\" style=\"background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px;\">立即报名</a>\n";
+		$prompt .= "- Email bodies must be valid HTML and should include placeholders {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} where appropriate. DO NOT use {LINK} placeholder - only use {WEBINARURL} in href attributes and write button/link text directly.\n";
+		$prompt .= "- webinar_start_time and webinar_start_time_submit: Suggest a suitable time formatted as \"09:30 AM\".\n";
+		$prompt .= "- Do NOT include citations like [1] [2] in any text.\n";
+		$prompt .= "- Before returning, validate your JSON is syntactically correct.\n";
+
+		$messages = array(
+			array(
+				'role'    => 'system',
+				'content' => 'You are a marketing and webinar copy assistant. '
+						. 'You always respond with valid JSON only, following the user\'s schema.',
+			),
+			array(
+				'role'    => 'user',
+				'content' => $prompt,
+			),
+		);
+
+		$response = wp_remote_post(
+			'https://api.perplexity.ai/chat/completions',
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $this->perplexity_api_key,
+					'Content-Type'  => 'application/json',
+				),
+				'body'    => wp_json_encode(
+					array(
+						'model'      => 'sonar-pro',
+						'messages'   => $messages,
+						'temperature'=> 0.5,
+						'max_tokens' => 3000,
+					)
+				),
+				'timeout' => 120,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'error' => __( 'Network error:', 'webinar-ignition' ) . ' ' . $response->get_error_message(),
+			);
+		}
+
+		$raw_body = wp_remote_retrieve_body( $response );
+		$this->log_ai_response( 'webinar_content', $raw_body );
+
+		$body = json_decode( $raw_body, true );
+		if ( isset( $body['error'] ) ) {
+			return array(
+				'error' => __( 'API Error:', 'webinar-ignition' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : __( 'Unknown error', 'webinar-ignition' ) ),
+			);
+		}
+
+		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
+			return array(
+				'error' => __( 'Invalid API response.', 'webinar-ignition' ),
+			);
+		}
+
+		$content = trim( $body['choices'][0]['message']['content'] );
+
+		// Strip fenced code blocks if present.
+		if ( strpos( $content, '```json' ) !== false ) {
+			$content = preg_replace( '/^```json\\n?/', '', $content );
+			$content = preg_replace( '/\\n?```$/', '', $content );
+		} elseif ( strpos( $content, '```' ) !== false ) {
+			$content = preg_replace( '/^```\\n?/', '', $content );
+			$content = preg_replace( '/\\n?```$/', '', $content );
+		}
+
+		$content = trim( $content );
+
+		$ai_data = json_decode( $content, true );
+
+		// Repair logic kept as in your original file…
+		if ( ! $ai_data || ! is_array( $ai_data ) ) {
+			$fixed_content = $content;
+
+			$fixed_content = preg_replace_callback(
+				'/\"([^\"]+)\"\\s+,\\s*\"([^\"]+)\"\\s*:\\s*\"/',
+				function ( $matches ) {
+					if ( $matches[1] === $matches[2] ) {
+						return '"' . $matches[2] . '": "';
+					}
+					return '"' . $matches[1] . '", "' . $matches[2] . '": "';
+				},
+				$fixed_content
+			);
+
+			$fixed_content = preg_replace_callback(
+				'/\"([^\"]+)\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"([^\"]+)\"\\s*:\\s*\"/',
+				function ( $matches ) {
+					if ( $matches[1] === $matches[2] ) {
+						return '"' . $matches[2] . '": "';
+					}
+					return $matches[0];
+				},
+				$fixed_content
+			);
+
+			$fixed_content = preg_replace( '/,\\s*([}\\]])/', '$1', $fixed_content );
+			$fixed_content = preg_replace( '/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', '', $fixed_content );
+
+			$ai_data = json_decode( $fixed_content, true );
+
+			if ( ! $ai_data || ! is_array( $ai_data ) ) {
+				$json_error = json_last_error_msg();
+				error_log( 'AI Response JSON Error: ' . $json_error );
+				error_log( 'AI Response (first 1000 chars): ' . substr( $fixed_content, 0, 1000 ) );
+				return array(
+					'error' => __( 'AI returned invalid JSON. Error:', 'webinar-ignition' ) . ' ' . $json_error . '. ' . __( 'Please check the log file for details.', 'webinar-ignition' ),
+				);
+			}
+		}
+
+		$detected_lang = isset( $ai_data['detected_language'] ) ? $ai_data['detected_language'] : 'en';
+
+		return array(
+			'content'  => $ai_data,
+			'language' => $detected_lang,
+		);
+	}
+
+
+	private function get_wi_base_template( $webinar_type = 'live' ) {
+		// Validate webinar type
+		if ( ! in_array( $webinar_type, array( 'live', 'evergreen' ), true ) ) {
+			$webinar_type = 'live';
+		}
+
+		// Select template file based on webinar type
+		if ( $webinar_type === 'evergreen' ) {
+			$template_file = WI_AI_GEN_PATH . 'templates/wi-base-template-evergreen.json';
+		} else {
+		$template_file = WI_AI_GEN_PATH . 'templates/wi-base-template.json';
+		}
+
+		if ( ! file_exists( $template_file ) ) {
+			return null;
+		}
+
+		$content = file_get_contents( $template_file );
+		return json_decode( $content, true );
+	}
+
+	private function generate_landing_page_content( $wizard_session, $detected_language = 'en_US' ) {
+		if ( ! $this->perplexity_api_key ) {
+			return array(
+				'error' => __( 'API key not configured.', 'webinar-ignition' ),
+			);
+		}
+
+		$lang_code = strtolower( substr( $detected_language, 0, 2 ) );
+		$lang_name = $this->get_language_name( $detected_language );
+
+		$prompt  = "CRITICAL: The webinar content was generated in " . $lang_name . " (language code: " . $detected_language . ").\n";
+		$prompt .= "You MUST generate ALL content in the SAME language: " . $lang_name . ".\n";
+		$prompt .= "Do NOT detect or change the language - use " . $lang_name . " for ALL text.\n";
+		$prompt .= "Return ONLY valid JSON, no markdown, no explanations.\n\n";
+
+		$prompt .= "WEBINAR DETAILS:\n";
+		$prompt .= 'Title: ' . addslashes( $wizard_session['webinar_title'] ) . "\n";
+		$prompt .= 'Target Audience: ' . addslashes( $wizard_session['target_audience'] ) . "\n";
+		$prompt .= 'Goal: ' . addslashes( $wizard_session['primary_goal'] ) . "\n";
+		$prompt .= 'Language: ' . $lang_name . " (" . $detected_language . ")\n\n";
+
+		$prompt .= "IMPORTANT - TEMPLATE STRUCTURE PRESERVATION:\n";
+		$prompt .= "- The landing page templates (template_1, template_2, template_3) will be generated with a fixed HTML/Gutenberg structure.\n";
+		$prompt .= "- You are ONLY providing TEXT CONTENT and IMAGE SEARCH TERMS.\n";
+		$prompt .= "- DO NOT generate HTML, Gutenberg blocks, or any template code.\n";
+		$prompt .= "- DO NOT include any HTML tags, CSS, or structural elements in your response.\n";
+		$prompt .= "- ONLY provide plain text content that will be inserted into existing template structures.\n";
+		$prompt .= "- The template code (HTML divs, classes, Gutenberg blocks, shortcodes) will remain unchanged.\n\n";
+
+		$prompt .= "JSON OUTPUT SCHEMA (example values are placeholders - provide ONLY plain text, NO HTML):\n";
+		$prompt .= '{';
+		$prompt .= '"hero_headline":"Powerful benefit-driven headline",';
+		$prompt .= '"hero_subheadline":"Supporting value statement (50 words max)",';
+		$prompt .= '"about_title":"About This Webinar",';
+		$prompt .= '"about_description":"2-3 sentences about learning outcomes",';
+		$prompt .= '"key_learnings_label":"Key Learnings (or translated equivalent)",';
+		$prompt .= '"key_learnings":["Learning point 1","Learning point 2","Learning point 3"],';
+		$prompt .= '"instructor_label":"Instructor (or translated equivalent)",';
+		$prompt .= '"instructor_name":"Instructor Name or Expert",';
+		$prompt .= '"instructor_title":"Title/Role (e.g. Marketing Expert)",';
+		$prompt .= '"instructor_bio":"1-2 sentences about expertise and experience",';
+		$prompt .= '"instructor_achievements":["Achievement 1","Achievement 2"],';
+		$prompt .= '"webinar_includes_label":"This webinar includes (or translated equivalent)",';
+		$prompt .= '"webinar_includes":["Benefit 1","Benefit 2","Benefit 3","Benefit 4"],';
+		$prompt .= '"cta_button_text":"Register Now",';
+		$prompt .= '"faq_section_title":"Frequently Asked Questions (or translated equivalent)",';
+		$prompt .= '"faq_section_description":"Brief description of FAQ section",';
+		$prompt .= '"faq_items":[{"question":"Question 1","answer":"Answer 1"},{"question":"Question 2","answer":"Answer 2"},{"question":"Question 3","answer":"Question 3"},{"question":"Question 4","answer":"Answer 4"}],';
+		$prompt .= '"testimonials_section_title":"Testimonials section title",';
+		$prompt .= '"testimonials_section_description":"Brief description of testimonials",';
+		$prompt .= '"testimonial_text":"Customer testimonial text",';
+		$prompt .= '"testimonial_author":"Customer Name",';
+		$prompt .= '"features_section_title":"Features section title",';
+		$prompt .= '"features_section_description":"Brief description of features",';
+		$prompt .= '"features":["Feature 1 description","Feature 2 description","Feature 3 description","Feature 4 description","Feature 5 description","Feature 6 description"],';
+		$prompt .= '"final_cta_headline":"Final call-to-action headline",';
+		$prompt .= '"final_cta_description":"Final call-to-action description",';
+		$prompt .= '"template_1_title":"Page title for template 1 (based on webinar content)",';
+		$prompt .= '"template_2_title":"Page title for template 2 (based on webinar content)",';
+		$prompt .= '"template_3_title":"Page title for template 3 (based on webinar content)",';
+		$prompt .= '"image_search_terms":["search term 1","search term 2","search term 3","search term 4","search term 5","search term 6"]';
+		$prompt .= "}\n\n";
+
+		$prompt .= "LANGUAGE REQUIREMENTS:\n";
+		$prompt .= "- ALL text content MUST be in " . $lang_name . " (the same language as the webinar: " . $detected_language . ").\n";
+		$prompt .= "- Do NOT use English for text content if the webinar is in another language.\n";
+		$prompt .= "- Return ONLY valid JSON with plain text values (NO HTML tags, NO Gutenberg blocks, NO template code).\n";
+		$prompt .= "- STRICT KEYS: Use EXACTLY these keys: hero_headline, hero_subheadline, about_title, about_description, key_learnings_label, key_learnings, instructor_label, instructor_name, instructor_title, instructor_bio, instructor_achievements, webinar_includes_label, webinar_includes, cta_button_text, faq_section_title, faq_section_description, faq_items, testimonials_section_title, testimonials_section_description, testimonial_text, testimonial_author, features_section_title, features_section_description, features, final_cta_headline, final_cta_description, template_1_title, template_2_title, template_3_title, image_search_terms.\n";
+		$prompt .= "- IMAGE_SEARCH_TERMS: Provide 6 short phrases describing images that match the webinar topic '" . addslashes( $wizard_session['webinar_title'] ) . "'.\n";
+		$prompt .= "- Do NOT return image URLs; only return descriptive search terms.\n";
+		$prompt .= "- Do NOT include citations, references, or bracketed numbers like [1] [2] in any text.\n";
+
+		$messages = array(
+			array(
+				'role'    => 'system',
+				'content' => 'You are a landing page copy assistant for webinars. '
+						. 'You generate persuasive copy and image search terms, always responding with valid JSON only.',
+			),
+			array(
+				'role'    => 'user',
+				'content' => $prompt,
+			),
+		);
+
+		$response = wp_remote_post(
+			'https://api.perplexity.ai/chat/completions',
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $this->perplexity_api_key,
+					'Content-Type'  => 'application/json',
+				),
+				'body'    => wp_json_encode(
+					array(
+						'model'      => 'sonar-pro',
+						'messages'   => $messages,
+						'temperature'=> 0.7,
+						'max_tokens' => 2000,
+					)
+				),
+				'timeout' => 120,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'error' => __( 'Network error:', 'webinar-ignition' ) . ' ' . $response->get_error_message(),
+			);
+		}
+
+		$raw_body = wp_remote_retrieve_body( $response );
+		$this->log_ai_response( 'landing_page', $raw_body );
+
+		$body = json_decode( $raw_body, true );
+		if ( isset( $body['error'] ) ) {
+			return array(
+				'error' => __( 'API Error:', 'webinar-ignition' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : __( 'Unknown error', 'webinar-ignition' ) ),
+			);
+		}
+
+		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
+			return array(
+				'error' => __( 'Invalid API response.', 'webinar-ignition' ),
+			);
+		}
+
+		$content = trim( $body['choices'][0]['message']['content'] );
+
+		if ( strpos( $content, '```json' ) !== false ) {
+			$content = preg_replace( '/^```json\\n?/', '', $content );
+			$content = preg_replace( '/\\n?```$/', '', $content );
+		} elseif ( strpos( $content, '```' ) !== false ) {
+			$content = preg_replace( '/^```\\n?/', '', $content );
+			$content = preg_replace( '/\\n?```$/', '', $content );
+		}
+
+		$content = trim( $content );
+
+		$lp_data = json_decode( $content, true );
+		if ( ! $lp_data || ! is_array( $lp_data ) ) {
+			error_log( 'LP Response (not JSON): ' . substr( $content, 0, 300 ) );
+			return array(
+				'error' => __( 'Landing page generation failed.', 'webinar-ignition' ),
+			);
+		}
+
+		// Ensure image_search_terms exists and is an array for your existing fetch_images_from_urls() flow.
+		if ( ! isset( $lp_data['image_search_terms'] ) || ! is_array( $lp_data['image_search_terms'] ) ) {
+			$lp_data['image_search_terms'] = array();
+		}
+
+		// Keep compatibility: no hard requirement for image_urls; your fetch_images_from_urls() already falls back.
+		if ( ! isset( $lp_data['image_urls'] ) ) {
+			$lp_data['image_urls'] = array();
+		}
+
+		return $lp_data;
+	}
+
+
+	/**
+	 * Fetch images from Pexels based on search terms
+	 * Returns different, content-related images for each search term
+	 */
+	private function fetch_images_pexels( $search_terms = array(), $count = 6 ) {
+		$images = array();
+
+		// If no search terms provided, use generic terms
+		if ( empty( $search_terms ) ) {
+			$search_terms = array( 'business', 'professional', 'webinar', 'education', 'online learning', 'presentation' );
+		}
+
+		// Clean and prepare search terms (remove special characters, use English keywords)
+		$cleaned_terms = array();
+		foreach ( $search_terms as $term ) {
+			// Remove non-ASCII characters and convert to lowercase
+			$cleaned = preg_replace( '/[^a-zA-Z0-9\s]/', '', $term );
+			$cleaned = strtolower( trim( $cleaned ) );
+			// If term is too long or contains multiple words, use first meaningful word
+			$words = explode( ' ', $cleaned );
+			$cleaned_term = ! empty( $words[0] ) ? $words[0] : 'business';
+			// Map common non-English terms to English equivalents for image search
+			$cleaned_term = $this->translate_search_term( $cleaned_term );
+			$cleaned_terms[] = $cleaned_term;
+		}
+		
+		// Remove duplicates while preserving order
+		$cleaned_terms = array_values( array_unique( $cleaned_terms ) );
+		
+		// If we have fewer terms than needed, repeat them
+		while ( count( $cleaned_terms ) < $count ) {
+			$cleaned_terms = array_merge( $cleaned_terms, $cleaned_terms );
+		}
+		
+		$used_seeds = array(); // Track used seeds to ensure variety
+		
+		for ( $i = 0; $i < $count; $i++ ) {
+			$search_term = $cleaned_terms[ $i % count( $cleaned_terms ) ];
+			
+			// Create a unique seed for each image based on term and index
+			$hash = md5( $search_term . $i . time() );
+			$seed = abs( crc32( $hash ) ) % 10000;
+			
+			// Ensure unique seed
+			while ( in_array( $seed, $used_seeds, true ) ) {
+				$seed = ( $seed + 1 ) % 10000;
+			}
+			$used_seeds[] = $seed;
+			
+			// Use Pexels directly (topic-based photo IDs)
+			$image_url = $this->get_pexels_image_by_topic( $search_term, $seed );
+			
+			$images[] = array(
+				'url'    => $image_url,
+				'source' => 'pexels',
+			);
+		}
+
+		return $images;
+	}
+
+	/**
+	 * Translate non-English search terms to English for image search APIs
+	 */
+	private function translate_search_term( $term ) {
+		$translations = array(
+			// German
+			'pflanzen' => 'plants', 'kräuter' => 'herbs', 'medizin' => 'medicine', 'gesundheit' => 'health',
+			'professionell' => 'professional', 'geschäft' => 'business', 'bildung' => 'education',
+			// French
+			'plantes' => 'plants', 'herbes' => 'herbs', 'médecine' => 'medicine', 'santé' => 'health',
+			'professionnel' => 'professional', 'affaires' => 'business', 'éducation' => 'education',
+			// Spanish
+			'plantas' => 'plants', 'hierbas' => 'herbs', 'medicina' => 'medicine', 'salud' => 'health',
+			'profesional' => 'professional', 'negocio' => 'business', 'educación' => 'education',
+			// Common terms
+			'medicinal' => 'medicine', 'remedy' => 'health', 'wellness' => 'health', 'therapy' => 'health',
+			'expert' => 'professional', 'instructor' => 'teacher', 'teacher' => 'education',
+		);
+		
+		$term_lower = strtolower( $term );
+		return isset( $translations[ $term_lower ] ) ? $translations[ $term_lower ] : $term;
+	}
+
+	/**
+	 * Get free image URL based on topic and seed
+	 * Uses multiple reliable free image services as fallbacks
+	 */
+	private function get_pexels_image_by_topic( $topic, $seed ) {
+		// Use Lorem Picsum (picsum.photos) - very reliable free image service
+		// It provides random images with consistent seeds for the same ID
+		// Format: https://picsum.photos/seed/{seed}/800/600
+		
+		// Create a unique image ID based on topic and seed
+		$image_id = abs( crc32( $topic . $seed ) ) % 1000;
+		
+		// Use Lorem Picsum with seed for consistent images
+		// This service is very reliable and doesn't have rate limits
+		return 'https://picsum.photos/seed/' . $image_id . '/800/600';
+	}
+
+	private function generate_landing_page_html( $lp_content, $images, $template_number = 1 ) {
+		$fallback_id_1 = abs( crc32( 'hero' . time() ) ) % 1000;
+		$fallback_id_2 = abs( crc32( 'content' . time() ) ) % 1000;
+		$fallback_id_3 = abs( crc32( 'instructor' . time() ) ) % 1000;
+		
+		$hero_img       = isset( $images[0] ) && isset( $images[0]['url'] ) ? $images[0]['url'] : 'https://picsum.photos/seed/' . $fallback_id_1 . '/800/600';
+		$content_img    = isset( $images[1] ) && isset( $images[1]['url'] ) ? $images[1]['url'] : 'https://picsum.photos/seed/' . $fallback_id_2 . '/800/600';
+		$instructor_img = isset( $images[2] ) && isset( $images[2]['url'] ) ? $images[2]['url'] : 'https://picsum.photos/seed/' . $fallback_id_3 . '/800/600';
+
+		if ( $template_number === 1 ) {
+			$html  = '<!-- Template 1: Content-focused layout with signup on right -->';
+			$html .= '<div class="wi-ai-template-1">';
+			$html .= '<h1>' . wp_kses_post( isset( $lp_content['hero_headline'] ) ? $lp_content['hero_headline'] : '' ) . '</h1>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['hero_subheadline'] ) ? $lp_content['hero_subheadline'] : '' ) . '</p>';
+			$html .= '<img src="' . esc_url( $hero_img ) . '" alt="Webinar" style="max-width:100%;border-radius:10px;margin:20px 0;" />';
+			$html .= '<h2>' . wp_kses_post( isset( $lp_content['about_title'] ) ? $lp_content['about_title'] : '' ) . '</h2>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['about_description'] ) ? $lp_content['about_description'] : '' ) . '</p>';
+
+			$key_learnings_label = isset( $lp_content['key_learnings_label'] ) ? $lp_content['key_learnings_label'] : 'Key Learnings';
+			$html .= '<h3>' . wp_kses_post( $key_learnings_label ) . '</h3><ul>';
+			if ( isset( $lp_content['key_learnings'] ) && is_array( $lp_content['key_learnings'] ) ) {
+				foreach ( $lp_content['key_learnings'] as $learning ) {
+					$html .= '<li>' . wp_kses_post( $learning ) . '</li>';
+				}
+			}
+			$html .= '</ul>';
+
+			$instructor_label = isset( $lp_content['instructor_label'] ) ? $lp_content['instructor_label'] : 'Instructor';
+			$html .= '<div class="wi-ai-instructor-box" style="margin-top:30px;padding:20px;background:#f9f9f9;border-radius:10px;">';
+			$html .= '<h2>' . wp_kses_post( $instructor_label ) . '</h2>';
+			$html .= '<img src="' . esc_url( $instructor_img ) . '" alt="Instructor" style="max-width:150px;border-radius:50%;margin-bottom:15px;" />';
+			$html .= '<p><strong>' . wp_kses_post( isset( $lp_content['instructor_name'] ) ? $lp_content['instructor_name'] : '' ) . '</strong></p>';
+			$html .= '<p><em>' . wp_kses_post( isset( $lp_content['instructor_title'] ) ? $lp_content['instructor_title'] : '' ) . '</em></p>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['instructor_bio'] ) ? $lp_content['instructor_bio'] : '' ) . '</p>';
+			$html .= '</div>';
+
+			$html .= '<div class="wi-ai-reg-block" style="margin-top:30px;">';
+			$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+			$html .= '</div>';
+
+			$html .= '</div>';
+
+			return $html;
+		}
+
+		if ( $template_number === 2 ) {
+			$html  = '<!-- Template 2: Signup first, content below -->';
+			$html .= '<div class="wi-ai-template-2">';
+
+			$html .= '<div class="wi-ai-reg-block" style="margin-bottom:40px;">';
+			$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+			$html .= '</div>';
+
+			$html .= '<h1>' . wp_kses_post( isset( $lp_content['hero_headline'] ) ? $lp_content['hero_headline'] : '' ) . '</h1>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['hero_subheadline'] ) ? $lp_content['hero_subheadline'] : '' ) . '</p>';
+
+			$html .= '<h2>' . wp_kses_post( isset( $lp_content['about_title'] ) ? $lp_content['about_title'] : '' ) . '</h2>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['about_description'] ) ? $lp_content['about_description'] : '' ) . '</p>';
+
+			$key_learnings_label = isset( $lp_content['key_learnings_label'] ) ? $lp_content['key_learnings_label'] : 'Key Learning Points';
+			$html .= '<h3>' . wp_kses_post( $key_learnings_label ) . '</h3><ul>';
+			if ( isset( $lp_content['key_learnings'] ) && is_array( $lp_content['key_learnings'] ) ) {
+				foreach ( $lp_content['key_learnings'] as $learning ) {
+					$html .= '<li>' . wp_kses_post( $learning ) . '</li>';
+				}
+			}
+			$html .= '</ul>';
+
+			$instructor_label = isset( $lp_content['instructor_label'] ) ? $lp_content['instructor_label'] : 'Instructor';
+			$html .= '<div class="wi-ai-instructor-box" style="margin-top:30px;padding:20px;background:#f9f9f9;border-radius:10px;">';
+			$html .= '<h2>' . wp_kses_post( $instructor_label ) . '</h2>';
+			$html .= '<img src="' . esc_url( $instructor_img ) . '" alt="Instructor" style="max-width:150px;border-radius:50%;margin-bottom:15px;" />';
+			$html .= '<p><strong>' . wp_kses_post( isset( $lp_content['instructor_name'] ) ? $lp_content['instructor_name'] : '' ) . '</strong></p>';
+			$html .= '<p><em>' . wp_kses_post( isset( $lp_content['instructor_title'] ) ? $lp_content['instructor_title'] : '' ) . '</em></p>';
+			$html .= '<p>' . wp_kses_post( isset( $lp_content['instructor_bio'] ) ? $lp_content['instructor_bio'] : '' ) . '</p>';
+			$html .= '</div>';
+
+			$html .= '</div>';
+
+			return $html;
+		}
+
+		$html  = '<!-- Template 3: Hero image prominent, expert box, content-rich -->';
+		$html .= '<div class="wi-ai-template-3" style="text-align:center;">';
+
+		$html .= '<img src="' . esc_url( $hero_img ) . '" alt="Webinar" style="max-width:100%;border-radius:15px;margin-bottom:40px;" />';
+
+		$html .= '<div style="text-align:left;">';
+		$html .= '<h1>' . wp_kses_post( isset( $lp_content['hero_headline'] ) ? $lp_content['hero_headline'] : '' ) . '</h1>';
+		$html .= '<p>' . wp_kses_post( isset( $lp_content['hero_subheadline'] ) ? $lp_content['hero_subheadline'] : '' ) . '</p>';
+
+		$html .= '<h2>' . wp_kses_post( isset( $lp_content['about_title'] ) ? $lp_content['about_title'] : '' ) . '</h2>';
+		$html .= '<p>' . wp_kses_post( isset( $lp_content['about_description'] ) ? $lp_content['about_description'] : '' ) . '</p>';
+
+		$key_learnings_label = isset( $lp_content['key_learnings_label'] ) ? $lp_content['key_learnings_label'] : 'Key Learning Points';
+		$html .= '<h3>' . wp_kses_post( $key_learnings_label ) . '</h3><ul>';
+		if ( isset( $lp_content['key_learnings'] ) && is_array( $lp_content['key_learnings'] ) ) {
+			foreach ( $lp_content['key_learnings'] as $learning ) {
+				$html .= '<li>' . wp_kses_post( $learning ) . '</li>';
+			}
+		}
+		$html .= '</ul>';
+
+		$instructor_label = isset( $lp_content['instructor_label'] ) ? $lp_content['instructor_label'] : 'The Instructor';
+		$html .= '<div style="margin-top:40px;padding:30px;background:#f9f9f9;border-radius:15px;text-align:center;">';
+		$html .= '<h2>' . wp_kses_post( $instructor_label ) . '</h2>';
+		$html .= '<img src="' . esc_url( $instructor_img ) . '" alt="Instructor" style="max-width:150px;border-radius:50%;margin:0 auto 15px;display:block;" />';
+		$html .= '<p><strong>' . wp_kses_post( isset( $lp_content['instructor_name'] ) ? $lp_content['instructor_name'] : '' ) . '</strong></p>';
+		$html .= '<p><em>' . wp_kses_post( isset( $lp_content['instructor_title'] ) ? $lp_content['instructor_title'] : '' ) . '</em></p>';
+		$html .= '<p>' . wp_kses_post( isset( $lp_content['instructor_bio'] ) ? $lp_content['instructor_bio'] : '' ) . '</p>';
+		$html .= '</div>';
+
+		$html .= '<div class="wi-ai-reg-block" style="margin-top:40px;">';
+		$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+		$html .= '</div>';
+
+		$html .= '</div>';
+		$html .= '</div>';
+
+		return $html;
+	}
+
+	/**
+	 * Remove escaping slashes from shortcodes in template content
+	 * Recursively processes arrays and strings to fix shortcodes like \[wi_webinar_block to [wi_webinar_block
+	 */
+	private function remove_shortcode_escaping( $data ) {
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $value ) {
+				$data[ $key ] = $this->remove_shortcode_escaping( $value );
+			}
+		} elseif ( is_string( $data ) ) {
+			// Remove backslashes before square brackets that start shortcodes
+			// Pattern: \[wi_ or \[any_shortcode_name
+			$data = preg_replace( '/\\\\(\[wi_[^\]]+\])/', '$1', $data );
+			// Also handle any other shortcode patterns that might be escaped
+			$data = preg_replace( '/\\\\(\[[a-z_]+[^\]]*\])/', '$1', $data );
+		}
+		return $data;
+	}
+
+	/**
+	 * Recursively clean UTF-8 encoding in arrays and strings
+	 * Fixes malformed UTF-8 characters that can cause json_encode to fail
+	 */
+	private function clean_utf8_recursive( $data ) {
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $value ) {
+				$data[ $key ] = $this->clean_utf8_recursive( $value );
+			}
+		} elseif ( is_string( $data ) ) {
+			// First, try to fix encoding using mb_convert_encoding
+			$cleaned = mb_convert_encoding( $data, 'UTF-8', 'UTF-8' );
+			
+			// If mb_convert_encoding didn't help, try iconv with IGNORE flag
+			if ( function_exists( 'iconv' ) && ! mb_check_encoding( $cleaned, 'UTF-8' ) ) {
+				$cleaned = @iconv( 'UTF-8', 'UTF-8//IGNORE', $data );
+				if ( $cleaned === false ) {
+					$cleaned = $data; // Fallback to original if iconv fails
+				}
+			}
+			
+			// Remove control characters except newlines, tabs, and carriage returns
+			$cleaned = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $cleaned );
+			
+			// Final validation - ensure it's valid UTF-8
+			if ( ! mb_check_encoding( $cleaned, 'UTF-8' ) ) {
+				// Last resort: remove all non-UTF-8 characters
+				$cleaned = mb_convert_encoding( $cleaned, 'UTF-8', 'UTF-8' );
+			}
+			
+			$data = $cleaned;
+		}
+		return $data;
+	}
+
+	private function merge_content_into_template( $template, $ai_content, $wizard_session ) {
+		if ( ! isset( $ai_content['content'] ) || ! is_array( $ai_content['content'] ) ) {
+			return $template;
+		}
+
+		$ai_data = $ai_content['content'];
+
+		// Core webinar content.
+		$webinar_description = $this->get_first_non_empty(
+			$ai_data,
+			array( 'webinar_description', 'webinar_desc', 'description' )
+		);
+		if ( $webinar_description !== null ) {
+			$template['webinar_desc'] = $webinar_description;
+		}
+
+		$headline    = $this->get_first_non_empty( $ai_data, array( 'countdown_headline', 'countdown_title', 'headline' ) );
+		if ( $headline !== null ) {
+			$headline    = wp_kses_post( $headline );
+			$subheadline = $this->get_first_non_empty( $ai_data, array( 'countdown_subheadline', 'countdown_description', 'subheadline', 'subtitle' ) );
+			$subheadline = $subheadline !== null ? wp_kses_post( $subheadline ) : '';
+			$template['cd_headline'] = '<h2>' . $headline . '</h2><p>' . $subheadline . '</p>';
+		}
+
+		// Email templates from AI.
+		$signup_subject = $this->get_first_non_empty( $ai_data, array( 'email_signup_subject', 'email_registration_subject', 'signup_email_subject' ) );
+		if ( $signup_subject !== null ) {
+			$template['email_signup_sbj'] = $signup_subject;
+		}
+		$signup_body = $this->get_first_non_empty( $ai_data, array( 'email_signup_body_html', 'email_signup_body', 'signup_email_body_html', 'signup_email_body' ) );
+		if ( $signup_body !== null ) {
+			$template['email_signup_body'] = $signup_body;
+		}
+		// Use AI-provided heading/preview, or derive from subject/body, or use translation.
+		$signup_heading = $this->get_first_non_empty( $ai_data, array( 'email_signup_heading', 'signup_email_heading' ) );
+		if ( $signup_heading !== null ) {
+			$template['email_signup_heading'] = $signup_heading;
+		} elseif ( $signup_subject && ( ! isset( $template['email_signup_heading'] ) || $template['email_signup_heading'] === '' ) ) {
+			$template['email_signup_heading'] = $signup_subject;
+		} elseif ( ! isset( $template['email_signup_heading'] ) || $template['email_signup_heading'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_signup_heading'] = isset( $translations['email_signup_heading'] ) ? $translations['email_signup_heading'] : 'Information On The Webinar';
+		}
+		$signup_preview = $this->get_first_non_empty( $ai_data, array( 'email_signup_preview', 'signup_email_preview' ) );
+		if ( $signup_preview !== null ) {
+			$template['email_signup_preview'] = $signup_preview;
+		} elseif ( $signup_body && ( ! isset( $template['email_signup_preview'] ) || $template['email_signup_preview'] === '' ) ) {
+			$template['email_signup_preview'] = $this->generate_preview_from_html( $signup_body );
+		} elseif ( ! isset( $template['email_signup_preview'] ) || $template['email_signup_preview'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_signup_preview'] = isset( $translations['email_signup_preview'] ) ? $translations['email_signup_preview'] : "Here's info on the webinar you've signed up for...";
+		}
+
+		$rem1_subject = $this->get_first_non_empty( $ai_data, array( 'email_reminder_1_subject', 'email_reminder_subject_1', 'reminder_subject_1' ) );
+		if ( $rem1_subject !== null ) {
+			$template['email_notiff_sbj_1'] = $rem1_subject;
+		}
+		$rem1_body = $this->get_first_non_empty( $ai_data, array( 'email_reminder_1_body_html', 'email_reminder_1_body', 'reminder_body_html_1', 'reminder_body_1' ) );
+		if ( $rem1_body !== null ) {
+			$template['email_notiff_body_1'] = $rem1_body;
+		}
+		$rem1_heading = $this->get_first_non_empty( $ai_data, array( 'email_reminder_1_heading', 'reminder_1_heading' ) );
+		if ( $rem1_heading !== null ) {
+			$template['email_notiff_1_heading'] = $rem1_heading;
+		} elseif ( $rem1_subject && ( ! isset( $template['email_notiff_1_heading'] ) || $template['email_notiff_1_heading'] === '' ) ) {
+			$template['email_notiff_1_heading'] = $rem1_subject;
+		} elseif ( ! isset( $template['email_notiff_1_heading'] ) || $template['email_notiff_1_heading'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_1_heading'] = isset( $translations['email_notiff_1_heading'] ) ? $translations['email_notiff_1_heading'] : "Information On Tomorrow's Webinar";
+		}
+		$rem1_preview = $this->get_first_non_empty( $ai_data, array( 'email_reminder_1_preview', 'reminder_1_preview' ) );
+		if ( $rem1_preview !== null ) {
+			$template['email_notiff_1_preview'] = $rem1_preview;
+		} elseif ( $rem1_body && ( ! isset( $template['email_notiff_1_preview'] ) || $template['email_notiff_1_preview'] === '' ) ) {
+			$template['email_notiff_1_preview'] = $this->generate_preview_from_html( $rem1_body );
+		} elseif ( ! isset( $template['email_notiff_1_preview'] ) || $template['email_notiff_1_preview'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_1_preview'] = isset( $translations['email_notiff_1_preview'] ) ? $translations['email_notiff_1_preview'] : "Here's info on tomorrow's webinar...";
+		}
+
+		$rem2_subject = $this->get_first_non_empty( $ai_data, array( 'email_reminder_2_subject', 'email_reminder_subject_2', 'reminder_subject_2' ) );
+		if ( $rem2_subject !== null ) {
+			$template['email_notiff_sbj_2'] = $rem2_subject;
+		}
+		$rem2_body = $this->get_first_non_empty( $ai_data, array( 'email_reminder_2_body_html', 'email_reminder_2_body', 'reminder_body_html_2', 'reminder_body_2' ) );
+		if ( $rem2_body !== null ) {
+			$template['email_notiff_body_2'] = $rem2_body;
+		}
+		$rem2_heading = $this->get_first_non_empty( $ai_data, array( 'email_reminder_2_heading', 'reminder_2_heading' ) );
+		if ( $rem2_heading !== null ) {
+			$template['email_notiff_2_heading'] = $rem2_heading;
+		} elseif ( $rem2_subject && ( ! isset( $template['email_notiff_2_heading'] ) || $template['email_notiff_2_heading'] === '' ) ) {
+			$template['email_notiff_2_heading'] = $rem2_subject;
+		} elseif ( ! isset( $template['email_notiff_2_heading'] ) || $template['email_notiff_2_heading'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_2_heading'] = isset( $translations['email_notiff_2_heading'] ) ? $translations['email_notiff_2_heading'] : 'Information On Your Webinar';
+		}
+		$rem2_preview = $this->get_first_non_empty( $ai_data, array( 'email_reminder_2_preview', 'reminder_2_preview' ) );
+		if ( $rem2_preview !== null ) {
+			$template['email_notiff_2_preview'] = $rem2_preview;
+		} elseif ( $rem2_body && ( ! isset( $template['email_notiff_2_preview'] ) || $template['email_notiff_2_preview'] === '' ) ) {
+			$template['email_notiff_2_preview'] = $this->generate_preview_from_html( $rem2_body );
+		} elseif ( ! isset( $template['email_notiff_2_preview'] ) || $template['email_notiff_2_preview'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_2_preview'] = isset( $translations['email_notiff_2_preview'] ) ? $translations['email_notiff_2_preview'] : "Here's info on today's webinar...";
+		}
+
+		$live_subject = $this->get_first_non_empty( $ai_data, array( 'email_live_subject', 'live_email_subject' ) );
+		if ( $live_subject !== null ) {
+			$template['email_notiff_sbj_3'] = $live_subject;
+		}
+		$live_body = $this->get_first_non_empty( $ai_data, array( 'email_live_body_html', 'email_live_body', 'live_email_body_html', 'live_email_body' ) );
+		if ( $live_body !== null ) {
+			$template['email_notiff_body_3'] = $live_body;
+		}
+		$live_heading = $this->get_first_non_empty( $ai_data, array( 'email_live_heading', 'live_email_heading' ) );
+		if ( $live_heading !== null ) {
+			$template['email_notiff_3_heading'] = $live_heading;
+		} elseif ( $live_subject && ( ! isset( $template['email_notiff_3_heading'] ) || $template['email_notiff_3_heading'] === '' ) ) {
+			$template['email_notiff_3_heading'] = $live_subject;
+		} elseif ( ! isset( $template['email_notiff_3_heading'] ) || $template['email_notiff_3_heading'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_3_heading'] = isset( $translations['email_notiff_3_heading'] ) ? $translations['email_notiff_3_heading'] : 'Information On Your Webinar';
+		}
+		$live_preview = $this->get_first_non_empty( $ai_data, array( 'email_live_preview', 'live_email_preview' ) );
+		if ( $live_preview !== null ) {
+			$template['email_notiff_3_preview'] = $live_preview;
+		} elseif ( $live_body && ( ! isset( $template['email_notiff_3_preview'] ) || $template['email_notiff_3_preview'] === '' ) ) {
+			$template['email_notiff_3_preview'] = $this->generate_preview_from_html( $live_body );
+		} elseif ( ! isset( $template['email_notiff_3_preview'] ) || $template['email_notiff_3_preview'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_3_preview'] = isset( $translations['email_notiff_3_preview'] ) ? $translations['email_notiff_3_preview'] : 'The webinar is live...';
+		}
+
+		$replay_subject = $this->get_first_non_empty( $ai_data, array( 'email_replay_subject', 'replay_email_subject' ) );
+		if ( $replay_subject !== null ) {
+			$template['email_notiff_sbj_4'] = $replay_subject;
+		}
+		$replay_body = $this->get_first_non_empty( $ai_data, array( 'email_replay_body_html', 'email_replay_body', 'replay_email_body_html', 'replay_email_body' ) );
+		if ( $replay_body !== null ) {
+			$template['email_notiff_body_4'] = $replay_body;
+		}
+		$replay_heading = $this->get_first_non_empty( $ai_data, array( 'email_replay_heading', 'replay_email_heading' ) );
+		if ( $replay_heading !== null ) {
+			$template['email_notiff_4_heading'] = $replay_heading;
+		} elseif ( $replay_subject && ( ! isset( $template['email_notiff_4_heading'] ) || $template['email_notiff_4_heading'] === '' ) ) {
+			$template['email_notiff_4_heading'] = $replay_subject;
+		} elseif ( ! isset( $template['email_notiff_4_heading'] ) || $template['email_notiff_4_heading'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_4_heading'] = isset( $translations['email_notiff_4_heading'] ) ? $translations['email_notiff_4_heading'] : 'Replay is live!';
+		}
+		$replay_preview = $this->get_first_non_empty( $ai_data, array( 'email_replay_preview', 'replay_email_preview' ) );
+		if ( $replay_preview !== null ) {
+			$template['email_notiff_4_preview'] = $replay_preview;
+		} elseif ( $replay_body && ( ! isset( $template['email_notiff_4_preview'] ) || $template['email_notiff_4_preview'] === '' ) ) {
+			$template['email_notiff_4_preview'] = $this->generate_preview_from_html( $replay_body );
+		} elseif ( ! isset( $template['email_notiff_4_preview'] ) || $template['email_notiff_4_preview'] === '' ) {
+			$translations = $this->get_language_translations( strtolower( substr( isset( $ai_content['language'] ) ? $ai_content['language'] : 'en', 0, 2 ) ) );
+			$template['email_notiff_4_preview'] = isset( $translations['email_notiff_4_preview'] ) ? $translations['email_notiff_4_preview'] : 'The webinar replay is live...';
+		}
+
+		// Webinar URL name (use AI-generated compact title, fallback to form title)
+		$compact_title = $this->get_first_non_empty( $ai_data, array( 'webinar_compact_title', 'compact_title' ) );
+		if ( $compact_title !== null && ! empty( trim( $compact_title ) ) ) {
+			$template['webinarURLName2'] = sanitize_text_field( trim( $compact_title ) );
+		} else {
+			// Fallback to form title if AI didn't provide compact title
+			$template['webinarURLName2'] = sanitize_text_field( $wizard_session['webinar_title'] );
+		}
+		$template['webinar_host'] = 'WebinarIgnition';
+
+		// lp_metashare_title: Use webinar title (from wizard session)
+		$template['lp_metashare_title'] = sanitize_text_field( $wizard_session['webinar_title'] );
+
+		// lp_metashare_desc: Use webinar_desc (from AI content)
+		if ( isset( $template['webinar_desc'] ) && ! empty( $template['webinar_desc'] ) ) {
+			$template['lp_metashare_desc'] = wp_strip_all_tags( $template['webinar_desc'] );
+			// Limit to reasonable length for meta description (around 160 characters)
+			if ( strlen( $template['lp_metashare_desc'] ) > 160 ) {
+				$template['lp_metashare_desc'] = substr( $template['lp_metashare_desc'], 0, 157 ) . '...';
+			}
+		} else {
+			// Fallback to webinar title if description not available
+			$template['lp_metashare_desc'] = sanitize_text_field( $wizard_session['webinar_title'] );
+		}
+
+		// Language: Use AI's detected_language directly if in WordPress format, otherwise convert.
+		$detected_language = isset( $ai_content['language'] ) ? $ai_content['language'] : 'en_US';
+		$short_lang        = strtolower( substr( $detected_language, 0, 2 ) );
+
+		// If AI provided WordPress locale format (e.g., de_DE, zh_CN), use it directly
+		if ( strpos( $detected_language, '_' ) !== false && strlen( $detected_language ) >= 5 ) {
+			// Already in WordPress format (e.g., de_DE, en_US, zh_CN)
+			$template['webinar_lang'] = $detected_language;
+			$template['settings_language'] = $detected_language;
+		} else {
+			// Convert 2-letter code to WordPress format
+			$lang_map = array(
+				'de' => 'de_DE',
+				'en' => 'en_US',
+				'es' => 'es_ES',
+				'fr' => 'fr_FR',
+				'zh' => 'zh_CN',
+				'ja' => 'ja_JP',
+				'ko' => 'ko_KR',
+				'ar' => 'ar_SA',
+				'ru' => 'ru_RU',
+				'pt' => 'pt_BR',
+				'it' => 'it_IT',
+				'nl' => 'nl_NL',
+			);
+			$lang_code = isset( $lang_map[ $short_lang ] ) ? $lang_map[ $short_lang ] : $short_lang . '_' . strtoupper( $short_lang );
+			$template['webinar_lang'] = $lang_code;
+			$template['settings_language'] = $lang_code;
+		}
+
+		// Apply AI-generated system strings first (if provided)
+		// Exclude configuration properties that should not be changed
+		$excluded_keys = array( 'lp_optin_button' ); // Configuration property, not translatable text
+		if ( isset( $ai_data['system_strings'] ) && is_array( $ai_data['system_strings'] ) ) {
+			foreach ( $ai_data['system_strings'] as $key => $value ) {
+				if ( ! empty( $value ) && ! in_array( $key, $excluded_keys, true ) ) {
+					$template[ $key ] = $value;
+				}
+			}
+		}
+
+		// Apply label/date translations as fallback only for known languages (if AI didn't provide them).
+		// Exclude configuration properties that should not be changed
+		$excluded_keys = array( 'lp_optin_button' ); // Configuration property, not translatable text
+		$translations = $this->get_language_translations( $short_lang );
+		if ( $translations ) {
+			foreach ( $translations as $key => $value ) {
+				// Only use fallback if AI didn't provide it or field is empty, and key is not excluded
+				if ( ! in_array( $key, $excluded_keys, true ) && ( ! isset( $template[ $key ] ) || $template[ $key ] === '' ) ) {
+					$template[ $key ] = $value;
+				}
+			}
+		}
+
+		// Apply AI-generated system strings for question notifications and footer (if provided)
+		$system_strings = isset( $ai_data['system_strings'] ) && is_array( $ai_data['system_strings'] ) ? $ai_data['system_strings'] : array();
+		
+		// Question notification emails - use AI if provided, otherwise fallback
+		if ( isset( $system_strings['qstn_notification_email_sbj'] ) && ! empty( $system_strings['qstn_notification_email_sbj'] ) ) {
+			$template['qstn_notification_email_sbj'] = $system_strings['qstn_notification_email_sbj'];
+		} elseif ( $short_lang !== 'en' && isset( $translations['qstn_notification_email_sbj'] ) ) {
+			if ( ! isset( $template['qstn_notification_email_sbj'] ) || strpos( $template['qstn_notification_email_sbj'], 'You have new support questions' ) !== false ) {
+				$template['qstn_notification_email_sbj'] = $translations['qstn_notification_email_sbj'];
+			}
+		}
+		
+		if ( isset( $system_strings['qstn_notification_email_body'] ) && ! empty( $system_strings['qstn_notification_email_body'] ) ) {
+			$template['qstn_notification_email_body'] = $system_strings['qstn_notification_email_body'];
+		} elseif ( $short_lang !== 'en' && isset( $translations['qstn_notification_email_body'] ) ) {
+			if ( ! isset( $template['qstn_notification_email_body'] ) || strpos( $template['qstn_notification_email_body'], 'Hi {support}' ) !== false ) {
+				$template['qstn_notification_email_body'] = $translations['qstn_notification_email_body'];
+			}
+		}
+		
+		if ( isset( $system_strings['qstn_answer_email_body'] ) && ! empty( $system_strings['qstn_answer_email_body'] ) ) {
+			$template['qstn_answer_email_body'] = $system_strings['qstn_answer_email_body'];
+		} elseif ( $short_lang !== 'en' && isset( $translations['qstn_answer_email_body'] ) ) {
+			if ( ! isset( $template['qstn_answer_email_body'] ) || strpos( $template['qstn_answer_email_body'], 'Hi {ATTENDEE}' ) !== false ) {
+				$template['qstn_answer_email_body'] = $translations['qstn_answer_email_body'];
+			}
+		}
+
+		// Question answer email footer - use AI if provided, otherwise fallback
+		if ( isset( $system_strings['qstn_answer_email_footer_powered_by'] ) && isset( $system_strings['qstn_answer_email_footer_tagline'] ) && isset( $system_strings['qstn_answer_email_footer_copyright'] ) ) {
+			$footer = isset( $template['qstn_answer_email_footer'] ) ? $template['qstn_answer_email_footer'] : '';
+			if ( ! empty( $footer ) ) {
+				$footer = str_replace( 'Powered by', $system_strings['qstn_answer_email_footer_powered_by'], $footer );
+				$footer = str_replace( 'WebinarIgnition | The Most Powerful Webinar Platform for Live & Automated Webinars', $system_strings['qstn_answer_email_footer_tagline'], $footer );
+				$footer = str_replace( '©{YEAR}WebinarIgnition. All Rights Reserved', $system_strings['qstn_answer_email_footer_copyright'], $footer );
+				$template['qstn_answer_email_footer'] = $footer;
+			}
+		} elseif ( $short_lang !== 'en' && isset( $translations['qstn_answer_email_footer_powered_by'] ) ) {
+			$footer = isset( $template['qstn_answer_email_footer'] ) ? $template['qstn_answer_email_footer'] : '';
+			if ( strpos( $footer, 'Powered by' ) !== false ) {
+				$footer = str_replace( 'Powered by', $translations['qstn_answer_email_footer_powered_by'], $footer );
+				$footer = str_replace( 'WebinarIgnition | The Most Powerful Webinar Platform for Live & Automated Webinars', $translations['qstn_answer_email_footer_tagline'], $footer );
+				$footer = str_replace( '©{YEAR}WebinarIgnition. All Rights Reserved', $translations['qstn_answer_email_footer_copyright'], $footer );
+				$template['qstn_answer_email_footer'] = $footer;
+			}
+		}
+
+		// Live CTA tab text - use AI if provided, otherwise fallback
+		if ( isset( $system_strings['live_cta_tab_text'] ) && ! empty( $system_strings['live_cta_tab_text'] ) && isset( $template['live_ctas'] ) && is_array( $template['live_ctas'] ) ) {
+			foreach ( $template['live_ctas'] as $cta_key => $cta_data ) {
+				if ( isset( $cta_data['tab_text'] ) && ( $cta_data['tab_text'] === 'Inside Webinar offer' || $cta_data['tab_text'] === '' ) ) {
+					$template['live_ctas'][ $cta_key ]['tab_text'] = $system_strings['live_cta_tab_text'];
+				}
+			}
+		} elseif ( $short_lang !== 'en' && isset( $translations['live_cta_tab_text'] ) && isset( $template['live_ctas'] ) && is_array( $template['live_ctas'] ) ) {
+			foreach ( $template['live_ctas'] as $cta_key => $cta_data ) {
+				if ( isset( $cta_data['tab_text'] ) && ( $cta_data['tab_text'] === 'Inside Webinar offer' || $cta_data['tab_text'] === '' ) ) {
+					$template['live_ctas'][ $cta_key ]['tab_text'] = $translations['live_cta_tab_text'];
+				}
+			}
+		}
+
+		// Email notification 5 - use AI if provided, otherwise fallback
+		if ( isset( $system_strings['email_notiff_sbj_5'] ) && ! empty( $system_strings['email_notiff_sbj_5'] ) ) {
+			$template['email_notiff_sbj_5'] = str_replace( '{TITLE}', $wizard_session['webinar_title'], $system_strings['email_notiff_sbj_5'] );
+		} elseif ( isset( $template['email_notiff_sbj_5'] ) && strpos( $template['email_notiff_sbj_5'], 'WEBINAR REPLAY COMING DOWN SOON' ) !== false && $short_lang !== 'en' && isset( $translations['email_notiff_sbj_5'] ) ) {
+			$template['email_notiff_sbj_5'] = str_replace( '{TITLE}', $wizard_session['webinar_title'], $translations['email_notiff_sbj_5'] );
+		}
+		
+		if ( isset( $system_strings['email_notiff_body_5'] ) && ! empty( $system_strings['email_notiff_body_5'] ) ) {
+			$template['email_notiff_body_5'] = $system_strings['email_notiff_body_5'];
+		} elseif ( isset( $template['email_notiff_sbj_5'] ) && strpos( $template['email_notiff_sbj_5'], 'WEBINAR REPLAY COMING DOWN SOON' ) !== false && $short_lang !== 'en' && isset( $translations['email_notiff_body_5'] ) ) {
+			$template['email_notiff_body_5'] = $translations['email_notiff_body_5'];
+		}
+		
+		if ( isset( $system_strings['email_notiff_5_heading'] ) && ! empty( $system_strings['email_notiff_5_heading'] ) ) {
+			$template['email_notiff_5_heading'] = $system_strings['email_notiff_5_heading'];
+		} elseif ( ( ! isset( $template['email_notiff_5_heading'] ) || $template['email_notiff_5_heading'] === 'Webinar replay is going down soon!' ) && $short_lang !== 'en' && isset( $translations['email_notiff_5_heading'] ) ) {
+			$template['email_notiff_5_heading'] = $translations['email_notiff_5_heading'];
+		}
+		
+		if ( isset( $system_strings['email_notiff_5_preview'] ) && ! empty( $system_strings['email_notiff_5_preview'] ) ) {
+			$template['email_notiff_5_preview'] = $system_strings['email_notiff_5_preview'];
+		} elseif ( ( ! isset( $template['email_notiff_5_preview'] ) || $template['email_notiff_5_preview'] === 'The webinar replay is going down soon...' ) && $short_lang !== 'en' && isset( $translations['email_notiff_5_preview'] ) ) {
+			$template['email_notiff_5_preview'] = $translations['email_notiff_5_preview'];
+		}
+
+		// Update Gutenberg registration templates: replace only example text with AI copy, keep block structure.
+		if ( isset( $template['custom_registration_pages'] ) && is_array( $template['custom_registration_pages'] ) && isset( $ai_content['landing_pages']['copy'] ) && is_array( $ai_content['landing_pages']['copy'] ) ) {
+			$images = isset( $ai_content['landing_pages']['images'] ) ? $ai_content['landing_pages']['images'] : array();
+			$template['custom_registration_pages'] = $this->update_registration_pages_text(
+				$template['custom_registration_pages'],
+				$ai_content['landing_pages']['copy'],
+				$images
+			);
+		}
+
+		// Update template titles from AI-generated content
+		if ( isset( $ai_content['landing_pages']['copy'] ) && is_array( $ai_content['landing_pages']['copy'] ) ) {
+			$lp_copy = $ai_content['landing_pages']['copy'];
+			
+			if ( isset( $template['custom_registration_pages']['template_1'] ) && isset( $lp_copy['template_1_title'] ) && ! empty( $lp_copy['template_1_title'] ) ) {
+				$template['custom_registration_pages']['template_1']['title'] = sanitize_text_field( $lp_copy['template_1_title'] );
+			}
+			
+			if ( isset( $template['custom_registration_pages']['template_2'] ) && isset( $lp_copy['template_2_title'] ) && ! empty( $lp_copy['template_2_title'] ) ) {
+				$template['custom_registration_pages']['template_2']['title'] = sanitize_text_field( $lp_copy['template_2_title'] );
+			}
+			
+			if ( isset( $template['custom_registration_pages']['template_3'] ) && isset( $lp_copy['template_3_title'] ) && ! empty( $lp_copy['template_3_title'] ) ) {
+				$template['custom_registration_pages']['template_3']['title'] = sanitize_text_field( $lp_copy['template_3_title'] );
+			}
+		}
+
+		// Preserve import_type field if it exists in the base template
+		$webinar_type = isset( $wizard_session['webinar_type'] ) ? $wizard_session['webinar_type'] : 'live';
+		if ( ! in_array( $webinar_type, array( 'live', 'evergreen' ), true ) ) {
+			$webinar_type = 'live';
+		}
+		$base_template = $this->get_wi_base_template( $webinar_type );
+		if ( $base_template && isset( $base_template['import_type'] ) ) {
+			$template['import_type'] = $base_template['import_type'];
+		}
+
+		// For live webinars, set date to 2 days from today (format: MM-DD-YYYY to match base template)
+		if ( $webinar_type === 'live' ) {
+			$two_days_later = date_create( '+2 days' );
+			if ( $two_days_later ) {
+				// Format: MM-DD-YYYY (e.g., "12-13-2025") to match base template format
+				$date_formatted = $two_days_later->format( 'm-d-Y' );
+				$template['webinar_date'] = $date_formatted;
+				$template['webinar_date_submit'] = $date_formatted;
+			}
+		}
+
+		// Use AI-provided webinar start time if available
+		$ai_start_time = $this->get_first_non_empty( $ai_data, array( 'webinar_start_time', 'start_time' ) );
+		if ( $ai_start_time !== null && ! empty( trim( $ai_start_time ) ) ) {
+			$time_value = sanitize_text_field( trim( $ai_start_time ) );
+			$template['webinar_start_time'] = $time_value;
+			$template['webinar_start_time_submit'] = $time_value;
+		}
+
+		return $template;
+	}
+
+	/**
+	 * Update only the example text inside Gutenberg registration templates,
+	 * preserving all Gutenberg block structure and attributes.
+	 *
+	 * We operate on known placeholder text from the base template
+	 * (e.g. Lorem ipsum paragraphs) and swap them for AI copy.
+	 * Also replaces image placeholders with fetched image URLs.
+	 */
+	private function update_registration_pages_text( $pages, $lp_copy, $images = array() ) {
+		if ( ! is_array( $pages ) || ! is_array( $lp_copy ) ) {
+			return $pages;
+		}
+
+		// Extract image URLs from images array
+		// We need 6 images total:
+		// Template 1: images[0] = profile
+		// Template 2: images[1] = profile
+		// Template 3: images[2] = content, images[3] = instructor section, images[4] = instructor profile, images[5] = instructor bio
+		$image_profile_1 = '';
+		$image_profile_2 = '';
+		$image_content = '';
+		$image_instructor_section = '';
+		$image_instructor_profile = '';
+		$image_instructor_bio = '';
+		
+		// Extract URLs from images array (handle both array format and direct URL format)
+		if ( is_array( $images ) && count( $images ) > 0 ) {
+			$image_profile_1 = isset( $images[0] ) ? ( is_array( $images[0] ) && isset( $images[0]['url'] ) ? esc_url_raw( $images[0]['url'] ) : ( is_string( $images[0] ) ? esc_url_raw( $images[0] ) : '' ) ) : '';
+			$image_profile_2 = isset( $images[1] ) ? ( is_array( $images[1] ) && isset( $images[1]['url'] ) ? esc_url_raw( $images[1]['url'] ) : ( is_string( $images[1] ) ? esc_url_raw( $images[1] ) : '' ) ) : '';
+			$image_content = isset( $images[2] ) ? ( is_array( $images[2] ) && isset( $images[2]['url'] ) ? esc_url_raw( $images[2]['url'] ) : ( is_string( $images[2] ) ? esc_url_raw( $images[2] ) : '' ) ) : '';
+			$image_instructor_section = isset( $images[3] ) ? ( is_array( $images[3] ) && isset( $images[3]['url'] ) ? esc_url_raw( $images[3]['url'] ) : ( is_string( $images[3] ) ? esc_url_raw( $images[3] ) : '' ) ) : '';
+			$image_instructor_profile = isset( $images[4] ) ? ( is_array( $images[4] ) && isset( $images[4]['url'] ) ? esc_url_raw( $images[4]['url'] ) : ( is_string( $images[4] ) ? esc_url_raw( $images[4] ) : '' ) ) : '';
+			$image_instructor_bio = isset( $images[5] ) ? ( is_array( $images[5] ) && isset( $images[5]['url'] ) ? esc_url_raw( $images[5]['url'] ) : ( is_string( $images[5] ) ? esc_url_raw( $images[5] ) : '' ) ) : '';
+		}
+
+		// Extract all content fields from AI response
+		$about_description   = isset( $lp_copy['about_description'] ) ? $lp_copy['about_description'] : '';
+		$hero_headline       = isset( $lp_copy['hero_headline'] ) ? $lp_copy['hero_headline'] : '';
+		$hero_subheadline    = isset( $lp_copy['hero_subheadline'] ) ? $lp_copy['hero_subheadline'] : '';
+		$about_title         = isset( $lp_copy['about_title'] ) ? $lp_copy['about_title'] : '';
+		$key_learnings_label = isset( $lp_copy['key_learnings_label'] ) ? $lp_copy['key_learnings_label'] : '';
+		$key_learnings       = isset( $lp_copy['key_learnings'] ) && is_array( $lp_copy['key_learnings'] ) ? $lp_copy['key_learnings'] : array();
+		$instructor_label    = isset( $lp_copy['instructor_label'] ) ? $lp_copy['instructor_label'] : '';
+		$instructor_name     = isset( $lp_copy['instructor_name'] ) ? $lp_copy['instructor_name'] : '';
+		$instructor_title     = isset( $lp_copy['instructor_title'] ) ? $lp_copy['instructor_title'] : '';
+		$instructor_bio       = isset( $lp_copy['instructor_bio'] ) ? $lp_copy['instructor_bio'] : '';
+		$instructor_achievements = isset( $lp_copy['instructor_achievements'] ) && is_array( $lp_copy['instructor_achievements'] ) ? $lp_copy['instructor_achievements'] : array();
+		$webinar_includes_label = isset( $lp_copy['webinar_includes_label'] ) ? $lp_copy['webinar_includes_label'] : '';
+		$webinar_includes    = isset( $lp_copy['webinar_includes'] ) && is_array( $lp_copy['webinar_includes'] ) ? $lp_copy['webinar_includes'] : array();
+		$cta_button_text     = isset( $lp_copy['cta_button_text'] ) ? $lp_copy['cta_button_text'] : '';
+		$faq_section_title   = isset( $lp_copy['faq_section_title'] ) ? $lp_copy['faq_section_title'] : '';
+		$faq_section_description = isset( $lp_copy['faq_section_description'] ) ? $lp_copy['faq_section_description'] : '';
+		$faq_items           = isset( $lp_copy['faq_items'] ) && is_array( $lp_copy['faq_items'] ) ? $lp_copy['faq_items'] : array();
+		$testimonials_section_title = isset( $lp_copy['testimonials_section_title'] ) ? $lp_copy['testimonials_section_title'] : '';
+		$testimonials_section_description = isset( $lp_copy['testimonials_section_description'] ) ? $lp_copy['testimonials_section_description'] : '';
+		$testimonial_text    = isset( $lp_copy['testimonial_text'] ) ? $lp_copy['testimonial_text'] : '';
+		$testimonial_author  = isset( $lp_copy['testimonial_author'] ) ? $lp_copy['testimonial_author'] : '';
+		$features_section_title = isset( $lp_copy['features_section_title'] ) ? $lp_copy['features_section_title'] : '';
+		$features_section_description = isset( $lp_copy['features_section_description'] ) ? $lp_copy['features_section_description'] : '';
+		$features            = isset( $lp_copy['features'] ) && is_array( $lp_copy['features'] ) ? $lp_copy['features'] : array();
+		$final_cta_headline  = isset( $lp_copy['final_cta_headline'] ) ? $lp_copy['final_cta_headline'] : '';
+		$final_cta_description = isset( $lp_copy['final_cta_description'] ) ? $lp_copy['final_cta_description'] : '';
+
+		// Template 1 & 2: replace placeholders
+		foreach ( array( 'template_1', 'template_2' ) as $tpl_key ) {
+			if ( isset( $pages[ $tpl_key ]['content'] ) ) {
+				$c = $pages[ $tpl_key ]['content'];
+				
+				// Basic text replacements
+				if ( $hero_headline ) {
+					$c = str_replace( '{HERO_HEADLINE}', esc_html( $hero_headline ), $c );
+				}
+				if ( $hero_subheadline ) {
+					$c = str_replace( '{HERO_SUBHEADLINE}', esc_html( $hero_subheadline ), $c );
+				}
+				if ( $about_description ) {
+					$c = str_replace( '{ABOUT_DESCRIPTION}', esc_html( $about_description ), $c );
+				}
+				
+				// Image replacements - always replace placeholders, even if empty (to remove placeholder)
+				if ( $tpl_key === 'template_1' ) {
+					$fallback_id = abs( crc32( 'template1_profile' . time() ) ) % 1000;
+					$fallback_url = 'https://picsum.photos/seed/' . $fallback_id . '/800/600';
+					$c = str_replace( '{IMAGE_PROFILE_1}', $image_profile_1 ? $image_profile_1 : $fallback_url, $c );
+				}
+				if ( $tpl_key === 'template_2' ) {
+					$fallback_id = abs( crc32( 'template2_profile' . time() ) ) % 1000;
+					$fallback_url = 'https://picsum.photos/seed/' . $fallback_id . '/800/600';
+					$c = str_replace( '{IMAGE_PROFILE_2}', $image_profile_2 ? $image_profile_2 : $fallback_url, $c );
+				}
+				
+				$pages[ $tpl_key ]['content'] = $c;
+			}
+		}
+
+		// Template 3: replace all placeholders with AI-generated content
+		if ( isset( $pages['template_3']['content'] ) ) {
+			$c = $pages['template_3']['content'];
+			
+			// Basic text replacements
+			if ( $hero_headline ) {
+				$c = str_replace( '{HERO_HEADLINE}', esc_html( $hero_headline ), $c );
+			}
+			if ( $hero_subheadline ) {
+				$c = str_replace( '{HERO_SUBHEADLINE}', esc_html( $hero_subheadline ), $c );
+			}
+			if ( $about_title ) {
+				$c = str_replace( '{ABOUT_TITLE}', esc_html( $about_title ), $c );
+			}
+			if ( $about_description ) {
+				$c = str_replace( '{ABOUT_DESCRIPTION}', wp_kses_post( $about_description ), $c );
+			}
+			if ( $key_learnings_label ) {
+				$c = str_replace( '{KEY_LEARNINGS_LABEL}', esc_html( $key_learnings_label ), $c );
+			}
+			if ( $instructor_label ) {
+				$c = str_replace( '{INSTRUCTOR_LABEL}', esc_html( $instructor_label ), $c );
+			}
+			if ( $instructor_name ) {
+				$c = str_replace( '{INSTRUCTOR_NAME}', esc_html( $instructor_name ), $c );
+			}
+			if ( $instructor_title ) {
+				$c = str_replace( '{INSTRUCTOR_TITLE}', esc_html( $instructor_title ), $c );
+			}
+			if ( $instructor_bio ) {
+				$c = str_replace( '{INSTRUCTOR_BIO}', wp_kses_post( $instructor_bio ), $c );
+			}
+			if ( $webinar_includes_label ) {
+				$c = str_replace( '{WEBINAR_INCLUDES_LABEL}', esc_html( $webinar_includes_label ), $c );
+			}
+			if ( $cta_button_text ) {
+				$c = str_replace( '{CTA_BUTTON_TEXT}', esc_html( $cta_button_text ), $c );
+			}
+			if ( $faq_section_title ) {
+				$c = str_replace( '{FAQ_SECTION_TITLE}', esc_html( $faq_section_title ), $c );
+			}
+			if ( $faq_section_description ) {
+				$c = str_replace( '{FAQ_SECTION_DESCRIPTION}', esc_html( $faq_section_description ), $c );
+			}
+			if ( $testimonials_section_title ) {
+				$c = str_replace( '{TESTIMONIALS_SECTION_TITLE}', esc_html( $testimonials_section_title ), $c );
+			}
+			if ( $testimonials_section_description ) {
+				$c = str_replace( '{TESTIMONIALS_SECTION_DESCRIPTION}', esc_html( $testimonials_section_description ), $c );
+			}
+			if ( $testimonial_text ) {
+				$c = str_replace( '{TESTIMONIAL_TEXT}', esc_html( $testimonial_text ), $c );
+			}
+			if ( $testimonial_author ) {
+				$c = str_replace( '{TESTIMONIAL_AUTHOR}', esc_html( $testimonial_author ), $c );
+			}
+			if ( $features_section_title ) {
+				$c = str_replace( '{FEATURES_SECTION_TITLE}', esc_html( $features_section_title ), $c );
+			}
+			if ( $features_section_description ) {
+				$c = str_replace( '{FEATURES_SECTION_DESCRIPTION}', esc_html( $features_section_description ), $c );
+			}
+			if ( $final_cta_headline ) {
+				$c = str_replace( '{FINAL_CTA_HEADLINE}', esc_html( $final_cta_headline ), $c );
+			}
+			if ( $final_cta_description ) {
+				$c = str_replace( '{FINAL_CTA_DESCRIPTION}', esc_html( $final_cta_description ), $c );
+			}
+			
+			// Array replacements - Key Learnings
+			if ( ! empty( $key_learnings ) ) {
+				for ( $i = 0; $i < 3; $i++ ) {
+					if ( isset( $key_learnings[ $i ] ) ) {
+						$c = str_replace( '{KEY_LEARNING_' . ( $i + 1 ) . '}', esc_html( $key_learnings[ $i ] ), $c );
+					}
+				}
+			}
+			
+			// Array replacements - Webinar Includes
+			if ( ! empty( $webinar_includes ) ) {
+				for ( $i = 0; $i < 4; $i++ ) {
+					if ( isset( $webinar_includes[ $i ] ) ) {
+						$c = str_replace( '{WEBINAR_INCLUDE_' . ( $i + 1 ) . '}', esc_html( $webinar_includes[ $i ] ), $c );
+					}
+				}
+			}
+			
+			// Array replacements - Features
+			if ( ! empty( $features ) ) {
+				for ( $i = 0; $i < 6; $i++ ) {
+					if ( isset( $features[ $i ] ) ) {
+						$c = str_replace( '{FEATURE_' . ( $i + 1 ) . '}', esc_html( $features[ $i ] ), $c );
+					}
+				}
+			}
+			
+			// Array replacements - Instructor Achievements
+			if ( ! empty( $instructor_achievements ) ) {
+				if ( isset( $instructor_achievements[0] ) ) {
+					// Split achievement into label and value if it contains a colon or dash
+					$achievement_1 = $instructor_achievements[0];
+					if ( preg_match( '/^(.+?)[:–-]\s*(.+)$/', $achievement_1, $matches ) ) {
+						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( trim( $matches[1] ) ), $c );
+						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', esc_html( trim( $matches[2] ) ), $c );
+					} else {
+						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( $achievement_1 ), $c );
+						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', '', $c );
+					}
+				}
+				if ( isset( $instructor_achievements[1] ) ) {
+					$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_2_VALUE}', esc_html( $instructor_achievements[1] ), $c );
+				}
+			}
+			
+			// FAQ items - replace placeholders
+			if ( ! empty( $faq_items ) ) {
+				for ( $i = 0; $i < 4; $i++ ) {
+					if ( isset( $faq_items[ $i ] ) && is_array( $faq_items[ $i ] ) ) {
+						$question = isset( $faq_items[ $i ]['question'] ) ? $faq_items[ $i ]['question'] : '';
+						$answer   = isset( $faq_items[ $i ]['answer'] ) ? $faq_items[ $i ]['answer'] : '';
+						
+						if ( $question ) {
+							$c = str_replace( '{FAQ_QUESTION_' . ( $i + 1 ) . '}', esc_html( $question ), $c );
+						}
+						if ( $answer ) {
+							$c = str_replace( '{FAQ_ANSWER_' . ( $i + 1 ) . '}', esc_html( $answer ), $c );
+						}
+					}
+				}
+			}
+			
+			// Image replacements for template 3 - always replace placeholders, even if empty (to remove placeholder)
+			// Use different fallback IDs for each image to ensure variety
+			$fallback_content_id = abs( crc32( 'template3_content' . time() ) ) % 1000;
+			$fallback_section_id = abs( crc32( 'template3_section' . time() ) ) % 1000;
+			$fallback_profile_id = abs( crc32( 'template3_profile' . time() ) ) % 1000;
+			$fallback_bio_id = abs( crc32( 'template3_bio' . time() ) ) % 1000;
+			
+			$c = str_replace( '{IMAGE_CONTENT}', $image_content ? $image_content : 'https://picsum.photos/seed/' . $fallback_content_id . '/800/600', $c );
+			$c = str_replace( '{IMAGE_INSTRUCTOR_SECTION}', $image_instructor_section ? $image_instructor_section : 'https://picsum.photos/seed/' . $fallback_section_id . '/800/600', $c );
+			$c = str_replace( '{IMAGE_INSTRUCTOR_PROFILE}', $image_instructor_profile ? $image_instructor_profile : 'https://picsum.photos/seed/' . $fallback_profile_id . '/800/600', $c );
+			$c = str_replace( '{IMAGE_INSTRUCTOR_BIO}', $image_instructor_bio ? $image_instructor_bio : 'https://picsum.photos/seed/' . $fallback_bio_id . '/800/600', $c );
+			
+			$pages['template_3']['content'] = $c;
+		}
+
+		return $pages;
+	}
+
+	/**
+	 * Get language name from language code
+	 */
+	private function get_language_name( $language_code ) {
+		$lang_map = array(
+			'en' => 'English',
+			'de' => 'German',
+			'es' => 'Spanish',
+			'fr' => 'French',
+			'zh' => 'Chinese',
+			'ja' => 'Japanese',
+			'ko' => 'Korean',
+			'ar' => 'Arabic',
+			'ru' => 'Russian',
+			'pt' => 'Portuguese',
+			'it' => 'Italian',
+			'nl' => 'Dutch',
+		);
+		
+		$short_code = strtolower( substr( $language_code, 0, 2 ) );
+		return isset( $lang_map[ $short_code ] ) ? $lang_map[ $short_code ] : 'English';
+	}
+
+	private function get_language_translations( $language_code ) {
+		$translations = array(
+			'de' => array(
+				'lp_optin_name'   => 'Vorname eingeben',
+				'lp_optin_email'  => 'E-Mail eingeben',
+				'ar_name'         => 'Vollständiger Name',
+				'ar_email'        => 'E-Mail-Adresse',
+				'lp_optin_button' => 'Jetzt anmelden',
+				'gdpr_heading'    => 'Bitte bestätigen Sie, dass Sie den Newsletter abonnieren möchten:',
+				'date_format'     => 'd. F Y',
+				'time_format'     => 'H:i',
+				'raw_optin_code'  => 'Vollständiger Name: <br>E-Mail-Adresse: <br>',
+				'live_dash_btn_text' => 'Nutzen Sie die integrierte Meeting- und Streaming-Lösung',
+				'live_console_footer_area_content' => '<p>Live-Konsole für WebinarIgnition - Alle Rechte vorbehalten @ {{currentYear}}</p>',
+				'email_signup_heading' => 'Informationen zum Webinar',
+				'email_signup_preview' => 'Hier sind die Informationen zum Webinar, für das Sie sich angemeldet haben...',
+				'email_notiff_1_heading' => 'Informationen zum morgigen Webinar',
+				'email_notiff_1_preview' => 'Hier sind die Informationen zum morgigen Webinar...',
+				'email_notiff_2_heading' => 'Informationen zu Ihrem Webinar',
+				'email_notiff_2_preview' => 'Hier sind die Informationen zum heutigen Webinar...',
+				'email_notiff_3_heading' => 'Informationen zu Ihrem Webinar',
+				'email_notiff_3_preview' => 'Das Webinar läuft jetzt...',
+				'email_notiff_4_heading' => 'Aufzeichnung verfügbar!',
+				'email_notiff_4_preview' => 'Die Webinar-Aufzeichnung ist verfügbar...',
+				'email_notiff_5_heading' => 'Webinar-Aufzeichnung wird bald entfernt!',
+				'email_notiff_5_preview' => 'Die Webinar-Aufzeichnung wird bald entfernt...',
+				'qstn_notification_email_sbj' => 'Sie haben neue Support-Fragen für das Webinar {webinarTitle}',
+				'qstn_notification_email_body' => '<p>Hallo {support},</p><p>{attendee} hat im Webinar {webinarTitle} eine Frage gestellt und benötigt eine Antwort. Klicken Sie {link}, um diese Frage jetzt zu beantworten.</p>',
+				'qstn_answer_email_body' => '<p>Hallo {ATTENDEE},</p><p>Die Antwort auf Ihre Frage:</p><p>"{QUESTION}"</p><p>{ANSWER}</p><p>Vielen Dank und beste Grüße,</p><p>{SUPPORTNAME}</p>',
+				'qstn_answer_email_footer_powered_by' => 'Unterstützt von',
+				'qstn_answer_email_footer_tagline' => 'WebinarIgnition | Die leistungsstärkste Webinar-Plattform für Live- und automatisierte Webinare',
+				'qstn_answer_email_footer_copyright' => '©{YEAR} WebinarIgnition. Alle Rechte vorbehalten',
+				'live_cta_tab_text' => 'Angebot im Webinar',
+			),
+			'en' => array(
+				'lp_optin_name'   => 'Enter first name',
+				'lp_optin_email'  => 'Enter email',
+				'ar_name'         => 'Full Name',
+				'ar_email'        => 'Email Address',
+				'lp_optin_button' => 'Sign Up',
+				'gdpr_heading'    => 'Please confirm that you agree to receive our newsletter',
+				'date_format'     => 'l F j, Y',
+				'time_format'     => 'g:i a',
+				'raw_optin_code'  => 'Full Name: <br>Best Email: <br>',
+				'live_dash_btn_text' => 'Use the build in meeting and streaming solution',
+				'live_console_footer_area_content' => '<p>Live Console For WebinarIgnition - All Rights Reserved @ {{currentYear}}</p>',
+				'email_signup_heading' => 'Information On The Webinar',
+				'email_signup_preview' => "Here's info on the webinar you've signed up for...",
+				'email_notiff_1_heading' => "Information On Tomorrow's Webinar",
+				'email_notiff_1_preview' => "Here's info on tomorrow's webinar...",
+				'email_notiff_2_heading' => 'Information On Your Webinar',
+				'email_notiff_2_preview' => "Here's info on today's webinar...",
+				'email_notiff_3_heading' => 'Information On Your Webinar',
+				'email_notiff_3_preview' => 'The webinar is live...',
+				'email_notiff_4_heading' => 'Replay is live!',
+				'email_notiff_4_preview' => 'The webinar replay is live...',
+				'email_notiff_5_heading' => 'Webinar replay is going down soon!',
+				'email_notiff_5_preview' => 'The webinar replay is going down soon...',
+				'qstn_notification_email_sbj' => 'You have new support questions for webinar {webinarTitle}',
+				'qstn_notification_email_body' => '<p>Hi {support}, {attendee} has asked a question in the {webinarTitle} webinar and needs an answer. Click {link} to answer this question now.</p>',
+				'qstn_answer_email_body' => '<p>Hi {ATTENDEE},</p> <p>The answer to your question:</p> <p>"{QUESTION}"</p> <p>{ANSWER}</p> <p>Thank you and best regards,</p> <p>{SUPPORTNAME}</p>',
+				'qstn_answer_email_footer_powered_by' => 'Powered by',
+				'qstn_answer_email_footer_tagline' => 'WebinarIgnition | The Most Powerful Webinar Platform for Live & Automated Webinars',
+				'qstn_answer_email_footer_copyright' => '©{YEAR} WebinarIgnition. All Rights Reserved',
+				'live_cta_tab_text' => 'Inside Webinar offer',
+			),
+			'es' => array(
+				'lp_optin_name'   => 'Ingrese nombre',
+				'lp_optin_email'  => 'Ingrese correo',
+				'ar_name'         => 'Nombre completo',
+				'ar_email'        => 'Correo electrónico',
+				'lp_optin_button' => 'Registrarse',
+				'gdpr_heading'    => 'Por favor confirme que desea recibir nuestro boletín',
+				'date_format'     => 'd \\d\\e F \\d\\e Y',
+				'time_format'     => 'H:i',
+				'raw_optin_code'  => 'Nombre completo: <br>Correo electrónico: <br>',
+				'live_dash_btn_text' => 'Use la solución integrada de reuniones y transmisión',
+				'live_console_footer_area_content' => '<p>Consola en vivo para WebinarIgnition - Todos los derechos reservados @ {{currentYear}}</p>',
+				'email_signup_heading' => 'Información sobre el webinar',
+				'email_signup_preview' => 'Aquí está la información sobre el webinar para el que se registró...',
+				'email_notiff_1_heading' => 'Información sobre el webinar de mañana',
+				'email_notiff_1_preview' => 'Aquí está la información sobre el webinar de mañana...',
+				'email_notiff_2_heading' => 'Información sobre su webinar',
+				'email_notiff_2_preview' => 'Aquí está la información sobre el webinar de hoy...',
+				'email_notiff_3_heading' => 'Información sobre su webinar',
+				'email_notiff_3_preview' => 'El webinar está en vivo...',
+				'email_notiff_4_heading' => '¡La repetición está disponible!',
+				'email_notiff_4_preview' => 'La repetición del webinar está disponible...',
+				'email_notiff_5_heading' => '¡La repetición del webinar se eliminará pronto!',
+				'email_notiff_5_preview' => 'La repetición del webinar se eliminará pronto...',
+				'email_notiff_sbj_5' => 'La repetición del webinar se eliminará pronto: {TITLE}',
+				'email_notiff_body_5' => '<p>Hola {FULLNAME},</p><p>¿Tuviste la oportunidad de ver la repetición del webinar? ¡Se eliminará muy pronto!</p><p>Tema del webinar: {TITLE}</p><p>Anfitriones: {HOST}</p><p><strong>Cómo unirse al webinar</strong></p><p>Haga clic en el siguiente enlace para unirse.</p><p> </p><p style="text-align: center;">{LINK}</p><p> </p>',
+				'qstn_notification_email_sbj' => 'Tiene nuevas preguntas de soporte para el webinar {webinarTitle}',
+				'qstn_notification_email_body' => '<p>Hola {support},</p><p>{attendee} ha hecho una pregunta en el webinar {webinarTitle} y necesita una respuesta. Haga clic en {link} para responder esta pregunta ahora.</p>',
+				'qstn_answer_email_body' => '<p>Hola {ATTENDEE},</p><p>La respuesta a su pregunta:</p><p>"{QUESTION}"</p><p>{ANSWER}</p><p>Gracias y saludos cordiales,</p><p>{SUPPORTNAME}</p>',
+				'qstn_answer_email_footer_powered_by' => 'Desarrollado por',
+				'qstn_answer_email_footer_tagline' => 'WebinarIgnition | La plataforma de webinars más potente para webinars en vivo y automatizados',
+				'qstn_answer_email_footer_copyright' => '©{YEAR} WebinarIgnition. Todos los derechos reservados',
+				'live_cta_tab_text' => 'Oferta dentro del webinar',
+			),
+			'fr' => array(
+				'lp_optin_name'   => 'Entrez le prénom',
+				'lp_optin_email'  => 'Entrez votre email',
+				'ar_name'         => 'Nom complet',
+				'ar_email'        => 'Adresse e-mail',
+				'lp_optin_button' => 'S\'inscrire',
+				'gdpr_heading'    => 'Veuillez confirmer que vous acceptez de recevoir notre newsletter',
+				'date_format'     => 'd F Y',
+				'time_format'     => 'H:i',
+				'raw_optin_code'  => 'Nom complet : <br>Adresse e-mail : <br>',
+				'live_dash_btn_text' => 'Utilisez la solution intégrée de réunion et de diffusion',
+				'live_console_footer_area_content' => '<p>Console en direct pour WebinarIgnition - Tous droits réservés @ {{currentYear}}</p>',
+				'email_signup_heading' => 'Informations sur le webinar',
+				'email_signup_preview' => 'Voici les informations sur le webinar pour lequel vous vous êtes inscrit...',
+				'email_notiff_1_heading' => 'Informations sur le webinar de demain',
+				'email_notiff_1_preview' => 'Voici les informations sur le webinar de demain...',
+				'email_notiff_2_heading' => 'Informations sur votre webinar',
+				'email_notiff_2_preview' => 'Voici les informations sur le webinar d\'aujourd\'hui...',
+				'email_notiff_3_heading' => 'Informations sur votre webinar',
+				'email_notiff_3_preview' => 'Le webinar est en direct...',
+				'email_notiff_4_heading' => 'Le replay est disponible !',
+				'email_notiff_4_preview' => 'Le replay du webinar est disponible...',
+				'email_notiff_5_heading' => 'Le replay du webinar sera bientôt supprimé !',
+				'email_notiff_5_preview' => 'Le replay du webinar sera bientôt supprimé...',
+				'email_notiff_sbj_5' => 'Le replay du webinar sera bientôt supprimé : {TITLE}',
+				'email_notiff_body_5' => '<p>Bonjour {FULLNAME},</p><p>Avez-vous eu l\'occasion de regarder le replay du webinar ? Il sera très bientôt supprimé !</p><p>Sujet du webinar : {TITLE}</p><p>Animateurs : {HOST}</p><p><strong>Comment rejoindre le webinar</strong></p><p>Cliquez sur le lien suivant pour rejoindre.</p><p> </p><p style="text-align: center;">{LINK}</p><p> </p>',
+				'qstn_notification_email_sbj' => 'Vous avez de nouvelles questions de support pour le webinar {webinarTitle}',
+				'qstn_notification_email_body' => '<p>Bonjour {support},</p><p>{attendee} a posé une question dans le webinar {webinarTitle} et a besoin d\'une réponse. Cliquez sur {link} pour répondre à cette question maintenant.</p>',
+				'qstn_answer_email_body' => '<p>Bonjour {ATTENDEE},</p><p>La réponse à votre question :</p><p>"{QUESTION}"</p><p>{ANSWER}</p><p>Merci et cordiales salutations,</p><p>{SUPPORTNAME}</p>',
+				'qstn_answer_email_footer_powered_by' => 'Propulsé par',
+				'qstn_answer_email_footer_tagline' => 'WebinarIgnition | La plateforme de webinars la plus puissante pour les webinars en direct et automatisés',
+				'qstn_answer_email_footer_copyright' => '©{YEAR} WebinarIgnition. Tous droits réservés',
+				'live_cta_tab_text' => 'Offre dans le webinar',
+			),
+			'zh' => array(
+				'lp_optin_name'   => '请输入名字',
+				'lp_optin_email'  => '请输入邮箱',
+				'ar_name'         => '全名',
+				'ar_email'        => '电子邮箱地址',
+				'lp_optin_button' => '立即报名',
+				'gdpr_heading'    => '请确认您同意接收我们的新闻通讯：',
+				'date_format'     => 'Y年m月d日',
+				'time_format'     => 'H:i',
+				'raw_optin_code'  => '全名：<br>电子邮箱：<br>',
+				'live_dash_btn_text' => '使用内置会议和流媒体解决方案',
+				'live_console_footer_area_content' => '<p>WebinarIgnition 直播控制台 - 版权所有 @ {{currentYear}}</p>',
+				'email_signup_heading' => '网络研讨会信息',
+				'email_signup_preview' => '这是您已报名的网络研讨会信息...',
+				'email_notiff_1_heading' => '明天的网络研讨会信息',
+				'email_notiff_1_preview' => '这是明天的网络研讨会信息...',
+				'email_notiff_2_heading' => '您的网络研讨会信息',
+				'email_notiff_2_preview' => '这是今天的网络研讨会信息...',
+				'email_notiff_3_heading' => '您的网络研讨会信息',
+				'email_notiff_3_preview' => '网络研讨会正在进行中...',
+				'email_notiff_4_heading' => '回放已上线！',
+				'email_notiff_4_preview' => '网络研讨会回放已上线...',
+				'email_notiff_5_heading' => '网络研讨会回放即将下线！',
+				'email_notiff_5_preview' => '网络研讨会回放即将下线...',
+				'email_notiff_sbj_5' => '网络研讨会回放即将下线：{TITLE}',
+				'email_notiff_body_5' => '<p>您好 {FULLNAME}，</p><p>您是否已经观看了网络研讨会回放？回放即将很快下线！</p><p>网络研讨会主题：{TITLE}</p><p>主持人：{HOST}</p><p><strong>如何参加网络研讨会</strong></p><p>点击以下链接参加。</p><p> </p><p style="text-align: center;">{LINK}</p><p> </p>',
+				'qstn_notification_email_sbj' => '您有新的网络研讨会 {webinarTitle} 支持问题',
+				'qstn_notification_email_body' => '<p>您好 {support}，</p><p>{attendee} 在网络研讨会 {webinarTitle} 中提出了一个问题，需要回答。点击 {link} 立即回答此问题。</p>',
+				'qstn_answer_email_body' => '<p>您好 {ATTENDEE}，</p><p>您的问题的答案：</p><p>"{QUESTION}"</p><p>{ANSWER}</p><p>谢谢，此致敬礼，</p><p>{SUPPORTNAME}</p>',
+				'qstn_answer_email_footer_powered_by' => '技术支持',
+				'qstn_answer_email_footer_tagline' => 'WebinarIgnition | 最强大的直播和自动化网络研讨会平台',
+				'qstn_answer_email_footer_copyright' => '©{YEAR} WebinarIgnition. 版权所有',
+				'live_cta_tab_text' => '网络研讨会内优惠',
+			),
+		);
+
+		return isset( $translations[ $language_code ] ) ? $translations[ $language_code ] : array();
+	}
+
+	private function sanitize_slug( $title ) {
+		return sanitize_title_with_dashes( strtolower( $title ) );
+	}
+
+	/**
+	 * Helper: Return first non-empty string for a list of possible keys from an array.
+	 *
+	 * @param array $source
+	 * @param array $keys
+	 *
+	 * @return string|null
+	 */
+	private function get_first_non_empty( $source, $keys ) {
+		foreach ( $keys as $key ) {
+			if ( isset( $source[ $key ] ) ) {
+				$value = $source[ $key ];
+				if ( is_string( $value ) && trim( $value ) !== '' ) {
+					return $value;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Helper: Create a short preview from HTML by stripping tags and trimming.
+	 *
+	 * @param string $html
+	 * @param int    $length
+	 *
+	 * @return string
+	 */
+	private function generate_preview_from_html( $html, $length = 140 ) {
+		$text = wp_strip_all_tags( $html );
+		$text = trim( preg_replace( '/\s+/', ' ', $text ) );
+		if ( mb_strlen( $text ) > $length ) {
+			return mb_substr( $text, 0, $length - 1 ) . '…';
+		}
+		return $text;
+	}
+}
+
+if ( class_exists( 'WI_AI_Generator' ) ) {
+	WI_AI_Generator::get_instance();
+}

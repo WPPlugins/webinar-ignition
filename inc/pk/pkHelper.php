@@ -127,7 +127,7 @@ class PK_HELPER {
 			}
 
 			$select = array(
-				'webinar_desc',
+				'webinarURLName2',
 				'webinar_date',
 				'webinar_start_time',
 				'webinar_timezone',
@@ -135,7 +135,7 @@ class PK_HELPER {
 			);
 			foreach ( $select as $column ) {
 				if ( isset( $w->{$column} ) ) {
-					$columnName = $column === 'webinar_desc' ? 'webinar_title' : $column;
+					$columnName = $column === 'webinarURLName2' ? 'webinar_title' : $column;
 					$webinars[ $id ][ $columnName ] = $w->{$column};
 				}
 			}

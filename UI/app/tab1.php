@@ -4,7 +4,13 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-$webinar_duration = ( property_exists( $webinar_data, 'webinar_start_duration' ) && isset( $webinar_data->webinar_start_duration ) ? $webinar_data->webinar_start_duration : 60 );
+// Safety check: Ensure webinar_data is a valid object
+if ( !$webinar_data || !is_object( $webinar_data ) ) {
+    $webinar_data = (object) array(
+        'webinar_start_duration' => 60,
+    );
+}
+$webinar_duration = ( $webinar_data && property_exists( $webinar_data, 'webinar_start_duration' ) && isset( $webinar_data->webinar_start_duration ) ? $webinar_data->webinar_start_duration : 60 );
 ?>
 
 <div class="tabber wi-tab-one" id="tab1">
@@ -509,8 +515,8 @@ esc_html_e( 'Webinar Title', 'webinar-ignition' );
 				</span>
 
 				<br clear="right" />
-				<input type="text" class="inputField inputFieldDash elem" name="webinar_desc" id="webinar_desc" value="<?php 
-echo esc_attr( $webinar_data->webinar_desc );
+				<input type="text" class="inputField inputFieldDash elem webinar-title-input" name="webinarURLName2" id="webinarURLName2_dashboard" value="<?php 
+echo esc_attr( $webinar_data->webinarURLName2 );
 ?>" />
 			</div>
 
@@ -729,16 +735,19 @@ $pages = get_posts( array(
 $param_webinar_id = ( WebinarignitionManager::webinarignition_is_webinar_public( $webinar_data ) ? $webinar_data->id : $webinar_data->hash_id );
 $default_registration_page_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
 if ( !empty( $pages ) ) {
-    $selected_page_id = ( isset( $webinar_data->custom_registration_page ) && get_post_type( $webinar_data->default_registration_page ) == 'page' ? (array) $webinar_data->custom_registration_page : array($default_registration_page_id) );
-    $selected_page_id = ( is_array( $selected_page_id ) ? array_unique( array_filter( $selected_page_id ) ) : $selected_page_id );
+    // Only use saved selections, don't auto-select default page
+    $selected_page_id = ( isset( $webinar_data->custom_registration_page ) && is_array( $webinar_data->custom_registration_page ) ? (array) $webinar_data->custom_registration_page : array() );
+    $selected_page_id = ( is_array( $selected_page_id ) ? array_unique( array_filter( $selected_page_id ) ) : array() );
     $selected_page_links = array();
-    $saved_registration_page = ( empty( $webinar_data->default_registration_page ) || get_post_type( $webinar_data->default_registration_page ) != 'page' ? absint( $default_registration_page_id ) : absint( $webinar_data->default_registration_page ) );
+    // Determine saved registration page - use saved value or first selected, but don't default to default_registration_page_id
+    $saved_registration_page = ( empty( $webinar_data->default_registration_page ) || get_post_type( $webinar_data->default_registration_page ) != 'page' ? ( !empty( $selected_page_id ) ? absint( reset( $selected_page_id ) ) : 0 ) : absint( $webinar_data->default_registration_page ) );
     $selected = '';
     $i_class = '';
-    if ( empty( $selected_page_id ) ) {
-        $selected_page_id[] = $default_registration_page_id;
-    }
-    if ( !in_array( $saved_registration_page, $selected_page_id ) ) {
+    // Don't auto-add default page if no selections exist
+    // if ( empty( $selected_page_id ) ) {
+    // 	$selected_page_id[] = $default_registration_page_id;
+    // }
+    if ( !empty( $selected_page_id ) && !in_array( $saved_registration_page, $selected_page_id ) ) {
         $saved_registration_page = reset( $selected_page_id );
     }
     foreach ( (array) $selected_page_id as $index => $page_id ) {
@@ -1068,13 +1077,16 @@ add_thickbox();
 		<p style="font-weight: bold; font-size: 18px;"><?php 
 esc_html_e( 'Export Campaign Code:', 'webinar-ignition' );
 ?></p>
+		<p><button type="button" id="download-campaign-code" class="button button-primary">
+			Download Code
+		</button></p>
 
-		<p style="margin-top:-25px;"><?php 
+		<p style="margin-top:-15px;"><?php 
 esc_html_e( 'Copy & paste this code to the target website: Open the WebinarIgniton Dashboard, click the "Create a new webinar" button, select "Import campaign" from the drop-down menu, paste the code and click "Create new webinar".', 'webinar-ignition' );
 ?></p>
 		<textarea onclick="this.select()"
 			style="width:100%; height:250px;"><?php 
-echo esc_attr( base64_encode( wp_json_encode( $webinar_data ) ) );
+echo esc_attr( wp_json_encode( $webinar_data, JSON_PRETTY_PRINT ) );
 ?></textarea>
 	</div>
 

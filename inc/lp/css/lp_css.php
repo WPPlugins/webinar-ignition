@@ -82,10 +82,10 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	$text_color = $color_array['text_color'];
 	?>
 
-	#optinBTN, #verifyEmailBTN, .wi_arrow_button {
+	/* #optinBTN, #verifyEmailBTN, .wi_arrow_button {
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 		color: <?php echo esc_attr( $text_color ); ?>;
-	}
+	} */
 	.wi_registration #optinBTN{
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 	}
@@ -94,10 +94,10 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 	}
 
-	#optinBTN:hover, #verifyEmailBTN:hover, .wi_arrow_button:hover {
+	/* #optinBTN:hover, #verifyEmailBTN:hover, .wi_arrow_button:hover {
 		background-color: <?php echo esc_attr( $btn_color ); ?> !important;
 		color: <?php echo esc_attr( $text_color ); ?> !important;
-	}
+	} */
 
 	#optinBTN.optinBTNimg, #verifyEmailBTN.optinBTNimg, .wi_arrow_button.optinBTNimg {
 		display: inline-block;

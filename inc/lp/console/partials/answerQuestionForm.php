@@ -101,7 +101,7 @@ if ( empty( $answer_initial ) ) {
 							class="form-control"
 							name="subject"
 							id="answer<?php echo esc_attr( $form_id ); ?>Subject"
-							value="<?php echo esc_html( sprintf( __( 'Your questions to the webinar %s', 'webinar-ignition' ), $webinar_data->webinar_desc ) ); //phpcs:ignore ?>"
+							value="<?php echo esc_html( sprintf( __( 'Your questions to the webinar %s', 'webinar-ignition' ), $webinar_data->webinarURLName2 ) ); //phpcs:ignore ?>"
 						>
 					</div>
 

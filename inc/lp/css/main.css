@@ -1220,7 +1220,8 @@ li b, li strong {
 
 #wi_ctaVideo > .wi_videoPlayerUnmute {
     position: absolute;
-    width: 124px;
+    width: fit-content;
+    height: 13%;
     top: 50%;
     margin-top: -22px;
     left: 50%;

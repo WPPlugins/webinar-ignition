@@ -42,7 +42,7 @@ $uid = wp_unique_id( $prefix );
 		<div class="tyTicketInfoCopy">
 			<b><?php esc_html_e( 'Webinar:', 'webinar-ignition' ); ?></b>
 			<div class="tyTicketInfoNewHeadline">
-				<?php webinarignition_display( $webinar_data->webinar_desc, __( 'Webinar Event Title', 'webinar-ignition' ) ); ?>
+				<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar Event Title', 'webinar-ignition' ) ); ?>
 			</div>
 		</div>
 

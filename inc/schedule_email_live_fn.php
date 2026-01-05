@@ -49,7 +49,7 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		$body = '';
 
 	$Subject  = $webinar_data->{'email_notiff_sbj_' . $num};
-	$Subject  = str_replace( '{TITLE}', $webinar_data->webinar_desc, $Subject );
+	$Subject  = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $Subject );
 	if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( $webinar_data->use_new_email_signup_template == 'yes' ) ) ) {
 
 		// use new templates
@@ -411,7 +411,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 
 	$getSBJ   = 'email_notiff_sbj_' . $num;
 	$Subject  = $webinar_data->$getSBJ;
-	$Subject  = str_replace( '{TITLE}', $webinar_data->webinar_desc, $Subject );
+	$Subject  = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $Subject );
 	$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
 	$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
 	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_next_header_url );

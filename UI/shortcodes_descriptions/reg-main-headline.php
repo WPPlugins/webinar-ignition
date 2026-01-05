@@ -7,6 +7,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 
 $webinarId = $webinar_data->id;
 ?>
+<?php /*
 <div class="wi-code-example-wrap">
 
 
@@ -23,3 +24,4 @@ $webinarId = $webinar_data->id;
 		<p class="wi-desc-bottom text-light text-base"> <?php echo esc_html__('Main headline', 'webinar-ignition'); ?> </p>
 	<?php }	?>
 </div>
+*/ ?>

@@ -74,11 +74,23 @@ echo esc_attr__( 'Type', 'webinar-ignition' );
 							<optgroup label="<?php 
 echo esc_attr__( 'Create New', 'webinar-ignition' );
 ?>">
-								<option value="auto"><?php 
-echo esc_html__( 'Evergreen', 'webinar-ignition' );
-?></option>
+								<?php 
+if ( class_exists( 'WI_AI_Generator' ) ) {
+    ?>
+								<option value="ailive"><?php 
+    echo esc_html__( 'Live (AI-generated)', 'webinar-ignition' );
+    ?></option>
+								<option value="aievergreen"><?php 
+    echo esc_html__( 'Evergreen (AI-generated)', 'webinar-ignition' );
+    ?></option>
+								<?php 
+}
+?>
 								<option value="new"><?php 
 echo esc_html__( 'Live', 'webinar-ignition' );
+?></option>
+								<option value="auto"><?php 
+echo esc_html__( 'Evergreen', 'webinar-ignition' );
 ?></option>
 								<option value="import"><?php 
 echo esc_html__( 'Import', 'webinar-ignition' );
@@ -91,6 +103,7 @@ echo esc_attr__( 'copy', 'webinar-ignition' );
 global $wpdb;
 $table_db_name = $wpdb->prefix . 'webinarignition';
 $templates = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name}" ), ARRAY_A );
+$templates = array_reverse( $templates );
 foreach ( $templates as $template ) {
     $name = stripslashes( $template['appname'] );
     $id = stripslashes( $template['ID'] );
@@ -133,7 +146,7 @@ esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a 
 							<span>
 								<?php 
 echo esc_html__( 'Name', 'webinar-ignition' );
-?> * </span>
+?><span class="name-fixed">*</span></span>
 						</div>
 						<input class="inputField inputFieldDash2" placeholder="<?php 
 echo esc_attr__( 'Enter webinar name', 'webinar-ignition' );
@@ -316,7 +329,11 @@ echo esc_attr( determine_locale() );
 
 					</div>
 
-
+					<div class="ai-genrated-area" style="display:none;">
+						<?php 
+echo do_shortcode( '[wi_ai_generator]' );
+?>
+					</div>
 					<div class="importArea" style="display:none;">
 						<div class="createTitleCopy1 flex items-center">
 							<svg width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M192 64C156.7 64 128 92.7 128 128L128 368L310.1 368L279.1 337C269.7 327.6 269.7 312.4 279.1 303.1C288.5 293.8 303.7 293.7 313 303.1L385 375.1C394.4 384.5 394.4 399.7 385 409L313 481C303.6 490.4 288.4 490.4 279.1 481C269.8 471.6 269.7 456.4 279.1 447.1L310.1 416.1L128 416.1L128 512.1C128 547.4 156.7 576.1 192 576.1L448 576.1C483.3 576.1 512 547.4 512 512.1L512 234.6C512 217.6 505.3 201.3 493.3 189.3L386.7 82.7C374.7 70.7 358.5 64 341.5 64L192 64zM453.5 240L360 240C346.7 240 336 229.3 336 216L336 122.5L453.5 240z"/></svg>
@@ -327,14 +344,18 @@ esc_html_e( 'Import Campaign', 'webinar-ignition' );
 						<p class="createTitleCopy2"><?php 
 esc_html_e( 'Paste in the export code below from another WI campaign...', 'webinar-ignition' );
 ?></p>
+						<div style="margin-bottom:10px;">
+							<input type="file" id="import-file" accept=".txt,.json" />
+							<button type="button" id="load-import-file" class="button button-primary">
+								Load File
+							</button>
+						</div>
 						<textarea id="importcode" style="width:100%; height: 150px;"
 							placeholder="<?php 
 esc_html_e( 'Add import code here...', 'webinar-ignition' );
 ?>"></textarea>
 					</div>
-
-
-
+					
 					<div class="wi-date-and-time-preview-tab-wrap">
 						<p class="createTitleCopy1 flex items-center">
 
@@ -586,7 +607,7 @@ esc_html_e( 'Title', 'webinar-ignition' );
 
 						</span>
 
-						<input type="text" class="inputField inputFieldDash elem" name="webinar_desc" id="webinar_desc" value=""
+						<input type="text" class="inputField inputFieldDash elem" name="webinarURLName2" id="webinarURLName2" value=""
 							placeholder="<?php 
 esc_attr_e( 'Enter webinar title', 'webinar-ignition' );
 ?>">

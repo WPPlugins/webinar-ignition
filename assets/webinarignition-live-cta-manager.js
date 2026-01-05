@@ -908,8 +908,9 @@
                             dynamicValues = [
                                 { text: 'Email Address', value: '{EMAIL}' },
                                 { text: 'Participation Reason', value: '{REASON}' },
+                                { text: 'Webinar URL', value: '{WEBINARURL}' },
                                 { text: 'Title/Salutation', value: '{SALUTATION}' },
-                                { text: 'Webinar Link', value: '{LINK}' },
+                                { text: 'Webinar HTML link', value: '{LINK}' },
                                 { text: 'Date', value: '{DATE}' },
                                 { text: 'Title', value: '{TITLE}' },
                                 { text: 'Host', value: '{HOST}' },

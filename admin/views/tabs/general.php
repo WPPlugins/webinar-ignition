@@ -84,60 +84,22 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 		<?php
 		$wi_is_block_theme = wp_is_block_theme();
- 			if($wi_is_block_theme){
-				?>
-
-					<div class="form-group">
-						<label for="webinarignition_use_grid_custom_color" class="col-sm-3 control-label">
-							<?php esc_html_e( 'Use custom colors for grid and registration layout', 'webinar-ignition' ); ?>
-						</label>
-						<div class="col-sm-9">
-							<input type="checkbox" 
-								class="form-control" 
-								id="webinarignition_use_grid_custom_color"
-								name="webinarignition_use_grid_custom_color"
-								value="1" 
-								<?php checked( 1, absint( $webinarignition_use_grid_custom_color ) ); ?>>
-							<span class="help-block">
-								<?php 
-								esc_html_e( 'If you check this box, the default FSE colors will not be applied to the grid layout on the frontend. Instead, you can select custom colors to change the theme of the grid layout..', 'webinar-ignition' ); 
-								?>
-							</span>
-						</div>
-					</div>
-					<?php
-			}
 		?>
-
-<div id="wiWrapBrandColors" class="wi_wrap_brand_colors <?php if($wi_is_block_theme && $webinarignition_use_grid_custom_color == 0){ echo "wi_hidden";}  ?>">
 		<div class="form-group">
-			<label
-			class="col-sm-3 control-label"><?php esc_attr_e( 'Base Color', 'webinar-ignition' ); ?></label>
+			<label for="webinarignition_use_grid_custom_color" class="col-sm-3 control-label">
+				<?php 
+				if($wi_is_block_theme){
+					esc_html_e( 'Change Global Colors', 'webinar-ignition' );
+				}else{
+					esc_html_e( 'Change the color of all webinar pages and grid view', 'webinar-ignition' );
+				}
+				?>
+			</label>
 			<div class="col-sm-9">
-			<input type="text" class="form-control color_picker"
-			name="webinarignition_brand_color"
-			<?php if(wp_is_block_theme() && absint( $webinarignition_use_grid_custom_color ) == 0 ){ ?>
-				value="<?php echo esc_html(wi_get_fse_color_by_slug('base')) ?>"
-			<?php }else {  ?>
-			value="<?php echo ! empty( $webinarignition_brand_color ) ? esc_html( $webinarignition_brand_color ) : '#3f3f3f'; ?>"
-			<?php  } ?>
-			>
+				<a href="<?php echo esc_url( admin_url( 'site-editor.php?canvas=edit' ) ); ?>" class="btn btn-primary" target="_blank" style="text-decoration: none;">
+					<?php esc_html_e( 'Change Colors', 'webinar-ignition' ); ?>
+				</a>
 			</div>
-		</div>
-		<div class="form-group">
-			<label
-			class="col-sm-3 control-label"><?php esc_attr_e( 'Contrast Color', 'webinar-ignition' ); ?></label>
-			<div class="col-sm-9">
-			<input type="text" class="form-control color_picker"
-			name="webinarignition_brand_contrast_color"
-			<?php if(wp_is_block_theme() && absint( $webinarignition_use_grid_custom_color ) == 0 ){ ?>
-				value="<?php echo esc_html(wi_get_fse_color_by_slug('contrast')) ?>"
-			<?php }else {  ?>
-			value="<?php echo ! empty( $webinarignition_brand_contrast_color ) ? esc_html( $webinarignition_brand_contrast_color ) : '#ffffff'; ?>"
-			<?php  } ?>
-			>
-			</div>
-		</div>
 		</div>
 		
 

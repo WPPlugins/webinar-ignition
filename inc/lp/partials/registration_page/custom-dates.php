@@ -36,9 +36,8 @@ unload_textdomain( 'webinar-ignition' );
 load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-$wi_use_fse_colors = get_option('webinarignition_use_grid_custom_color', 0);
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration <?php if($wi_use_fse_colors == 1) { echo "wi-ignore-fsc";} ?>" style="<?php echo esc_attr( $inline_style ); ?>">
+<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration" style="<?php echo esc_attr( $inline_style ); ?>">
 
 	<div class="wiFormGroup wiFormGroup-lg">
 		<?php

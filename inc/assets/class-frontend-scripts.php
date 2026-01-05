@@ -94,65 +94,67 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['show_advance_iframe_message'] = $show_advance_iframe_message;
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
             $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
-            $applang = $webinar->webinar_lang;
-            foreach ( $webinar->ar_fields_order as $_field ) {
-                switch ( $_field ) {
-                    case 'ar_name':
-                        $field_name = 'optName';
-                        $label = $webinar_data->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
-                        break;
-                    case 'ar_lname':
-                        $field_name = 'optLName';
-                        $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optLName', $applang );
-                        break;
-                    case 'ar_email':
-                        $field_name = 'optEmail';
-                        $label = $webinar_data->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
-                        break;
-                    case 'ar_phone':
-                        $field_name = 'optPhone';
-                        $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang );
-                        break;
-                    case 'ar_salutation':
-                        $field_name = 'optSalutation';
-                        $label = 'Salutation';
-                        break;
-                    case 'ar_reason':
-                        $field_name = 'optReason';
-                        $label = 'Reason';
-                        break;
-                    case 'ar_custom_1':
-                    case 'ar_custom_2':
-                    case 'ar_custom_3':
-                    case 'ar_custom_4':
-                    case 'ar_custom_5':
-                    case 'ar_custom_6':
-                    case 'ar_custom_7':
-                    case 'ar_custom_15':
-                    case 'ar_custom_16':
-                    case 'ar_custom_17':
-                    case 'ar_custom_18':
-                        $index = str_replace( 'ar_custom_', '', $_field );
-                        $field_name = 'optCustom_' . $index;
-                        $label_property = 'lp_optin_custom_' . $index;
-                        $label = $webinar_data->{$label_property} ?? 'Custom Field ' . $index;
-                        break;
-                    case 'ar_privacy_policy':
-                        $field_name = 'optGDPR_PP';
-                        $label = ( !empty( $webinar_data->lp_optin_privacy_policy ) ? $webinar_data->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
-                        break;
-                    case 'ar_terms_and_conditions':
-                        $field_name = 'optGDPR_TC';
-                        $label = ( !empty( $webinar_data->lp_optin_terms_and_conditions ) ? $webinar_data->lp_optin_terms_and_conditions : __( 'Accept our Terms & Conditions', 'webinar-ignition' ) );
-                        break;
-                    case 'ar_mailing_list':
-                        $field_name = 'optGDPR_ML';
-                        $label = ( !empty( $webinar_data->lp_optin_mailing_list ) ? $webinar_data->lp_optin_mailing_list : __( 'Want to be added to our mailing list', 'webinar-ignition' ) );
-                        break;
-                    default:
-                        break;
+            $applang = ( isset( $webinar->webinar_lang ) ? $webinar->webinar_lang : '' );
+            if ( $webinar ) {
+                foreach ( $webinar->ar_fields_order as $_field ) {
+                    switch ( $_field ) {
+                        case 'ar_name':
+                            $field_name = 'optName';
+                            $label = $webinar_data->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
+                            break;
+                        case 'ar_lname':
+                            $field_name = 'optLName';
+                            $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optLName', $applang );
+                            break;
+                        case 'ar_email':
+                            $field_name = 'optEmail';
+                            $label = $webinar_data->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
+                            break;
+                        case 'ar_phone':
+                            $field_name = 'optPhone';
+                            $label = WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang );
+                            break;
+                        case 'ar_salutation':
+                            $field_name = 'optSalutation';
+                            $label = 'Salutation';
+                            break;
+                        case 'ar_reason':
+                            $field_name = 'optReason';
+                            $label = 'Reason';
+                            break;
+                        case 'ar_custom_1':
+                        case 'ar_custom_2':
+                        case 'ar_custom_3':
+                        case 'ar_custom_4':
+                        case 'ar_custom_5':
+                        case 'ar_custom_6':
+                        case 'ar_custom_7':
+                        case 'ar_custom_15':
+                        case 'ar_custom_16':
+                        case 'ar_custom_17':
+                        case 'ar_custom_18':
+                            $index = str_replace( 'ar_custom_', '', $_field );
+                            $field_name = 'optCustom_' . $index;
+                            $label_property = 'lp_optin_custom_' . $index;
+                            $label = $webinar_data->{$label_property} ?? 'Custom Field ' . $index;
+                            break;
+                        case 'ar_privacy_policy':
+                            $field_name = 'optGDPR_PP';
+                            $label = ( !empty( $webinar_data->lp_optin_privacy_policy ) ? $webinar_data->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
+                            break;
+                        case 'ar_terms_and_conditions':
+                            $field_name = 'optGDPR_TC';
+                            $label = ( !empty( $webinar_data->lp_optin_terms_and_conditions ) ? $webinar_data->lp_optin_terms_and_conditions : __( 'Accept our Terms & Conditions', 'webinar-ignition' ) );
+                            break;
+                        case 'ar_mailing_list':
+                            $field_name = 'optGDPR_ML';
+                            $label = ( !empty( $webinar_data->lp_optin_mailing_list ) ? $webinar_data->lp_optin_mailing_list : __( 'Want to be added to our mailing list', 'webinar-ignition' ) );
+                            break;
+                        default:
+                            break;
+                    }
+                    $field_labels[$field_name] = trim( wp_strip_all_tags( $label ) );
                 }
-                $field_labels[$field_name] = trim( wp_strip_all_tags( $label ) );
             }
             if ( !isset( $field_labels['webinar_timezone'] ) ) {
                 $field_labels['webinar_timezone'] = 'webinar_timezone';
@@ -296,14 +298,17 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $custom_dropdown_items = array();
             // Check if we're in console mode and have webinar data
             if ( isset( $_GET['console'] ) ) {
-                error_log( 'in console - live CTA manager' );
                 $webinar_id = absint( get_query_var( 'webinar_id' ) );
                 $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
                 if ( $webinar && isset( $webinar->ar_fields_order ) ) {
                     $custom_dropdown_items = array(
                         array(
-                            'text'  => 'Webinar Link',
+                            'text'  => 'Webinar HTML link',
                             'value' => '{LINK}',
+                        ),
+                        array(
+                            'text'  => 'Webinar URL',
+                            'value' => '{WEBINARURL}',
                         ),
                         array(
                             'text'  => 'Date',
@@ -399,8 +404,12 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                         'value' => '{SALUTATION}',
                     ),
                     array(
-                        'text'  => 'Webinar Link',
+                        'text'  => 'Webinar HTML link',
                         'value' => '{LINK}',
+                    ),
+                    array(
+                        'text'  => 'Webinar URL',
+                        'value' => '{WEBINARURL}',
                     ),
                     array(
                         'text'  => 'Date',
@@ -445,7 +454,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             wp_localize_script( 'webinarignition-webinar-inline', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition-webinar-cta-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             global $post;
-            if ( 'auto_register' === get_query_var( 'webinarignition_page' ) || webinarignition_is_webinar_common_page() ) {
+            // if ( 'auto_register' === get_query_var( 'webinarignition_page' ) || webinarignition_is_webinar_common_page() ) {
+            if ( 'auto_register' === get_query_var( 'webinarignition_page' ) ) {
                 wp_enqueue_script(
                     'webinarignition-auto-register',
                     WEBINARIGNITION_URL . 'assets/webinarignition-auto-register.js',

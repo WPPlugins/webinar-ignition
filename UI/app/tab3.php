@@ -54,6 +54,10 @@ esc_html_e( 'Preview Registration Page', 'webinar-ignition' );
 $input_get = array(
     'id' => ( isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null ),
 );
+// Check if webinar has GB registration pages
+$webinar_id = $input_get['id'];
+$gb_registration_pages = get_webinar_registration_pages( $webinar_id );
+$has_gb_registration_pages = !empty( $gb_registration_pages );
 ?>
 
 	</div>
@@ -410,235 +414,265 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 ?>
 
 	<?php 
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-if ( 'AUTO' === $webinar_data->webinar_date ) {
-    webinarignition_display_edit_toggle(
-        'edit-sign',
-        esc_html__( 'Translation For Months / Days / Copy', 'webinar-ignition' ),
-        'we_edit_lp_auto_times_translate',
-        esc_html__( 'Translation options for date. times & copy...', 'webinar-ignition' )
-    );
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    switch_to_locale( $webinar_data->webinar_lang );
+    unload_textdomain( 'webinar-ignition' );
+    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+    if ( 'AUTO' === $webinar_data->webinar_date ) {
+        webinarignition_display_edit_toggle(
+            'edit-sign',
+            esc_html__( 'Translation For Months / Days / Copy', 'webinar-ignition' ),
+            'we_edit_lp_auto_times_translate',
+            esc_html__( 'Translation options for date. times & copy...', 'webinar-ignition' )
+        );
+    }
+    ?>
+		<div id="we_edit_lp_auto_times_translate" class="we_edit_area">
+			<?php 
+    if ( 'AUTO' === $webinar_data->webinar_date ) {
+        webinarignition_display_field(
+            $input_get['id'],
+            $webinar_data->auto_translate_instant,
+            esc_html__( 'Translate :: Instant Access/Today', 'webinar-ignition' ),
+            'auto_translate_instant',
+            esc_html__( 'This is the text that is shown if they want to watch the replay...', 'webinar-ignition' ),
+            esc_html__( 'e.g. Watch Replay', 'webinar-ignition' )
+        );
+        webinarignition_display_field(
+            $input_get['id'],
+            $webinar_data->auto_translate_headline1,
+            esc_html__( 'Choose Date Headline', 'webinar-ignition' ),
+            'auto_translate_headline1',
+            esc_html__( 'This is the headline text for choosing a date for the webinar...', 'webinar-ignition' ),
+            esc_html__( 'e.g. Choose a Date To Attend...', 'webinar-ignition' )
+        );
+        webinarignition_display_field(
+            $input_get['id'],
+            $webinar_data->auto_translate_subheadline1,
+            esc_html__( 'Choose Date Sub-Headline', 'webinar-ignition' ),
+            'auto_translate_subheadline1',
+            esc_html__( 'This is shown under the headline above...', 'webinar-ignition' ),
+            esc_html__( 'e.g. Select a date that best suits your schedule', 'webinar-ignition' )
+        );
+        webinarignition_display_field(
+            $input_get['id'],
+            $webinar_data->auto_translate_headline2,
+            esc_html__( 'Choose Time Headline', 'webinar-ignition' ),
+            'auto_translate_headline2',
+            esc_html__( 'This is the headline text for choosing a time for the webinar...', 'webinar-ignition' ),
+            esc_html__( 'e.g. What Time Is Best For You', 'webinar-ignition' )
+        );
+        webinarignition_display_field(
+            $input_get['id'],
+            $webinar_data->auto_translate_subheadline2,
+            esc_html__( 'Choose Time Sub-Headline', 'webinar-ignition' ),
+            'auto_translate_subheadline2',
+            esc_html__( 'This is shown under the headline above and shows the users local time...', 'webinar-ignition' ),
+            esc_html__( 'e.g. Your Local Time is:', 'webinar-ignition' )
+        );
+    }
+    //end if
+    ?>
+		</div>
+	<?php 
 }
 ?>
-	<div id="we_edit_lp_auto_times_translate" class="we_edit_area">
-		<?php 
-if ( 'AUTO' === $webinar_data->webinar_date ) {
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->auto_translate_instant,
-        esc_html__( 'Translate :: Instant Access/Today', 'webinar-ignition' ),
-        'auto_translate_instant',
-        esc_html__( 'This is the text that is shown if they want to watch the replay...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Watch Replay', 'webinar-ignition' )
-    );
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->auto_translate_headline1,
-        esc_html__( 'Choose Date Headline', 'webinar-ignition' ),
-        'auto_translate_headline1',
-        esc_html__( 'This is the headline text for choosing a date for the webinar...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Choose a Date To Attend...', 'webinar-ignition' )
-    );
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->auto_translate_subheadline1,
-        esc_html__( 'Choose Date Sub-Headline', 'webinar-ignition' ),
-        'auto_translate_subheadline1',
-        esc_html__( 'This is shown under the headline above...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Select a date that best suits your schedule', 'webinar-ignition' )
-    );
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->auto_translate_headline2,
-        esc_html__( 'Choose Time Headline', 'webinar-ignition' ),
-        'auto_translate_headline2',
-        esc_html__( 'This is the headline text for choosing a time for the webinar...', 'webinar-ignition' ),
-        esc_html__( 'e.g. What Time Is Best For You', 'webinar-ignition' )
-    );
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->auto_translate_subheadline2,
-        esc_html__( 'Choose Time Sub-Headline', 'webinar-ignition' ),
-        'auto_translate_subheadline2',
-        esc_html__( 'This is shown under the headline above and shows the users local time...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Your Local Time is:', 'webinar-ignition' )
-    );
-}
-//end if
-?>
-	</div>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'picture',
-    esc_html__( 'Banner Settings', 'webinar-ignition' ),
-    'we_edit_lp_header_image',
-    esc_html__( 'Your main banner image for the landing page...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'picture',
+        esc_html__( 'Banner Settings', 'webinar-ignition' ),
+        'we_edit_lp_header_image',
+        esc_html__( 'Your main banner image for the landing page...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_header_image" class="we_edit_area">
 		<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'reg_banner',
-    $webinar_data,
-    true,
-    true
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'reg_banner',
+        $webinar_data,
+        true,
+        true
+    );
+    ?>
 		<?php 
-webinarignition_display_option(
-    $input_get['id'],
-    $webinar_data->lp_banner_bg_style,
-    esc_html__( 'Banner Background Style', 'webinar-ignition' ),
-    'lp_banner_bg_style',
-    esc_html__( 'You can choose between a simple background color, or to have a background image (repeating horiztonally)', 'webinar-ignition' ),
-    esc_html__( 'Show Banner Area', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Hide Banner Area', 'webinar-ignition' ) . ' [hide]'
-);
-?>
+    webinarignition_display_option(
+        $input_get['id'],
+        $webinar_data->lp_banner_bg_style,
+        esc_html__( 'Banner Background Style', 'webinar-ignition' ),
+        'lp_banner_bg_style',
+        esc_html__( 'You can choose between a simple background color, or to have a background image (repeating horiztonally)', 'webinar-ignition' ),
+        esc_html__( 'Show Banner Area', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Hide Banner Area', 'webinar-ignition' ) . ' [hide]'
+    );
+    ?>
 		<div class="lp_banner_bg_style" id="lp_banner_bg_style_show">
 			<?php 
-webinarignition_display_color(
-    $input_get['id'],
-    $webinar_data->lp_banner_bg_color,
-    esc_html__( 'Banner Background Color', 'webinar-ignition' ),
-    'lp_banner_bg_color',
-    esc_html__( 'Choose a color for the top banner area, this will fill the entire top banner area...', 'webinar-ignition' ),
-    '#FFFFFF'
-);
-?>
+    webinarignition_display_color(
+        $input_get['id'],
+        $webinar_data->lp_banner_bg_color,
+        esc_html__( 'Banner Background Color', 'webinar-ignition' ),
+        'lp_banner_bg_color',
+        esc_html__( 'Choose a color for the top banner area, this will fill the entire top banner area...', 'webinar-ignition' ),
+        '#FFFFFF'
+    );
+    ?>
 			<?php 
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->lp_banner_bg_repeater,
-    esc_html__( 'Banner Repeating BG Image', 'webinar-ignition' ),
-    'lp_banner_bg_repeater',
-    __( 'This is the image that is repeated horiztonally in the background of the banner area... If you leave this blank, it will just show the banner BG color... <br><br><b>best results:</b> 89px high..', 'webinar-ignition' ),
-    esc_html__( 'http://yoursite.com/banner-bg.png', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->lp_banner_bg_repeater,
+        esc_html__( 'Banner Repeating BG Image', 'webinar-ignition' ),
+        'lp_banner_bg_repeater',
+        __( 'This is the image that is repeated horiztonally in the background of the banner area... If you leave this blank, it will just show the banner BG color... <br><br><b>best results:</b> 89px high..', 'webinar-ignition' ),
+        esc_html__( 'http://yoursite.com/banner-bg.png', 'webinar-ignition' )
+    );
+    ?>
 			<?php 
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->lp_banner_image,
-    esc_html__( 'Banner Image URL:', 'webinar-ignition' ),
-    'lp_banner_image',
-    __( 'This is the URL for the banner image you want to be shown. By defualt it is placed in the middle, perfect for a logo... <br><br><b>best results:</b> 89px high and 960px wide...', 'webinar-ignition' ),
-    esc_html__( 'http://yoursite.com/banner-image.png', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->lp_banner_image,
+        esc_html__( 'Banner Image URL:', 'webinar-ignition' ),
+        'lp_banner_image',
+        __( 'This is the URL for the banner image you want to be shown. By defualt it is placed in the middle, perfect for a logo... <br><br><b>best results:</b> 89px high and 960px wide...', 'webinar-ignition' ),
+        esc_html__( 'http://yoursite.com/banner-image.png', 'webinar-ignition' )
+    );
+    ?>
 			<div class="wi-banner-wrap">
 					<?php 
-webinarignition_display_info( esc_html__( 'Note: Banner Sizing', 'webinar-ignition' ), esc_html__( 'Your banner image size can be any height, but its best at 89px high. Also, your banner repeating graphic should be the same height...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_info( esc_html__( 'Note: Banner Sizing', 'webinar-ignition' ), esc_html__( 'Your banner image size can be any height, but its best at 89px high. Also, your banner repeating graphic should be the same height...', 'webinar-ignition' ) );
+    ?>
 			</div>
 		</div>
 
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'magic',
-    esc_html__( 'Background Style Settings', 'webinar-ignition' ),
-    'we_edit_lp_bg',
-    esc_html__( 'Select the style of your background...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'magic',
+        esc_html__( 'Background Style Settings', 'webinar-ignition' ),
+        'we_edit_lp_bg',
+        esc_html__( 'Select the style of your background...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_bg" class="we_edit_area">
 		<?php 
-webinarignition_display_color(
-    $input_get['id'],
-    $webinar_data->lp_background_color,
-    esc_html__( 'Background Color', 'webinar-ignition' ),
-    'lp_background_color',
-    esc_html__( 'This is the color for the main section, this fills the entire landing page area...', 'webinar-ignition' ),
-    '#DDDDDD'
-);
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->lp_background_image,
-    esc_html__( 'Repeating Background Image URL', 'webinar-ignition' ),
-    'lp_background_image',
-    esc_html__( 'You can have a repeating image to be shown as the background to add some flare to your landing page...', 'webinar-ignition' ),
-    esc_html__( 'http://yoursite.com/background-image.png', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_color(
+        $input_get['id'],
+        $webinar_data->lp_background_color,
+        esc_html__( 'Background Color', 'webinar-ignition' ),
+        'lp_background_color',
+        esc_html__( 'This is the color for the main section, this fills the entire landing page area...', 'webinar-ignition' ),
+        '#DDDDDD'
+    );
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->lp_background_image,
+        esc_html__( 'Repeating Background Image URL', 'webinar-ignition' ),
+        'lp_background_image',
+        esc_html__( 'You can have a repeating image to be shown as the background to add some flare to your landing page...', 'webinar-ignition' ),
+        esc_html__( 'http://yoursite.com/background-image.png', 'webinar-ignition' )
+    );
+    ?>
 			<div class="wi-banner-wrap">
 		<?php 
-webinarignition_display_info( esc_html__( 'Note: Background Image', 'webinar-ignition' ), esc_html__( 'If you leave the background image blank, no bg image will be shown...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_info( esc_html__( 'Note: Background Image', 'webinar-ignition' ), esc_html__( 'If you leave the background image blank, no bg image will be shown...', 'webinar-ignition' ) );
+    ?>
 		</div>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'cogs',
-    esc_html__( 'Meta Information (Social Share Settings)', 'webinar-ignition' ),
-    'we_edit_lp_metashare',
-    esc_html__( 'Edit your meta information used for the social sharing features...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'cogs',
+        esc_html__( 'Meta Information (Social Share Settings)', 'webinar-ignition' ),
+        'we_edit_lp_metashare',
+        esc_html__( 'Edit your meta information used for the social sharing features...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_metashare" class="we_edit_area">
 		<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->lp_metashare_title,
-    esc_html__( 'Meta Site Title', 'webinar-ignition' ),
-    'lp_metashare_title',
-    esc_html__( 'This is your site title - this will be used as the main headline for social shares...', 'webinar-ignition' ),
-    esc_html__( 'e.g. Amazing Webinar Training!', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->lp_metashare_desc,
-    esc_html__( 'Meta Description', 'webinar-ignition' ),
-    'lp_metashare_desc',
-    esc_html__( 'This is your site description - this will be used as the main copy for social shares...', 'webinar-ignition' ),
-    esc_html__( 'e.g. Check out this awesome training, this is a one time webinar!', 'webinar-ignition' )
-);
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->ty_share_image,
-    esc_html__( 'Social Share Image URL', 'webinar-ignition' ),
-    'ty_share_image',
-    esc_html__( 'This is the image that is used with the social shares, for best results, keep it: 120px by 120px..', 'webinar-ignition' ),
-    esc_html__( 'e.g. http://yoursite.com/share-image.png', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->lp_metashare_title,
+        esc_html__( 'Meta Site Title', 'webinar-ignition' ),
+        'lp_metashare_title',
+        esc_html__( 'This is your site title - this will be used as the main headline for social shares...', 'webinar-ignition' ),
+        esc_html__( 'e.g. Amazing Webinar Training!', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->lp_metashare_desc,
+        esc_html__( 'Meta Description', 'webinar-ignition' ),
+        'lp_metashare_desc',
+        esc_html__( 'This is your site description - this will be used as the main copy for social shares...', 'webinar-ignition' ),
+        esc_html__( 'e.g. Check out this awesome training, this is a one time webinar!', 'webinar-ignition' )
+    );
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->ty_share_image,
+        esc_html__( 'Social Share Image URL', 'webinar-ignition' ),
+        'ty_share_image',
+        esc_html__( 'This is the image that is used with the social shares, for best results, keep it: 120px by 120px..', 'webinar-ignition' ),
+        esc_html__( 'e.g. http://yoursite.com/share-image.png', 'webinar-ignition' )
+    );
+    ?>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'edit-sign',
-    esc_html__( 'Main Headline', 'webinar-ignition' ),
-    'we_edit_lp_headline',
-    esc_html__( 'Copy for the main headline on the landing page...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'edit-sign',
+        esc_html__( 'Main Headline', 'webinar-ignition' ),
+        'we_edit_lp_headline',
+        esc_html__( 'Copy for the main headline on the landing page...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_headline" class="we_edit_area">
 		<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'reg_main_headline',
-    $webinar_data,
-    true,
-    true
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'reg_main_headline',
+        $webinar_data,
+        true,
+        true
+    );
+    ?>
 		<?php 
-webinarignition_display_wpeditor(
-    $input_get['id'],
-    $webinar_data->lp_main_headline,
-    esc_html__( 'Main Headline', 'webinar-ignition' ),
-    'lp_main_headline',
-    esc_html__( 'This appears above the main optin area. This should really get people excited for your event, so they really want to be there...', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_wpeditor(
+        $input_get['id'],
+        $webinar_data->lp_main_headline,
+        esc_html__( 'Main Headline', 'webinar-ignition' ),
+        'lp_main_headline',
+        esc_html__( 'This appears above the main optin area. This should really get people excited for your event, so they really want to be there...', 'webinar-ignition' )
+    );
+    ?>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
 $cta_area_string = ( class_exists( 'WI_GRID' ) ? esc_html__( 'CTA Area - Video / Image / Grid Settings', 'webinar-ignition' ) : esc_html__( 'CTA Area - Video / Image Settings', 'webinar-ignition' ) );
@@ -687,7 +721,15 @@ if ( class_exists( 'WI_GRID' ) ) {
     ?>
 			</div>
 		</div>
-			<?php 
+		<?php 
+    webinarignition_display_textarea(
+        $input_get['id'],
+        ( isset( $webinar_data->webinar_desc ) ? $webinar_data->webinar_desc : '' ),
+        esc_html__( 'Webinar Description', 'webinar-ignition' ),
+        'webinar_desc',
+        esc_html__( 'Webinar Description.', 'webinar-ignition' ),
+        ''
+    );
 }
 webinarignition_display_option(
     $input_get['id'],
@@ -738,7 +780,7 @@ webinarignition_display_info( esc_html__( 'Note: Video Size', 'webinar-ignition'
 ?>
 			</div>
 		</div>
-
+		
 		<div class="lp_cta_type" id="lp_cta_type_image" style="display: none;">
 			<?php 
 webinarignition_display_field_image_upd(
@@ -760,88 +802,100 @@ webinarignition_display_info( esc_html__( 'Note: CTA Image', 'webinar-ignition' 
 	</div>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'edit-sign',
-    esc_html__( 'Sales Copy', 'webinar-ignition' ),
-    'we_edit_lp_sales_copy',
-    esc_html__( 'The main landing page copy that appears under the CTA video / image area...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'edit-sign',
+        esc_html__( 'Sales Copy', 'webinar-ignition' ),
+        'we_edit_lp_sales_copy',
+        esc_html__( 'The main landing page copy that appears under the CTA video / image area...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_sales_copy" class="we_edit_area">
 		<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'reg_sales_headline',
-    $webinar_data,
-    true,
-    true
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'reg_sales_headline',
+        $webinar_data,
+        true,
+        true
+    );
+    ?>
 		<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->lp_sales_headline,
-    esc_html__( 'Sales Copy Headline', 'webinar-ignition' ),
-    'lp_sales_headline',
-    esc_html__( 'This is the copy that is shown above the sales copy for the landing page, it has a background color to make it pop on the page...', 'webinar-ignition' ),
-    esc_html__( 'e.g. What You Will Learn On The Webinar...', 'webinar-ignition' )
-);
-webinarignition_display_color(
-    $input_get['id'],
-    $webinar_data->lp_sales_headline_color,
-    esc_html__( 'Sales Copy Headline BG Color', 'webinar-ignition' ),
-    'lp_sales_headline_color',
-    esc_html__( 'This is the background color for the headline area... Make it a color that stands out on the page. The sales copy headline will always be white, so make sure this color works well with white text...', 'webinar-ignition' ),
-    '#0496AC'
-);
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->lp_sales_headline,
+        esc_html__( 'Sales Copy Headline', 'webinar-ignition' ),
+        'lp_sales_headline',
+        esc_html__( 'This is the copy that is shown above the sales copy for the landing page, it has a background color to make it pop on the page...', 'webinar-ignition' ),
+        esc_html__( 'e.g. What You Will Learn On The Webinar...', 'webinar-ignition' )
+    );
+    webinarignition_display_color(
+        $input_get['id'],
+        $webinar_data->lp_sales_headline_color,
+        esc_html__( 'Sales Copy Headline BG Color', 'webinar-ignition' ),
+        'lp_sales_headline_color',
+        esc_html__( 'This is the background color for the headline area... Make it a color that stands out on the page. The sales copy headline will always be white, so make sure this color works well with white text...', 'webinar-ignition' ),
+        '#0496AC'
+    );
+    ?>
 <div class="wi-banner-wrap">
 		<?php 
-webinarignition_display_info( esc_html__( 'Note: Headline BG Color', 'webinar-ignition' ), esc_html__( 'This color will also be used in the thank you page for the step headlines...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_info( esc_html__( 'Note: Headline BG Color', 'webinar-ignition' ), esc_html__( 'This color will also be used in the thank you page for the step headlines...', 'webinar-ignition' ) );
+    ?>
 </div>
 		<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'reg_sales_copy',
-    $webinar_data,
-    true,
-    true
-);
-webinarignition_display_wpeditor(
-    $input_get['id'],
-    $webinar_data->lp_sales_copy,
-    esc_html__( 'Main Sales Copy', 'webinar-ignition' ),
-    'lp_sales_copy',
-    esc_html__( 'This is the main sales copy that is shown under the CTA area and sales headline. This is where you can explain all the finer details about the webinar...', 'webinar-ignition' )
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'reg_sales_copy',
+        $webinar_data,
+        true,
+        true
+    );
+    webinarignition_display_wpeditor(
+        $input_get['id'],
+        $webinar_data->lp_sales_copy,
+        esc_html__( 'Main Sales Copy', 'webinar-ignition' ),
+        'lp_sales_copy',
+        esc_html__( 'This is the main sales copy that is shown under the CTA area and sales headline. This is where you can explain all the finer details about the webinar...', 'webinar-ignition' )
+    );
+    ?>
 <div class="wi-banner-wrap">
 		<?php 
-webinarignition_display_info( esc_html__( 'Note: Sales Copy', 'webinar-ignition' ), esc_html__( 'This is shown below the video area, you can have the main bits of what they will learn on the webinar here...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_info( esc_html__( 'Note: Sales Copy', 'webinar-ignition' ), esc_html__( 'This is shown below the video area, you can have the main bits of what they will learn on the webinar here...', 'webinar-ignition' ) );
+    ?>
 		</div>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'edit-sign',
-    esc_html__( 'Optin Headline', 'webinar-ignition' ),
-    'we_edit_lp_optin_headline',
-    esc_html__( 'The headline that appears over the optin area...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'edit-sign',
+        esc_html__( 'Optin Headline', 'webinar-ignition' ),
+        'we_edit_lp_optin_headline',
+        esc_html__( 'The headline that appears over the optin area...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_optin_headline" class="we_edit_area">
 		<?php 
-webinarignition_display_wpeditor(
-    $input_get['id'],
-    $webinar_data->lp_optin_headline,
-    esc_html__( 'Optin Headline', 'webinar-ignition' ),
-    'lp_optin_headline',
-    esc_html__( 'This is shown on the right hand side of the page above the webinar date...', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_wpeditor(
+        $input_get['id'],
+        $webinar_data->lp_optin_headline,
+        esc_html__( 'Optin Headline', 'webinar-ignition' ),
+        'lp_optin_headline',
+        esc_html__( 'This is shown on the right hand side of the page above the webinar date...', 'webinar-ignition' )
+    );
+    ?>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
 if ( 'AUTO' !== $webinar_data->webinar_date ) {
@@ -873,49 +927,55 @@ webinarignition_display_info( esc_html__( 'Note: Webinar Date', 'webinar-ignitio
 	</div>
 
 	<?php 
-webinarignition_display_edit_toggle(
-    'user',
-    esc_html__( 'Webinar Host Info', 'webinar-ignition' ),
-    'we_edit_lp_host',
-    esc_html__( 'Information about the webinar host, Photo & Text...', 'webinar-ignition' )
-);
-?>
+if ( !$has_gb_registration_pages ) {
+    ?>
+	<?php 
+    webinarignition_display_edit_toggle(
+        'user',
+        esc_html__( 'Webinar Host Info', 'webinar-ignition' ),
+        'we_edit_lp_host',
+        esc_html__( 'Information about the webinar host, Photo & Text...', 'webinar-ignition' )
+    );
+    ?>
 
 	<div id="we_edit_lp_host" class="we_edit_area" style="display: none;">
 		<?php 
-webinarignition_display_option(
-    $input_get['id'],
-    $webinar_data->lp_webinar_host_block,
-    esc_html__( 'Banner Background Style', 'webinar-ignition' ),
-    'lp_webinar_host_block',
-    esc_html__( 'You can choose to show or hide the webinar host info block...', 'webinar-ignition' ),
-    esc_html__( 'Show Host Info Area', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Hide Host Info Area', 'webinar-ignition' ) . ' [hide]'
-);
-?>
+    webinarignition_display_option(
+        $input_get['id'],
+        $webinar_data->lp_webinar_host_block,
+        esc_html__( 'Banner Background Style', 'webinar-ignition' ),
+        'lp_webinar_host_block',
+        esc_html__( 'You can choose to show or hide the webinar host info block...', 'webinar-ignition' ),
+        esc_html__( 'Show Host Info Area', 'webinar-ignition' ) . ' [show],' . esc_html__( 'Hide Host Info Area', 'webinar-ignition' ) . ' [hide]'
+    );
+    ?>
 		<div class="lp_webinar_host_block" id="lp_webinar_host_block_show">
 
 			<?php 
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->lp_host_image,
-    esc_html__( 'Webinar Host Photo URL', 'webinar-ignition' ),
-    'lp_host_image',
-    __( 'This is the image for the person hosting the webinar, this is shown under the optin area... <b>best results: 100px wide and  100px high</b>', 'webinar-ignition' ),
-    esc_html__( 'http://yoursite.com/webinar-host.png', 'webinar-ignition' )
-);
-webinarignition_display_textarea(
-    $input_get['id'],
-    $webinar_data->lp_host_info,
-    esc_html__( 'Webinar Host Info', 'webinar-ignition' ),
-    'lp_host_info',
-    __( 'This is the text that is show on the right side of the webinars host photo. This should tell the visitor who the host is and why they should listen them...(html allowed ie. <b>bold tags</b>)', 'webinar-ignition' ),
-    ''
-);
-?>
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->lp_host_image,
+        esc_html__( 'Webinar Host Photo URL', 'webinar-ignition' ),
+        'lp_host_image',
+        __( 'This is the image for the person hosting the webinar, this is shown under the optin area... <b>best results: 100px wide and  100px high</b>', 'webinar-ignition' ),
+        esc_html__( 'http://yoursite.com/webinar-host.png', 'webinar-ignition' )
+    );
+    webinarignition_display_textarea(
+        $input_get['id'],
+        $webinar_data->lp_host_info,
+        esc_html__( 'Webinar Host Info', 'webinar-ignition' ),
+        'lp_host_info',
+        __( 'This is the text that is show on the right side of the webinars host photo. This should tell the visitor who the host is and why they should listen them...(html allowed ie. <b>bold tags</b>)', 'webinar-ignition' ),
+        ''
+    );
+    ?>
 
 		</div>
 
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
 webinarignition_display_edit_toggle(
@@ -2023,9 +2083,9 @@ webinarignition_display_option(
 webinarignition_display_color(
     $input_get['id'],
     $webinar_data->lp_optin_btn_color,
-    esc_html__( 'Opt-in Button Background Color', 'webinar-ignition' ),
+    esc_html__( 'Opt-in/Registration Button Background Color Overwrite', 'webinar-ignition' ),
     'lp_optin_btn_color',
-    esc_html__( 'This is the color you want the opt-in button to be. By default, it will be green.', 'webinar-ignition' ),
+    esc_html__( 'This is the color you want the opt-in button to be. By default, it use FSE-Gutenberg color.', 'webinar-ignition' ),
     '#74BB00'
 );
 ?>

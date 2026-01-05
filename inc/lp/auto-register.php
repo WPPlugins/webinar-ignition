@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 	<meta charset="UTF-8">
-	<title><?php echo esc_html( $webinar_data->webinar_desc ); ?></title>
+	<title><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></title>
 	<?php wp_head(); ?>
 </head>
 <?php
@@ -93,7 +93,7 @@ if ( $webinarignition_enable_honeypot_field ) {
 	<?php
 } ?>
 <div class="informationBox">
-	<h2 style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #b3b3b3;"><?php echo esc_html( $webinar_data->webinar_desc ); ?></h2>
+	<h2 style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #b3b3b3;"><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></h2>
 	<h4 style="font-weight:normal;"><?php echo esc_html( $webinar_data->webinar_host ); ?></h4>
 </div>
 

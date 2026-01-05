@@ -279,7 +279,7 @@ fieldset[disabled] .wiButton-info.focus {
 
 #optinBTN, #verifyEmailBTN, .wi_arrow_button {
     width: 100%;
-    background-color: #74BB00 !important ;
+    /* background-color: #74BB00 !important ; */
     border: 1px solid rgba(0, 0, 0, 0.20);
     background-repeat: no-repeat;
     background-position: center right;
@@ -438,7 +438,7 @@ input[type="checkbox"].required.errorField {
 
 .wiSpamMessage {
     font-size: 0.875rem;
-    color: var(--wp--preset--color--base, #5c5c5c);
+    /* color: var(--wp--preset--color--base, #5c5c5c); */
     text-align: center;
     margin-top: 7px;
 }
@@ -1034,7 +1034,7 @@ select[multiple].input-lg {
     padding-bottom: 15px;
     display: flex;
     align-items: center;
-    color: var(--wp--preset--color--contrast, #000);
+    /* color: var(--wp--preset--color--contrast, #000); */
     font-family: inherit;
     font-size: 1.2rem;
     background: var(--wp--preset--color--base, #fff);
@@ -1127,13 +1127,13 @@ select[multiple].input-lg {
     font-size: 18px;
     /* padding-top: 20px; */
     font-weight: bold;
-    color: var(--wp--preset--color--contrast, #000);
+    /* color: var(--wp--preset--color--contrast, #000); */
 }
 
 .dateSubHeadline {
     font-size: 1rem;
     padding-top: 5px;
-    color: var(--wp--preset--color--contrast, #000);
+    /* color: var(--wp--preset--color--contrast, #000); */
 }
 
 .webinarVideoCtaCombined {
