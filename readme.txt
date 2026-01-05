@@ -1,10 +1,10 @@
-=== Live & Automated Webinars for WooCommerce and WordPress – WebinarIgnition ===
+=== WebinarIgnition – Live & Automated Webinars for WooCommerce ===
 Contributors: Tobias_Conrad, Freemius, freemius
 Tags: live webinar, webinar, woocommerce, conversion, marketing automation
 Requires at least: 5.0
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 4.06.01
+Stable tag: 4.06.04
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,21 +12,26 @@ Live & automated webinars for WooCommerce. Sell inside webinars with embedded ch
 
 == DESCRIPTION ==
 
-WebinarIgnition for WooCommerce lets you run unlimited **LIVE WEBINARS**, **AUTOMATED WEBINARS**, and **EVERGREEN WEBINARS** on WordPress. Sell with WooCommerce, Digistore24, Stripe, or PayPal embedded directly in your webinar room—no redirects, no drop-off.
+WebinarIgnition for WooCommerce lets you run unlimited **LIVE WEBINARS**, **AUTOMATED WEBINARS**, and **EVERGREEN WEBINARS** on WordPress. Sell with WooCommerce, Digistore24, Stripe, or PayPal embedded directly in your webinar room, instead of redirecting to a separate checkout page.
 
-🎥 **New! Step-by-Step Setup Playlist:**  
+== New! Innovation AI Webinar ==
+
+<a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank" style="margin-right: 10px;"><strong>Get free AI texted reminder mails and 3 registration templates with content that fits to you. By just answer 3 questions and add a link.</strong> </a>
+
+🎥 **Step-by-Step Setup Playlist (AI in the 3. video):**  
+Watch the complete guide (13 videos):  
 
 https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb&si=17jXsxDil8S4IkDG
 
-**💡 Tip:**  Watch and do at the same time to fast create your first high-converting webinar.
+Use WebinarIgnition to host live, automated, and evergreen webinars for small groups or large audiences, while offering products and services during the session. Add interactive polls, group chat, and unlimited call-to-actions (CTAs) for engagement. Set up 1-click registration, custom forms, automated email reminders, and real-time analytics. Integrate with page builders such as Elementor, Thrive, Gutenberg, Divi, and Beaver Builder. Configure multilingual support and GDPR-friendly data handling on your own WordPress site.
 
-**Start your 30-day free trial and unlock every feature – with easy onboarding, done-for-you setup, and an instant $99 savings available directly inside the plugin.**
+Start your 30-day free trial and unlock every feature – with easy onboarding, help with setup, and a $99 savings available directly inside the plugin.
 
-Perfect for WooCommerce stores, agencies, course creators, and marketers who want complete control over webinar marketing and sales automation—directly inside WordPress.
+Ideal for WooCommerce stores, agencies, course creators, and marketers who want more control over webinar marketing and sales automation inside WordPress.
 
 == WooCommerce Webinar Plugin: Sell Inside Your Webinars ==
 
-The only WordPress webinar plugin that embeds **WooCommerce checkout directly inside your webinar room**. Display offers, forms, bookings, and checkout at any moment during your presentation—boost conversion rates from 10% to 55% with mid-webinar sales. Auto-fill customer details (name, email, address) for seamless one-click purchases.
+WebinarIgnition embeds **WooCommerce checkout directly inside your webinar room**. Display offers, forms, bookings, and checkout at key moments during your presentation to increase sales during the webinar. Auto-fill customer details (name, email, address) for a smoother purchase experience.
 
 == Live & Automated Webinar Solution for WordPress ==
 
@@ -44,8 +49,8 @@ Start your **30-day free PLUS trial** today—access all features, unlimited CTA
 
 == HIGHLIGHTED BENEFITS ==
 
-- **Sell WooCommerce products inside webinars** (no redirect = no checkout loss)
-- **Boost conversion rates from 10% to 55%** (up to 5x higher with mid-webinar sales)
+- **Sell WooCommerce products inside webinars** (no redirect, fewer checkout drop-offs)
+- **Support higher conversion rates** with mid-webinar sales and in-room checkout
 - **Auto-fill customer details** (name, email, address from registration or existing WooCommerce account)
 - **Unlimited CTAs & automation tools** (polls, forms, checkout, booking—unlimited interactions)
 - **Upsell funnel plugin compatible** — sell unlimited times during one webinar
@@ -57,11 +62,11 @@ Start your **30-day free PLUS trial** today—access all features, unlimited CTA
 
 == Boost Conversion Rates with Mid-Webinar Checkout ==
 
-Why WebinarIgnition converts better:
+How WebinarIgnition can improve the checkout experience:
 
-- **External platforms:** Redirect to checkout = 40% drop-off
-- **WebinarIgnition:** Embedded WooCommerce checkout = 55%+ conversion (proven in fashion, digital courses, health/supplement industries)
-- **Auto-fill existing customer data:** Logged-in WooCommerce customers get name, email, and address auto-filled—instant one-click checkout
+- **External platforms:** Often redirect attendees to separate checkout pages, which can lead to drop-offs.
+- **WebinarIgnition:** Keeps WooCommerce checkout inside the webinar room, helping reduce friction for interested buyers.
+- **Auto-fill existing customer data:** Logged-in WooCommerce customers can have name, email, and address pre-filled to speed up checkout.
 
 == FREE VS. ULTIMATE PLUS TRIAL (30 DAYS) ==
 
@@ -135,7 +140,7 @@ More languages on request (free).
 1. Download, upload, or install via **WordPress Plugins > Add New > WebinarIgnition**
 2. Activate the plugin
 3. **Start your 30-day free trial** (directly inside the plugin with discount) to unlock all features: unlimited CTAs, WooCommerce checkout inside webinars, webhooks, analytics, Done4U setup
-4. Complete onboarding wizard in dashboard (set up your first event)
+4. Complete onboarding wizard in quick start videos in dashboard (set up your first event)
 5. Customize registration, webinar, thank-you, and CTA pages with shortcodes or templates
 6. Configure mail delivery (SMTP) OR set up webhooks to use your own notification service
 7. Optional: Install Nextend Social Login for social registration (free or paid once under $50)
@@ -143,12 +148,18 @@ More languages on request (free).
 
 == SCREENSHOTS ==
 
-1. Dashboard: create and manage unlimited live, automated, and evergreen webinars
-2. Registration builder: drag and drop custom fields (name, email, participant reason, UTM parameters)
-3. Event room: live video, chat, and in-event CTAs with embedded WooCommerce checkout
-4. Offer/CTA: forms, polls, and checkout inside webinar (trial/plus—unlimited interactions)
-5. Lead export/import view with CSV mapping (trial/plus)
-6. Multilingual/locale/timezone control panel—set each webinar to a different language and timezone
+1. Webinar platform overview - Complete mosaic view of live, automated, and evergreen webinars
+2. Grid view - All webinars organized with timezone display and status indicators
+3. One-click registration in action - Email to registration page with automatic timezone calculation
+4. Registration page - Custom branding and dynamic timezone for attendees
+5. Registration page - Multiple columns, custom, hidden, required Fields
+6. Thank you page - Confirmation with calendar integration and next steps
+7. Live webinar room - Video, 100ms chat, WooCommerce checkout, and CTAs embedded in one place
+8. In-webinar CTAs - Forms, polls, appointment booking, and checkout inside the webinar room
+9. Dashboard - Create and manage unlimited live, automated, and evergreen webinars
+10. Registration builder - Drag and drop custom fields with UTM parameters and participant reason
+11. Lead import/export - Bulk CSV mapping for agencies and scaling teams (trial/plus)
+12. Multilingual and timezone settings - Set language and timezone for each webinar individually
 
 == FREQUENTLY ASKED QUESTIONS ==
 
@@ -254,20 +265,55 @@ WebinarIgnition may connect to:
 
 == CHANGELOG ==
 
-= NEW! Live & Automated Webinars for WooCommerce and WordPress: Step-by-Step Setup Playlist  =
+<a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank" style="margin-right: 10px;"><strong>Get free AI texted reminder mails and 3 registration templates with content that fits to you. By just answer 3 questions and add a link.</strong> </a>
+
+🎥 **New! Step-by-Step Setup Playlist (AI in the 3. video):**  
+Watch the complete guide (13 videos):  
 
 https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb&si=17jXsxDil8S4IkDG
 
-Transform your WordPress site into a high-converting webinar platform with WebinarIgnition. Discover how to run unlimited live, automated, and evergreen webinars for up to 10,000+ participants—while selling products directly inside the webinar room using WooCommerce, Digistore24, Stripe, or PayPal. No external redirects, no lost sales. Embed interactive polls, group chat, lucky wheel, and unlimited call-to-actions (CTAs) for maximum engagement. Set up 1-click registration, custom forms, automated email reminders, and real-time analytics. Integrate seamlessly with any page builder: Elementor, Thrive, Gutenberg, Divi, Beaver Builder. Personalize every webinar with multilingual support and GDPR-compliant data handling.
-**Start your 30-day free trial and unlock every feature – with easy onboarding, done-for-you setup, and an instant $99 savings available directly inside the plugin.**
+= 4.07.02 - 2025-12-31 =
 
-= Upcoming 4.06.02 2025-11-xy =
+* Added: AI Webinar Generator Wizard (Beta)
+Get 3 registration pages, mails content... generated. (Any license)
+Welcome to test and discuss on WED and THU.
+* Added: Gutenberg registration page templates (3 layouts)
+On new webinars replaced the 2013 built-in webinar registration pages.
+Also the the registration page settings are 80% reduced.
+* Improved: Ongoing FSE color and font adaption for easy and quick start.
+Also working if you are not using Gutenberg as default theme.
+* Improved: Dashboard with quick-start video links
+* Fixed: Cloned webinar custom registration page linking
+* Updated: KlickTipp API integration to v3.0 (WP2LEADS update not yet released)
+* New: https://webinarignition.com/ sales page thanks to Robin
+
+Upcoming: 
+
+* More done by Ai
+* Multiple registration columns to save space
+* THX page, and webinar room in Gutenberg
+Also working if you are not using Gutenberg as default theme.
+That will further reduce the settings amount, because you can directly edit layout content inside the page.
+
+= 4.06.04 2025-11-12 =
+
+= New dashboard with quickstart video playlist =
+
+- Videos with example content for quick start live and evergreen webinars
+For questions join the WED and THU webinars.
+
+= Others =
+
+- Improved WP standards shown in the PCP plugin 
+- Added: Only for connecting WebinarIgnition to KlickTipp via WP2LEADS
+After confirmed lead only the build in notifications sent and the lead has access to the webinar.
+Please update the WebinarIgnition ITM plugin, WP2LEADS not needed to update.
 
 = During making the new quick start videos found issue =
 
 - Fixed: Issue with MailChimp and other HTML subscription code, after click "set" not show fields for mapping in drop-down.
   Now it does.
-  If you like to have this fix just install 4.06.01 again.
+  
 
 = 4.06.01 2025-11-09 =
 
@@ -416,7 +462,9 @@ Import to live webinar from LinkedIn events and transfer to KlickTipp.
 * Preview working in incognito; URL manipulation no longer possible (redirects to registration page if URL is wrong)
 * LIVE only: When switch to closed status, users are redirected to the closed webinar page
 
-[If you can not see video above, click to open changelog on wp.org please](https://de.wordpress.org/plugins/webinar-ignition/#developers)
+🎥 **New! Step-by-Step Setup/Tipps Playlist:** ([Watch if not shown below](https://wordpress.org/plugins/webinar-ignition/#developers))  
+
+//  If you like to have this fix just install 4.06.01 again.  
 
 [See all changes since 2013 here](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
 

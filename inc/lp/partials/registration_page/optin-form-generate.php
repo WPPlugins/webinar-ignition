@@ -945,9 +945,9 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 
 									// Privacy HTML
 									if ( function_exists( 'wi_add_color_style_to_a_tag' ) ) {
-										echo wi_add_color_style_to_a_tag( $privacy_html, $wi_shortcode_contrast_color_code_only );
+										echo wp_kses_post(wi_add_color_style_to_a_tag( $privacy_html, $wi_shortcode_contrast_color_code_only ));
 									} else {
-										echo $privacy_html;
+										echo wp_kses_post($privacy_html);
 									}								?>
 
 							<?php if ( $is_required ) : ?>
@@ -1002,9 +1002,9 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 										: esc_html__( 'I accept the Terms & Conditions', 'webinar-ignition' ); 
 
 									if ( function_exists( 'wi_add_color_style_to_a_tag' ) ) {
-										echo wi_add_color_style_to_a_tag( $terms_html, $wi_shortcode_contrast_color_code_only );
+										echo wp_kses_post(wi_add_color_style_to_a_tag( $terms_html, $wi_shortcode_contrast_color_code_only ));
 									} else {
-										echo $terms_html;
+										echo wp_kses_post($terms_html);
 									}
 
 								?>

@@ -7327,7 +7327,6 @@ jQuery(document).ready(function ($) {
         do: function () {
             $ar_code.on("change", function () {
                 var $fields = get_form_fields($(this));
-
                 $wi_available_fields.html("");
                 $hidden_fields_container.html("");
                 $ar_available_mappings.removeData("mappings");
@@ -7663,6 +7662,7 @@ jQuery(document).ready(function ($) {
 					return $();
 				}
 			}
+
 
             function generate_ar_settings() {
                 $ar_settings.html("");

@@ -43,7 +43,13 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <body class="page-thankyou_cp" id="webinarignition">
 
 <!-- TOP AREA -->
-<?php webinarignition_get_ty_banner( $webinar_data, true ); ?>
+<?php 
+	$leadInfo = webinarignition_get_lead_info( $_GET['lid'], $webinar_data, false );
+if(!empty($leadInfo) && ! get_option('webinarignition_lead_confirmed_'.$leadInfo->ID)){
+	do_action('webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id);
+	
+}
+webinarignition_get_ty_banner( $webinar_data, true ); ?>
 
 <!-- Main Area -->
 <div class="mainWrapper">

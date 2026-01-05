@@ -359,6 +359,11 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 	?>
 </div>
 <?php
+	$leadInfo = webinarignition_get_lead_info( $_GET['lid'], $webinar_data, false );
+if(!empty($leadInfo) && ! get_option('webinarignition_lead_confirmed_'.$leadInfo->ID)){
+	do_action('webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id);
+	
+}
 $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // Default to '0' if not set
 ?>
 <input id="admin-bar-hidden" type="hidden" value="<?php echo esc_html( $hide_top_admin_bar ); ?>">

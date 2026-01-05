@@ -1,11 +1,11 @@
 <?php
 
 /**
- * Plugin Name: WebinarIgnition
+ * Plugin Name: WebinarIgnition – Live & Automated Webinars for WooCommerce
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.06.01
+ * Version: 4.06.04
  * Requires at least: 5.0
- * Tested up to: 6.8
+ * Tested up to: 6.9
  * Requires PHP: 7.2.5
  * Author: Saleswonder Team
  * License: GPLv2 or later
@@ -29,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.06.01' );
+        define( 'WEBINARIGNITION_VERSION', '4.06.04' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.06.01 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release/main' );
+        define( 'WEBINARIGNITION_BRANCH', '4.06.04 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release/main' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -171,7 +171,11 @@ if ( function_exists( 'webinarignition_fs' ) ) {
                 $site_link,
                 $freemius_link
             ) {
-                return sprintf( __( '🎉 Welcome! Unlock Your %s Trial Benefits', 'webinar-ignition' ), '<b>' . $plugin_title . '</b>' );
+                return sprintf( 
+                    /* translators: %s: plugin name. */
+                    __( '🎉 Welcome! Unlock Your %s Trial Benefits', 'webinar-ignition' ),
+                    '<b>' . $plugin_title . '</b>'
+                 );
             },
             10,
             6
@@ -361,3 +365,13 @@ if ( !function_exists( 'hide_freemius_notification_bubbles' ) ) {
 // 	/* this style to make admin menu notification in the same line of webinarignition */
 // 	width: 170px;
 // }
+// remove the optin header
+add_action( 'admin_head', function () {
+    if ( isset( $_GET['page'] ) && strpos( $_GET['page'], 'webinarignition-dashboard' ) !== false ) {
+        echo '<style>
+                #fs_connect .fs-content h2 {
+                    display: none !important;
+                }
+            </style>';
+    }
+} );

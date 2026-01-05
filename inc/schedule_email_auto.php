@@ -73,29 +73,30 @@ if ( ! isset( $campaignID ) ) {
 				if ( 'sent' !== $result->date_1_day_after_check && ( $time - strtotime( $result->date_1_day_after ?? '' ) >= 0 ) ) {
 					// Send Out Email
 					// echo "<br><br><b>EMAIL :: 1 DAY AFTER :: ". $result->email ."</b>";
-					WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 5 ) . " ({$result->date_1_day_after}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-					webinarignition_cron_email( $campaignID, $result->ID, 5, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-					// Update In DB
-					$wpdb->query(
-						$wpdb->prepare(
-							"UPDATE $table_db_name SET 
-							date_1_day_after_check = %s,
-							date_after_live_check = %s,
-							date_picked_and_live_check = %s,
-							date_1_day_before_check = %s,
-							date_1_hour_before_check = %s,
-							lead_status = %s
-							WHERE id = %d",
-							'sent',
-							$result->date_after_live_check,
-							$result->date_picked_and_live_check,
-							$result->date_1_day_before_check,
-							$result->date_1_hour_before_check,
-							'pending',
-							$result->ID
-						)
-					);
-
+					if( get_option('webinarignition_lead_confirmed_'.$result->ID)){
+						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 5 ) . " ({$result->date_1_day_after}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
+						webinarignition_cron_email( $campaignID, $result->ID, 5, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
+						// Update In DB
+						$wpdb->query(
+							$wpdb->prepare(
+								"UPDATE $table_db_name SET 
+								date_1_day_after_check = %s,
+								date_after_live_check = %s,
+								date_picked_and_live_check = %s,
+								date_1_day_before_check = %s,
+								date_1_hour_before_check = %s,
+								lead_status = %s
+								WHERE id = %d",
+								'sent',
+								$result->date_after_live_check,
+								$result->date_picked_and_live_check,
+								$result->date_1_day_before_check,
+								$result->date_1_hour_before_check,
+								'pending',
+								$result->ID
+							)
+						);
+					}
 					continue;
 				}
 
@@ -107,24 +108,27 @@ if ( ! isset( $campaignID ) ) {
 				if ( 'sent' !== $result->date_after_live_check && ( $time - strtotime( $result->date_after_live ?? '' ) >= 0 ) ) {
 					// Send Out Email
 					// echo "<br><br><b>EMAIL :: 1 HOUR AFTER :: ". $result->email ."</b>";
-					WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 4 ) . " ({$result->date_after_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-					webinarignition_cron_email( $campaignID, $result->ID, 4, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-					// Update In DB
-					$wpdb->query(
-						$wpdb->prepare(
-							"UPDATE $table_db_name SET 
-							date_after_live_check = %s,
-							date_picked_and_live_check = %s,
-							date_1_day_before_check = %s,
-							date_1_hour_before_check = %s
-							WHERE id = %d",
-							'sent',
-							$result->date_picked_and_live_check,
-							$result->date_1_day_before_check,
-							$result->date_1_hour_before_check,
-							$result->ID
-						)
-					);
+					if( get_option('webinarignition_lead_confirmed_'.$result->ID)){
+						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 4 ) . " ({$result->date_after_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
+						webinarignition_cron_email( $campaignID, $result->ID, 4, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
+						// Update In DB
+						$wpdb->query(
+							$wpdb->prepare(
+								"UPDATE $table_db_name SET 
+								date_after_live_check = %s,
+								date_picked_and_live_check = %s,
+								date_1_day_before_check = %s,
+								date_1_hour_before_check = %s
+								WHERE id = %d",
+								'sent',
+								$result->date_picked_and_live_check,
+								$result->date_1_day_before_check,
+								$result->date_1_hour_before_check,
+								$result->ID
+							)
+						);
+					}
+					
 					continue;
 				}
 
@@ -136,23 +140,25 @@ if ( ! isset( $campaignID ) ) {
 				if ( 'sent' !== $result->date_picked_and_live_check && $time >= strtotime( $result->date_picked_and_live ) - 300  ) {
 					// Send Out Email
 					// echo "<br><br><b>EMAIL :: EVENT LIVE :: ". $result->email ."</b>";
-					WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 3 ) . " ({$result->date_picked_and_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-					webinarignition_cron_email( $campaignID, $result->ID, 3, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-					// Update In DB
-					$wpdb->query(
-						$wpdb->prepare(
-							"UPDATE $table_db_name SET 
-							date_picked_and_live_check = %s,
-							date_1_day_before_check = %s,
-							date_1_hour_before_check = %s
-							WHERE id = %d",
-							'sent',
-							$result->date_1_day_before_check,
-							$result->date_1_hour_before_check,
-							$result->ID
-						)
-					);
-
+					if( get_option('webinarignition_lead_confirmed_'.$result->ID)){
+						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 3 ) . " ({$result->date_picked_and_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
+						webinarignition_cron_email( $campaignID, $result->ID, 3, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
+						// Update In DB
+						$wpdb->query(
+							$wpdb->prepare(
+								"UPDATE $table_db_name SET 
+								date_picked_and_live_check = %s,
+								date_1_day_before_check = %s,
+								date_1_hour_before_check = %s
+								WHERE id = %d",
+								'sent',
+								$result->date_1_day_before_check,
+								$result->date_1_hour_before_check,
+								$result->ID
+							)
+						);
+					}
+				
 					continue;
 				}
 
@@ -165,28 +171,31 @@ if ( ! isset( $campaignID ) ) {
 				if ( 'sent' !== $result->date_1_hour_before_check && ( $time - strtotime( $result->date_1_hour_before ?? '' ) >= 0 ) ) {
 					// Send Out Email
 					// echo "<br><br><b>EMAIL :: 1 HOUR BEFORE :: ". $result->email ."</b>";
-					WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 2 ) . " ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
+					if( get_option('webinarignition_lead_confirmed_'.$result->ID)){
+						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 2 ) . " ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
 
-					webinarignition_cron_email( $campaignID, $result->ID, 2, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
+						webinarignition_cron_email( $campaignID, $result->ID, 2, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
 
-					if ( ! empty( $result->phone ) ) {
-						WebinarIgnition_Logs::add( "TXT notification ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->phone}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_SMS );
-						webinarignition_send_txt_auto( $campaignID, $result->phone, $result->ID );
+						if ( ! empty( $result->phone ) ) {
+							WebinarIgnition_Logs::add( "TXT notification ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->phone}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_SMS );
+							webinarignition_send_txt_auto( $campaignID, $result->phone, $result->ID );
+						}
+
+						// Update In DB
+						$wpdb->query(
+							$wpdb->prepare(
+								"UPDATE $table_db_name SET 
+								date_1_hour_before_check = %s,
+								date_1_day_before_check = %s
+								WHERE id = %d",
+								'sent',
+								$result->date_1_day_before_check,
+								$result->ID
+							)
+						);
+
 					}
-
-					// Update In DB
-					$wpdb->query(
-						$wpdb->prepare(
-							"UPDATE $table_db_name SET 
-							date_1_hour_before_check = %s,
-							date_1_day_before_check = %s
-							WHERE id = %d",
-							'sent',
-							$result->date_1_day_before_check,
-							$result->ID
-						)
-					);
-
+					
 					continue;
 				}
 
@@ -230,16 +239,19 @@ if ( ! isset( $campaignID ) ) {
 					$today_formatted = $today->format( 'm-d-Y' );
 
 					if ( $today_formatted !== $date_picked_formatted ) { // don't send tomorrow-reminders on the day.
-						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 1 ) . " ({$result->date_1_day_before }) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-						webinarignition_cron_email( $campaignID, $result->ID, 1, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-						// Update In DB
-						$wpdb->query(
-							$wpdb->prepare(
-								"UPDATE $table_db_name SET date_1_day_before_check = %s WHERE id = %d",
-								'sent',
-								$result->ID
-							)
-						);
+						if( get_option('webinarignition_lead_confirmed_'.$result->ID)){
+							WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 1 ) . " ({$result->date_1_day_before }) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
+							webinarignition_cron_email( $campaignID, $result->ID, 1, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
+							// Update In DB
+							$wpdb->query(
+								$wpdb->prepare(
+									"UPDATE $table_db_name SET date_1_day_before_check = %s WHERE id = %d",
+									'sent',
+									$result->ID
+								)
+							);
+						}
+						
 					}
 
 					continue;

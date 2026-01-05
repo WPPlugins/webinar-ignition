@@ -83,6 +83,7 @@ function webinarignition_add_lead_callback() {
     );
     $wpdb->insert( $table_db_name, $data );
     $out = $wpdb->insert_id;
+    update_option( 'webinarignition_lead_confirmed_' . $out, false );
     $hash_ID = sha1( $post_input['id'] . $post_input['email'] . $out );
     $wpdb->update( $table_db_name, array(
         'hash_ID' => $hash_ID,
@@ -144,25 +145,18 @@ function webinarignition_add_lead_callback() {
                 $webhook_lead_data[$lead_meta_key] = $lead_meta_value['value'];
             }
         }
-        do_action(
-            'webinarignition_lead_added',
-            absint( $post_input['id'] ),
-            $out,
-            $webhook_lead_data
-        );
-        do_action(
-            'webinarignition_live_lead_added',
-            absint( $post_input['id'] ),
-            $out,
-            $webhook_lead_data
-        );
         // do_action( 'webinarignition_lead_status_changed', 'attended', $out, absint( $post_input['id'] ) );
     }
     //end if
-    do_action( 'webinarignition_lead_created', $out, $table_db_name );
-    $lead_details_string = "Name: {$post_input['name']}\nEmail: {$post_input['email']}\n";
-    if ( isset( $post_input['phone'] ) && 'undefined' !== $post_input['phone'] ) {
-        $lead_details_string .= "Phone: {$post_input['phone']}";
+    //new lead function start
+    if ( class_exists( 'Wp2leadsItmWebinarignitionRedirection' ) ) {
+        $webinar_to_map = get_option( 'wp2leads_itm_webinarignition_webinar_to_map', array() );
+        if ( empty( $webinar_to_map[$post_input['id']] ) ) {
+            do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
+        }
+    } else {
+        // Class doesn't exist, handle gracefully
+        do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
     }
     // registration email has been disabled in notification settings
     if ( 'off' === $webinar_data->email_signup ) {
@@ -174,7 +168,90 @@ function webinarignition_add_lead_callback() {
         }
         die;
     }
+    $lead_details_string = "Name: {$post_input['name']}\nEmail: {$post_input['email']}\n";
+    if ( isset( $post_input['phone'] ) && 'undefined' !== $post_input['phone'] ) {
+        $lead_details_string .= "Phone: {$post_input['phone']}";
+    }
     WebinarIgnition_Logs::add( __( 'New Lead Added', 'webinar-ignition' ) . "\n\${$lead_details_string}\n\n" . __( 'Firing registration email', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
+    //new lead function end
+    if ( !empty( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
+        $subj = __( 'New Registration For', 'webinar-ignition' ) . ' ' . $webinar_data->webinar_desc . ' ' . __( 'By', 'webinar-ignition' ) . ' ' . $post_input['name'];
+        $attendeeName = $post_input['name'];
+        $emailBody = $emailHead;
+        if ( !empty( $lead_meta ) ) {
+            foreach ( $lead_meta as $lead_field_key => $lead_field_data ) {
+                if ( 'optName' === $lead_field_key && '#firstlast#' === $lead_field_data['value'] ) {
+                    continue;
+                    // Skip first last tag
+                }
+                $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
+            }
+        }
+        $emailBody .= '</html>';
+        try {
+            wp_mail(
+                $webinar_data->registration_notice_email,
+                $subj,
+                $emailBody,
+                $headers
+            );
+        } catch ( Exception $e ) {
+            echo esc_html( $e->getMessage() );
+        }
+    }
+    //end if
+    if ( !empty( $webinar_data->webinar_lang ) ) {
+        restore_previous_locale();
+    }
+    if ( false !== $is_ajax ) {
+        if ( $is_lead_protected ) {
+            echo esc_html( $hash_ID );
+        } else {
+            echo esc_attr( $out );
+        }
+        die;
+    }
+    if ( $is_lead_protected ) {
+        return $hash_ID;
+    } else {
+        return $out;
+    }
+}
+
+add_action(
+    'webinarignition_live_lead_added_email',
+    'webinarignition_live_lead_added_email_callback',
+    10,
+    4
+);
+function webinarignition_live_lead_added_email_callback(  $out, $webinar_id  ) {
+    global $wpdb;
+    $table_db_name = $wpdb->prefix . 'webinarignition_leads';
+    update_option( 'webinarignition_lead_confirmed_' . $out, true );
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    $leadInfo = webinarignition_get_lead_info( $out, $webinar_data, false );
+    $time_format = $webinar_data->time_format;
+    $hash_ID = $leadInfo->hash_ID;
+    if ( !empty( $webinar_data->webinar_lang ) ) {
+        $applang = $webinar_data->webinar_lang;
+        switch_to_locale( $applang );
+        unload_textdomain( 'webinar-ignition' );
+        load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+    }
+    do_action(
+        'webinarignition_lead_added',
+        absint( $webinar_id ),
+        $out,
+        $leadInfo
+    );
+    do_action(
+        'webinarignition_live_lead_added',
+        absint( $webinar_id ),
+        $out,
+        $leadInfo
+    );
+    do_action( 'webinarignition_lead_created', $out, $table_db_name );
+    $is_lead_protected = !empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
     if ( !empty( $webinar_data->templates_version ) || !empty( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) {
         // use new templates
         $webinar_data->emailheading = $webinar_data->email_signup_heading;
@@ -190,9 +267,7 @@ function webinarignition_add_lead_callback() {
         $emailBody .= $webinar_data->email_signup_body;
         $emailBody .= '</html>';
     }
-    $emailBody = str_replace( '{LEAD_NAME}', ( !empty( $post_input['firstName'] ) ? sanitize_text_field( $post_input['firstName'] ) : $post_input['name'] ), $emailBody );
-    $emailBody = str_replace( '{FIRSTNAME}', ( !empty( $post_input['firstName'] ) ? sanitize_text_field( $post_input['firstName'] ) : $post_input['name'] ), $emailBody );
-    $localized_date = webinarignition_get_localized_date( $webinar_data, $data );
+    $localized_date = webinarignition_get_localized_date( $webinar_data );
     $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
     // Replace
     if ( $is_lead_protected ) {
@@ -217,7 +292,7 @@ function webinarignition_add_lead_callback() {
     ?>
 	</a>
 	<?php 
-    $webinar_email_timezone = ( $post_input['timezone'] ? $post_input['timezone'] : $webinar_data->webinar_timezone );
+    $webinar_email_timezone = ( $leadInfo->lead_browser_and_os ? $leadInfo->lead_browser_and_os : $webinar_data->webinar_timezone );
     $original_time = $webinar_data->webinar_start_time;
     // e.g., '2025-05-07 15:00:00'
     $original_timezone = new DateTimeZone($webinar_data->webinar_timezone);
@@ -286,61 +361,19 @@ function webinarignition_add_lead_callback() {
     if ( $send_mail ) {
         try {
             if ( !wp_mail(
-                $post_input['email'],
+                $leadInfo->email,
                 $email_signup_sbj,
                 $emailBody,
                 $headers,
                 $attachments
             ) ) {
-                WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", WebinarIgnition_Logs::LIVE_EMAIL );
+                WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->email}", WebinarIgnition_Logs::LIVE_EMAIL );
             } else {
-                WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
+                WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::LIVE_EMAIL );
             }
         } catch ( Exception $e ) {
-            WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", WebinarIgnition_Logs::LIVE_EMAIL );
+            WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->email}", WebinarIgnition_Logs::LIVE_EMAIL );
         }
-    }
-    if ( !empty( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
-        $subj = __( 'New Registration For', 'webinar-ignition' ) . ' ' . $webinar_data->webinar_desc . ' ' . __( 'By', 'webinar-ignition' ) . ' ' . $post_input['name'];
-        $attendeeName = $post_input['name'];
-        $emailBody = $emailHead;
-        if ( !empty( $lead_meta ) ) {
-            foreach ( $lead_meta as $lead_field_key => $lead_field_data ) {
-                if ( 'optName' === $lead_field_key && '#firstlast#' === $lead_field_data['value'] ) {
-                    continue;
-                    // Skip first last tag
-                }
-                $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
-            }
-        }
-        $emailBody .= '</html>';
-        try {
-            wp_mail(
-                $webinar_data->registration_notice_email,
-                $subj,
-                $emailBody,
-                $headers
-            );
-        } catch ( Exception $e ) {
-            echo esc_html( $e->getMessage() );
-        }
-    }
-    //end if
-    if ( !empty( $webinar_data->webinar_lang ) ) {
-        restore_previous_locale();
-    }
-    if ( false !== $is_ajax ) {
-        if ( $is_lead_protected ) {
-            echo esc_html( $hash_ID );
-        } else {
-            echo esc_attr( $out );
-        }
-        die;
-    }
-    if ( $is_lead_protected ) {
-        return $hash_ID;
-    } else {
-        return $out;
     }
 }
 
@@ -391,6 +424,7 @@ function webinarignition_get_lead_auto_callback() {
     exit;
 }
 
+// ADD NEW EVERGREEN (auto) LEAD
 add_action( 'wp_ajax_nopriv_webinarignition_add_lead_auto', 'webinarignition_add_lead_auto_callback' );
 add_action( 'wp_ajax_webinarignition_add_lead_auto', 'webinarignition_add_lead_auto_callback' );
 function webinarignition_add_lead_auto_callback() {
@@ -456,6 +490,7 @@ function webinarignition_add_lead_auto_callback() {
         $post_input['date'] = $todaysDate;
         $post_input['time'] = $time;
         $instant = 'yes';
+        $setCheckInstant = 'yes';
     }
     $is_ty_page_skipped = false;
     if ( 'yes' === $instant ) {
@@ -535,6 +570,7 @@ function webinarignition_add_lead_auto_callback() {
     }
     $out = $wpdb->insert_id;
     $hash_ID = sha1( $post_input['id'] . $post_input['email'] . $out );
+    update_option( 'webinarignition_lead_confirmed_' . $out, false );
     $wpdb->query( $wpdb->prepare( "UPDATE {$table_db_name} SET hash_ID = %s WHERE ID = %d", $hash_ID, $out ) );
     if ( !empty( $lead_meta ) ) {
         $lead_meta = WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta );
@@ -563,18 +599,6 @@ function webinarignition_add_lead_auto_callback() {
                 $webhook_lead_data[$lead_meta_key] = $lead_meta_value['value'];
             }
         }
-        do_action(
-            'webinarignition_lead_added',
-            absint( $post_input['id'] ),
-            $out,
-            $webhook_lead_data
-        );
-        do_action(
-            'webinarignition_live_lead_added',
-            absint( $post_input['id'] ),
-            $out,
-            $webhook_lead_data
-        );
         if ( 'yes' === $instant ) {
             // Trigger status change hooks
             // do_action( 'webinarignition_lead_status_changed', 'attended', $out, absint( $post_input['id'] ) );
@@ -582,7 +606,6 @@ function webinarignition_add_lead_auto_callback() {
     }
     //end if
     $cookieID = $out;
-    do_action( 'webinarignition_lead_created', $out, $table_db_name );
     $lead_id = $out;
     $is_lead_protected = !empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
     if ( $is_lead_protected ) {
@@ -593,162 +616,22 @@ function webinarignition_add_lead_auto_callback() {
     if ( !empty( $post_input['phone'] ) ) {
         $lead_details_string .= "Phone: {$post_input['phone']}";
     }
-    $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
-    $send_signup_admin_notification = isset( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state;
     WebinarIgnition_Logs::add( __( 'New Lead Added', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
     WebinarIgnition_Logs::add( $lead_details_string, $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
-    /*
-    |-------------------------------------------------------------------------------------------
-    |  EMAIL SENDING`
-    |-------------------------------------------------------------------------------------------
-    */
-    // Send sign-up email to user
-    if ( !$send_signup_user_notification ) {
-        WebinarIgnition_Logs::add( __( 'Not sending user sign-up email', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
+    if ( class_exists( 'Wp2leadsItmWebinarignitionRedirection' ) ) {
+        $webinar_to_map = get_option( 'wp2leads_itm_webinarignition_webinar_to_map', array() );
+        if ( empty( $webinar_to_map[$post_input['id']] ) ) {
+            do_action( 'webinarignition_evergreen_lead_added_email', absint( $out ), $post_input['id'] );
+        }
     } else {
-        WebinarIgnition_Logs::add( __( 'Sending user sign-up email', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
-        if ( !empty( $webinar_data->templates_version ) || isset( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) {
-            // Use new templates
-            $webinar_data->emailheading = $webinar_data->email_signup_heading;
-            $webinar_data->emailpreview = $webinar_data->email_signup_preview;
-            $webinar_data->bodyContent = $webinar_data->email_signup_body;
-            $webinar_data->footerContent = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ? $webinar_data->local_email_signup_footer : '' );
-            $email = new WI_Emails();
-            $emailBody = $email->webinarignition_build_email( $webinar_data );
-        } else {
-            $emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
-            $emailBody = $emailHead;
-            $emailBody .= $webinar_data->email_signup_body;
-        }
-        $email_signup_sbj = str_replace( '{TITLE}', $webinar_data->webinar_desc, $webinar_data->email_signup_sbj );
-        $name = '';
-        if ( isset( $post_input['name'] ) && !empty( $post_input['name'] ) ) {
-            $name = sanitize_text_field( $post_input['name'] );
-        }
-        if ( isset( $post_input['firstName'] ) && !empty( $post_input['firstName'] ) ) {
-            $name = sanitize_text_field( $post_input['firstName'] );
-        }
-        $emailBody = str_replace( '{LEAD_NAME}', $name, $emailBody );
-        $emailBody = str_replace( '{FIRSTNAME}', $name, $emailBody );
-        if ( !isset( $webinar_data->webinar_permalink ) ) {
-            $webinar_data->webinar_permalink = WebinarignitionManager::webinarignition_get_permalink( $post_input['id'], 'webinar' );
-        }
-        if ( $is_lead_protected ) {
-            $ics_lid = $hash_ID;
-        } else {
-            $ics_lid = $out;
-        }
-        $translated_date = '';
-        if ( isset( $post_input['date'] ) && !empty( $post_input['date'] ) ) {
-            $translated_date = webinarignition_get_translated_date( sanitize_text_field( $post_input['date'] ), 'Y-m-d', $date_format );
-        }
-        $thankyou_URL = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
-        $googleCalendarURL = add_query_arg( array(
-            'googlecalendarA' => '1',
-            'lid'             => $ics_lid,
-            'webinar'         => '',
-        ), $thankyou_URL );
-        ob_start();
-        ?>
-		<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="<?php 
-        echo esc_url_raw( $googleCalendarURL );
-        ?>" class="small button wiButton wiButton-info wiButton-block" target="_blank">
-			<i class="icon-google-plus"></i>
-			<?php 
-        webinarignition_display( $webinar_data->ty_calendar_google, __( 'Add to Google Calendar', 'webinar-ignition' ) );
-        ?>
-		</a>
-		<?php 
-        $wi_calendar_url = ob_get_clean();
-        $send_mail = true;
-        // Replace
-        if ( 'yes' === $instant ) {
-            if ( empty( $webinar_data->auto_translate_instant ) ) {
-                $emailBody = str_replace( '{DATE}', 'Watch Replay', $emailBody );
-            } else {
-                $emailBody = str_replace( '{DATE}', $webinar_data->auto_translate_instant . ' ' . $wi_calendar_url, $emailBody );
-            }
-        } else {
-            $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
-            $emailBody = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz(
-                $post_input['time'],
-                $time_format,
-                $post_input['timezone'],
-                false,
-                $timeonly
-            ) . ' ' . $wi_calendar_url, $emailBody );
-            // Format current datetime
-            $current_datetime = new DateTime('now', new DateTimeZone($post_input['timezone']));
-            $webinar_datetime = DateTime::createFromFormat( 'd-Y-m ' . $webinar_data->time_format, $post_input['date'] . ' ' . $post_input['time'], new DateTimeZone($post_input['timezone']) );
-            if ( !$webinar_datetime ) {
-                $webinar_datetime = DateTime::createFromFormat( 'Y-d-m ' . $webinar_data->time_format, $post_input['date'] . ' ' . $post_input['time'], new DateTimeZone($post_input['timezone']) );
-            }
-            // Calculate difference in seconds
-            $diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
-            // If webinar is within 5 minutes, use current datetime
-            if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
-                $send_mail = false;
-            }
-        }
-        $unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
-        $unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
-        $unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
-        $unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
-        $headers = array(
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>',
-            'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-            'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>'
-        );
-        webinarignition_test_smtp_options();
-        $watch_type = 'live';
-        $additional_email_query_params = 'event=OI3shBXlqsw';
-        $additional_email_query_params .= "&watch_type={$watch_type}";
-        $event_data = [
-            'id'       => $ics_lid,
-            'webdata'  => $webinar_data,
-            'leadinfo' => $d,
-        ];
-        $ics_file = generate_icsA_file( $event_data );
-        // Add Unsubscribe Text
-        $unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
-								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
-								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
-							</p>';
-        $webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
-        // Check if the setting value is 1
-        if ( 1 === absint( $webinarignition_unsubscribe_links ) ) {
-            $emailBody .= $unsubscribe_text;
-        }
-        $emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders(
-            $webinar_data,
-            $out,
-            $emailBody,
-            $additional_email_query_params
-        );
-        $attachments = [$ics_file];
-        if ( $send_mail ) {
-            try {
-                if ( !wp_mail(
-                    $post_input['email'],
-                    $email_signup_sbj,
-                    $emailBody,
-                    $headers,
-                    $attachments
-                ) ) {
-                    WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
-                } else {
-                    WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
-                }
-            } catch ( Exception $e ) {
-                WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
-            }
-        }
+        // Class doesn't exist, handle gracefully
+        do_action( 'webinarignition_evergreen_lead_added_email', absint( $out ), $post_input['id'] );
     }
-    //end if
     if ( !empty( $webinar_data->webinar_lang ) ) {
         restore_previous_locale();
     }
+    $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
+    $send_signup_admin_notification = isset( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state;
     // Send new user sign-up notification email to admin
     if ( $send_signup_admin_notification && (isset( $webinar_data->registration_notice_email ) && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL )) ) {
         WebinarIgnition_Logs::add( __( 'Sending new user sign-up notification email to admin', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
@@ -781,6 +664,211 @@ function webinarignition_add_lead_auto_callback() {
     }
     //end if
     die;
+}
+
+add_action(
+    'webinarignition_wp2leads_lead_confirmed',
+    'webinarignition_wp2leads_lead_confirmed_callback',
+    10,
+    2
+);
+function webinarignition_wp2leads_lead_confirmed_callback(  $out, $webinar_id  ) {
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    if ( WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ) {
+        update_option( 'webinarignition_lead_confirmed_' . $out, true );
+        do_action( 'webinarignition_evergreen_lead_added_email', $out, $webinar_id );
+    } else {
+        update_option( 'webinarignition_lead_confirmed_' . $out, true );
+        do_action( 'webinarignition_live_lead_added_email', $out, $webinar_id );
+    }
+}
+
+add_action(
+    'webinarignition_evergreen_lead_added_email',
+    'webinarignition_evergreen_lead_added_email_callback',
+    10,
+    2
+);
+function webinarignition_evergreen_lead_added_email_callback(  $out, $webinar_id  ) {
+    global $wpdb;
+    $table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
+    update_option( 'webinarignition_lead_confirmed_' . $out, true );
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    $leadInfo = webinarignition_get_lead_info( $out, $webinar_data, false );
+    $instant = $leadInfo->trk8;
+    $time_format = $webinar_data->time_format;
+    $date_format = ( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y' );
+    $hash_ID = $leadInfo->hash_ID;
+    do_action(
+        'webinarignition_lead_added',
+        absint( $webinar_id ),
+        $out,
+        $leadInfo
+    );
+    do_action(
+        'webinarignition_live_lead_added',
+        absint( $webinar_id ),
+        $out,
+        $leadInfo
+    );
+    do_action( 'webinarignition_lead_created', $out, $table_db_name );
+    if ( !empty( $webinar_data->webinar_lang ) ) {
+        $applang = $webinar_data->webinar_lang;
+        switch_to_locale( $applang );
+        unload_textdomain( 'webinar-ignition' );
+        load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+    }
+    $is_lead_protected = !empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
+    $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
+    /*
+    |-------------------------------------------------------------------------------------------
+    |  EMAIL SENDING`
+    |-------------------------------------------------------------------------------------------
+    */
+    // Send sign-up email to user
+    if ( !$send_signup_user_notification ) {
+        WebinarIgnition_Logs::add( __( 'Not sending user sign-up email', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
+    } else {
+        WebinarIgnition_Logs::add( __( 'Sending user sign-up email', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
+        if ( !empty( $webinar_data->templates_version ) || isset( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) {
+            // Use new templates
+            $webinar_data->emailheading = $webinar_data->email_signup_heading;
+            $webinar_data->emailpreview = $webinar_data->email_signup_preview;
+            $webinar_data->bodyContent = $webinar_data->email_signup_body;
+            $webinar_data->footerContent = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ? $webinar_data->local_email_signup_footer : '' );
+            $email = new WI_Emails();
+            $emailBody = $email->webinarignition_build_email( $webinar_data );
+        } else {
+            $emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
+            $emailBody = $emailHead;
+            $emailBody .= $webinar_data->email_signup_body;
+        }
+        $email_signup_sbj = str_replace( '{TITLE}', $webinar_data->webinar_desc, $webinar_data->email_signup_sbj );
+        if ( !isset( $webinar_data->webinar_permalink ) ) {
+            $webinar_data->webinar_permalink = WebinarignitionManager::webinarignition_get_permalink( $webinar_id, 'webinar' );
+        }
+        if ( $is_lead_protected ) {
+            $ics_lid = $hash_ID;
+        } else {
+            $ics_lid = $out;
+        }
+        $translated_date = '';
+        $storedDateTime = $leadInfo->date_picked_and_live;
+        // e.g. "2025-11-06 14:30"
+        $dateTime = DateTime::createFromFormat( 'Y-m-d H:i', $storedDateTime );
+        if ( $dateTime ) {
+            $date = $dateTime->format( 'Y-m-d' );
+            // Extracted date part
+            $time = $dateTime->format( 'H:i' );
+            // Extracted time part
+        }
+        if ( isset( $date ) && !empty( $date ) ) {
+            $translated_date = webinarignition_get_translated_date( sanitize_text_field( $date ), 'Y-m-d', $date_format );
+        }
+        $thankyou_URL = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+        $googleCalendarURL = add_query_arg( array(
+            'googlecalendarA' => '1',
+            'lid'             => $ics_lid,
+            'webinar'         => '',
+        ), $thankyou_URL );
+        ob_start();
+        ?>
+		<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="<?php 
+        echo esc_url_raw( $googleCalendarURL );
+        ?>" class="small button wiButton wiButton-info wiButton-block" target="_blank">
+			<i class="icon-google-plus"></i>
+			<?php 
+        webinarignition_display( $webinar_data->ty_calendar_google, __( 'Add to Google Calendar', 'webinar-ignition' ) );
+        ?>
+		</a>
+		<?php 
+        $wi_calendar_url = ob_get_clean();
+        $send_mail = true;
+        // Replace
+        if ( 'yes' === $instant ) {
+            if ( empty( $webinar_data->auto_translate_instant ) ) {
+                $emailBody = str_replace( '{DATE}', 'Watch Replay', $emailBody );
+            } else {
+                $emailBody = str_replace( '{DATE}', $webinar_data->auto_translate_instant . ' ' . $wi_calendar_url, $emailBody );
+            }
+        } else {
+            $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
+            $emailBody = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz(
+                $time,
+                $time_format,
+                $leadInfo->lead_timezone,
+                false,
+                $timeonly
+            ) . ' ' . $wi_calendar_url, $emailBody );
+            // Format current datetime
+            $current_datetime = new DateTime('now', new DateTimeZone($leadInfo->lead_timezone));
+            $webinar_datetime = DateTime::createFromFormat( 'd-Y-m H:i', $date . ' ' . $time, new DateTimeZone($leadInfo->lead_timezone) );
+            if ( !$webinar_datetime ) {
+                $webinar_datetime = DateTime::createFromFormat( 'Y-d-m H:i', $date . ' ' . $time, new DateTimeZone($leadInfo->lead_timezone) );
+            }
+            // Calculate difference in seconds
+            $diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
+            // If webinar is within 5 minutes, use current datetime
+            if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
+                $send_mail = false;
+            }
+        }
+        $unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
+        $unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
+        $unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
+        $unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
+        $headers = array(
+            'Content-Type: text/html; charset=UTF-8',
+            'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>',
+            'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+            'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>'
+        );
+        webinarignition_test_smtp_options();
+        $watch_type = 'live';
+        $additional_email_query_params = 'event=OI3shBXlqsw';
+        $additional_email_query_params .= "&watch_type={$watch_type}";
+        $event_data = [
+            'id'       => $ics_lid,
+            'webdata'  => $webinar_data,
+            'leadinfo' => (array) $leadInfo,
+        ];
+        $ics_file = generate_icsA_file( $event_data );
+        // Add Unsubscribe Text
+        $unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
+								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
+								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+							</p>';
+        $webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
+        // Check if the setting value is 1
+        if ( 1 === absint( $webinarignition_unsubscribe_links ) ) {
+            $emailBody .= $unsubscribe_text;
+        }
+        $emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders(
+            $webinar_data,
+            $out,
+            $emailBody,
+            $additional_email_query_params
+        );
+        $attachments = [$ics_file];
+        if ( $send_mail ) {
+            try {
+                if ( !wp_mail(
+                    $leadInfo->email,
+                    $email_signup_sbj,
+                    $emailBody,
+                    $headers,
+                    $attachments
+                ) ) {
+                    WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->lemail}", $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
+                } else {
+                    WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
+                }
+            } catch ( Exception $e ) {
+                WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->lemail}", $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
+            }
+        }
+    }
+    //end if
 }
 
 add_action( 'wp_ajax_nopriv_webinarignition_get_tz_time_date', 'webinarignition_webinarignition_get_tz_time_date' );
@@ -1087,161 +1175,16 @@ function webinarignition_add_lead_auto_reg_callback() {
             $webinar_type
         );
     }
-    do_action(
-        'webinarignition_lead_added',
-        absint( $post_input['id'] ),
-        $out,
-        $webhook_lead_data
-    );
-    do_action(
-        'webinarignition_live_lead_added',
-        absint( $post_input['id'] ),
-        $out,
-        $webhook_lead_data
-    );
-    do_action( 'webinarignition_lead_created', $out, $table_db_name );
     $lead_details_string = "Name: {$post_input['name']}\nEmail: {$post_input['email']}\n";
     WebinarIgnition_Logs::add( __( 'New Lead Added', 'webinar-ignition' ) . "\n{$lead_details_string}\n\n" . __( 'Firing registration email', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
-    $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
-    if ( $send_signup_user_notification ) {
-        // ADD TO MAILING LIST
-        if ( !empty( $webinar_data->templates_version ) || !empty( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) {
-            // use new templates
-            $webinar_data->emailheading = $webinar_data->email_signup_heading;
-            $webinar_data->emailpreview = $webinar_data->email_signup_preview;
-            $webinar_data->bodyContent = $webinar_data->email_signup_body;
-            $webinar_data->footerContent = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ? $webinar_data->local_email_signup_footer : '' );
-            $email = new WI_Emails();
-            $emailBody = $email->webinarignition_build_email( $webinar_data );
-        } else {
-            // This is an old webinar, created before this version
-            $emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
-            $emailBody = $emailHead;
-            $emailBody .= $webinar_data->email_signup_body;
-            $emailBody .= '</html>';
+    if ( class_exists( 'Wp2leadsItmWebinarignitionRedirection' ) ) {
+        $webinar_to_map = get_option( 'wp2leads_itm_webinarignition_webinar_to_map', array() );
+        if ( empty( $webinar_to_map[$post_input['id']] ) ) {
+            do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
         }
-        $emailBody = str_replace( '{LEAD_NAME}', ( !empty( $post_input['firstName'] ) ? sanitize_text_field( $post_input['firstName'] ) : $post_input['name'] ), $emailBody );
-        $emailBody = str_replace( '{FIRSTNAME}', ( !empty( $post_input['firstName'] ) ? sanitize_text_field( $post_input['firstName'] ) : $post_input['name'] ), $emailBody );
-        $google_calendar_url = ( WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ? 'googlecalendarA' : 'googlecalendar' );
-        $localized_date = webinarignition_get_localized_date( $webinar_data );
-        $thankyou_URL = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
-        $googleCalendarURL = add_query_arg( array(
-            $google_calendar_url => '1',
-            'lid'                => $ics_lid,
-            'webinar'            => '',
-        ), $thankyou_URL );
-        ob_start();
-        ?>
-		<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="<?php 
-        echo esc_url_raw( $googleCalendarURL );
-        ?>" class="small button wiButton wiButton-info wiButton-block" target="_blank">
-			<i class="icon-google-plus"></i>
-			<?php 
-        webinarignition_display( $webinar_data->ty_calendar_google, __( 'Add to Google Calendar', 'webinar-ignition' ) );
-        ?>
-		</a>
-		<?php 
-        $webinar_email_timezone = ( $post_input['usertimezone'] ? $post_input['usertimezone'] : $webinar_data->webinar_timezone );
-        $original_time = $webinar_data->webinar_start_time;
-        // e.g., '2025-05-07 15:00:00'
-        $original_timezone = new DateTimeZone($webinar_data->webinar_timezone);
-        // e.g., 'Asia/Riyadh'
-        $target_timezone = new DateTimeZone($webinar_email_timezone);
-        // e.g., 'Asia/Karachi'
-        // Create DateTime object in original timezone
-        $date = new DateTime($original_time, $original_timezone);
-        // Convert to target timezone
-        $date->setTimezone( $target_timezone );
-        // Format using provided format
-        $converted_time = $date->format( $time_format );
-        $wi_calendar_url = ob_get_clean();
-        $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
-        // Replace
-        $webinar_duration = ( isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field( $webinar_data->webinar_start_duration ) : 60 );
-        /* translators: %s: Webinar duration in minutes. */
-        $duration_txt = esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
-        $emailBody = str_replace( '{DATE}', $localized_date . ' @ ' . webinarignition_get_time_tz(
-            $converted_time,
-            $time_format,
-            $webinar_email_timezone,
-            false,
-            $timeonly
-        ) . $wi_calendar_url . '<br>' . $duration_txt, $emailBody );
-        $emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $emailBody );
-        $email_signup_sbj = str_replace( '{TITLE}', $webinar_data->webinar_desc, $webinar_data->email_signup_sbj );
-        $unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
-        $unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
-        $unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_next_header_url );
-        $unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $unsubscribe_all_header_url );
-        $headers = array(
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>',
-            'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-            'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>'
-        );
-        webinarignition_test_smtp_options();
-        // Add Unsubscribe Text
-        $unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
-								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
-								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
-							</p>';
-        $send_mail = true;
-        // Format current datetime
-        $current_datetime = new DateTime('now', new DateTimeZone($webinar_data->webinar_timezone));
-        $webinar_datetime = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone($webinar_data->webinar_timezone) );
-        // Calculate difference in seconds
-        $diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
-        // If webinar is within 5 minutes, use current datetime
-        if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
-            $send_mail = false;
-        }
-        $webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
-        // Check if the setting value is 1
-        if ( 1 === absint( $webinarignition_unsubscribe_links ) ) {
-            $emailBody .= $unsubscribe_text;
-        }
-        $watch_type = 'live';
-        $additional_email_query_params = 'event=OI3shBXlqsw';
-        $additional_email_query_params .= "&watch_type={$watch_type}";
-        $emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders(
-            $webinar_data,
-            $out,
-            $emailBody,
-            $additional_email_query_params
-        );
-        if ( WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ) {
-            $event_data = [
-                'id'       => $ics_lid,
-                'webdata'  => $webinar_data,
-                'leadinfo' => $d,
-            ];
-            $ics_file = generate_icsA_file( $event_data );
-        } else {
-            $event_data = [
-                'id'      => $ics_lid,
-                'webdata' => $webinar_data,
-            ];
-            $ics_file = generate_ics_file( $event_data );
-        }
-        $attachments = [$ics_file];
-        webinarignition_test_smtp_options();
-        if ( $send_mail ) {
-            try {
-                if ( !wp_mail(
-                    $post_input['email'],
-                    $email_signup_sbj,
-                    $emailBody,
-                    $headers,
-                    $attachments
-                ) ) {
-                    WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", WebinarIgnition_Logs::LIVE_EMAIL );
-                } else {
-                    WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
-                }
-            } catch ( Exception $e ) {
-                WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$post_input['email']}", WebinarIgnition_Logs::LIVE_EMAIL );
-            }
-        }
+    } else {
+        // Class doesn't exist, handle gracefully
+        do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
     }
     if ( 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
         $subj = 'New Registration For Webinar ' . $webinar_data->webinar_desc;
