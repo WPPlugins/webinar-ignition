@@ -235,11 +235,40 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 		$social_login = do_shortcode( $webinarignition_registration_shortcode );
 		echo wp_kses_post($social_login);
 	}
+
+	// $rowOpen = true; // tracks if we're inside a row multi col
+?>
+// <div class="wi-reg-row wi-flex wi-gap-4 wi-mb-3">
+<?php
     foreach ( $webinar_data->ar_fields_order as $_field ) {
         if ( in_array( $_field, $alreadyAddedFields ) ) {
             continue;
         }
         $alreadyAddedFields[] = $_field;
+		
+
+
+
+
+		// new added code for multicolumn
+		
+		// 💡 Check if this field should start a new row
+		// $isNewRow = isset($webinar_data->ar_new_row_fields) 
+		// 			&& is_array($webinar_data->ar_new_row_fields)
+		// 			&& in_array($_field, $webinar_data->ar_new_row_fields, true);
+
+		// If we need a new row, close the previous one (if open)
+		// if ($isNewRow) {
+		// 	if ($rowOpen) {
+		// 		echo '</div>'; // close previous row
+		// 		$rowOpen = false;
+		// 	}
+		// 	echo '<div class="wi-reg-row wi-flex wi-gap-4 wi-mb-3">'; // open new row
+		// 	$rowOpen = true;
+		// }
+	// 
+		
+
 
         switch ( $_field ) {
             case 'ar_name':
@@ -1072,6 +1101,10 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
     webinarignition_closeGDPRSection();
 }
 
+// close the final row if still open
+// if ($rowOpen) {
+//     echo '</div>';
+// }
 if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data->lp_optin_button ) ) {
 	switch_to_locale( $webinar_data->webinar_lang );
 	unload_textdomain( 'webinar-ignition' );

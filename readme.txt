@@ -4,7 +4,7 @@ Tags: live webinar, webinar, woocommerce, conversion, marketing automation
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 4.06.04
+Stable tag: 4.06.05
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -265,14 +265,22 @@ WebinarIgnition may connect to:
 
 == CHANGELOG ==
 
+= Security fix release before the next big AI and Gutenberg release (4.07.02 beta available) =
+
+= 4.06.05 - 2026-01-13 =
+
+- Security fixes, thanks to Patchstack to find them, thanks Talha for fixing them
+
 <a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank" style="margin-right: 10px;"><strong>Get free AI texted reminder mails and 3 registration templates with content that fits to you. By just answer 3 questions and add a link.</strong> </a>
 
-🎥 **New! Step-by-Step Setup Playlist (AI in the 3. video):**  
+🎥 **New! Step-by-Step Setup Playlist (AI in the 3. video, beta version below needed):**  
 Watch the complete guide (13 videos):  
 
 https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb&si=17jXsxDil8S4IkDG
 
-= 4.07.02 - 2025-12-31 =
+= 4.07.02 beta - 2025-12-31 =
+
+Get it here: https://webinarignition.com/webinarignition-quick-start-videos-links/#ai
 
 * Added: AI Webinar Generator Wizard (Beta)
 Get 3 registration pages, mails content... generated. (Any license)

@@ -548,6 +548,8 @@
 					label_field_name = $(this).find(".field__label-name").val(),
 					label = $(this).find(".field__label").val(),
 					isRequired = $(this).find(".required_ar").is(":checked"),
+					// multi col code
+					// isShowInNewRow = $(this).find(".new_row_ar").is(":checked"),
 					options = "";
 
 				$("<input>").attr("type", "hidden").attr("name", "ar_fields_order[]").val(ar_field_name).appendTo($ar_settings);
@@ -562,6 +564,11 @@
 				if (isRequired) {
 					$("<input>").attr("type", "hidden").attr("name", "ar_required_fields[]").val(ar_field_name).appendTo($ar_settings);
 				}
+				// multi col code
+				// if (isShowInNewRow) {
+				// 	$("<input>").attr("type", "hidden").attr("name", "ar_new_row_fields[]").val(ar_field_name).appendTo($ar_settings);
+				// }
+
 			});
 
 			var hidden_fields = "";

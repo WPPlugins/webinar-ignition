@@ -1275,8 +1275,9 @@ esc_html_e( 'Field label / placeholder:', 'webinar-ignition' );
 							<input type="checkbox" class="required_ar" style="width: 18px !important; height: 18px !important;"> <span><?php 
 esc_html_e( 'Required?', 'webinar-ignition' );
 ?></span>
+							<!-- multi col code -->
 							<!-- <input type="checkbox" class="new_row_ar" style="width: 18px !important; height: 18px !important; margin-left:15px;"> <span><?php 
-esc_html_e( 'Show in new row', 'webinar-ignition' );
+// esc_html_e( 'Show in new row', 'webinar-ignition' );
 ?></span> -->
 							<a href="#" class="field__action js__fieldblock-remove field__action--remove"><?php 
 esc_html_e( 'Remove', 'webinar-ignition' );
@@ -1894,6 +1895,7 @@ $_props = array(
     'lp_optin_mailing_list',
     'ar_fields_order',
     'ar_required_fields',
+    'ar_new_row_fields',
     'ar_custom_1',
     'ar_custom_2',
     'ar_custom_3',

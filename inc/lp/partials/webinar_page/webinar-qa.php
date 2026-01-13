@@ -37,7 +37,6 @@ $has_qa_tab = false;
 if ( ! empty( $webinar_data->webinar_tabs ) ) {
 	foreach ( $webinar_data->webinar_tabs as $tab ) {
 		if ( isset( $tab['type'] ) && $tab['type'] === 'qa_tab' ) {
-			error_log("checking qa tab: ");
 			$has_qa_tab = true;
 			break;
 		}

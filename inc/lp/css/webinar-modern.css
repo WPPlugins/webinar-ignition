@@ -7168,6 +7168,17 @@ color: var(--wi-brand-contrast-color);
   padding: 0 5px;
 }
 
+/* Multicolumn Css*/
+/* .wi-reg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.wi-reg-row .wiFormGroup {
+  flex: 1 1 30%;
+} */
+/* Multicolmn reg form css */
+
 /* mobile_devices */
 @media only screen and (max-width: 767px) {
 

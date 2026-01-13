@@ -1632,6 +1632,13 @@ function webinarignition_send_after_question_auto_support_request(  $supportData
 
 add_action( 'wp_ajax_webinarignition_delete_question', 'webinarignition_delete_question_callback' );
 function webinarignition_delete_question_callback() {
+    // Check user capabilities
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -1653,6 +1660,7 @@ function webinarignition_delete_question_callback() {
             'message' => $message,
         ) );
     }
+    wp_die();
 }
 
 add_action( 'wp_ajax_check_webinar_time_change', 'handle_webinar_time_change_check' );
@@ -1745,7 +1753,7 @@ function date_change_on_no_callback() {
 }
 
 add_action( 'wp_ajax_notification_current_user', 'notification_current_user_callback' );
-add_action( 'wp_ajax_nopriv_notification_current_user', 'notification_current_user_callback' );
+// add_action('wp_ajax_nopriv_notification_current_user', 'notification_current_user_callback');
 function notification_current_user_callback() {
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
@@ -1757,12 +1765,13 @@ function notification_current_user_callback() {
         wp_send_json_error( [
             'message' => 'Invalid request.',
         ] );
+        wp_die();
     }
     global $wpdb;
-    $wi_webinar_date_resent_mail = $_POST['wi_webinar_date_resent_mail'];
-    $webinar_start_time_submit = $_POST['webinar_start_time_submit'];
-    $wi_webinar_timezone_resend = $_POST['wi_webinar_timezone_resend'];
-    $wi_webinar_id_resend_mail = $_POST['wi_webinar_id_resend_mail'];
+    $wi_webinar_date_resent_mail = sanitize_text_field( wp_unslash( $_POST['wi_webinar_date_resent_mail'] ?? '' ) );
+    $webinar_start_time_submit = sanitize_text_field( wp_unslash( $_POST['webinar_start_time_submit'] ?? '' ) );
+    $wi_webinar_timezone_resend = sanitize_text_field( wp_unslash( $_POST['wi_webinar_timezone_resend'] ?? '' ) );
+    $wi_webinar_id_resend_mail = sanitize_text_field( wp_unslash( $_POST['wi_webinar_id_resend_mail'] ?? '' ) );
     $table_db_name = $wpdb->prefix . 'webinarignition_leads';
     $ID = intval( $wi_webinar_id_resend_mail );
     // Sanitize as integer
@@ -1924,6 +1933,7 @@ function notification_current_user_callback() {
     wp_send_json_success( [
         'message' => 'Notification preference updated successfully!',
     ] );
+    wp_die();
 }
 
 add_action( 'wp_ajax_webinarignition_all_lead_delete', 'webinarignition_all_lead_delete_callback' );
@@ -2006,6 +2016,13 @@ function webinarignition_delete_lead_callback() {
 
 add_action( 'wp_ajax_webinarignition_delete_lead_auto', 'webinarignition_delete_lead_auto_callback' );
 function webinarignition_delete_lead_auto_callback() {
+    // Check user capabilities
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -2018,6 +2035,8 @@ function webinarignition_delete_lead_auto_callback() {
     $table_meta_db_name = $wpdb->prefix . 'webinarignition_lead_evergreenmeta';
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_db_name} WHERE id = %d", $ID ) );
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_meta_db_name} WHERE lead_id = %d", $ID ) );
+    wp_send_json_success();
+    wp_die();
 }
 
 add_action( 'wp_ajax_webinarignition_reset_stats', 'webinarignition_reset_stats_callback' );
@@ -2039,6 +2058,8 @@ function webinarignition_reset_stats_callback() {
         '0%%0',
         $ID
     ) );
+    wp_send_json_success();
+    wp_die();
 }
 
 // COUNTDOWN - EXPIRE -- UPDATE TO LIVE
@@ -2274,6 +2295,8 @@ function webinarignition_update_master_switch_callback() {
     $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
     $results->webinar_switch = $status;
     update_option( 'webinarignition_campaign_' . $ID, $results );
+    wp_send_json_success();
+    wp_die();
 }
 
 // SAVE AIR MESSAGE
@@ -3480,7 +3503,6 @@ function webinarignition_broadcast_msg_poll_callback() {
                     }
                     // Iframe should not work if amelia shortcodes option is disabled
                     $air_broadcast_message_width = ( isset( $cta['box_width'] ) ? $cta['box_width'] : '60%' );
-                    error_log( "CTA ID: {$cta['ctaId']}, box_width received: " . print_r( $cta['box_width'] ?? 'NOT SET', true ) . ", sanitized: {$air_broadcast_message_width}" );
                     $air_broadcast_message_bg_transparency = ( isset( $cta['bg_transparency'] ) ? $cta['bg_transparency'] : '0' );
                     $live_webinar_ctas_alignment_radios = ( isset( $cta['box_alignment'] ) ? $cta['box_alignment'] : 'center' );
                     $live_webinar_ctas_tab_name = ( isset( $cta['tab_text'] ) && !empty( $cta['tab_text'] ) ? $cta['tab_text'] : '' );
@@ -3737,7 +3759,13 @@ function webinarignition_admin_notice_inline_js() {
     ?>";
 
             $(document).on('click', '.webinarignition-defer-notice .notice-dismiss', function() {
-                $.post(ajaxurl, { action: 'webinarignition_dismiss_defer_notice' });
+                $.post(ajaxurl, { 
+					action: 'webinarignition_dismiss_defer_notice',
+                    security: '<?php 
+    echo esc_js( wp_create_nonce( 'webinarignition_ajax_nonce' ) );
+    ?>'
+
+				});
             });
         })(jQuery);
     </script>
@@ -3749,13 +3777,34 @@ add_action( 'wp_ajax_webinarignition_dismiss_defer_notice', 'webinarignition_dis
  * AJAX handler to save dismissal.
  */
 function webinarignition_dismiss_defer_notice() {
+    // Check user capabilities
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
+    // Verify nonce
+    if ( !isset( $_POST['security'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+        wp_send_json_error( [
+            'message' => 'Invalid security token',
+        ], 403 );
+        wp_die();
+    }
     update_option( 'webinarignition_defer_notice_dismissed', 1 );
+    wp_send_json_success();
     wp_die();
 }
 
-add_action( 'wp_ajax_nopriv_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
+// add_action( 'wp_ajax_nopriv_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
 add_action( 'wp_ajax_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
 function webinarignition_delete_smtp_failed_notice() {
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -3766,11 +3815,18 @@ function webinarignition_delete_smtp_failed_notice() {
     wp_send_json( array(
         'result' => $option_deleted,
     ) );
+    wp_die();
 }
 
-add_action( 'wp_ajax_nopriv_webinarignition_get_support_users', 'webinarignition_get_support_users' );
+// add_action( 'wp_ajax_nopriv_webinarignition_get_support_users', 'webinarignition_get_support_users' );
 add_action( 'wp_ajax_webinarignition_get_support_users', 'webinarignition_get_support_users' );
 function webinarignition_get_support_users() {
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -3779,6 +3835,7 @@ function webinarignition_get_support_users() {
     }
     $users = get_users();
     wp_send_json_success( $users );
+    wp_die();
 }
 
 add_action( 'wp_ajax_nopriv_webinarignition_check_if_q_and_a_enabled', 'webinarignition_check_if_q_and_a_enabled' );

@@ -1670,6 +1670,12 @@ function webinarignition_after_auto_webinar_callback() {
 // Delete Campaign
 add_action( 'wp_ajax_webinarignition_delete_campaign', 'webinarignition_delete_campaign_callback' );
 function webinarignition_delete_campaign_callback() {
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -1708,4 +1714,6 @@ function webinarignition_delete_campaign_callback() {
     if ( !$has_old_webinars ) {
         set_transient( 'wi_has_old_webinars', 0 );
     }
+    wp_send_json_success();
+    wp_die();
 }

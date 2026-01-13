@@ -7444,6 +7444,8 @@ jQuery(document).ready(function ($) {
                 console.log("field_ar_name",field_ar_name);
                 console.log("field_label",field_label);
                 console.log("field_mapping",field_mapping);
+
+                // Code for required checkboxes
                 var required_fields = $ar_settings.find('[name^="ar_required_fields"]'),
                     required_fields_array = [];
 
@@ -7451,6 +7453,18 @@ jQuery(document).ready(function ($) {
                     var required_field_name = $(this).val();
                     required_fields_array.push(required_field_name);
                 });
+
+
+                // Code for show in new row checkboxes
+                // var new_row_fields = $ar_settings.find('[name^="ar_required_fields"]'),
+                //     new_row_fields_array = [];
+            
+                // new_row_fields.each(function () {
+                //     var new_row_field_name = $(this).val();
+                //     new_row_fields_array.push(new_row_field_name);
+                // });
+
+                // console.log("new_row_fields_array",new_row_fields_array);
 
                 var newField;
                 var obtmp;
@@ -7674,7 +7688,9 @@ jQuery(document).ready(function ($) {
                         ar_field_name = $(this).find(".field__ar-name").val(),
                         label_field_name = $(this).find(".field__label-name").val(),
                         label = $(this).find(".field__label").val(),
-                        isRequired = $(this).find(".required_ar").is(":checked"),
+                        isRequired = $(this).find(".required_ar").is(":checked"), 
+						// multi col code
+                        // isShowInNewRow = $(this).find(".new_row_ar").is(":checked"),
                         options = "";
 
                     $("<input>").attr("type", "hidden").attr("name", "ar_fields_order[]").val(ar_field_name).appendTo($ar_settings);
@@ -7689,6 +7705,10 @@ jQuery(document).ready(function ($) {
                     if (isRequired) {
                         $("<input>").attr("type", "hidden").attr("name", "ar_required_fields[]").val(ar_field_name).appendTo($ar_settings);
                     }
+					// multi col code
+                    // if (isShowInNewRow) {
+                    //     $("<input>").attr("type", "hidden").attr("name", "ar_new_row_fields[]").val(ar_field_name).appendTo($ar_settings);
+				    // }
                 });
 
                 var hidden_fields = "";
