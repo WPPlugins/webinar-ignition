@@ -9,19 +9,18 @@ jQuery(document).ready(function($) {
     $('#wi-btn-start').on('click', function(e) {
         e.preventDefault();
 
-        const title = $('#webinar_title').val().trim();
         const audience = $('#target_audience').val().trim();
         const goal = $('#primary_goal').val().trim();
-        const webinarType = $('#webinar_type').val() || 'live';
+        const title = $('#webinar_title').val().trim();
 
         // Validation
         if (!title || !audience || !goal) {
-            alert('Bitte füllen Sie alle Felder aus / Please fill all fields');
+            alert(wiAiGen.fillFieldsmsg || 'Please fill all fields');
             return;
         }
 
         // Disable button
-        $(this).prop('disabled', true).text('Loading...');
+        $(this).prop('disabled', true).text(wiAiGen.loadingmsg || 'Loading...');
 
         // AJAX: Start wizard
         $.ajax({
@@ -30,10 +29,9 @@ jQuery(document).ready(function($) {
             dataType: 'json',
             data: {
                 action: 'wi_start_wizard',
-                webinar_title: title,
                 target_audience: audience,
                 primary_goal: goal,
-                webinar_type: webinarType,
+				webinar_title: title,
                 nonce: wiAiGen.nonce
             },
             success: function(response) {
@@ -45,15 +43,15 @@ jQuery(document).ready(function($) {
                     $('#wi-step-1').fadeOut(300, function() {
                         $('#wi-step-2').fadeIn(300);
                     });
-                } else {
-                    alert('Error: ' + (response.data.message || 'Unknown error'));
-                    $('#wi-btn-start').prop('disabled', false).text('Continue →');
+                    } else {
+                    alert((wiAiGen.errorPrefix || 'Error: ') + (response.data.message || (wiAiGen.unknownErrormsg || 'Unknown error')));
+                    $('#wi-btn-start').prop('disabled', false).text(wiAiGen.continueBtnmsg || 'Continue →');
                 }
             },
             error: function(xhr, status, error) {
                 console.error('AJAX Error:', error, xhr.responseText);
-                alert('Connection error: ' + error);
-                $('#wi-btn-start').prop('disabled', false).text('Continue →');
+                alert((wiAiGen.connectionErrorPrefix || 'Connection error: ') + error);
+                $('#wi-btn-start').prop('disabled', false).text(wiAiGen.continueBtnmsg || 'Continue →');
             }
         });
     });
@@ -64,16 +62,17 @@ jQuery(document).ready(function($) {
         e.preventDefault();
 
         if (!window.wiSessionKey) {
-            alert('Session expired. Please start over.');
+            alert(wiAiGen.sessionExpiredmsg || 'Session expired. Please start over.');
             return;
         }
 
         const websiteUrl = $('#website_url').val().trim();
         const socialUrls = $('#social_urls').val().trim();
+        const webinarType = $('#webinar_type').val() || 'live';
 
         // Show loading state
         const $btn = $(this);
-        $btn.prop('disabled', true).text('🤖 Generating...');
+        $btn.prop('disabled', true).text(wiAiGen.generateBtnmsg || '🤖 Generating...');
         $('#wi-loading').show();
 
         // AJAX: Generate webinar
@@ -85,6 +84,7 @@ jQuery(document).ready(function($) {
                 action: 'wi_confirm_and_generate',
                 session_key: window.wiSessionKey,
                 website_url: websiteUrl,
+                webinar_type: webinarType,
                 social_urls: socialUrls,
                 nonce: wiAiGen.nonce
             },
@@ -101,9 +101,9 @@ jQuery(document).ready(function($) {
 
                     if (!jsonContent || jsonContent.trim().length === 0) {
                         console.error('❌ No content received from server');
-                        alert('❌ Error: No content was generated. Please try again.');
+                        alert(wiAiGen.noContentmsg || '❌ Error: No content was generated. Please try again.');
                         $('#wi-loading').hide();
-                        $btn.prop('disabled', false).text('🤖 Generate Webinar →');
+                        $btn.prop('disabled', false).text(wiAiGen.generatewebinarBtnmsg || '🤖 Generate Webinar →');
                         return;
                     }
 
@@ -113,12 +113,12 @@ jQuery(document).ready(function($) {
                     // Show edit button popup
                     showEditButtonPopup(jsonContent);
                 } else {
-                    const errorMsg = response.data.message || 'Unknown error occurred';
+                    const errorMsg = response.data.message || (wiAiGen.unknownErrormsg || 'Unknown error occurred');
                     console.error('Generation failed:', errorMsg);
-                    alert('❌ Error: ' + errorMsg);
+                    alert((wiAiGen.errorPrefix || '❌ Error: ') + errorMsg);
 
                     $('#wi-loading').hide();
-                    $btn.prop('disabled', false).text('🤖 Generate Webinar →');
+                    $btn.prop('disabled', false).text(wiAiGen.generatewebinarBtnmsg || '🤖 Generate Webinar →');
                 }
             },
             error: function(xhr, status, error) {
@@ -136,10 +136,10 @@ jQuery(document).ready(function($) {
                     // Response is not JSON
                 }
 
-                alert('❌ ' + errorMsg);
+                alert((wiAiGen.errorPrefixShort || '❌ ') + errorMsg);
 
                 $('#wi-loading').hide();
-                $btn.prop('disabled', false).text('🤖 Generate Webinar →');
+                $btn.prop('disabled', false).text(wiAiGen.generatewebinarBtnmsg || '🤖 Generate Webinar →');
             }
         });
     });
@@ -183,8 +183,8 @@ jQuery(document).ready(function($) {
                     text-align: center;
                     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
                 ">
-                    <h3 style="margin: 0 0 15px 0; color: #333;">✅ Webinar Generated Successfully!</h3>
-                    <p style="margin: 0 0 20px 0; color: #666;">Content has been filled. Would you like to edit?</p>
+                    <h3 style="margin: 0 0 15px 0; color: #333;">${wiAiGen.popupSuccessTitle || '✅ Webinar Generated Successfully!'}</h3>
+                    <p style="margin: 0 0 20px 0; color: #666;">${wiAiGen.popupSuccessBody || 'Content has been filled. Would you like to edit?'}</p>
                     <div style="display: flex; gap: 10px; justify-content: center;">
                         <button id="wi-popup-edit" style="
                             padding: 10px 20px;
@@ -194,7 +194,7 @@ jQuery(document).ready(function($) {
                             border-radius: 6px;
                             cursor: pointer;
                             font-weight: 600;
-                        ">Edit</button>
+                        ">${wiAiGen.popupEditBtn || 'Edit'}</button>
                         <button id="wi-popup-no" style="
                             padding: 10px 20px;
                             background: #f5f5f5;
@@ -203,7 +203,7 @@ jQuery(document).ready(function($) {
                             border-radius: 6px;
                             cursor: pointer;
                             font-weight: 600;
-                        ">No</button>
+                        ">${wiAiGen.popupNoBtn || 'No'}</button>
                     </div>
                     <p id="wi-popup-countdown" style="margin: 15px 0 0 0; color: #999; font-size: 12px;"></p>
                 </div>
@@ -215,7 +215,7 @@ jQuery(document).ready(function($) {
 
         let countdown = 5;
         const $countdownEl = $('#wi-popup-countdown');
-        $countdownEl.text('Continuing in ' + countdown + ' seconds...');
+        $countdownEl.text((wiAiGen.popupCountdownPrefix || 'Continuing in ') + countdown + (wiAiGen.popupCountdownSuffix || ' seconds...'));
 
         let editClicked = false;
 
@@ -276,7 +276,7 @@ jQuery(document).ready(function($) {
 
         if (!jsonContent || jsonContent.trim().length === 0) {
             console.error('❌ No content provided to fillTextarea');
-            alert('Error: No content available to fill the textarea.');
+            alert(wiAiGen.noContentToFillmsg || 'Error: No content available to fill the textarea.');
             return;
         }
 
@@ -285,8 +285,8 @@ jQuery(document).ready(function($) {
             $textarea.val(jsonContent);
             // Show success message
             $('#wi-success-message').html(
-                '<p style="color: green; font-weight: bold;">✅ Webinar generated successfully!</p>' +
-                '<p>JSON content has been filled in the importcode textarea.</p>'
+                '<p style="color: green; font-weight: bold;">' + (wiAiGen.textareaSuccessTitle || '✅ Webinar generated successfully!') + '</p>' +
+                '<p>' + (wiAiGen.textareaSuccessBody || 'JSON content has been filled in the importcode textarea.') + '</p>'
             ).show();
             console.log('✅ Filled importcode textarea with JSON content');
         } else {
@@ -297,13 +297,13 @@ jQuery(document).ready(function($) {
                 if ($retryTextarea.length) {
                     $retryTextarea.val(jsonContent);
                     $('#wi-success-message').html(
-                        '<p style="color: green; font-weight: bold;">✅ Webinar generated successfully!</p>' +
-                        '<p>JSON content has been filled in the importcode textarea.</p>'
+                        '<p style="color: green; font-weight: bold;">' + (wiAiGen.textareaSuccessTitle || '✅ Webinar generated successfully!') + '</p>' +
+                        '<p>' + (wiAiGen.textareaSuccessBody || 'JSON content has been filled in the importcode textarea.') + '</p>'
                     ).show();
                     console.log('✅ Filled importcode textarea on retry');
                 } else {
                     console.error('❌ Textarea #importcode still not found after retry');
-                    alert('Textarea #importcode not found. Please check the page.');
+                    alert(wiAiGen.textareaNotFoundmsg || 'Textarea #importcode not found. Please check the page.');
                 }
             }, 500);
         }

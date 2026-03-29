@@ -13,15 +13,6 @@ if (!defined('ABSPATH')) exit;
             <div id="wi-step-1" class="wi-step wi-step-active">
                 <h2><?php echo esc_html__('Step 1 of 2: Webinar Details', 'webinar-ignition'); ?></h2>
                 <p class="wi-step-description"><?php echo esc_html__('Tell us about your webinar idea', 'webinar-ignition'); ?></p>
-
-                <div class="wi-form-group">
-                    <label for="webinar_type"><?php echo esc_html__('Webinar Type', 'webinar-ignition'); ?></label>
-                    <select id="webinar_type" class="wi-form-input">
-                        <option value="live"><?php echo esc_html__('Live Webinar', 'webinar-ignition'); ?></option>
-                        <option value="evergreen"><?php echo esc_html__('Evergreen Webinar', 'webinar-ignition'); ?></option>
-                    </select>
-                </div>
-
                 <div class="wi-form-group">
                     <label for="webinar_title"><?php echo esc_html__('Webinar Title', 'webinar-ignition'); ?></label>
                     <input type="text" id="webinar_title" placeholder="<?php echo esc_attr__('e.g., How to Detox Naturally', 'webinar-ignition'); ?>" class="wi-form-input" />
@@ -46,7 +37,13 @@ if (!defined('ABSPATH')) exit;
             <div id="wi-step-2" class="wi-step" style="display: none;">
                 <h2><?php echo esc_html__('Step 2 of 2: Content Sources (Optional)', 'webinar-ignition'); ?></h2>
                 <p class="wi-step-description"><?php echo esc_html__('Share your website & social media so AI can match your tone & style', 'webinar-ignition'); ?></p>
-
+				<div class="wi-form-group">
+                    <label for="webinar_type"><?php echo esc_html__('Webinar Type', 'webinar-ignition'); ?></label>
+                    <select id="webinar_type" class="wi-form-input">
+                        <option value="live"><?php echo esc_html__('Live Webinar', 'webinar-ignition'); ?></option>
+                        <option value="evergreen"><?php echo esc_html__('Evergreen Webinar', 'webinar-ignition'); ?></option>
+                    </select>
+                </div>
                 <div class="wi-form-group">
                     <label for="website_url"><?php echo esc_html__('Website URL (optional)', 'webinar-ignition'); ?></label>
                     <input type="url" id="website_url" placeholder="<?php echo esc_attr__('https://yoursite.com', 'webinar-ignition'); ?>" class="wi-form-input" />

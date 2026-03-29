@@ -327,7 +327,9 @@ class WebinarignitionManager {
 			}
 		} elseif ( 'thankyou' === $page ) {
 			if ( ! empty( $webinar_data->custom_thankyou_page ) && ! empty( get_post( $webinar_data->custom_thankyou_page ) ) ) {
-				$custom_id = $webinar_data->custom_thankyou_page;
+				if(!array_key_exists('googlecalendarA', $_GET) && !array_key_exists('googlecalendar', $_GET) && !array_key_exists('icsA', $_GET) && !array_key_exists('ics', $_GET)){
+					$custom_id = $webinar_data->custom_thankyou_page;
+				}
 			}
 		}//end if
 
@@ -593,6 +595,7 @@ class WebinarignitionManager {
 			'tycd_days',
 			'ty_add_to_calendar_option',
 			'ty_calendar_headline',
+			'ty_calendar_html',
 			'ty_calendar_google',
 			'ty_calendar_ical',
 			'skip_ty_page',
@@ -869,6 +872,7 @@ class WebinarignitionManager {
 			'tycd_days',
 			'ty_add_to_calendar_option',
 			'ty_calendar_headline',
+			'ty_calendar_html',
 			'ty_calendar_google',
 			'ty_calendar_ical',
 			'skip_ty_page',
@@ -1375,7 +1379,9 @@ class WebinarignitionManager {
 		} elseif ( 'replay' === $page_type ) {
 			$page_id = isset( $webinar_data->custom_replay_page ) ? absint( $webinar_data->custom_replay_page ) : 0;
 		} elseif ( 'thank_you' === $page_type || 'thankyou' === $page_type ) {
-			$page_id = isset( $webinar_data->custom_thankyou_page ) ? absint( $webinar_data->custom_thankyou_page ) : 0;
+				if(!array_key_exists('googlecalendarA', $_GET) && !array_key_exists('googlecalendar', $_GET) && !array_key_exists('icsA', $_GET) && !array_key_exists('ics', $_GET)){
+				$page_id = isset( $webinar_data->custom_thankyou_page ) ? absint( $webinar_data->custom_thankyou_page ) : 0;
+			}
 		}
 
 		if ( is_array( $page_id ) ) {
@@ -1624,20 +1630,92 @@ class WebinarignitionManager {
 		return false;
 	}
 
-	public static function webinarignition_get_webinarignition_email_verification_template() {
-		$webinarignition_email_verification_template    = get_option( 'webinarignition_email_verification_template' );
-
-		if ( ! empty( $webinarignition_email_verification_template ) ) {
-			return $webinarignition_email_verification_template;
-		}
-
+	public static function webinarignition_get_webinarignition_email_verification_template() { 
+		// Always generate the new template
 		ob_start();
 		?>
-		<p>
-			<?php esc_html_e( 'Here is your email verification code.', 'webinar-ignition' ); ?>
-		</p>
-
-		<p>{VERIFICATION_CODE}</p>
+		<table border="0" cellpadding="0" cellspacing="0" width="100%">
+			<tr>
+				<td bgcolor="#ffffff" align="center" style="padding: 10px 20px 10px 20px;">
+					<table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px;">
+						<!-- Main Content -->
+						<tr>
+							<td bgcolor="#ffffff" style="padding: 30px 30px 30px 30px;">
+								<table border="0" cellpadding="0" cellspacing="0" width="100%">
+									<tr>
+										<td align="center">
+											<h2 style="color: #333333; font-family: "Segoe UI", "Arial", sans-serif; font-size: 28px; font-weight: 600; margin: 0; padding: 0;">
+												<?php esc_html_e( 'Verify Your Email Address', 'webinar-ignition' ); ?>
+											</h2>
+										</td>
+									</tr>
+									<tr>
+										<td align="center" style="padding: 0 0 20px 0;">
+											<p style="color: #666666; font-family: "Segoe UI", "Arial", sans-serif; font-size: 16px; line-height: 24px; margin: 0; padding: 0;">
+												<?php esc_html_e( 'Thank you for signing up! To complete your registration, please use the verification code below:', 'webinar-ignition' ); ?>
+											</p>
+										</td>
+									</tr>
+									 
+									<!-- Verification Code Box -->
+									<tr>
+										<td align="center" style="padding: 0px 0 30px 0;">
+											<table border="0" cellpadding="0" cellspacing="0">
+												<tr>
+													<td align="center" bgcolor="#f8f9fa" style="border: 2px dashed #dee2e6; border-radius: 12px; padding: 30px 40px;">
+														<div style="background: #ffffff; border-radius: 8px; padding: 20px 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+															<p style="color: #6c757d; font-family: "Segoe UI", "Arial", sans-serif; font-size: 14px; font-weight: 600; margin: 0 0 10px 0; padding: 0; text-transform: uppercase; letter-spacing: 1px;">
+																<?php esc_html_e( 'Your Verification Code', 'webinar-ignition' ); ?>
+															</p>
+															<h1 style="color: #e44d1b; font-family: "Courier New", monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; margin: 0; padding: 0; text-decoration: none;">
+																{VERIFICATION_CODE}
+															</h1>
+														</div>
+													</td>
+												</tr>
+											</table>
+										</td>
+									</tr>
+									 
+									<!-- Instructions -->
+									<tr>
+										<td align="center">
+											<p style="color: #666666; font-family: "Segoe UI", "Arial", sans-serif; font-size: 14px; line-height: 20px; margin: 0; padding: 0;">
+												<?php esc_html_e( 'Enter this code in the verification field to complete your registration.', 'webinar-ignition' ); ?>
+											</p>
+										</td>
+									</tr>
+								</table>
+							</td>
+						</tr>
+						
+						<!-- Footer -->
+						<tr>
+							<td bgcolor="#f8f9fa" style="padding: 10px 30px 10px 30px;">
+								<table border="0" cellpadding="0" cellspacing="0" width="100%">
+									<tr>
+										<td align="center">
+											<p style="color: #6c757d; font-family: "Segoe UI", "Arial", sans-serif; font-size: 12px; line-height: 18px; margin: 0; padding: 0;">
+												<?php esc_html_e( 'If you didn\'t request this verification, please ignore this email.', 'webinar-ignition' ); ?>
+											</p>
+										</td>
+									</tr>
+									<tr>
+										<td align="center" style="padding: 0;">
+											<p style="color: #6c757d; font-family: "Segoe UI", "Arial", sans-serif; font-size: 12px; margin: 0; padding: 0;">
+												<?php 
+												echo do_shortcode('[webinarignition_footer]');
+												?>
+											</p>
+										</td>
+									</tr>
+								</table>
+							</td>
+						</tr>
+					</table>
+				</td>
+			</tr>
+		</table>
 		<?php
 		return ob_get_clean();
 	}

@@ -121,7 +121,7 @@ class WebinarIgnition_Theme_Manager {
 
 			// Check if the referer is the block editor for an existing webinar page
 			if ( isset( $_SERVER['HTTP_REFERER'] ) ) {
-				parse_str( parse_url( $_SERVER['HTTP_REFERER'], PHP_URL_QUERY ), $referer_query );
+				parse_str( wp_parse_url( $_SERVER['HTTP_REFERER'], PHP_URL_QUERY ), $referer_query );
 				if ( isset( $referer_query['post'] ) ) {
 					$post_id = intval( $referer_query['post'] );
 					if ( $post_id && self::is_registration_page( $post_id ) ) {
@@ -206,8 +206,7 @@ class WebinarIgnition_Theme_Manager {
 		if ( empty( $existing ) ) {
 			// Create it
 			$content = '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"layout":{"type":"constrained"}} -->
-<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0"},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
-
+<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
 <!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)"><!-- wp:shortcode -->
 [webinarignition_footer]
@@ -254,7 +253,7 @@ class WebinarIgnition_Theme_Manager {
 
         // Check referer for post ID (REST API calls from editor)
         if ( ! $post_id && isset( $_SERVER['HTTP_REFERER'] ) ) {
-            parse_str( parse_url( $_SERVER['HTTP_REFERER'], PHP_URL_QUERY ), $referer_query );
+            parse_str( wp_parse_url( $_SERVER['HTTP_REFERER'], PHP_URL_QUERY ), $referer_query );
             if ( isset( $referer_query['post'] ) ) {
                 $post_id = intval( $referer_query['post'] );
             }
@@ -334,8 +333,7 @@ class WebinarIgnition_Theme_Manager {
 				
         // Content: Uses post-content wrapped in a group, NO header/footer parts to avoid errors
         $template->content = '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"layout":{"type":"constrained"}} -->
-<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0"},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
-
+<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
 <!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)"><!-- wp:shortcode -->
 [webinarignition_footer]

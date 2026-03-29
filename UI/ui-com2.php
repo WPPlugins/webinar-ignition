@@ -181,6 +181,33 @@ function get_webinar_registration_pages($webinar_id) {
     return array(); // Return empty array instead of false for consistency
 }
 
+function get_webinar_thank_you_pages($webinar_id) {
+    $args = array(
+        'post_type'      => 'page',
+        'posts_per_page' => -1,
+        'meta_query'     => array(
+            'relation' => 'AND',
+            array(
+                'key'   => 'webinarignitionx_webinar_id',
+                'value' => $webinar_id,
+                'type'  => 'NUMERIC'
+            ),
+            array(
+                'key'   => 'webinarignition_thank_you_page',
+                'value' => 'yes'
+            )
+        )
+    );
+
+    $pages = new WP_Query($args);
+    
+    if ($pages->have_posts()) {
+        return $pages->posts;
+    }
+    
+    return array();
+}
+
 
 // Display Info Block
 function webinarignition_display_info($title, $info)

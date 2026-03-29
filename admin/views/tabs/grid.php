@@ -18,9 +18,13 @@ $upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing&tria
 		C190,223.162,186.068,230.421,180,234.986z M110,85c0-30.327,24.673-55,55-55s55,24.673,55,55v45H110V85z" />
 						</g>
 					</svg> <?php echo esc_html__('Webinar Grid Layout', 'webinar-ignition'); ?></h1>
-				<p class="wi-desc"><?php echo
-					// translators: %s is a link to the global settings page for setting colors.
-					esc_html__('With the Webinar Grid Layout premium feature, you can display your webinars in a visually appealing grid format, similar to how eCommerce products are shown (as seen in the image below). Hint: <a href="%s">Set colors</a> in global settings.).', 'webinar-ignition'); ?></p>
+				<p class="wi-desc"><?php
+					echo wp_kses_post(sprintf(
+						// translators: %s is a link to the site editor for setting colors.
+						__('With the Webinar Grid Layout premium feature, you can display your webinars in a visually appealing grid format, similar to how eCommerce products are shown (as seen in the image below). Hint: <a href="%s">Set colors</a> in global settings.', 'webinar-ignition'),
+						esc_url( admin_url( 'site-editor.php?canvas=edit' ) )
+					)); ?>
+					</p>
 			</div>
 			<div class="wi-btn-wrap">
 				<!-- button kb -->
@@ -36,7 +40,7 @@ $upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing&tria
 		s-15-6.716-15-15v-20.014c-6.068-4.565-10-11.824-10-19.986c0-13.785,11.215-25,25-25s25,11.215,25,25
 		C190,223.162,186.068,230.421,180,234.986z M110,85c0-30.327,24.673-55,55-55s55,24.673,55,55v45H110V85z" />
 							</g>
-						</svg> <?php echo esc_html__('Go Ultimate', 'webinar-ignition'); ?></a>
+						</svg> <?php echo esc_html__('Go Ultimate Plus', 'webinar-ignition'); ?></a>
 				</div>
 			</div>
 		</div>

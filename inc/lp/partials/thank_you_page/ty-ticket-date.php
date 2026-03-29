@@ -53,14 +53,16 @@ if($webinar_type == 'live'){
 		$date =  date_i18n( $date_format, $webinarTimestamp );
 
 	}else{
-		list($date, $time) = explode(' ', $lead->date_picked_and_live);
-		$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $date );	
-		$date_format            = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
-		$webinarTimestamp       = $webinarDateObject->getTimestamp();
-		$date =  date_i18n( $date_format, $webinarTimestamp );
-		$timestamp = strtotime( $time ); // Convert to timestamp
-		$webinarTime = date_i18n( $webinar_data->time_format, $timestamp );
-		$lead_timezone = $lead->lead_timezone;
+		if($lead){
+			list($date, $time) = explode(' ', $lead->date_picked_and_live);
+			$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $date );	
+			$date_format            = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+			$webinarTimestamp       = $webinarDateObject->getTimestamp();
+			$date =  date_i18n( $date_format, $webinarTimestamp );
+			$timestamp = strtotime( $time ); // Convert to timestamp
+			$webinarTime = date_i18n( $webinar_data->time_format, $timestamp );
+			$lead_timezone = $lead->lead_timezone;
+		}
 	}
 }
 
@@ -86,19 +88,22 @@ if($webinar_type == 'live'){
 
 	<div class="dateInfo">
 		<div class="dateHeadline">
-			<?php echo esc_html( $date ); ?>
+			<b>
+				<?php echo esc_html( $date ); ?>
+        	</b>
 		</div>
 		<div class="dateSubHeadline">
-			<?php echo esc_html( $webinar_data->lp_webinar_subheadline ? $webinar_data->lp_webinar_subheadline : esc_html__( 'At', 'webinar-ignition' ) . ' ' . esc_html( $webinarTime ) . ' '.  esc_html($lead_timezone) ); ?>
-		</div>
-		<?php if($webinar_type == 'live'){ ?>
-			<div class="dateSubHeadline">
-				<?php 
+<?php echo esc_html(
+    $webinar_data->lp_webinar_subheadline
+        ? $webinar_data->lp_webinar_subheadline
+        : esc_html( $webinarTime ) . ' ' . esc_html( $lead_timezone )
+); ?>
+			·
+			<?php if($webinar_type == 'live'){
 				/* translators: %s: Webinar duration in minutes. */	
-				echo  esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) ); ?>
-			</div>
-		<?php } ?>
+				echo  esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+			} ?>
+		</div>
+		
 	</div>
-
-	<br clear="left">
 </div>

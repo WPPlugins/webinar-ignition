@@ -13,24 +13,36 @@ if ( ! empty( $settings_language ) ) {
 	<div class="titleBarText">
 		<h2><?php esc_html_e( 'Thank You Page Settings:', 'webinar-ignition' ); ?></h2>
 
-		<p><?php esc_html_e( 'Here you can edit & manage your webinar registration thank you page...', 'webinar-ignition' ); ?></p>
+		<p><?php esc_html_e( 'Here you can edit & manage your webinar thank you page...', 'webinar-ignition' ); ?></p>
 
 	</div>
 
 	<div class="launchConsole">
 		<?php
-		if ( $webinar_data->webinar_date == 'AUTO' ) {
+		// Check if webinar has thank you pages
+		$webinar_id = $input_get['id'];
+		$thank_you_pages = get_webinar_thank_you_pages($webinar_id);
+		$has_thank_you_pages = !empty($thank_you_pages);
+		if( $has_thank_you_pages) {
+			$preview_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
 			$preview_url = add_query_arg( array(
-				'thankyou' => '',
 				'lid' => '[lead_id]',
 				'preview' => 'true',
-			), get_the_permalink( $data->postID ) );
+			), $preview_url );
 		} else {
-			$preview_url = add_query_arg( array(
-				'thankyou' => '',
-				'lid' => '[lead_id]',
-				'preview' => 'true',
-			), get_the_permalink( $data->postID ) );
+			if ( $webinar_data->webinar_date == 'AUTO' ) {
+				$preview_url = add_query_arg( array(
+					'thankyou' => '',
+					'lid' => '[lead_id]',
+					'preview' => 'true',
+				), get_the_permalink( $data->postID ) );
+			} else {
+				$preview_url = add_query_arg( array(
+					'thankyou' => '',
+					'lid' => '[lead_id]',
+					'preview' => 'true',
+				), get_the_permalink( $data->postID ) );
+			}
 		}
 		?>
 		<a
@@ -601,6 +613,15 @@ webinarignition_display_edit_toggle(
 		'ty_calendar_headline',
 		esc_html__( 'This is the headline for the add to calendar area...', 'webinar-ignition' ),
 		esc_html__( 'e.g. Add To Calendar', 'webinar-ignition' )
+	);
+
+
+	webinarignition_display_wpeditor(
+		$input_get['id'],
+		$webinar_data->ty_calendar_html,
+		esc_html__( 'Add To Calendar HTML Copy', 'webinar-ignition' ),
+		'ty_calendar_html',
+		esc_html__( 'This is the copy that is shown on the add to calendar area...', 'webinar-ignition' )
 	);
 
 	webinarignition_display_field(

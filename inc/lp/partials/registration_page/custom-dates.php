@@ -37,7 +37,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration" style="<?php echo esc_attr( $inline_style ); ?>">
+<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration hola" style="<?php echo esc_attr( $inline_style ); ?>">
 
 	<div class="wiFormGroup wiFormGroup-lg">
 		<?php
@@ -71,7 +71,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 			<?php
 		}//end if
 		?>
-		<select id="webinar_start_date" class="wiFormControl">
+		<select id="webinar_start_date" class="webinar_start_date wiFormControl">
 			<option value="none"><?php esc_html_e( 'Loading Available Dates', 'webinar-ignition' ); ?></option>
 		</select>
 	</div>

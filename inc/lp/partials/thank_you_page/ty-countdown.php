@@ -1,9 +1,7 @@
 <?php 
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+
 /**
  * @var $webinarId
  * @var $webinar_data
@@ -15,6 +13,9 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
  * @var $liveEventMonth
  * @var $liveEventDateDigit
  */
+switch_to_locale( $webinar_data->webinar_lang );
+unload_textdomain( 'webinar-ignition' );
+load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 
 $prefix = 'tyCountdown-';
 $uid = wp_unique_id( $prefix );
@@ -31,7 +32,7 @@ if ( ! $is_public ) {
 }
 ?>
 
-<div id="<?php echo esc_attr( $uid ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew">
+<div id="<?php echo esc_attr( $uid ); ?>" data_webinar_id="<?php echo esc_attr( $webinarId ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew">
 	<?php
 	if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
 		$liveWebinarUrl = $webinar_data->ty_werbinar_custom_url;
@@ -54,9 +55,18 @@ if ( ! $is_public ) {
 	}
 	?>
 	<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"
-		class="ticketCDAreaBTN button alert radius disabled addedArrow  wiButton wiButton-success wiButton-block wiButton-lg"
+		class="ticketCDAreaBTN button alert radius disabled addedArrow wiButton wiButton-block wiButton-lg wp-block-button__link wp-element-button"
 		id="webinarBTNNN">
 		<?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts Soon:', 'webinar-ignition' ) ); ?>
 		<div id="defaultCountdown"></div>
 	</a>
 </div>
+<?php
+// Validate that this shortcode is being used on the correct thank you page
+if ( ! webinarignition_validate_thankyou_page_context_by_data( $webinar_data ) ) {
+	?>
+	<div class="warning-text-container">
+		<p class="warning-text-ty"><?php echo esc_html__('The thx page is attached to the wrong webinar! change the shortcode ID or attach to other webinar.', 'webinar-ignition'); ?></p>
+	</div>
+	<?php
+}

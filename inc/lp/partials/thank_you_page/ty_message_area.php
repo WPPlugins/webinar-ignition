@@ -35,7 +35,9 @@ $video_source     = ! empty( $shortcode_params['custom_video_url'] ) ? ( $shortc
 		}
 	<?php endif; ?>
 </style>
-<div class="ctaArea video" <?php echo 'html' === $webinar_data->ty_cta_type ? ' style="background-color:#FFF;"' : ''; ?>>
+<div class="ctaArea" <?php 
+// echo 'html' === $webinar_data->ty_cta_type ? ' style="background-color:#FFF;"' : ''; ?> 
+style="text-align: center;">
 	<?php
 	if ( has_shortcode( $webinar_data->lp_cta_video_code, 'video' ) && empty( $GLOBALS['content_width'] ) ) {
 		$GLOBALS['content_width'] = 1225;// see /wp-includes/media.php::wp_video_shortcode();
@@ -103,7 +105,7 @@ $video_source     = ! empty( $shortcode_params['custom_video_url'] ) ? ( $shortc
 	} elseif ( 'html' === $webinar_data->ty_cta_type || $webinar_data->ty_cta_type == '' ) {
 		webinarignition_display(
 			$webinar_data->ty_cta_html,
-			__( '<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information. If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
+			__( '<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information.</p>', 'webinar-ignition' )
 		);
 	} elseif ( 'image' === $webinar_data->ty_cta_type ) {
 		echo "<img src='";

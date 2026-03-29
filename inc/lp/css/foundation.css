@@ -18,7 +18,9 @@ body#webinarignition {
   font-weight: normal;
   font-style: normal;
   line-height: 1;
-  position: relative; }
+  position: relative; 
+  overflow: auto;
+}
 
 a:focus {
   outline: none; }
@@ -1334,9 +1336,9 @@ button, .button {
   /*border-color: #2284a1;*/
   color: white; }
   button:hover, button:focus, .button:hover, .button:focus {
-    background-color: #2284a1; }
+    background-color: #2284a1; !important}
   button:hover, button:focus, .button:hover, .button:focus {
-    color: white; }
+    color: white; !important}
   button.secondary, .button.secondary {
     background-color: #e9e9e9;
     border-color: #d0d0d0;

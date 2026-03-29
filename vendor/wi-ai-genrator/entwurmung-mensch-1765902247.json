@@ -185,6 +185,7 @@
     "tycd_days": "",
     "ty_add_to_calendar_option": "enable",
     "ty_calendar_headline": "",
+    "ty_calendar_html": "",
     "ty_calendar_google": "",
     "ty_calendar_ical": "",
     "replay_video": "",
@@ -344,9 +345,12 @@
     "webinar_status": "draft",
     "auto_date_fixed": null,
     "additional_autoactions": "a:0:{}",
-    "auto_action_time": "",
+    "cta_position" 	: "outer",
+    "auto_action_time": "00:01",
     "import_type": "ai_genrated",
-    "auto_action_time_end": "",
+    "auto_action_time_end": "02:00",
+    "auto_action_copy"		: "<p>[advanced_iframe src='https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&amp;billing_cycle=monthly&amp;hide_coupon=true&amp;trial=paid&amp;affiliate_user_id=0&amp;currency=auto&amp;locale=auto&amp;user_email={EMAIL}&amp;user_firstname={FIRSTNAME}' width='100%' height='100dvh' transparency='true' use_shortcode_attributes_only='true' scrolling='auto']</p>",
+    "cta_iframe"		: "no",
     "live_ctas": {
         "1": {
             "air_toggle": "on",

@@ -15,7 +15,7 @@ if ( ! empty( $lst ) ) {
 	require 'schedule_email_live_fn.php';
 
 	foreach ( $lst as $cmp ) {
-		if ( is_numeric( $cmp->camtype ) || $cmp->camtype == 'import' || $cmp->camtype == 'aiimport' || $cmp->camtype == 'ailive' ) {
+		if ( is_numeric( $cmp->camtype ) || $cmp->camtype == 'import' || $cmp->camtype == 'aiimport' || $cmp->camtype == 'ailive' || $cmp->camtype == 'aievergreen' ) {
 			$sil = WebinarignitionManager::webinarignition_get_webinar_data( $cmp->id );
 			$cmp->camtype       = 'live';
 			if (isset($sil->webinar_date) && $sil->webinar_date == 'AUTO' ) {

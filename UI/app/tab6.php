@@ -176,60 +176,56 @@ foreach ( $date_formats as $format ) {
 ?>
 			<?php 
 $wi_show_day = 0;
-if ( 'AUTO' === $webinar_data->webinar_date ) {
-    if ( isset( $webinar_data->wi_show_day ) && !empty( $webinar_data->wi_show_day ) ) {
-        $wi_show_day = $webinar_data->wi_show_day;
-    }
-    $day_string = 'D';
-    if ( isset( $webinar_data->day_string ) && !empty( $webinar_data->day_string ) ) {
-        $day_string = $webinar_data->day_string;
-    }
-    ?>
+if ( isset( $webinar_data->wi_show_day ) && !empty( $webinar_data->wi_show_day ) ) {
+    $wi_show_day = $webinar_data->wi_show_day;
+}
+$day_string = 'D';
+if ( isset( $webinar_data->day_string ) && !empty( $webinar_data->day_string ) ) {
+    $day_string = $webinar_data->day_string;
+}
+?>
 			<input type="hidden" id="applang" value="<?php 
-    echo esc_attr( $webinar_locale );
-    ?>" />
+echo esc_attr( $webinar_locale );
+?>" />
 			<input type="hidden" id="apptz" value="<?php 
-    echo esc_attr( wp_timezone_string() );
-    ?>" />
+echo esc_attr( wp_timezone_string() );
+?>" />
 			<div id="wi_show_day_wrap">
 				<label>
 					<input name="wi_show_day" type="checkbox" <?php 
-    checked( 1 === $wi_show_day, true, true );
-    ?>>
+checked( 1 === $wi_show_day, true, true );
+?>>
 					<span style="margin-left: 15px;"><?php 
-    esc_html_e( 'Show Day', 'webinar-ignition' );
-    ?></span>
+esc_html_e( 'Show Day', 'webinar-ignition' );
+?></span>
 					(<code id="wi_day_string"><?php 
-    echo esc_attr( date_i18n( $day_string ) );
-    ?></code>)
+echo esc_attr( date_i18n( $day_string ) );
+?></code>)
 				</label>
 				<div id="wi_day_string_input" style="margin-left: 35px; display: inline-flex;">
 					<label style="text-align: right; min-width: 75px;">
 						<input type="radio" name="day_string" value="D" data-string="<?php 
-    echo esc_attr( date_i18n( 'D' ) );
-    ?>" <?php 
-    checked( 'D' === $day_string, true, true );
-    ?>> 
+echo esc_attr( date_i18n( 'D' ) );
+?>" <?php 
+checked( 'D' === $day_string, true, true );
+?>> 
 						<?php 
-    esc_html_e( 'Short', 'webinar-ignition' );
-    ?>
+esc_html_e( 'Short', 'webinar-ignition' );
+?>
 					</label>
 					<label style="text-align: right; min-width: 75px;">
 						<input type="radio" name="day_string" value="l" data-string="<?php 
-    echo esc_attr( date_i18n( 'l' ) );
-    ?>" <?php 
-    checked( 'l' === $day_string, true, true );
-    ?>> 
+echo esc_attr( date_i18n( 'l' ) );
+?>" <?php 
+checked( 'l' === $day_string, true, true );
+?>> 
 						<?php 
-    esc_html_e( 'Long', 'webinar-ignition' );
-    ?>
+esc_html_e( 'Long', 'webinar-ignition' );
+?>
 					</label>
 				</div>
 			</div>
 			<br/>
-			<?php 
-}
-?>
 			<?php 
 echo '<label><span style= "display: none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="' . esc_attr( $date_format ) . '"';
 checked( $custom );

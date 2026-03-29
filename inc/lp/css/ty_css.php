@@ -8,10 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<?php if($webinar_data->lp_banner_bg_style == "hide" ){ echo "display: none;";} ?>
 		background-color: <?php echo esc_attr( empty( $webinar_data->lp_banner_bg_color ) ? '#FFF' : $webinar_data->lp_banner_bg_color ); ?>;
 		<?php
-			if($webinar_data->lp_banner_bg_repeater == ""){
-				echo "border-top: 3px solid rgba(0,0,0,0.20);
-					  border-bottom: 3px solid rgba(0,0,0,0.20);";
-			} else{
+			if($webinar_data->lp_banner_bg_repeater != ""){
 				echo "background-image: url(" . esc_url($webinar_data->lp_banner_bg_repeater) . ");";
 			}
 		?>

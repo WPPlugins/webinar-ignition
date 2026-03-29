@@ -9,6 +9,12 @@ if ( !defined( 'ABSPATH' ) ) {
  * @var $assets
  * @var $paid_check
  */
+if ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
+    $webinar_status = 'redirect';
+} else {
+    $webinar_status = 'not_redirect';
+}
+echo '<input class="wi_webinar_status" type="hidden" id="wi_webinar_status" value="' . esc_attr( $webinar_status ) . '">';
 if ( class_exists( 'NextendSocialLogin' ) ) {
     $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
 } else {

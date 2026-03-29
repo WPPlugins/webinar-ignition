@@ -275,6 +275,8 @@ function webinarignition_create_callback() {
     $default_registration_page_id = ( !empty( $created_registration_page_ids ) && isset( $created_registration_page_ids[2] ) ? intval( $created_registration_page_ids[2] ) : (( !empty( $created_registration_page_ids ) && isset( $created_registration_page_ids[0] ) ? intval( $created_registration_page_ids[0] ) : 0 )) );
     // Set all created registration pages as selected in custom_registration_page array
     $all_registration_page_ids = ( !empty( $created_registration_page_ids ) && is_array( $created_registration_page_ids ) ? array_map( 'intval', array_filter( $created_registration_page_ids ) ) : array() );
+    // Track Thank You page creation per scenario to avoid duplicates
+    $created_thank_you_page_id = 0;
     do_action( 'webinarignition_campaign_created', $campaignID );
     $site_url = get_site_url();
     $statusCheck = new stdClass();
@@ -420,6 +422,10 @@ function webinarignition_create_callback() {
     $email_signup_body = $emailSetup . $systemRequirements;
     // Save Campaign Setup
     if ( 'new' === $clone ) {
+        if ( $created_thank_you_page_id <= 0 ) {
+            $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+            $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+        }
         $webinar_duration = ( isset( $_POST['webinar_start_duration'] ) ? sanitize_text_field( wp_unslash( $_POST['webinar_start_duration'] ) ) : 60 );
         $notification_times = webinarignition_live_notification_times(
             $live_date_array,
@@ -427,12 +433,12 @@ function webinarignition_create_callback() {
             $timezone,
             $webinar_duration
         );
-        error_log( 'notification times' . var_export( $notification_times, true ) );
         // Data For New Webinar
         $dataArray = array(
             'id'                                         => (string) $campaignID,
             'webinarURLName2'                            => ( $_POST['appname'] ? sanitize_text_field( $_POST['appname'] ) : '' ),
             'webinar_lang'                               => $applang,
+            'webinar_permalink'                          => get_permalink( $getPostID ),
             'webinar_desc'                               => $desc,
             'webinar_host'                               => $host,
             'webinar_date'                               => $live_date,
@@ -560,6 +566,7 @@ function webinarignition_create_callback() {
             'webinar_info_block_desc'                    => '',
             'privacy_status'                             => '',
             'webinar_live_video'                         => '',
+            'webinar_live_overlay'                       => '1',
             'webinar_live_bgcolor'                       => '',
             'webinar_banner_bg_color'                    => '',
             'webinar_banner_bg_repeater'                 => '',
@@ -638,6 +645,7 @@ function webinarignition_create_callback() {
             'tycd_days'                                  => '',
             'ty_add_to_calendar_option'                  => '',
             'ty_calendar_headline'                       => '',
+            'ty_calendar_html'                           => '',
             'ty_calendar_google'                         => '',
             'ty_calendar_ical'                           => '',
             'skip_ty_page'                               => '',
@@ -732,6 +740,7 @@ function webinarignition_create_callback() {
             'custom_registration_page'                   => $all_registration_page_ids,
             'default_registration_page'                  => ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' ),
             'custom_registration_pages'                  => $templates,
+            'custom_thankyou_page'                       => (string) $created_thank_you_page_id,
         );
         $obj = webinarignition_array_to_object( $dataArray );
         // no clone - new
@@ -794,6 +803,41 @@ function webinarignition_create_callback() {
         }
         $webinar->custom_registration_page = $all_registration_page_ids;
         $webinar->default_registration_page = ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' );
+        // Create or import Thank You page for imported webinar
+        if ( isset( $webinar->custom_thankyou_page ) && !empty( $webinar->custom_thankyou_page ) ) {
+            // Import existing Thank You page content if available
+            $imported_ty_page_id = absint( $webinar->custom_thankyou_page );
+            $imported_ty_page = get_post( $imported_ty_page_id );
+            if ( $imported_ty_page && $imported_ty_page->post_type === 'page' ) {
+                // Create new Thank You page with imported content
+                $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : $imported_ty_page->post_title );
+                $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+                if ( $created_thank_you_page_id > 0 ) {
+                    // Get imported content and update webinar ID placeholders
+                    $imported_ty_content = $imported_ty_page->post_content;
+                    $imported_ty_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=")(\\d+)(")/', '${1}' . $campaignID . '${3}', $imported_ty_content );
+                    wp_update_post( array(
+                        'ID'           => $created_thank_you_page_id,
+                        'post_content' => $imported_ty_content,
+                    ) );
+                    $webinar->custom_thankyou_page = (string) $created_thank_you_page_id;
+                }
+            } else {
+                // Create new Thank You page if imported page doesn't exist
+                $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+                $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+                if ( $created_thank_you_page_id > 0 ) {
+                    $webinar->custom_thankyou_page = (string) $created_thank_you_page_id;
+                }
+            }
+        } else {
+            // Create new Thank You page if not in import
+            $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+            $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+            if ( $created_thank_you_page_id > 0 ) {
+                $webinar->custom_thankyou_page = (string) $created_thank_you_page_id;
+            }
+        }
         update_option( 'webinarignition_campaign_' . $campaignID, $webinar );
     } elseif ( 'ailive' === $clone || 'aievergreen' === $clone ) {
         // importing campaign -- update Name & Permalink
@@ -810,6 +854,8 @@ function webinarignition_create_callback() {
         $webinar = webinarignition_array_to_object( $webinar );
         $webinar->webinarURLName2 = sanitize_text_field( wp_unslash( $_POST['appname'] ) );
         //phpcs:ignore
+        $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+        $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $webinar->webinar_lang, $thank_you_page_title );
         $webinar->webinar_permalink = get_permalink( $getPostID );
         $webinar->id = (string) $campaignID;
         // Update registration pages content from import if available
@@ -853,14 +899,23 @@ function webinarignition_create_callback() {
         }
         $webinar->custom_registration_page = $all_registration_page_ids;
         $webinar->default_registration_page = ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' );
+        // Create or import Thank You page for AI-generated webinar
+        if ( $created_thank_you_page_id > 0 ) {
+            $webinar->custom_thankyou_page = (string) $created_thank_you_page_id;
+        }
         update_option( 'webinarignition_campaign_' . $campaignID, $webinar );
     } elseif ( 'auto' === $clone ) {
+        if ( $created_thank_you_page_id <= 0 ) {
+            $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+            $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+        }
         // Data For New Webinar
         $webinar_starts_soon = ( !empty( $statusCheck->account_url ) ? __( 'Webinar Starts Very Soon', 'webinar-ignition' ) : 'Webinar Starts Very Soon' );
         $email_signup_sbj = ( !empty( $statusCheck->account_url ) ? __( '[Reminder] Your Webinar Information', 'webinar-ignition' ) : '[Reminder] Your Webinar Information' );
         $dataArray = array(
             'id'                                         => (string) $campaignID,
             'webinar_lang'                               => $applang,
+            'webinar_permalink'                          => get_permalink( $getPostID ),
             'webinarURLName2'                            => ( $_POST['appname'] ? sanitize_text_field( $_POST['appname'] ) : '' ),
             'settings_language'                          => ( isset( $_POST['settings_language'] ) ? sanitize_text_field( $_POST['settings_language'] ) : '' ),
             'webinar_desc'                               => $desc,
@@ -972,7 +1027,7 @@ function webinarignition_create_callback() {
             'cd_hours'                                   => '',
             'cd_minutes'                                 => '',
             'cd_seconds'                                 => '',
-            'webinar_info_block'                         => '',
+            'webinar_info_block'                         => 'default',
             'webinar_info_block_title'                   => '',
             'webinar_info_block_host'                    => '',
             'webinar_info_block_eventtitle'              => '',
@@ -1057,6 +1112,7 @@ function webinarignition_create_callback() {
             'tycd_days'                                  => '',
             'ty_add_to_calendar_option'                  => '',
             'ty_calendar_headline'                       => '',
+            'ty_calendar_html'                           => '',
             'ty_calendar_google'                         => '',
             'ty_calendar_ical'                           => '',
             'skip_ty_page'                               => '',
@@ -1106,17 +1162,17 @@ function webinarignition_create_callback() {
             'twilio_id'                                  => '',
             'twilio_token'                               => '',
             'twilio_number'                              => '',
-            'webinar_source_toggle'                      => '',
-            'auto_video_url'                             => '',
+            'webinar_source_toggle'                      => 'default',
+            'auto_video_url'                             => 'https://demo.webinarignition.com/wp-content/uploads/wi-15-demo-woo-3-optim.mp4',
             'auto_video_load'                            => '',
             'webinar_show_videojs_controls'              => '',
             'webinar_iframe_source'                      => '',
-            'auto_action'                                => '',
+            'auto_action'                                => 'time',
             'auto_action_time'                           => '',
             'auto_action_max_width'                      => '',
             'auto_action_transparency'                   => '',
-            'auto_action_copy'                           => '',
-            'auto_action_btn_copy'                       => '',
+            'auto_action_copy'                           => '<p>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?coupon=&amp;billing_cycle=monthly&amp;hide_coupon=true&amp;trial=paid&amp;affiliate_user_id=0&amp;currency=auto&amp;locale=auto&amp;user_email={EMAIL}&amp;user_firstname={FIRSTNAME}" width="100%" height="100dvh" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]</p>',
+            'auto_action_btn_copy'                       => 'Mid‑Webinar‑Offer',
             'auto_action_url'                            => '',
             'replay_order_color'                         => '',
             'auto_redirect'                              => '',
@@ -1193,6 +1249,11 @@ function webinarignition_create_callback() {
             'custom_registration_page'                   => $all_registration_page_ids,
             'default_registration_page'                  => ( $default_registration_page_id > 0 ? (string) $default_registration_page_id : '' ),
             'custom_registration_pages'                  => $templates,
+            'custom_thankyou_page'                       => ( $created_thank_you_page_id > 0 ? (string) $created_thank_you_page_id : '' ),
+            'cta_position'                               => 'outer',
+            'auto_action_time'                           => '00:01',
+            'auto_action_time_end'                       => '02:00',
+            'cta_iframe'                                 => 'no',
         );
         $obj = webinarignition_array_to_object( $dataArray );
         $obj->wi_show_day = ( isset( $_POST['wi_show_day'] ) && !empty( $_POST['wi_show_day'] ) ? 1 : 0 );
@@ -1243,6 +1304,14 @@ function webinarignition_create_callback() {
             }
         }
         $cloneParent->lp_main_headline = "<h4 class='subheader'>" . $lp_main_headline . ' ' . $cloneParent->webinar_host . "</h4><h2 style='margin-top: -10px;'>" . $desc . '</h2>';
+        // Create Thank You page for cloned webinar if not already set
+        if ( empty( $cloneParent->custom_thankyou_page ) ) {
+            $thank_you_page_title = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) . ' ' . __( 'Thank You', 'webinar-ignition' ) : null );
+            $created_thank_you_page_id = webinarignition_create_thank_you_page( $campaignID, $applang, $thank_you_page_title );
+            if ( $created_thank_you_page_id > 0 ) {
+                $cloneParent->custom_thankyou_page = (string) $created_thank_you_page_id;
+            }
+        }
         update_option( 'webinarignition_campaign_' . $campaignID, $cloneParent );
     }
     //end if
@@ -1351,6 +1420,79 @@ function webinarignition_create_registration_pages(  $campaignID, $force_lang = 
         }
     }
     return $page_ids;
+}
+
+/**
+ * Creates a Thank You page and associates it with a webinar
+ * 
+ * @param int $campaignID The ID of the webinar to associate with the page
+ * @param string $force_lang Optional. Force a specific locale.
+ * @param string $page_title Optional. Custom page title.
+ * @return int|false The created page ID on success, false on failure
+ */
+function webinarignition_create_thank_you_page(  $campaignID, $force_lang = null, $page_title = null  ) {
+    $template_path = WEBINARIGNITION_PATH . 'templates/thankyou/template-thankyou.php';
+    // Retrieve webinar data to access the language setting
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaignID );
+    // Switch to webinar locale so translations in templates are applied correctly
+    if ( !empty( $force_lang ) ) {
+        if ( !is_object( $webinar_data ) ) {
+            $webinar_data = new stdClass();
+        }
+        $webinar_data->webinar_lang = $force_lang;
+    }
+    if ( !empty( $webinar_data ) ) {
+        WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+    }
+    // Determine page title
+    if ( empty( $page_title ) ) {
+        $webinar_name = ( !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : '' );
+        $page_title = ( !empty( $webinar_name ) ? $webinar_name . ' ' . __( 'Thank You', 'webinar-ignition' ) : __( 'Webinar Thank You Page', 'webinar-ignition' ) );
+    }
+    if ( !file_exists( $template_path ) ) {
+        return false;
+    }
+    // Get the template content and process it for the database
+    ob_start();
+    // Define placeholder if template uses PHP variable
+    $webinar_id = '[WEBINAR_ID]';
+    include $template_path;
+    $template_content = ob_get_clean();
+    $page_args = array(
+        'post_title'   => $page_title,
+        'post_type'    => 'page',
+        'post_content' => $template_content,
+        'post_status'  => 'publish',
+        'post_author'  => get_current_user_id(),
+    );
+    // Insert the page
+    $page_id = wp_insert_post( $page_args );
+    if ( $page_id ) {
+        // Set the webinar ID as meta for the page (same pattern as registration pages)
+        update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaignID );
+        // Also set the meta box select for compatibility
+        update_post_meta( $page_id, 'webinarignitionx_meta_box_select', $campaignID );
+        // Mark this as a Thank You page
+        update_post_meta( $page_id, 'webinarignition_thank_you_page', 'yes' );
+        // Assign the custom block template for Thank You pages (same as registration pages)
+        // Block templates use a different format: theme-slug//template-slug
+        // Use the same template format as registration pages for consistency
+        update_post_meta( $page_id, '_wp_page_template', 'twentytwentyfive//page-webinar-registration' );
+        // IMPORTANT: Replace [WEBINAR_ID] placeholder with actual webinar ID
+        $updated_content = str_replace( '[WEBINAR_ID]', $campaignID, $template_content );
+        // Update the page content with the actual webinar ID
+        wp_update_post( array(
+            'ID'           => $page_id,
+            'post_content' => $updated_content,
+        ) );
+        // Ensure Twenty Twenty-Five theme is available for this Thank You page
+        webinarignition_ensure_twentytwentyfive_theme();
+        // Ensure the template exists in DB so it can be edited without ID errors
+        if ( class_exists( 'WebinarIgnition_Theme_Manager' ) ) {
+            WebinarIgnition_Theme_Manager::ensure_template_in_db();
+        }
+    }
+    return $page_id;
 }
 
 // Edit Campaign
@@ -1700,7 +1842,7 @@ function webinarignition_edit_callback() {
     $object->date_format_custom = $post_input['date_format_custom'];
     $object->date_format_custom_new = ( isset( $post_input['date_format_custom_new'] ) ? $post_input['date_format_custom_new'] : '' );
     $object->time_format = $post_input['time_format'];
-    $live_video_data = ( isset( $object->webinar_live_video ) ? $object->webinar_live_video : '' );
+    $live_video_data = ( isset( $object->webinar_live_video ) && !empty( $object->webinar_live_video ) || isset( $object->auto_video_url ) && !empty( $object->auto_video_url ) || isset( $object->auto_video_url2 ) && !empty( $object->auto_video_url2 ) ? 'present' : '' );
     if ( $live_video_data == '' ) {
         $object->email_notiff_4 = 'off';
         $object->email_notiff_5 = 'off';
@@ -2043,6 +2185,13 @@ function webinarignition_after_auto_webinar_callback() {
 // Delete Campaign
 add_action( 'wp_ajax_webinarignition_delete_campaign', 'webinarignition_delete_campaign_callback' );
 function webinarignition_delete_campaign_callback() {
+    // Check user capabilities
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -2053,15 +2202,20 @@ function webinarignition_delete_campaign_callback() {
     $ID = absint( filter_input( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) );
     $getVersion = 'webinarignition';
     $table_db_name = $wpdb->prefix . $getVersion;
-    $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_db_name} WHERE id = %d", $ID ) );
-    // Also Delete Corresponding Page Post
+    // Get webinar data BEFORE deleting it, so we can access custom_thankyou_page
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+    // Temporarily remove protection hooks to allow deletion of webinar-related pages
+    remove_action( 'wp_trash_post', 'webinarignition_protect_webinar_page' );
+    remove_action( 'before_delete_post', 'webinarignition_protect_webinar_page' );
+    // Prepare and execute the query to get the main post ID
     $ID = intval( $ID );
     // Assuming $ID is an integer
-    // Prepare and execute the query
     $results = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE id = %d", $ID ), OBJECT );
     if ( isset( $results->postID ) ) {
         wp_delete_post( $results->postID, true );
     }
+    // Now delete the campaign from database
+    $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_db_name} WHERE id = %d", $ID ) );
     delete_option( 'webinarignition_campaign_' . $ID );
     delete_option( 'wi_webinar_post_id_' . $ID );
     $hash_to_id = get_option( 'webinarignition_map_campaign_hash_to_id', array() );
@@ -2094,6 +2248,41 @@ function webinarignition_delete_campaign_callback() {
             wp_delete_post( $page_id, true );
         }
     }
+    // Delete related thank you page(s)
+    // First, try to get the thank you page ID from webinar data
+    if ( !empty( $webinar_data ) && is_object( $webinar_data ) && !empty( $webinar_data->custom_thankyou_page ) ) {
+        $thank_you_page_id = absint( $webinar_data->custom_thankyou_page );
+        if ( $thank_you_page_id > 0 && get_post_type( $thank_you_page_id ) === 'page' ) {
+            wp_delete_post( $thank_you_page_id, true );
+        }
+    }
+    // Also find and delete any thank you pages by meta query (to catch edge cases)
+    $thank_you_pages = get_posts( array(
+        'post_type'   => 'page',
+        'meta_query'  => array(
+            'relation' => 'AND',
+            array(
+                'key'   => 'webinarignitionx_webinar_id',
+                'value' => $ID,
+            ),
+            array(
+                'key'   => 'webinarignition_thank_you_page',
+                'value' => 'yes',
+            ),
+        ),
+        'numberposts' => -1,
+        'fields'      => 'ids',
+    ) );
+    if ( !empty( $thank_you_pages ) ) {
+        foreach ( $thank_you_pages as $page_id ) {
+            wp_delete_post( $page_id, true );
+        }
+    }
+    // Re-add protection hooks after deletion is complete
+    add_action( 'wp_trash_post', 'webinarignition_protect_webinar_page' );
+    add_action( 'before_delete_post', 'webinarignition_protect_webinar_page' );
+    wp_send_json_success();
+    wp_die();
 }
 
 // Function to fix existing registration pages with [WEBINAR_ID] placeholder

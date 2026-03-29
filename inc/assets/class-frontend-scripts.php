@@ -48,9 +48,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( isset( $post->post_content ) && has_shortcode( $post->post_content, 'wi_grid' ) ) {
                 $this->webinarignition_register_grid_scripts();
             }
-            if ( empty( $webinar_page ) && !webinarignition_is_webinar_common_page() ) {
-                return;
-            }
+            // if ( empty( $webinar_page ) && ! webinarignition_is_webinar_common_page() ) {
+            // 	return;
+            // }
             do_action( 'webinarignition_before_frontend_scripts' );
             $this->webinarignition_register_frontend_scripts();
             $localizeable_data = array(
@@ -68,6 +68,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'adv_iframe_on'                        => __( 'Please set the option Display CTA in iFrame to "on"', 'webinar-ignition' ),
                     'adv_ifram_plus_not_working_shortcode' => __( 'The Advanced iFrames shortcode and iFrames only work with the Ultimate Unlimited Plus licence. Please upgrade ', 'webinar-ignition' ),
                     'adv_ifram_plus_another_shortcode'     => __( "If Mix iframe non iframe Shortcode, it won't work properly and it's not recommended. If you have an [advanced_iframe...] shortcode and you want to add another shortcode like [hurrytimer...] countdown, add it on the other overlay side via a second CTA. (Soon will have unlimited CTAs).", 'webinar-ignition' ),
+                    'free_plan_limit'                      => esc_html__( 'Plan Limit', 'webinar-ignition' ),
+                    'multiple_ctas_require_ultimate'       => esc_html__( 'Multiple CTAs require Higher plan', 'webinar-ignition' ),
+                    'upgrade_now'                          => esc_html__( 'Upgrade Now', 'webinar-ignition' ),
                     'empty_table'                          => esc_html__( 'No data available in table', 'webinar-ignition' ),
                     'info'                                 => esc_html__( 'Showing _START_ to _END_ of _TOTAL_ entries', 'webinar-ignition' ),
                     'info_empty'                           => esc_html__( 'Showing 0 to 0 of 0 entries', 'webinar-ignition' ),
@@ -83,6 +86,10 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'search_your_leads'                    => esc_html__( 'Search Through Your Leads Here...', 'webinar-ignition' ),
                     'del_lead_confirmation'                => esc_html__( 'Are You Sure You Want To Delete This Lead?', 'webinar-ignition' ),
                     'paste_iframe_code'                    => esc_html__( 'Paste This iFrame Code On Your Download Page:', 'webinar-ignition' ),
+                    'premium_feature'                      => esc_html__( 'Higher Plan Needed!', 'webinar-ignition' ),
+                    'multiple_cta_premium_message'         => esc_html__( 'Multiple CTA controls are available in higher plan. Upgrade to unlock all CTA features and enhance your webinar experience.', 'webinar-ignition' ),
+                    'upgrade_to_premium'                   => esc_html__( 'Upgrade', 'webinar-ignition' ),
+                    'maybe_later'                          => esc_html__( 'Maybe Later', 'webinar-ignition' ),
                 ),
                 'assets'       => array(
                     'watermark' => esc_url( WEBINARIGNITION_URL . 'images/watermark-webinar.png' ),
@@ -293,7 +300,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 true
             );
             wp_localize_script( 'webinarignition-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
-            $localizeable_data['can_use_multi_cta'] = 0;
+            $localizeable_data['can_use_multi_cta'] = false;
             // Add custom dropdown items for live CTA manager
             $custom_dropdown_items = array();
             // Check if we're in console mode and have webinar data
@@ -309,6 +316,10 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                         array(
                             'text'  => 'Webinar URL',
                             'value' => '{WEBINARURL}',
+                        ),
+                        array(
+                            'text'  => 'Webinar Description',
+                            'value' => '{WEBINARDESC}',
                         ),
                         array(
                             'text'  => 'Date',
@@ -410,6 +421,10 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     array(
                         'text'  => 'Webinar URL',
                         'value' => '{WEBINARURL}',
+                    ),
+                    array(
+                        'text'  => 'Webinar Description',
+                        'value' => '{WEBINARDESC}',
                     ),
                     array(
                         'text'  => 'Date',

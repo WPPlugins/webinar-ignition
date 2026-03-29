@@ -519,8 +519,11 @@ class WebinarignitionPowerupsShortcodes {
 		}
 
 		$shortcode_settings = $available_shortcodes[ $block ];
-		$id                 = get_query_var( 'webinar_id' );
-
+		if(isset($params['id'])){
+			$id                 = $params['id'];
+		}else{
+			$id                 = get_query_var( 'webinar_id' );
+		}
 		if ( empty( $id ) ) {
 			$id = isset($atts['id']) ? $atts['id'] : '';
 		}
@@ -586,8 +589,12 @@ class WebinarignitionPowerupsShortcodes {
 
 			self::webinarignition_enqueue_scripts( $id, $block );
 		}
-
-		return self::html( $id, $block );
+		$html_ = self::html( $id, $block );	
+		$buffer = preg_replace('/<!--(?!\[if).*?-->/', '', $html_);
+		$buffer = preg_replace('/>\s+</', '><', $buffer);
+		$buffer = preg_replace('/\s{2,}/', ' ', $buffer);
+		// return shortcode_unautop( $html_ );
+		return $buffer;
 	}
 
 	public static function html( $webinarId, $block ) {
@@ -683,7 +690,7 @@ class WebinarignitionPowerupsShortcodes {
 
 		// footer scripts
 		wp_enqueue_script( 'webinarignition_cookie_js' );
-		wp_enqueue_script( 'webinarignition_webinar_data_after_js', WEBINARIGNITION_URL . 'inc/lp/js/webinar-data-after.js', array('jquery', 'webinarignition_countdown_js'), WEBINARIGNITION_VERSION, true );
+		wp_enqueue_script( 'webinarignition_webinar_data_after_js', WEBINARIGNITION_URL . 'inc/lp/js/webinar-data-after.js', array('jquery'), WEBINARIGNITION_VERSION, true );
 		wp_enqueue_script( 'webinarignition_intlTelInput_js' );
 		wp_enqueue_script( 'webinarignition_frontend_js' );
 		wp_enqueue_script( 'webinarignition_tz_js' );
@@ -949,7 +956,8 @@ class WebinarignitionPowerupsShortcodes {
 			wp_add_inline_script( 'moment', $webinar_data->custom_ty_js );
 		}
 
-		wp_enqueue_script( 'webinarignition_after_footer_js' );
+		// Ensure after_footer_js is enqueued with countdown_js as dependency for countdown to work
+		wp_enqueue_script( 'webinarignition_after_footer_js', WEBINARIGNITION_URL . 'inc/lp/js/after-footer.js', array('jquery', 'webinarignition_countdown_js'), WEBINARIGNITION_VERSION, true );
 
 		$after_footer_js = array(
 		);
@@ -959,6 +967,11 @@ class WebinarignitionPowerupsShortcodes {
 			webinarignition_inline_js_file( $after_footer_js, $webinar_data ),
 			'before'
 		);
+		
+		// Initialize WEBINARIGNITION object for Thank You page countdown
+		// This is required for the countdown timer to work
+		$webinarignition_init = "if (typeof window.WEBINARIGNITION === 'undefined') { window.WEBINARIGNITION = {}; } window.WEBINARIGNITION.current_webinar_page = 'thank_you';";
+		wp_add_inline_script( 'webinarignition_after_footer_js', $webinarignition_init, 'before' );
 		extract( webinarignition_get_ty_templates_vars( $webinar_data ) );
 
 			// Define variables to pass to the JavaScript file
@@ -998,12 +1011,14 @@ class WebinarignitionPowerupsShortcodes {
 			$ex_hr = esc_attr( $ex_time[0] ) ?? '0';
 			$ex_min = esc_attr( str_replace( array( ' ', 'AM', 'PM' ), '', $ex_time[1] ) ) ?? '0';
 			$tz_offset = esc_attr( isset($auto_tz) ? $auto_tz : null );
+			$webinarignition_page   = ! empty( $webinarignition_page ) ? $webinarignition_page : get_query_var( 'webinarignition_page' );
 
 			// Enqueue the JavaScript file and pass the variables
 			wp_localize_script( 'webinarignition_after_footer_js', 'webinarData', array(
 					'ajaxurl' => $ajax_url,
 					'trackingCookie' => $tracking_cookie,
 					'nonce' => $nonce,
+					'is_preview' => isset( $_GET['preview'] ),
 					'webinarId' => $webinar_id,
 					'exYear' => $ex_year,
 					'exMonth' => $ex_month,
@@ -1016,6 +1031,7 @@ class WebinarignitionPowerupsShortcodes {
 					'tycd_months' => $webinar_data->tycd_months,
 					'tycd_weeks' => $webinar_data->tycd_weeks,
 					'tycd_days' => $webinar_data->tycd_days,
+					'currentPage'       => $webinarignition_page,
 					'tycd_progress' => $webinar_data->tycd_progress,
 					'webinarInProgress' => __( 'Webinar Is In Progress', 'webinar-ignition' ),
 					'isAuto' => webinarignition_is_auto( $webinar_data ),
@@ -1706,7 +1722,18 @@ class WebinarignitionPowerupsShortcodes {
 		if ('evergreen' !== $webinar_type) { // live webinar
 			$timeStampNow               = time();
 			$webinarDateTime            = $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time ;
-			$date_picked                = DateTime::createFromFormat('m-d-Y H:i', $webinarDateTime, new DateTimeZone( $webinar_data->webinar_timezone ) );
+			$date_picked = DateTime::createFromFormat(
+					'm-d-Y h:i A',
+					$webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time,
+					new DateTimeZone($webinar_data->webinar_timezone)
+				);
+				if(!$date_picked){
+					$date_picked = DateTime::createFromFormat(
+						'm-d-Y H:i',
+						$webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time,
+						new DateTimeZone($webinar_data->webinar_timezone)
+					);
+				}				
 			$too_late_lockout_minutes   = !empty( $webinar_data->too_late_lockout_minutes ) ? (int) $webinar_data->too_late_lockout_minutes * 60 : 3600;
 			$date_picked_timestamp      = $date_picked->getTimestamp();
 			$offset = $timeStampNow - $date_picked_timestamp;

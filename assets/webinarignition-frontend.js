@@ -18,10 +18,37 @@
 		let thankYouSection = $('section[rel="js-thank-you-url"]');
 		let dataProvider = document.querySelector('[rel="js-data-provider"]');
 
-		if ("hide" !== webinar.webinar_qa) {
+		if (typeof webinar !== "undefined" && typeof webinar.webinar_qa !== "undefined" && "hide" !== webinar.webinar_qa) {
 			$("#main-content").addClass("et_smooth_scroll_disabled");
 		}
+		if (typeof window.WEBINARIGNITION !== "undefined" && typeof window.WEBINARIGNITION.current_webinar_page !== "undefined" && "thank_you" == window.WEBINARIGNITION.current_webinar_page && !window.WEBINARIGNITION.is_preview ) {
+			var ty_webinar_id = $('.tyCountdown').attr('data_webinar_id');
+			console.log('webinarId: ', ty_webinar_id);
+			// setInterval(function () {
+			// 	$.ajax({
+			// 		type: "post",
+			// 		url: ajax_url,
+			// 		data: {
+			// 			id: ty_webinar_id,
+			// 			action: "webinarignition_get_master_switch_status",
+			// 			security: nonce,
+			// 		},
+			// 		success: function (response) {
+			// 			if (
+			// 				response &&
+			// 				response.webinar_switch_status &&
+			// 				response.webinar_switch_status !== "countdown"
+			// 			) {
+			// 				window.location.href = $("#webbyURL").val();
+			// 			}
+			// 		},
+			// 		error: function () {
+			// 			console.log('AJAX failed');
+			// 		}
+			// 	});
+			// }, 5000); // 3000 ms = 3 seconds
 
+		}
 		const wiStorageUtil = {
 			set: (key, value) => {
 			  try {
@@ -48,19 +75,19 @@
 			}
 		  };
 
-		if (webinar.webinar_ld_share === "on") {
-			IN.init({
-				lang: "en_US",
-				url: webinar.webinar_permalink,
-				counter: "right",
-			});
+		if (typeof webinar !== "undefined" && typeof webinar.webinar_ld_share !== "undefined" && webinar.webinar_ld_share === "on") {
+			// IN.init({
+			// 	lang: "en_US",
+			// 	url: webinar.webinar_permalink,
+			// 	counter: "right",
+			// });
 		}
 
-		if ("draft" === webinar.webinar_status && !current_user_can.edit_posts) {
-			setTimeout(function () {
-				window.location = home_url;
-			}, 20000);
-		}
+		// if (typeof webinar !== "undefined" && typeof webinar.webinar_status !== "undefined" && "draft" === webinar.webinar_status && !current_user_can.edit_posts) {
+		// 	setTimeout(function () {
+		// 		window.location = home_url;
+		// 	}, 20000);
+		// }
 		if($('#user-purchase-cookie').length){
 		$.post(
 			ajax_url,
@@ -217,7 +244,7 @@
 				type: "post",
 				url: ajax_url,
 				data: {
-					id: webinar.id,
+					id: typeof webinar !== "undefined" ? webinar.id : 0,
 					action: "webinarignition_get_questions",
 					security: nonce,
 					webinar_type: webinar_type,
@@ -596,7 +623,7 @@
 		});
 
 		//custom-dates.php
-		var wi_webinar_id = webinar.id;
+		var wi_webinar_id = typeof webinar !== "undefined" && typeof webinar.id !== "undefined" ? webinar.id : 0;
 		var wi_user_id = current_user.ID;
 		var wi_cookie_name =
 			"wi_selected_date" + "_" + wi_webinar_id + "_" + wi_user_id;
@@ -617,16 +644,16 @@
 				wi_selected_time = wi_selected_datetime[1];
 			}
 
-			$("#webinar_start_date").one("DOMSubtreeModified", function () {
+			$(".webinar_start_date").one("DOMSubtreeModified", function () {
 				setTimeout(function () {
 					if (order_id) {
-						$("#webinar_start_date").val(wi_selected_date).change();
+						$(".webinar_start_date").val(wi_selected_date).change();
 						$("#webinar_start_time").val(wi_selected_time).change();
 						$.removeCookie(wi_cookie_name);
 					}
 
-					$("#webinar_start_date, #webinar_start_time").change(function (e) {
-						wi_selected_date = $("#webinar_start_date").val();
+					$(".webinar_start_date, #webinar_start_time").change(function (e) {
+						wi_selected_date = $(".webinar_start_date").val();
 						wi_selected_time = $("#webinar_start_time").val();
 						if (wi_selected_date !== "instant_access") {
 							wi_selected_date += " ";
@@ -879,7 +906,7 @@
 		window.wiShowTab = function($ID){
 			$(".consoleTabs").hide();
 			$("#" + $ID).show();
-			wiStorageUtil.set("wiLastOpenTab"+ WEBINARIGNITION.webinar.id, $ID);
+			wiStorageUtil.set("wiLastOpenTab"+ wi_webinar_id, $ID);
 
 				if ($('#onairTab').is(':visible')) {
 					$('.color-field-picker').colorpicker();
@@ -978,7 +1005,7 @@
 
 			
 				
-				const lastOpenTabKey = "wiLastOpenTab" +  WEBINARIGNITION.webinar.id;
+				const lastOpenTabKey =typeof webinar !== "undefined" && typeof webinar.id !== "undefined" ? "wiLastOpenTab" +  WEBINARIGNITION.webinar.id : "";
 				const lastOpenTab = wiStorageUtil.get(lastOpenTabKey);
 				const tab = lastOpenTab || "dashboardTab";
 				wiShowTab(tab);

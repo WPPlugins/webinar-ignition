@@ -1,18 +1,19 @@
 
 jQuery(document).ready(function ($) {
+	console.log('window.WEBINARIGNITION.webinar', window.WEBINARIGNITION);
 	var webinar_data = window.WEBINARIGNITION.webinar;
-	var ajaxurl = webinar_data.ajax_url;
-	var security = webinar_data.security;
-	var webinar_id = webinar_data.webinar_id;
-	var input_get = webinar_data.input_get;
-	var webinar_date = webinar_data.webinar_date;
-	var lead_timezone = webinar_data.lead_timezone;
-	var webinar_timezone = webinar_data.webinar_timezone;
-	var auto_replay = webinar_data.auto_replay;
-	var date_picked_and_live = webinar_data.date_picked_and_live;
-	var replay_cd_date = webinar_data.replay_cd_date;
-	var replay_optional = webinar_data.replay_optional;
-	var is_multiple_cta_enabled = webinar_data.webinar_is_multiple_cta_enabled;
+	var ajaxurl = window.WEBINARIGNITION.ajax_url;
+	var security = window.WEBINARIGNITION.nonce;
+	var webinar_id = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_id !== "undefined" ? webinar_data.webinar_id : 0;
+	var input_get = typeof webinar_data !== "undefined" && typeof webinar_data.input_get !== "undefined" ? webinar_data.input_get : '';
+	var webinar_date = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_date !== "undefined" ? webinar_data.webinar_date : '';
+	var lead_timezone = typeof webinar_data !== "undefined" && typeof webinar_data.lead_timezone !== "undefined" ? webinar_data.lead_timezone : '';
+	var webinar_timezone = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_timezone !== "undefined" ? webinar_data.webinar_timezone : '';
+	var auto_replay = typeof webinar_data !== "undefined" && typeof webinar_data.auto_replay !== "undefined" ? webinar_data.auto_replay : '';
+	var date_picked_and_live = typeof webinar_data !== "undefined" && typeof webinar_data.date_picked_and_live !== "undefined" ? webinar_data.date_picked_and_live : '';
+	var replay_cd_date = typeof webinar_data !== "undefined" && typeof webinar_data.replay_cd_date !== "undefined" ? webinar_data.replay_cd_date : '';
+	var replay_optional = typeof webinar_data !== "undefined" && typeof webinar_data.replay_optional !== "undefined" ? webinar_data.replay_optional : '';
+	var is_multiple_cta_enabled = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_is_multiple_cta_enabled !== "undefined" ? webinar_data.webinar_is_multiple_cta_enabled : false;
 	var current_time = window.WEBINARIGNITION.current_time;
 	var autoTZ   = window.WEBINARIGNITION.autoTZ;
 
@@ -179,11 +180,11 @@ jQuery(document).ready(function ($) {
 		}, 10);
 
 	}
-	if (webinar_data.webinar_date === 'AUTO') {
+	if (typeof webinar_data !== "undefined" && webinar_data.webinar_date === 'AUTO') {
 		var webinar_source_toggle = webinar_data.webinar_source_toggle || '';
 		var is_webinar_iframe_source = webinar_data.webinar_iframe_source || false;
 
-		if (webinar_data.auto_action === 'time' && is_webinar_iframe_source === 'iframe') {
+		if (typeof webinar_data !== "undefined" && webinar_data.auto_action === 'time' && is_webinar_iframe_source === 'iframe') {
 				var delay = 10;
 
 				if (webinar_data.auto_action_time) {
@@ -292,13 +293,13 @@ jQuery(document).ready(function ($) {
 		}
 	} else {
 		// Only For Live Webinars
-		if (webinar_data.replay_order_time === '') {
+		if (typeof webinar_data !== "undefined" && webinar_data.replay_order_time === '') {
 				// NO TIME SET - SHOW BUTTON
 				$("#orderBTN").show();
 				$('.webinarVideoCTA').addClass('webinarVideoCTAActive');
 		} else {
 				// TIME IS SET
-				setTimeout(timedAction, (webinar_data.replay_order_time === '') ? 50 : webinar_data.replay_order_time * 1000);
+				setTimeout(timedAction, (typeof webinar_data !== "undefined" && webinar_data.replay_order_time !== '') ? webinar_data.replay_order_time * 1000 : 50 );
 
 				function timedAction() {
 						$("#orderBTN").show();
@@ -307,14 +308,14 @@ jQuery(document).ready(function ($) {
 		}
 	}
 
-	var is_auto_login_enabled = webinar_data.is_auto_login_enabled;
+	var is_auto_login_enabled = typeof twebinar_data !== "undefined" && twebinar_data.is_auto_login_enabled;
 
-	if ((is_auto_login_enabled && webinar_data.is_user_logged_in || !is_auto_login_enabled) && webinar_data.webinarignition_page !== 'preview-replay') {
+	if ((is_auto_login_enabled && typeof webinar_data !== "undefined" && webinar_data.is_user_logged_in || !is_auto_login_enabled) && typeof typwebinar_data !== "undefined" && typwebinar_data.webinarignition_page !== 'preview-replay') {
 		// Track Event Attending
 		var checkCookie = $.cookie('we-trk-' + webinar_data.webinar_id);
 
 		// Post & Track
-		if (webinar_data.input_get?.lid) {
+		if (typeof tywebinar_data !== "undefined" && tywebinar_data.input_get?.lid) {
 				$.post(webinar_data.ajax_url, {
 						action: 'webinarignition_update_view_status',
 						security: webinar_data.security,

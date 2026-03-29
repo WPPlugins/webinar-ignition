@@ -334,21 +334,61 @@ function webinarignition_prettifyNotificationTitle( $num ) {
 
 // export leads
 add_action( 'admin_post_webinarignition_export_leads', 'webinarignition_export_leads' );
+add_action( 'wp_ajax_webinarignition_export_leads', 'webinarignition_export_leads' );
 function webinarignition_export_leads() {
+	// Check user capabilities
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( wp_doing_ajax() ) {
+			wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
+			wp_die();
+		} else {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'webinar-ignition' ) );
+		}
+	}
+	
+	// Verify nonce - handle both admin_post and ajax
+	if ( wp_doing_ajax() ) {
+		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+			wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
+			wp_die();
+		}
+	} else {
+		if ( ! isset( $_POST['webinarignition_export_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['webinarignition_export_nonce'] ) ), 'webinarignition_export_leads' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'webinar-ignition' ) );
+		}
+	}
+	
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex.php';
 }
 
-
-add_action( 'wp_ajax_webinarignition_export_leads', 'webinarignition_export_leads' );
-
 // export leads
 add_action( 'admin_post_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
+add_action( 'wp_ajax_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
 function webinarignition_export_leads_example() {
+	// Check user capabilities
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( wp_doing_ajax() ) {
+			wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
+			wp_die();
+		} else {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'webinar-ignition' ) );
+		}
+	}
+	
+	// Verify nonce - handle both admin_post and ajax
+	if ( wp_doing_ajax() ) {
+		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+			wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
+			wp_die();
+		}
+	} else {
+		if ( ! isset( $_POST['webinarignition_export_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['webinarignition_export_nonce'] ) ), 'webinarignition_export_leads_example' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'webinar-ignition' ) );
+		}
+	}
+	
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex-example.php';
 }
-
-
-add_action( 'wp_ajax_webinarignition_export_leads_example', 'webinarignition_export_leads_example' );
 
 // extra stuff
 function webinarignition_admin_scripts() {
@@ -1311,4 +1351,83 @@ function wi_get_fse_color_by_slug( $slug ) {
         }
     }
     return null; // Return null if slug not found
+}
+/**
+ 
+* Helper function to validate if the current page is the configured thank you page for a webinar
+ * 
+ * @param int $webinar_id The webinar ID
+ * @return bool True if current page is the configured thank you page, false otherwise
+ */
+function webinarignition_is_current_page_thankyou_page( $webinar_id ) {
+    // Get the current page ID
+    $current_page_id = get_the_ID();
+    
+    // If we can't get current page ID, return false
+    if ( ! $current_page_id ) {
+        return false;
+    }
+    
+    // Get webinar data
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    
+    // If no webinar data found, return false
+    if ( ! $webinar_data ) {
+        return false;
+    }
+    
+    // Check if webinar has a custom thank you page configured
+    if ( empty( $webinar_data->custom_thankyou_page ) ) {
+        return false;
+    }
+    
+    // Compare current page ID with configured thank you page ID
+    return absint( $current_page_id ) === absint( $webinar_data->custom_thankyou_page );
+}
+
+/**
+ * Enhanced validation function that also checks for legacy thank you pages
+ * 
+ * @param int $webinar_id The webinar ID
+ * @return bool True if current page is a valid thank you page for the webinar, false otherwise
+ */
+function webinarignition_validate_thankyou_page_context( $webinar_id ) {
+    // First check if it's the configured custom thank you page
+    if ( webinarignition_is_current_page_thankyou_page( $webinar_id ) ) {
+        return true;
+    }
+    
+    // Get webinar data
+    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+    
+    if ( ! $webinar_data ) {
+        return false;
+    }
+    
+    // For legacy webinars without custom thank you page, check if current page is the main webinar page
+    // and we have the 'thankyou' query parameter
+    if ( empty( $webinar_data->custom_thankyou_page ) ) {
+        $webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
+        $current_page_id = get_the_ID();
+        
+        // Check if we're on the webinar post page with thankyou parameter
+        if ( $current_page_id === $webinar_post_id && isset( $_GET['thankyou'] ) ) {
+            return true;
+        }
+    }
+    
+    return false;
+}/**
+
+ * Alternative validation function that works with webinar_data object instead of webinar ID
+ * 
+ * @param object $webinar_data The webinar data object
+ * @return bool True if current page is a valid thank you page for the webinar, false otherwise
+ */
+function webinarignition_validate_thankyou_page_context_by_data( $webinar_data ) {
+    if ( ! $webinar_data || ! isset( $webinar_data->id ) ) {
+        return false;
+    }
+    
+    return webinarignition_validate_thankyou_page_context( $webinar_data->id );
 }

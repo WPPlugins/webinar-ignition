@@ -24,6 +24,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'site_url'                  => esc_url( get_site_url() ),
                 'home_url'                  => esc_url( home_url() ),
                 'plugin_name'               => 'webinarignition',
+                'is_preview'                => isset( $_GET['preview'] ),
                 'current_webinar_page'      => get_query_var( 'webinarignition_page' ),
                 'current_user'              => wp_get_current_user(),
                 'current_user_can'          => array(

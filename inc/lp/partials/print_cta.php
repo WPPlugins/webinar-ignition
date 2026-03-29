@@ -103,12 +103,27 @@ if ( $lead ) {
 }
 $webinar_id = absint( $webinar_data->id );
 $cta_content = apply_filters( 'webinarignition_additional_cta_content', $cta_content );
-if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
-    $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
-    $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
+$hasFreemiusAdvancedIframe = preg_match( '/\\[advanced_iframe[^>]*src=[\'"]https:\\/\\/checkout\\.freemius\\.com\\/[^\'"]*[\'"][^\\]]*\\]/i', $cta_content );
+// Check if content contains the specific Freemius checkout iframe tag
+$hasFreemiusIframe = preg_match( '/<iframe[^>]*src\\s*=\\s*[\'"]https:\\/\\/checkout\\.freemius\\.com\\/[^\'"]*[\'"][^>]*>/i', $cta_content );
+if ( $hasFreemiusAdvancedIframe || $hasFreemiusIframe ) {
+    if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
+        $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
+        $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
+    }
+} else {
+    if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
+        $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
+        $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
+    }
+    if ( strpos( $cta_content, '<iframe' ) !== false || has_shortcode( $cta_content, 'advanced_iframe' ) ) {
+        // Remove <iframe> tags for security purpose
+        $cta_content = preg_replace( '/<iframe[^>]*>.*?<\\/iframe>/is', '', $cta_content );
+        // Remove [advanced_iframe] shortcode for security purpose
+        $cta_content = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $cta_content );
+        ob_start();
+        include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+        $cta_content .= ob_get_clean();
+    }
 }
-// Remove <iframe> tags for security purpose
-$cta_content = preg_replace( '/<iframe[^>]*>.*?<\\/iframe>/is', '', $cta_content );
-// Remove [advanced_iframe] shortcode for security purpose
-$cta_content = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $cta_content );
 echo do_shortcode( $cta_content );

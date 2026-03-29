@@ -250,8 +250,8 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 								if ('video' === $webinar_data->ty_cta_type) {
 									if (isset($webinar_data->ty_cta_video_url) && !empty($webinar_data->ty_cta_video_url)) {
 
-										$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-								?>
+										$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();								
+										?>
 										<style>
 											#wi_ctaVideo {
 												position: relative;
@@ -348,40 +348,86 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 											);
 											?>
 										</div>
-
-										<!-- AUTO CODE BLOCK AREA -->
-										<?php if ('AUTO' === $webinar_data->webinar_date) { ?>
-											<!-- AUTO DATE -->
-											<div class="wi-btns-wrap">
-												<a href="?googlecalendarA" class="small button" target="_blank">
-													<i class="icon-google-plus"></i>
-													<?php
-													webinarignition_display(
-														$webinar_data->ty_calendar_google,
-														__('Google Calendar', 'webinar-ignition')
-													);
-													?>
-												</a>
-												<a href="?icsA" class="small button" target="_blank">
-													<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
-												</a>
-											</div>
-										<?php } else { ?>
-											<div class="wi-btns-wrap">
-												<a href="?googlecalendar" class="small button" target="_blank">
-													<i class="icon-google-plus"></i>
-													<?php
-													webinarignition_display(
-														$webinar_data->ty_calendar_google,
-														__('Google Calendar', 'webinar-ignition')
-													);
-													?>
-												</a>
-												<a href="?ics" class="small button" target="_blank">
-													<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
-												</a>
-											</div>
-										<?php } //end if 
+										<?php
+										$is_preview = get_query_var( 'preview' );
+										?>
+										<!-- AUTO	 CODE BLOCK AREA -->
+										<?php if ('AUTO' === $webinar_data->webinar_date) {
+											if ( $is_preview ) {
+												?>
+												<!-- AUTO DATE -->
+												<div class="wi-btns-wrap">
+													<a href="#" class="small button">
+														<i class="icon-google-plus"></i>
+														<?php
+														webinarignition_display(
+															$webinar_data->ty_calendar_google,
+															__('Google Calendar', 'webinar-ignition')
+														);
+														?>
+													</a>
+													<a href="#" class="small button">
+														<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
+													</a>
+												</div>
+												<?php
+											} else {
+												?>
+												<!-- AUTO DATE -->
+												<div class="wi-btns-wrap">
+													<a href="?googlecalendarA" class="small button" target="_blank">
+														<i class="icon-google-plus"></i>
+														<?php
+														webinarignition_display(
+															$webinar_data->ty_calendar_google,
+															__('Google Calendar', 'webinar-ignition')
+														);
+														?>
+													</a>
+													<a href="?icsA" class="small button" target="_blank">
+														<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
+													</a>
+												</div>
+												<?php
+											}
+										} else {
+											if ( $is_preview ) {
+												?>
+												<div class="wi-btns-wrap">
+													<a href="#" class="small button" >
+														<i class="icon-google-plus"></i>
+														<?php
+														webinarignition_display(
+															$webinar_data->ty_calendar_google,
+															__('Google Calendar', 'webinar-ignition')
+														);
+														?>
+													</a>
+													<a href="#" class="small button" >
+														<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
+													</a>
+												</div>
+												<?php
+											} else {
+												?>
+												<div class="wi-btns-wrap">
+													<a href="?googlecalendar" class="small button" target="_blank">
+														<i class="icon-google-plus"></i>
+														<?php
+														webinarignition_display(
+															$webinar_data->ty_calendar_google,
+															__('Google Calendar', 'webinar-ignition')
+														);
+														?>
+													</a>
+													<a href="?ics" class="small button" target="_blank">
+														<i class="icon-calendar"></i> <?php webinarignition_display($webinar_data->ty_calendar_ical, __('iCal / Outlook', 'webinar-ignition')); ?>
+													</a>
+												</div>
+												<?php
+											}
+											
+										} //end if 
 										?>
 										<!-- END OF AUTO CODE BLOCK -->
 

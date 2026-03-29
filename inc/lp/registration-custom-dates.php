@@ -21,7 +21,7 @@
 		?>
 	</span>
 
-	<select id="webinar_start_date">
+	<select id="webinar_start_date" class="webinar_start_date">
 		<option value="none"><?php esc_html_e( 'Loading Available Dates', 'webinar-ignition' ); ?></option>
 	</select>
 

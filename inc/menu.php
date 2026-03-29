@@ -540,7 +540,7 @@ function webinarignition_display_general_settings_tab() {
         update_option( 'webinarignition_hide_top_admin_bar', $post_webinarignition_hide_top_admin_bar );
         $webinarignition_enable_third_party_server = ( isset( $_POST['webinarignition_enable_third_party_server'] ) ? absint( $_POST['webinarignition_enable_third_party_server'] ) : 0 );
         update_option( 'webinarignition_enable_third_party_server', $webinarignition_enable_third_party_server );
-        update_option( 'webinarignition_footer_text', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text' ) ) );
+        update_option( 'webinarignition_footer_text', wp_kses_post( filter_input( INPUT_POST, 'webinarignition_footer_text' ) ) );
         update_option( 'webinarignition_footer_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text_color' ) ) );
         update_option( 'webinarignition_brand_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_color' ) ) );
         update_option( 'webinarignition_brand_contrast_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_contrast_color' ) ) );

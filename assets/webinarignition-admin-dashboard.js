@@ -1715,7 +1715,7 @@ jQuery(document).ready(function ($) {
 
 				$("#createToggle1, #createToggle2, #createToggle3, #createToggle4, .importArea").hide();
 
-				$(".weCreateRight, .weDashRight, .date_formats, .time_formats").show();
+				$(".weCreateRight, .weDashRight, .date_formats, .time_formats, #webinar_language").show();
 				if (window.matchMedia("(max-width: 786px)").matches) {
 					// Screen size is less than 786px
 					$("#formArea").css("flex-direction", "column");
@@ -1982,7 +1982,7 @@ jQuery(document).ready(function ($) {
 							teeny: false,
 							wpautop: false,
 							plugins:
-								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
 							toolbar1:
 								"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
 							toolbar2:
@@ -2081,7 +2081,7 @@ jQuery(document).ready(function ($) {
 								teeny: false,
 								wpautop: false,
 								plugins:
-									"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+									"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
 								toolbar1:
 									"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
 								toolbar2:
@@ -2683,7 +2683,7 @@ jQuery(document).ready(function ($) {
 					teeny: false,
 					wpautop: false,
 					plugins:
-						"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+						"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
 					toolbar1:
 						"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
 					toolbar2:
@@ -2958,17 +2958,17 @@ jQuery(document).ready(function ($) {
 			wp.editor.remove(last_editorId);
 			$("#" + last_editorId).val(clonedAuto_action_copy);
 			wp.editor.initialize(last_editorId, {
-				tinymce: {
-					height: 250,
-					teeny: false,
-					wpautop: false,
-					plugins:
-						"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
-					toolbar1:
-						"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
-					toolbar2:
-						"alignjustify forecolor underline strikethrough hr | pastetext removeformat charmap | outdent indent | undo redo | wp_help",
-				},
+			tinymce: {
+				height: 250,
+				teeny: false,
+				wpautop: false,
+				plugins:
+					"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+				toolbar1:
+					"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
+				toolbar2:
+					"alignjustify forecolor underline strikethrough hr | pastetext removeformat charmap | outdent indent | undo redo | wp_help",
+			},
 				quicktags: true,
 				mediaButtons: true,
 			});
@@ -3242,7 +3242,7 @@ jQuery(document).ready(function ($) {
 							teeny: false,
 							wpautop: false,
 							plugins:
-								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
 							toolbar1:
 								"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
 							toolbar2:
@@ -3363,7 +3363,7 @@ jQuery(document).ready(function ($) {
 							teeny: false,
 							wpautop: false,
 							plugins:
-								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor WordPress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
+								"charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview",
 							toolbar1:
 								"formatselect bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv",
 							toolbar2:

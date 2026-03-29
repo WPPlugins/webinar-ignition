@@ -128,7 +128,7 @@ if ( !function_exists( 'webinarignition_get_lp_banner_short' ) ) {
         if ( 'show' === $webinar_data->lp_banner_bg_style ) {
             $uid = wp_unique_id( 'topArea-' );
             $background_color = ( empty( $webinar_data->lp_banner_bg_color ) ? '#FFF' : $webinar_data->lp_banner_bg_color );
-            $background_image = ( empty( $webinar_data->lp_banner_bg_repeater ) ? 'border-top: 3px solid rgba(0,0,0,0.20); border-bottom: 3px solid rgba(0,0,0,0.20);' : "background-image: url({$webinar_data->lp_banner_bg_repeater});" );
+            $background_image = ( empty( $webinar_data->lp_banner_bg_repeater ) ? '' : "background-image: url({$webinar_data->lp_banner_bg_repeater});" );
             ob_start();
             ?>
 			<style>
@@ -187,7 +187,7 @@ if ( !function_exists( 'webinarignition_get_lp_banner' ) ) {
         if ( isset( $webinar_data->lp_banner_bg_style ) && 'show' === $webinar_data->lp_banner_bg_style ) {
             $uid = wp_unique_id( 'topArea-' );
             $background_color = ( empty( $webinar_data->lp_banner_bg_color ) ? '#FFF' : $webinar_data->lp_banner_bg_color );
-            $background_image = ( empty( $webinar_data->lp_banner_bg_repeater ) ? 'border-top: 3px solid rgba(0,0,0,0.20); border-bottom: 3px solid rgba(0,0,0,0.20);' : "background-image: url({$webinar_data->lp_banner_bg_repeater}); background-repeat: repeat;" );
+            $background_image = ( empty( $webinar_data->lp_banner_bg_repeater ) ? '' : "background-image: url({$webinar_data->lp_banner_bg_repeater}); background-repeat: repeat;" );
             ob_start();
             ?>
 			<style>
@@ -308,7 +308,7 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
 
 					<div id="wi_ctaVideo">
 						<button class="wi_arrow_button button wiButton wiButton-block wiButton-lg addedArrow wi_videoPlayerUnmute wp-block-button__link" <?php 
-                echo $button_style;
+                echo wp_kses_post( $button_style );
                 ?> >
 							<?php 
                 echo esc_html( apply_filters( 'wi_cta_video_unmute_text', __( 'Unmute', 'webinar-ignition' ) ) );
@@ -1716,9 +1716,10 @@ if ( !function_exists( 'webinarignition_get_lp_block_template' ) ) {
         //phpcs:ignore
         ob_start();
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-        require_once WEBINARIGNITION_PATH . "inc/lp/partials/registration_page/{$path}";
+        require WEBINARIGNITION_PATH . "inc/lp/partials/registration_page/{$path}";
         // WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
-        return ob_get_clean();
+        $html = ob_get_clean();
+        return $html;
     }
 
 }

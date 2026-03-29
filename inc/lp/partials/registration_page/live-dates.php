@@ -31,9 +31,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 
 	?>
 	
-	>
-	<!-- code location 289 -->
-	<div class="dateIcon">
+	><div class="dateIcon">
 		<div class="dateMonth">
 			<?php // echo esc_html( $localized_month ); ?>
 		</div>
@@ -63,7 +61,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			$timezone_offset = $webinar_data->webinar_timezone;
 		}
 		if (!in_array($timezone_offset, timezone_identifiers_list())) {
-			error_log("Invalid timezone: " . $timezone_offset);
+			// error_log("Invalid timezone: " . $timezone_offset);
 			$timezone_offset = 'UTC'; // Fallback to UTC
 		}
 		$dateTimeZone = new DateTimeZone($timezone_offset);		$dateTime = new DateTime();
@@ -90,28 +88,28 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			<?php endif; ?>
 			>
 				<?php
-				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-				if($webinarDateObject === false) {
-    				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-				}
-				if($webinarDateObject === false) {
-    				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y '.$webinar_data->time_format, $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				if($webinar_data){
+					$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+					if($webinarDateObject === false) {
+						$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+					}
+					if($webinarDateObject === false) {
+						$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y '.$webinar_data->time_format, $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
 
-				}
-				if($webinarDateObject === false) {
-					$webinarTime = '';
-				}else{
-					$webinarTime = $webinarDateObject->format($webinar_data->time_format);
-				}
+					}
+					if($webinarDateObject === false) {
+						$webinarTime = '';
+					}else{
+						$webinarTime = $webinarDateObject->format($webinar_data->time_format);
+					}
 
-				$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-				/* translators: %s: Webinar duration in minutes. */	
-				echo esc_html($webinarTime) . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+					$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
+					/* translators: %s: Webinar duration in minutes. */	
+					echo esc_html($webinarTime) . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+				}
 				?>
-			</div>
-		</div>
+			</div></div>
 		<?php
 	}
 	?>
-	<br clear="left"/>
 </div>

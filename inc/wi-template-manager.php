@@ -17,6 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool True on success, false on failure
  */
 function webinarignition_create_registration_template() {
+	// Check if template already exists in database
+	$template_created = get_option( 'webinarignition_registration_template_file_created' );
+	if ( $template_created ) {
+		return true; // Template already created, skip
+	}
+	
 	// Get the active theme
 	$theme = wp_get_theme();
 	$theme_dir = $theme->get_stylesheet_directory();
@@ -39,9 +45,8 @@ function webinarignition_create_registration_template() {
 	}
 	
 	// Template content for block themes (HTML file)
-	$block_template_content = '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"backgroundColor":"accent-1","layout":{"type":"constrained"}} -->
-<main class="wp-block-group has-accent-1-background-color has-background" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0"},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
-
+	$block_template_content = '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
 <!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)"><!-- wp:shortcode -->
 [webinarignition_footer]
@@ -66,22 +71,19 @@ if ( ! defined( \'ABSPATH\' ) ) {
 get_header();
 ?>
 
-<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"backgroundColor":"accent-1","layout":{"type":"constrained"}} -->
-<main class="wp-block-group has-accent-1-background-color has-background" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)">
-	<?php
+<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}},"dimensions":{"minHeight":"100vh"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group" style="min-height:100vh;margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"dimensions":{"minHeight":"97vh"}},"layout":{"type":"constrained"}} /-->
+<?php
 	while ( have_posts() ) :
 		the_post();
 		the_content();
 	endwhile;
 	?>
-	
-	<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
-	<div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)">
-		<!-- wp:shortcode -->
-			[webinarignition_footer]
-		<!-- /wp:shortcode -->
-	</div>
-	<!-- /wp:group -->
+<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)"><!-- wp:shortcode -->
+[webinarignition_footer]
+<!-- /wp:shortcode --></div>
+<!-- /wp:group -->
 </main>
 <!-- /wp:group -->
 
@@ -96,6 +98,8 @@ get_footer();
 	if ( file_exists( $template_file ) ) {
 		$existing_content = file_get_contents( $template_file );
 		if ( $existing_content === $content ) {
+			// Mark template as created in database since file already exists
+			update_option( 'webinarignition_registration_template_file_created', true );
 			return true; // Already exists and is correct
 		}
 	}
@@ -106,6 +110,9 @@ get_footer();
 	if ( $result === false ) {
 		return false;
 	}
+	
+	// Mark template as created in database
+	update_option( 'webinarignition_registration_template_file_created', true );
 	
 	return true;
 }
@@ -172,8 +179,9 @@ function webinarignition_ensure_registration_template( $post_id, $post = null ) 
 		return;
 	}
 	
-	// Check if this is a registration page
+	// Check if this is a registration page or Thank You page
 	$webinar_id = get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+	$is_thank_you_page = get_post_meta( $post_id, 'webinarignition_thank_you_page', true );
 	
 	if ( empty( $webinar_id ) ) {
 		return;
@@ -184,6 +192,7 @@ function webinarignition_ensure_registration_template( $post_id, $post = null ) 
 	$target_template = webinarignition_get_registration_template_name();
 	
 	// Set template if not already set or if it's set to default
+	// This applies to both registration pages and Thank You pages
 	if ( empty( $current_template ) || $current_template === 'default' ) {
 		webinarignition_set_registration_page_template( $post_id );
 	}
@@ -197,8 +206,9 @@ function webinarignition_ensure_registration_template( $post_id, $post = null ) 
  * @return string The template to use
  */
 function webinarignition_default_template_for_registration( $template, $post_id ) {
-	// Check if this is a registration page
+	// Check if this is a registration page or Thank You page
 	$webinar_id = get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+	$is_thank_you_page = get_post_meta( $post_id, 'webinarignition_thank_you_page', true );
 	
 	if ( empty( $webinar_id ) ) {
 		return $template;
@@ -209,6 +219,7 @@ function webinarignition_default_template_for_registration( $template, $post_id 
 	$target_template = webinarignition_get_registration_template_name();
 	
 	// If no template is set or it's default, set our template
+	// This applies to both registration pages and Thank You pages
 	if ( empty( $current_template ) || $current_template === 'default' ) {
 		webinarignition_set_registration_page_template( $post_id );
 		return $target_template;
@@ -240,14 +251,18 @@ function webinarignition_add_template_to_list( $templates ) {
 		return $templates;
 	}
 	
-	// Check if this is a registration page
+	// Check if this is a registration page or Thank You page
 	$webinar_id = get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+	$is_thank_you_page = get_post_meta( $post_id, 'webinarignition_thank_you_page', true );
 	if ( empty( $webinar_id ) ) {
 		return $templates;
 	}
 	
 	$template_name = webinarignition_get_registration_template_name();
-	$templates[ $template_name ] = __( 'Webinar Registration Page Template', 'webinar-ignition' );
+	$template_label = $is_thank_you_page 
+		? __( 'Webinar Thank You Page Template', 'webinar-ignition' )
+		: __( 'Webinar Registration Page Template', 'webinar-ignition' );
+	$templates[ $template_name ] = $template_label;
 	
 	return $templates;
 }

@@ -54,7 +54,6 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 			<p>
 				<?php esc_html_e( 'by', 'webinar-ignition' ); ?>
 				<strong><?php echo esc_html( $questionDone->name ); ?></strong>
-				<?php esc_html_e( 'at', 'webinar-ignition' ); ?>
 				<strong><?php echo esc_html( $questionDone->created ); ?></strong> <br>
 
 				<small>

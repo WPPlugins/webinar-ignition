@@ -38,7 +38,7 @@ if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
 	);
 	
 	// Log the issue for debugging
-	error_log( "WebinarIgnition: Warning - webinar_data was false for ID: {$ID}. Using default object to prevent errors." );
+	// error_log( "WebinarIgnition: Warning - webinar_data was false for ID: {$ID}. Using default object to prevent errors." );
 }
 
 function webinarIgnition_stripslashesFull( $input ) {
@@ -60,7 +60,6 @@ if($webinar_data){
 	$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
 }
 $settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-error_log( "WebinarIgnition: Warning - settings_language: {$settings_language}" );
 if ( ! empty( $settings_language ) ) {
 	switch_to_locale( $settings_language );
 	unload_textdomain( 'webinar-ignition' );

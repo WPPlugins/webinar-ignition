@@ -41,12 +41,22 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 			get_bloginfo( 'name' )
 		);
 		?>
-		<textarea name="webinarignition_footer_text" id="webinarignition_footer_text"
-			style="width:100%; height: 75px;" class=""
-			placeholder="<?php echo esc_attr( $translated_string ); ?>"><?php 
-				echo ! empty( $webinarignition_footer_text ) ? esc_html( $webinarignition_footer_text ) : sprintf( '%s | %s | © Copyright %s %s', '{privacy_policy}', '{imprint}', '{year}', '{site_title}' );
-				// echo ! empty( $webinarignition_footer_text ) ? esc_html( $webinarignition_footer_text ): ''; 
-			?></textarea>
+		<?php
+		$editor_settings = array(
+			'wpautop' => false,
+			'teeny' => true,
+			'media_buttons' => false,
+			'textarea_rows' => 4,
+			'tinymce' => array(
+				'height' => '150px',
+				'toolbar1' => 'bold,italic,underline,link,unlink',
+				'toolbar2' => '',
+			),
+		);
+		
+		$footer_text_content = ! empty( $webinarignition_footer_text ) ? stripcslashes( $webinarignition_footer_text ) : stripcslashes( sprintf( '%s | %s | %s %s', '{privacy_policy}', '{imprint}', '{year}', '{site_title}' ) );
+		?>
+		<?php wp_editor( $footer_text_content, 'webinarignition_footer_text', $editor_settings ); ?>
 		<span
 		class="help-block"><?php esc_attr_e( 'The text to appear in the footer of all WebinarIgnition pages and emails. Available placeholders: ', 'webinar-ignition' ); ?>{site_title}, {year}, {imprint}, {privacy_policy}, {site_description}</span>
 		<span

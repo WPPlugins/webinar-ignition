@@ -12735,7 +12735,7 @@ table.free_license_table.license_registration_table.free a {
 
 .weDashLeft {
 	float: left;
-	width: 50%;
+	width: 69%;
 	padding: 20px;
 	filter: var(--wi-filter-drop-shadow);
 }
@@ -16335,6 +16335,14 @@ a.wi-dashboard-link:hover {
 	.wi-grid-wrapper .wi-btn-wrap {
 		display: flex;
 		gap: 10px;
+	}
+
+	.wi-grid-wrapper .wi-desc a{
+		background: transparent;
+		border: none !important;
+		text-decoration: underline;
+		color: #2f2fff;
+		padding: 0;
 	}
 
 	.wi-grid-wrapper a {

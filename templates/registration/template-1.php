@@ -8,7 +8,7 @@
 <!-- wp:columns {"className":"wi_reg_desc_wrap wi_no_stack_columns","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|20","left":"var:preset|spacing|20"},"padding":{"right":"var:preset|spacing|20","left":"var:preset|spacing|20"}}}} -->
 <div class="wp-block-columns wi_reg_desc_wrap wi_no_stack_columns" style="padding-right:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--20)"><!-- wp:column {"verticalAlignment":"top","width":"7%","layout":{"type":"default"}} -->
 <div class="wp-block-column is-vertically-aligned-top" style="flex-basis:7%"><!-- wp:image {"id":30,"sizeSlug":"full","linkDestination":"none","className":"wi_reg_optin_profile_img","style":{"border":{"radius":"50px"}}} -->
-<figure class="wp-block-image size-full has-custom-border wi_reg_optin_profile_img"><img src="http://localhost:10034/wp-content/uploads/2025/06/2e393c16-2879-4836-8ac6-f1a2162d89f2.png" alt="" class="wp-image-30" style="border-radius:50px"/></figure>
+<figure class="wp-block-image size-full has-custom-border wi_reg_optin_profile_img"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'templates/template_assets/user.jpg' ); ?>" alt="" class="wp-image-30" style="border-radius:50px"/></figure>
 <!-- /wp:image --></div>
 <!-- /wp:column -->
 

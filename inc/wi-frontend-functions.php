@@ -198,7 +198,7 @@ if ( false && !function_exists( 'webinarignition_ultra_early_theme_switch' ) ) {
             $post_id = intval( $_GET['post'] );
         } elseif ( !is_admin() && isset( $_SERVER['REQUEST_URI'] ) ) {
             // Parse URL to find the page
-            $request_uri = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+            $request_uri = trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
             // Try different methods to get the post
             if ( $request_uri ) {
                 // Method 1: Direct page lookup
@@ -276,7 +276,7 @@ if ( false && !function_exists( 'webinarignition_immediate_theme_switch' ) ) {
             $post_id = intval( $_GET['post'] );
         } elseif ( !is_admin() && isset( $_SERVER['REQUEST_URI'] ) ) {
             // Parse URL to find the page
-            $request_uri = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+            $request_uri = trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
             if ( $request_uri && function_exists( 'get_page_by_path' ) ) {
                 // Try to get post by path
                 $post = get_page_by_path( $request_uri );
@@ -334,41 +334,76 @@ if ( !function_exists( 'webinarignition_disable_admin_bar' ) ) {
 if ( !function_exists( 'webinarignition_get_shortcode_attributes' ) ) {
     function webinarignition_get_shortcode_attributes(  $shortcode_tag  ) {
         global $post;
-        if ( has_shortcode( $post->post_content, $shortcode_tag ) ) {
-            $output = array();
-            // get shortcode regex pattern WordPress function
-            $pattern = get_shortcode_regex( array($shortcode_tag) );
-            if ( preg_match_all( '/' . $pattern . '/s', $post->post_content, $matches ) ) {
+        $contents = array();
+        // 1. Page / Post content
+        if ( isset( $post->post_content ) ) {
+            $contents[] = $post->post_content;
+        }
+        // 2. Classic widgets (text widgets: sidebar & footer)
+        $sidebars = wp_get_sidebars_widgets();
+        foreach ( $sidebars as $widgets ) {
+            if ( empty( $widgets ) ) {
+                continue;
+            }
+            foreach ( $widgets as $widget_id ) {
+                $base = _get_widget_id_base( $widget_id );
+                $option = get_option( 'widget_' . $base );
+                if ( empty( $option ) ) {
+                    continue;
+                }
+                foreach ( $option as $instance ) {
+                    if ( is_array( $instance ) && !empty( $instance['text'] ) ) {
+                        $contents[] = $instance['text'];
+                    }
+                }
+            }
+        }
+        // 3. Block widgets (Gutenberg)
+        $block_widgets = get_option( 'widget_block' );
+        if ( !empty( $block_widgets ) ) {
+            foreach ( $block_widgets as $widget ) {
+                if ( !empty( $widget['content'] ) ) {
+                    $contents[] = $widget['content'];
+                }
+            }
+        }
+        // 4. FSE header / footer template parts
+        $template_parts = get_posts( array(
+            'post_type'   => 'wp_template_part',
+            'numberposts' => -1,
+        ) );
+        foreach ( $template_parts as $part ) {
+            if ( !empty( $part->post_content ) ) {
+                $contents[] = $part->post_content;
+            }
+        }
+        // ---------- SHORTCODE PARSING (same logic as before) ----------
+        $output = array();
+        $pattern = get_shortcode_regex( array($shortcode_tag) );
+        foreach ( $contents as $content ) {
+            if ( !has_shortcode( $content, $shortcode_tag ) ) {
+                continue;
+            }
+            if ( preg_match_all( '/' . $pattern . '/s', $content, $matches ) ) {
                 $keys = array();
-                $output = array();
                 foreach ( $matches[0] as $key => $value ) {
-                    // $matches[3] return the shortcode attribute as string
-                    // replace space with '&' for parse_str() function
                     $get = str_replace( ' ', '&', trim( $matches[3][$key] ) );
                     $get = str_replace( '"', '', $get );
                     parse_str( $get, $sub_output );
-                    // get all shortcode attribute keys
                     $keys = array_unique( array_merge( $keys, array_keys( $sub_output ) ) );
                     $output[] = $sub_output;
                 }
                 if ( $keys && $output ) {
-                    // Loop the output array and add the missing shortcode attribute key
-                    foreach ( $output as $key => $value ) {
-                        // Loop the shortcode attribute key
+                    foreach ( $output as $i => $value ) {
                         foreach ( $keys as $attr_key ) {
-                            $output[$key][$attr_key] = ( isset( $output[$key] ) && isset( $output[$key][$attr_key] ) ? $output[$key][$attr_key] : null );
+                            $output[$i][$attr_key] = ( isset( $output[$i][$attr_key] ) ? $output[$i][$attr_key] : null );
                         }
-                        // sort the array key
-                        ksort( $output[$key] );
+                        ksort( $output[$i] );
                     }
                 }
             }
-            //end if
-            return $output;
-        } else {
-            return false;
         }
-        //end if
+        return ( !empty( $output ) ? $output : false );
     }
 
 }
@@ -507,12 +542,22 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
          */
         extract( (array) webinarignition_get_global_templates_vars( $webinar_data ) );
         //phpcs:ignore
+        $lead = array();
+        $leadId = ( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '' );
+        if ( isset( $leadId ) && $leadId != '' ) {
+            $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );
+        }
+        $ty_web_id = get_query_var( 'wi_webinar_id' );
+        $custom_ty_page = '';
+        if ( isset( $ty_web_id ) ) {
+            $ty_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $ty_web_id );
+            $custom_ty_page = $ty_webinar->custom_thankyou_page;
+        }
         // Check if current user has editor access for this particular post/page
         $has_editor_access = current_user_can( 'edit_published_pages' );
-        if ( $has_editor_access ) {
-            return;
-            // bail here
-        }
+        // if ( $has_editor_access ) {
+        // 	return; // bail here
+        // }
         $webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
         $timeover = false;
         $site_url = get_site_url();
@@ -531,8 +576,31 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
+        // Check if current page is a Thank You page
+        $is_thank_you_page = get_post_meta( $post->ID, 'webinarignition_thank_you_page', true );
+        $page_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
+        $is_thank_you_url_param = !empty( $_GET['thankyou'] ) || !empty( $_GET['confirmed'] );
+        $is_thank_you_view = $is_thank_you_page || (int) get_the_ID() === (int) $page_post_id && $is_thank_you_url_param || (int) get_the_ID() === (int) $custom_ty_page;
+        // Thank you view requires a valid lead_id in the URL; otherwise redirect to registration.
+        if ( $is_thank_you_view ) {
+            set_query_var( 'webinarignition_page', 'thank_you' );
+        }
+        if ( $is_thank_you_view && !(current_user_can( 'administrator' ) || isset( $_GET['preview'] )) ) {
+            $lid_in_url = isset( $_GET['lid'] ) && trim( sanitize_text_field( wp_unslash( $_GET['lid'] ) ) ) !== '';
+            if ( !$lid_in_url || empty( $lead ) || 'draft' === $webinar_data->webinar_status ) {
+                $permalink = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
+                if ( !empty( $permalink ) ) {
+                    wp_safe_redirect( $permalink );
+                    exit;
+                }
+            }
+        }
         $page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'registration' );
         // Registration page
+        if ( get_the_ID() != $page_post_id ) {
+            return;
+            // bail here
+        }
         if ( isset( $_GET['preview'] ) && $_GET['preview'] == 'true' && !current_user_can( 'administrator' ) || !array_key_exists( 'preview', $_GET ) && $leadId != '' && !isset( $lead ) ) {
             $default = ( isset( $webinar_data->default_registration_page ) ? $webinar_data->default_registration_page : 0 );
             if ( !empty( $default ) ) {
@@ -569,6 +637,20 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             }
         }
         $is_dashboard_url = webinarignition_is_dashboard_url();
+        // Check if current page is a Thank You page - if so, get Thank You page ID for comparison
+        if ( $is_thank_you_page ) {
+            $thank_you_page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'thank_you' );
+            // If admin or preview, allow direct access to Thank You page
+            // Allow access if: user is admin/preview AND (page IDs match OR thank you page ID is not set yet)
+            if ( (current_user_can( 'administrator' ) || isset( $_GET['preview'] )) && ($thank_you_page_id == $post->ID || empty( $thank_you_page_id )) ) {
+                // Allow admins to view Thank You pages directly - skip redirect logic
+                return;
+            }
+            // For non-admins, use Thank You page ID for comparison instead of registration page
+            if ( $thank_you_page_id > 0 ) {
+                $page_id = $thank_you_page_id;
+            }
+        }
         if ( is_array( $page_id ) ) {
             // Redirect only if non WI dashboard
             if ( !in_array( $post->ID, $page_id ) && !$is_dashboard_url && !$is_preview ) {
@@ -584,7 +666,12 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
                 }
                 $permalink = get_permalink( $page_id );
                 // URL parameters to keep before redirect
-                $keep_get_params = array('live', 'googlecalendarA', 'confirmed');
+                $keep_get_params = array(
+                    'live',
+                    'googlecalendarA',
+                    'confirmed',
+                    'webinar'
+                );
                 foreach ( $keep_get_params as $keep_get_param ) {
                     if ( isset( $_GET[$keep_get_param] ) ) {
                         $sanitized_value = sanitize_text_field( wp_unslash( $_GET[$keep_get_param] ) );
@@ -602,10 +689,16 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             //end if
         } else {
             // Redirect only if non WI dashboard
-            if ( $post->ID !== $page_id && !$is_dashboard_url && !$is_preview ) {
+            // Skip redirect for Thank You pages when accessed by admins
+            if ( $post->ID !== $page_id && !$is_dashboard_url && !$is_preview && !($is_thank_you_page && current_user_can( 'administrator' )) ) {
                 $permalink = get_permalink( $page_id );
                 // URL parameters to keep before redirect
-                $keep_get_params = array('live', 'googlecalendarA', 'confirmed');
+                $keep_get_params = array(
+                    'live',
+                    'googlecalendarA',
+                    'confirmed',
+                    'webinar'
+                );
                 foreach ( $keep_get_params as $keep_get_param ) {
                     if ( isset( $_GET[$keep_get_param] ) ) {
                         $sanitized_value = sanitize_text_field( wp_unslash( $_GET[$keep_get_param] ) );
@@ -628,20 +721,21 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
 if ( !function_exists( 'webinarignition_template_include' ) ) {
     function webinarignition_template_include(  $template  ) {
         if ( is_singular() ) {
-            // Check if this is a webinar registration page
+            // Check if this is a webinar registration page or Thank You page
             $is_registration_page = get_post_meta( get_the_ID(), 'webinarignitionx_webinar_id', true );
-            if ( $is_registration_page ) {
+            $is_thank_you_page = get_post_meta( get_the_ID(), 'webinarignition_thank_you_page', true );
+            if ( $is_registration_page || $is_thank_you_page ) {
                 // IMPORTANT: Don't override template for Site Editor requests
                 // This allows Site Editor to work with proper block templates
                 if ( webinarignition_is_site_editor_request() ) {
                     // Let WordPress handle template selection for Site Editor
                     return $template;
                 }
-                // Switch to Twenty Twenty-Five theme for registration pages (frontend only)
+                // Switch to Twenty Twenty-Five theme for registration/Thank You pages (frontend only)
                 if ( function_exists( 'webinarignition_switch_theme_for_registration' ) ) {
                     webinarignition_switch_theme_for_registration();
                 }
-                // Use our custom template for registration pages (frontend only)
+                // Use our custom template for registration/Thank You pages (frontend only)
                 $custom_template = WEBINARIGNITION_PATH . 'templates/registration/page-webinar-registration.php';
                 if ( file_exists( $custom_template ) ) {
                     return $custom_template;
@@ -799,11 +893,11 @@ if ( !function_exists( 'webinarignition_download_twenty_twenty_five_theme' ) ) {
                 ),
             ) );
             if ( is_wp_error( $api ) ) {
-                throw new Exception($api->get_error_message());
+                throw new Exception(esc_html( $api->get_error_message() ));
             }
             $result = $upgrader->install( $api->download_link );
             if ( is_wp_error( $result ) ) {
-                throw new Exception($result->get_error_message());
+                throw new Exception(esc_html( $result->get_error_message() ));
             }
             // Clear theme cache
             wp_clean_themes_cache();
@@ -908,7 +1002,12 @@ if ( !function_exists( 'webinarignition_theme_switch_notice' ) ) {
             esc_html_e( 'WebinarIgnition Multi-Theme:', 'webinar-ignition' );
             ?></strong>
 					<?php 
-            printf( esc_html__( 'This registration page uses the %s theme for optimal design. Your site theme (%s) remains unchanged.', 'webinar-ignition' ), '<strong>Twenty Twenty-Five</strong>', '<strong>' . esc_html( wp_get_theme( $current_site_theme )->get( 'Name' ) ) . '</strong>' );
+            printf( 
+                /* translators: %1$s: theme name, %2$s: current theme name. */
+                esc_html__( 'This registration page uses the %1$s theme for optimal design. Your site theme (%2$s) remains unchanged.', 'webinar-ignition' ),
+                '<strong>Twenty Twenty-Five</strong>',
+                '<strong>' . esc_html( wp_get_theme( $current_site_theme )->get( 'Name' ) ) . '</strong>'
+             );
             ?>
 				</p>
 			</div>
@@ -957,7 +1056,9 @@ if ( !function_exists( 'webinarignition_should_switch_theme' ) ) {
 // Add settings for multi-theme feature
 if ( !function_exists( 'webinarignition_register_multi_theme_settings' ) ) {
     function webinarignition_register_multi_theme_settings() {
-        register_setting( 'webinarignition_settings', 'webinarignition_multi_theme_enabled' );
+        register_setting( 'webinarignition_settings', 'webinarignition_multi_theme_enabled', array(
+            'sanitize_callback' => 'sanitize_text_field',
+        ) );
         add_settings_section(
             'webinarignition_multi_theme_section',
             __( 'Multi-Theme Settings', 'webinar-ignition' ),
@@ -1041,6 +1142,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         $webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
         set_query_var( 'webinar_data', $webinar_data );
         set_query_var( 'webinar_id', $webinar_id );
+        set_query_var( 'webinarignition_page', 'registration' );
         $timeover = false;
         $site_url = get_site_url();
         $statusCheck = new stdClass();
@@ -1132,7 +1234,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         if ( isset( $input_get['trkorder'] ) ) {
             do_action( 'webinarignition_order_track_from_leads' );
         }
-        if ( $leadId && isset( $webinar_status ) ) {
+        if ( $lead_id && isset( $webinar_status ) ) {
             // Include page template based on lead status
             // Added following conditional block to temp fix issue for "live" webinars custom webinar page
             // Some JS scripts not loading properly as webinarignition_page sets to "live" instead of "webinar"
@@ -1486,7 +1588,7 @@ if ( !function_exists( 'webinarignition_display_auto_register_page' ) ) {
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         $name = sanitize_text_field( filter_input( INPUT_GET, 'n' ) );
         $email = ( isset( $_GET['e'] ) ? sanitize_email( filter_input( INPUT_GET, 'e', FILTER_SANITIZE_EMAIL ) ) : '' );
-        include 'lp/auto-register.php';
+        include_once 'lp/auto-register.php';
     }
 
 }
@@ -1684,24 +1786,21 @@ if ( !function_exists( 'webinarignition_display_thank_you_page' ) ) {
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         $full_path = get_site_url();
         $leadId = null;
-        // Check if 'lid' is in $_GET and sanitize it
-        if ( !empty( $_GET['lid'] ) ) {
-            $leadId = sanitize_text_field( wp_unslash( $_GET['lid'] ) );
-        } elseif ( !empty( $_COOKIE['we-trk-' . $webinarId] ) ) {
-            $leadId = sanitize_text_field( wp_unslash( $_COOKIE['we-trk-' . $webinarId] ) );
+        // Thank you page requires lead_id in the URL; do not fall back to cookie.
+        if ( empty( $_GET['lid'] ) || trim( sanitize_text_field( wp_unslash( $_GET['lid'] ) ) ) === '' ) {
+            wp_safe_redirect( $webinar_data->webinar_permalink );
+            exit;
         }
+        $leadId = sanitize_text_field( wp_unslash( $_GET['lid'] ) );
         // Sanitize 'email' from $_GET
         $email = ( !empty( $_GET['email'] ) ? sanitize_email( wp_unslash( $_GET['email'] ) ) : null );
         $is_lead_protected = !empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
         $db_table_name = $wpdb->prefix . 'webinarignition';
         $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$db_table_name} WHERE id = %d", $webinarId ), OBJECT );
-        // fix missing lid in live oneclick final url
+        // fix missing lid in live oneclick final url (email param can supply lead)
         if ( empty( $leadId ) && !empty( $email ) ) {
             $getLiveIDByEmail = webinarignition_live_get_lead_by_email( $webinarId, $email, $is_lead_protected );
-            $leadId = $getLiveIDByEmail->ID;
-        }
-        if ( !isset( $leadId ) || empty( $leadId ) ) {
-            $leadId = WebinarignitionManager::webinarignition_url_has_valid_lead_id();
+            $leadId = ( isset( $getLiveIDByEmail->ID ) ? $getLiveIDByEmail->ID : null );
         }
         $isAuto = webinarignition_is_auto( $webinar_data );
         if ( !empty( $leadId ) && !empty( $webinarId ) ) {
@@ -1927,13 +2026,15 @@ if ( !function_exists( 'webinarignition_register_frontend_scripts' ) ) {
             WEBINARIGNITION_VERSION,
             false
         );
-        wp_register_script(
-            'webinarignition_webinar_data_after_js',
-            $assets . 'js/webinar-data-after.js',
-            array('jquery'),
-            WEBINARIGNITION_VERSION,
-            false
-        );
+        if ( !wp_script_is( 'webinarignition_webinar_data_after_js', 'registered' ) ) {
+            wp_register_script(
+                'webinarignition_webinar_data_after_js',
+                $assets . 'js/webinar-data-after.js',
+                array('jquery'),
+                WEBINARIGNITION_VERSION,
+                false
+            );
+        }
         wp_register_script(
             'webinarignition_js_countdown',
             $assets . 'js/countdown.js',
@@ -2094,6 +2195,9 @@ if ( !function_exists( 'webinarignition_register_frontend_scripts' ) ) {
             WEBINARIGNITION_VERSION . '-' . time(),
             true
         );
+        wp_localize_script( 'webinarignition_webinar_modern_js', 'wi_data_mod', array(
+            'video_integration' => $webinar_data->video_integration,
+        ) );
         wp_register_script(
             'webinarignition_backup_js',
             $assets . 'js/backup.js',
@@ -2171,8 +2275,9 @@ if ( !function_exists( 'webinarignition_preview_auto_thankyou_page_scripts' ) ) 
 add_action( 'wp_enqueue_scripts', 'webinarignition_thank_you_page_scripts', 55 );
 if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
     function webinarignition_thank_you_page_scripts() {
-        if ( 'thank_you' === get_query_var( 'webinarignition_page' ) ) {
-            $webinar_data = get_query_var( 'webinar_data' );
+        $webinar_data = get_query_var( 'webinar_data' );
+        if ( 'thank_you' === get_query_var( 'webinarignition_page' ) || get_the_ID() == $webinar_data->custom_thankyou_page ) {
+            set_query_var( 'webinarignition_page', 'thank_you' );
             $webinarignition_page = get_query_var( 'webinarignition_page' );
             if ( empty( $webinar_data ) || empty( $webinarignition_page ) ) {
                 return;
@@ -3567,12 +3672,12 @@ if ( !function_exists( 'webinarignition_theme_test_page' ) ) {
                 $webinar_id = get_post_meta( $page->ID, 'webinarignitionx_webinar_id', true );
                 $current_theme = get_stylesheet();
                 echo '<tr>';
-                echo '<td><a href="' . get_permalink( $page->ID ) . '" target="_blank">' . esc_html( $page->post_title ) . '</a></td>';
+                echo '<td><a href="' . esc_url_raw( get_permalink( $page->ID ) ) . '" target="_blank">' . esc_html( $page->post_title ) . '</a></td>';
                 echo '<td>' . esc_html( $webinar_id ) . '</td>';
                 echo '<td>' . esc_html( $current_theme ) . '</td>';
                 echo '<td>';
-                echo '<button class="button test-theme-switch" data-post-id="' . $page->ID . '">Test Theme Switch</button> ';
-                echo '<a href="' . get_permalink( $page->ID ) . '" target="_blank" class="button">View Page</a>';
+                echo '<button class="button test-theme-switch" data-post-id="' . esc_html( $page->ID ) . '">Test Theme Switch</button> ';
+                echo '<a href="' . esc_url_raw( get_permalink( $page->ID ) ) . '" target="_blank" class="button">View Page</a>';
                 echo '</td>';
                 echo '</tr>';
             }
@@ -3596,7 +3701,7 @@ if ( !function_exists( 'webinarignition_theme_test_page' ) ) {
 				$.post(ajaxurl, {
 					action: "webinarignition_test_theme_switching",
 					post_id: postId,
-					security: "' . wp_create_nonce( 'webinarignition_ajax_nonce' ) . '"
+					security: "' . esc_html( wp_create_nonce( 'webinarignition_ajax_nonce' ) ) . '"
 				}, function(response) {
 					if (response.success) {
 						$("#debug-info").html("<pre>" + JSON.stringify(response.data, null, 2) + "</pre>");
@@ -3977,7 +4082,7 @@ if ( !function_exists( 'webinarignition_debug_theme_status' ) ) {
         );
         // Also add to HTML for easy viewing
         if ( !is_admin() && current_user_can( 'manage_options' ) ) {
-            echo '<!-- WebinarIgnition Theme Debug: ' . print_r( $debug_info, true ) . ' -->';
+            echo '<!-- WebinarIgnition Theme Debug: ' . esc_html( print_r( $debug_info, true ) ) . ' -->';
         }
     }
 
@@ -4015,7 +4120,7 @@ if ( !function_exists( 'webinarignition_intercept_theme_loading' ) ) {
             }
         } else {
             // Handle frontend requests
-            $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ) : '' );
+            $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ) : '' );
             if ( !empty( $request_uri ) && function_exists( 'get_page_by_path' ) ) {
                 $post = get_page_by_path( $request_uri );
                 if ( !$post ) {
@@ -4205,8 +4310,8 @@ if ( !function_exists( 'webinarignition_show_theme_status' ) ) {
         }
         // Show debug info in HTML comment
         echo "<!-- WebinarIgnition Debug:\n";
-        echo "Theme: {$current_theme}\n";
-        echo "Post ID: " . (( $post ? $post->ID : 'None' )) . "\n";
+        echo 'Theme: ' . esc_html( $current_theme ) . "\n";
+        echo 'Post ID: ' . esc_html( ( $post ? $post->ID : 'None' ) ) . "\n";
         echo "Registration Page: " . (( $is_registration_page ? 'YES' : 'NO' )) . "\n";
         echo "Expected: " . (( $is_registration_page ? 'twentytwentyfive' : 'astra' )) . "\n";
         echo "-->\n";
@@ -4285,7 +4390,7 @@ if ( !function_exists( 'webinarignition_admin_theme_switch' ) ) {
 // Also check if we're in a WordPress AJAX request to avoid interference
 if ( !is_admin() && !wp_doing_ajax() && !defined( 'DOING_CRON' ) ) {
     // Check if this might be a registration page request
-    $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ) : '' );
+    $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ) : '' );
     if ( !empty( $request_uri ) ) {
         // Try to detect registration page immediately
         $is_likely_registration = false;
@@ -5043,8 +5148,9 @@ if ( !function_exists( 'webinarignition_add_site_editor_link' ) ) {
                 $actions['site_editor'] = sprintf(
                     '<a href="%s" aria-label="%s">%s</a>',
                     esc_url( $site_editor_url ),
-                    esc_attr( sprintf( __( 'Edit "%s" in Site Editor' ), $post->post_title ) ),
-                    __( 'Site Editor' )
+                    /* translators: %s: post title. */
+                    esc_attr( sprintf( __( 'Edit "%s" in Site Editor', 'webinar-ignition' ), $post->post_title ) ),
+                    __( 'Site Editor', 'webinar-ignition' )
                 );
             }
         }

@@ -29,7 +29,7 @@ $lead         = webinarignition_get_lead_info( $lid, $results, false );
 if ( 'custom' === $results->ty_webinar_url ) {
 	$url = $results->ty_werbinar_custom_url;
 } else {
-	$url = get_permalink( $data->postID ) . '?live&lid=' . $lid;
+	$url = get_permalink( $data->postID ) . '?live&webinar&lid=' . $lid;
 }
 
 

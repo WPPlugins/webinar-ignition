@@ -887,19 +887,18 @@
 							});
 					}
 			}
-	
-			if (webinarData.currentPage == 'thank_you') {
+			if (webinarData.currentPage == 'thank_you' && !webinarData.isAuto && !webinarData.is_preview) {
 					function checkMasterSwitchStatus() {
 							var ajaxurl = window.MyAjax.ajaxurl;
-							var security = webinarData.security;
+							var security = webinarData.nonce;
 							var data = {
 									action: 'webinarignition_get_master_switch_status',
 									security: security,
-									id: webinarData.webinar_id
+									id: webinarData.webinarId
 							};
 							$.post(ajaxurl, data, function (results) {
 									if (results["webinar_switch_status"] != "countdown") {
-										window.location.href = window.location.href;
+										window.location.href = $("#webbyURL").val();
 									}
 							});
 					}

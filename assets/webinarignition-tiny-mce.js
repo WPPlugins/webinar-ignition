@@ -31,6 +31,7 @@
                 { text: 'Participation Reason', value: '{REASON}' },
                 { text: 'Title/Salutation', value: '{SALUTATION}' },
                 { text: 'Webinar URL', value: '{WEBINARURL}' },
+                { text: 'Webinar Description', value: '{WEBINARDESC}' },
                 { text: 'Webinar HTML link', value: '{LINK}' },
                 { text: 'Date', value: '{DATE}' },
                 { text: 'Title', value: '{TITLE}' },

@@ -29,8 +29,9 @@
 
 
 	$(document).on('ready', function() {
-			ajax_url = window.WEBINARIGNITION.ajax_url,
-			nonce = window.WEBINARIGNITION.nonce;
+		$('.wi_webinar_timezone_create').val(Intl.DateTimeFormat().resolvedOptions().timeZone);
+		ajax_url = window.WEBINARIGNITION.ajax_url,
+		nonce = window.WEBINARIGNITION.nonce;
 
 		jQuery(document).on('click', '#webinarignition-smtp-failed-notice .notice-dismiss', function() {
 			jQuery.ajax({

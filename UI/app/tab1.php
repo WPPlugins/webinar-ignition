@@ -285,11 +285,41 @@ if ( $getTotal_lp[0] == '' ) {
 // Get Total & Uniques
 $getTotal_ty = $data->total_ty;
 $getTotal_ty = explode( '%%', $getTotal_ty );
-$thank_you_preview_url = add_query_arg( array(
-    'thankyou' => '',
-    'lid'      => '[lead_id]',
-    'preview'  => 'true',
-), get_the_permalink( $data->postID ) );
+/**
+ * Build the Thank You preview URL.
+ *
+ * - If a dedicated Thank You page was created for this webinar
+ *   (`custom_thankyou_page` is set), use its real permalink.
+ * - If not (legacy webinars), fall back to the old behavior:
+ *   main webinar post URL with `?thankyou` so the legacy thankyou
+ *   template continues to work.
+ */
+$thank_you_preview_url = '';
+if ( class_exists( 'WebinarignitionManager' ) && !empty( $webinar_data ) ) {
+    $has_custom_ty_page = !empty( $webinar_data->custom_thankyou_page ) && get_post( $webinar_data->custom_thankyou_page );
+    if ( $has_custom_ty_page ) {
+        // New behavior: real dedicated Thank You page URL.
+        $thank_you_base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+        $thank_you_preview_url = add_query_arg( array(
+            'lid'     => '[lead_id]',
+            'preview' => 'true',
+        ), $thank_you_base_url );
+    } else {
+        // Legacy behavior for old webinars with no dedicated Thank You page.
+        $thank_you_preview_url = add_query_arg( array(
+            'thankyou' => '',
+            'lid'      => '[lead_id]',
+            'preview'  => 'true',
+        ), get_the_permalink( $data->postID ) );
+    }
+} else {
+    // Safety fallback: keep the original legacy behavior.
+    $thank_you_preview_url = add_query_arg( array(
+        'thankyou' => '',
+        'lid'      => '[lead_id]',
+        'preview'  => 'true',
+    ), get_the_permalink( $data->postID ) );
+}
 ?>
 
 		<a href="<?php 
@@ -693,7 +723,7 @@ $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignitio
 $statusCheck->name = '';
 $shortcode_string_old = "[wi_webinar id=\"{$ID}\"]";
 $shortcode_string_link_old = sprintf( ' %s <a href="https://webinarignition.tawk.help/article/shortcode-sign-up-widget-wi_webinar-id105-outdated" target="_blank">%s</a>', esc_html__( 'Outdated', 'webinar-ignition' ), esc_html__( 'Read more', 'webinar-ignition' ) );
-$shortcode_string = $shortcode_string_new = '[wi_webinar_block id="' . $ID . '" block="reg_optin_section" background_color="example: transparent, #000" contrast_color="example: #fff"]';
+$shortcode_string = $shortcode_string_new = '[wi_webinar_block id="' . $ID . '" block="reg_optin_section" readonly="false" background_color="example: transparent, #000" contrast_color="example: #fff"]';
 $shortcode_string_link = '';
 $is_eg_webinar = strtolower( $webinar_data->webinar_date ) === 'auto';
 $shortcode_string_link = sprintf( ' <a href="https://webinarignition.tawk.help/article/create-your-own-designed-webinar-landing-pages_webinar-registration-pages" target="_blank">%s</a>', esc_html__( 'Read more', 'webinar-ignition' ) );
@@ -1086,7 +1116,7 @@ esc_html_e( 'Copy & paste this code to the target website: Open the WebinarIgnit
 ?></p>
 		<textarea onclick="this.select()"
 			style="width:100%; height:250px;"><?php 
-echo esc_attr( wp_json_encode( $webinar_data, JSON_PRETTY_PRINT ) );
+echo esc_textarea( wp_json_encode( $webinar_data, JSON_PRETTY_PRINT ) );
 ?></textarea>
 	</div>
 

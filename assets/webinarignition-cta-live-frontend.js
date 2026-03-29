@@ -10,9 +10,13 @@
                 isPreview: false,
                 showNotifications: true,
                 socketEnabled: true,
-                pollingInterval: 2000
+                pollingInterval: 2000,
+                advancedIframeInstallUrl: '',
+                installAdvancedIframeText: 'Install Advanced Iframe',
+                isPremium: false,
+                firstCtaId: null
             };
-            
+
             this.settings = $.extend({}, this.defaults, options);
             this.displayedCTAs = {};
             this.pollingInterval = null;
@@ -21,48 +25,48 @@
             this.connectionTimeout = null;
             this.reconnectAttempts = 0;
             this.maxReconnectAttempts = 5;
-            
+
             this.init();
         }
-        
+
         init() {
             if (!this.shouldInitialize()) return;
-            
+
             this.cleanSessionStorage();
             this.setupEventHandlers();
             this.initializeCTAControls();
-            
+
             // If no MainHash present yet, fetch CTAs from backend
             try {
                 const mainHash = this.getMainHash && this.getMainHash();
                 if (!mainHash) {
                     this.fetchLatestCTAs();
                 }
-            } catch (e) {}
-            
+            } catch (e) { }
+
             // Check if third party server is enabled, otherwise use polling
             // console.log('Third party server enabled:', window.WEBINARIGNITION);
             if (window.WEBINARIGNITION?.enable_third_party_server !== "1") {
                 // console.log('Third party server disabled, using polling mechanism');
                 this.fallbackToPolling();
-                
+
             } else {
-                    // Try socket.io first, fallback to polling if it fails
+                // Try socket.io first, fallback to polling if it fails
                 // console.log('Third party server enabled: socket connection');
                 this.startSocketConnection();
             }
         }
-        
+
         shouldInitialize() {
             const { webinar } = this.settings;
             return (
-                webinar.hasOwnProperty('webinar_date') && 
+                webinar.hasOwnProperty('webinar_date') &&
                 webinar.hasOwnProperty('live_stats') &&
                 webinar.webinar_date !== 'AUTO' &&
                 webinar.live_stats !== 'disabled'
             );
         }
-        
+
         cleanSessionStorage() {
             for (let i = 0; i < sessionStorage.length; i++) {
                 const key = sessionStorage.key(i);
@@ -72,18 +76,19 @@
                 }
             }
         }
-        
+
         setupEventHandlers() {
             // Remove any existing handlers to prevent duplicates
             this.removeEventHandlers();
-            
+
             this.setupToggleBarHandler();
             this.setupSettingsIconHandler();
             this.setupToggleButtonHandler();
             this.setupReloadIframeHandler();
+            this.setupAdvancedIframeRefreshHandler();
             $(document).on('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]', () => {
                 if (typeof window.setWebinarPageDimensions === 'function') {
-                  window.setWebinarPageDimensions();
+                    window.setWebinarPageDimensions();
                 }
             });
         }
@@ -93,13 +98,21 @@
             $('body').off('click', '.settings-icon-air');
             $(document).off('click', '.toggle-btn');
             $(document).off('click', '.cta-reload-btn');
+            $(document).off('click', '.wi-advanced-iframe-refresh-btn');
         }
-        
+
+        setupAdvancedIframeRefreshHandler() {
+            $(document).on('click', '.wi-advanced-iframe-refresh-btn', (e) => {
+                e.preventDefault();
+                window.location.reload();
+            });
+        }
+
         setupToggleBarHandler() {
             $('body').on('click', '.cta-status-bar', () => {
                 let upperBar = $('#cta-controls-bar');
                 let icon = $('#sidebarToggleIconU');
-                
+
                 if (upperBar.hasClass('bar-closed')) {
                     this.openControlBar(upperBar, icon);
                 } else {
@@ -107,18 +120,18 @@
                 }
             });
         }
-        
+
         openControlBar(upperBar, icon) {
             upperBar.removeClass('bar-closed').animate({
                 height: upperBar.get(0).scrollHeight + 'px',
                 opacity: 1
             }, 300);
-            
+
             icon.html(
                 '<path d="M484.136 328.473 264.988 109.329c-5.064-5.064-11.816-7.844-19.172-7.844-7.208 0-13.964 2.78-19.02 7.844L7.852 328.265C2.788 333.333 0 340.089 0 347.297s2.784 13.968 7.852 19.032l16.124 16.124c5.064 5.064 11.824 7.86 19.032 7.86s13.964-2.796 19.032-7.86l183.852-183.852 184.056 184.064c5.064 5.06 11.82 7.852 19.032 7.852 7.208 0 13.96-2.792 19.028-7.852l16.128-16.132c10.488-10.492 10.488-27.568 0-38.06z" fill="#000000" opacity="1" data-original="#000000" class=""></path>'
             );
         }
-        
+
         closeControlBar(upperBar, icon) {
             upperBar.animate({
                 height: '0px',
@@ -126,30 +139,30 @@
             }, 300, () => {
                 upperBar.addClass('bar-closed');
             });
-            
+
             icon.html(
                 '<path d="M225.923 354.706c-8.098 0-16.195-3.092-22.369-9.263L9.27 151.157c-12.359-12.359-12.359-32.397 0-44.751 12.354-12.354 32.388-12.354 44.748 0l171.905 171.915 171.906-171.909c12.359-12.354 32.391-12.354 44.744 0 12.365 12.354 12.365 32.392 0 44.751L248.292 345.449c-6.177 6.172-14.274 9.257-22.369 9.257z" fill="#000000" opacity="1" data-original="#000000" class=""></path>'
             );
         }
-        
+
         applyIframeVersion(containerSelector, version) {
-			try {
-				if (!version) return;
-				var $container = $(containerSelector);
-				if (!$container || !$container.length) return;
-				$container.find('iframe').each(function() {
-					var $iframe = $(this);
-					var src = $iframe.attr('src') || '';
-					if (!src) return;
-					var newSrc = src.replace(/[?&]wi_ver=[^&]*/, '');
-					var hasQuery = newSrc.indexOf('?') !== -1;
-					newSrc += (hasQuery ? '&' : '?') + 'wi_ver=' + encodeURIComponent(version);
-					if (newSrc !== src) {
-						$iframe.attr('src', newSrc);
-					}
-				});
-			} catch(err) {}
-		}
+            try {
+                if (!version) return;
+                var $container = $(containerSelector);
+                if (!$container || !$container.length) return;
+                $container.find('iframe').each(function () {
+                    var $iframe = $(this);
+                    var src = $iframe.attr('src') || '';
+                    if (!src) return;
+                    var newSrc = src.replace(/[?&]wi_ver=[^&]*/, '');
+                    var hasQuery = newSrc.indexOf('?') !== -1;
+                    newSrc += (hasQuery ? '&' : '?') + 'wi_ver=' + encodeURIComponent(version);
+                    if (newSrc !== src) {
+                        $iframe.attr('src', newSrc);
+                    }
+                });
+            } catch (err) { }
+        }
         setupSettingsIconHandler() {
             $('body').on('click', '.settings-icon-air', (e) => {
                 e.preventDefault();
@@ -159,19 +172,25 @@
                 window.open(consoleUrl, '_blank');
             });
         }
-        
+
         setupToggleButtonHandler() {
             $(document).on('click', '.toggle-btn', (e) => {
                 const button = $(e.target).closest('.toggle-btn');
+                const ctaId = button.closest('.cta-toggle').data('cta-id');
+                // Check if user is premium and this is not the first CTA
+                if (!this.settings.isPremium && ctaId !== 1) {
+                    this.showPremiumUpgradeMessage();
+                    return;
+                }
+                
                 // Removed wi_webinar_refresh trigger to prevent content refresh on toggle
 
-                const ctaId = button.closest('.cta-toggle').data('cta-id');
                 const isCurrentlyActive = button.hasClass('active');
                 console.log("Current active: ", isCurrentlyActive);
                 const newState = isCurrentlyActive ? 'off' : 'on';
-        
+
                 console.log("CTA status value: ", newState);
-                
+
                 this.updateCTAState(ctaId, newState, button);
             });
 
@@ -182,24 +201,33 @@
                 const ctaToggle = button.closest('.cta-toggle');
                 const toggleBtn = ctaToggle.find('.toggle-btn');
                 const ctaId = ctaToggle.data('cta-id');
-                
+                // Check if user is premium and this is not the first CTA
+                if (!this.settings.isPremium && ctaId !== 1) {
+                    this.showPremiumUpgradeMessage();
+                    return;
+                }
+
                 // Trigger the same logic as the toggle button
                 const isCurrentlyActive = toggleBtn.hasClass('active');
                 const newState = isCurrentlyActive ? 'off' : 'on';
-                
+
                 this.updateCTAState(ctaId, newState, toggleBtn);
             });
         }
-        
+
         setupReloadIframeHandler() {
             $(document).on('click', '.cta-reload-btn', (e) => {
-                e.preventDefault();
                 const button = $(e.target).closest('.cta-reload-btn');
                 const ctaToggle = button.closest('.cta-toggle');
                 const ctaId = ctaToggle.data('cta-id');
-                
+                // Check if user is premium and this is not first CTA
+                if (!this.settings.isPremium && ctaId !== 1) {
+                    this.showPremiumUpgradeMessage();
+                    return;
+                }
+
                 if (!ctaId) return;
-                
+
                 // First, bump version on server so all clients will pick it up via polling
                 try {
                     $.ajax({
@@ -216,17 +244,15 @@
                             if (resp && resp.success && resp.data && resp.data.iframe_ver) {
                                 const ver = resp.data.iframe_ver;
                                 const ctaPosition = resp.data.cta_position;
-                                console.log('_____________________ctaPosition', ctaPosition);
                                 // Apply iframe version to overlay CTAs (even if hidden)
                                 const overlayCTA = $(`#overlayCta${ctaId}`);
                                 const orderBTN = $(`#orderBTN${ctaId}`);
                                 const sidebarCTA = $(`#tab-new-tab-content${ctaId}`);
-                                
+
                                 // Check if overlay CTA exists (reload even if hidden)
                                 if (overlayCTA.length && orderBTN.length) {
-                                    console.log('_____________________applyIframeVersion overlayCTA', ver);
                                     this.applyIframeVersion(`#orderBTNCopy${ctaId}`, ver);
-                                    
+
                                     // When overlay CTA is reloaded, unhide it if it was hidden
                                     const showIcon = $(`.cta-overlay-show-icon[data-cta-id="${ctaId}"]`);
                                     if (showIcon.length && showIcon.is(':visible')) {
@@ -235,39 +261,38 @@
                                         showIcon.hide();
                                     }
                                 }
-                                
+
                                 // Check if sidebar CTA exists (reload even if not visible in tab)
                                 if (sidebarCTA.length && ctaPosition === 'outer') {
-                                    console.log('_____________________applyIframeVersion sidebarCTA', ver);
                                     this.applyIframeVersion(`#tab-new-tab-content${ctaId} .orderBTNCopy`, ver);
-                                    
+
                                     // Activate the reloaded CTA tab if sidebar is visible
                                     this.activateSidebarCTATab(ctaId);
                                 }
-                                
+
                                 if (window.liveCtas && window.liveCtas[ctaId]) {
                                     window.liveCtas[ctaId].iframe_ver = ver;
                                 }
                             }
                         }
                     });
-                } catch(err) {
+                } catch (err) {
                     console.error('Error bumping CTA version:', err);
                 }
-                
+
                 try {
                     // Overlay CTA iframes - reload even if hidden
                     const overlayCTA = $(`#overlayCta${ctaId}`);
                     const orderBTN = $(`#orderBTN${ctaId}`);
                     // Check if overlay CTA exists (reload even if hidden)
                     if (overlayCTA.length && orderBTN.length) {
-                        $(`#orderBTNCopy${ctaId} iframe`).each(function() {
+                        $(`#orderBTNCopy${ctaId} iframe`).each(function () {
                             const $iframe = $(this);
                             const currentSrc = $iframe.attr('src') || '';
                             if (!currentSrc && this.contentWindow) {
-                                try { 
-                                    this.contentWindow.location.reload(); 
-                                } catch(ex) {
+                                try {
+                                    this.contentWindow.location.reload();
+                                } catch (ex) {
                                     console.error('Error reloading iframe content window:', ex);
                                 }
                                 return;
@@ -280,7 +305,7 @@
                                 $iframe.attr('src', newSrc);
                             }
                         });
-                        
+
                         // When overlay CTA is reloaded, unhide it if it was hidden
                         const showIcon = $(`.cta-overlay-show-icon[data-cta-id="${ctaId}"]`);
                         if (showIcon.length && showIcon.is(':visible')) {
@@ -289,17 +314,17 @@
                             showIcon.hide();
                         }
                     }
-                    
+
                     // Sidebar/tab CTA iframes - reload if exists
                     const sidebarCTA = $(`#tab-new-tab-content${ctaId}`);
                     if (sidebarCTA.length) {
-                        $(`#tab-new-tab-content${ctaId} .orderBTNCopy iframe`).each(function() {
+                        $(`#tab-new-tab-content${ctaId} .orderBTNCopy iframe`).each(function () {
                             const $iframe = $(this);
                             const currentSrc = $iframe.attr('src') || '';
                             if (!currentSrc && this.contentWindow) {
-                                try { 
-                                    this.contentWindow.location.reload(); 
-                                } catch(ex) {
+                                try {
+                                    this.contentWindow.location.reload();
+                                } catch (ex) {
                                     console.error('Error reloading iframe content window:', ex);
                                 }
                                 return;
@@ -312,17 +337,17 @@
                                 $iframe.attr('src', newSrc);
                             }
                         });
-                        
+
                         // Activate the reloaded CTA tab if sidebar is visible
                         this.activateSidebarCTATab(ctaId);
                     }
-                } catch(err) {
+                } catch (err) {
                     console.error('Error reloading iframes:', err);
                 }
             });
         }
-        
-            updateCTAState(ctaId, newState, button) {
+
+        updateCTAState(ctaId, newState, button) {
             $.ajax({
                 url: ajaxurl,
                 method: 'GET',
@@ -337,16 +362,16 @@
                     if (response.success) {
                         button.toggleClass('active');
                         button.css('background', newState === 'on' ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)');
-                        
+
                         // Update the hide-show button icon
                         const ctaToggle = button.closest('.cta-toggle');
                         const hideShowBtn = ctaToggle.find('.hide-show-cta-btn');
                         this.updateHideShowButtonIcon(hideShowBtn, newState === 'on');
-                        
+
                         if (window.liveCtas && window.liveCtas[ctaId]) {
                             window.liveCtas[ctaId].air_toggle = newState;
                         }
-                        
+
                         // Manually show/hide the CTA without refreshing content
                         // Hash no longer includes air_toggle, so polling won't detect this change
                         console.log(`Toggle CTA ${ctaId} to ${newState} without content refresh`);
@@ -365,12 +390,12 @@
                                 this.hideOuterCTA(ctaId);
                             }
                         }
-                        
+
                         // Show success notification
                         if (this.settings.showNotifications) {
                             this.showNotification(`CTA ${newState === 'on' ? 'enabled' : 'disabled'}`, 'success', 2000);
                         }
-                        
+
                         // Update page dimensions after hiding/showing
                         setTimeout(() => {
                             if (typeof window.setWebinarPageDimensions === 'function') {
@@ -393,19 +418,80 @@
                 }
             });
         }
-        
+
         updateHideShowButtonIcon(hideShowBtn, isActive) {
             const eyeIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="currentColor"/>
             </svg>`;
-            
+
             const eyeSlashIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.17 2.17C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z" fill="currentColor"/>
             </svg>`;
-            
+
             hideShowBtn.html(isActive ? eyeIcon : eyeSlashIcon);
         }
-        
+
+        showPremiumUpgradeMessage() {
+            const upgradeUrl = window.WEBINARIGNITION?.upgrade_url || '/wp-admin/admin.php?page=webinarignition-dashboard-pricing';
+            const message = `
+                <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                     background: white; padding: 30px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); 
+                     z-index: 10000; max-width: 400px; text-align: center;" id="premium-modal">
+                    <h3 style="margin: 0 0 15px 0; color: #333;">${window.WEBINARIGNITION?.translations?.premium_feature || 'Premium Feature'}</h3>
+                    <p style="margin: 0 0 20px 0; color: #666; line-height: 1.5;">
+                        ${window.WEBINARIGNITION?.translations?.multiple_cta_premium_message || 'Multiple CTA controls are available in Premium version. Upgrade to unlock all CTA features and enhance your webinar experience.'}
+                    </p>
+                    <div style="display: flex; gap: 10px; justify-content: center;">
+                        <a href="${upgradeUrl}" target="_blank" 
+                           style="background: #e64f1d; color: white; padding: 10px 20px; 
+                                  text-decoration: none; border-radius: 5px; display: inline-block;">
+                            ${window.WEBINARIGNITION?.translations?.upgrade_to_premium || 'Upgrade to Premium'}
+                        </a>
+                        <button onclick="document.getElementById('premium-modal').remove(); document.getElementById('premium-overlay').remove();" 
+                           style="background: #f0f0f0; color: #333; padding: 10px 20px; 
+                                  border: none; border-radius: 5px; cursor: pointer;">
+                            ${window.WEBINARIGNITION?.translations?.maybe_later || 'Maybe Later'}
+                        </button>
+                    </div>
+                </div>
+                <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+                     background: rgba(0,0,0,0.5); z-index: 9999;" 
+                     onclick="document.getElementById('premium-modal').remove(); document.getElementById('premium-overlay').remove();" id="premium-overlay"></div>
+            `;
+            $('body').append(message);
+        }
+
+        // Static method for premium upgrade message
+        static showPremiumUpgradeMessage() {
+            const upgradeUrl = window.WEBINARIGNITION?.upgrade_url || '/wp-admin/admin.php?page=webinarignition-dashboard-pricing';
+            const message = `
+                <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                     background: white; padding: 30px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); 
+                     z-index: 10000; max-width: 400px; text-align: center;" id="premium-modal-static">
+                    <h3 style="margin: 0 0 15px 0; color: #333;">${window.WEBINARIGNITION?.translations?.premium_feature || 'Premium Feature'}</h3>
+                    <p style="margin: 0 0 20px 0; color: #666; line-height: 1.5;">
+                        ${window.WEBINARIGNITION?.translations?.multiple_cta_premium_message || 'Multiple CTA controls are available in Premium version. Upgrade to unlock all CTA features and enhance your webinar experience.'}
+                    </p>
+                    <div style="display: flex; gap: 10px; justify-content: center;">
+                        <a href="${upgradeUrl}" target="_blank" 
+                           style="background: #e64f1d; color: white; padding: 10px 20px; 
+                                  text-decoration: none; border-radius: 5px; display: inline-block;">
+                            ${window.WEBINARIGNITION?.translations?.upgrade_to_premium || 'Upgrade to Premium'}
+                        </a>
+                        <button onclick="document.getElementById('premium-modal-static').remove(); document.getElementById('premium-overlay-static').remove();" 
+                           style="background: #f0f0f0; color: #333; padding: 10px 20px; 
+                                  border: none; border-radius: 5px; cursor: pointer;">
+                            ${window.WEBINARIGNITION?.translations?.maybe_later || 'Maybe Later'}
+                        </button>
+                    </div>
+                </div>
+                <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+                     background: rgba(0,0,0,0.5); z-index: 9999;" 
+                     onclick="document.getElementById('premium-modal-static').remove(); document.getElementById('premium-overlay-static').remove();" id="premium-overlay-static"></div>
+            `;
+            $('body').append(message);
+        }
+
         initializeCTAControls() {
             const controlBar = `
                 <div id="cta-controls-bar">
@@ -424,9 +510,9 @@
                     </div>		
                 </div>
             `;
-            
+
             $('#cta-toggle-parent-container').append(controlBar);
-            
+
             setTimeout(() => {
                 if (typeof window.setWebinarPageDimensions === 'function') {
                     window.setWebinarPageDimensions();
@@ -437,41 +523,60 @@
         detectIframeInCTA(cta) {
             // Check both showHTML (for active CTAs) and response (for inactive CTAs)
             const htmlContent = cta.showHTML || cta.response || '';
-            
+
             // Return false if no content
             if (!htmlContent || !htmlContent.trim()) {
                 return false;
             }
-            
+
             // Direct HTML iframe/embed detection
-            const hasDirectIframe = 
+            const hasDirectIframe =
                 /<iframe[\s>]/i.test(htmlContent) ||          // iframe tags
                 /<embed[\s>]/i.test(htmlContent) ||           // embed tags  
                 /<object[\s>]/i.test(htmlContent);            // object tags
-        
+
             // Common embed platform detection
             const hasEmbedPlatform =
                 /youtube\.com\/embed|youtube-nocookie\.com\/embed|youtu\.be/i.test(htmlContent) || // YouTube
                 /player\.vimeo\.com\/video/i.test(htmlContent) ||                                  // Vimeo
                 /wistia\.com\/embed/i.test(htmlContent) ||                                         // Wistia
                 /loom\.com\/embed/i.test(htmlContent);                                             // Loom
-        
+
             // WordPress shortcode detection (more specific patterns)
-            const hasShortcode = 
+            const hasShortcode =
                 /\[(youtube|vimeo|video|wpvideo|embed|iframe|wistia|loom|jwplayer|brightcove)\s[^\]]*\]/i.test(htmlContent) || // Specific shortcodes with attributes
                 /\[advanced_iframe[^\]]*\]/i.test(htmlContent);                                                                   // Advanced iframe shortcode
-        
+
             const result = hasDirectIframe || hasEmbedPlatform || hasShortcode;
-            
+
             return result;
         }
-        
+
+        /**
+         * Returns HTML for "Install Advanced Iframe" block when CTA content uses [advanced_iframe] shortcode but plugin is inactive.
+         * Includes install link and refresh-after-activate message.
+         */
+        getInstallAdvancedIframeMarkup() {
+            const url = this.settings.advancedIframeInstallUrl || (typeof window.WEBINARIGNITION !== 'undefined' && window.WEBINARIGNITION.advanced_iframe_install_url) || '';
+            const text = this.settings.installAdvancedIframeText || (typeof window.WEBINARIGNITION !== 'undefined' && window.WEBINARIGNITION.install_advanced_iframe_text) || 'Install Advanced Iframe';
+            const refreshMsg = 'After installing and activating, refresh this page to see your content.';
+            const refreshBtn = 'Refresh page';
+            if (!url) {
+                return '<p class="wi-advanced-iframe-message">' + refreshMsg + '</p>';
+            }
+            return '<div class="wi-advanced-iframe-install-block">' +
+                '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="wi-advanced-iframe-btn">' + text + '</a>' +
+                '<p class="wi-advanced-iframe-refresh-msg">' + refreshMsg + '</p>' +
+                '<button type="button" class="wi-advanced-iframe-refresh-btn">' + refreshBtn + '</button>' +
+                '</div>';
+        }
+
         updateCTAControls(liveCtas) {
             const toggleContainer = $('#cta-toggle-container');
             const currentStates = {};
-            
+
             // Store current states for comparison
-            toggleContainer.find('.cta-toggle').each(function() {
+            toggleContainer.find('.cta-toggle').each(function () {
                 const ctaId = $(this).data('cta-id');
                 const toggleBtn = $(this).find('.toggle-btn');
                 const tabText = toggleBtn.find('span').text().replace(/^\d+\.\s*/, ''); // Extract tab text without CTA ID
@@ -481,20 +586,20 @@
                     tabText: tabText
                 };
             });
-            
+
             // Check if we need to update anything
             let needsUpdate = false;
             const ctaIds = Object.keys(liveCtas);
-            
+
             for (const ctaId in liveCtas) {
                 if (liveCtas.hasOwnProperty(ctaId)) {
                     const cta = liveCtas[ctaId];
                     const isActive = cta.air_toggle === "on";
                     const positionText = (cta.cta_position === 'overlay' ? '(overlay)' : '(sidebar)').trim();
                     const tabText = cta.tab_text || 'No tab found.';
-                    
-                    if (!currentStates[ctaId] || 
-                        currentStates[ctaId].position !== positionText || 
+
+                    if (!currentStates[ctaId] ||
+                        currentStates[ctaId].position !== positionText ||
                         currentStates[ctaId].active !== isActive ||
                         currentStates[ctaId].tabText !== tabText) {
                         needsUpdate = true;
@@ -509,21 +614,22 @@
                     }
                 }
             }
-            
+
             // Only update if something changed
             if (!needsUpdate && ctaIds.length === Object.keys(currentStates).length) {
                 return;
             }
-            
+
             toggleContainer.empty();
 
             console.log("Live ctas: ", liveCtas);
-            
+
             for (const ctaId in liveCtas) {
                 if (liveCtas.hasOwnProperty(ctaId)) {
                     const cta = liveCtas[ctaId];
                     const isActive = cta.air_toggle === "on";
-                    
+                    const isNonPremiumCTA = !this.settings.isPremium && ctaId !== "1";
+
                     const positionText = (cta.cta_position === 'overlay' ? '(overlay)' : '(sidebar)').trim();
                     const tab_text = cta.tab_text || 'No tab found.';
                     const ctaIds = Object.keys(liveCtas);
@@ -533,27 +639,27 @@
                     const hasIframe = true;
                     // console.log("CTA ID: ", ctaIds);
 
-                    console.log("hasIframe: ",hasIframe);
-                    
+                    // console.log("hasIframe: ", hasIframe);
+
                     const toggleButton = `
-                        <div class="cta-toggle" data-cta-id="${ctaId}">
-                            <button class="hide-show-cta-btn" type="button" title="Hide/Show CTA" aria-label="Hide/Show CTA" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2);border-top-left-radius: 8px;border-bottom-left-radius: 8px;border-top-right-radius:0px;border-bottom-right-radius:0px; background:#fff;color:#111;cursor:pointer">
-                                ${isActive ? 
-                                    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <div class="cta-toggle ${isNonPremiumCTA ? 'non-premium-cta' : ''}" data-cta-id="${ctaId}">
+                            <button class="hide-show-cta-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="Hide/Show CTA" aria-label="Hide/Show CTA" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2);border-top-left-radius: 8px;border-bottom-left-radius: 8px;border-top-right-radius:0px;border-bottom-right-radius:0px; background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
+                                ${isActive ?
+                            `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="currentColor"/>
-                                    </svg>` : 
-                                    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    </svg>` :
+                            `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.17 2.17C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z" fill="currentColor"/>
                                     </svg>`
-                                }    
+                        }    
                             </button>
-                            <button class="toggle-btn tooltip-btn ${isActive ? 'active' : ''}" 
-                                    style="padding: 5px 10px; background: ${isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)'}; 
-                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;': 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: pointer;" data-tooltip="${positionText}" data-status="${isActive ? 'on' : 'off'}">
+                            <button class="toggle-btn tooltip-btn ${isActive ? 'active' : ''} ${isNonPremiumCTA ? 'disabled-btn' : ''}" 
+                                    style="padding: 5px 10px; background: ${isNonPremiumCTA ? '#ccc' : (isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)')}; 
+                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;' : 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: ${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};" data-tooltip="${positionText}" data-status="${isActive ? 'on' : 'off'}">
                                         <span>${ctaId}. ${tab_text}</span>
                             </button>
                             ${hasIframe ? `
-                                <button class="cta-reload-btn" type="button" title="Reload iframe" aria-label="Reload iframe" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2); border-top-right-radius: 8px;border-bottom-right-radius: 8px; border-top-left-radius: 0px; border-bottom-left-radius: 0px;background:#fff;color:#111;cursor:pointer">
+                                <button class="cta-reload-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="Reload iframe" aria-label="Reload iframe" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2); border-top-right-radius: 8px;border-bottom-right-radius: 8px; border-top-left-radius: 0px; border-bottom-left-radius: 0px;background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline points="23 4 23 10 17 10"></polyline>
                                         <polyline points="1 20 1 14 7 14"></polyline>
@@ -564,12 +670,35 @@
                         </div>
                         ${!isLastCTA ? '<hr class="hr-line-on-off">' : ''}
                     `;
-                    
+
                     toggleContainer.append(toggleButton);
+                    
+                    // Add premium badge for non-premium CTAs
+                    if (isNonPremiumCTA) {
+                        const badgeId = `premium-badge-${ctaId}`;
+                        toggleContainer.find(`[data-cta-id="${ctaId}"]`).append(`
+                            <div id="${badgeId}" style="position: absolute; top: -8px; right: -8px; background: #ff6b35; color: white; 
+                                 border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; 
+                                 justify-content: center; font-size: 10px; font-weight: bold; cursor: pointer;" 
+                                 title="Premium Feature">
+                                $
+                            </div>
+                        `);
+                        
+                        // Attach click event listener after DOM is ready
+                        $(document).on('click', `#${badgeId}`, function() {
+                            if (typeof WebinarCTAManager !== 'undefined' && WebinarCTAManager.showPremiumUpgradeMessage) {
+                                WebinarCTAManager.showPremiumUpgradeMessage();
+                            } else {
+                                // Fallback: show a simple alert if class is not available
+                                alert(window.WEBINARIGNITION?.translations?.multiple_cta_premium_message || 'Multiple CTA controls are available in Premium version. Upgrade to unlock all CTA features.');
+                            }
+                        });
+                    }
                 }
             }
         }
-        
+
         // startPolling() {
         //     this.pollWebinarStatus({
         //         data: {
@@ -582,7 +711,7 @@
         //         }
         //     });
         // }
-        
+
         // pollWebinarStatus(options) {
         //     const settings = $.extend({
         //         method: 'GET',
@@ -591,7 +720,7 @@
         //         data: {},
         //         url: ajaxurl
         //     }, options);
-            
+
         //     const poll = () => {
         //         $.ajax({
         //             url: settings.url,
@@ -608,7 +737,7 @@
         //             }
         //         });
         //     };
-            
+
         //     poll();
         // }
 
@@ -618,7 +747,7 @@
             console.log('Socket.io available:', typeof io !== 'undefined');
             console.log('Socket.io enabled:', this.settings.socketEnabled);
             console.log('Third party server enabled:', window.WEBINARIGNITION?.enable_third_party_server);
-            
+
             // // Check if third party server is enabled
             // if (window.WEBINARIGNITION?.enable_third_party_server === 1) {
             //     console.log('Third party server is enabled, using socket connection');
@@ -627,7 +756,7 @@
             //     this.fallbackToPolling();
             //     return;
             // }
-            
+
             if (typeof io === 'undefined' || !this.settings.socketEnabled) {
                 console.warn('Socket.io not available or disabled, falling back to polling');
                 this.fallbackToPolling();
@@ -637,7 +766,7 @@
             try {
                 const socketUrl = 'https://nodejs-small-wildflower-8030.fly.dev/';
                 console.log('Socket URL:', socketUrl);
-                
+
                 // Socket.io connection with proper configuration
                 this.socket = io(socketUrl, {
                     transports: ['websocket', 'polling'],
@@ -651,23 +780,23 @@
                     reconnectionDelayMax: 5000,
                     maxReconnectionAttempts: 5
                 });
-                
+
                 // Connection state management
                 this.connectionState = 'connecting';
                 this.reconnectAttempts = 0;
                 this.maxReconnectAttempts = 5;
-                
+
                 this.socket.on('connect', () => {
                     console.log('Socket.io connected for real-time CTA updates');
                     this.connectionState = 'connected';
                     this.reconnectAttempts = 0;
-                    
+
                     // Clear any existing connection timeout
                     if (this.connectionTimeout) {
                         clearTimeout(this.connectionTimeout);
                         this.connectionTimeout = null;
                     }
-                    
+
                     // Authenticate with the server
                     this.socket.emit('authenticate', {
                         webinar_id: this.settings.webinar.id,
@@ -676,24 +805,24 @@
                         user_role: window.WEBINARIGNITION?.current_user?.roles || 'viewer'
                     });
                 });
-                
+
                 this.socket.on('authenticated', (data) => {
                     console.log('Socket authentication successful');
                     this.connectionState = 'authenticated';
                     // Join the specific webinar room
                     this.socket.emit('join_webinar', this.settings.webinar.id);
                 });
-                
+
                 this.socket.on('authentication_failed', (error) => {
                     console.error('Socket authentication failed:', error);
                     this.socket.disconnect();
                     // this.fallbackToPolling();
                 });
-                
+
                 // Listen for CTA updates from the Socket.io server
                 this.socket.on('cta_updated', (data) => {
                     console.log('CTA Updated via Socket.io:', data);
-                    
+
                     // Handle the CTA update data
                     if (data && data.ctas) {
                         this.handleCTAsUpdate(data.ctas);
@@ -704,18 +833,18 @@
                         // If no CTA data, fetch fresh data
                         this.fetchLatestCTAs();
                     }
-                    
+
                     // Show notification if enabled
                     if (this.settings.showNotifications !== false) {
                         this.showNotification('CTA has been updated!', 'success', 2000);
                     }
                 });
-                
+
                 this.socket.on('cta_toggle_changed', (data) => {
                     console.log('CTA toggle changed:', data);
                     this.handleCTAToggleChange(data.cta_id, data.new_state);
                 });
-                
+
                 // Listen for general webinar updates
                 this.socket.on('webinar_updated', (data) => {
                     console.log('Webinar updated via Socket.io:', data);
@@ -723,36 +852,36 @@
                         this.handleCTAsUpdate(data.live_ctas);
                     }
                 });
-                
+
                 // Listen for specific CTA changes
                 this.socket.on('cta_added', (data) => {
                     console.log('CTA added via Socket.io:', data);
                     this.showNotification('New CTA added!', 'success', 2000);
                     this.fetchLatestCTAs(); // Fetch fresh data
                 });
-                
+
                 this.socket.on('cta_removed', (data) => {
                     console.log('CTA removed via Socket.io:', data);
                     this.showNotification('CTA removed!', 'info', 2000);
                     this.fetchLatestCTAs(); // Fetch fresh data
                 });
-                
+
                 this.socket.on('webinar_closed', () => {
                     console.log('Webinar closed via Socket.io');
                     window.location.reload();
                 });
-                
+
                 this.socket.on('reconnect_attempt', (attemptNumber) => {
                     console.log(`Attempting to reconnect Socket.io... (attempt ${attemptNumber})`);
                     this.connectionState = 'reconnecting';
                     this.reconnectAttempts = attemptNumber;
                 });
-                
+
                 this.socket.on('reconnect', (attemptNumber) => {
                     console.log(`Socket.io reconnected after ${attemptNumber} attempts`);
                     this.connectionState = 'connected';
                     this.reconnectAttempts = 0;
-                    
+
                     // Re-authenticate and re-join rooms
                     this.socket.emit('authenticate', {
                         webinar_id: this.settings.webinar.id,
@@ -761,17 +890,17 @@
                         user_role: window.WEBINARIGNITION?.current_user?.roles || 'viewer'
                     });
                 });
-                
+
                 this.socket.on('reconnect_failed', () => {
                     console.error('Socket.io reconnection failed after maximum attempts');
                     this.connectionState = 'failed';
                     this.fallbackToPolling();
                 });
-                
+
                 this.socket.on('disconnect', (reason) => {
                     console.log('Socket.io disconnected:', reason);
                     this.connectionState = 'disconnected';
-                    
+
                     if (reason === 'io server disconnect') {
                         // Server forced disconnect, may need to reauthenticate
                         this.socket.connect();
@@ -780,11 +909,11 @@
                         return;
                     }
                 });
-                
+
                 this.socket.on('error', (error) => {
                     console.error('Socket.io error:', error);
                 });
-                
+
                 // Set timeout to detect connection issues
                 // this.connectionTimeout = setTimeout(() => {
                 //     if (this.connectionState !== 'connected' && this.connectionState !== 'authenticated') {
@@ -792,7 +921,7 @@
                 //         this.fallbackToPolling();
                 //     }
                 // }, 10000);
-                
+
             } catch (error) {
                 console.error('Socket.io initialization failed:', error);
                 // this.fallbackToPolling();
@@ -802,22 +931,22 @@
         // Handle CTA updates from Socket.io
         handleCTAsUpdate(liveCtas) {
             this.updateCTAControls(liveCtas);
-            
+
             const ctaIdsToUpdate = new Set();
             const currentCTAs = {};
-            
+
             for (const ctaId in liveCtas) {
                 currentCTAs[ctaId] = true;
                 const cta = liveCtas[ctaId];
                 const storedHash = this.getCTAHash(ctaId);
                 const currentHash = cta.hash;
-                
+
                 if (!storedHash || storedHash !== currentHash) {
                     ctaIdsToUpdate.add(ctaId);
                     this.setCTAHash(ctaId, currentHash);
                 }
             }
-            
+
             // Remove CTAs that are no longer in the response
             for (const displayedId in this.displayedCTAs) {
                 if (!currentCTAs[displayedId]) {
@@ -826,14 +955,14 @@
                     this.removeCTAHash(displayedId);
                 }
             }
-            
+
             // Process each CTA
             if (Object.keys(liveCtas).length > 0) {
                 for (const ctaId in liveCtas) {
                     if (liveCtas.hasOwnProperty(ctaId)) {
                         this.displayedCTAs[ctaId] = true;
                         const cta = liveCtas[ctaId];
-                        
+
                         if (cta.cta_position === 'overlay') {
                             this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
                         } else if (cta.cta_position === 'outer') {
@@ -853,14 +982,14 @@
             if (!current_user || !Array.isArray(current_user) || !current_user.includes('administrator')) {
                 return; // Don't show notification if user is not an admin
             }
-            
+
             // Remove any existing notifications
             $('.wi-socket-notification').remove();
-            
-            const notificationClass = type === 'error' ? 'wi-notification-error' : 
-                                   type === 'success' ? 'wi-notification-success' : 
-                                   'wi-notification-info';
-            
+
+            const notificationClass = type === 'error' ? 'wi-notification-error' :
+                type === 'success' ? 'wi-notification-success' :
+                    'wi-notification-info';
+
             const notification = $(`
                 <div class="wi-socket-notification ${notificationClass}" style="
                     position: fixed;
@@ -879,9 +1008,9 @@
                     ${message}
                 </div>
             `);
-            
+
             $('body').append(notification);
-            
+
             // Auto-remove after duration
             setTimeout(() => {
                 notification.fadeOut(300, () => {
@@ -894,19 +1023,19 @@
         fallbackToPolling() {
             console.log('Falling back to polling mechanism');
             this.connectionState = 'polling';
-            
+
             // Disconnect socket if connected
             if (this.socket) {
                 this.socket.disconnect();
                 this.socket = null;
             }
-            
+
             // Clear socket timeout
             if (this.connectionTimeout) {
                 clearTimeout(this.connectionTimeout);
                 this.connectionTimeout = null;
             }
-            
+
             // Start polling
             this.startPolling();
         }
@@ -916,13 +1045,13 @@
             if (this.pollingInterval) {
                 clearInterval(this.pollingInterval);
             }
-            
+
             this.pollWebinarStatus({
                 data: {
                     action: 'webinarignition_broadcast_msg_poll_callback',
                     security: this.settings.nonce,
                     id: this.settings.webinar.id,
-                    lead_id: this.settings.lead_id, 
+                    lead_id: this.settings.lead_id,
                     ip: this.settings.ip,
                     isPreview: this.settings.isPreview
                 }
@@ -949,7 +1078,7 @@
                 data: {},
                 url: ajaxurl
             }, options);
-            
+
             const poll = () => {
                 $.ajax({
                     url: settings.url,
@@ -966,7 +1095,7 @@
                     }
                 });
             };
-            
+
             poll();
         }
 
@@ -978,7 +1107,7 @@
                 delete this.displayedCTAs[displayedId];
                 this.removeCTAHash(displayedId);
             }
-            
+
             // Hide control bar if no CTAs
             $('#cta-controls-bar').hide();
         }
@@ -986,7 +1115,7 @@
         // Fetch latest CTAs from server when Socket.io doesn't provide complete data
         fetchLatestCTAs() {
             console.log('Fetching latest CTAs from server...');
-            
+
             $.ajax({
                 url: ajaxurl,
                 method: 'GET',
@@ -1015,40 +1144,40 @@
         // Cleanup method for proper resource management
         destroy() {
             console.log('Destroying WebinarCTAManager...');
-            
+
             // Disconnect socket
             if (this.socket) {
                 this.socket.disconnect();
                 this.socket = null;
             }
-            
+
             // Clear polling interval
             if (this.pollingInterval) {
                 clearInterval(this.pollingInterval);
                 this.pollingInterval = null;
             }
-            
+
             // Clear connection timeout
             if (this.connectionTimeout) {
                 clearTimeout(this.connectionTimeout);
                 this.connectionTimeout = null;
             }
-            
+
             // Remove event handlers
             this.removeEventHandlers();
-            
+
             // Clean up displayed CTAs
             for (const displayedId in this.displayedCTAs) {
                 this.removeCTA(displayedId);
                 this.removeCTAHash(displayedId);
             }
-            
+
             // Clean up main hash
             this.removeMainHash();
-            
+
             this.displayedCTAs = {};
             this.connectionState = 'disconnected';
-            
+
             console.log('WebinarCTAManager destroyed');
         }
 
@@ -1061,7 +1190,7 @@
                 toggleBtn.toggleClass('active', isActive);
                 toggleBtn.css('background', isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)');
                 toggleBtn.attr('data-status', newState);
-                
+
                 // Update local state
                 if (window.liveCtas && window.liveCtas[ctaId]) {
                     window.liveCtas[ctaId].air_toggle = newState;
@@ -1070,51 +1199,57 @@
         }
 
 
-        
-        
+
+
         handlePollResponse(jsonString) {
-            if (jsonString.hasOwnProperty('success') && jsonString.success === false && 
+            if (jsonString.hasOwnProperty('success') && jsonString.success === false &&
                 jsonString.data.message === 'Invalid nonce' && $is_webinar_page) {
                 location.reload();
                 return;
             }
-            
+
             const jsonobj = typeof jsonString === "string" ? JSON.parse(jsonString) : jsonString;
 
-            console.log("jsonobj: ",jsonobj)
-            
+            console.log("jsonobj: ", jsonobj)
+
             if (jsonobj.webinar_closed === 'YES') {
                 window.location.reload();
                 return;
             }
-            
+
             // Store main CTA hash if it exists
             if (jsonobj.hash) {
                 sessionStorage.setItem('MainHash', jsonobj.hash);
             }
-            
+
             const liveCtas = jsonobj.live_ctas || {};
+            if (jsonobj.advanced_iframe_install_url) {
+                this.settings.advancedIframeInstallUrl = jsonobj.advanced_iframe_install_url;
+            }
+            if (jsonobj.install_advanced_iframe_text) {
+                this.settings.installAdvancedIframeText = jsonobj.install_advanced_iframe_text;
+            }
             this.updateCTAControls(liveCtas);
-            
+
             const ctaIdsToUpdate = new Set();
             const currentCTAs = {};
-            
+
             for (const ctaId in liveCtas) {
                 currentCTAs[ctaId] = true;
                 const cta = liveCtas[ctaId];
                 const storedHash = this.getCTAHash(ctaId);
                 const currentHash = cta.hash;
-                
+
                 console.log(`CTA ${ctaId} Hash Check:`);
                 console.log(`  - Stored hash: ${storedHash}`);
                 console.log(`  - Current hash: ${currentHash}`);
                 console.log(`  - Match: ${storedHash === currentHash}`);
                 console.log(`  - air_toggle: ${cta.air_toggle}`);
-                
+
                 // Determine if update is needed
                 let needsUpdate = false;
                 let reason = '';
-                
+
                 if (currentHash) {
                     // CTA is ON (has a hash)
                     if (!storedHash || storedHash !== currentHash) {
@@ -1130,7 +1265,7 @@
                     // DON'T overwrite stored hash with undefined - preserve it for when CTA is turned back ON
                 }
                 // If both undefined (always OFF), don't add to update set
-                
+
                 if (needsUpdate) {
                     console.log(`  → Adding CTA ${ctaId} to update set (${reason})`);
                     ctaIdsToUpdate.add(ctaId);
@@ -1138,9 +1273,9 @@
                     console.log(`  → CTA ${ctaId} no update needed (hash unchanged or always OFF)`);
                 }
             }
-            
+
             console.log('ctaIdsToUpdate:', ctaIdsToUpdate);
-            
+
             // Remove CTAs that are no longer in the response
             for (const displayedId in this.displayedCTAs) {
                 if (!currentCTAs[displayedId]) {
@@ -1149,14 +1284,14 @@
                     this.removeCTAHash(displayedId);
                 }
             }
-            
+
             // Process each CTA
             if (Object.keys(liveCtas).length > 0) {
                 for (const ctaId in liveCtas) {
                     if (liveCtas.hasOwnProperty(ctaId)) {
                         this.displayedCTAs[ctaId] = true;
                         const cta = liveCtas[ctaId];
-                        
+
                         if (cta.cta_position === 'overlay') {
                             this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
                             console.log("handle overlay cta overlay CTA !");
@@ -1171,13 +1306,13 @@
         }
         handleOuterCTA(ctaId, cta, ctaIdsToUpdate) {
             const btnColorA = this.getTextColorFromBgColor(cta.button_color);
-            
+
             // Check if CTA exists and if tab name has changed
             const existingTab = $(`#tab-cta-sidebar-tab${ctaId}`);
             const existingTabName = existingTab.length ? existingTab.text().trim() : '';
             const newTabName = (cta.tab_text || 'No tab found.').trim();
             const tabNameChanged = existingTabName !== newTabName;
-            
+
             // Only refresh content if CTA is in the update set (hash changed)
             // Tab name changes should not trigger content refresh
             if (ctaIdsToUpdate.has(ctaId)) {
@@ -1201,7 +1336,7 @@
                 this.hideOuterCTA(ctaId);
             }
         }
-        
+
         // Activate a sidebar CTA tab when it's reloaded
         activateSidebarCTATab(ctaId) {
             // Check if sidebar is visible
@@ -1209,24 +1344,24 @@
             if (!sidebar.length || !sidebar.hasClass('wi-col-lg-3')) {
                 return; // Sidebar is not visible
             }
-            
+
             const tab = $(`#tab-cta-sidebar-tab${ctaId}`);
             const content = $(`#tab-new-tab-content${ctaId}`);
-            
+
             if (tab.length && content.length) {
                 // Remove active class from all tabs
                 $('#webinarTabs .wi-nav-link').removeClass('active').attr('aria-selected', 'false');
                 $('.wi-tab-content .wi-tab-pane').removeClass('active');
-                
+
                 // Add active class to the reloaded CTA tab
                 tab.addClass('active').attr('aria-selected', 'true');
                 content.addClass('active');
             }
         }
         createNewTabs(ctaId, cta, tabText, btnColorA) {
-            const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ? 
+            const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ?
                 `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>` : '';
-                
+
             const tabsHtml = `
                 <ul class="wi-nav wi-nav-tabs wi-bg-light wi-px-1 wi-pt-1" id="webinarTabs" role="tablist" kt-hidden-height="48" style="">
                     <li class="wi-nav-item nav-item">
@@ -1236,62 +1371,64 @@
                     </li>
                 </ul>
             `;
-            
+
+            const sidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
             const tabsContentHtml = `
                 <div class="wi-tab-pane active" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
                     <div class="timedUnderArea test-7" id="orderBTN" style="margin: auto; width: 100%;">
-                        <div class="orderBTNCopy">${cta.showHTML || ''}</div>
+                        <div class="orderBTNCopy">${sidebarContent}</div>
                         ${buttonHTML ? `<div id="orderBTNArea${ctaId}">${buttonHTML}</div>` : ''}
                     </div>
                 </div>
             `;
-            
+
             $('#webinarSidebar').addClass("wi-col-lg-3");
             $("#webinarVideo").addClass("wi-col-lg-9");
             $('#webinarSidebar .wi-col-12').prepend(tabsHtml);
             $('#webinarTabsContent .webinarTabsContent-inner .wi-tab-content').append(tabsContentHtml);
-            
+
             if (!$('.sidebar-toggle-container').hasClass('sidebar-visible')) {
                 $('.sidebar-toggle-container').addClass('sidebar-visible');
             }
         }
         createOuterCTA(ctaId, cta, btnColorA) {
             const tabText = cta.tab_text;
-            
+
             // Hide overlay CTA if it exists
             $(`#overlayCta${ctaId}`).css('display', 'none');
-            
+
             // Check if sidebar CTA already exists
             const existingTab = $(`#tab-cta-sidebar-tab${ctaId}`);
             const existingContent = $(`#tab-new-tab-content${ctaId}`);
-            
+
             if (existingTab.length && existingContent.length) {
                 // CTA exists, update its content
                 console.log(`Updating sidebar CTA ${ctaId} content via createOuterCTA`);
                 existingTab.closest('.wi-nav-item').css('display', 'block');
                 $('#webinarSidebar').addClass("wi-col-lg-3");
                 $('#webinarVideo').addClass("wi-col-lg-9");
-                
+
                 // Update tab text
                 if (existingTab.text() !== tabText) {
                     existingTab.text(tabText);
                 }
-                
-                // Update the HTML content
-                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(cta.showHTML || '');
-                
+
+                // Update the HTML content (or show Install Advanced Iframe block when shortcode used but plugin inactive)
+                const sidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
+                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(sidebarContent);
+
                 // Update or remove button
                 $(`#orderBTNAreaPanel${ctaId}`).remove();
                 if (cta.button_url && cta.button_url.trim() !== '') {
                     const buttonHTML = `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>`;
                     $(`#orderBTNSidebar${ctaId}`).append(`<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>`);
                 }
-                
+
                 // Apply iframe version if present
                 if (cta.iframe_ver) {
                     this.applyIframeVersion(`#tab-new-tab-content${ctaId} .orderBTNCopy`, cta.iframe_ver);
                 }
-                
+
                 // Activate the reloaded CTA tab if sidebar is visible
                 this.activateSidebarCTATab(ctaId);
             } else {
@@ -1306,7 +1443,7 @@
                     this.createSidebarWithTabs(ctaId, cta, tabText, btnColorA);
                 }
             }
-    
+
             setTimeout(() => {
                 if (typeof window.setWebinarPageDimensions === 'function') {
                     window.setWebinarPageDimensions();
@@ -1317,37 +1454,38 @@
         updateExistingTabs(ctaId, cta, tabText, btnColorA) {
             $("#webinarVideo").addClass("wi-col-lg-9");
             $("#webinarSidebar").addClass("wi-col-lg-3");
-    
+
             // Check if the tab already exists
             const existingTab = $(`#tab-cta-sidebar-tab${ctaId}`);
             const existingNavItem = existingTab.closest('.wi-nav-item');
             const existingContent = $(`#tab-new-tab-content${ctaId}`);
-            
+
             if (existingTab.length && existingNavItem.length && existingContent.length) {
                 // CTA exists but might be hidden - show it and update content
                 console.log(`Updating sidebar CTA ${ctaId} content via updateExistingTabs`);
                 existingNavItem.css('display', 'block');
-                
+
                 // Update the tab text if it has changed
                 if (existingTab.text() !== tabText) {
                     existingTab.text(tabText);
                 }
-                
-                // Update the HTML content
-                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(cta.showHTML || '');
-                
+
+                // Update the HTML content (or show Install Advanced Iframe block when shortcode used but plugin inactive)
+                const sidebarContentUpdate = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
+                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(sidebarContentUpdate);
+
                 // Update or remove button
                 $(`#orderBTNAreaPanel${ctaId}`).remove();
                 if (cta.button_url && cta.button_url.trim() !== '') {
                     const buttonHTML = `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>`;
                     $(`#orderBTNSidebar${ctaId}`).append(`<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>`);
                 }
-                
+
                 // Apply iframe version if present
                 if (cta.iframe_ver) {
                     // this.applyIframeVersion(`#tab-new-tab-content${ctaId} .orderBTNCopy`, cta.iframe_ver);
                 }
-                
+
                 // Activate the reloaded CTA tab if sidebar is visible
                 this.activateSidebarCTATab(ctaId);
             } else if (!$(`#tab-cta-sidebar-tab${ctaId}`).length) {
@@ -1360,33 +1498,33 @@
                     </li>
                 `;
                 $("#webinarTabs").prepend(newTab);
-    
+
                 // Remove 'active' class from other tabs
                 $("#webinarTabs .wi-nav-link")
                     .not(`#tab-cta-sidebar-tab${ctaId}`)
                     .removeClass("active")
                     .attr("aria-selected", "false");
-    
+
                 // Remove 'active' class from other content divs
                 $(".wi-tab-content .wi-tab-pane").removeClass("active");
-    
-                // Append the new content
-                const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ? 
+
+                // Append the new content (or show Install Advanced Iframe block when shortcode used but plugin inactive)
+                const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ?
                     `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>` : '';
-                    
+                const newTabSidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
                 const newDiv = `
                     <div class="wi-tab-pane active tab-new-tab-content-new" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
                         <div class="timedUnderArea test-7 tabContented" id="orderBTNSidebar${ctaId}">
-                            <div class="orderBTNCopy">${cta.showHTML || ''}</div>
+                            <div class="orderBTNCopy">${newTabSidebarContent}</div>
                             ${buttonHTML ? `<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>` : ''}
                         </div>
                     </div>
                 `;
                 $(".wi-tab-content").prepend(newDiv);
-    
+
                 // Remove any old internal reload buttons from CTA content (sidebar)
                 $(`#tab-new-tab-content${ctaId} .orderBTNCopy .wi-iframe-reload-btn`).remove();
-                
+
                 if (cta.iframe_ver) {
                     // this.applyIframeVersion(`#tab-new-tab-content${ctaId} .orderBTNCopy`, cta.iframe_ver);
                 }
@@ -1396,27 +1534,28 @@
                 if (existingTabName !== cta.tab_text) {
                     $(`#tab-cta-sidebar-tab${ctaId}`).text(tabText);
                 }
-                
-                // Always update the content when hash changes
-                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(cta.showHTML || '');
+
+                // Always update the content when hash changes (or show Install Advanced Iframe block)
+                const sidebarContentHash = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
+                $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).html(sidebarContentHash);
                 $("#webinarSidebar").addClass("wi-col-lg-3");
-                
+
                 // Update or remove button
                 $(`#orderBTNAreaPanel${ctaId}`).remove();
                 if (cta.button_url && cta.button_url.trim() !== '') {
                     const buttonHTML = `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>`;
                     $(`#orderBTNSidebar${ctaId}`).append(`<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>`);
                 }
-                
+
                 // Apply iframe version if present
                 if (cta.iframe_ver) {
                     // this.applyIframeVersion(`#tab-new-tab-content${ctaId} .orderBTNCopy`, cta.iframe_ver);
                 }
-                
+
                 // Activate the reloaded CTA tab if sidebar is visible
                 this.activateSidebarCTATab(ctaId);
             }
-            
+
             if (cta.hash) {
                 this.setCTAHash(ctaId, cta.hash);
             }
@@ -1426,40 +1565,41 @@
                 $("#webinarVideo").removeClass("wi-col-lg-9");
                 $("#webinarSidebar").removeClass("wi-col-12");
             }
-            
+
             // Hide any existing sidebar/tab instance for this CTA when moving to overlay
             $(`#tab-cta-sidebar-tab${ctaId}`).closest('.wi-nav-item').css('display', 'none');
             $(`#tab-new-tab-content${ctaId}`).removeClass('active');
 
             // Check if overlay CTA already exists
             const existingOverlayCTA = $(`#overlayCta${ctaId}`);
-            
+
             if (existingOverlayCTA.length) {
                 // CTA exists, update its content
                 console.log(`Updating overlay CTA ${ctaId} content`);
                 existingOverlayCTA.css('display', 'block');
-                
-                // Update the HTML content
-                $(`#orderBTNCopy${ctaId}`).html(cta.showHTML || '');
-                
+
+                // Update the HTML content (or show Install Advanced Iframe block when shortcode used but plugin inactive)
+                const overlayContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
+                $(`#orderBTNCopy${ctaId}`).html(overlayContent);
+
                 // Update or remove button
                 $(`#orderBTNArea${ctaId}`).remove();
                 if (cta.button_url && cta.button_url.trim() !== '') {
                     const buttonHTML = `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>`;
                     $(`#orderBTN${ctaId}`).append(`<div id="orderBTNArea${ctaId}">${buttonHTML}</div>`);
                 }
-                
+
                 // Apply iframe version if present
                 // if (cta.iframe_ver) {
                 //     this.applyIframeVersion(`#orderBTNCopy${ctaId}`, cta.iframe_ver);
                 // }
-                
+
                 this.styleOverlayCTA(ctaId, cta);
             } else {
                 // CTA doesn't exist, create it
-                const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ? 
+                const buttonHTML = cta.button_url && cta.button_url.trim() !== '' ?
                     `<a href="${cta.button_url}" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-live-btn" style="background-color:${cta.button_color};color:${btnColorA};border: 1px solid rgba(0,0,0,0.20);">${cta.button_text}</a>` : '';
-                
+
                 const overlayCTA = `
                     <div id="overlayCta${ctaId}">
                         <div class="cta-overlay-show-icon" data-cta-id="${ctaId}">
@@ -1478,21 +1618,21 @@
                                     <path d="M19.7953 12.2045C19.4494 12.8913 19.0626 13.5326 18.6397 14.1195L20.2175 15.3467C20.7288 14.6456 21.1849 13.8917 21.5816 13.104L21.6033 13.0611C21.6946 12.881 21.8125 12.6485 21.8652 12.3618C21.9072 12.1339 21.9072 11.8661 21.8652 11.6381C21.8125 11.3514 21.6946 11.1189 21.6033 10.9389L21.5816 10.896C19.6419 7.04402 16.2803 3.99998 12.0001 3.99998C10.2848 3.99998 8.71714 4.48881 7.32934 5.32257L9.05854 6.66751C9.98229 6.23476 10.9696 5.99998 12.0001 5.99998C15.2329 5.99998 18.0404 8.31058 19.7953 11.7955C19.824 11.8525 19.8453 11.8948 19.8632 11.9316C19.879 11.964 19.8888 11.9853 19.8952 12C19.8888 12.0147 19.879 12.036 19.8632 12.0684C19.8453 12.1052 19.824 12.1474 19.7953 12.2045Z" fill="#0F1729"/>
                                 </svg>
                             </div>
-                            <div id="orderBTNCopy${ctaId}">${cta.showHTML || ''}</div>
+                            <div id="orderBTNCopy${ctaId}">${cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '')}</div>
                             ${buttonHTML ? `<div id="orderBTNArea${ctaId}">${buttonHTML}</div>` : ''}
                         </div>
                     </div>
                 `;
-        
+
                 if ($('.webinarVideoCTA .ctaArea').length) {
                     $('.webinarVideoCTA .ctaArea').append(overlayCTA);
                 } else {
                     console.error("Target element '.webinarVideoCTA .ctaArea' not found in the DOM.");
                 }
             }
-            
+
             this.styleOverlayCTA(ctaId, cta);
-            
+
             // When overlay CTA is reloaded, unhide it if it was hidden
             const showIcon = $(`.cta-overlay-show-icon[data-cta-id="${ctaId}"]`);
             if (showIcon.length && showIcon.is(':visible')) {
@@ -1500,11 +1640,11 @@
                 $(`#orderBTN${ctaId}`).show();
                 showIcon.hide();
             }
-            
+
             if (cta.iframe_ver) {
                 // this.applyIframeVersion(`#orderBTNCopy${ctaId}`, cta.iframe_ver);
             }
-    
+
             setTimeout(() => {
                 if (typeof window.setWebinarPageDimensions === 'function') {
                     window.setWebinarPageDimensions();
@@ -1515,9 +1655,9 @@
             const orderBTN = $(`#orderBTN${ctaId}`);
             const boxAlignment = cta.box_alignment;
             const $timedUnderArea = $(`#overlayCta${ctaId} .timedUnderArea.test-7.hippopotemus`);
-            
+
             $timedUnderArea.css("flex-direction", "column");
-    
+
             // Set box alignment
             if (boxAlignment && boxAlignment.trim() === "flex-end") {
                 $timedUnderArea.css({
@@ -1543,26 +1683,26 @@
                 });
             }
 
-            if(cta.box_width === '100%'){
+            if (cta.box_width === '100%') {
                 $timedUnderArea.css('width', '97%');
-            }else{
+            } else {
                 $timedUnderArea.css('width', cta.box_width);
             }
 
-            
+
             // Set background transparency
             this.setBackgroundTransparency(`#overlayCta${ctaId} .timedUnderArea.test-7`, cta.bg_transparency);
-            
+
             // Show the CTA, but preserve manual hide state if user manually hid it
             // The show icon is only visible when user clicks hide, so check that as the indicator
             const showIcon = $(`.cta-overlay-show-icon[data-cta-id="${ctaId}"]`);
             const isManuallyHidden = showIcon.length && showIcon.is(':visible');
-            
+
             if (!isManuallyHidden) {
                 $('#webinarVideoCTA').addClass('webinarVideoCTAActive');
                 orderBTN.show();
             }
-    
+
             // Handle iframes
             $(`#orderBTNCopy${ctaId} iframe`).on("load", function () {
                 const parentHeight = $('.webinarVideo').height();
@@ -1571,82 +1711,82 @@
                     if (iframeDocument) {
                         const htmlElement = iframeDocument.documentElement;
                         htmlElement.style.setProperty("margin-top", "0px", "important");
-                        htmlElement.style.setProperty("height", `${parentHeight-132}px`, "important");
+                        htmlElement.style.setProperty("height", `${parentHeight - 132}px`, "important");
                     }
                 } catch (e) {
                     // Cross-origin; cannot access iframe's document
                 }
             });
         }
-        
+
         setBackgroundTransparency(element, transparency) {
-			// Ensure transparency is between 0 and 100
-			transparency = Math.max(0, Math.min(100, transparency));
-			
-			// Convert transparency to a scale from 0 (fully opaque) to 1 (fully transparent)
-			let alpha = 1 - (transparency / 100);
-			
-			// Get the current background color of the element
-			let currentBgColor = $(element).css("background-color");
-			
-			// If the current background color is not rgba, convert it
-			if (currentBgColor && !currentBgColor.includes("rgba")) {
-				let rgb = currentBgColor.match(/\d+/g); // Extract RGB values
-				if (rgb && rgb.length >= 3) {
-					currentBgColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
-				} else {
-					// Fallback to black if background color is undefined or invalid
-					currentBgColor = `rgba(0, 0, 0, ${alpha})`;
-				}
-			} else {
-				// Update the alpha value if it's already rgba
-				currentBgColor = currentBgColor.replace(/[\d\.]+\)$/g, alpha + ")");
-			}
-		
-			// Apply the new background color with transparency
-			$(element).css("background-color", currentBgColor);
-		}
+            // Ensure transparency is between 0 and 100
+            transparency = Math.max(0, Math.min(100, transparency));
+
+            // Convert transparency to a scale from 0 (fully opaque) to 1 (fully transparent)
+            let alpha = 1 - (transparency / 100);
+
+            // Get the current background color of the element
+            let currentBgColor = $(element).css("background-color");
+
+            // If the current background color is not rgba, convert it
+            if (currentBgColor && !currentBgColor.includes("rgba")) {
+                let rgb = currentBgColor.match(/\d+/g); // Extract RGB values
+                if (rgb && rgb.length >= 3) {
+                    currentBgColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+                } else {
+                    // Fallback to black if background color is undefined or invalid
+                    currentBgColor = `rgba(0, 0, 0, ${alpha})`;
+                }
+            } else {
+                // Update the alpha value if it's already rgba
+                currentBgColor = currentBgColor.replace(/[\d\.]+\)$/g, alpha + ")");
+            }
+
+            // Apply the new background color with transparency
+            $(element).css("background-color", currentBgColor);
+        }
         getCTAHash(ctaId) {
             return sessionStorage.getItem(`hash${ctaId}`) || '';
         }
-        
+
         setCTAHash(ctaId, hash) {
             sessionStorage.setItem(`hash${ctaId}`, hash);
         }
-        
+
         removeCTAHash(ctaId) {
             sessionStorage.removeItem(`hash${ctaId}`);
         }
-        
+
         getMainHash() {
             return sessionStorage.getItem('MainHash') || '';
         }
-        
+
         setMainHash(hash) {
             sessionStorage.setItem('MainHash', hash);
         }
-        
+
         removeMainHash() {
             sessionStorage.removeItem('MainHash');
         }
-        
+
         // Hide CTA (when toggle is off, but CTA still exists in array)
         hideCTA(ctaId) {
             // Hide overlay CTA
             $(`#overlayCta${ctaId}`).css('display', 'none');
-            
+
             // Hide sidebar CTA if it exists
             const tabElement = $(`#tab-cta-sidebar-tab${ctaId}`);
             if (tabElement.length) {
                 const wasActive = tabElement.hasClass('active');
-                
+
                 // Hide the nav item completely
                 tabElement.closest('.wi-nav-item').css('display', 'none');
                 tabElement.removeClass('active').attr('aria-selected', 'false');
-                
+
                 // Remove active class from content (don't use inline display style)
                 $(`#tab-new-tab-content${ctaId}`).removeClass('active');
-                
+
                 // If the hidden tab was active, activate another visible tab
                 if (wasActive) {
                     const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
@@ -1660,7 +1800,7 @@
                         } else {
                             firstContentId = firstVisibleTab.attr('aria-controls');
                         }
-                        
+
                         if (firstContentId) {
                             firstVisibleTab.addClass('active').attr('aria-selected', 'true');
                             $(`#${firstContentId}`).addClass('active');
@@ -1669,20 +1809,20 @@
                 }
             }
         }
-        
+
         // Completely remove CTA from DOM (when CTA is not in array)
         removeCTA(ctaId) {
             // Check if the tab being removed was active
             const tabElement = $(`#tab-cta-sidebar-tab${ctaId}`);
             const wasActive = tabElement.hasClass('active');
-            
+
             // Remove overlay CTA completely
             $(`#overlayCta${ctaId}`).remove();
-            
+
             // Remove sidebar tab and content completely
             tabElement.closest('.wi-nav-item').remove();
             $(`#tab-new-tab-content${ctaId}`).remove();
-            
+
             // If the removed tab was active, activate another tab
             if (wasActive) {
                 const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
@@ -1696,7 +1836,7 @@
                     } else {
                         firstContentId = firstVisibleTab.attr('aria-controls');
                     }
-                    
+
                     // Activate the first visible tab
                     if (firstContentId) {
                         firstVisibleTab.addClass('active').attr('aria-selected', 'true');
@@ -1704,7 +1844,7 @@
                     }
                 }
             }
-            
+
             // If no tabs left, adjust layout
             const remainingTabs = $('#webinarTabs .wi-nav-item .wi-nav-link');
             if (remainingTabs.length === 0) {
@@ -1716,14 +1856,14 @@
         hideOuterCTA(ctaId) {
             const tabElement = $(`#tab-cta-sidebar-tab${ctaId}`);
             const wasActive = tabElement.hasClass('active');
-            
+
             // Hide the nav item completely
             tabElement.closest('.wi-nav-item').css('display', 'none');
             tabElement.removeClass('active').attr('aria-selected', 'false');
-            
+
             // Remove active class from content (don't use inline display style)
             $(`#tab-new-tab-content${ctaId}`).removeClass('active');
-    
+
             // If the hidden tab was active, activate another visible tab
             if (wasActive) {
                 const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
@@ -1737,7 +1877,7 @@
                     } else {
                         firstContentId = firstVisibleTab.attr('aria-controls');
                     }
-                    
+
                     // Activate the first visible tab
                     if (firstContentId) {
                         firstVisibleTab.addClass('active').attr('aria-selected', 'true');
@@ -1745,7 +1885,7 @@
                     }
                 }
             }
-            
+
             // Check if any tabs are still visible
             if ($('#webinarTabs li:visible').length === 0) {
                 console.log("No visible tabs remaining.");
@@ -1753,14 +1893,16 @@
                 if (webinarVideoElement) {
                     webinarVideoElement.classList.remove("wi-col-lg-9");
                 }
+                // Remove sidebar-visible class when no tabs are left
+                $('.sidebar-toggle-container').removeClass('sidebar-visible');
             }
         }
-        
+
         // Show outer CTA (when toggle is on and CTA already exists)
         showOuterCTA(ctaId) {
             const existingTab = $(`#tab-cta-sidebar-tab${ctaId}`);
             const existingContent = $(`#tab-new-tab-content${ctaId}`);
-            
+
             if (existingTab.length && existingContent.length) {
                 // Check if it was hidden (just toggled on)
                 const wasHidden = existingTab.closest('.wi-nav-item').css('display') === 'none';
@@ -1770,43 +1912,48 @@
                 $('#webinarSidebar').addClass("wi-col-lg-3");
                 $('#webinarVideo').addClass("wi-col-lg-9");
                 
+                // Add sidebar-visible class when showing sidebar tabs
+                if (!$('.sidebar-toggle-container').hasClass('sidebar-visible')) {
+                    $('.sidebar-toggle-container').addClass('sidebar-visible');
+                }
+
                 // Only make it active if no other tab is currently active OR it was just revealed (toggled on)
                 const hasActiveTab = $('#webinarTabs .wi-nav-link.active:visible').length > 0;
-                
+
                 if (!hasActiveTab || wasHidden) {
                     this.activateSidebarCTATab(ctaId);
                 }
             }
         }
-        
-        getTextColorFromBgColor(hexColor) {
-			// Remove the hash symbol if it exists
-			let hexCode = '';
-			if(hexColor){
-				hexCode = hexColor.replace(/^#/, '');	
-			}
 
-		
-			// Expand shorthand hex color (e.g., #abc to #aabbcc)
-			if (hexCode.length === 3) {
-				hexCode = hexCode.split('').map(char => char + char).join('');
-			}
-		
-			// Convert hex to RGB
-			const r = parseInt(hexCode.substring(0, 2), 16);
-			const g = parseInt(hexCode.substring(2, 4), 16);
-			const b = parseInt(hexCode.substring(4, 6), 16);
-		
-			// Calculate the YIQ value
-			const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-		
-			// Return black or white based on the YIQ value
-			return (yiq >= 198) ? 'black' : 'white';
-		}
-        
+        getTextColorFromBgColor(hexColor) {
+            // Remove the hash symbol if it exists
+            let hexCode = '';
+            if (hexColor) {
+                hexCode = hexColor.replace(/^#/, '');
+            }
+
+
+            // Expand shorthand hex color (e.g., #abc to #aabbcc)
+            if (hexCode.length === 3) {
+                hexCode = hexCode.split('').map(char => char + char).join('');
+            }
+
+            // Convert hex to RGB
+            const r = parseInt(hexCode.substring(0, 2), 16);
+            const g = parseInt(hexCode.substring(2, 4), 16);
+            const b = parseInt(hexCode.substring(4, 6), 16);
+
+            // Calculate the YIQ value
+            const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+
+            // Return black or white based on the YIQ value
+            return (yiq >= 198) ? 'black' : 'white';
+        }
+
         handleOverlayCTA(ctaId, cta, ctaIdsToUpdate) {
             const btnColorA = this.getTextColorFromBgColor(cta.button_color);
-            console.log("handle overlay cta overlay CTA",  ctaIdsToUpdate);
+            console.log("handle overlay cta overlay CTA", ctaIdsToUpdate);
             if (ctaIdsToUpdate.has(ctaId)) {
                 if (cta.air_toggle === "on") {
                     console.log("handle overlay cta overlay CTA on!!");
@@ -1821,7 +1968,7 @@
                 // The show icon is only visible when user clicks hide, so check that as the indicator
                 const showIcon = $(`.cta-overlay-show-icon[data-cta-id="${ctaId}"]`);
                 const isManuallyHidden = showIcon.length && showIcon.is(':visible');
-                
+
                 if (!isManuallyHidden) {
                     console.log("handle overlay cta overlay CTA on!!! show overlay CTA");
                     this.showOverlayCTA(ctaId);
@@ -1833,18 +1980,18 @@
                 this.hideOverlayCTA(ctaId);
             }
         }
-        
+
         // Hide overlay CTA (when toggle is off)
         hideOverlayCTA(ctaId) {
             $(`#overlayCta${ctaId}`).css('display', 'none');
             // Hide the overlay container if it exists
             $(`#orderBTN${ctaId}`).css('display', 'none');
         }
-        
+
         // Show overlay CTA (when toggle is on and CTA already exists)
         showOverlayCTA(ctaId) {
             const existingOverlay = $(`#overlayCta${ctaId}`);
-            
+
             if (existingOverlay.length) {
                 existingOverlay.css('display', 'block');
                 $(`#orderBTN${ctaId}`).css('display', 'block');
@@ -1852,9 +1999,9 @@
             }
         }
     }
-        
+
     var webinar = window.WEBINARIGNITION.webinar;
-    var $lead_id      = window.WEBINARIGNITION.lead_id;
+    var $lead_id = window.WEBINARIGNITION.lead_id;
     var lead_info = window.WEBINARIGNITION.lead_info;
     var ajaxurl = window.WEBINARIGNITION.ajax_url;
     var webinar_page = window.WEBINARIGNITION.webinar_page;
@@ -1866,23 +2013,27 @@
     var isPreview = new URLSearchParams(window.location.search).has('preview');
     var $is_webinar_page = window.WEBINARIGNITION.is_webinar_page;
     var $is_alt_webinar_page = window.WEBINARIGNITION.is_alt_webinar_page;
+    // Determine premium status
+    var isPremium = window.WEBINARIGNITION.can_use_multi_cta || false;
+    
     var ctaManager = new WebinarCTAManager({
         webinar: webinar,
         nonce: nonce,
         lead_id: $lead_id,
         ip: ip,
-        isPreview: isPreview
+        isPreview: isPreview,
+        isPremium: isPremium,
     });
-    
+
     // Clean up when needed
-    $(window).on('beforeunload', function() {
+    $(window).on('beforeunload', function () {
         if (typeof ctaManager !== 'undefined' && ctaManager.destroy) {
             ctaManager.destroy();
         }
     });
-    
+
     // Also clean up on page hide (mobile browsers)
-    $(window).on('pagehide', function() {
+    $(window).on('pagehide', function () {
         if (typeof ctaManager !== 'undefined' && ctaManager.destroy) {
             ctaManager.destroy();
         }

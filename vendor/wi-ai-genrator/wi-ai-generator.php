@@ -59,6 +59,28 @@ class WI_AI_Generator {
 			array(
 				'ajax_url' => admin_url( 'admin-ajax.php' ),
 				'nonce'    => wp_create_nonce( 'wi_ai_generator_nonce' ),
+				'fillFieldsmsg'    => __('Please fill all fields', 'webinar-ignition'),
+				'sessionExpiredmsg' => __('Session expired. Please start over.', 'webinar-ignition'),
+				'generateBtnmsg'  => __('🤖 Generating...', 'webinar-ignition'),
+				'noContentmsg'  => __('❌ Error: No content was generated. Please try again.', 'webinar-ignition'),
+				'generatewebinarBtnmsg'  => __('🤖 Generate Webinar →', 'webinar-ignition'),
+				// Additional localized strings used by the script
+				'loadingmsg' => __('Loading...', 'webinar-ignition'),
+				'continueBtnmsg' => __('Continue →', 'webinar-ignition'),
+				'connectionErrorPrefix' => __('Connection error: ', 'webinar-ignition'),
+				'errorPrefix' => __('Error: ', 'webinar-ignition'),
+				'errorPrefixShort' => __('❌ ', 'webinar-ignition'),
+				'unknownErrormsg' => __('Unknown error occurred', 'webinar-ignition'),
+				'popupSuccessTitle' => __('✅ Webinar Generated Successfully!', 'webinar-ignition'),
+				'popupSuccessBody' => __('Content has been filled. Would you like to edit?', 'webinar-ignition'),
+				'popupEditBtn' => __('Edit', 'webinar-ignition'),
+				'popupNoBtn' => __('No', 'webinar-ignition'),
+				'popupCountdownPrefix' => __('Continuing in ', 'webinar-ignition'),
+				'popupCountdownSuffix' => __(' seconds...', 'webinar-ignition'),
+				'textareaSuccessTitle' => __('✅ Webinar generated successfully!', 'webinar-ignition'),
+				'textareaSuccessBody' => __('JSON content has been filled in the importcode textarea.', 'webinar-ignition'),
+				'textareaNotFoundmsg' => __('Textarea #importcode not found. Please check the page.', 'webinar-ignition'),
+				'noContentToFillmsg' => __('Error: No content available to fill the textarea.', 'webinar-ignition'),
 			)
 		);
 	}
@@ -94,7 +116,6 @@ class WI_AI_Generator {
 			'webinar_title'   => $webinar_title,
 			'target_audience' => $target_audience,
 			'primary_goal'    => $primary_goal,
-			'webinar_type'   => $webinar_type,
 		);
 
 		$session_key = 'wi_wizard_' . wp_generate_uuid4();
@@ -114,6 +135,7 @@ class WI_AI_Generator {
 
 		$session_key    = sanitize_text_field( isset( $_POST['session_key'] ) ? $_POST['session_key'] : '' );
 		$host_website   = isset( $_POST['host_website'] ) ? esc_url_raw( $_POST['host_website'] ) : '';
+		$webinar_type   = isset( $_POST['webinar_type'] ) ? sanitize_text_field( $_POST['webinar_type'] ) : 'live';
 		$wizard_session = get_transient( $session_key );
 
 		if ( ! $wizard_session ) {
@@ -123,7 +145,7 @@ class WI_AI_Generator {
 				)
 			);
 		}
-
+		$wizard_session['webinar_type'] = $webinar_type;
 		// Optional URLs.
 		$website_url       = isset( $_POST['website_url'] ) ? esc_url_raw( $_POST['website_url'] ) : '';
 		$social_urls       = isset( $_POST['social_urls'] ) ? array_map( 'esc_url_raw', array_filter( explode( "\n", $_POST['social_urls'] ) ) ) : array();
@@ -217,8 +239,6 @@ class WI_AI_Generator {
 		// Validate content was generated
 		if ( empty( $content ) || $content === false ) {
 			$json_error = json_last_error_msg();
-			error_log( 'WI AI Generator: Failed to encode template to JSON. JSON error: ' . $json_error );
-			error_log( 'WI AI Generator: JSON error code: ' . json_last_error() );
 			wp_send_json_error(
 				array(
 					'message' => __( 'Failed to generate content. Please try again.', 'webinar-ignition' ),
@@ -511,23 +531,23 @@ class WI_AI_Generator {
 		$prompt .= '"countdown_headline":"Main headline",';
 		$prompt .= '"countdown_subheadline":"Subheadline",';
 		$prompt .= '"email_signup_subject":"Subject line",';
-		$prompt .= '"email_signup_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_signup_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} {WEBINARDESC} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
 		$prompt .= '"email_signup_heading":"Email heading text",';
 		$prompt .= '"email_signup_preview":"Email preview text",';
 		$prompt .= '"email_reminder_1_subject":"1 day reminder subject",';
-		$prompt .= '"email_reminder_1_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_reminder_1_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} {WEBINARDESC} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
 		$prompt .= '"email_reminder_1_heading":"Reminder 1 heading",';
 		$prompt .= '"email_reminder_1_preview":"Reminder 1 preview",';
 		$prompt .= '"email_reminder_2_subject":"1 hour reminder subject",';
-		$prompt .= '"email_reminder_2_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_reminder_2_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} {WEBINARDESC} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
 		$prompt .= '"email_reminder_2_heading":"Reminder 2 heading",';
 		$prompt .= '"email_reminder_2_preview":"Reminder 2 preview",';
 		$prompt .= '"email_live_subject":"Live email subject",';
-		$prompt .= '"email_live_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_live_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} {WEBINARDESC} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
 		$prompt .= '"email_live_heading":"Live email heading",';
 		$prompt .= '"email_live_preview":"Live email preview",';
 		$prompt .= '"email_replay_subject":"Replay subject",';
-		$prompt .= '"email_replay_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
+		$prompt .= '"email_replay_body_html":"HTML email body with {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} {WEBINARDESC} placeholders - MUST include a clickable button/link with {WEBINARURL} in href attribute",';
 		$prompt .= '"email_replay_heading":"Replay heading",';
 		$prompt .= '"email_replay_preview":"Replay preview",';
 		$prompt .= '"webinar_start_time":"Suggested start time (e.g., 09:30 AM) based on target audience timezone and availability",';
@@ -563,10 +583,54 @@ class WI_AI_Generator {
 		$prompt .= "- CRITICAL: Each key must appear ONLY ONCE. Do NOT duplicate any keys.\n";
 		$prompt .= "- CRITICAL: Every key must have a value. Format: \"key\":\"value\".\n";
 		$prompt .= "- CRITICAL: No trailing commas before closing braces } or brackets ].\n";
-		$prompt .= "- STRICT KEYS: Use EXACTLY these keys and DO NOT rename or add others: detected_language, detected_tone, webinar_compact_title, webinar_desc, countdown_headline, countdown_subheadline, email_signup_subject, email_signup_body_html, email_signup_heading, email_signup_preview, email_reminder_1_subject, email_reminder_1_body_html, email_reminder_1_heading, email_reminder_1_preview, email_reminder_2_subject, email_reminder_2_body_html, email_reminder_2_heading, email_reminder_2_preview, email_live_subject, email_live_body_html, email_live_heading, email_live_preview, email_replay_subject, email_replay_body_html, email_replay_heading, email_replay_preview, webinar_start_time, webinar_start_time_submit, system_strings.\n";
-		$prompt .= "- webinar_compact_title: 3-5 word compact title based on the webinar description.\n";
-		$prompt .= "- CRITICAL EMAIL REQUIREMENT: ALL email notification bodies (email_signup_body_html, email_reminder_1_body_html, email_reminder_2_body_html, email_live_body_html, email_replay_body_html) MUST include a clickable HTML button or link. IMPORTANT: Use ONLY {WEBINARURL} in the href attribute of anchor tags. DO NOT use {LINK} placeholder anywhere - create button text directly without {LINK}. Examples: <a href=\"{WEBINARURL}\">Click here to join</a> or <a href=\"{WEBINARURL}\" style=\"background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px;\">Join Webinar</a> or <a href=\"{WEBINARURL}\" style=\"background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px;\">立即报名</a>\n";
-		$prompt .= "- Email bodies must be valid HTML and should include placeholders {FULLNAME} {DATE} {TITLE} {HOST} {WEBINARURL} where appropriate. DO NOT use {LINK} placeholder - only use {WEBINARURL} in href attributes and write button/link text directly.\n";
+		$prompt .= "- STRICT KEYS: Use EXACTLY these keys and DO NOT rename or add others:
+		detected_language, detected_tone, webinar_compact_title, webinar_desc,
+		countdown_headline, countdown_subheadline,
+		email_signup_subject, email_signup_body_html, email_signup_heading, email_signup_preview,
+		email_reminder_1_subject, email_reminder_1_body_html, email_reminder_1_heading, email_reminder_1_preview,
+		email_reminder_2_subject, email_reminder_2_body_html, email_reminder_2_heading, email_reminder_2_preview,
+		email_live_subject, email_live_body_html, email_live_heading, email_live_preview,
+		email_replay_subject, email_replay_body_html, email_replay_heading, email_replay_preview,
+		webinar_start_time, webinar_start_time_submit, system_strings.\n";
+
+		$prompt .= "- webinar_compact_title: 3–5 word compact title based on the webinar topic.\n";
+
+		$prompt .= "- CRITICAL CONTEXT: The user is ALREADY REGISTERED for the webinar.
+		DO NOT write registration or signup copy.
+		DO NOT say 'Register', 'Sign up', 'Save your seat', or similar.\n";
+
+		$prompt .= "- EMAIL PURPOSE DEFINITIONS (VERY IMPORTANT):\n";
+		$prompt .= "email_signup_body_html: Registration CONFIRMATION email. Confirm attendance and provide the webinar access link.\n";
+		$prompt .= "email_reminder_1_body_html: Reminder email sent 1 DAY before the webinar.\n";
+		$prompt .= "email_reminder_2_body_html: Reminder email sent 1 HOUR before the webinar.\n";
+		$prompt .= "email_live_body_html: Notification email sent WHEN the webinar is LIVE.\n";
+		$prompt .= "email_replay_body_html: Follow-up email sent AFTER the webinar with replay access.\n";
+
+		$prompt .= "- CRITICAL LINK REQUIREMENT:
+		ALL email bodies MUST include at least ONE clickable HTML link or button using {WEBINARURL} in the href attribute.
+		Example:
+		<a href=\"{WEBINARURL}\">Join the Webinar</a>
+		or
+		<a href=\"{WEBINARURL}\" style=\"background:#4CAF50;color:#fff;padding:14px 28px;text-decoration:none;border-radius:5px;display:inline-block;\">Watch Now</a>\n";
+
+		$prompt .= "- DO NOT include the webinar description in any email body.
+		DO NOT use {WEBINARDESC} in emails.\n";
+
+		$prompt .= "- PLACEHOLDER RULES (STRICT):
+		Use ONLY the following placeholders if needed:
+		{FULLNAME}, {DATE}, {TITLE}, {HOST}, {WEBINARURL}
+		DO NOT invent or use any other placeholders.\n";
+
+		$prompt .= "- TONE RULES:
+		Emails must match their purpose:
+		• Confirmation: reassuring and clear
+		• Reminders: short, time-focused
+		• Live: urgent and action-oriented
+		• Replay: friendly and informative
+		Avoid hype or sales language.\n";
+
+		$prompt .= "- Email bodies must be VALID HTML and formatted for email clients (no scripts, no forms).\n";
+
 		$prompt .= "- webinar_start_time and webinar_start_time_submit: Suggest a suitable time formatted as \"09:30 AM\".\n";
 		$prompt .= "- Do NOT include citations like [1] [2] in any text.\n";
 		$prompt .= "- Before returning, validate your JSON is syntactically correct.\n";
@@ -672,8 +736,6 @@ class WI_AI_Generator {
 
 			if ( ! $ai_data || ! is_array( $ai_data ) ) {
 				$json_error = json_last_error_msg();
-				error_log( 'AI Response JSON Error: ' . $json_error );
-				error_log( 'AI Response (first 1000 chars): ' . substr( $fixed_content, 0, 1000 ) );
 				return array(
 					'error' => __( 'AI returned invalid JSON. Error:', 'webinar-ignition' ) . ' ' . $json_error . '. ' . __( 'Please check the log file for details.', 'webinar-ignition' ),
 				);
@@ -849,7 +911,6 @@ class WI_AI_Generator {
 
 		$lp_data = json_decode( $content, true );
 		if ( ! $lp_data || ! is_array( $lp_data ) ) {
-			error_log( 'LP Response (not JSON): ' . substr( $content, 0, 300 ) );
 			return array(
 				'error' => __( 'Landing page generation failed.', 'webinar-ignition' ),
 			);

@@ -127,6 +127,7 @@ final class WebinarIgnition {
             1
         );
         add_action( 'wi_cron_convert_data', array($this, 'webinarignition_convert_data'), 100 );
+        add_action( 'admin_head', array($this, 'webinarignition_prevent_theme_deletion_assets') );
     }
 
     public function webinarignition_add_get_started_link( $links ) {
@@ -728,6 +729,223 @@ final class WebinarIgnition {
      */
     public function ajax_url() {
         return admin_url( 'admin-ajax.php', 'relative' );
+    }
+
+    /**
+     * Add CSS and JavaScript to hide delete button for Twenty Twenty-Five theme.
+     * 
+     * Provides a fallback UI protection in case the filter doesn't catch all cases.
+     * Specifically targets the theme overlay screen where the delete button appears.
+     *
+     * @return void
+     */
+    public function webinarignition_prevent_theme_deletion_assets() {
+        // Only run on themes page.
+        global $pagenow;
+        if ( 'themes.php' !== $pagenow ) {
+            return;
+        }
+        ?>
+		<style type="text/css">
+			/* Hide delete button for Twenty Twenty-Five theme in theme grid */
+			.theme[data-slug="twentytwentyfive"] .theme-actions .delete-theme,
+			.theme[data-slug="twentytwentyfive"] .theme-id-container .delete-theme,
+			.theme-browser .theme[data-slug="twentytwentyfive"] .theme-actions a[href*="action=delete"],
+			.theme-browser .theme[data-slug="twentytwentyfive"] .theme-id-container a[href*="action=delete"],
+			.theme[data-slug="twentytwentyfive"] a.delete-theme,
+			.theme[data-slug="twentytwentyfive"] button.delete-theme {
+				display: none !important;
+				pointer-events: none !important;
+			}
+			
+			/* Hide delete button in theme overlay ONLY for twentytwentyfive - using data-slug attribute */
+			.theme-overlay[data-slug="twentytwentyfive"] .delete-theme.button,
+			.theme-overlay[data-slug="twentytwentyfive"] a.delete-theme.button,
+			.theme-overlay[data-slug="twentytwentyfive"] button.delete-theme.button,
+			.theme-overlay[data-slug="twentytwentyfive"] .theme-actions .delete-theme,
+			.theme-overlay[data-slug="twentytwentyfive"] .theme-actions a.delete-theme,
+			.theme-overlay[data-slug="twentytwentyfive"] .theme-actions button.delete-theme {
+				display: none !important;
+				visibility: hidden !important;
+				pointer-events: none !important;
+				opacity: 0 !important;
+				height: 0 !important;
+				width: 0 !important;
+				overflow: hidden !important;
+				margin: 0 !important;
+				padding: 0 !important;
+			}
+			
+			/* Style for the notice message that appears after theme-about */
+			.webinarignition-theme-protection-notice {
+				display: block;
+				width: 100%;
+				padding: 12px 16px;
+				margin: 20px 0 0 0;
+				background-color: #fff3cd;
+				border-left: 4px solid #ffc107;
+				color: #856404;
+				font-size: 13px;
+				line-height: 1.6;
+				border-radius: 3px;
+				box-shadow: 0 1px 1px rgba(0,0,0,.04);
+				box-sizing: border-box;
+				position:absolute;
+				bottom: 60px;
+			}
+		</style>
+		<script type="text/javascript">
+			(function($) {
+				'use strict';
+				
+				// Translated notice message
+				var protectionNoticeText = '<?php 
+        echo esc_js( __( 'You cannot delete this theme because it is used by WebinarIgnition.', 'webinar-ignition' ) );
+        ?>';
+				
+				// Function to hide delete button and show notice message for twentytwentyfive ONLY
+				function removeDeleteButton() {
+					// Remove from theme grid - only for twentytwentyfive
+					$('.theme[data-slug="twentytwentyfive"]').each(function() {
+						$(this).find('a[href*="action=delete"], a.delete-theme, button.delete-theme, .delete-theme').remove();
+					});
+					
+					// Check if overlay is open for twentytwentyfive (check URL parameter)
+					var urlParams = new URLSearchParams(window.location.search);
+					var themeParam = urlParams.get('theme');
+					
+					// Only process overlay if it's for twentytwentyfive
+					if (themeParam === 'twentytwentyfive') {
+						// Find and remove delete buttons in overlay
+						$('.theme-overlay[data-slug="twentytwentyfive"] .delete-theme.button, .theme-overlay[data-slug="twentytwentyfive"] a.delete-theme.button, .theme-overlay[data-slug="twentytwentyfive"] button.delete-theme.button, .theme-overlay[data-slug="twentytwentyfive"] .theme-actions .delete-theme, .theme-overlay[data-slug="twentytwentyfive"] .theme-actions a.delete-theme, .theme-overlay[data-slug="twentytwentyfive"] .theme-actions button.delete-theme').remove();
+						
+						// If URL parameter says twentytwentyfive, also check visible overlays (fallback if data-slug is not present)
+						$('.theme-overlay:visible').each(function() {
+							var $overlay = $(this);
+							if (themeParam === 'twentytwentyfive') {
+								// Remove delete buttons
+								$overlay.find('.delete-theme.button, a.delete-theme.button, button.delete-theme.button, .theme-actions .delete-theme, .theme-actions a.delete-theme, .theme-actions button.delete-theme').remove();
+								
+								// Find .theme-about.wp-clearfix and add notice after it
+								var $themeAbout = $overlay.find('.theme-about.wp-clearfix');
+								if ($themeAbout.length) {
+									// Check if notice already exists to avoid duplicates
+									if (!$themeAbout.next('.webinarignition-theme-protection-notice').length) {
+										// Create and insert notice after .theme-about.wp-clearfix
+										var $notice = $('<div class="webinarignition-theme-protection-notice">' + protectionNoticeText + '</div>');
+										$themeAbout.after($notice);
+									}
+								}
+							}
+						});
+						
+						// Also handle overlays with data-slug attribute
+						$('.theme-overlay[data-slug="twentytwentyfive"]').each(function() {
+							var $overlay = $(this);
+							// Remove delete buttons
+							$overlay.find('.delete-theme.button, a.delete-theme.button, button.delete-theme.button, .theme-actions .delete-theme, .theme-actions a.delete-theme, .theme-actions button.delete-theme').remove();
+							
+							// Find .theme-about.wp-clearfix and add notice after it
+							var $themeAbout = $overlay.find('.theme-about.wp-clearfix');
+							if ($themeAbout.length) {
+								// Check if notice already exists to avoid duplicates
+								if (!$themeAbout.next('.webinarignition-theme-protection-notice').length) {
+									// Create and insert notice after .theme-about.wp-clearfix
+									var $notice = $('<div class="webinarignition-theme-protection-notice">' + protectionNoticeText + '</div>');
+									$themeAbout.after($notice);
+								}
+							}
+						});
+					} else {
+						// If URL parameter is NOT twentytwentyfive, make sure we don't remove delete buttons
+						// This ensures other themes' delete buttons remain visible
+						// Also remove any notices that might have been added incorrectly
+						$('.webinarignition-theme-protection-notice').remove();
+					}
+				}
+				
+				// Run immediately
+				removeDeleteButton();
+				
+				// Run on document ready
+				$(document).ready(function() {
+					removeDeleteButton();
+					
+					// Watch for URL changes (when overlay opens/closes)
+					var currentUrl = window.location.href;
+					setInterval(function() {
+						if (window.location.href !== currentUrl) {
+							currentUrl = window.location.href;
+							removeDeleteButton();
+						}
+					}, 100);
+				});
+				
+				// Use MutationObserver to watch for dynamically added overlay content
+				var observer = new MutationObserver(function(mutations) {
+					removeDeleteButton();
+				});
+				
+				// Start observing when DOM is ready
+				$(document).ready(function() {
+					observer.observe(document.body, {
+						childList: true,
+						subtree: true
+					});
+				});
+				
+				// Intercept click events on delete button as last resort
+				$(document).on('click', '.delete-theme.button, a.delete-theme.button, button.delete-theme.button', function(e) {
+					var urlParams = new URLSearchParams(window.location.search);
+					var themeParam = urlParams.get('theme');
+					
+					// Also check if the button is in a theme overlay for twentytwentyfive
+					var $overlay = $(this).closest('.theme-overlay');
+					if ($overlay.length && $overlay.attr('data-slug') === 'twentytwentyfive') {
+						e.preventDefault();
+						e.stopPropagation();
+						e.stopImmediatePropagation();
+						alert('<?php 
+        echo esc_js( __( 'The Twenty Twenty-Five theme cannot be deleted while WebinarIgnition is active.', 'webinar-ignition' ) );
+        ?>');
+						return false;
+					}
+					
+					// Check URL parameter
+					if (themeParam === 'twentytwentyfive') {
+						e.preventDefault();
+						e.stopPropagation();
+						e.stopImmediatePropagation();
+						alert('<?php 
+        echo esc_js( __( 'The Twenty Twenty-Five theme cannot be deleted while WebinarIgnition is active.', 'webinar-ignition' ) );
+        ?>');
+						return false;
+					}
+				});
+				
+				// Intercept AJAX delete requests
+				$(document).ajaxSend(function(event, xhr, settings) {
+					if (settings.data && typeof settings.data === 'string') {
+						// Check if this is a delete-theme AJAX request for twentytwentyfive
+						if ((settings.data.indexOf('action=delete-theme') !== -1 || (settings.url && settings.url.indexOf('delete-theme') !== -1)) &&
+							(settings.data.indexOf('twentytwentyfive') !== -1 || settings.data.indexOf('slug=twentytwentyfive') !== -1 || settings.data.indexOf('theme=twentytwentyfive') !== -1)) {
+							xhr.abort();
+							alert('<?php 
+        echo esc_js( __( 'The Twenty Twenty-Five theme cannot be deleted while WebinarIgnition is active.', 'webinar-ignition' ) );
+        ?>');
+							return false;
+						}
+					}
+				});
+				
+				// Also watch for hash changes (some themes use hash for overlay)
+				$(window).on('hashchange', function() {
+					removeDeleteButton();
+				});
+				
+			})(jQuery);
+		</script>
+		<?php 
     }
 
 }

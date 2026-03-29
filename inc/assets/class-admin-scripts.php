@@ -50,6 +50,10 @@ if ( !class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
                             'value' => '{WEBINARURL}',
                         ),
                         array(
+                            'text'  => 'Webinar Description',
+                            'value' => '{WEBINARDESC}',
+                        ),
+                        array(
                             'text'  => 'Date',
                             'value' => '{DATE}',
                         ),

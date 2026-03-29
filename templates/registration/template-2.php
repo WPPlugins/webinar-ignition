@@ -28,14 +28,14 @@
 <!-- wp:columns {"className":"wi_reg_desc_wrap wi_no_stack_columns wi-register-page-wrapper","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|20"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-2"} -->
 <div class="wp-block-columns wi_reg_desc_wrap wi_no_stack_columns wi-register-page-wrapper has-accent-2-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:column {"verticalAlignment":"top","width":"7%","layout":{"type":"default"}} -->
 <div class="wp-block-column is-vertically-aligned-top" style="flex-basis:7%"><!-- wp:image {"id":109,"sizeSlug":"full","linkDestination":"none","className":"wi_reg_optin_profile_img","style":{"border":{"radius":"50px"}}} -->
-<figure class="wp-block-image size-full has-custom-border wi_reg_optin_profile_img"><img src="https://wordpress-1301098-5451085.cloudwaysapps.com/wp-content/uploads/2025/07/2e393c16-2879-4836-8ac6-f1a2162d89f2.png" alt="" class="wp-image-109" style="border-radius:50px"/></figure>
+<figure class="wp-block-image size-full has-custom-border wi_reg_optin_profile_img"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'templates/template_assets/user.jpg' ); ?>" alt="" class="wp-image-109" style="border-radius:50px"/></figure>
 <!-- /wp:image --></div>
 <!-- /wp:column -->
 
 <!-- wp:column {"verticalAlignment":"center","width":"93%","style":{"spacing":{"padding":{"bottom":"var:preset|spacing|40","top":"0"}}}} -->
-<div class="wp-block-column is-vertically-aligned-center" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--40);flex-basis:93%"><!-- wp:shortcode -->
-[wi_webinar_block id="[WEBINAR_ID]" block="reg_main_headline"]
-<!-- /wp:shortcode -->
+<div class="wp-block-column is-vertically-aligned-center" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--40);flex-basis:93%"><!-- wp:heading {"className":"is-style-default","style":{"spacing":{"padding":{"top":"0px","bottom":"0px","left":"0px","right":"0px"}}},"backgroundColor":"accent-2","fontSize":"large"} -->
+<h2 class="wp-block-heading is-style-default has-accent-2-background-color has-background has-large-font-size" style="padding-top:0px;padding-right:0px;padding-bottom:0px;padding-left:0px"><?php echo esc_html__('John Doe', 'webinar-ignition'); ?></h2>
+<!-- /wp:heading -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
 <p class="has-medium-font-size"><strong><?php echo esc_html__('Lorem ipsum dolor sit amet', 'webinar-ignition'); ?></strong>, <?php echo esc_html__('consectetur adipiscing elit', 'webinar-ignition'); ?>. <?php echo esc_html__('Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua', 'webinar-ignition'); ?>. <?php echo esc_html__('Ut enim ad minim veniam', 'webinar-ignition'); ?>, <?php echo esc_html__('quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat', 'webinar-ignition'); ?>. <strong><?php echo esc_html__('Duis aute irure dolor', 'webinar-ignition'); ?></strong> <?php echo esc_html__('in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur', 'webinar-ignition'); ?>. </p>

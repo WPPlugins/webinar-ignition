@@ -24,12 +24,23 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 		$leadId = $getLiveIDByEmail->id;
 	}
 
-	$webinar_page_query_args = array(
-		'live' => '',
-		'webinar' => '',
-		'lid'  => $leadId,
-		'watch_type'  => $watch_type,
-	);
+	if($is_preview){
+		$webinar_page_query_args = array(
+			'live' => '',
+			'webinar' => '',
+			'lid'  => $leadId,
+			'watch_type'  => $watch_type,
+			'preview' => 'true',
+		);
+	} else {
+		$webinar_page_query_args = array(
+			'live' => '',
+			'webinar' => '',
+			'lid'  => $leadId,
+			'watch_type'  => $watch_type,
+		);
+	}
+	
 
 	// append paid_code to the URL
 	if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) ) {
@@ -40,9 +51,9 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 }//end if
 ?>
 
-<div class="webinarURLArea">
+<div class="webinarURLArea Ali HAMZA">
 	<div class="webinarURLHeadline">
-		<i class="icon-bookmark" style="margin-right: 10px; color: #878787;"></i>
+		<i class="icon-bookmark" style="margin-right: 10px;"></i>
 		<?php
 			$url_message = __( 'Here Is Your Webinar Event URL...', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_headline, $url_message );

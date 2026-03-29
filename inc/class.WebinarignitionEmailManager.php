@@ -92,6 +92,7 @@ class WebinarignitionEmailManager {
 		$webinar_landing_page = $webinar_landing_page.'&webinar';
 		$webinar_landing_link = $webinar_landing_page.'&webinar';
 		$email_body = str_replace( '{WEBINARURL}', $webinar_landing_page, $email_body );
+		$email_body = str_replace( '{WEBINARDESC}', $webinar_data->webinar_desc, $email_body );
 
 		if ( empty( $args['is_sms'] ) ) {
 			$webinar_landing_page = sprintf( '<a target="_blank" href="%s">%s</a>', $webinar_landing_page, __( 'Join the webinar!', 'webinar-ignition' ) );

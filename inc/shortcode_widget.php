@@ -147,7 +147,7 @@ function webinarignition_widget( $atts ) {
 		<div class="wi_webinar_widget">
 			<!-- webinar title -->
 			<div class="webinar_title">
-			<?php echo isset($webinar_data->webinarURLName2) ? esc_html( $webinar_data->webinarURLName2 ) : $webinar_data->webinar_desc; ?>
+			<?php echo isset($webinar_data->webinarURLName2) ? esc_html( $webinar_data->webinarURLName2 ) : esc_html( $webinar_data->webinar_desc ); ?>
 			</div>
 
 			<div class="wi_webinar_date">

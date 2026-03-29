@@ -677,7 +677,7 @@ esc_html_e( 'Event Timezone', 'webinar-ignition' );
 							<span class="weDashSectionIcon"><i class="icon-globe"></i></span>
 						</span>
 						<!-- <br clear="right"> -->
-						<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone  inputField inputFieldDash elem" required>
+						<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone wi_webinar_timezone_create inputField inputFieldDash elem" required>
 							<?php 
 // Get the timezone from WordPress general settings
 $timezone_string = get_option( 'timezone_string' );

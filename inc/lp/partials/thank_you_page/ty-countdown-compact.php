@@ -99,3 +99,14 @@ if ( empty( $watch_type ) ) {
 	<!-- END AUTO CODE BLOCK AREA -->
 
 </div>
+<?php
+// Validate that this shortcode is being used on the correct thank you page
+if ( ! webinarignition_validate_thankyou_page_context_by_data( $webinar_data ) ) {
+	// Optionally log this for debugging
+	// error_log( 'WebinarIgnition: ty-calendar-reminder shortcode used on unauthorized page. Webinar ID: ' . ( isset( $webinar_data->id ) ? $webinar_data->id : 'unknown' ) . ', Page ID: ' . get_the_ID() );
+	?>
+	<div class="warning-text-container">
+		<p class="warning-text-ty"><?php echo esc_html__( 'The thx page is attached to the wrong webinar! change the shortcode ID or attach to other webinar.', 'webinar-ignition' ); ?></p>
+	</div>
+	<?php
+}

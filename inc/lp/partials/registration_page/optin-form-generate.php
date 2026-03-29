@@ -105,6 +105,31 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	?>
 >
 
+<form class="wi-optin-form" action="#" method="post" novalidate>
+<?php
+// Add hidden fields for webinar ID and type so each form can work independently
+$webinar_type = ( isset( $webinar_data->webinar_date ) && 'AUTO' === $webinar_data->webinar_date ) ? 'evergreen' : 'live';
+
+// Get the thank you page URL - prioritize custom thank you page over legacy page
+if ( ! empty( $webinar_data->custom_thankyou_page ) && get_post( $webinar_data->custom_thankyou_page ) ) {
+	// Use the new thank you page created during webinar creation
+	$thankYouPageUrl = get_permalink( $webinar_data->custom_thankyou_page );
+} else {
+	// Fallback to legacy webinar permalink + confirmed
+	$thankYouPageUrl = $webinar_data->webinar_permalink;
+	$thankYouPageUrl = ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? "$thankYouPageUrl&" : "$thankYouPageUrl?" );
+	$thankYouPageUrl = $thankYouPageUrl . 'confirmed';
+}
+
+$useCustomThankYouUrl = false;
+if ( isset( $webinar_data->custom_ty_url_state ) && $webinar_data->custom_ty_url_state === 'show' && ! empty( $webinar_data->custom_ty_url ) ) {
+	$useCustomThankYouUrl = true;
+	$thankYouPageUrl      = $webinar_data->custom_ty_url;
+}
+?>
+<input type="hidden" name="wi_webinar_id" id="wi_webinar_id" value="<?php echo esc_attr( $webinar_data->id ); ?>" />
+<input type="hidden" name="wi_webinar_type" id="wi_webinar_type" value="<?php echo esc_attr( $webinar_type ); ?>" />
+<input type="hidden" name="wi_webinar_ty_url" id="wi_webinar_ty_url" value="<?php echo esc_url_raw( $thankYouPageUrl ); ?>" />
 <?php
 if ( ! empty( $user ) ) {
     $user_full_name  = $user->display_name;
@@ -191,7 +216,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				$gmt_offset = get_option('gmt_offset');
 
 				// Check if the timezone is a named timezone or a UTC offset
-				if (!empty($timezone_string)) {
+				if (!empty($webinar_tz_string)) {
 					// If it's a named timezone, select it in the dropdown
 					echo wp_kses(
 						webinarignition_create_tz_select_list($webinar_tz_string, get_user_locale()),
@@ -326,7 +351,6 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							<span aria-hidden="true">*</span>
 						<?php endif; ?>
 					</label>
-
 						<input 
 							type="text" 
 							class="radius testclass fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
@@ -342,12 +366,10 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							<?php endif; ?>
 						
 						>
-
 						<span id="firstNameError" class="wi-error-message" role="alert" >
 							<?php esc_html_e( 'First name required', 'webinar-ignition' ); ?>
 						</span>
 					</div>
-
                     <?php
                 }
                 break;
@@ -820,8 +842,6 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
-
-<br>
 						<span id="custom<?php echo absint($index); ?>Error" class="wi-error-message" role="alert">
 							<?php esc_html_e('Please check this box to proceed', 'webinar-ignition'); ?>
 						</span>
@@ -1101,7 +1121,6 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 
     webinarignition_closeGDPRSection();
 }
-
 // close the final row if still open
 // if ($rowOpen) {
 //     echo '</div>';
@@ -1115,32 +1134,26 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 	$hover_color = $color_array['hover_color'];
 	$text_color = $color_array['text_color'];
 	// Build style attribute only if btn_color is not empty
-	$button_style = '';
+	$button_style      = '';
 	$button_onmouseover = '';
-	$button_onmouseout = '';
+	$button_onmouseout  = '';
 	
 	if ( ! empty( $btn_color ) ) {
 		$button_style = 'style="background-color: ' . esc_attr($btn_color) . ' !important; color: ' . esc_attr($text_color) . ';"';
 		$button_onmouseover = 'onmouseover="this.style.backgroundColor=\'' . esc_attr($hover_color) . '\'"';
-		$button_onmouseout = 'onmouseout="this.style.backgroundColor=\'' . esc_attr($btn_color) . '\' !important;"';
+	$button_onmouseout = 'onmouseout="this.style.backgroundColor=\'' . esc_attr( $btn_color ) . '\' !important;"';
 	}
     ?>
-	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wp-block-button__link "
-	<?php echo $button_style; ?>
-    <?php echo $button_onmouseover; ?>
-    <?php echo $button_onmouseout; ?> >
-    <span id="optinBTNText">
-        <?php echo isset($webinar_data->lp_optin_btn) ? wp_kses_post(webinarignition_display( $webinar_data->lp_optin_btn, esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ) )) : esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ); ?>
-    </span>
-    <span id="optinBTNLoading" style="display: none;">
-        <img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/>
-    </span>
-</button>
+	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wp-block-button__link wi-optin-submit"
+	<?php echo wp_kses_post($button_style); ?>
+    <?php echo wp_kses_post($button_onmouseover); ?>
+    <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><?php echo isset($webinar_data->lp_optin_btn) ? wp_kses_post(webinarignition_display( $webinar_data->lp_optin_btn, esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ) )) : esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ); ?>
+    </span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
 
     <?php
 } else {
     ?>
-    <a href="#" id="optinBTN" class="optinBTN optinBTNimg">
+    <a href="#" id="optinBTN" class="optinBTN optinBTNimg wi-optin-submit">
         <img src="<?php echo esc_url( $webinar_data->lp_optin_btn_image ); ?>" width="327" border="0"/>
     </a>
     <?php
@@ -1182,4 +1195,5 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 		restore_previous_locale();
 
 ?>
+</form>
 </div>

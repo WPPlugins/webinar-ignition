@@ -144,7 +144,7 @@ if (!isset($meta_fields['webinar_timezone'])) {
 }
 
 // Desired field order
-$order = ['full_name', 'optEmail', 'optName', 'optLName', 'optPhone', 'webinar_timezone','optSalutation'];
+$order = ['full_name', 'optEmail', 'optName', 'optLName', 'optPhone', 'webinar_timezone','optSalutation','optReason'];
 
 // Reorder array
 $reordered_fields = [];
@@ -161,13 +161,7 @@ foreach ($order as $key) {
 $meta_fields = array_merge($reordered_fields, $meta_fields);
 $query_params = array( $ID );
 
-if ( $type === 'live_hot' || $type === 'evergreen_hot' ) {
-	$query_params[] = 'Yes';
-	$results = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM $table_db_name WHERE app_id = %d AND event=%s', $query_params ) );
-
-}else{
-	$results = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_db_name WHERE app_id = %d", $query_params ) );
-}
+$results = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_db_name WHERE app_id = %d", $query_params ) );
 
 
 $export_filename = sprintf( 'webinarignition-leads-%d-%s', $ID, gmdate( 'Y-m-d_H-i-s', current_time( 'U' ) ) );
@@ -212,6 +206,7 @@ if(empty($results)) {
 		}
 	}
 }else{
+
 	if ( ! empty( $meta_fields ) ) {
 		echo ', ';
 		echo esc_html( implode( ', ', array_map( 'sanitize_text_field', $meta_fields ) ) );
@@ -265,6 +260,10 @@ foreach ( $results as $r ) {
 	if(in_array('optSalutation', array_keys($meta_fields))) {
 		echo ',';
 		echo esc_html($lead_meta_data['optSalutation']['value'] ?? '');
+	}
+	if(in_array('optReason', array_keys($meta_fields))) {
+		echo ',';
+		echo esc_html($lead_meta_data['optReason']['value'] ?? '');
 	}
 	foreach ( $order as $key ) {
 		if ( isset( $lead_meta_data[ $key ] ) ) {

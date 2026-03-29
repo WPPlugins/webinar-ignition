@@ -195,7 +195,11 @@ function webinarignition_add_lead_callback() {
                     continue;
                     // Skip first last tag
                 }
-                $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
+                if ( $lead_field_data['label'] == 'wi_webinar_ty_url' ) {
+                    $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}?live&webinar&lid={$hash_ID}";
+                } else {
+                    $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
+                }
             }
         }
         $emailBody .= '</html>';
@@ -334,7 +338,7 @@ function webinarignition_live_lead_added_email_callback(  $out, $webinar_id  ) {
     // Format current datetime
     $current_datetime = new DateTime('now', new DateTimeZone($webinar_data->webinar_timezone));
     $webinar_datetime = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone($webinar_data->webinar_timezone) );
-    if ( $webinar_datetime == 'false' ) {
+    if ( !$webinar_datetime ) {
         $webinar_datetime = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone($webinar_data->webinar_timezone) );
     }
     // Calculate difference in seconds
@@ -659,7 +663,11 @@ function webinarignition_add_lead_auto_callback() {
                     continue;
                     // Skip firstlast tag
                 }
-                $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
+                if ( $lead_field_data['label'] == 'wi_webinar_ty_url' ) {
+                    $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}?live&webinar&lid={$hash_ID}";
+                } else {
+                    $emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}";
+                }
             }
         }
         $emailBody .= '</html>';
@@ -1718,6 +1726,13 @@ function webinarignition_send_after_question_auto_support_request(  $supportData
 
 add_action( 'wp_ajax_webinarignition_delete_question', 'webinarignition_delete_question_callback' );
 function webinarignition_delete_question_callback() {
+    // Check user capabilities
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -1739,6 +1754,7 @@ function webinarignition_delete_question_callback() {
             'message' => $message,
         ) );
     }
+    wp_die();
 }
 
 add_action( 'wp_ajax_check_webinar_time_change', 'handle_webinar_time_change_check' );
@@ -1831,7 +1847,8 @@ function date_change_on_no_callback() {
 }
 
 add_action( 'wp_ajax_notification_current_user', 'notification_current_user_callback' );
-add_action( 'wp_ajax_nopriv_notification_current_user', 'notification_current_user_callback' );
+// Remove nopriv hook - this should only be available to authenticated users
+// add_action('wp_ajax_nopriv_notification_current_user', 'notification_current_user_callback');
 function notification_current_user_callback() {
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
@@ -1843,12 +1860,13 @@ function notification_current_user_callback() {
         wp_send_json_error( [
             'message' => 'Invalid request.',
         ] );
+        wp_die();
     }
     global $wpdb;
-    $wi_webinar_date_resent_mail = $_POST['wi_webinar_date_resent_mail'];
-    $webinar_start_time_submit = $_POST['webinar_start_time_submit'];
-    $wi_webinar_timezone_resend = $_POST['wi_webinar_timezone_resend'];
-    $wi_webinar_id_resend_mail = $_POST['wi_webinar_id_resend_mail'];
+    $wi_webinar_date_resent_mail = sanitize_text_field( wp_unslash( $_POST['wi_webinar_date_resent_mail'] ?? '' ) );
+    $webinar_start_time_submit = sanitize_text_field( wp_unslash( $_POST['webinar_start_time_submit'] ?? '' ) );
+    $wi_webinar_timezone_resend = sanitize_text_field( wp_unslash( $_POST['wi_webinar_timezone_resend'] ?? '' ) );
+    $wi_webinar_id_resend_mail = sanitize_text_field( wp_unslash( $_POST['wi_webinar_id_resend_mail'] ?? '' ) );
     $table_db_name = $wpdb->prefix . 'webinarignition_leads';
     $ID = intval( $wi_webinar_id_resend_mail );
     // Sanitize as integer
@@ -2016,6 +2034,7 @@ function notification_current_user_callback() {
     wp_send_json_success( [
         'message' => 'Notification preference updated successfully!',
     ] );
+    wp_die();
 }
 
 add_action( 'wp_ajax_webinarignition_all_lead_delete', 'webinarignition_all_lead_delete_callback' );
@@ -2098,6 +2117,13 @@ function webinarignition_delete_lead_callback() {
 
 add_action( 'wp_ajax_webinarignition_delete_lead_auto', 'webinarignition_delete_lead_auto_callback' );
 function webinarignition_delete_lead_auto_callback() {
+    // Check user capabilities
+    if ( !current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -2110,6 +2136,8 @@ function webinarignition_delete_lead_auto_callback() {
     $table_meta_db_name = $wpdb->prefix . 'webinarignition_lead_evergreenmeta';
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_db_name} WHERE id = %d", $ID ) );
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_meta_db_name} WHERE lead_id = %d", $ID ) );
+    wp_send_json_success();
+    wp_die();
 }
 
 add_action( 'wp_ajax_webinarignition_reset_stats', 'webinarignition_reset_stats_callback' );
@@ -2131,6 +2159,8 @@ function webinarignition_reset_stats_callback() {
         '0%%0',
         $ID
     ) );
+    wp_send_json_success();
+    wp_die();
 }
 
 // COUNTDOWN - EXPIRE -- UPDATE TO LIVE
@@ -2366,6 +2396,8 @@ function webinarignition_update_master_switch_callback() {
     $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
     $results->webinar_switch = $status;
     update_option( 'webinarignition_campaign_' . $ID, $results );
+    wp_send_json_success();
+    wp_die();
 }
 
 // SAVE AIR MESSAGE
@@ -2394,6 +2426,18 @@ function webinarignition_save_air_callback() {
         ] );
         exit;
     }
+    // Check plan restrictions and enforce single CTA limit for free users
+    $can_use_multi_cta = false;
+    // Enforce single CTA limit for free users
+    if ( !$can_use_multi_cta && count( $live_ctas ) > 1 ) {
+        // Only keep the first CTA for free users
+        $first_key = array_keys( $live_ctas )[0];
+        $live_ctas = [
+            $first_key => $live_ctas[$first_key],
+        ];
+        // Log the restriction for debugging
+        error_log( "WebinarIgnition: Free plan user restricted to single CTA. Webinar ID: {$ID}, CTAs limited to 1." );
+    }
     $results->live_ctas = [];
     // Initialize the live_ctas array
     // Loop through each CTA and update the webinar data
@@ -2404,8 +2448,25 @@ function webinarignition_save_air_callback() {
         // Sanitize HTML content
         $airAmeliaToggle = sanitize_text_field( $cta['air_amelia_toggle'] ?? 'off' );
         $ctaId = sanitize_text_field( $cta['ctaId'] );
-        $contenta = wp_kses_post( $cta['response'] );
-        // Sanitize HTML content
+        // Allow iframe tags along with standard post content
+        $allowed_html = wp_kses_allowed_html( 'post' );
+        $allowed_html['iframe'] = array(
+            'src'             => array(),
+            'width'           => array(),
+            'height'          => array(),
+            'frameborder'     => array(),
+            'allowfullscreen' => array(),
+            'allow'           => array(),
+            'loading'         => array(),
+            'title'           => array(),
+            'id'              => array(),
+            'class'           => array(),
+            'style'           => array(),
+            'name'            => array(),
+            'scrolling'       => array(),
+            'sandbox'         => array(),
+        );
+        $contenta = wp_kses( $cta['response'], $allowed_html );
         $ctaPosition = sanitize_text_field( $cta['cta_position'] );
         $tabName = sanitize_text_field( $cta['tab_text'] );
         $buttonText = sanitize_text_field( $cta['button_text'] );
@@ -2432,6 +2493,7 @@ function webinarignition_save_air_callback() {
             'box_alignment'        => $broadcastMessageAlignment,
         ];
     }
+    error_log( print_r( $results, true ) );
     // Save the updated webinar data
     $updated = update_option( 'webinarignition_campaign_' . $ID, $results );
     if ( $updated ) {
@@ -3466,16 +3528,42 @@ function webinarignition_broadcast_msg_poll_callback() {
         }
         $cta_count = count( $results->live_ctas );
         $hashes = [];
+        // Advanced iFrame: used to show "Install Advanced Iframe" on frontend when CTA content uses shortcode but plugin is inactive
+        if ( !function_exists( 'is_plugin_active' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+        $advanced_iframe_active = function_exists( 'is_plugin_active' ) && (is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) || is_plugin_active( 'advanced-iframe-pro/advanced-iframe-pro.php' ));
+        $advanced_iframe_install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=advanced-iframe' );
+        $install_advanced_iframe_text = __( 'Install Advanced Iframe', 'webinar-ignition' );
         // If at least one CTA is active, process and send the response
         if ( $active_cta_found ) {
             foreach ( $results->live_ctas as $index => $cta ) {
                 if ( !empty( $cta['air_toggle'] ) && $cta['air_toggle'] === 'on' ) {
                     $active_cta_found = true;
+                    $response_has_advanced_iframe = isset( $cta['response'] ) && strpos( $cta['response'], '[advanced_iframe' ) !== false;
                     $showHTML = $cta['response'];
-                    // Remove <iframe> tags for security purpose
-                    $showHTML = preg_replace( '/<iframe[^>]*>.*?<\\/iframe>/is', '', $showHTML );
-                    // Remove [advanced_iframe] shortcode for security purpose
-                    $showHTML = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $showHTML );
+                    // Check if content contains the specific Freemius checkout advanced_iframe shortcode
+                    $hasFreemiusAdvancedIframe = preg_match( '/\\[advanced_iframe[^>]*src="https:\\/\\/checkout\\.freemius\\.com\\/[^"]*"[^\\]]*\\]/i', $showHTML );
+                    // Check if content contains the specific Freemius checkout iframe tag
+                    $hasFreemiusIframe = preg_match( '/<iframe[^>]*src="https:\\/\\/checkout\\.freemius\\.com\\/[^"]*"[^>]*>/i', $showHTML );
+                    if ( $hasFreemiusAdvancedIframe || $hasFreemiusIframe ) {
+                        // Keep showHTML completely untouched for Freemius checkout shortcode
+                        // No preg_replace operations - let it work as-is
+                    } else {
+                        // Free users (no premium) - remove iframe/advanced iframe and show pro notice
+                        $has_advance = preg_match( '/\\[advanced_iframe\\b/i', $showHTML );
+                        $has_iframe = preg_match( '/<iframe\\b/i', $showHTML );
+                        if ( $has_advance || $has_iframe ) {
+                            // Remove <iframe> tags for security purpose
+                            $showHTML = preg_replace( '/<iframe[^>]*>.*?<\\/iframe>/is', '', $showHTML );
+                            // Remove [advanced_iframe] shortcode for security purpose
+                            $showHTML = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $showHTML );
+                            // Add pro notice
+                            ob_start();
+                            include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+                            $showHTML .= ob_get_clean();
+                        }
+                    }
                     $showHTML = str_replace( '<!DOCTYPE html><html><head></head><body>', '', $showHTML );
                     $showHTML = str_replace( '</body></html>', '', $showHTML );
                     $showHTML = stripcslashes( wpautop( $showHTML ) );
@@ -3589,9 +3677,10 @@ function webinarignition_broadcast_msg_poll_callback() {
                         (array) $results->live_ctas[$index],
                         // Keep existing data
                         [
-                            'showHTML'   => do_shortcode( $showHTML ),
-                            'hash'       => $current_hash,
-                            'iframe_ver' => $iframe_ver,
+                            'showHTML'                     => do_shortcode( $showHTML ),
+                            'hash'                         => $current_hash,
+                            'iframe_ver'                   => $iframe_ver,
+                            'show_install_advanced_iframe' => !$advanced_iframe_active && $response_has_advanced_iframe,
                         ]
                      );
                     unset($results->live_ctas[$index]['response']);
@@ -3600,17 +3689,26 @@ function webinarignition_broadcast_msg_poll_callback() {
             }
             $final_hash = wp_hash( implode( '', $hashes ) );
             wp_send_json( array(
-                'live_ctas'      => $results->live_ctas,
-                'webinar_closed' => 'NO',
-                'hash'           => $final_hash,
-                'message'        => 'Active CTAs found',
+                'live_ctas'                    => $results->live_ctas,
+                'webinar_closed'               => 'NO',
+                'hash'                         => $final_hash,
+                'message'                      => 'Active CTAs found',
+                'advanced_iframe_install_url'  => $advanced_iframe_install_url,
+                'install_advanced_iframe_text' => $install_advanced_iframe_text,
             ) );
         } else {
+            // Add show_install_advanced_iframe flag to each CTA for frontend display
+            foreach ( $results->live_ctas as $idx => $cta_item ) {
+                $resp = ( isset( $cta_item['response'] ) ? $cta_item['response'] : '' );
+                $results->live_ctas[$idx]['show_install_advanced_iframe'] = !$advanced_iframe_active && strpos( $resp, '[advanced_iframe' ) !== false;
+            }
             wp_send_json( array(
-                'air_toggle'     => 'OFF',
-                'webinar_closed' => 'NO',
-                'message'        => 'No active CTAs found',
-                'live_ctas'      => $results->live_ctas,
+                'air_toggle'                   => 'OFF',
+                'webinar_closed'               => 'NO',
+                'message'                      => 'No active CTAs found',
+                'live_ctas'                    => $results->live_ctas,
+                'advanced_iframe_install_url'  => $advanced_iframe_install_url,
+                'install_advanced_iframe_text' => $install_advanced_iframe_text,
             ) );
         }
     }
@@ -3749,6 +3847,163 @@ function webinarignition_delete_smtp_updated_status() {
     ) );
 }
 
+function wi_gutenberg_disabled_notice() {
+    // Only show to admins
+    if ( !current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    // GENERAL CHECK: Is block editor actually available for pages?
+    if ( !function_exists( 'use_block_editor_for_post_type' ) ) {
+        $gutenberg_disabled = true;
+    } else {
+        $gutenberg_disabled = !use_block_editor_for_post_type( 'page' );
+    }
+    // Additional check at post level
+    if ( !$gutenberg_disabled && function_exists( 'use_block_editor_for_post' ) ) {
+        $test_page = (object) array(
+            'post_type' => 'page',
+            'ID'        => 0,
+        );
+        $gutenberg_disabled = !use_block_editor_for_post( $test_page );
+    }
+    if ( !$gutenberg_disabled ) {
+        return;
+    }
+    $plugins_link = admin_url( 'plugins.php?s=classic&plugin_status=all' );
+    // BACKEND NOTICE (admin area)
+    if ( is_admin() ) {
+        ?>
+        <div class="notice notice-error">
+            <p>
+                <strong><?php 
+        esc_html_e( 'WebinarIgnition Warning', 'webinar-ignition' );
+        ?>:</strong>
+                <?php 
+        esc_html_e( 'The block editor (Gutenberg) is disabled for pages. WebinarIgnition requires Gutenberg to be enabled for pages to work correctly. Please deactivate any plugin that disables Gutenberg (like "Classic Editor" or "Disable Gutenberg").', 'webinar-ignition' );
+        ?>
+            </p>
+            <p>
+                <a class="button button-primary" href="<?php 
+        echo esc_url( $plugins_link );
+        ?>" target="_blank">
+                    <?php 
+        esc_html_e( 'Check Classic Editor Plugins', 'webinar-ignition' );
+        ?>
+                </a>
+                <span style="margin-left: 10px; color: #646970;">
+                    <?php 
+        esc_html_e( '(Opens in new tab - deactivate the plugin, then reload this page)', 'webinar-ignition' );
+        ?>
+                </span>
+            </p>
+        </div>
+        <?php 
+    }
+}
+
+add_action( 'admin_notices', 'wi_gutenberg_disabled_notice' );
+// FRONTEND WARNING - positioned below admin bar
+function wi_gutenberg_frontend_warning_head() {
+    if ( !current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    // Method 1: Check if block editor is enabled
+    if ( !function_exists( 'use_block_editor_for_post_type' ) ) {
+        $gutenberg_disabled = true;
+    } else {
+        $gutenberg_disabled = !use_block_editor_for_post_type( 'page' );
+    }
+    // Method 2: Check at post level
+    if ( !$gutenberg_disabled && function_exists( 'use_block_editor_for_post' ) ) {
+        global $post;
+        if ( $post && $post->post_type === 'page' ) {
+            $gutenberg_disabled = !use_block_editor_for_post( $post );
+        } else {
+            $test_page = (object) array(
+                'post_type' => 'page',
+                'ID'        => 0,
+            );
+            $gutenberg_disabled = !use_block_editor_for_post( $test_page );
+        }
+    }
+    // Method 3: FALLBACK - Check if known Gutenberg-blocking plugins are active
+    if ( !$gutenberg_disabled ) {
+        if ( !function_exists( 'is_plugin_active' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+        $gutenberg_blocking_plugins = array(
+            'disable-gutenberg/disable-gutenberg.php',
+            'classic-editor/classic-editor.php',
+            'classic-editor-plus/classic-editor-plus.php',
+            'classic-editor-addon/classic-editor-addon.php'
+        );
+        foreach ( $gutenberg_blocking_plugins as $plugin ) {
+            if ( is_plugin_active( $plugin ) ) {
+                $gutenberg_disabled = true;
+                break;
+            }
+        }
+    }
+    if ( !$gutenberg_disabled ) {
+        return;
+    }
+    $plugins_link = admin_url( 'plugins.php?s=classic&plugin_status=all' );
+    ?>
+    <style>
+        /* Position below admin bar (32px on desktop, 46px on mobile) */
+        #wi-gutenberg-warning {
+            position: fixed;
+            top: 32px; /* Admin bar height */
+            left: 0;
+            right: 0;
+            z-index: 99999;
+            background: #d63638;
+            color: #fff;
+            padding: 12px 20px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        #wi-gutenberg-warning a {
+            color: #fff;
+            text-decoration: underline;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        #wi-gutenberg-warning a:hover {
+            color: #ffeb3b;
+        }
+        /* Mobile admin bar is taller */
+        @media screen and (max-width: 782px) {
+            #wi-gutenberg-warning {
+                top: 46px;
+            }
+        }
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var warningDiv = document.createElement('div');
+            warningDiv.id = 'wi-gutenberg-warning';
+            warningDiv.innerHTML = '<strong><?php 
+    esc_html_e( 'WebinarIgnition Warning (Admin Only)', 'webinar-ignition' );
+    ?>:</strong> <?php 
+    esc_html_e( 'The block editor (Gutenberg) is disabled for pages. This webinar page cannot display correctly. Please enable Gutenberg to see the real output.', 'webinar-ignition' );
+    ?> <a href="<?php 
+    echo esc_url( $plugins_link );
+    ?>" target="_blank"><?php 
+    esc_html_e( 'Fix This Now', 'webinar-ignition' );
+    ?></a> <span style="font-size: 12px; opacity: 0.9;"><?php 
+    esc_html_e( '(Opens in new tab - deactivate the plugin, then reload this page)', 'webinar-ignition' );
+    ?></span>';
+            document.body.insertBefore(warningDiv, document.body.firstChild);
+        });
+    </script>
+    <?php 
+}
+
+add_action( 'wp_head', 'wi_gutenberg_frontend_warning_head' );
 add_action( 'admin_notices', 'webinarignition_smtp_credentials_failed_notice' );
 function webinarignition_smtp_credentials_failed_notice() {
     $webinarignition_smtp_credentials_failed = get_option( 'webinarignition_smtp_credentials_failed' );
@@ -3821,7 +4076,12 @@ function webinarignition_admin_notice_inline_js() {
     ?>";
 
             $(document).on('click', '.webinarignition-defer-notice .notice-dismiss', function() {
-                $.post(ajaxurl, { action: 'webinarignition_dismiss_defer_notice' });
+                $.post(ajaxurl, { 
+                    action: 'webinarignition_dismiss_defer_notice',
+                    security: '<?php 
+    echo esc_js( wp_create_nonce( 'webinarignition_ajax_nonce' ) );
+    ?>'
+                });
             });
         })(jQuery);
     </script>
@@ -3833,13 +4093,36 @@ add_action( 'wp_ajax_webinarignition_dismiss_defer_notice', 'webinarignition_dis
  * AJAX handler to save dismissal.
  */
 function webinarignition_dismiss_defer_notice() {
+    // Check user capabilities
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
+    // Verify nonce
+    if ( !isset( $_POST['security'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+        wp_send_json_error( [
+            'message' => 'Invalid security token',
+        ], 403 );
+        wp_die();
+    }
     update_option( 'webinarignition_defer_notice_dismissed', 1 );
+    wp_send_json_success();
     wp_die();
 }
 
-add_action( 'wp_ajax_nopriv_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
+// Remove nopriv hook - this should only be available to authenticated admins
+// add_action( 'wp_ajax_nopriv_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
 add_action( 'wp_ajax_webinarignition_delete_smtp_failed_notice', 'webinarignition_delete_smtp_failed_notice' );
 function webinarignition_delete_smtp_failed_notice() {
+    // Check user capabilities
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -3850,11 +4133,20 @@ function webinarignition_delete_smtp_failed_notice() {
     wp_send_json( array(
         'result' => $option_deleted,
     ) );
+    wp_die();
 }
 
-add_action( 'wp_ajax_nopriv_webinarignition_get_support_users', 'webinarignition_get_support_users' );
+// Remove nopriv hook - this should only be available to authenticated admins
+// add_action( 'wp_ajax_nopriv_webinarignition_get_support_users', 'webinarignition_get_support_users' );
 add_action( 'wp_ajax_webinarignition_get_support_users', 'webinarignition_get_support_users' );
 function webinarignition_get_support_users() {
+    // Check user capabilities
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
@@ -3863,6 +4155,7 @@ function webinarignition_get_support_users() {
     }
     $users = get_users();
     wp_send_json_success( $users );
+    wp_die();
 }
 
 add_action( 'wp_ajax_nopriv_webinarignition_check_if_q_and_a_enabled', 'webinarignition_check_if_q_and_a_enabled' );
