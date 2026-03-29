@@ -7209,29 +7209,34 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
         'transform': 'translate(-50%, -50%)',
       };
     } else {
+      // Mobile view: calculate height based on available viewport space
+      // This ensures video uses proper height on mobile devices instead of small aspect ratio calculation
+      const windowHeight = window.innerHeight;
+      let footerHeight = 0;
+      let headerHeight = 0;
+      let asideHeight = 0;
+      
+      const footer = document.getElementById('webinarFooter');
+      if (footer) {
+        footerHeight = footer.offsetHeight;
+      }
+      const header = document.getElementById('webinarHeader');
+      if (header) {
+        headerHeight = header.offsetHeight;
+      }
+
+      const aside = document.getElementById('webinarTabs');
+
+      if (aside) {
+        asideHeight = aside.offsetHeight + 10;
+      }
+
+      // Calculate available height for video on mobile
+      // Use available viewport space instead of small aspect ratio calculation
+      h = windowHeight - topBarHeigth - footerHeight - headerHeight - asideHeight;
+      
       if ($('body').hasClass('videosdk_webinar_page')) {
         console.log('_____________________else');
-        const windowHeight = window.innerHeight;
-        let footerHeight = 0;
-        let headerHeight = 0;
-        let asideHeight = 0;
-        
-        const footer = document.getElementById('webinarFooter');
-        if (footer) {
-          footerHeight = footer.offsetHeight;
-        }
-        const header = document.getElementById('webinarHeader');
-        if (header) {
-          headerHeight = header.offsetHeight;
-        }
-
-        const aside = document.getElementById('webinarTabs');
-
-        if (aside) {
-          asideHeight = aside.offsetHeight + 10;
-        }
-
-        h = windowHeight - topBarHeigth - footerHeight - headerHeight - asideHeight;
       }
     }
 
