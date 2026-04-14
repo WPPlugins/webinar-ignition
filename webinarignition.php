@@ -1,9 +1,9 @@
 <?php
 
 /**
- * Plugin Name: WebinarIgnition – Live & Automated Webinars for WooCommerce
- * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.06.07
+ * Plugin Name: WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce
+ * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation and live webinar with ease.
+ * Version: 4.06.09
  * Requires at least: 5.0
  * Tested up to: 6.9
  * Requires PHP: 7.2.5
@@ -29,10 +29,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.06.07' );
+        define( 'WEBINARIGNITION_VERSION', '4.06.09' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
-        define( 'WEBINARIGNITION_BRANCH', '4.06.07 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release/main' );
+        define( 'WEBINARIGNITION_BRANCH', '4.06.09 wordpress.org 4.x security branch (free)' );
     }
     if ( !defined( 'WEBINARIGNITION_URL' ) ) {
         define( 'WEBINARIGNITION_URL', plugins_url( '/', __FILE__ ) );
@@ -57,46 +57,80 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
     // Plugin dev mode.
     define( 'WEBINARIGNITION_DEV_MODE', false );
-    function schedule_daily_task() {
-        if ( !wp_next_scheduled( 'webinarignition_daily_hook' ) ) {
-            wp_schedule_event( strtotime( '00:00:00' ), 'daily', 'webinarignition_daily_hook' );
+
+    // Register custom 'five_minutes' cron interval before wp_schedule_event() uses it.
+    add_filter(
+        'cron_schedules',
+        function ( $schedules ) {
+            if ( ! isset( $schedules['five_minutes'] ) ) {
+                $schedules['five_minutes'] = array(
+                    'interval' => 5 * MINUTE_IN_SECONDS,
+                    'display'  => __( 'Every 5 Minutes', 'webinar-ignition' ),
+                );
+            }
+            return $schedules;
         }
-        if ( !wp_next_scheduled( 'webinarignition_cron_hook' ) ) {
+    );
+
+    function schedule_daily_task() {
+        if ( ! wp_next_scheduled( 'webinarignition_daily_hook' ) ) {
+            wp_schedule_event( strtotime( 'tomorrow midnight' ), 'daily', 'webinarignition_daily_hook' );
+        }
+        if ( ! wp_next_scheduled( 'webinarignition_cron_hook' ) ) {
             $timestamp = time() + 120;
-            // schedule 1 minute from now
             wp_schedule_event( $timestamp, 'five_minutes', 'webinarignition_cron_hook' );
         }
     }
 
     add_action( 'init', 'schedule_daily_task' );
-    function add_custom_editor_dropdown(  $buttons  ) {
+    function add_custom_editor_dropdown( $buttons ) {
         array_push( $buttons, 'custom_dropdown' );
         return $buttons;
     }
 
     add_filter( 'mce_buttons', 'add_custom_editor_dropdown' );
+
+    // Background auto-updates: patch-only (same major + minor). Major upgrades (e.g. 4.x -> 5.0)
+    // remain one-click manual updates via Plugins screen (WordPress core).
     add_filter(
         'auto_update_plugin',
         function ( $update, $item ) {
-            // Replace with your plugin's slug
-            $allowed_slugs = array('webinar-ignition', 'webinarignition-premium');
-            if ( isset( $item->slug ) && in_array( $item->slug, $allowed_slugs, true ) ) {
+            $managed_slugs = array( 'webinar-ignition', 'webinarignition-premium' );
+
+            if ( ! isset( $item->slug ) || ! in_array( $item->slug, $managed_slugs, true ) ) {
                 return $update;
-                // Not our plugin, leave as is
             }
-            // Get current installed version
-            $current_version = get_plugin_data( WP_PLUGIN_DIR . '/' . $item->slug )['Version'];
-            $new_version = $item->new_version;
-            // Compare major/minor version
+
+            $all_plugins     = get_plugins();
+            $current_version = '';
+
+            foreach ( $all_plugins as $plugin_file => $plugin_data ) {
+                if ( strpos( $plugin_file, $item->slug . '/' ) === 0 ) {
+                    $current_version = $plugin_data['Version'];
+                    break;
+                }
+            }
+
+            if ( empty( $current_version ) ) {
+                return $update;
+            }
+
+            $new_version = isset( $item->new_version ) ? $item->new_version : '';
+
+            if ( empty( $new_version ) ) {
+                return $update;
+            }
+
             $current_parts = explode( '.', $current_version );
-            $new_parts = explode( '.', $new_version );
-            // Allow only minor updates (same major number)
-            if ( $current_parts[0] === $new_parts[0] ) {
-                return true;
-                // Auto update allowed
-            }
-            // Otherwise (major update), disable auto update
-            return false;
+            $new_parts     = explode( '.', $new_version );
+
+            $current_major = (int) $current_parts[0];
+            $new_major     = (int) $new_parts[0];
+
+            $current_minor = (int) ( $current_parts[1] ?? 0 );
+            $new_minor     = (int) ( $new_parts[1] ?? 0 );
+
+            return ( $current_major === $new_major && $current_minor === $new_minor );
         },
         10,
         2
@@ -161,12 +195,12 @@ if ( function_exists( 'webinarignition_fs' ) ) {
 
     // ✅ Fresh install message
     function wi_build_connect_message() {
-        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition is active.', 'webinar-ignition' ) . '<br>' . esc_html__( "Here's what most people don't use yet.", 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
+        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition is active.', 'webinar-ignition' ) . '<br>' . esc_html__( "Here's what changes how your webinars perform.", 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
     }
 
     // ✅ Update message
     function wi_build_connect_message_on_update() {
-        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition was just updated.', 'webinar-ignition' ) . '<br>' . esc_html__( 'One thing is worth knowing.', 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
+        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition was just updated.', 'webinar-ignition' ) . '<br>' . esc_html__( "Here's what changes how your webinars perform.", 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
     }
 
     // ✅ Customize Freemius opt-in

@@ -3237,21 +3237,34 @@ function webinarignition_import_csv_leads_callback() {
     die;
 }
 
-add_action( 'wp_ajax_nopriv_wi_show_logs_get', 'webinarignition_ajax_show_logs' );
 add_action( 'wp_ajax_wi_show_logs_get', 'webinarignition_ajax_show_logs' );
 function webinarignition_ajax_show_logs() {
+    if ( ! current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        exit;
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
         ], 403 );
         exit;
     }
-    $campaign_id = sanitize_text_field( filter_input( INPUT_POST, 'campaign_id' ) );
-    $page = sanitize_text_field( filter_input( INPUT_POST, 'page' ) );
+    $campaign_id = absint( filter_input( INPUT_POST, 'campaign_id', FILTER_SANITIZE_NUMBER_INT ) );
+    $page         = max( 1, absint( filter_input( INPUT_POST, 'page', FILTER_SANITIZE_NUMBER_INT ) ) );
+    if ( ! $campaign_id ) {
+        wp_send_json_error( array( 'error' => __( 'Invalid campaign ID', 'webinar-ignition' ) ) );
+        exit;
+    }
     $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
-    $log_types = array(WebinarIgnition_Logs::LIVE_EMAIL, WebinarIgnition_Logs::LIVE_SMS);
+    if ( empty( $webinar ) ) {
+        wp_send_json_error( array( 'error' => __( 'Webinar not found', 'webinar-ignition' ) ) );
+        exit;
+    }
+    $log_types = array( WebinarIgnition_Logs::LIVE_EMAIL, WebinarIgnition_Logs::LIVE_SMS );
     if ( 'AUTO' === $webinar->webinar_date ) {
-        $log_types = array(WebinarIgnition_Logs::AUTO_EMAIL, WebinarIgnition_Logs::AUTO_SMS);
+        $log_types                     = array( WebinarIgnition_Logs::AUTO_EMAIL, WebinarIgnition_Logs::AUTO_SMS );
         $webinar->webinar_timezone = false;
     }
     webinarignition_show_logs(
@@ -3263,18 +3276,28 @@ function webinarignition_ajax_show_logs() {
     die;
 }
 
-add_action( 'wp_ajax_nopriv_wi_delete_logs', 'webinarignition_ajax_delete_logs' );
 add_action( 'wp_ajax_wi_delete_logs', 'webinarignition_ajax_delete_logs' );
 function webinarignition_ajax_delete_logs() {
+    if ( ! current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        exit;
+    }
     if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( [
             'message' => 'Invalid security token',
         ], 403 );
         exit;
     }
-    $campaign_id = sanitize_text_field( filter_input( INPUT_POST, 'campaign_id' ) );
-    $logs = WebinarIgnition_Logs::webinarignition_deleteCampaignLogs( $campaign_id );
-    return $logs;
+    $campaign_id = absint( filter_input( INPUT_POST, 'campaign_id', FILTER_SANITIZE_NUMBER_INT ) );
+    if ( ! $campaign_id ) {
+        wp_send_json_error( array( 'error' => __( 'Invalid campaign ID', 'webinar-ignition' ) ) );
+        exit;
+    }
+    WebinarIgnition_Logs::webinarignition_deleteCampaignLogs( $campaign_id );
+    wp_send_json_success( array( 'deleted' => true ) );
+    wp_die();
 }
 
 function webinarignition_show_logs(

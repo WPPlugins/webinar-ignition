@@ -1,14 +1,14 @@
-=== WebinarIgnition - Live, Automated & Evergreen Webinars for WooCommerce ===
+=== WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
 Contributors: Tobias_Conrad, Freemius
 Tags: conversion, live webinar, marketing automation, webinar, woocommerce
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 4.06.07
+Stable tag: 4.06.09
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-500 visitors. Zero sales. One webinar changed that. Live & evergreen webinars for WooCommerce. Free forever.
+500 visitors & zero sales. One webinar changed that. Run live, automated & evergreen webinars — free, unlimited, directly on your site. WooCommerce ready.
 
 == Description ==
 
@@ -413,23 +413,56 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
+= 4.06.09 – 2026-04-08 =
+
+**Preparing for Version 5.0 – Major Update Notice**
+
+This release introduces a manual upgrade path from 4.06.09 to 5.0, giving you full control during the transition. After upgrading, verify everything works as expected before committing. You can roll back at any time by reinstalling 4.06.08 — note that webinars created in version 5.0 will not be available after a rollback. Need help? Contact support@webinarignition.com or join the weekly meeting at https://webinarignition.com/the-webinar-driving-school/
+All update for the best webinar experience. 4.x version only will get security fixed for a short time.
+Same license can be used in version 4 and 5.
+
+**What's New in 4.06.09**
+
+* Manual upgrade control: update to version 5.0 on your own terms, with a safe rollback path to this release
+
+**Security**
+
+* Fixed unauthenticated SQL injection in webinarignition_submit_chat_question via last_message (UNION); ID cursor now bound with %d
+* Hardened notification log queries: safe IN() for multiple log types, whitelist ORDER BY / direction, absint campaign id
+* Log AJAX (show/delete): removed unauthenticated nopriv hooks; require edit_posts; validate campaign id
+* Webinar editor load: admin webinar id from URL forced through absint()
+* webinarignition_get_webinar_record_by_id: reject non-numeric ids before DB lookup
+
+**Maintenance**
+
+* Safer auto-update version resolution; cron schedule registration; daily event at next midnight
+* Major version upgrades (e.g. 5.x) remain manual updates via Plugins screen
+
+**Coming in Version 5.0**
+
+* AI-assisted content creation: generate webinar page copy and notification emails automatically
+* Built-in Gutenberg editor support for registration and thank-you pages — edit directly without switching screens
+* Registration shortcodes placeable anywhere on a page, with unlimited instances per page
+* 100+ compatibility fixes for popular themes, plugins, and internal improvements
+* Blocksy themes which can show FSE content now working and only show WI content and functions not forced loading 2025 theme.
+
+**Planned for Future 5.x Releases**
+
+* Natural-language AI prompt interface — describe the webinar you want, and the plugin builds and updates it for you
+* Revision system for fast iteration and easy rollbacks
+* Expanded integrations for AI-powered video content creation
+* Webinar room and in-room CTAs built natively in Gutenberg
+* **MCP server support — orchestrate webinar creation and updates directly from your AI assistant, alongside all other MCP-compatible AI services**
+
 = Current status =
 
 - Latest beta: 4.07.56-beta.3 (recommended for most sites)
-- Next beta: 4.07.xx-beta.4 -- in progress, see preview below
-- Stable: 4.06.07
+- Next 5.0
+- Stable: 4.06.09 security fixes, all install
 - Beta downloads + quick-start videos: https://webinarignition.com/webinarignition-quick-start-videos-links/
 
 Install the latest beta, check your existing webinars, continue or roll back.
 Issues? Tell us in the live meetings or email support@webinarignition.com -- we fix fast, often within hours.
-
-= Soon: 4.07.xx-beta.4 - 2026.03.xx =
-
-- Global colors and fonts on registration shortcodes -- works with any page builder or theme, not just Gutenberg.
-  Set styles once in "Edit Site" and all registration forms fit together automatically.
-- Webinar room rebuilt in Gutenberg -- direct content editing, registration settings reduced by ~80%.
-  Hint: migrate existing webinars by re-importing -- video source, CTAs, and emails are kept.
-- On the roadmap: embed registration forms on non-WordPress pages, including external AI landing page builders.
 
 = 4.07.56-beta.3 - 2026.03.13 =
 
@@ -465,6 +498,18 @@ Alternatively, you can join our live webinars, where we work together for a 100%
 - For German WordPress/WooCommerce shop owners: <a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank">Wednesday</a> at 18:30 Berlin time (CET) in German.
 
 Thanks for using WebinarIgnition!
+
+= 4.06.08 - 2026.04.10 =
+
+**Security**
+
+* Hardened notification log queries and log AJAX authentication (see changelog)
+
+**Maintenance**
+
+* Hardened plugin update handling: correct version detection for managed plugin slugs
+* Cron: register `five_minutes` schedule before use; schedule daily hook at next midnight
+* Clarified behaviour: patch-level background auto-updates only; major upgrades (e.g. to 5.x) use the normal Plugins screen update
 
 = 4.06.07 - 2026.01.23 =
 

@@ -120,6 +120,11 @@ class WebinarIgnition_Logs {
 	public static function webinarignition_deleteCampaignLogs( $campaign_id ) {
 		global $wpdb;
 
+		$campaign_id = absint( $campaign_id );
+		if ( ! $campaign_id ) {
+			return;
+		}
+
 		$table = $wpdb->prefix . self::$table_name;
 
 		$wpdb->query(
@@ -167,48 +172,82 @@ class WebinarIgnition_Logs {
 
 	public static function webinarignition_getLogs( $campaign_id, $type, $page = 0, $timezone = false, $orderby = 'date', $orderbydirection = 'ASC' ) {
 		global $wpdb;
-		$table = $wpdb->prefix . self::$table_name;
-		if ( is_array( $type ) ) {
-			$type = implode( ' OR type = ', $type );
-		}
-		// echo "SELECT count(*) as total, date, message FROM $table WHERE campaign_id = $campaign_id AND type = $type ORDER BY $orderby $orderbydirection LIMIT $limit";
-		$total = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT count(*) as total FROM {$table} WHERE campaign_id = %d AND type = %s",
-				$campaign_id,
-				$type
-			)
+		$table       = $wpdb->prefix . self::$table_name;
+		$campaign_id = absint( $campaign_id );
+		$page        = max( 1, absint( $page ) );
+
+		$allowed_orderby = array(
+			'date'    => 'date',
+			'message' => 'message',
 		);
-		if(isset($total)){
+		$orderby_sql = isset( $allowed_orderby[ $orderby ] ) ? $allowed_orderby[ $orderby ] : 'date';
+		$orderbydirection = strtoupper( (string) $orderbydirection );
+		if ( ! in_array( $orderbydirection, array( 'ASC', 'DESC' ), true ) ) {
+			$orderbydirection = 'ASC';
+		}
+
+		if ( is_array( $type ) ) {
+			$type_list = array_values( array_filter( array_map( 'absint', $type ) ) );
+		} else {
+			$type_list = array( absint( $type ) );
+		}
+
+		if ( empty( $type_list ) || ! $campaign_id ) {
+			self::webinarignition_setTotal( 0 );
+			self::webinarignition_setPage( $page );
+			self::webinarignition_setNumberOfRows( 0 );
+			return array();
+		}
+
+		if ( count( $type_list ) > 1 ) {
+			$in_placeholders = implode( ',', array_fill( 0, count( $type_list ), '%d' ) );
+			$sql_total       = "SELECT count(*) as total FROM {$table} WHERE campaign_id = %d AND type IN ($in_placeholders)";
+			$total           = $wpdb->get_row( $wpdb->prepare( $sql_total, array_merge( array( $campaign_id ), $type_list ) ) );
+		} else {
+			$total = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT count(*) as total FROM {$table} WHERE campaign_id = %d AND type = %d",
+					$campaign_id,
+					$type_list[0]
+				)
+			);
+		}
+
+		if ( isset( $total ) ) {
 			self::webinarignition_setTotal( $total->total );
 		}
 
 		$date_querystr = 'date';
 		if ( $timezone ) {
-			$svr_tz  = date_default_timezone_get();
-			$svr_utc = gmdate( 'P', time() );
-			if ( $timezone != '' ) {
-				$utc_to_time_abbr = webinarignition_utc_to_abrc( $timezone );
-				
-			}
+			$svr_utc     = gmdate( 'P', time() );
 			$webinar_utc = gmdate( 'P', time() );
-			
 			$date_querystr = "CONVERT_TZ(date,'{$svr_utc}','{$webinar_utc}') as date";
 		}
 
 		self::webinarignition_setPage( $page );
 
 		$offset = ( $page - 1 ) * self::$per_page;
-		$logs = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT {$date_querystr}, message FROM {$table} WHERE campaign_id = %d AND (type = %s) ORDER BY {$orderby} {$orderbydirection} LIMIT %d, %d",
-				$campaign_id,
-				$type,
-				$offset,
-				self::webinarignition_getPerPage()
-			),
-			OBJECT
-		);
+
+		if ( count( $type_list ) > 1 ) {
+			$in_placeholders = implode( ',', array_fill( 0, count( $type_list ), '%d' ) );
+			$sql_logs        = "SELECT {$date_querystr}, message FROM {$table} WHERE campaign_id = %d AND type IN ($in_placeholders) ORDER BY {$orderby_sql} {$orderbydirection} LIMIT %d, %d";
+			$logs            = $wpdb->get_results(
+				$wpdb->prepare( $sql_logs, array_merge( array( $campaign_id ), $type_list, array( $offset, self::webinarignition_getPerPage() ) ) ),
+				OBJECT
+			);
+		} else {
+			$logs = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT {$date_querystr}, message FROM {$table} WHERE campaign_id = %d AND type = %d ORDER BY {$orderby_sql} {$orderbydirection} LIMIT %d, %d",
+					$campaign_id,
+					$type_list[0],
+					$offset,
+					self::webinarignition_getPerPage()
+				),
+				OBJECT
+			);
+		}
+
 		self::webinarignition_setNumberOfRows( count( $logs ) );
 		return $logs;
 	}

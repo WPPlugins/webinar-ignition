@@ -4,11 +4,9 @@
 
 global $wpdb;
 $table_db_name = $wpdb->prefix . WEBINARIGNITION_PLUGIN_NAME;
-$ID            = isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null;
-$sql           = "SELECT * FROM $table_db_name WHERE ID = %d";
+$ID = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
 // Check if ID is valid before proceeding
 if ( $ID ) {
-    // Use placeholders directly in the prepared query
     $data = $wpdb->get_row(
         $wpdb->prepare(
             "SELECT * FROM {$table_db_name} WHERE ID = %d",
@@ -17,7 +15,7 @@ if ( $ID ) {
         OBJECT
     );
 } else {
-    $data = null; // Handle the case where ID is not valid
+    $data = null;
 }
 
 // Return Option Object:

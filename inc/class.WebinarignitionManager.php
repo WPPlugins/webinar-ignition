@@ -216,6 +216,10 @@ class WebinarignitionManager {
 
 	public static function webinarignition_get_webinar_record_by_id( $webinar_id, $type = 'a_array' ) {
 		global $wpdb;
+		$webinar_id = absint( $webinar_id );
+		if ( ! $webinar_id ) {
+			return null;
+		}
 		$table = "{$wpdb->prefix}webinarignition";
 
 		if ( 'object' === $type ) {
