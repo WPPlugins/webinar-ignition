@@ -12,23 +12,10 @@ if ( ! empty( $webinar_data->cta_position ) ) {
 	$cta_position_default = $webinar_data->cta_position;
 }
 
-$cta_border_desktop = '';
-$cta_border_mobile  = '';
-
 $show_main_cta = false;
 
 if ( 'time' !== $webinar_data->auto_action && $cta_position_default === $cta_position_allowed ) {
 	$show_main_cta = true;
-}
-
-if ( WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
-	if ( isset( $webinar_data->cta_border_desktop ) && 'no' === $webinar_data->cta_border_desktop ) {
-		$cta_border_desktop = ' cta_border_hide_desktop';
-	}
-
-	if ( isset( $webinar_data->cta_border_mobile ) && 'no' === $webinar_data->cta_border_mobile ) {
-		$cta_border_mobile = ' cta_border_hide_mobile';
-	}
 }
 
 if ( 'time' !== $webinar_data->auto_action && ! empty( $webinar_data->auto_action_max_width ) ) {

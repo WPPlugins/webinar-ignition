@@ -7037,14 +7037,217 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     xl: 1200, // Extra large screen / wide desktop
   };
 
+  function syncAdminBarOffset() {
+    var wpAdminBar = document.getElementById('wpadminbar');
+    var hideAdminBarValue = $('#admin-bar-hidden').val();
+    var isUserAdmin = $('#is-user-admin').val();
+
+    if (wpAdminBar && (isUserAdmin === '1' || hideAdminBarValue !== '1')) {
+      document.documentElement.style.setProperty('margin-top', wpAdminBar.offsetHeight + 'px', 'important');
+      document.body.style.setProperty('margin-top', '0', 'important');
+      document.body.style.setProperty('padding-top', '0', 'important');
+      return;
+    }
+
+    if ((hideAdminBarValue === '1' || hideAdminBarValue === true) && isUserAdmin !== '1') {
+      document.documentElement.style.setProperty('margin-top', '0', 'important');
+      document.body.style.setProperty('margin-top', '0', 'important');
+      document.body.style.setProperty('padding-top', '0', 'important');
+    }
+  }
+
   function setWebinarPageDimensions() {
+    syncAdminBarOffset();
     responsiveClasses();
     setContentHeight();
     if ($('#webinarTabs li:visible').length > 0) {
       setTabContentHeight();
     }
     setVideoRatio();
+    syncYouTubeMuteLayerBounds();
     setOverlayCtaHeight();
+    applyManualHiddenOverlayCtas();
+    setStackedQaChatMessagesMaxHeight();
+    setSidebarCtaPaneHeights();
+  }
+
+  function applyManualHiddenOverlayCtas() {
+    try {
+      // Snapshot keys first — mutating sessionStorage during iteration would skip entries.
+      var keysToCheck = [];
+      for (var i = 0; i < sessionStorage.length; i++) {
+        var k = sessionStorage.key(i);
+        if (k && k.indexOf('wi_cta_hidden_') === 0 && k.indexOf('__pending') === -1) {
+          keysToCheck.push(k);
+        }
+      }
+      keysToCheck.forEach(function (key) {
+        var ctaId = key.replace('wi_cta_hidden_', '');
+        var storedHash = sessionStorage.getItem(key) || '';
+        // Only honor manual-hide when stored hash matches the live CTA hash.
+        // After admin reload/edit the hash changes — the stale flag must be cleared
+        // so this fn doesn't re-show the show-icon over a fresh CTA (#A070).
+        var live = window.liveCtas && window.liveCtas[ctaId];
+        var currentHash = live && live.hash ? String(live.hash) : '';
+        if (!currentHash) {
+          // Hash unknown — leave DOM alone; another path will reconcile.
+          return;
+        }
+        if (storedHash !== currentHash) {
+          // Stale — clear and use addClass-aware restore (CSS !important rule wins over inline display).
+          try { sessionStorage.removeItem(key); } catch (e) {}
+          var orderStale = document.getElementById('orderBTN' + ctaId);
+          var showIconStale = document.querySelector('.cta-overlay-show-icon[data-cta-id="' + ctaId + '"]');
+          if (orderStale) {
+            orderStale.classList.remove('wi-cta-user-hidden');
+            orderStale.style.display = 'flex';
+          }
+          if (showIconStale) {
+            showIconStale.style.display = 'none';
+          }
+return;
+        }
+        // Valid — apply hidden state via class so CSS !important rules don't restore it.
+        var order = document.getElementById('orderBTN' + ctaId);
+        var showIcon = document.querySelector('.cta-overlay-show-icon[data-cta-id="' + ctaId + '"]');
+        if (order) {
+          order.classList.add('wi-cta-user-hidden');
+        }
+        if (showIcon) {
+          showIcon.style.display = 'flex';
+        }
+      });
+    } catch (e) {}
+  }
+
+  /**
+   * Cap #chatQAMessages to remaining viewport so long threads scroll inside the box (sidebar + stacked).
+   * Previously cleared on lg+ — desktop then relied only on height:100%, which flex min-height:auto broke (#A727).
+   */
+  function setStackedQaChatMessagesMaxHeight() {
+    var $msg = $('#chatQAMessages');
+    if (!$msg.length || !$msg.is(':visible')) {
+      return;
+    }
+    var el = $msg[0];
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var msgTop = el.getBoundingClientRect().top;
+    var $submit = $('#chatQASubmit');
+    var submitH = $submit.length && $submit.is(':visible') ? $submit.outerHeight(true) : 80;
+    var reserveBottom = getFooterHeight() + 20;
+    var cap = Math.floor(vh - msgTop - submitH - reserveBottom);
+    if (cap < 180) {
+      cap = 180;
+    }
+    if (cap > vh * 0.85) {
+      cap = Math.floor(vh * 0.85);
+    }
+    $msg.css({
+      height: cap + 'px',
+      'max-height': cap + 'px',
+      'overflow-y': 'auto',
+      '-webkit-overflow-scrolling': 'touch',
+      'overscroll-behavior': 'contain'
+    });
+    if (el && el.style) {
+      el.style.setProperty('height', cap + 'px', 'important');
+      el.style.setProperty('max-height', cap + 'px', 'important');
+      el.style.setProperty('overflow-y', 'auto', 'important');
+      el.style.setProperty('overscroll-behavior', 'contain');
+    }
+  }
+
+  function setSidebarCtaPaneHeights() {
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var footerHeight = getFooterHeight();
+    var selector = '#webinarTabsContent .wi-tab-pane.active, #webinarSidebar .wi-tab-pane.active, #webinarSidebarSlot .wi-tab-pane.active';
+
+    $(selector).each(function () {
+      var pane = this;
+      var $pane = $(pane);
+      if ($pane.find('#chatQA, #askQArea').length) {
+        return;
+      }
+
+      var area = pane.querySelector('.timedUnderArea, .additional_autoaction_item, [id^="orderBTNSidebar"]');
+      if (!area) {
+        return;
+      }
+
+      var hasIframe = !!area.querySelector('iframe, embed, object');
+      var rect = pane.getBoundingClientRect();
+      var available = Math.floor(vh - Math.max(0, rect.top) - footerHeight - 18);
+      if (available < 180) {
+        available = Math.floor(Math.max(180, vh * 0.42));
+      }
+
+      pane.style.setProperty('height', 'auto', 'important');
+      pane.style.setProperty('max-height', available + 'px', 'important');
+      pane.style.setProperty('overflow-y', hasIframe ? 'auto' : 'visible', 'important');
+      pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+      pane.style.setProperty('overscroll-behavior', 'contain');
+
+      area.style.setProperty('box-sizing', 'border-box');
+      area.style.setProperty('height', 'auto', 'important');
+      area.style.setProperty('max-height', available + 'px', 'important');
+      area.style.setProperty('overflow-y', hasIframe ? 'auto' : 'visible', 'important');
+      area.style.setProperty('-webkit-overflow-scrolling', 'touch');
+      area.style.setProperty('overscroll-behavior', 'contain');
+
+      if (!hasIframe) {
+        area.style.removeProperty('min-height');
+        $pane.find('.orderBTNCopy').css({ height: '', minHeight: '', maxHeight: '', overflowY: '' });
+        return;
+      }
+
+      var minIframeHeight = getWiVideoIntegrationMode() === '100_ms_integration'
+        ? Math.max(360, Math.floor(vh * 0.44))
+        : Math.max(320, Math.floor(vh * 0.38));
+      var usable = Math.max(240, Math.min(available, minIframeHeight));
+      area.style.setProperty('min-height', usable + 'px', 'important');
+
+      $pane.find('.orderBTNCopy').each(function () {
+        this.style.setProperty('min-height', usable + 'px', 'important');
+        this.style.setProperty('max-height', available + 'px', 'important');
+        this.style.setProperty('overflow-y', 'auto', 'important');
+        this.style.setProperty('-webkit-overflow-scrolling', 'touch');
+        this.style.setProperty('overscroll-behavior', 'contain');
+      });
+      $pane.find('iframe').each(function () {
+        this.removeAttribute('height');
+        this.style.setProperty('min-height', usable + 'px', 'important');
+        this.style.setProperty('height', usable + 'px', 'important');
+        this.style.setProperty('max-height', available + 'px', 'important');
+        this.style.setProperty('width', '100%', 'important');
+      });
+    });
+  }
+
+  function syncYouTubeMuteLayerBounds() {
+    $('.webinarVideoCtaCombined > .wi-youtube-mute-top-layer').each(function () {
+      var layer = this;
+      var combined = layer.parentElement;
+      if (!combined) {
+        return;
+      }
+      var video = combined.querySelector(':scope > .webinarVideo') || combined.querySelector('.webinarVideo');
+      if (!video) {
+        return;
+      }
+      var combinedRect = combined.getBoundingClientRect();
+      var videoRect = video.getBoundingClientRect();
+      var top = Math.max(0, videoRect.top - combinedRect.top);
+      var left = Math.max(0, videoRect.left - combinedRect.left);
+      var height = Math.max(120, Math.floor(videoRect.height || video.offsetHeight || 0));
+      var width = Math.max(120, Math.floor(videoRect.width || video.offsetWidth || 0));
+
+      layer.style.setProperty('top', top + 'px', 'important');
+      layer.style.setProperty('left', left + 'px', 'important');
+      layer.style.setProperty('right', 'auto', 'important');
+      layer.style.setProperty('bottom', 'auto', 'important');
+      layer.style.setProperty('width', width + 'px', 'important');
+      layer.style.setProperty('height', height + 'px', 'important');
+    });
   }
 
   // Expose globally for external scripts like assets/webinarignition-cta-live-frontend.js
@@ -7054,13 +7257,50 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
   $(document).on('ready', function () {
     // console.log('on Document Ready');
 
-    var hideAdminBarValue = $('#admin-bar-hidden').val();
-    var isUserAdmin = $('#is-user-admin').val();
-    if ((hideAdminBarValue === '1' || hideAdminBarValue === true) && isUserAdmin !== '1') {
-      $('html').attr('style', 'margin-top: 0 !important;');
-    }
+    syncAdminBarOffset();
 
     setWebinarPageDimensions();
+    wiApplyVideoAspect();
+
+    (function bind100msIframeLoad() {
+      function attach(ifr) {
+        if (!ifr || ifr.getAttribute('data-wi-100ms-bound') === '1') {
+          return;
+        }
+        ifr.setAttribute('data-wi-100ms-bound', '1');
+        ifr.addEventListener('load', function () {
+          window.__wi100msIframeLoaded = true;
+          $(document).trigger('wi_100ms_iframe_loaded', [ifr]);
+          if (typeof window.setWebinarPageDimensions === 'function') {
+            setTimeout(function () { window.setWebinarPageDimensions(); }, 400);
+          }
+        });
+        if (typeof window.setWebinarPageDimensions === 'function') {
+          setTimeout(function () { window.setWebinarPageDimensions(); }, 50);
+        }
+      }
+      // Module wi-hms-live.js mounts the iframe AFTER document ready (autostart=true), so
+      // synchronous query at ready-time misses it. MutationObserver covers the race (#A734).
+      attach(document.querySelector('#vidBox.wi-100ms-vidbox iframe'));
+      var mountRoot = document.getElementById('wi-hms-root') || document.getElementById('vidBox');
+      if (mountRoot && 'MutationObserver' in window) {
+        var mo = new MutationObserver(function () {
+          var ifr = document.querySelector('#vidBox.wi-100ms-vidbox iframe, #wi-hms-root iframe');
+          if (ifr) {
+            attach(ifr);
+            mo.disconnect();
+          }
+        });
+        mo.observe(mountRoot, { childList: true, subtree: true });
+      }
+    })();
+
+    $(document).on('loadedmetadata', '#vidBox video, #webinarVideo video', function () {
+      wiApplyVideoAspect();
+      if (typeof window.setWebinarPageDimensions === 'function') {
+        window.setWebinarPageDimensions();
+      }
+    });
 
     const bodyClasses = [...document.body.classList];
 
@@ -7100,64 +7340,269 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     setWebinarPageDimensions();
   });
 
+  $(document).on('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]', function () {
+    setWebinarPageDimensions();
+  });
+
   let resize_timeout = null; // Declare timeout outside
-  $(window).on('resize', function () {
+  function wiScheduleLayoutAfterResize() {
     if (resize_timeout) clearTimeout(resize_timeout);
+    // #A003/#A005 — short debounce; same path for resize, rotation, visualViewport (#address bar).
     resize_timeout = setTimeout(function () {
       setWebinarPageDimensions();
       setTabContentHeight();
-    }, 600);
-  });
-
-  function setOverlayCtaHeight() {
-    var timedUnderArea = $('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea');
-    var webinarVideoContainer = getById('vidBox');
-    var maxHeight = actualHeight(webinarVideoContainer, false);
-
-    // if the width is greator than maximum height
-    // if (maxHeight > 200) {
-    //   maxHeight = maxHeight;
-    // }
-
-    timedUnderArea.css({
-      'max-height': maxHeight-20 + 'px',
-      'height': 'auto',
-    });
-
-    var timedUnderAreasIF = document.querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea');
-    if(timedUnderAreasIF) {
-		timedUnderAreasIF.forEach(function (area) {
-			var iframe = area.querySelector('iframe');
-            var pTag = area.querySelector('[id^="orderBTNCopy"] p');
-			if (iframe) {
-                // Check if any element with ID starting with 'orderBTNArea' exists (e.g., orderBTNArea, orderBTNArea1, orderBTNArea2, orderBTNArea_1, etc.)
-                if(area.querySelector('[id^="orderBTNArea"]')){
-                    iframe.style.height = maxHeight-132 + 'px';
-                }
-                else{
-                    if(pTag){
-                        iframe.style.height = maxHeight-58 + 'px';
-                        pTag.style.marginBottom = '0px';
-                    }
-                    
-                }
-				// iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
-			}
-		});
-	}
-
-    /**
-     * in large devices the height was not working properly
-     * to fix that we have inserted the code to set the height of CTA
-     */
-    // if(maxHeight > 700){
-    //     timedUnderArea.css({
-    //         'height': maxHeight + 'px',
-    //     });
-    // }
+    }, 100);
+  }
+  $(window).on('resize', wiScheduleLayoutAfterResize);
+  window.addEventListener('orientationchange', wiScheduleLayoutAfterResize);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', wiScheduleLayoutAfterResize);
   }
 
+  /**
+   * Single source for live overlay CTA max-height (keep in sync with assets/webinarignition-cta-live-frontend.js).
+   * Use the video column (.webinarVideo) only — .webinarVideoCtaCombined also spans tabs/under-video UI and
+   * inflated heights made overlay CTAs taller than the actual player.
+   */
+  function computeLiveOverlayCtaMaxHeightPx() {
+    /** Match CSS `.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea { top: 20px }` — same inset at bottom so the card floats with even gutters (#A723). */
+    var overlayInset = 20;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var videoCol = document.querySelector('.webinarVideoCtaCombined > .webinarVideo');
+    var vidBox = getById('vidBox');
+
+    var colRect = videoCol ? videoCol.getBoundingClientRect() : null;
+    var vidRect = vidBox ? vidBox.getBoundingClientRect() : null;
+
+    var anchorTop = 0;
+    if (colRect) {
+      anchorTop = Math.max(0, colRect.top);
+    } else if (vidRect) {
+      anchorTop = Math.max(0, vidRect.top);
+    }
+
+    var colH = colRect ? colRect.height : 0;
+    var vidH = vidRect ? vidRect.height : 0;
+    var vidOffset = vidBox ? vidBox.offsetHeight : 0;
+    var videoPixelH = Math.max(colH || 0, vidH || 0, vidOffset || 0);
+
+    var toViewportBottom = vh - anchorTop - overlayInset - overlayInset;
+    var insideStack =
+      videoPixelH > 80
+        ? Math.max(120, videoPixelH - overlayInset - overlayInset)
+        : Math.max(220, toViewportBottom * 0.85);
+
+    var toFooter = toViewportBottom;
+    var footer = document.getElementById('webinarFooter');
+    if (footer && colRect) {
+      var fr = footer.getBoundingClientRect();
+      if (fr.top < colRect.bottom - 2 && fr.top > anchorTop + overlayInset + 24) {
+        toFooter = Math.max(120, fr.top - anchorTop - overlayInset - overlayInset);
+      }
+    }
+
+    var cap = Math.min(toViewportBottom, toFooter, insideStack);
+    var slotPx = Math.max(200, Math.floor(cap));
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.style.setProperty(
+        '--wi-live-overlay-cta-slot-px',
+        slotPx + 'px'
+      );
+    }
+    return slotPx;
+  }
+
+  window.computeLiveOverlayCtaMaxHeightPx = computeLiveOverlayCtaMaxHeightPx;
+
+  /**
+   * Fill live overlay checkout iframes to the flex slot (#orderBTNCopy). Replaced-element
+   * iframes often ignore flex-grow; Advanced iFrame may wrap the tag in a div — stretch both.
+   */
+  function syncLiveOverlayCtaIframeHeights() {
+    var hippos = document.querySelectorAll(
+      '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus'
+    );
+    hippos.forEach(function (hippo) {
+      var copy = hippo.querySelector('[id^="orderBTNCopy"]');
+      if (!copy) {
+        return;
+      }
+      var iframes = copy.querySelectorAll('iframe');
+      if (!iframes.length) {
+        return;
+      }
+      var h = Math.floor(copy.getBoundingClientRect().height);
+      if (h < 80) {
+        return;
+      }
+      copy.style.overflow = 'hidden';
+      copy.querySelectorAll(':scope > div').forEach(function (wrap) {
+        wrap.style.flex = '1 1 auto';
+        wrap.style.minHeight = '0';
+        wrap.style.display = 'flex';
+        wrap.style.flexDirection = 'column';
+        wrap.style.alignItems = 'stretch';
+        wrap.style.width = '100%';
+        wrap.style.height = h + 'px';
+        wrap.style.maxHeight = h + 'px';
+      });
+      var n = iframes.length;
+      var per = n === 1 ? h : Math.max(120, Math.floor(h / n));
+      iframes.forEach(function (ifr) {
+        ifr.removeAttribute('height');
+        ifr.style.boxSizing = 'border-box';
+        ifr.style.width = '100%';
+        ifr.style.flex = '1 1 auto';
+        ifr.style.minHeight = '0';
+        ifr.style.height = per + 'px';
+        ifr.style.maxHeight = per + 'px';
+      });
+    });
+  }
+
+  window.syncLiveOverlayCtaIframeHeights = syncLiveOverlayCtaIframeHeights;
+
+  function setOverlayCtaHeight() {
+    var availableHeight = computeLiveOverlayCtaMaxHeightPx();
+    var hippoSel = '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus';
+    var $hippo = $(hippoSel);
+
+    $hippo.css({
+      'max-height': availableHeight + 'px',
+      'min-height': availableHeight + 'px',
+      height: availableHeight + 'px',
+      overflow: 'hidden',
+      display: 'flex',
+      'flex-direction': 'column',
+      'align-items': 'stretch',
+    });
+    $hippo.attr('data-wi-overlay-slot-px', String(availableHeight));
+
+    $hippo.each(function () {
+      var area = this;
+      var copy = area.querySelector('[id^="orderBTNCopy"]');
+      if (!copy) {
+        return;
+      }
+      copy.style.flex = '1 1 auto';
+      copy.style.minHeight = '0';
+      copy.style.maxHeight = '';
+      copy.style.overflowY = 'auto';
+      copy.style.display = 'flex';
+      copy.style.flexDirection = 'column';
+      copy.style.alignItems = 'stretch';
+
+      var iframe = copy.querySelector('iframe');
+      if (iframe) {
+        iframe.removeAttribute('height');
+        iframe.style.flex = '1 1 auto';
+        iframe.style.minHeight = '0';
+        iframe.style.width = '100%';
+        iframe.style.height = '';
+        iframe.style.maxHeight = '';
+      }
+    });
+
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        syncLiveOverlayCtaIframeHeights();
+      });
+    });
+
+    var legacy = $('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea').not('.hippopotemus');
+    var contentMaxHeight = Math.max(140, availableHeight - 72);
+    legacy.css({
+      'max-height': availableHeight + 'px',
+      height: 'auto',
+      overflow: 'hidden',
+    });
+
+    var legacyAreas = document.querySelectorAll(
+      '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea:not(.hippopotemus)'
+    );
+    legacyAreas.forEach(function (area) {
+      var iframe = area.querySelector('iframe');
+      var pTag = area.querySelector('[id^="orderBTNCopy"] p');
+      if (!iframe) {
+        return;
+      }
+      var copy = area.querySelector('[id^="orderBTNCopy"]');
+      if (copy) {
+        copy.style.maxHeight = contentMaxHeight + 'px';
+        copy.style.overflowY = 'auto';
+      }
+      if (area.querySelector('[id^="orderBTNArea"]')) {
+        iframe.style.height = contentMaxHeight + 'px';
+      } else if (pTag) {
+        iframe.style.height = Math.max(140, contentMaxHeight - 8) + 'px';
+        pTag.style.marginBottom = '0px';
+      }
+    });
+  }
+
+  function wiNudge100msIframe($iframe) {
+    if (!$iframe || !$iframe.length || !window.requestAnimationFrame) {
+      return;
+    }
+
+    window.requestAnimationFrame(function () {
+      $iframe.css('transform', 'translateZ(0)');
+      window.requestAnimationFrame(function () {
+        $iframe.css('transform', '');
+      });
+    });
+  }
+
+  function wiIs100msNative() {
+    if (typeof getWiVideoIntegrationMode === 'function' && getWiVideoIntegrationMode() === '100_ms_integration') {
+      return true;
+    }
+    return !!document.querySelector('#webinarVideo .webinarVideoCtaCombined.wi-100ms-layout, #vidBox.wi-100ms-vidbox, #wi-hms-root iframe');
+  }
+
+  function wiDetectVideoAspect() {
+    var el = document.querySelector('#vidBox video, #webinarVideo video');
+    if (el && el.videoWidth && el.videoHeight && el.videoWidth > 0 && el.videoHeight > 0) {
+      return el.videoWidth / el.videoHeight;
+    }
+    var ifEl = document.querySelector('#vidBox iframe, #webinarVideo iframe');
+    if (ifEl) {
+      var iw = parseInt(ifEl.getAttribute('width'), 10);
+      var ih = parseInt(ifEl.getAttribute('height'), 10);
+      if (iw > 0 && ih > 0) {
+        return iw / ih;
+      }
+    }
+    return 16 / 9;
+  }
+
+  function wiApplyVideoAspect() {
+    if ($('.wi-high-capacity-gb-shortcode-shell').length) {
+      return;
+    }
+    if (wiIs100msNative()) {
+      return;
+    }
+    if (window.WEBINARIGNITION && window.WEBINARIGNITION.enable_third_party_server === "1" && window.WEBINARIGNITION.webinar_type !== "evergreen") {
+      return;
+    }
+    var container = document.getElementById('webinarVideo');
+    if (!container) {
+      return;
+    }
+    var ratio = wiDetectVideoAspect();
+    if (!ratio || ratio <= 0 || !isFinite(ratio)) {
+      ratio = 16 / 9;
+    }
+    container.style.setProperty('--wi-video-ratio', String(ratio));
+  }
+
+
   function setVideoRatio() {
+    if ($('.wi-high-capacity-gb-shortcode-shell').length) {
+      return;
+    }
+
     var iframe = $('#vidBox iframe');
     var videoJs = $('#vidBox video');
     var webinarVideoCtaCombined = $('#webinarVideo .webinarVideoCtaCombined');
@@ -7165,13 +7610,20 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     var webinarVideoContainer = getById('webinarVideo');
     var defaultRatio;
     var width = actualWidth(webinarVideoContainer, false);
+    var viMode = getWiVideoIntegrationMode();
+    var is100ms = viMode === '100_ms_integration' || (typeof wiIs100msNative === 'function' && wiIs100msNative());
     var h;
-    if(window.WEBINARIGNITION && window.WEBINARIGNITION.enable_third_party_server === "1" && window.WEBINARIGNITION.webinar_type !== "evergreen"){
+    if(window.WEBINARIGNITION && window.WEBINARIGNITION.enable_third_party_server === "1" && window.WEBINARIGNITION.webinar_type !== "evergreen" && !is100ms){
         defaultRatio = 1;
-        h = '100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px';
+        /* Match setContentHeight: innerHeight − header − footer (includes wp-admin + CTA bar inside #webinarHeader). 100dvh can exceed innerHeight and cause page scroll (#A725). */
+        h = Math.max(180, getContentHeight());
     }
     else{
-        defaultRatio = 16 / 9;
+        wiApplyVideoAspect();
+        defaultRatio = wiDetectVideoAspect();
+        if (!defaultRatio || defaultRatio <= 0 || !isFinite(defaultRatio)) {
+          defaultRatio = 16 / 9;
+        }
         h = width / defaultRatio - 5;
     }
     // var w = width - 5;
@@ -7180,7 +7632,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       'position': 'relative',
     };
 
-    const windowHeight = window.innerHeight;
+    const windowHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
     const wpAdminBar = document.getElementById('wpadminbar');
     let topBarHeigth = 0;
     if (wpAdminBar) {
@@ -7199,17 +7651,41 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       if ($('body').hasClass('videosdk_webinar_page')) {
         h = height;
       }
-      webinarVideoCtaCombinedCss = {
-        'width': '100%',
-        'position': 'absolute',
-        'top': '50%',
-        'left': '50%',
-        'transform': 'translate(-50%, -50%)',
-      };
+      /* 100ms (and room-style embeds) should align to the top of #webinarVideo, not sit in the
+       * vertical center of a full-viewport-tall column (that look creates a large “empty” band
+       * above the room UI on desktop + wide preview). */
+      if (is100ms) {
+        var videoColumnHeight = actualHeight(webinarVideoContainer, false);
+        var contentColumnHeight = actualHeight(webinarContent, false);
+        h = Math.max(360, videoColumnHeight || contentColumnHeight || h);
+        webinarVideoCtaCombinedCss = {
+          'width': '100%',
+          'height': h + 'px',
+          'position': 'absolute',
+          'top': '0',
+          'left': '0',
+          'right': '0',
+          'transform': 'none',
+        };
+        // Pin the whole 100ms stack after mobile->desktop resizes so the iframe keeps a real basis.
+        $('#webinarVideo .webinarVideoCtaCombined.wi-100ms-layout > .webinarVideo, #vidBox.wi-100ms-vidbox, #wi-hms-root').css({ height: h + 'px', minHeight: h + 'px' });
+      } else {
+        webinarVideoCtaCombinedCss = {
+          'width': '100%',
+          'height': h + 'px',
+          'position': 'absolute',
+          'top': '50%',
+          'left': '50%',
+          'transform': 'translate(-50%, -50%)',
+        };
+        $('#webinarVideo .webinarVideo, #vidBox, #vidBox img').css({
+            'height': h + 'px'
+        });
+      }
     } else {
       // Mobile view: calculate height based on available viewport space
       // This ensures video uses proper height on mobile devices instead of small aspect ratio calculation
-      const windowHeight = window.innerHeight;
+      const windowHeight = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
       let footerHeight = 0;
       let headerHeight = 0;
       let asideHeight = 0;
@@ -7228,14 +7704,46 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       if (aside) {
         asideHeight = aside.offsetHeight + 10;
       }
-
-      // Calculate available height for video on mobile
-      // Use available viewport space instead of small aspect ratio calculation
-        if(wi_data_mod.video_integration == "100_ms_integration"){
-            h = windowHeight - topBarHeigth - footerHeight - headerHeight - asideHeight;
-        } else {
-            h = 'revert-layer';
+  
+      // Small screens must stack sidebar below the video. 100ms room UI needs a taller
+      // block than 16:9 alone; use a higher viewport share to reduce inner scrollbars.
+      var mobileAspect = 16 / 9;
+      if (!(window.WEBINARIGNITION && window.WEBINARIGNITION.enable_third_party_server === "1" && window.WEBINARIGNITION.webinar_type !== "evergreen")) {
+        mobileAspect = wiDetectVideoAspect();
+        if (!mobileAspect || mobileAspect <= 0 || !isFinite(mobileAspect)) {
+          mobileAspect = 16 / 9;
         }
+      }
+      var mobileRatioHeight = Math.round(width / mobileAspect);
+      // 100ms can fill the available vertical room; YouTube/embeds keep horizontal ratio limits.
+      var remainingViewportHeight = Math.max(220, windowHeight - topBarHeigth - footerHeight - headerHeight);
+      var stackFactor = is100ms ? 1 : 0.62;
+      var maxStackedVideoHeight;
+      if (is100ms) {
+        // #A007: Reserve only the tab bar height; sidebar scrolls independently below the video.
+        // Using sidebarH caused circular dependency (sidebarH depends on videoH) and over-reserved
+        // space, making the iframe too short to show the "Join Now" button on iPhone Pro Max / Brave.
+        var sidebarReserve = asideHeight + 12; // asideHeight already includes +10 offset
+        var availForVideo = Math.max(220, remainingViewportHeight - sidebarReserve);
+        maxStackedVideoHeight = availForVideo;
+      } else {
+        maxStackedVideoHeight = Math.round(remainingViewportHeight * stackFactor);
+      }
+      // #A007: 100ms prejoin UI needs >=440px to show the Join Now button; remove the Math.min(440,...) cap.
+      var minStackedH = is100ms ? 440 : 180;
+      if (is100ms) {
+        h = Math.max(minStackedH, maxStackedVideoHeight);
+      } else {
+        h = Math.max(minStackedH, Math.min(mobileRatioHeight, maxStackedVideoHeight));
+      }
+      webinarVideoCtaCombinedCss = {
+        'width': '100%',
+        'height': h + 'px',
+        'position': 'relative',
+        'top': 'auto',
+        'left': 'auto',
+        'transform': 'none'
+      };
     
       
     }
@@ -7247,25 +7755,43 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
                 'margin': '0 auto'
             });
         }*/
+    if ($('#vidBox .youtube-video-container').length) {
+        var youtubeContainerHeight = typeof h === 'number' ? h + 'px' : h;
+        $('#vidBox .youtube-video-container').css({
+            'width': '100%',
+            'height': youtubeContainerHeight
+        });
+    }
+
+    if (!isBreakpointUp('lg')) {
+        $('#webinarVideo, #webinarVideo .webinarVideo, #vidBox, #vidBox img').css({
+            'height': h + 'px'
+        });
+        var webinarVideoEl = document.getElementById('webinarVideo');
+        if (webinarVideoEl && webinarVideoEl.style) {
+            webinarVideoEl.style.setProperty('height', h + 'px', 'important');
+        }
+    }
 
     if (iframe.length) {
-        // Default behavior for non-third-party servers
-        // Handle calc expressions (string) vs numeric values
-        // if(wi_data_mod.video_integration == "100_ms_integration"){
-        //     var heightValue = typeof h === 'string' ? 'calc(' + h + ')' : h + 'px';
-        //     iframe.css({
-        //       'height': heightValue,
-        //       'display': 'block',
-        //       'margin': 'auto',
-        //     });
-        // } else {
+        if (is100ms) {
+            /* Same numeric h on all breakpoints; 100% breaks on desktop where #vidBox height is implicit. */
             iframe.css({
-                'height': h
-              });
-        // }
-       
-      
+                height: h,
+                display: 'block',
+                border: '0',
+            });
+            // Pin #vidBox AND #wi-hms-root so iframe (height:100%) gets a real basis on desktop too (#A734).
+            $('#vidBox.wi-100ms-vidbox').css({ overflow: 'hidden', height: h + 'px', minHeight: h + 'px' });
+            $('#wi-hms-root').css({ height: h + 'px', minHeight: h + 'px' });
+            wiNudge100msIframe(iframe);
+        } else {
+            iframe.css({
+                height: h,
+            });
+        }
     } else if (videoJs.length) {
+        console.log("if viideo js?????")
         if (webinarVideoCtaCombined.length > 0) {
             //Disabling this on video-cta shortcode, for some reason this is not resizing elements properly when using shortcodes
             if (isBreakpointUp('lg')) {
@@ -7316,17 +7842,16 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
    if (webinarTabs.length && webinarTabs.find('li').is(':visible')) {
         webinarTabsHeight = actualHeight(getById('webinarTabs'), false);
 
-        var height = getContentHeight() - webinarTabsHeight;
-        $(".wi-tab-content").css('height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px - ' + webinarTabsHeight + 'px)')
+        var height = Math.max(0, getContentHeight() - webinarTabsHeight);
+        $(".wi-tab-content").css('height', height + 'px');
     //  $(".wi-tab-content .wi-tab-pane iframe").css('height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px - ' + webinarTabsHeight + 'px)')
         $(".wi-tab-content .wi-tab-pane.active").css('height', height+4 + 'px');  
         $(".wi-tab-content .wi-tab-pane iframe").css('height', height - 62 + 'px');
 
         if (isBreakpointUp('lg')) {
-            //   webinarTabsContentInner.addClass('webinarTabsContent-inner-absolute');
-            //   css(webinarTabsContentInner, 'height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px - ' + webinarTabsHeight + 'px)');
-            css(webinarTabsContent, 'height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px)');
-            $(".webinarTabsContent-inner").css('height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px - ' + webinarTabsHeight + 'px)')
+            /* Pixel heights from same getContentHeight() as #webinarContent — avoids 100dvh vs innerHeight drift with admin bar + CTA bar (#A725). */
+            css(webinarTabsContent, 'height', height + 'px');
+            $(".webinarTabsContent-inner").css('height', height + 'px');
         
             $(".wi-tab-content .wi-tab-pane iframe").each(function() {
                 var iframe = $(this);
@@ -7359,33 +7884,41 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
             css(webinarTabsContent, 'height', 'auto');
             css(webinarTabsContentInner, 'height', 'auto');
             css('.webinarTabsContent-inner', 'height', 'auto');
+            css('.wi-tab-content', 'height', 'auto');
+            css('.wi-tab-content .wi-tab-pane.active', 'height', 'auto');
+            css('.wi-tab-content .wi-tab-pane iframe', 'height', 'auto');
         }
     }
   }
 
   function setContentHeight() {
-    var content = getById('webinarContent');
+    if ($('.wi-high-capacity-gb-shortcode-shell').length) {
+      return;
+    }
+
     var webinarVideo = getById('webinarVideo');
     var webinarSidebar = getById('webinarSidebar');
      var height = getContentHeight();
 
     if (isBreakpointUp('lg')) {
-       
-
-    //   css(content, 'height', '100dvh');
-        css(content, 'height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px)');
-      //   css(content, 'height', height + 'px');
-      //   css(webinarVideo, 'height', height + 'px');
-      //   if ($('#webinarSidebar').is(':visible')) {
-      //     css(webinarSidebar, 'height', height + 'px');
-      //   }
-        css(webinarVideo, 'height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px)');
+        /* Use innerHeight-based pixel slot so total page height matches viewport (admin bar + CTA row already in getHeaderHeight()). */
+        var ch = Math.max(120, height);
+        css(content, 'height', ch + 'px');
+        css(content, 'minHeight', '0px');
+        css(webinarVideo, 'height', ch + 'px');
 
         if ($('#webinarSidebar').is(':visible')) {
-            css(webinarSidebar, 'height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px)');
+            css(webinarSidebar, 'height', ch + 'px');
         }
     } else {
+      var minStackHeight = Math.max(0, height);
+      // Stacked/mobile pages must grow with video + sidebar; fixed height made the footer
+      // cut through 100ms CTA/Q&A content after resize.
       css(content, 'height', 'auto');
+      if (content && content.style) {
+        content.style.setProperty('height', 'auto', 'important');
+        content.style.setProperty('min-height', minStackHeight + 'px', 'important');
+      }
       css(webinarVideo, 'height', 'auto');
       css(webinarSidebar, 'height', 'auto');
     }
@@ -7417,6 +7950,20 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       width: e[a + 'Width'],
       height: e[a + 'Height'],
     };
+  }
+
+  function getWiVideoIntegrationMode() {
+    var w = window.WEBINARIGNITION || {};
+    var mode = '';
+    if (w.webinar && w.webinar.video_integration) {
+      mode = String(w.webinar.video_integration);
+    } else {
+      var $h = $('#wi-video-integration');
+      if ($h.length) {
+        mode = String($h.val() || '');
+      }
+    }
+    return mode === 'video_sdk' ? '100_ms_integration' : mode;
   }
 
   function isBreakpointUp(mode) {
@@ -7519,6 +8066,41 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       return;
     }
 
+    if (typeof el === 'string') {
+      var nodes = document.querySelectorAll(el);
+      if (value !== undefined) {
+        nodes.forEach(function (node) {
+          if (node && node.style) {
+            node.style[styleProp] = value;
+          }
+        });
+        return;
+      }
+      el = nodes[0];
+      if (!el) {
+        return;
+      }
+    }
+
+    if (el.jquery) {
+      if (value !== undefined) {
+        el.each(function () {
+          if (this && this.style) {
+            this.style[styleProp] = value;
+          }
+        });
+        return;
+      }
+      el = el.get(0);
+      if (!el) {
+        return;
+      }
+    }
+
+    if (!el.style && value !== undefined) {
+      return;
+    }
+
     if (value !== undefined) {
       el.style[styleProp] = value;
     } else {
@@ -7579,14 +8161,62 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
   });
     $(document).on("click", ".cta-overlay-hide-icon", function () {
         const ctaID = $(this).data("cta-id");
-        $("#orderBTN" + ctaID).hide();
-        $('.cta-overlay-show-icon[data-cta-id="' + ctaID + '"]').css("display", "flex");
+        // Resolve best available hash — prefer the live CTA object from the CTAManager (no race),
+        // then sessionStorage 'hash<id>' (set by setCTAHash after first poll), then mark as pending.
+        var hash = '';
+        try {
+            if (window.liveCtas && window.liveCtas[ctaID] && window.liveCtas[ctaID].hash) {
+                hash = String(window.liveCtas[ctaID].hash);
+            }
+        } catch (e) {}
+        if (!hash) {
+            hash = sessionStorage.getItem('hash' + ctaID) || '';
+        }
+        try {
+            if (hash) {
+                sessionStorage.setItem('wi_cta_hidden_' + ctaID, hash);
+                sessionStorage.removeItem('wi_cta_hidden_' + ctaID + '__pending');
+            } else {
+                // Hash not yet available (race): store a pending marker.
+                // isOverlayManuallyHidden will adopt the first real hash it sees.
+                sessionStorage.setItem('wi_cta_hidden_' + ctaID + '__pending', '1');
+            }
+        } catch (e) {}
+        // Hide ALL layers of this CTA: JS-injected + server-rendered.
+        var ctaIndex = parseInt(ctaID, 10);
+        // Use addClass('wi-cta-user-hidden') instead of .hide() — webinar-modern.css has
+        // display:flex !important rules on overlay CTA layers that would override inline display:none.
+        // Keep #overlayCta as host for show-icon (positioned absolute inside it).
+        $("#orderBTN" + ctaID).addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+        $('[data-cta-index="' + (ctaIndex - 1) + '"]').addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+        $('#wi-cta-' + (ctaIndex - 1) + '-tab').addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+        if (ctaIndex === 1) {
+            $('#wi-cta-default-overlay').addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+        }
+        var stillVisible = $('#webinarVideoCTA').find('.timedUnderArea:visible, .additional_autoaction_item:visible').length;
+        if (!stillVisible) {
+            $('#webinarVideoCTA').removeClass('webinarVideoCTAActive');
+        }
+        $('.cta-overlay-show-icon[data-cta-id="' + ctaID + '"]').removeClass('wi-cta-user-hidden').css("display", "flex");
     });
 
-    // Bind show icon click
+    // Bind show icon click — clear manual-hide flag + restore all layers.
     $(document).on("click", ".cta-overlay-show-icon", function () {
         const ctaID = $(this).data("cta-id");
-        $("#orderBTN" + ctaID).show();
+        try {
+            sessionStorage.removeItem('wi_cta_hidden_' + ctaID);
+            sessionStorage.removeItem('wi_cta_hidden_' + ctaID + '__pending');
+        } catch (e) {}
+        var ctaIndexShow = parseInt(ctaID, 10);
+        // Remove sticky-hide class to restore the layers (CSS !important ruled hide).
+        $("#overlayCta" + ctaID).removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
+        $("#orderBTN" + ctaID).removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', 'flex');
+        $('[data-cta-index="' + (ctaIndexShow - 1) + '"]').removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
+        $('#wi-cta-' + (ctaIndexShow - 1) + '-tab').removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
+        if (ctaIndexShow === 1) {
+            $('#wi-cta-default-overlay').removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
+        }
+        $('#webinarVideoCTA').addClass('webinarVideoCTAActive');
         $(this).hide();
     });
 

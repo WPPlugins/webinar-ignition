@@ -22,12 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 	<!-- META INFO -->
 	<title>
-		<?php echo ! empty( $webinar_data->lp_metashare_title ) ? esc_html( $webinar_data->lp_metashare_title ) : esc_html__( 'Amazing Webinar', 'webinar-ignition' ); ?>
+		<?php echo ! empty( $webinar_data->lp_metashare_title ) ? esc_html( $webinar_data->lp_metashare_title ) : ( ! empty( $webinar_data->webinarURLName2 ) ? esc_html( $webinar_data->webinarURLName2 ) : esc_html__( 'Webinar', 'webinar-ignition' ) ); ?>
 	</title>
 
-	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this amazing webinar, and discover industry trade secrets!', 'webinar-ignition' ); ?>">
+	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ); ?>">
 
-	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this amazing webinar, and discover industry trade secrets!', 'webinar-ignition' ); ?>">
+	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ); ?>">
 
 	<?php if ( ! empty( $webinar_data->ty_share_image ) ) : ?>
 		<meta property="og:image" content="<?php echo esc_url( $webinar_data->ty_share_image ); ?>" />
@@ -46,6 +46,10 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		 * @param string $custom_lp_css_path Dynamically generated css path.
 		 */
 		do_action( 'webinarignition/webinar_page_header', $webinar_data, $template_number, $dynamically_generated_css );
+
+		// Print any styles enqueued late by the action above (e.g. Bootstrap, WI LP styles).
+		// wp_print_styles() uses a 'done' list, so already-printed styles are never duplicated.
+		wp_print_styles();
 	?>
 </head>
 

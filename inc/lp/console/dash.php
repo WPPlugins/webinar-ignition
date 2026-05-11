@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 			<div class="statsTitleCopy">
 				<?php
-				if ( 'AUTO' === $webinar_data->webinar_date ) {
+				if ( webinarignition_is_auto( $webinar_data ) ) {
 					echo '<h2>' . esc_html__( 'Auto Webinar Console Dashboard', 'webinar-ignition' ) . '</h2>';
 				} else {
 					?>
@@ -38,7 +38,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 			<div class="statsTitleEvent">
 				<span class="infoLabel"><?php esc_html_e( 'Webinar Title', 'webinar-ignition' ); ?>:</span>
-				<span class="infoLabelInner"><?php echo esc_attr( $data->appname ); ?></span>
+				<span class="infoLabelInner"><?php echo esc_attr( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname ); ?></span>
 			</div>
 
 			<br clear="all"/>
@@ -51,16 +51,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<div class="innerContainer">
 			
-		<?php if ( ( current_user_can( 'manage_options' ) ) && ( 'AUTO' !== $webinar_data->webinar_date ) ) { ?>   
-			
+		<?php
+		if ( ( current_user_can( 'manage_options' ) ) && ( ! webinarignition_is_auto( $webinar_data ) ) ) {
+			$wi_replay_has_embed  = isset( $webinar_data->replay_video ) && '' !== trim( (string) $webinar_data->replay_video );
+			$wi_replay_needs_data = __( 'Needs a recording added in replay-tab', 'webinar-ignition' );
+			?>
 			<div class="dash-wrapper-left">
+				<div id="wi-master-switch-confirm" class="wi-master-switch-confirm" role="status" aria-live="polite"></div>
 				<ul class="webinarStatus">
-					<li><a href="#" class="webinarStatus <?php echo ( 'countdown' === $webinar_data->webinar_switch || empty( $webinar_data->webinar_switch ) ) ? 'webinarStatusSelected' : ''; ?>" data="countdown"><i class="icon-time"></i>    <?php esc_html_e( 'Countdown', 'webinar-ignition' ); ?></a></li>
-					<li><a href="#" class="webinarStatus <?php echo ( 'live' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data="live"><i class="icon-microphone"></i>   <?php esc_html_e( 'Live', 'webinar-ignition' ); ?></a></li>
-					<li><a href="#" class="webinarStatus <?php echo ( 'replay' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data="replay"><i class="icon-refresh"></i>   <?php esc_html_e( 'Replay', 'webinar-ignition' ); ?></a></li>
-					<li><a href="#" class="webinarStatus <?php echo ( 'closed' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data="closed"><i class="icon-lock"></i>      <?php esc_html_e( 'Closed', 'webinar-ignition' ); ?></a></li>   
+					<li><a href="#" class="webinarStatus <?php echo ( 'countdown' === $webinar_data->webinar_switch || empty( $webinar_data->webinar_switch ) ) ? 'webinarStatusSelected' : ''; ?>" data-wi-webinar-switch="countdown"><i class="icon-time"></i>    <?php esc_html_e( 'Countdown', 'webinar-ignition' ); ?></a></li>
+					<li><a href="#" class="webinarStatus <?php echo ( 'live' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data-wi-webinar-switch="live"><i class="icon-microphone"></i>   <?php esc_html_e( 'Live', 'webinar-ignition' ); ?></a></li>
+					<li><a href="#" class="webinarStatus <?php echo ( 'replay' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?><?php echo ! $wi_replay_has_embed ? ' wi-master-replay-disabled' : ''; ?>"
+					data-wi-webinar-switch="replay" <?php echo ! $wi_replay_has_embed ? ' aria-disabled="true" tabindex="-1" title="' . esc_attr( $wi_replay_needs_data ) . '"' : ''; ?>><i class="icon-refresh"></i>   <?php esc_html_e( 'Replay', 'webinar-ignition' ); ?></a></li>
+					<li><a href="#" class="webinarStatus <?php echo ( 'closed' === $webinar_data->webinar_switch ) ? 'webinarStatusSelected' : ''; ?>" data-wi-webinar-switch="closed"><i class="icon-lock"></i>      <?php esc_html_e( 'Closed', 'webinar-ignition' ); ?></a></li>   
 				</ul>
-				<input type="hidden" name="webinar_switch" id="webinar_switch" value="<?php echo esc_html($webinar_data->webinar_switch); ?>">
+				<input type="hidden" name="webinar_switch" id="webinar_switch" value="<?php echo esc_attr( (string) $webinar_data->webinar_switch ); ?>">
 			</div>         
 			
 		<?php } ?>    
@@ -69,7 +74,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<div class="dash-stat-block dash-block-1" 
 				<?php
-				if ( 'AUTO' === $webinar_data->webinar_date ) {
+				if ( webinarignition_is_auto( $webinar_data ) ) {
 					echo 'style="display:none;"';  }
 				?>
 				>
@@ -94,7 +99,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<div class="dash-stat-block dash-block-4" 
 				<?php
-				if ( 'AUTO' === $webinar_data->webinar_date ) {
+				if ( webinarignition_is_auto( $webinar_data ) ) {
 					echo 'style="display:none;"';
 				}
 				?>
@@ -105,7 +110,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<div class="dash-stat-block dash-block-6" 
 				<?php
-				if ( 'AUTO' === $webinar_data->webinar_date || $is_host ) {
+				if ( webinarignition_is_auto( $webinar_data ) || $is_host ) {
 					echo 'style="display:none;"'; }
 				?>
 				>
@@ -141,7 +146,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 </div>
 
-<?php if ( 'AUTO' !== $webinar_data->webinar_date ) { ?>	
+<?php if ( ! webinarignition_is_auto( $webinar_data ) ) { ?>	
 <?php }//end if 
 restore_previous_locale();
 ?>

@@ -18,7 +18,7 @@ if ( ! empty( $lst ) ) {
 		if ( is_numeric( $cmp->camtype ) || $cmp->camtype == 'import' || $cmp->camtype == 'aiimport' || $cmp->camtype == 'ailive' || $cmp->camtype == 'aievergreen' ) {
 			$sil = WebinarignitionManager::webinarignition_get_webinar_data( $cmp->id );
 			$cmp->camtype       = 'live';
-			if (isset($sil->webinar_date) && $sil->webinar_date == 'AUTO' ) {
+			if (isset($sil->webinar_date) && webinarignition_is_auto( $sil ) ) {
 				$cmp->camtype    = 'auto';
 			}
 		}

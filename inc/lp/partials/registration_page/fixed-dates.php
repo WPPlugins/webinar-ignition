@@ -81,7 +81,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
 			<?php endif; ?>
 		>
-			<?php echo esc_html( $webinar_data->auto_time_fixed ); ?> 
+			<?php echo esc_html( webinarignition_auto_custom_time( $webinar_data, $webinar_data->auto_time_fixed ) ); ?> 
 			<div class="wi_fixed_timezone"><?php echo esc_html( $tz_abbr ); ?></div>
 		</span>
 
@@ -95,6 +95,6 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			value="<?php echo isset($split_date[2]) ? esc_html($split_date[2]) : ''; ?>-<?php echo isset($split_date[0]) ? esc_html($split_date[0]) : ''; ?>-<?php echo isset($split_date[1]) ? esc_html($split_date[1]) : ''; ?>"/>
 	<input type="hidden" id="webinar_start_time" value="<?php echo esc_html( $webinar_data->auto_time_fixed ); ?>"/>
 	<input type="hidden" id="timezone_user" value="<?php echo esc_html( $webinar_data->auto_timezone_fixed ); ?>">
-	<input type="hidden" id="today_date" value="<?php echo esc_html( gmdate( 'Y-m-d' ) ); ?>">
+	<input type="hidden" id="today_date" value="<?php echo esc_html( wp_date( 'Y-m-d', time() ) ); ?>">
 	<br clear="left"/>
 </div>

@@ -278,7 +278,7 @@ fieldset[disabled] .wiButton-info.focus {
     /* background-color: var(--wp--preset--color--contrast, #111111); */
     border: 1px solid rgba(0, 0, 0, 0.20);
     background-repeat: no-repeat;
-    background-position: center right;
+    background-position: right center;
     text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.20);
     white-space: normal;
     /* color: var(--wp--preset--color--base, #fff); */
@@ -741,7 +741,8 @@ select[multiple].input-lg {
 .addedArrow {
     background-image: url(../images/arrows2.png);
     background-repeat: no-repeat;
-    background-position: center right;
+    background-position: right center;
+    background-size: auto 100%;
 }
 
 .innerHeadline {
@@ -959,16 +960,6 @@ select[multiple].input-lg {
     padding: 0;
 }
 
-@media only screen and (max-width : 991px) {
-    .timedUnderArea.cta_border_hide_mobile {
-        border:none;
-    }
-}
-@media only screen and (min-width : 992px) {
-    .timedUnderArea.cta_border_hide_desktop {
-        border:none;
-    }
-}
 
 
 

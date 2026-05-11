@@ -6,8 +6,46 @@
 }
 
 #chatQAMessages {
+    min-height: 150px;
     height: 350px;
     overflow-y: auto;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active,
+#webinarTabsContent .wi-live-qa-pane.active .webinarExtraBlock,
+#webinarTabsContent .wi-live-qa-pane.active #chatQArea {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active,
+#webinarTabsContent .wi-live-qa-pane.active .webinarExtraBlock {
+    height: 100%;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active #chatQArea {
+    height: 100%;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active #chatQA {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-bottom: 12px;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active #chatQAMessages {
+    height: 100%;
+    /* Flex default min-height:auto prevents shrinking — chat grew with every message and page scroll won trackpad (#A727). */
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active #chatQASubmit {
+    flex: 0 0 auto;
+    margin-top: auto;
 }
 
 #chatQAMessages .wi_msg_container {
@@ -263,4 +301,11 @@ a img.aligncenter {display: block; margin-left: auto; margin-right: auto}
 }
 .wi-advanced-iframe-refresh-btn:hover {
     opacity: 0.9;
+}
+
+/* Unpublished notice: keep a visible gap before “Read More…” in flex/grid layouts. */
+.wi-webinar-unpublished .wi-unpublished-msg-space {
+	display: inline-block;
+	min-width: 0.35em;
+	vertical-align: baseline;
 }

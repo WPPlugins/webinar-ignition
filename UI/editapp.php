@@ -1,10 +1,22 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly ?>
 
 <?php
+if ( ! function_exists( 'wi_admin_template_structure_suffix' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+	require_once WEBINARIGNITION_PATH . 'inc/lp/wi-router.php';
+}
 
 global $wpdb;
 $table_db_name = $wpdb->prefix . WEBINARIGNITION_PLUGIN_NAME;
 $ID            = isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null;
+
+// #A134 — Dismiss default-registration shortcode notice without losing it on accidental refresh.
+if ( $ID && isset( $_GET['wi_dismiss_default_reg_sc'], $_GET['_wpnonce'] )
+	&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'wi_dismiss_default_reg_' . (int) $ID ) ) {
+	delete_transient( 'wi_notice_default_reg_no_sc_' . get_current_user_id() . '_' . (int) $ID );
+	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID ) );
+	exit;
+}
+
 $sql           = "SELECT * FROM $table_db_name WHERE ID = %d";
 // Check if ID is valid before proceeding
 if ( $ID ) {
@@ -55,7 +67,7 @@ function webinarIgnition_stripslashesFull( $input ) {
 	return $input;
 }
 
-$webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+$webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data && webinarignition_is_auto( $webinar_data ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
 if($webinar_data){
 	$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
 }
@@ -68,13 +80,59 @@ if ( ! empty( $settings_language ) ) {
 
 $default_page_url = get_edit_post_link( $data->postID );
 
+// #A135 — Load core translation index once per webinar edit screen (tab1 language label; avoids heavy re-reads).
+$GLOBALS['wi_editapp_available_translations'] = array();
+if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+	if ( function_exists( 'wp_get_available_translations' ) ) {
+		$GLOBALS['wi_editapp_available_translations'] = wp_get_available_translations();
+	}
+}
+
+$wi_default_reg_no_sc = get_transient( 'wi_notice_default_reg_no_sc_' . get_current_user_id() . '_' . (int) $ID );
+
 ?>
+<?php if ( ! empty( $wi_default_reg_no_sc['invalid_page_id'] ) ) : ?>
+	<div class="notice notice-warning" style="margin:12px 0;">
+		<p>
+			<strong><?php esc_html_e( 'WebinarIgnition', 'webinar-ignition' ); ?>:</strong>
+			<?php
+			$wi_bad = (int) $wi_default_reg_no_sc['invalid_page_id'];
+			$wi_ok  = ! empty( $wi_default_reg_no_sc['fallback_page_id'] ) ? (int) $wi_default_reg_no_sc['fallback_page_id'] : 0;
+			if ( $wi_ok > 0 ) {
+				echo esc_html(
+					sprintf(
+						/* translators: 1: page ID without shortcode, 2: new default page ID */
+						__( 'The default registration page (ID %1$d) has no WebinarIgnition shortcode and cannot be used as the fallback. Default was moved to page ID %2$d. Add the registration shortcode to page %1$d, then select it again.', 'webinar-ignition' ),
+						$wi_bad,
+						$wi_ok
+					)
+				);
+			} else {
+				echo esc_html(
+					sprintf(
+						/* translators: %d: page ID */
+						__( 'The default registration page (ID %d) has no WebinarIgnition shortcode and cannot be used as the fallback. Default was cleared — pick a page that contains the shortcode (or use a WI-created registration page).', 'webinar-ignition' ),
+						$wi_bad
+					)
+				);
+			}
+			?>
+		</p>
+		<p style="margin:8px 0 0;">
+			<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID . '&wi_dismiss_default_reg_sc=1' ), 'wi_dismiss_default_reg_' . (int) $ID ) ); ?>">
+				<?php esc_html_e( 'Dismiss', 'webinar-ignition' ); ?>
+			</a>
+		</p>
+	</div>
+<?php endif; ?>
+
 <div class="editTop" style="margin-bottom: 20px;">
 	<div class="appinfo" style="margin-left: 5px;">
 
 		<div class="apptopIcon">
 			<i class="icon-<?php
-			if ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) {
+			if ( $webinar_data && webinarignition_is_auto( $webinar_data ) ) {
 				echo 'refresh ';
 			} else {
 				echo 'microphone ';
@@ -85,7 +143,15 @@ $default_page_url = get_edit_post_link( $data->postID );
 		<div class="apptopTitle">
 			<span class="appTitle">
 				<span class="weName">
-					<?php echo esc_html( get_the_title( $data->postID ) ); ?>
+					<?php
+$wi_header_title = ( is_object( $webinar_data ) && ! empty( $webinar_data->webinarURLName2 ) )
+	? $webinar_data->webinarURLName2
+	: get_the_title( $data->postID );
+if ( empty( $wi_header_title ) ) {
+	$wi_header_title = $data->appname;
+}
+echo esc_html( $wi_header_title );
+?>
 				</span>
 
 				<span class="weNameField" style="display:none;">
@@ -93,7 +159,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 						class="webinar-title-input"
 						name="webinarURLName2"
 						id="webinarURLName2_title"
-						value="<?php echo esc_attr( get_the_title( $data->postID ) ); ?>"
+						value="<?php $wi_edit_title = ( is_object( $webinar_data ) && ! empty( $webinar_data->webinarURLName2 ) ) ? $webinar_data->webinarURLName2 : get_the_title( $data->postID ); if ( empty( $wi_edit_title ) ) { $wi_edit_title = $data->appname; } echo esc_attr( $wi_edit_title ); ?>"
 						style="background: transparent;color: white;font-size: 22px;border: unset;font-weight: 700;"
 					>
 				</span>
@@ -104,7 +170,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 				</a>
 			</span>
 
-			<span class="appMeta"><b><?php esc_html_e( 'Created', 'webinar-ignition' ); ?>:</b> <?php echo esc_html( stripcslashes( $data->created ) ); ?></span>
+			<span class="appMeta"><b><?php esc_html_e( 'Created', 'webinar-ignition' ); ?>:</b> <?php echo esc_html( stripcslashes( $data->created ) ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( (int) $ID ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
 		</div>
 
 		<br clear="left"/>
@@ -155,7 +221,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 	<div class="editItem" tab="tab2">
 		<i class="icon-microphone icon-3x"></i>
 		<?php
-		if ( $webinar_data && $webinar_data->webinar_date == 'AUTO' ) {
+		if ( $webinar_data && webinarignition_is_auto( $webinar_data ) ) {
 			esc_html_e( 'Auto Webinar', 'webinar-ignition' );
 		} else {
 			esc_html_e( 'Live Webinar', 'webinar-ignition' );
@@ -185,7 +251,7 @@ $default_page_url = get_edit_post_link( $data->postID );
 <div class="editArea wi-edit-area">
 	<form id="editApp">
 
-		<input type="text" class="inputField inputFieldNameEdit" name="webinarURLName2" id="webinarURLName2" value="<?php echo esc_attr( $data->appname ); ?>" style="display:none;">
+		<input type="text" class="inputField inputFieldNameEdit" name="webinarURLName2" id="webinarURLName2" value="<?php echo esc_attr( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname ); ?>" style="display:none;">
 		<input type="hidden" name="webinar_permalink" id="webinar_permalink" value="<?php echo esc_url( get_permalink( $data->postID ) ); ?>">
 		<input type="hidden" name="security" value="<?php echo esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) ); ?>">
 

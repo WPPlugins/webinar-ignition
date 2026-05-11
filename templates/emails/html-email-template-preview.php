@@ -34,9 +34,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 											<?php /* Translators: %s is replaced with the host's name*/ ?>
 											<p><?php echo esc_html( sprintf( __( 'Hosts: %s', 'webinar-ignition' ), '{HOST}' ) ); ?></p>
 
-											<p><strong><?php esc_html_e( 'How To Join The Webinar', 'webinar-ignition' ); ?></strong></p>
+											<p><strong><?php esc_html_e( 'How to join', 'webinar-ignition' ); ?></strong></p>
 
-											<p><?php esc_html_e( 'Click the following link to join.', 'webinar-ignition' ); ?></p>
+											<p><?php esc_html_e( 'Click to join:', 'webinar-ignition' ); ?></p>
 
 											<p style="text-align:center;"><a target="_blank" href="/"><?php esc_html_e( 'Join the webinar', 'webinar-ignition' ); ?></a></p>
 

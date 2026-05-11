@@ -75,7 +75,7 @@ class PK_HELPER {
 		$webinars = array();
 		foreach ( $allWebinars as $key => $w ) {
 			$id = ! empty( $w->id ) ? $w->id : $key;
-			$webinar_type = $w->webinar_date === 'AUTO' ? 'evergreen' : 'live';
+			$webinar_type = webinarignition_is_auto( $w ) ? 'evergreen' : 'live';
 
 			// initialize and overwrite variables at the start of each loop iteration
 			$formatted_webinar_date = '';
@@ -86,17 +86,19 @@ class PK_HELPER {
 			$live_webinar_is_in_past = false;
 			if ( $webinar_type === 'live' && ! empty( $w->webinar_timezone ) && ! empty( $w->webinar_date ) && ! empty( $w->webinar_start_time ) ) {
 
-				// webinar date is in mm-dd-yyyy format so I am replacing - with / so that strtotime will recognise that format.
-				$webinar_slashed_date = str_replace( '-', '/', $w->webinar_date );
-				$webinar_timestamp = strtotime( $webinar_slashed_date . ' ' . $w->webinar_start_time );
-				$formatted_webinar_date = gmdate( 'd-m-Y H:i:s', $webinar_timestamp );
+				// Use kernel for DST-correct UTC instant from local date+time+tz.
+				$wi_dt_event = WiEventSchedule::from_campaign_live( $w );
+				if ( $wi_dt_event instanceof DateTimeImmutable ) {
+					$webinar_timestamp      = $wi_dt_event->getTimestamp();
+					$formatted_webinar_date = gmdate( 'd-m-Y H:i:s', $webinar_timestamp );
+				} else {
+					$webinar_slashed_date   = str_replace( '-', '/', $w->webinar_date );
+					$webinar_timestamp      = strtotime( $webinar_slashed_date . ' ' . $w->webinar_start_time );
+					$formatted_webinar_date = gmdate( 'd-m-Y H:i:s', $webinar_timestamp );
+				}
 
-				// current time by webinar timezone
-				$current_time_z = new DateTime( strtotime( time() ), new DateTimeZone( $w->webinar_timezone ) );
-				$formatted_current_time_z = $current_time_z->format( 'd-m-Y H:i:s' ); // e.g 26-01-2017 16:40:56
-				$current_timestamp_z = strtotime( $formatted_current_time_z );
-
-				$live_webinar_is_in_past = ( $current_timestamp_z > $webinar_timestamp ) ? true : false;
+				// Compare against current UTC timestamp (was broken: new DateTime(strtotime(time()), ...)).
+				$live_webinar_is_in_past = ( time() > $webinar_timestamp );
 			}
 
 			// Don't add live webinars that have a webinar_date that is in the past and has no replay video.
@@ -293,7 +295,7 @@ class PK_HELPER {
 		$autoDate_format = webinarignition_translate_dm( $days, $autoDate_format, 'days' );
 
 		// Replace
-		$emailBody = str_replace( '{DATE}', $autoDate_format . ' @ ' . webinarignition_get_time_tz( $results->webinar_start_time, $results->webinar_timezone, $results->time_format, $results->time_suffix ), $emailBody );
+		$emailBody = str_replace( '{DATE}', $autoDate_format . ' ' . webinarignition_get_time_tz( $results->webinar_start_time, $results->time_format, $results->webinar_timezone, false, empty( $results->time_suffix ) ), $emailBody );
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
 
@@ -393,7 +395,7 @@ class PK_HELPER {
 		$autoDate_format = webinarignition_translate_dm( $months, $autoDate_format );
 		$autoDate_format = webinarignition_translate_dm( $days, $autoDate_format, 'days' );
 
-		$email_template_date = $autoDate_format . ' @ ' . webinarignition_get_time_tz( $webinar_start_time, $post['timezone'], $results->time_format, $results->time_suffix );
+		$email_template_date = $autoDate_format . ' ' . webinarignition_get_time_tz( $webinar_start_time, $results->time_format, $post['timezone'], false, empty( $results->time_suffix ) );
 		$emailBody = str_replace( '{DATE}', $email_template_date, $emailBody );
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
@@ -452,7 +454,7 @@ class PK_HELPER {
 		if (!$mail->send()) {
 			$headers = array(
 				'MIME-Version' => '1.0',
-				'Content-type' => 'text/html; charset=iso-8859-1',
+				'Content-type' => 'text/html; charset=UTF-8',
 				'From' => $results->smtp_email,
 				'Reply-To' => $results->smtp_email,
 				'X-Mailer' => 'PHP/' . phpversion()

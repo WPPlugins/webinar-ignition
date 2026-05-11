@@ -71,7 +71,7 @@ $webinarId = $webinar_data->id;
 		</div>
 
 
-		<?php if ($webinar_data->webinar_date !== 'AUTO') { ?>
+		<?php if (! webinarignition_is_auto( $webinar_data )) { ?>
 
 			<div class="wi-code-example-wrap">
 

@@ -36,8 +36,9 @@ function webinarignitionx_meta_box_cb() {
 
 		foreach ( $templates as $template ) {
 
-			$name           = stripslashes( $template['appname'] );
 			$id             = stripslashes( $template['ID'] );
+			$wi_pl_data     = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+			$name           = ( is_object( $wi_pl_data ) && ! empty( $wi_pl_data->webinarURLName2 ) ) ? stripslashes( $wi_pl_data->webinarURLName2 ) : stripslashes( $template['appname'] );
 			$selectedBox    = '';
 			if ( $webinar_id === $id ) {
 				$selectedBox = "selected='selected'";

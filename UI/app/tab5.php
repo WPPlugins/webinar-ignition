@@ -18,23 +18,37 @@ if ( ! empty( $settings_language ) ) {
 	</div>
 
 	<?php
-	$replay_preview_url = add_query_arg( array(
+	$replay_preview_url  = add_query_arg( array(
 		'replay' => '',
 		'lid' => '[lead_id]',
 		'preview' => 'true',
 	), get_the_permalink( $data->postID ) );
+	$wi_replay_has_embed  = isset( $webinar_data->replay_video ) && '' !== trim( (string) $webinar_data->replay_video );
+	$wi_replay_needs_data = __( 'Needs a recording added in replay-tab', 'webinar-ignition' );
 	?>
 
 	<div class="launchConsole">
+		<?php if ( $wi_replay_has_embed ) { ?>
 		<a
 				href="<?php echo esc_url( $replay_preview_url ); ?>"
 				target="_blank"
+				rel="noopener noreferrer"
 				data-default-href="<?php echo esc_url( $replay_preview_url ); ?>"
 				class="custom_replay_page-webinarPreviewLinkDefaultHolder"
 		>
 			<i class="icon-external-link-sign"></i>
 			<?php esc_html_e( 'Preview Webinar Replay', 'webinar-ignition' ); ?>
 		</a>
+		<?php } else { ?>
+		<span
+			class="custom_replay_page-webinarPreviewLinkDefaultHolder wi-replay-preview-disabled"
+			role="note"
+			title="<?php echo esc_attr( $wi_replay_needs_data ); ?>"
+		>
+			<i class="icon-external-link-sign"></i>
+			<?php esc_html_e( 'Preview Webinar Replay', 'webinar-ignition' ); ?>
+		</span>
+		<?php } ?>
 	</div>
 
 	<br clear="all"/>
@@ -48,7 +62,7 @@ if ( ! empty( $settings_language ) ) {
 
 <?php
 
-if ( $webinar_data->webinar_date != 'AUTO' ) {
+if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 	webinarignition_display_edit_toggle(
 		'film',
@@ -91,7 +105,7 @@ webinarignition_display_edit_toggle(
 <div id="we_edit_replay_cd" class="we_edit_area">
 	<?php
 
-	if ( $webinar_data->webinar_date == 'AUTO' ) {
+	if ( webinarignition_is_auto( $webinar_data ) ) {
 
 		webinarignition_display_field(
 			$input_get['id'],
@@ -166,7 +180,7 @@ webinarignition_display_edit_toggle(
 <div id="we_edit_replay_timed" class="we_edit_area">
 	<?php
 
-	if ( $webinar_data->webinar_date == 'AUTO' ) { ?>
+	if ( webinarignition_is_auto( $webinar_data ) ) { ?>
 		<h3><?php esc_html_e( "Timed Actions From The 'Live' Webinar are used for the replay...", 'webinar-ignition' ); ?></h3>
 		<?php
 	} else {

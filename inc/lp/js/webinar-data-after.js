@@ -1,9 +1,12 @@
 
 jQuery(document).ready(function ($) {
-	console.log('window.WEBINARIGNITION.webinar', window.WEBINARIGNITION);
-	var webinar_data = window.WEBINARIGNITION.webinar;
-	var ajaxurl = window.WEBINARIGNITION.ajax_url;
-	var security = window.WEBINARIGNITION.nonce;
+	var wiConfig = window.WEBINARIGNITION || {};
+	if (typeof wiConfig.webinar === "undefined") {
+		return;
+	}
+	var webinar_data = wiConfig.webinar;
+	var ajaxurl = wiConfig.ajax_url;
+	var security = wiConfig.nonce;
 	var webinar_id = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_id !== "undefined" ? webinar_data.webinar_id : 0;
 	var input_get = typeof webinar_data !== "undefined" && typeof webinar_data.input_get !== "undefined" ? webinar_data.input_get : '';
 	var webinar_date = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_date !== "undefined" ? webinar_data.webinar_date : '';
@@ -14,8 +17,8 @@ jQuery(document).ready(function ($) {
 	var replay_cd_date = typeof webinar_data !== "undefined" && typeof webinar_data.replay_cd_date !== "undefined" ? webinar_data.replay_cd_date : '';
 	var replay_optional = typeof webinar_data !== "undefined" && typeof webinar_data.replay_optional !== "undefined" ? webinar_data.replay_optional : '';
 	var is_multiple_cta_enabled = typeof webinar_data !== "undefined" && typeof webinar_data.webinar_is_multiple_cta_enabled !== "undefined" ? webinar_data.webinar_is_multiple_cta_enabled : false;
-	var current_time = window.WEBINARIGNITION.current_time;
-	var autoTZ   = window.WEBINARIGNITION.autoTZ;
+	var current_time = wiConfig.current_time;
+	var autoTZ   = wiConfig.autoTZ;
 
 	function formatDateToMySQL() {
         var date = new Date();

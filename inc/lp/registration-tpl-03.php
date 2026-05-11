@@ -65,7 +65,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 						<div class="innerHeadline addedArrow" style="background-color: <?php echo esc_attr( empty( $webinar_data->lp_sales_headline_color ) ? '#0496AC' : $webinar_data->lp_sales_headline_color ); ?>;">
 						<span>
-								<?php webinarignition_display( $webinar_data->lp_sales_headline, __( 'What You Will Learn On The Webinar...', 'webinar-ignition' ) ); ?>
+								<?php webinarignition_display( $webinar_data->lp_sales_headline, __( 'What will be covered...', 'webinar-ignition' ) ); ?>
 						</span>
 						</div>
 

@@ -4,6 +4,9 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+if ( !function_exists( 'wi_get_page_mode' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+    require_once WEBINARIGNITION_PATH . 'inc/lp/wi-router.php';
+}
 $settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
 if ( !empty( $settings_language ) ) {
     switch_to_locale( $settings_language );
@@ -54,17 +57,48 @@ esc_html_e( 'Preview Registration Page', 'webinar-ignition' );
 $input_get = array(
     'id' => ( isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null ),
 );
-// Check if webinar has GB registration pages
-$webinar_id = $input_get['id'];
-$gb_registration_pages = get_webinar_registration_pages( $webinar_id );
-$has_gb_registration_pages = !empty( $gb_registration_pages );
+$wi_tab3_defaults = array(
+    'lp_banner_bg_style'      => 'show',
+    'lp_banner_bg_color'      => '#FFFFFF',
+    'lp_banner_bg_repeater'   => '',
+    'lp_banner_image'         => '',
+    'lp_background_color'     => '#DDDDDD',
+    'lp_background_image'     => '',
+    'lp_metashare_title'      => '',
+    'lp_metashare_desc'       => '',
+    'ty_share_image'          => '',
+    'lp_main_headline'        => '',
+    'lp_sales_headline'       => '',
+    'lp_sales_headline_color' => '#0496AC',
+    'lp_sales_copy'           => '',
+    'lp_optin_headline'       => '',
+    'lp_webinar_subheadline'  => '',
+    'lp_webinar_host_block'   => 'show',
+    'lp_host_image'           => '',
+    'lp_host_info'            => '',
+);
+foreach ( $wi_tab3_defaults as $wi_tab3_key => $wi_tab3_default ) {
+    if ( !isset( $webinar_data->{$wi_tab3_key} ) ) {
+        $webinar_data->{$wi_tab3_key} = $wi_tab3_default;
+    }
+}
+// GB (reduced settings): gutenberg and all GB SC modes suppress legacy template columns.
+$webinar_id = absint( $input_get['id'] );
+$_wi_t3_mode = ( function_exists( 'wi_get_page_mode' ) ? wi_get_page_mode( $webinar_id ) : 'legacy' );
+$wi_hide_legacy_registration_settings = 'gutenberg' === $_wi_t3_mode || function_exists( 'wi_is_gb_sc_mode' ) && wi_is_gb_sc_mode( $_wi_t3_mode );
+// Legacy HC Bootstrap LP campaigns (often pre-2026) can be mis-classified as 'gutenberg' by
+// inference rules. Always keep the full HC settings UI for HC campaigns so existing customers
+// can edit their landing pages.
+if ( $wi_hide_legacy_registration_settings && function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( (int) $webinar_id ) ) {
+    $wi_hide_legacy_registration_settings = false;
+}
 ?>
 
 	</div>
 
 	<?php 
 // Evergreen Check
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     // Evergreen
     webinarignition_display_edit_toggle(
         'calendar',
@@ -294,7 +328,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         // Fallback to an empty string if the property is undefined
         esc_html__( 'Choose timezone type', 'webinar-ignition' ),
         'auto_timezone_type',
-        esc_html__( 'Choose whether you want to specify a fixed timezone, or let the user sign up for a time in their timezone.', 'webinar-ignition' ),
+        esc_html__( 'Fixed or user timezone.', 'webinar-ignition' ),
         esc_html__( 'User Specific', 'webinar-ignition' ) . ' [user_specific],' . esc_html__( 'Fixed', 'webinar-ignition' ) . ' [fixed]'
     );
     ?>
@@ -305,7 +339,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_timezone_custom,
         esc_html__( 'Fixed Webinar Timezone', 'webinar-ignition' ),
         'auto_timezone_custom',
-        esc_html__( 'Choose a timezone for your webinar.', 'webinar-ignition' ),
+        esc_html__( 'Webinar timezone.', 'webinar-ignition' ),
         esc_html__( 'Select webinar timezone', 'webinar-ignition' )
     );
     ?>
@@ -320,7 +354,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         'Y-m-d',
         esc_html__( 'Fixed Webinar Date', 'webinar-ignition' ),
         'auto_date_fixed',
-        esc_html__( 'Choose a fixed date for your evergreen webinar.', 'webinar-ignition' ),
+        esc_html__( 'Fixed date for evergreen webinar.', 'webinar-ignition' ),
         esc_html__( 'Choose date', 'webinar-ignition' ),
         $webinar_date_format
     );
@@ -329,7 +363,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_time_fixed,
         esc_html__( 'Fixed Webinar Time', 'webinar-ignition' ),
         'auto_time_fixed',
-        esc_html__( 'Choose a fixed time for your evergreen webinar.', 'webinar-ignition' ),
+        esc_html__( 'Fixed time for evergreen webinar.', 'webinar-ignition' ),
         '',
         $webinar_data
     );
@@ -338,7 +372,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_timezone_fixed,
         esc_html__( 'Fixed Webinar Timezone', 'webinar-ignition' ),
         'auto_timezone_fixed',
-        esc_html__( 'Choose a timezone for your webinar.', 'webinar-ignition' ),
+        esc_html__( 'Webinar timezone.', 'webinar-ignition' ),
         esc_html__( 'Select webinar timezone', 'webinar-ignition' )
     );
     ?>
@@ -358,7 +392,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_time_delayed,
         esc_html__( 'Fixed Webinar Time', 'webinar-ignition' ),
         'auto_time_delayed',
-        esc_html__( 'Choose a fixed time for your evergreen webinar.', 'webinar-ignition' ),
+        esc_html__( 'Fixed time for evergreen webinar.', 'webinar-ignition' ),
         '',
         $webinar_data
     );
@@ -367,7 +401,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->delayed_timezone_type,
         esc_html__( 'Choose timezone type', 'webinar-ignition' ),
         'delayed_timezone_type',
-        esc_html__( 'Choose whether you want to specify a fixed timezone, or let the user sign up for a time in their timezone.', 'webinar-ignition' ),
+        esc_html__( 'Fixed or user timezone.', 'webinar-ignition' ),
         esc_html__( 'Fixed', 'webinar-ignition' ) . ' [fixed],' . esc_html__( 'User Specific', 'webinar-ignition' ) . ' [user_specific]'
     );
     ?>
@@ -389,7 +423,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
         $webinar_data->auto_timezone_delayed,
         esc_html__( 'Fixed Webinar Timezone', 'webinar-ignition' ),
         'auto_timezone_delayed',
-        esc_html__( 'Choose a timezone for your webinar.', 'webinar-ignition' ),
+        esc_html__( 'Webinar timezone.', 'webinar-ignition' ),
         esc_html__( 'Select webinar timezone', 'webinar-ignition' )
     );
     ?>
@@ -414,13 +448,13 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     switch_to_locale( $webinar_data->webinar_lang );
     unload_textdomain( 'webinar-ignition' );
     load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-    if ( 'AUTO' === $webinar_data->webinar_date ) {
+    if ( webinarignition_is_auto( $webinar_data ) ) {
         webinarignition_display_edit_toggle(
             'edit-sign',
             esc_html__( 'Translation For Months / Days / Copy', 'webinar-ignition' ),
@@ -431,7 +465,7 @@ if ( !$has_gb_registration_pages ) {
     ?>
 		<div id="we_edit_lp_auto_times_translate" class="we_edit_area">
 			<?php 
-    if ( 'AUTO' === $webinar_data->webinar_date ) {
+    if ( webinarignition_is_auto( $webinar_data ) ) {
         webinarignition_display_field(
             $input_get['id'],
             $webinar_data->auto_translate_instant,
@@ -446,7 +480,7 @@ if ( !$has_gb_registration_pages ) {
             esc_html__( 'Choose Date Headline', 'webinar-ignition' ),
             'auto_translate_headline1',
             esc_html__( 'This is the headline text for choosing a date for the webinar...', 'webinar-ignition' ),
-            esc_html__( 'e.g. Choose a Date To Attend...', 'webinar-ignition' )
+            esc_html__( 'e.g. Select a date...', 'webinar-ignition' )
         );
         webinarignition_display_field(
             $input_get['id'],
@@ -454,7 +488,7 @@ if ( !$has_gb_registration_pages ) {
             esc_html__( 'Choose Date Sub-Headline', 'webinar-ignition' ),
             'auto_translate_subheadline1',
             esc_html__( 'This is shown under the headline above...', 'webinar-ignition' ),
-            esc_html__( 'e.g. Select a date that best suits your schedule', 'webinar-ignition' )
+            esc_html__( 'e.g. Select a date', 'webinar-ignition' )
         );
         webinarignition_display_field(
             $input_get['id'],
@@ -462,12 +496,12 @@ if ( !$has_gb_registration_pages ) {
             esc_html__( 'Choose Time Headline', 'webinar-ignition' ),
             'auto_translate_headline2',
             esc_html__( 'This is the headline text for choosing a time for the webinar...', 'webinar-ignition' ),
-            esc_html__( 'e.g. What Time Is Best For You', 'webinar-ignition' )
+            esc_html__( 'e.g. Best time?', 'webinar-ignition' )
         );
         webinarignition_display_field(
             $input_get['id'],
             $webinar_data->auto_translate_subheadline2,
-            esc_html__( 'Choose Time Sub-Headline', 'webinar-ignition' ),
+            esc_html__( 'Time sub-headline', 'webinar-ignition' ),
             'auto_translate_subheadline2',
             esc_html__( 'This is shown under the headline above and shows the users local time...', 'webinar-ignition' ),
             esc_html__( 'e.g. Your Local Time is:', 'webinar-ignition' )
@@ -481,7 +515,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -555,7 +589,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -596,7 +630,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -623,7 +657,7 @@ if ( !$has_gb_registration_pages ) {
         esc_html__( 'Meta Description', 'webinar-ignition' ),
         'lp_metashare_desc',
         esc_html__( 'This is your site description - this will be used as the main copy for social shares...', 'webinar-ignition' ),
-        esc_html__( 'e.g. Check out this awesome training, this is a one time webinar!', 'webinar-ignition' )
+        esc_html__( 'e.g. Check out this training – one-time webinar!', 'webinar-ignition' )
     );
     webinarignition_display_field_image_upd(
         $input_get['id'],
@@ -640,7 +674,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -802,7 +836,7 @@ webinarignition_display_info( esc_html__( 'Note: CTA Image', 'webinar-ignition' 
 	</div>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -829,7 +863,7 @@ if ( !$has_gb_registration_pages ) {
         esc_html__( 'Sales Copy Headline', 'webinar-ignition' ),
         'lp_sales_headline',
         esc_html__( 'This is the copy that is shown above the sales copy for the landing page, it has a background color to make it pop on the page...', 'webinar-ignition' ),
-        esc_html__( 'e.g. What You Will Learn On The Webinar...', 'webinar-ignition' )
+        esc_html__( 'e.g. What will be covered...', 'webinar-ignition' )
     );
     webinarignition_display_color(
         $input_get['id'],
@@ -871,7 +905,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -898,7 +932,7 @@ if ( !$has_gb_registration_pages ) {
 ?>
 
 	<?php 
-if ( 'AUTO' !== $webinar_data->webinar_date ) {
+if ( !webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'calendar',
         esc_html__( 'Optin Webinar Date', 'webinar-ignition' ),
@@ -927,7 +961,7 @@ webinarignition_display_info( esc_html__( 'Note: Webinar Date', 'webinar-ignitio
 	</div>
 
 	<?php 
-if ( !$has_gb_registration_pages ) {
+if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
     webinarignition_display_edit_toggle(
@@ -992,7 +1026,7 @@ webinarignition_display_option(
     $webinar_data->paid_status,
     esc_html__( 'Paid Status', 'webinar-ignition' ),
     'paid_status',
-    esc_html__( 'Choose to make it a free webinar, or a paid webinar...', 'webinar-ignition' ) . '<br><br> <a href="https://webinarignition.tawk.help/article/creating-paid-webinars" target="_blank">' . esc_html__( 'KB article: Paid webinars', 'webinar-ignition' ) . '<a/>',
+    esc_html__( 'Free or paid webinar...', 'webinar-ignition' ) . '<br><br> <a href="https://webinarignition.tawk.help/article/creating-paid-webinars" target="_blank">' . esc_html__( 'KB article: Paid webinars', 'webinar-ignition' ) . '<a/>',
     esc_html__( 'Free Webinar', 'webinar-ignition' ) . ' [free],' . esc_html__( 'Paid Webinar', 'webinar-ignition' ) . ' [paid]'
 );
 ?>
@@ -1022,7 +1056,7 @@ WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
 );
 ?>
 		<?php 
-// if ( 'AUTO' !== $webinar_data->webinar_date ) {
+// if ( ! webinarignition_is_auto( $webinar_data ) ) {
 // 	webinarignition_display_option(
 // 		$input_get['id'],
 // 		$webinar_data->lp_fb_button,
@@ -1332,9 +1366,12 @@ esc_html_e( 'Field label / placeholder:', 'webinar-ignition' );
 							<input class="fieldblock field__label field__ar-placeholder" type="text"/>
 						</div>
 						<div class="field__actions">
-							<input type="checkbox" class="required_ar" style="width: 18px !important; height: 18px !important;"> <span><?php 
+							<label class="wi-required-ar-wrap" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+							<input type="checkbox" class="required_ar" style="width: 18px !important; height: 18px !important;">
+							<span><?php 
 esc_html_e( 'Required?', 'webinar-ignition' );
 ?></span>
+							</label>
 							<!-- multi col code -->
 							<!-- <input type="checkbox" class="new_row_ar" style="width: 18px !important; height: 18px !important; margin-left:15px;"> <span><?php 
 // esc_html_e( 'Show in new row', 'webinar-ignition' );
@@ -1464,9 +1501,12 @@ esc_html_e( 'Help?', 'webinar-ignition' );
 							</p>
 						</div>
 						<div class="field__actions">
-							<input type="checkbox" class="required_ar" style="width: 20px !important; height: 20px !important; margin-right:15px;"> <span><?php 
+							<label class="wi-required-ar-wrap" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+							<input type="checkbox" class="required_ar" style="width: 20px !important; height: 20px !important; margin-right:15px;">
+							<span><?php 
 esc_html_e( 'Required?', 'webinar-ignition' );
 ?></span>
+							</label>
 							<a href="#" class="field__action js__fieldblock-remove field__action--remove"><?php 
 esc_html_e( 'Remove', 'webinar-ignition' );
 ?></a>
@@ -1879,29 +1919,110 @@ include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
 				</div>
 				<?php 
 ?>
-				<div class="field-block">
+
+					<div class="field-block">
 					<label>Form Fields: </label>
 					<ul id="wi-form-builder" class="wi-form-builder">
-						<li id="form-builder-gdpr-heading" style="display: none; ">
-							<div class="editSection" style="padding: 0;">
 
-								<div class="inputTitle" style="border: none; width: 100%;">
+						<li id="form-builder-gdpr-heading" class="wi-form-fieldblock-gdpr-combined" style="list-style:none;">
+							<div class="editSection" style="padding:12px;border:1px solid #ddd;border-radius:6px;background:#f9f9f9;margin-bottom:12px;">
+
+								<div class="inputTitle" style="border:none;width:100%;margin-bottom:8px;">
 									<div class="inputTitleCopy"><h4><?php 
 esc_html_e( 'GDPR Heading', 'webinar-ignition' );
-?></h4></div>
+?></h4>
+										<span style="margin-left:6px;background:#0074A2;color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;font-weight:400;"><?php 
+esc_html_e( 'auto-added', 'webinar-ignition' );
+?></span>
+									</div>
 									<div class="inputTitleHelp"><?php 
-esc_html_e( 'This is the heading that is shown above the GDPR fields.', 'webinar-ignition' );
+esc_html_e( 'Heading above GDPR fields on the registration form. The Privacy Policy checkbox is appended at the end of the field list when visibility is not "Never".', 'webinar-ignition' );
 ?></div>
 								</div>
 
-								<div class="inputSection" style="width: 100%;">
+								<div class="inputSection" style="width:100%;margin-bottom:14px;">
 									<input class="inputField elem" placeholder="<?php 
 esc_html_e( 'Ex. Please confirm that you', 'webinar-ignition' );
 ?>" type="text" name="gdpr_heading" id="gdpr_heading" value="<?php 
 echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
 ?>">
 								</div>
-								<br clear="left">
+
+								<div style="width:100%;margin-bottom:14px;padding-top:10px;border-top:1px solid #e0e0e0;">
+									<label style="display:block;font-weight:600;margin-bottom:4px;"><?php 
+esc_html_e( 'Privacy Policy checkbox', 'webinar-ignition' );
+?></label>
+									<label style="display:block;font-size:12px;color:#555;margin-bottom:3px;"><?php 
+esc_html_e( 'Label / link text (HTML allowed)', 'webinar-ignition' );
+?></label>
+									<textarea name="lp_optin_privacy_policy" id="lp_optin_privacy_policy" rows="2" style="width:100%;box-sizing:border-box;font-size:13px;padding:6px 8px;border:1px solid #d0d0d0;border-radius:4px;resize:vertical;"><?php 
+echo ( isset( $webinar_data->lp_optin_privacy_policy ) ? esc_textarea( $webinar_data->lp_optin_privacy_policy ) : '' );
+?></textarea>
+									<small style="color:#888;font-size:11px;"><?php 
+esc_html_e( 'e.g.', 'webinar-ignition' );
+?> I agree to the <a href="#">Privacy Policy</a></small>
+									<div style="margin-top:8px;">
+										<?php 
+$wi_pp_req = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_privacy_policy', $webinar_data->ar_required_fields, true );
+?>
+										<label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+											<input type="checkbox" id="wi_pp_required_toggle" class="required_ar" value="1" <?php 
+checked( $wi_pp_req );
+?> style="width:16px;height:16px;" />
+											<span><?php 
+esc_html_e( 'Required?', 'webinar-ignition' );
+?></span>
+										</label>
+									</div>
+								</div>
+
+								<div class="wi-gdpr-visibility-block" style="padding-top:12px;border-top:1px solid #e0e0e0;">
+									<label style="font-weight:600;display:block;margin-bottom:4px;"><?php 
+esc_html_e( 'Privacy Policy checkbox visibility', 'webinar-ignition' );
+?></label>
+									<div class="inputTitleHelp" style="margin-bottom:8px;"><?php 
+esc_html_e( 'Controls when the Privacy Policy checkbox appears on the registration form. "EU / EEA / UK / CH only" uses the visitor\'s browser timezone as a heuristic, not legal proof. If the webinar timezone you select for this webinar is in the EU/EEA/UK/CH list, the checkbox is shown to all visitors (same list as the admin hint on the timezone field).', 'webinar-ignition' );
+?></div>
+									<?php 
+$wi_gvis = ( isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only' );
+if ( !in_array( $wi_gvis, array('always', 'eu_only', 'never'), true ) ) {
+    $wi_gvis = 'always';
+}
+$wi_gvis_opts = array(
+    'always'  => esc_html__( 'Always', 'webinar-ignition' ),
+    'eu_only' => esc_html__( 'EU / EEA / UK / CH only', 'webinar-ignition' ),
+    'never'   => esc_html__( 'Never', 'webinar-ignition' ),
+);
+?>
+									<div class="wi-pp-vis-toggle-group">
+									<?php 
+foreach ( $wi_gvis_opts as $wi_gvis_val => $wi_gvis_label ) {
+    ?>
+										<label class="wi-pp-vis-toggle<?php 
+    echo ( $wi_gvis === $wi_gvis_val ? ' wi-pp-vis-toggle--active' : '' );
+    ?>" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:20px;cursor:pointer;border:2px solid <?php 
+    echo ( $wi_gvis === $wi_gvis_val ? '#0074A2' : '#d0d0d0' );
+    ?>;background:<?php 
+    echo ( $wi_gvis === $wi_gvis_val ? '#0074A2' : '#f8f8f8' );
+    ?>;color:<?php 
+    echo ( $wi_gvis === $wi_gvis_val ? '#fff' : '#333' );
+    ?>;font-weight:<?php 
+    echo ( $wi_gvis === $wi_gvis_val ? '600' : '400' );
+    ?>;font-size:13px;transition:all .15s;">
+											<input type="radio" name="gdpr_field_visibility" value="<?php 
+    echo esc_attr( $wi_gvis_val );
+    ?>" <?php 
+    checked( $wi_gvis, $wi_gvis_val );
+    ?> style="display:none;" class="wi-pp-vis-radio" />
+											<?php 
+    echo esc_html( $wi_gvis_label );
+    ?>
+										</label>
+									<?php 
+}
+?>
+									</div>
+								</div>
 
 							</div>
 						</li>

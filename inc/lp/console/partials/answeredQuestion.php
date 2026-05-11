@@ -11,9 +11,10 @@ $answers = array();
 
 if (!function_exists('webinarignition_extract_answer')) {
 	function webinarignition_extract_answer($questionDone) {
-		$answer = !empty($questionDone->answer) ? $questionDone->answer : '';
+		// Prefer answer_text (plain reply) over answer (full email template).
+		$answer = !empty($questionDone->answer_text) ? $questionDone->answer_text : '';
 		if (empty($answer)) {
-			$answer = !empty($questionDone->answer_text) ? $questionDone->answer_text : '';
+			$answer = !empty($questionDone->answer) ? $questionDone->answer : '';
 		}
 
 		$answer_author = !empty($questionDone->attr3) ? $questionDone->attr3 : '';
@@ -34,7 +35,9 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 		$answers[] = webinarignition_extract_answer($questionDone);
 	} else {
 		foreach ( $q_answers as $answer_array ) {
-			$answers[] = webinarignition_extract_answer($answer_array);
+			// webinarignition_get_question_answers() returns ARRAY_A; cast to object
+			// so webinarignition_extract_answer() can use arrow-property access.
+			$answers[] = webinarignition_extract_answer( (object) $answer_array );
 		}
 	}
 }
@@ -110,7 +113,7 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 		<?php endif; ?>
 
 		<?php
-		if ( 'AUTO' !== $webinar_data->webinar_date && 'chat' === trim($webinar_data->webinar_qa) && WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
+		if ( ! webinarignition_is_auto( $webinar_data ) && 'chat' === trim($webinar_data->webinar_qa) && WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
 			?>
 
 			<div class="questionBlockIcons qbi-reply">

@@ -36,7 +36,7 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 	</p>
 
 	<p class="code-example">
-		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_section" readonly="false" background_color="example: transparent, #000" contrast_color="example: #fff" ]</span><!--
+		<span class="code-example-value">[wi_webinar_block id="<?php echo esc_html($webinarId); ?>" block="reg_optin_section" readonly="false" background_color="transparent" contrast_color="example: #fff" ]</span><!--
 	--><span class="code-example-copy"><?php echo esc_html__('copy', 'webinar-ignition'); ?></span><!--
 	--><span class="code-example-copied"><?php echo esc_html__('Copied!', 'webinar-ignition'); ?></span>
 	</p>

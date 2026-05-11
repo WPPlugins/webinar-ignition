@@ -1,0 +1,43 @@
+{
+  "files": {
+    "main.css": "/static/css/main.css",
+    "main.js": "/static/js/main.js",
+    "reactPlayerYouTube.js": "/static/js/reactPlayerYouTube.js",
+    "reactPlayerSoundCloud.js": "/static/js/reactPlayerSoundCloud.js",
+    "reactPlayerVimeo.js": "/static/js/reactPlayerVimeo.js",
+    "reactPlayerMux.js": "/static/js/reactPlayerMux.js",
+    "reactPlayerFacebook.js": "/static/js/reactPlayerFacebook.js",
+    "reactPlayerStreamable.js": "/static/js/reactPlayerStreamable.js",
+    "reactPlayerWistia.js": "/static/js/reactPlayerWistia.js",
+    "reactPlayerTwitch.js": "/static/js/reactPlayerTwitch.js",
+    "reactPlayerDailyMotion.js": "/static/js/reactPlayerDailyMotion.js",
+    "reactPlayerMixcloud.js": "/static/js/reactPlayerMixcloud.js",
+    "reactPlayerVidyard.js": "/static/js/reactPlayerVidyard.js",
+    "reactPlayerKaltura.js": "/static/js/reactPlayerKaltura.js",
+    "reactPlayerFilePlayer.js": "/static/js/reactPlayerFilePlayer.js",
+    "reactPlayerPreview.js": "/static/js/reactPlayerPreview.js",
+    "static/js/453.js": "/static/js/453.js",
+    "index.html": "/index.html",
+    "main.css.map": "/static/css/main.css.map",
+    "main.js.map": "/static/js/main.js.map",
+    "reactPlayerYouTube.js.map": "/static/js/reactPlayerYouTube.js.map",
+    "reactPlayerSoundCloud.js.map": "/static/js/reactPlayerSoundCloud.js.map",
+    "reactPlayerVimeo.js.map": "/static/js/reactPlayerVimeo.js.map",
+    "reactPlayerMux.js.map": "/static/js/reactPlayerMux.js.map",
+    "reactPlayerFacebook.js.map": "/static/js/reactPlayerFacebook.js.map",
+    "reactPlayerStreamable.js.map": "/static/js/reactPlayerStreamable.js.map",
+    "reactPlayerWistia.js.map": "/static/js/reactPlayerWistia.js.map",
+    "reactPlayerTwitch.js.map": "/static/js/reactPlayerTwitch.js.map",
+    "reactPlayerDailyMotion.js.map": "/static/js/reactPlayerDailyMotion.js.map",
+    "reactPlayerMixcloud.js.map": "/static/js/reactPlayerMixcloud.js.map",
+    "reactPlayerVidyard.js.map": "/static/js/reactPlayerVidyard.js.map",
+    "reactPlayerKaltura.js.map": "/static/js/reactPlayerKaltura.js.map",
+    "reactPlayerFilePlayer.js.map": "/static/js/reactPlayerFilePlayer.js.map",
+    "reactPlayerPreview.js.map": "/static/js/reactPlayerPreview.js.map",
+    "453.js.map": "/static/js/453.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.css",
+    "static/js/main.js"
+  ]
+}

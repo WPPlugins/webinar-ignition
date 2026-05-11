@@ -1,9 +1,9 @@
 (function ($) {
 	$(document).on("ready", function () {
 
-		var webinar = window.WEBINARIGNITION.webinar;
-
-		if ( webinar.ty_cta_type === 'video' && webinar.ty_cta_video_url !== '' ) {
+		// Initialise when the TY template output an HTML5 player (ty MP4, shortcode URL, or LP registration video fallback).
+		// Do not rely on webinar.ty_cta_* alone — LP fallback can render #wi_ctaVideoPlayer while ty_cta_type is still "html".
+		if ( jQuery( '#wi_ctaVideoPlayer' ).length && typeof videojs !== 'undefined' ) {
 			jQuery(function() {
 				var wi_ctaVideoPlayer = videojs("wi_ctaVideoPlayer", {
 					fluid: true,
@@ -34,23 +34,23 @@
 					}
 				}
 
-				//Immediate autoplay stopped working in chrome,
-				//Workaround: Play the video programatically, few seconds after player is ready,
-				// and detect if that fails then do autoplay in muted mode.
+				// Autoplay: use muted only (policy-safe). On load show Unmute only; after unmute, show Mute.
 				wi_ctaVideoPlayer.ready(function() {
 					setTimeout(function() {
 
-						wi_ctaVideoPlayer.fluid('true')
+						wi_ctaVideoPlayer.fluid('true');
 
-						wi_videojs_do_autoplay(wi_ctaVideoPlayer, false, function() {
-							jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+						jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').hide();
+						jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+						jQuery('#wi_ctaVideo > .wi_videoPlayerReplay').hide();
+
+						wi_videojs_do_autoplay(wi_ctaVideoPlayer, true, function() {
+							jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+							jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
 						}, function(error) {
 							console.log(error);
-							wi_videojs_do_autoplay(wi_ctaVideoPlayer, true, function() {
-								jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
-							}, function(error) {
-								console.log(error);
-							});
+							jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+							jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
 						});
 
 					}, 500);
@@ -68,6 +68,31 @@
 					wi_ctaVideoPlayer.muted(true);
 					jQuery(this).hide();
 					jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+				});
+
+				wi_ctaVideoPlayer.on('ended', function() {
+					jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+					jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').hide();
+					jQuery('#wi_ctaVideo > .wi_videoPlayerReplay').show();
+				});
+
+				jQuery('#wi_ctaVideo > .wi_videoPlayerReplay').click(function(e) {
+					e.preventDefault();
+					jQuery(this).hide();
+					wi_ctaVideoPlayer.currentTime(0);
+					wi_videojs_do_autoplay(wi_ctaVideoPlayer, wi_ctaVideoPlayer.muted(), function() {
+						if (wi_ctaVideoPlayer.muted()) {
+							jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+							jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+						} else {
+							jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+							jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').hide();
+						}
+					}, function(error) {
+						console.log(error);
+						jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+						jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+					});
 				});
 			});
 		}

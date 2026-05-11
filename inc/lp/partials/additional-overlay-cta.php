@@ -20,19 +20,6 @@ if (
 	$additional_autoactions = $webinar_cta_by_position['overlay'];
 }
 
-$cta_border_desktop = '';
-$cta_border_mobile  = '';
-
-if ( WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
-	if ( isset( $webinar_data->cta_border_desktop ) && 'no' === $webinar_data->cta_border_desktop ) {
-		$cta_border_desktop = ' cta_border_hide_desktop';
-	}
-
-	if ( isset( $webinar_data->cta_border_mobile ) && 'no' === $webinar_data->cta_border_mobile ) {
-		$cta_border_mobile = ' cta_border_hide_mobile';
-	}
-}
-
 
 foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 
@@ -92,7 +79,7 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 			?>
 		}
 	</style>
-	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="Test_Class_HOLA additional_autoaction_item timedUnderArea <?php echo esc_attr( $cta_border_desktop )?> <?php echo esc_attr( $cta_border_mobile ); ?> timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr( $align_class ); ?>" style="z-index:-1; <?php echo esc_attr( $max_width );?> <?php echo esc_attr( $align_style ); ?>">
+	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="Test_Class_HOLA additional_autoaction_item timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr( $align_class ); ?>" style="z-index:-1; <?php echo esc_attr( $max_width );?> <?php echo esc_attr( $align_style ); ?>">
 		<div class="wig_overlayOrderBTNCopy hola" id="overlayOrderBTNCopy_<?php echo absint( $index ); ?>">
 			<?php
 			// Advanced Iframe detection for evergreen overlay CTAs

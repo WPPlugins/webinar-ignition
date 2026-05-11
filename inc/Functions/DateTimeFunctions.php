@@ -56,81 +56,86 @@ function webinarignition_auto_custom_time( $webinar_data, $timeString ) {
  * @return (string)
  */
 function webinarignition_display_time( $webinar, $lead = null ) {
-	
-
-	if ( webinarignition_is_auto( $webinar ) ) {
-		if(property_exists($webinar, 'lp_schedule_type') && $webinar->lp_schedule_type == 'fixed'){
-			$timestamp = strtotime( $webinar->auto_time_fixed_submit ); // Convert to timestamp
-			$converted_time = date_i18n( $webinar->time_format, $timestamp );
-			return $converted_time;
-		}elseif ( empty( $lead ) ) {
-			return '';
-		}else{
-			$timeString = explode( ' ', $lead->date_picked_and_live )[1];
-			$tz = $lead->lead_timezone;
-			$tz_n = $lead->lead_timezone;
-			try {
-				$timezone_fn = new DateTimeZone($tz);
-			} catch (Exception $e) {
-				$timezone_fn = new DateTimeZone('UTC');
-			}
-			// Get the current date and time in the specified timezone_fn
-			$date = new DateTime('now', $timezone_fn);
-			// Get the UTC offset in seconds
-			$utcOffset = $timezone_fn->getOffset($date);
-			// Convert the offset to hours and minutes (e.g., +05:00)
-			$hours = intdiv($utcOffset, 3600);
-			$minutes = abs($utcOffset % 3600 / 60);
-			// Format the UTC offset as '+545' or '+5'
-			if ($minutes > 0) {
-				// Include minutes only if they are non-zero
-				$tz = sprintf('%+d%02d', $hours, $minutes);
-			} else {
-				// Display only hours if minutes are zero
-				$tz = sprintf('%+d', $hours);
-			}
-		}
-
-		
-	} else {
-		$timeString = gmdate( 'H:i', strtotime( $webinar->webinar_start_time ) );
-		$tz = isset($webinar->webinar_timezone) ? $webinar->webinar_timezone : '';
+	if ( ! $webinar || ! is_object( $webinar ) ) {
+		return '';
 	}
 
-	if ( ! empty( $webinar->time_format ) && ( $webinar->time_format == '12hour' || $webinar->time_format == '24hour' ) ) { // old formats
+	$append_tz = ! empty( $webinar->display_tz ) && ( 'yes' === $webinar->display_tz );
+
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		if ( webinarignition_is_auto( $webinar ) ) {
+			if ( property_exists( $webinar, 'lp_schedule_type' ) && 'fixed' === $webinar->lp_schedule_type ) {
+				return WiEventSchedule::get_fixed_evergreen_time_formatted( $webinar );
+			}
+			if ( empty( $lead ) ) {
+				return '';
+			}
+			return WiEventSchedule::get_evergreen_time_formatted( $webinar, $lead, null, $append_tz );
+		}
+
+		return WiEventSchedule::get_live_time_formatted( $webinar, null, $append_tz );
+	}
+
+	// Legacy fallback (no kernel).
+	if ( webinarignition_is_auto( $webinar ) ) {
+		if ( property_exists( $webinar, 'lp_schedule_type' ) && 'fixed' === $webinar->lp_schedule_type ) {
+			$timestamp = strtotime( $webinar->auto_time_fixed_submit );
+			return date_i18n( $webinar->time_format, $timestamp );
+		}
+		if ( empty( $lead ) ) {
+			return '';
+		}
+		$timeString = explode( ' ', $lead->date_picked_and_live )[1];
+	} else {
+		$timeString = gmdate( 'H:i', strtotime( $webinar->webinar_start_time ) );
+	}
+
+	if ( ! empty( $webinar->time_format ) && ( '12hour' === $webinar->time_format || '24hour' === $webinar->time_format ) ) {
 		$webinar->time_format = get_option( 'time_format', 'H:i' );
 	}
 
 	$time_format = $webinar->time_format;
-	
-	if ( ! empty( $webinar->display_tz ) && ( $webinar->display_tz == 'yes' ) && isset($tz_n) ) {
-		return webinarignition_format_time_tz( $timeString, $time_format, $tz, $tz_n );
-	}
-
 	return webinarignition_format_time( $timeString, $time_format );
 }
 
 function webinarignition_format_time_tz( $timeString, $time_format, $tz = null, $tz_name = null ) {
-
-	$time = gmdate( $time_format, strtotime( $timeString ) );
-	$time .= ' ';
-
-	if ( ! empty( $tz ) ) {
-		$time .= ' ' .$tz_name.' ('. webinarignition_utc_to_abrc( $tz ).' )';
+	if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
+		$time_format = get_option( 'time_format', 'H:i' );
 	}
-
+	if ( empty( $timeString ) ) {
+		return '';
+	}
+	$ts = strtotime( gmdate( 'Y-m-d' ) . ' ' . trim( (string) $timeString ) . ' UTC' );
+	if ( false === $ts ) {
+		return '';
+	}
+	$time = wp_date( $time_format, $ts, new DateTimeZone( 'UTC' ) );
+	$time .= ' ';
+	if ( ! empty( $tz ) ) {
+		$time .= ' ' . $tz_name . ' (' . webinarignition_utc_to_abrc( $tz ) . ' )';
+	}
 	return $time;
 }
 function webinarignition_format_time( $timeString, $time_format, $tz = null, $tz_name = null ) {
-
-	$time = gmdate( $time_format, strtotime( $timeString ) );
-	$time .= ' ';
-
-	if ( ! empty( $tz ) ) {
-		$time .= ' ' . WiDateHelpers::webinarignition_get_tz_abbr_from_name( $tz );
+	if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
+		$time_format = get_option( 'time_format', 'H:i' );
 	}
-
-	return $time;
+	if ( empty( $timeString ) ) {
+		return '';
+	}
+	$ts = strtotime( gmdate( 'Y-m-d' ) . ' ' . trim( (string) $timeString ) . ' UTC' );
+	if ( false === $ts ) {
+		return '';
+	}
+	$time = wp_date( $time_format, $ts, new DateTimeZone( 'UTC' ) );
+	$time .= ' ';
+	if ( ! empty( $tz ) ) {
+		$abbr = WiDateHelpers::webinarignition_get_tz_abbr_from_name( $tz );
+		if ( ! empty( $abbr ) ) {
+			$time .= $abbr;
+		}
+	}
+	return trim( $time );
 }
 
 
@@ -143,7 +148,7 @@ function webinarignition_format_time( $timeString, $time_format, $tz = null, $tz
  */
 function webinarignition_display_date( $webinar, $lead = null ) {
 
-	$date_format = ! empty( $webinar->date_format ) ? $webinar->date_format : ( ( $webinar->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+	$date_format = ! empty( $webinar->date_format ) ? $webinar->date_format : ( ( webinarignition_is_auto( $webinar ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
 
 	if ( webinarignition_is_auto( $webinar ) ) {
 
@@ -317,32 +322,9 @@ function webinarignition_format_date_for_ar_service( $format, $timestamp ) {
 }
 
 function webinarignition_make_delayed_date( $webinar ) {
-
-	$dateTime = new DateTime( 'now', new DateTimeZone( 'UTC' ) );
-	$offset = intval( $webinar->delayed_day_offset );
-	$offset = $offset > 0 ? $offset : abs( $offset );
-	if ( $offset < 0 ) {
-		$offset = abs( $offset );
-	}
-
-	$dateTime->modify( '+ ' . $offset . ' days' );
-	if ( $webinar->delayed_timezone_type !== 'user_specific' ) {
-		$dateTime->setTimezone( new DateTimeZone( $webinar->auto_timezone_delayed ) );
-	}
-
-	if ( ! empty( $webinar->delayed_blacklisted_dates ) ) {
-		$blackListedDatesDelayed = explode( ',', str_replace( ' ', '', $webinar->delayed_blacklisted_dates ) );
-
-		while ( in_array( $dateTime->format( 'Y-m-d' ), $blackListedDatesDelayed ) ) {
-			// if the date is blacklisted, just keep adding 1 day until a valid date is found
-			$dateTime->modify( '+1 days' );
-			if ( $webinar->delayed_timezone_type !== 'user_specific' ) {
-				$dateTime->setTimezone( new DateTimeZone( $webinar->auto_timezone_delayed ) );
-			}
-		}
-	}
-
-	return $dateTime;
+	// Delegates to kernel for DST-correct, immutable calculation.
+	// Returns a DateTimeImmutable; callers expecting mutable DateTime use format() on it.
+	return WiEventSchedule::make_delayed_date( $webinar );
 }
 
 function webinarignition_tz_list() {
@@ -361,47 +343,53 @@ function webinarignition_get_time_tz( $time, $time_format, $timezone, $zoneonly 
 	
 
 	if ( empty( $time_format ) ) {
-		$time_format = get_option( 'time_format' );
+		$time_format = get_option( 'time_format', 'H:i' );
 	}
 
-	// Times
-	$time = !empty($time) ? gmdate($time_format, strtotime($time)) : '';
-
-	$utc = gmdate( 'Z', strtotime( $time ) ) / 60 / 60;
-	$utc = $utc > 0 ? '+' . $utc : $utc;
-	$webinarTZ 	 =  webinarignition_convert_utc_to_tzid($timezone) ;
-	if (!empty($webinarTZ) && in_array($webinarTZ, timezone_identifiers_list())) {
-		$timezone_fn = new DateTimeZone($webinarTZ);
-	} else {
-		// Fallback to a default timezone or handle the error
-		$timezone_fn = new DateTimeZone('UTC'); // Default to UTC
+	// Guard legacy shorthand formats.
+	if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
+		$time_format = get_option( 'time_format', 'H:i' );
 	}
-	// Get the current date and time in the specified timezone_fn
-	$date = new DateTime('now', $timezone_fn);
 
-	// Get the UTC offset in seconds
-	$utcOffset = $timezone_fn->getOffset($date);
+	// Resolve IANA timezone.
+	$webinarTZ = class_exists( 'WiEventSchedule' )
+		? WiEventSchedule::normalize_tz( $timezone )
+		: webinarignition_convert_utc_to_tzid( $timezone );
 
-	// Convert the offset to hours and minutes (e.g., +05:00)
-	$hours = intdiv($utcOffset, 3600);
-	$minutes = abs($utcOffset % 3600 / 60);
+	$timezone_fn = ( ! empty( $webinarTZ ) && in_array( $webinarTZ, timezone_identifiers_list(), true ) )
+		? new DateTimeZone( $webinarTZ )
+		: new DateTimeZone( 'UTC' );
 
-	// Format the UTC offset as '+545' or '+5'
-	if ($minutes > 0) {
-		// Include minutes only if they are non-zero
-		$formattedOffset = sprintf('%+d%02d', $hours, $minutes);
-	} else {
-		// Display only hours if minutes are zero
-		$formattedOffset = sprintf('%+d', $hours);
+	// Parse time string IN the target timezone so "18:00" in America/New_York
+	// becomes the correct UTC timestamp and wp_date() formats it back as "6:00 pm".
+	$date_str = gmdate( 'Y-m-d' ) . ' ' . $time;
+	try {
+		$dt_obj = new DateTime( $date_str, $timezone_fn );
+		$ts_local = $dt_obj->getTimestamp();
+	} catch ( Exception $e ) {
+		$ts_local = false;
 	}
-	$webinarTZ_n =  webinarignition_utc_to_abrc($formattedOffset);
+	$formatted_time_str = ( false !== $ts_local )
+		? wp_date( $time_format, $ts_local, $timezone_fn )
+		: ( ! empty( $time ) ? $time : '' );
+
+	// UTC offset label for $zoneonly mode.
+	$date_now   = new DateTime( 'now', $timezone_fn );
+	$utcOffset  = $timezone_fn->getOffset( $date_now );
+	$hours      = intdiv( $utcOffset, 3600 );
+	$minutes    = abs( $utcOffset % 3600 / 60 );
+	$formattedOffset = $minutes > 0
+		? sprintf( '%+d%02d', $hours, $minutes )
+		: sprintf( '%+d', $hours );
+	$webinarTZ_n = webinarignition_utc_to_abrc( $formattedOffset );
+
 	if ( $timeonly ) {
-		$formatted_time = $time;
+		$formatted_time = $formatted_time_str;
 	} else {
-		$formatted_time = ( $zoneonly ? '' : $time . ' ' ) . ( $webinarTZ .' ('.$webinarTZ_n.')');
+		$formatted_time = ( $zoneonly ? '' : $formatted_time_str . ' ' )
+			. ( $webinarTZ . ' (' . $webinarTZ_n . ')' );
 	}
 
-	
 	return $formatted_time;
 }
 
@@ -511,82 +499,118 @@ function webinarignition_get_locale_month( $webinar_data, $lead = null ) {
 
 function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 
-	// Check if webinar_data is valid
 	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
 		return null;
 	}
 
-	if ( $webinar_data->webinar_date == 'AUTO' ) {
-		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
-		$webinarDateArray       = explode( '-', $autoDate_info[0] );
-		return $webinarDateArray[2];
+	if ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
+		if ( $lead && ! empty( $lead->date_picked_and_live ) ) {
+			$autoDate_info    = explode( ' ', $lead->date_picked_and_live );
+			$webinarDateArray = explode( '-', $autoDate_info[0] );
+			return isset( $webinarDateArray[2] ) ? $webinarDateArray[2] : null;
+		}
+		return null;
 	}
 
-	$webinarDateArray       = explode( '-', $webinar_data->webinar_date );
-	return isset($webinarDateArray[1]) ? $webinarDateArray[1] : null;
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		$dt = WiEventSchedule::from_campaign_live( $webinar_data );
+		if ( $dt ) {
+			$iana = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+			return $dt->setTimezone( new DateTimeZone( $iana ) )->format( 'j' );
+		}
+	}
+
+	$webinarDateArray = explode( '-', $webinar_data->webinar_date );
+	return isset( $webinarDateArray[1] ) ? $webinarDateArray[1] : null;
 }
 
 function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
+	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+		return null;
+	}
+
+	$date_format = ! empty( $webinar_data->date_format )
+		? $webinar_data->date_format
+		: ( ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		if ( webinarignition_is_auto( $webinar_data ) ) {
+			if ( $lead && is_object( $lead ) && ! empty( $lead->date_picked_and_live ) ) {
+				$formatted = WiEventSchedule::get_evergreen_slot_formatted( $webinar_data, $lead, $date_format );
+				return '' !== $formatted ? $formatted : null;
+			}
+			if ( property_exists( $webinar_data, 'lp_schedule_type' ) && 'fixed' === $webinar_data->lp_schedule_type ) {
+				$formatted = WiEventSchedule::get_fixed_evergreen_date_formatted( $webinar_data, $date_format );
+				return '' !== $formatted ? $formatted : null;
+			}
+			return null;
+		}
+
+		if ( $lead && is_array( $lead ) && array_key_exists( 'lead_browser_and_os', $lead ) ) {
+			$dt = WiEventSchedule::from_campaign_live( $webinar_data );
+			if ( ! $dt ) {
+				return null;
+			}
+			$lead_tz = ! empty( $lead['lead_browser_and_os'] ) ? $lead['lead_browser_and_os'] : ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : 'UTC' );
+			$iana    = WiEventSchedule::normalize_tz( $lead_tz );
+			$formatted = WiEventSchedule::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
+			return '' !== $formatted ? $formatted : null;
+		}
+
+		$formatted = WiEventSchedule::get_live_date_formatted( $webinar_data, $date_format );
+		return '' !== $formatted ? $formatted : null;
+	}
+
+	// Legacy fallback (no kernel).
 	global $wp_locale;
-	if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
-		$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
-		$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
-		
-	}elseif(property_exists($webinar_data, 'lp_schedule_type') && $webinar_data->lp_schedule_type == 'fixed'){
-		$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
+	if ( $lead && ( webinarignition_is_auto( $webinar_data ) ) ) {
+		$autoDate_info     = explode( ' ', $lead->date_picked_and_live );
+		$webinarDateObject = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
+	} elseif ( property_exists( $webinar_data, 'lp_schedule_type' ) && 'fixed' === $webinar_data->lp_schedule_type ) {
+		$webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
 	} else {
-		if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'webinar_date' ) ) {
-			if($lead && is_array($lead) && array_key_exists('lead_browser_and_os', $lead)){
+		if ( property_exists( $webinar_data, 'webinar_date' ) ) {
+			if ( $lead && is_array( $lead ) && array_key_exists( 'lead_browser_and_os', $lead ) ) {
 				$email_lead_timezone = $lead['lead_browser_and_os'];
-				
-				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-				if($webinarDateObject === false){
-					$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+				$webinarDateObject   = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
+				if ( false === $webinarDateObject ) {
+					$webinarDateObject = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
 				}
-				$webinarDateObject->setTimezone(new DateTimeZone($email_lead_timezone));
-				$webinarDateObject = $webinarDateObject->format('m-d-Y');
-				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinarDateObject, new DateTimeZone( 'UTC' ) );					
-			}else{
-				$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );	
+				$webinarDateObject->setTimezone( new DateTimeZone( $email_lead_timezone ) );
+				$webinarDateObject = $webinarDateObject->format( 'm-d-Y' );
+				$webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $webinarDateObject, new DateTimeZone( 'UTC' ) );
+			} else {
+				$webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );
 			}
 		}
 	}
 
 	if ( isset( $webinarDateObject ) && is_object( $webinarDateObject ) ) {
-		$webinarTimestamp       = $webinarDateObject->getTimestamp();
-		$date_format            = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+		$webinarTimestamp = $webinarDateObject->getTimestamp();
 		return date_i18n( $date_format, $webinarTimestamp );
 	}
 
-			return;
+	return null;
 }
 
 function webinarignition_get_live_date( $webinar_data, $lead = null ) {
-	global $wp_locale;
-
-	// Check if webinar_data is valid
+	// Check if webinar_data is valid.
 	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
 		return __( 'N/A', 'webinar-ignition' );
 	}
 
-if ( $lead && ( $webinar_data->webinar_date == 'AUTO' ) ) {
+	$date_format = ! empty( $webinar_data->date_format )
+		? $webinar_data->date_format
+		: ( ( webinarignition_is_auto( $webinar_data ) ) ? 'l, F j, Y' : get_option( 'date_format', 'l, F j, Y' ) );
 
-$autoDate_info          = explode( ' ', $lead->date_picked_and_live );
-$webinarDateObject      = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
+	if ( $lead && webinarignition_is_auto( $webinar_data ) ) {
+		// Evergreen — date comes from lead's picked slot.
+		return WiEventSchedule::get_evergreen_slot_formatted( $webinar_data, $lead, $date_format );
+	}
 
-} else {
-if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'webinar_date' ) ) {
-	$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y', $webinar_data->webinar_date, new DateTimeZone( 'UTC' ) );
-}
-}
-
-if ( isset( $webinarDateObject ) && is_object( $webinarDateObject ) ) {
-$webinarTimestamp       = $webinarDateObject->getTimestamp();
-$date_format            = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
-return date_i18n( $date_format, $webinarTimestamp );
-}
-
-	return;
+	// Live webinar — use kernel (reads webinar_event_start_gmt or falls back to legacy fields).
+	$formatted = WiEventSchedule::get_live_date_formatted( $webinar_data, $date_format );
+	return $formatted !== '' ? $formatted : null;
 }
 
 
@@ -629,15 +653,22 @@ function webinarignition_get_translated_date( $date_string, $date_format, $webin
 
 
 function webinarignition_get_localized_time( $time, $webinar_data = null ) {
-    // Check if $object is passed and is an object
-    if ( isset( $webinar_data ) && is_object( $webinar_data ) ) {
-		$time_format                = $webinar_data->time_format;
-		return gmdate( $time_format, strtotime( $time ) );
+	// A046: Prefer reading from the canonical webinar_event_start_gmt when we have
+	// the full campaign object — this avoids strtotime("H:i") server-TZ drift.
+	if ( $webinar_data && is_object( $webinar_data ) && class_exists( 'WiEventSchedule' ) ) {
+		return WiEventSchedule::format_admin_time( $webinar_data );
+	}
 
-    }
-    
-    // Default behavior: just return localized time based on $time
-    return gmdate( __( 'g:i a', 'webinar-ignition' ), strtotime( $time ) );
+	// Fallback for legacy callers that pass only a raw time string without a campaign.
+	if ( empty( $time ) ) {
+		return '';
+	}
+	$time_format = get_option( 'time_format', 'H:i' );
+	$ts = strtotime( gmdate( 'Y-m-d' ) . ' ' . $time );
+	if ( false === $ts ) {
+		return '';
+	}
+	return wp_date( $time_format, $ts );
 }
 
 
@@ -664,30 +695,27 @@ function webinarignition_get_webinar_date_ts( $webinar_data, $lead = null ) {
 }
 
 function webinarignition_get_webinar_datetime( $webinar_data, $lead = null ) {
-	$datetime = current_time( 'mysql' );
-
 	if ( empty( $lead ) ) {
 		return '';
 	}
 
-	if ( $lead && $webinar_data->webinar_date === 'AUTO' ) {
+	if ( $lead && isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
 		if ( isset( $lead->date_picked_and_live ) && ! empty( $lead->date_picked_and_live ) ) {
-			$datetime = $lead->date_picked_and_live;
+			// Return the stored local datetime string as-is; callers convert to ts via strtotime.
+			return $lead->date_picked_and_live;
 		}
-	} elseif ( isset( $webinar_data->webinar_date ) && ! empty( $webinar_data->webinar_date ) ) {
-		if( isset($webinar_data->webinar_date) && !empty($webinar_data->webinar_date) ) {
-			if (strpos($webinar_data->webinar_start_time, 'AM') !== false || strpos($webinar_data->webinar_start_time, 'PM') !== false) {
-				// 12-hour format with AM/PM
-				$format = 'm-d-Y h:i A';
-			} else {
-				// 24-hour format
-				$format = 'm-d-Y H:i';
-			}
-            $datetime = date_format(date_create_from_format($format, $webinar_data->webinar_date . ' '. $webinar_data->webinar_start_time), 'Y-m-d H:i:s');
-        }
+		return '';
 	}
 
-	return $datetime;
+	if ( ! empty( $webinar_data->webinar_date ) ) {
+		$dt = WiEventSchedule::from_campaign_live( $webinar_data );
+		if ( $dt instanceof DateTimeImmutable ) {
+			// Return in UTC mysql format so all callers that do strtotime() get a consistent value.
+			return WiEventSchedule::to_mysql_utc( $dt );
+		}
+	}
+
+	return current_time( 'mysql' );
 }
 
 // ####################################
@@ -797,7 +825,7 @@ function webinarignition_convert_wp_to_js_date_format( $webinar_id ) {
 
 	if ( ! empty( $webinar_id ) ) {
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
-		$date_format  = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( $webinar_data->webinar_date == 'AUTO' ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+		$date_format  = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : ( ( webinarignition_is_auto( $webinar_data ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
 	} else {
 		$current_locale             = determine_locale();
 		$date_format                = __( 'F j, Y', 'webinar-ignition' );
@@ -888,22 +916,6 @@ function webinarignition_convert_wp_to_js_time_format( $wp_time_format = '' ) {
 function webinarignition_get_webinar_timezone( $webinar_data, $user_js_detected_timezone, $lead = null ) {
 	$webinar_time_zone = wp_timezone_string(); // Set wp timezone by default
 
-	if ( webinarignition_is_auto( $webinar_data ) ) { // Evergreen webinar, get fixed or user specific timezone
-
-		$timezone_type   = isset( $webinar_data->auto_timezone_type ) ? $webinar_data->auto_timezone_type : null;
-
-		if ( ! empty( $timezone_type ) && $timezone_type == 'fixed' ) { // Get fixed timezone
-			if ( isset( $webinar_data->auto_timezone_custom ) && ! empty( $webinar_data->auto_timezone_custom ) ) {
-				$webinar_time_zone = $webinar_data->auto_timezone_custom;
-			}
-		} elseif ( ! empty( $user_js_detected_timezone ) ) { // Get user specific timezone
-				$webinar_time_zone = $user_js_detected_timezone;
-		} elseif ( ! empty( $lead ) && isset( $lead->lead_timezone ) && ! empty( $lead->lead_timezone ) ) {
-			$webinar_time_zone = $lead->lead_timezone;
-		}
-	} elseif ( isset( $webinar_data->webinar_timezone ) && ! empty( $webinar_data->webinar_timezone ) ) { // Live webinar, get fixed timezone
-			$webinar_time_zone = $webinar_data->webinar_timezone;
-	}//end if
-
-	return $webinar_time_zone;
+	// Delegate to kernel for proper IANA normalisation in all cases.
+	return WiEventSchedule::evergreen_effective_tz( $webinar_data, $user_js_detected_timezone, $lead );
 }

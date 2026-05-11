@@ -5,105 +5,123 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-add_action( 'admin_bar_menu', 'webinarignition_admin_bar_links', 999 );
-// Add custom links to admin bar
+// Add custom links to admin bar (hook registered after $webinar_type — live only, see below).
 if ( ! function_exists( 'webinarignition_admin_bar_links' ) ) {
 	function webinarignition_admin_bar_links() {
-		global $wpdb;
-		// Check if HTTPS is set and non-empty
-		$protocol = (isset($_SERVER['HTTPS']) && !empty($_SERVER['HTTPS']) && 'off' !== $_SERVER['HTTPS']) ? 'https://' : 'http://';
-		$host = isset($_SERVER['HTTP_HOST']) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
-		$request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		if ( ! is_super_admin() ) {
+			return;
+		}
 
-		// Get the current URL with the determined protocol
-		$url     = $protocol . $host . $request_uri;
-		$pattern = '/\/([^\/?]+)\/?\?/';
-		preg_match( $pattern, $url, $matches );
-		if ( isset( $matches[1] ) ) {
-			$webinar_name = sanitize_title($matches[1]);
-			$website_url  = home_url();
-			if ( isset( $_GET['page_id'] ) && is_numeric( $_GET['page_id'] ) && $_GET['page_id'] > 0 ) { //phpcs:ignore
-				$page_id = absint( wp_unslash( $_GET['page_id'] ) );//phpcs:ignore
-				$console_link = "$website_url?page_id=" . $page_id . '&console#/dashboard';
-			} else {
-				$console_link = "$website_url/$webinar_name/?console#/dashboard";
+		global $wpdb, $wp_admin_bar;
+		if ( ! isset( $wp_admin_bar ) || ! $wp_admin_bar ) {
+			return;
+		}
+
+		$current_post_id = get_queried_object_id();
+		if ( isset( $_GET['page_id'] ) && is_numeric( $_GET['page_id'] ) && $_GET['page_id'] > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$current_post_id = absint( wp_unslash( $_GET['page_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+
+		$webinar_id = 0;
+		if ( $current_post_id > 0 ) {
+			$webinar_id = absint( get_post_meta( $current_post_id, 'webinarignitionx_webinar_id', true ) );
+			if ( ! $webinar_id ) {
+				$webinar_id = absint( get_post_meta( $current_post_id, 'webinarignitionx_meta_box_select', true ) );
 			}
-
-			if ( is_super_admin() ) {
-				global $wp_admin_bar;
-				// Add parent dropdown menu
-				$wp_admin_bar->add_menu(
-					array(
-						'id'     => 'webinarignition_menu',
-						'title'  => __( 'WebinarIgnition', 'webinar-ignition' ),
-						'href'   => '#',
-						'parent' => 'top-secondary', // Place it in the secondary top-level menu
-						'meta'   => array( 'class' => 'custom-menu' ),
-					)
-				);
-
-				// Add child links
-				$wp_admin_bar->add_menu(
-					array(
-						'id'     => 'webinar_console',
-						'title'  => __( 'Live Console', 'webinar-ignition' ),
-						'href'   => $console_link,
-						'parent' => 'webinarignition_menu', // Attach to the parent dropdown menu
-						'meta'   => array( 'class' => 'custom-link', 'target' => '_blank' ),
-					)
-				);
-			}//end if
-		}//end if
-
-		$show_setting_link = false;
-		$first_post_id     = 0;
-		$second_post_id    = 0;
-
-		if ( isset( $_GET['page_id'] ) && is_numeric( $_GET['page_id'] ) && $_GET['page_id'] > 0 ) {
-			$first_post_id     = absint( wp_unslash( $_GET['page_id'] ) );
-			$show_setting_link = true;
-		} else {
-
-			$results = $wpdb->get_results( $wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_name = %s ORDER BY ID ASC", $webinar_name) );
-			// Check if post_id is found
-			if ( $results ) {
-				/**
-				 * The previous system was generating two posts on a single webinar
-				 * so that's why it was requirement to get two post id's and match them with the webinar table
-				 */
-				$first_post_id     = isset( $results[0]->ID ) ? $results[0]->ID : 0;
-				$second_post_id    = isset( $results[1]->ID ) ? $results[1]->ID : 0;
-				$show_setting_link = true;
+			if ( ! $webinar_id ) {
+				$webinar_id = absint( get_post_meta( $current_post_id, '_wi_high_capacity_gb_campaign_id', true ) );
 			}
-		}//end if
+		}
 
-		if ( $show_setting_link ) {
-			$tbl_webinarignition = $wpdb->prefix . 'webinarignition';
+		$webinar_data = null;
+		if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		}
 
-			
-
-			// Execute the query and get id
-			$webinar_id = $wpdb->get_var( $wpdb->prepare("SELECT ID FROM {$tbl_webinarignition} WHERE postID = %d OR postID = %d LIMIT 1", $first_post_id, $second_post_id) );
-			if ( ! is_null( $webinar_id ) && $webinar_id > 0 ) {
-				$webinar_setting_link = admin_url() . 'admin.php?page=webinarignition-dashboard&id=' . $webinar_id;
-				if(isset($wp_admin_bar) && $wp_admin_bar) {
-					$wp_admin_bar->add_menu(
-					array(
-						'id'     => 'webinar_settings',
-						'title'  => __( 'Settings Dashboard', 'webinar-ignition' ),
-						'href'   => $webinar_setting_link,
-						'parent' => 'webinarignition_menu', // Attach to the parent dropdown menu
-						'meta'   => array( 'class' => 'custom-link','target' => '_blank' ),
-					)
-				);}
+		if ( ! $webinar_id ) {
+			$protocol    = ( isset( $_SERVER['HTTPS'] ) && ! empty( $_SERVER['HTTPS'] ) && 'off' !== $_SERVER['HTTPS'] ) ? 'https://' : 'http://';
+			$host        = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			$url         = $protocol . $host . $request_uri;
+			$pattern     = '/\/([^\/?]+)\/?\?/';
+			preg_match( $pattern, $url, $matches );
+			if ( isset( $matches[1] ) ) {
+				$webinar_name = sanitize_title( $matches[1] );
+				$results      = $wpdb->get_results( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s ORDER BY ID ASC", $webinar_name ) );
+				$first_post_id  = isset( $results[0]->ID ) ? absint( $results[0]->ID ) : 0;
+				$second_post_id = isset( $results[1]->ID ) ? absint( $results[1]->ID ) : 0;
+				$tbl_webinarignition = $wpdb->prefix . 'webinarignition';
+				$webinar_id = absint( $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$tbl_webinarignition} WHERE postID = %d OR postID = %d LIMIT 1", $first_post_id, $second_post_id ) ) );
+				if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+					$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+				}
 			}
-		}//end if
+		}
+
+		$console_base = '';
+		if ( is_object( $webinar_data ) && ! empty( $webinar_data->webinar_permalink ) ) {
+			$console_base = (string) $webinar_data->webinar_permalink;
+		} elseif ( is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$console_base = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+		}
+		if ( empty( $console_base ) && $current_post_id > 0 ) {
+			$console_base = get_permalink( $current_post_id );
+		}
+
+		$wp_admin_bar->add_menu(
+			array(
+				'id'     => 'webinarignition_menu',
+				'title'  => __( 'WebinarIgnition', 'webinar-ignition' ),
+				'href'   => '#',
+				'parent' => 'top-secondary',
+				'meta'   => array( 'class' => 'custom-menu' ),
+			)
+		);
+
+		if ( ! empty( $console_base ) ) {
+			$wp_admin_bar->add_menu(
+				array(
+					'id'     => 'webinar_console',
+					'title'  => __( 'Live Console', 'webinar-ignition' ),
+					'href'   => add_query_arg( 'console', '', $console_base ) . '#/dashboard',
+					'parent' => 'webinarignition_menu',
+					'meta'   => array( 'class' => 'custom-link', 'target' => '_blank' ),
+				)
+			);
+		}
+
+		if ( $webinar_id > 0 ) {
+			$wp_admin_bar->add_menu(
+				array(
+					'id'     => 'webinar_settings',
+					'title'  => __( 'Settings Dashboard', 'webinar-ignition' ),
+					'href'   => admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar_id ) ),
+					'parent' => 'webinarignition_menu',
+					'meta'   => array( 'class' => 'custom-link', 'target' => '_blank' ),
+				)
+			);
+		}
 	}
 }//end if
 
 
 
-$webinar_type = 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live';
+$wi_is_evergreen_webinar = function_exists( 'webinarignition_is_auto' )
+	? webinarignition_is_auto( $webinar_data )
+	: ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) );
+$webinar_type = $wi_is_evergreen_webinar ? 'evergreen' : 'live';
+
+$wi_is_live_webinar_url        = ! $wi_is_evergreen_webinar && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active();
+$wi_is_preview                  = WebinarignitionManager::webinarignition_url_is_preview_page();
+$wi_can_live_host_cta_controls = current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' );
+$wi_show_admin_bar_in_preview  = $wi_is_preview && $wi_can_live_host_cta_controls;
+
+// Campaign type wins over URL flags: evergreen watch URLs may contain ?live&webinar for legacy routing.
+if ( $wi_is_evergreen_webinar && ! $wi_show_admin_bar_in_preview ) {
+	add_filter( 'show_admin_bar', '__return_false' );
+} else {
+	add_action( 'admin_bar_menu', 'webinarignition_admin_bar_links', 999 );
+}
 
 $is_cta_aside   = false;
 $is_cta_overlay = false;
@@ -145,10 +163,16 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 
 		$tab_id = 'tab-' . sha1( $i . $tab_content );
 
-		$webinar_aside[ $tab_id ] = array(
+		$tab_row = array(
 			'title'   => $tab_name,
 			'content' => do_shortcode( wpautop( $tab_content ) ),
 		);
+		// Mark built-in Q&A sidebar tab for live admin CTA bar (show/hide) + 100ms default-off.
+		if ( ! empty( $webinar_tabs_setting['type'] ) && 'qa_tab' === $webinar_tabs_setting['type'] && 'hide' !== trim( $webinar_data->webinar_qa ) ) {
+			$tab_row['wi_tab_role'] = 'wi_live_qa_chat';
+		}
+
+		$webinar_aside[ $tab_id ] = $tab_row;
 	}
 }//end foreach
 
@@ -159,8 +183,9 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 		$tab_id      = 'tab-' . sha1( 'qa' . $tab_content );
 
 		$webinar_aside[ $tab_id ] = array(
-			'title'   => $tab_name,
-			'content' => $tab_content,
+			'title'        => $tab_name,
+			'content'      => $tab_content,
+			'wi_tab_role'  => 'wi_live_qa_chat',
 		);
 	}
 
@@ -186,48 +211,37 @@ elseif('live' ===  $webinar_type ){
 	$is_cta_aside = true;
 }
 
-if ( $is_cta_aside && 'live' != $webinar_type ) {
+if ( $is_cta_aside && ! empty( $webinar_cta_by_position['outer'] ) ) {
 	ob_start();
 	include WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/webinar-cta.php';
 	$cta_content = ob_get_clean();
-	$cta_name    = __( 'Click Here', 'webinar-ignition' );
 	$tab_id      = 'tab-cta-sidebar';
+	$cta_title   = __( 'Click Here', 'webinar-ignition' );
+
+	if ( ! empty( $webinar_cta_by_position['outer'][0]['auto_action_title'] ) ) {
+		$cta_title = $webinar_cta_by_position['outer'][0]['auto_action_title'];
+	} elseif ( ! empty( $webinar_data->air_tab_copy ) ) {
+		$cta_title = $webinar_data->air_tab_copy;
+	}
 
 	$webinar_aside_tmp = $webinar_aside;
 	$webinar_aside     = array();
 
 	if ( ! $is_cta_timed ) {
 		$webinar_aside[ $tab_id ] = array(
-			'title'   => $webinar_cta_by_position['outer'][0]['auto_action_title'],
+			'title'   => $cta_title,
 			'content' => $cta_content,
 		);
 	}
 
 	$webinar_aside = array_merge( $webinar_aside, $webinar_aside_tmp );
 }
-// elseif ($is_cta_aside && 'live' === $webinar_type && $webinar_data->cta_position == 'outer') {
-// 	ob_start();
-// 	include WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/webinar-cta.php';
-// 	$cta_content = ob_get_clean();
-// 	$cta_name    = __( 'Click Here', 'webinar-ignition' );
-// 	$tab_id      = 'tab-cta-sidebar';
-
-// 	$webinar_aside_tmp = $webinar_aside;
-// 	$webinar_aside     = array();
-
-// 	if ( ! $is_cta_timed ) {
-// 		$webinar_aside[ $tab_id ] = array(
-// 			'title'   => isset($webinar_data->air_tab_copy),
-// 			'content' => $cta_content,
-// 		);
-// 	}
-
-// 	$webinar_aside = array_merge( $webinar_aside, $webinar_aside_tmp );
-// }
 
 $webinar_modern_background_color = ! empty( $webinar_data->webinar_modern_background_color ) ? $webinar_data->webinar_modern_background_color : '#ced4da';
 $webinar_modern_text_color       = webinarignition_get_text_color_from_bg_color( $webinar_modern_background_color );
 $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) ? '#000' : $webinar_data->webinar_live_bgcolor;
+$lp_metashare_title              = isset( $webinar_data->lp_metashare_title ) ? $webinar_data->lp_metashare_title : '';
+$lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $webinar_data->lp_metashare_desc : '';
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -238,7 +252,7 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 	<title>
 		<?php
 		if ( empty( $webinar_data->meta_site_title_webinar ) ) {
-			webinarignition_display( $webinar_data->lp_metashare_title, __( 'Amazing Webinar', 'webinar-ignition' ) );
+			webinarignition_display( ! empty( $lp_metashare_title ) ? $lp_metashare_title : ( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : '' ), __( 'Webinar', 'webinar-ignition' ) );
 		} else {
 			echo esc_html( $webinar_data->meta_site_title_webinar );
 		}
@@ -248,7 +262,7 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 	<meta name="description" content="
 	<?php
 	if ( empty( $webinar_data->meta_desc_webinar ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this amazing webinar, and discover industry trade secrets!', 'webinar-ignition' ) );
+		webinarignition_display( $lp_metashare_desc, __( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_webinar );
 	}
@@ -265,6 +279,76 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 		html {
 			font-size: 16px !important;
 		}
+		/* Keep the standalone webinar room inside the viewport; theme/footer chrome must not overlay the player. */
+		html,
+		body#webinarignition.webinar_page {
+			height: 100%;
+			min-height: 100%;
+			margin: 0 !important;
+			padding: 0 !important;
+			overflow: hidden;
+		}
+		body#webinarignition.webinar_page {
+			display: flex;
+			flex-direction: column;
+			height: 100vh;
+			height: 100dvh;
+			padding-bottom: 0 !important;
+			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
+		}
+		@media screen and (min-width: 783px) {
+			body.admin-bar#webinarignition.webinar_page,
+			body.customize-support#webinarignition.webinar_page {
+				margin-top: var(--wp-admin--admin-bar--height, 32px) !important;
+				height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
+				height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px));
+			}
+		}
+		/* Toolbar + mobile admin bar: WP adds .admin-bar to body via body_class(); keep webinar header below the bar. */
+		@media screen and (max-width: 782px) {
+			body.admin-bar#webinarignition.webinar_page,
+			body.customize-support#webinarignition.webinar_page {
+				margin-top: var(--wp-admin--admin-bar--height, 46px) !important;
+				height: calc(100vh - var(--wp-admin--admin-bar--height, 46px));
+				height: calc(100dvh - var(--wp-admin--admin-bar--height, 46px));
+			}
+		}
+		#webinarHeader,
+		#webinarFooter {
+			flex: 0 0 auto;
+			position: static !important;
+			left: auto !important;
+			right: auto !important;
+			bottom: auto !important;
+			width: 100%;
+		}
+		#webinarContent {
+			flex: 1 1 0;
+			height: auto !important;
+			min-height: 0;
+			overflow: hidden;
+			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
+		}
+		#webinar-content-container-X,
+		#webinarVideo,
+		#webinarVideo > .wi-row,
+		#webinarVideo > .wi-row > .wi-col-12 {
+			height: 100% !important;
+			min-height: 0;
+		}
+		/* Sidebar flex chain: propagate height from aside down to tab panes (#A001). */
+		#webinarSidebar {
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+		}
+		#webinarSidebar > .wi-row,
+		#webinarSidebar > .wi-row > .wi-col-12 {
+			flex: 1 1 auto;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+		}
 		.webinarVideoCtaCombined {
 			position: relative;
 		}
@@ -279,6 +363,7 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 			left: 0;
 			right: 0;
 			height: auto;
+			z-index: 2;
 		}
 
 		#webinarHeader > .wi-row.wi-bg-light,
@@ -329,10 +414,15 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 		#webinarLoader {
 			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
 		}
+		/* WI live Q&A: hide tab + panel when .wi-qa-tab-hidden (100ms default; admin toggle). */
+		#webinarTabs li.wi-live-qa-sidebar.wi-qa-tab-hidden,
+		#webinarTabsContent .wi-tab-pane.wi-live-qa-pane.wi-qa-tab-hidden {
+			display: none !important;
+		}
 	</style>
 </head>
 
-<body class="webinar_page" id="webinarignition">
+<body id="webinarignition" <?php body_class( array( 'webinar_page' ) ); ?>>
 
 <div id="webinarHeader">
 	<div class="webinar-modern-header-container">
@@ -348,27 +438,26 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 			</div>
 		</div>
 	</div>
-	<?php 
-		if('live' === $webinar_type && current_user_can('administrator')) {
-			?>
-
-			<div id="cta-toggle-parent-container">
-			</div>
 	<?php
-		}
+	if ( ( 'live' === $webinar_type || $wi_is_live_webinar_url ) && $wi_can_live_host_cta_controls ) {
+		?>
+			<div id="cta-toggle-parent-container"></div>
+		<?php
+	}
 	?>
 </div>
 <?php
-	$leadInfo = webinarignition_get_lead_info( $_GET['lid'], $webinar_data, false );
-if(!empty($leadInfo) && ! get_option('webinarignition_lead_confirmed_'.$leadInfo->ID)){
-	do_action('webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id);
-	
+$lead_hash = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+$leadInfo  = '' !== $lead_hash ? webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) : false;
+if ( ! empty( $leadInfo ) && ! get_option( 'webinarignition_lead_confirmed_' . $leadInfo->ID ) ) {
+	do_action( 'webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id );
 }
 $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // Default to '0' if not set
 ?>
 <input id="admin-bar-hidden" type="hidden" value="<?php echo esc_html( $hide_top_admin_bar ); ?>">
-<input id="is-user-admin" type="hidden" value="<?php echo esc_html( current_user_can('administrator') ); ?>">
+<input id="is-user-admin" type="hidden" value="<?php echo esc_attr( $wi_can_live_host_cta_controls ? '1' : '0' ); ?>">
 <input id="is-video-control-enabeled" type="hidden" value="<?php echo isset($webinar_data->webinar_show_videojs_controls) ? esc_html(absint($webinar_data->webinar_show_videojs_controls)) : ''; ?>">
+<input type="hidden" id="wi-video-integration" value="<?php echo esc_attr( function_exists( 'wi_get_effective_video_integration_for_display' ) ? wi_get_effective_video_integration_for_display( $webinar_data ) : ( isset( $webinar_data->video_integration ) ? (string) $webinar_data->video_integration : '' ) ); ?>" />
 
 <div id="webinarContent" style="overflow: hidden;">
 	<div class="wi-row wi-g-0" id="webinar-content-container-X">
@@ -437,8 +526,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 			<aside id="webinarSidebar" class="wi-col-12 <?php echo count( $webinar_aside ) > 0 ? 'wi-col-lg-3' : ''; ?>" <?php echo ! $is_aside_visible ? ' style="display:none;"' : ''; ?>>
 				<input value="<?php echo esc_attr($webinar_data->webinar_qa); ?>" type="hidden" id="qa-tab-webinar-modern" />
 				<input value="<?php echo esc_attr($webinar_data->webinar_giveaway_toggle); ?>" type="hidden" id="giveaway-tab-webinar-modern" />
-				<div class="wi-row wi-g-0">
-					<div class="wi-col-12">
+				<div class="wi-col-12">
 						<?php
 						if ( !  $webinar_cta_by_position ) {
 							$webinar_cta_by_position = array();
@@ -497,7 +585,10 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 										$i = 0;
 									}
 									?>
-									<li class="wi-nav-item nav-item"<?php echo 0 === $i ? ' style="display:none;"' : ''; ?>>
+									<?php
+									$wi_qa_li_class = ( ! empty( $data['wi_tab_role'] ) && 'wi_live_qa_chat' === $data['wi_tab_role'] ) ? ' wi-live-qa-sidebar' : '';
+									?>
+									<li class="wi-nav-item nav-item<?php echo esc_attr( $wi_qa_li_class ); ?>"<?php echo 0 === $i ? ' style="display:none;"' : ''; ?>>
 										<a
 											class="wi-nav-link nav-link<?php echo 1 === $i ? ' active' : ''; ?>"
 											id="<?php echo esc_html( $slug ); ?>-tab"
@@ -523,40 +614,51 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 							$i = 1;
 						?>
 							<style>
+								/* CTA sidebar inner flex chain: fill height instead of fixed vh (#A001). */
 								#webinarTabsContent {
 									position: relative;
+									flex: 1 1 auto;
+									min-height: 0;
+									display: flex;
+									flex-direction: column;
+									overflow: hidden;
 								}
-								#webinarTabsContent .webinarTabsContent-inner.webinarTabsContent-inner-absolute {
-									/* position: absolute;
-									top: 1rem !important;
-									right: 1rem !important;
-									bottom: 1rem !important;
-									left: 1rem !important;
-									overflow: hidden auto;
-									height:auto;
-									z-index: 100;*/
+								#webinarTabsContent .webinarTabsContent-inner {
+									flex: 1 1 auto;
+									min-height: 0;
+									display: flex;
+									flex-direction: column;
 								}
 								#webinarSidebar .additional_autoaction_item{
-									/* display:none; */
-									/* visibility: hidden; */
-									/* opacity: 0; */
-									height: 75vh !important;
-									overflow:scroll;
-									/* z-index: -1; */
+									flex: 1 1 auto;
+									min-height: 0;
+									height: 100% !important;
+									overflow: auto;
+								}
+								/* Iframes inside CTA panels fill their container. */
+								#tab-cta-sidebar iframe,
+								#webinarSidebar .additional_autoaction_item iframe {
+									width: 100%;
+									height: 100%;
+									min-height: 400px;
+									border: 0;
+									display: block;
 								}
 								<?php 
 									if (isset($webinar_data->cta_position) && $webinar_data->cta_position == 'outer') {
 										?>
 										#tab-cta-sidebar{
+											flex: 1 1 auto;
+											min-height: 0;
+											height: 100% !important;
 											overflow: auto;
-											height: 73vh !important;
 										}
 										<?php
 									}
 								?>
 							</style>
 							<div id="webinarTabsContent" class="wi-p-3">
-								<div class="webinarTabsContent-inner default-template-sidebar webinarTabsContent-inner-absolute">
+								<div class="webinarTabsContent-inner">
 									<div class="wi-tab-content">
 										<?php
 
@@ -589,7 +691,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 												}
 												?>
 												<div class="wi-tab-pane additional_autoaction_item" id="wi-cta-<?php echo absint( $index ); ?>" data-max-width="<?php echo absint( $max_width ); ?>">
-													<div id="orderBTNCopy_<?php echo absint( $index ); ?>">
+													<div id="orderBTNCopy_<?php echo absint( $index ); ?>" class="wi-cta-fill" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;">
 														<?php
 														if ( ! function_exists( 'is_plugin_active' ) ) {
 															require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -660,7 +762,10 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 												$i = 0;
 											}
 											?>
-											<div class="wi-tab-pane <?php echo 1 === $i || ! $is_aside_visible ? ' active' : ''; ?>" id="<?php echo esc_html( $slug ); ?>" role="tabpanel" aria-labelledby="<?php echo esc_html( $slug ); ?>-tab">
+											<?php
+											$wi_qa_pane_class = ( ! empty( $data['wi_tab_role'] ) && 'wi_live_qa_chat' === $data['wi_tab_role'] ) ? ' wi-live-qa-pane' : '';
+											?>
+											<div class="wi-tab-pane <?php echo 1 === $i || ! $is_aside_visible ? ' active' : ''; ?><?php echo esc_attr( $wi_qa_pane_class ); ?>" id="<?php echo esc_html( $slug ); ?>" role="tabpanel" aria-labelledby="<?php echo esc_html( $slug ); ?>-tab">
 												<?php 
 													$all_html_tags = array(
 																	'a' => true,
@@ -806,7 +911,6 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 									</div>
 								</div>
 							</div>
-					</div>
 				</div>
 			</aside>
 			<?php

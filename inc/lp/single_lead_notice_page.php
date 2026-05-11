@@ -9,11 +9,11 @@
 <head>
 
 	<!-- META INFO -->
-	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?></title>
+	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
-	__( 'Join this amazing webinar May the 4th, and discover industry trade secrets!', 'webinar-ignition' ) ); ?>">
+	__( 'Join this webinar May 4th and discover industry secrets!', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
-	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Amazing Webinar Training 101', 'webinar-ignition' ) ); ?>"/>
+	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>
 	<meta http-equiv="refresh" content="10;URL='<?php echo esc_url( WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' ) ); ?>'" />
 
@@ -53,7 +53,7 @@
 		<!-- CLOSED WEBINAR -->
 		<div id="wi_single_lead_notice" class="webinarExtraBlock2">
 			<p style="margin: 5px">
-				<?php esc_html_e( 'Looks like you already watching this webinar on another device/browser.', 'webinar-ignition' ); ?>
+				<?php esc_html_e( 'Webinar already open on another device.', 'webinar-ignition' ); ?>
 			</p>
 			<p style="margin: 5px">
 				<?php esc_html_e( 'You will be redirected to registration page shortly.', 'webinar-ignition' ); ?>

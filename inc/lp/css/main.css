@@ -156,7 +156,8 @@ padding: 0 !important;
 .addedArrow {
     background-image: url(../images/arrows2.png);
     background-repeat: no-repeat;
-    background-position: center right;
+    background-position: right center;
+    background-size: auto 100%;
 }
 
 .innerCopy {
@@ -369,7 +370,7 @@ padding: 0 !important;
 
     background-image: url(../images/arrows.png);
     background-repeat: no-repeat;
-    background-position: center right;
+    background-position: right center;
 
     text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.20);
     filter: dropshadow(color=rgba(0, 0, 0, 0.20), offx=2, offy=2);
@@ -1220,14 +1221,19 @@ li b, li strong {
 
 #wi_ctaVideo > .wi_videoPlayerUnmute {
     position: absolute;
-    width: fit-content;
-    height: 13%;
+    min-width: 124px;
+    width: auto;
+    max-width: 90%;
     top: 50%;
-    margin-top: -22px;
     left: 50%;
-    margin-left: -62px;
+    transform: translate(-50%, -50%);
     z-index: 9999;
     display: none;
+    padding: 0.75rem 1.25rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    line-height: 1.25;
+    height: auto;
 }
 
 #wi_ctaVideo > .wi_videoPlayerMute {

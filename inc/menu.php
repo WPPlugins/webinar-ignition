@@ -166,8 +166,8 @@ function webinarignition_admin_menu() {
     $statusCheck->title = 'Free';
     $statusCheck->member_area = '';
     $statusCheck->is_pending_activation = 1;
-    $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-    $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+    $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+    $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
     $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
     $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
     $statusCheck->name = '';
@@ -308,6 +308,64 @@ function webinarignition_admin_menu() {
     }
 }
 
+if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
+    /**
+     * Add "Webinar" under the admin bar "+ New" menu (admin + front when admin bar is visible).
+     *
+     * Uses `wp_before_admin_bar_render` so the parent `new-content` node already exists (Core adds it
+     * on `admin_bar_menu` priority 70). Core calls `do_action( 'wp_before_admin_bar_render' )` with no
+     * arguments — use the global `$wp_admin_bar` instance.
+     *
+     * @return void
+     */
+    function wi_admin_bar_menu_new_webinar() {
+        global $wp_admin_bar;
+        if ( !is_object( $wp_admin_bar ) || !method_exists( $wp_admin_bar, 'add_node' ) ) {
+            return;
+        }
+        /**
+         * Filter whether to show the "+ New → Webinar" admin bar item.
+         *
+         * @param bool $show Whether the current user should see the link. Default: manage_options.
+         */
+        $show = apply_filters( 'wi_admin_bar_new_webinar_show', current_user_can( 'manage_options' ) );
+        if ( !$show ) {
+            return;
+        }
+        if ( $wp_admin_bar->get_node( 'new-wi-webinar' ) ) {
+            return;
+        }
+        if ( !$wp_admin_bar->get_node( 'new-content' ) ) {
+            return;
+        }
+        $wp_admin_bar->add_node( array(
+            'parent' => 'new-content',
+            'id'     => 'new-wi-webinar',
+            'title'  => esc_html__( 'Webinar', 'webinar-ignition' ),
+            'href'   => admin_url( 'admin.php?page=webinarignition-dashboard&create' ),
+        ) );
+    }
+
+    add_action( 'wp_before_admin_bar_render', 'wi_admin_bar_menu_new_webinar', 10 );
+}
+/**
+ * Body class for the Webinars list screen so admin CSS can target the core .wrap h1
+ * (WordPress prints it outside the plugin toolbar — previous rules never matched).
+ *
+ * @param string $classes Space-prefixed body classes.
+ * @return string
+ */
+function wi_admin_body_class_webinars_list(  $classes  ) {
+    if ( !is_admin() || !isset( $_GET['page'] ) || !array_key_exists( 'webinars', $_GET ) ) {
+        return $classes;
+    }
+    if ( 'webinarignition-dashboard' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+        return $classes;
+    }
+    return $classes . ' wi-admin-webinars-list';
+}
+
+add_filter( 'admin_body_class', 'wi_admin_body_class_webinars_list' );
 // KB for new integration
 add_action( 'admin_head', 'webinarignition_modify_submenu_link' );
 function webinarignition_modify_submenu_link() {
@@ -321,7 +379,7 @@ function webinarignition_modify_submenu_link() {
 				}
 				const menuupgrade = document.querySelector("a[href='admin.php?page=webinarignition-dashboard-pricing']");
 				if (menuupgrade) {
-					menuupgrade.setAttribute("href", "admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true"); // Set external link
+					menuupgrade.setAttribute("href", "admin.php?page=webinarignition-dashboard-pricing&trial=paid"); // Set external link
 				}
 			});
 		</script>
@@ -536,10 +594,19 @@ function webinarignition_display_general_settings_tab() {
             $post_webinarignition_auto_login_password_email = 0;
         }
         update_option( 'webinarignition_auto_login_password_email', $post_webinarignition_auto_login_password_email );
+        // Cookie-based webinar access session (opt-in; see inc/wi-webinar-access-cookie.php).
+        $post_webinarignition_use_webinar_cookie = absint( filter_input( INPUT_POST, 'webinarignition_use_webinar_cookie' ) );
+        if ( 0 === $post_webinarignition_registration_auto_login ) {
+            // Only meaningful when auto-login itself is enabled.
+            $post_webinarignition_use_webinar_cookie = 0;
+        }
+        update_option( 'webinarignition_use_webinar_cookie', $post_webinarignition_use_webinar_cookie );
         $post_webinarignition_hide_top_admin_bar = absint( filter_input( INPUT_POST, 'webinarignition_hide_top_admin_bar' ) );
         update_option( 'webinarignition_hide_top_admin_bar', $post_webinarignition_hide_top_admin_bar );
         $webinarignition_enable_third_party_server = ( isset( $_POST['webinarignition_enable_third_party_server'] ) ? absint( $_POST['webinarignition_enable_third_party_server'] ) : 0 );
         update_option( 'webinarignition_enable_third_party_server', $webinarignition_enable_third_party_server );
+        $webinarignition_node_push_questions = ( isset( $_POST['webinarignition_node_push_questions'] ) ? absint( $_POST['webinarignition_node_push_questions'] ) : 0 );
+        update_option( 'webinarignition_node_push_questions', $webinarignition_node_push_questions );
         update_option( 'webinarignition_footer_text', wp_kses_post( filter_input( INPUT_POST, 'webinarignition_footer_text' ) ) );
         update_option( 'webinarignition_footer_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text_color' ) ) );
         update_option( 'webinarignition_brand_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_color' ) ) );

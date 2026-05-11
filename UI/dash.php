@@ -123,7 +123,7 @@ if ( !webinarignition_fs()->is_registered() || webinarignition_fs()->is_free_pla
     ?></strong>
 		</p>
 		<a href="<?php 
-    echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true' ) );
+    echo esc_url( WEBINARIGNITION_UPGRADE_LINK );
     ?>" class="button button-primary button-hero" style="margin-right: 10px;">
 			<?php 
     esc_html_e( 'Start Free Trial (Save $99)', 'webinar-ignition' );
@@ -255,7 +255,7 @@ echo wp_kses_post( sprintf(
     %s<br>
     %s %s %s',
     esc_html__( 'Try WebinarIgnition for free:', 'webinar-ignition' ),
-    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true&trial=paid' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Sign up now for a free 30-day trial of the Plus Plan.', 'webinar-ignition' ) . '</a>',
+    '<a href="' . esc_url( WEBINARIGNITION_UPGRADE_LINK ) . '">' . esc_html__( 'Sign up now for a free 30-day trial of the Plus Plan.', 'webinar-ignition' ) . '</a>',
     sprintf( 
         /* translators: %s: website page link. */
         esc_html__( 'including %s', 'webinar-ignition' ),
@@ -269,7 +269,7 @@ echo wp_kses_post( sprintf(
         '<a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'live webinar next Thursday (English)', 'webinar-ignition' ) . '</a>'
      ),
     esc_html__( 'or the', 'webinar-ignition' ) . ' ' . '<a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Wednesday webinar in German', 'webinar-ignition' ) . '</a>',
-    esc_html__( '– or watch an', 'webinar-ignition' ) . ' ' . '<a href="https://demo.webinarignition.com/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'on-demand demo webinar', 'webinar-ignition' ) . '</a>.'
+    esc_html__( '– or watch a', 'webinar-ignition' ) . ' ' . '<a href="https://demo.webinarignition.com/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'on-demand demo webinar', 'webinar-ignition' ) . '</a>.'
 ) );
 ?>
 </div>

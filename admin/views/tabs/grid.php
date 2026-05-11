@@ -3,7 +3,7 @@ if (! defined('ABSPATH')) {
 	exit; // Exit if accessed directly
 }
 $assets_url = trailingslashit(WEBINARIGNITION_URL . 'inc/lp');
-$upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true');
+$upgrade_link = WEBINARIGNITION_UPGRADE_LINK;
 ?>
 <div class="wi-grid-wrapper">
 	<div class="wi-grid-box">
@@ -19,11 +19,25 @@ $upgrade_link = admin_url('admin.php?page=webinarignition-dashboard-pricing&tria
 						</g>
 					</svg> <?php echo esc_html__('Webinar Grid Layout', 'webinar-ignition'); ?></h1>
 				<p class="wi-desc"><?php
-					echo wp_kses_post(sprintf(
-						// translators: %s is a link to the site editor for setting colors.
-						__('With the Webinar Grid Layout premium feature, you can display your webinars in a visually appealing grid format, similar to how eCommerce products are shown (as seen in the image below). Hint: <a href="%s">Set colors</a> in global settings.', 'webinar-ignition'),
-						esc_url( admin_url( 'site-editor.php?canvas=edit' ) )
-					)); ?>
+					$wi_grid_colors_url = function_exists( 'wi_get_site_editor_global_styles_url' )
+						? wi_get_site_editor_global_styles_url()
+						: admin_url( 'site-editor.php?p=' . rawurlencode( '/styles' ) );
+					$wi_grid_colors_open = '<a href="' . esc_url( $wi_grid_colors_url ) . '" target="_blank" rel="noopener noreferrer">';
+					echo wp_kses(
+						sprintf(
+							// translators: %1$s: opening <a> (Site Editor → Styles), %2$s: closing </a>.
+							__( 'With the Webinar Grid Layout premium feature, you can display your webinars in a visually appealing grid format, similar to how eCommerce products are shown (as seen in the image below). Hint: %1$sSet global colors%2$s (Site Editor → Styles) in WebinarIgnition settings or here.', 'webinar-ignition' ),
+							$wi_grid_colors_open,
+							'</a>'
+						),
+						array(
+							'a' => array(
+								'href'   => true,
+								'target' => true,
+								'rel'    => true,
+							),
+						)
+					); ?>
 					</p>
 			</div>
 			<div class="wi-btn-wrap">

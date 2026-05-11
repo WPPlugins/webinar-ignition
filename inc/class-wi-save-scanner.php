@@ -1,0 +1,381 @@
+<?php
+/**
+ * Save-time scanner: detects WI shortcodes in post + builder storage, writes _wi_page_shortcodes meta,
+ * refreshes wi_asset_page_index. Global widget/FSE scan refreshes wi_asset_global_bundle.
+ *
+ * @package WebinarIgnition
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class WI_Save_Scanner {
+
+	/**
+	 * @return void
+	 */
+	public static function init() {
+		add_action( 'save_post', array( __CLASS__, 'on_save_post' ), 25, 2 );
+		add_action( 'webinar_saved', array( __CLASS__, 'on_webinar_saved' ), 30, 2 );
+		add_action( 'after_switch_theme', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
+		add_action( 'activated_plugin', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
+		add_action( 'deactivated_plugin', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
+		add_action( 'update_option_sidebars_widgets', array( __CLASS__, 'on_widgets_changed' ), 20, 2 );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_build_initial_index' ), 5 );
+	}
+
+	/**
+	 * First admin request after upgrade: scan all pages that carry WI meta and mark index ready.
+	 *
+	 * @return void
+	 */
+	public static function maybe_build_initial_index() {
+		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( get_option( 'wi_asset_index_built', false ) ) {
+			return;
+		}
+		if ( get_transient( 'wi_asset_index_building' ) ) {
+			return;
+		}
+		set_transient( 'wi_asset_index_building', 1, 120 );
+
+		global $wpdb;
+		$ids = $wpdb->get_col(
+			"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+			WHERE meta_key IN (
+				'webinarignitionx_webinar_id',
+				'webinarignitionx_meta_box_select',
+				'webinarignition_thank_you_page',
+				'_wi_page_mode',
+				'webinarignition_has_sc_page',
+				'ct_builder_shortcodes',
+				'ct_builder_json',
+				'ct_other_template'
+			)
+			LIMIT 500"
+		);
+		foreach ( (array) $ids as $pid ) {
+			$pid = (int) $pid;
+			if ( $pid > 0 ) {
+				self::scan_post( $pid );
+			}
+		}
+		self::refresh_global_bundle();
+		delete_transient( 'wi_asset_index_building' );
+		update_option( 'wi_asset_index_built', true, false );
+		if ( class_exists( 'WI_Asset_Gate' ) ) {
+			WI_Asset_Gate::bust_cache();
+		}
+	}
+
+	/**
+	 * @param object      $webinar_data     New data.
+	 * @param object|null $old_webinar_data Old data.
+	 * @return void
+	 */
+	public static function on_webinar_saved( $webinar_data, $old_webinar_data = null ) {
+		unset( $old_webinar_data );
+		if ( ! is_object( $webinar_data ) || empty( $webinar_data->id ) ) {
+			return;
+		}
+		$cid = (int) $webinar_data->id;
+		$fresh = get_option( 'webinarignition_campaign_' . $cid );
+		if ( ! is_object( $fresh ) ) {
+			$fresh = $webinar_data;
+		}
+		$page_ids = array();
+		if ( ! empty( $fresh->custom_registration_page ) && is_array( $fresh->custom_registration_page ) ) {
+			foreach ( $fresh->custom_registration_page as $p ) {
+				$page_ids[] = (int) $p;
+			}
+		}
+		foreach ( array( 'custom_thankyou_page', 'custom_webinar_page', 'custom_replay_page', 'custom_countdown_page' ) as $prop ) {
+			if ( ! empty( $fresh->$prop ) ) {
+				$page_ids[] = (int) $fresh->$prop;
+			}
+		}
+		$page_ids = array_values( array_unique( array_filter( $page_ids ) ) );
+		foreach ( $page_ids as $pid ) {
+			self::scan_post( $pid );
+		}
+		self::refresh_global_bundle();
+		// Only nag admins when shortcode/link health is actually failing (not on every clean save).
+		if ( function_exists( 'wi_unlinked_sc_invalidate_live_fresh' ) ) {
+			wi_unlinked_sc_invalidate_live_fresh();
+		}
+		$wi_asset_gate_issues = function_exists( 'wi_campaign_asset_gate_has_issues' ) && wi_campaign_asset_gate_has_issues( $fresh );
+		if ( $wi_asset_gate_issues ) {
+			$pages_for_notice = ! empty( $page_ids ) ? count( $page_ids ) : 1;
+			set_transient(
+				'wi_webinar_saved_asset_scan_notice',
+				array(
+					'campaign_id' => $cid,
+					'pages'       => (int) $pages_for_notice,
+					'time'        => time(),
+				),
+				3 * MINUTE_IN_SECONDS
+			);
+		}
+	}
+
+	/**
+	 * Re-scan every post that participates in the asset index (meta + existing index keys) and rebuild the global bundle.
+	 * Heavy — call from admin tools only.
+	 *
+	 * @return int Number of posts scanned.
+	 */
+	public static function rescan_all_asset_pages() {
+		global $wpdb;
+
+		$ids = array();
+		$index = get_option( 'wi_asset_page_index', array() );
+		if ( is_array( $index ) ) {
+			foreach ( array_keys( $index ) as $k ) {
+				$p = (int) $k;
+				if ( $p > 0 ) {
+					$ids[] = $p;
+				}
+			}
+		}
+
+		$sql_ids = $wpdb->get_col(
+			"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+			WHERE meta_key IN (
+				'webinarignitionx_webinar_id',
+				'webinarignitionx_meta_box_select',
+				'webinarignition_thank_you_page',
+				'_wi_page_mode',
+				'webinarignition_has_sc_page',
+				'webinarignition_registration_page_number',
+				'_wi_page_shortcodes',
+				'ct_builder_shortcodes',
+				'ct_builder_json',
+				'ct_other_template'
+			)"
+		);
+		foreach ( (array) $sql_ids as $pid ) {
+			$ids[] = (int) $pid;
+		}
+
+		$ids = array_values( array_unique( array_filter( $ids ) ) );
+		$count = 0;
+		foreach ( $ids as $pid ) {
+			self::scan_post( $pid, array( 'batch' => true ) );
+			++$count;
+		}
+
+		self::refresh_global_bundle();
+		if ( class_exists( 'WI_Asset_Gate' ) ) {
+			WI_Asset_Gate::bust_cache();
+		}
+		update_option( 'wi_asset_index_built', true, false );
+
+		return $count;
+	}
+
+	/**
+	 * @return void
+	 */
+	public static function on_theme_or_plugin_change() {
+		delete_option( 'wi_asset_index_built' );
+		if ( class_exists( 'WI_Asset_Gate' ) ) {
+			WI_Asset_Gate::bust_cache();
+		}
+	}
+
+	/**
+	 * @param mixed $old Old option value.
+	 * @param mixed $new New option value.
+	 * @return void
+	 */
+	public static function on_widgets_changed( $old, $new ) {
+		unset( $old, $new );
+		self::refresh_global_bundle();
+	}
+
+	/**
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 * @return void
+	 */
+	public static function on_save_post( $post_id, $post ) {
+		if ( wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		if ( ! $post instanceof WP_Post ) {
+			return;
+		}
+		$allowed = array( 'page', 'post', 'wp_template', 'wp_template_part', 'wp_block' );
+		if ( ! in_array( $post->post_type, $allowed, true ) ) {
+			return;
+		}
+		self::scan_post( (int) $post_id );
+		self::refresh_global_bundle();
+	}
+
+	/**
+	 * @param int   $post_id Post ID.
+	 * @param array $args    Optional. `batch` => true skips busting static gate cache each row (caller busts once).
+	 * @return void
+	 */
+	public static function scan_post( $post_id, $args = array() ) {
+		$post_id = (int) $post_id;
+		$batch   = ! empty( $args['batch'] );
+		if ( $post_id <= 0 ) {
+			return;
+		}
+
+		$blobs = array();
+		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'collect_markup_source_strings' ) ) ) {
+			$blobs = WebinarIgnition_Theme_Manager::collect_markup_source_strings( $post_id );
+		} else {
+			$blobs[] = (string) get_post_field( 'post_content', $post_id );
+		}
+		$haystack = implode( "\n", array_map( 'strval', (array) $blobs ) );
+
+		$tags = array();
+		if ( preg_match( '/\[\s*wi_webinar_block\b/i', $haystack ) || strpos( $haystack, 'wi_webinar_block' ) !== false ) {
+			$tags[] = 'wi_webinar_block';
+		}
+		if ( preg_match( '/\[\s*wi_grid\b/i', $haystack ) || strpos( $haystack, 'wi_grid' ) !== false ) {
+			$tags[] = 'wi_grid';
+		}
+		if ( preg_match( '/\[\s*webinarignition_footer\b/i', $haystack ) ) {
+			$tags[] = 'webinarignition_footer';
+		}
+		$tags = array_values( array_unique( $tags ) );
+
+		update_post_meta( $post_id, '_wi_page_shortcodes', $tags );
+
+		// If the page has no WI markup and no funnel markers, normalise mode to "none".
+		$ty_meta = get_post_meta( $post_id, 'webinarignition_thank_you_page', true );
+		$is_ty   = ( 'yes' === (string) $ty_meta || '1' === (string) $ty_meta || 1 === (int) $ty_meta );
+		$funnel  = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true ) > 0
+			|| (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true ) > 0
+			|| $is_ty
+			|| '' !== get_post_meta( $post_id, 'webinarignition_registration_page_number', true )
+			|| '1' === (string) get_post_meta( $post_id, '_wi_created_by_wi', true );
+
+		if ( empty( $tags ) && ! $funnel ) {
+			update_post_meta( $post_id, '_wi_page_mode', 'none' );
+		}
+
+		// Auto-mark plain pages carrying the registration block shortcode as SC Custom so the router
+		// renders them natively (theme untouched, shortcode outputs the form) — no campaign auto-link.
+		// Skip WI-wizard pages (they keep their wizard mode) and dedicated TY pages.
+		$builder_owned = function_exists( 'webinarignition_post_built_with_layout_builder' )
+			&& webinarignition_post_built_with_layout_builder( $post_id );
+		if (
+			get_post_type( $post_id ) === 'page'
+			&& in_array( 'wi_webinar_block', $tags, true )
+			&& ! $is_ty
+			&& (
+				$builder_owned
+				|| (
+					'1' !== (string) get_post_meta( $post_id, '_wi_created_by_wi', true )
+					&& '' === (string) get_post_meta( $post_id, 'webinarignition_registration_page_number', true )
+				)
+			)
+		) {
+			$existing_mode = metadata_exists( 'post', $post_id, '_wi_page_mode' )
+				? (string) get_post_meta( $post_id, '_wi_page_mode', true )
+				: '';
+			if ( 'gb_sc_custom' !== $existing_mode && ( $builder_owned || 'legacy' !== $existing_mode ) ) {
+				update_post_meta( $post_id, '_wi_page_mode', 'gb_sc_custom' );
+			}
+			if ( '1' !== (string) get_post_meta( $post_id, 'webinarignition_has_sc_page', true ) ) {
+				update_post_meta( $post_id, 'webinarignition_has_sc_page', '1' );
+			}
+			// Derive webinarignitionx_webinar_id from the shortcode's id="…" attribute when unset,
+			// so the router can resolve the campaign for the gb_sc_custom branch without a manual link.
+			if ( '' === (string) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true )
+				&& preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=["\']?(\d+)["\']?/i', $haystack, $m )
+			) {
+				update_post_meta( $post_id, 'webinarignitionx_webinar_id', (int) $m[1] );
+			}
+			// Preserve the saved page template. Custom-SC mode controls routing,
+			// but the WordPress page-template dropdown remains the admin's source of truth.
+		}
+
+		if ( class_exists( 'WI_Asset_Gate' ) ) {
+			WI_Asset_Gate::sync_index_for_post( $post_id );
+			if ( ! $batch ) {
+				WI_Asset_Gate::bust_cache();
+			}
+		}
+	}
+
+	/**
+	 * Scan widgets + classic widget options for WI shortcodes; set wi_asset_global_bundle.
+	 *
+	 * @return void
+	 */
+	public static function refresh_global_bundle() {
+		$tags = array();
+
+		$sidebars = get_option( 'sidebars_widgets', array() );
+		if ( is_array( $sidebars ) ) {
+			foreach ( $sidebars as $widgets ) {
+				if ( ! is_array( $widgets ) ) {
+					continue;
+				}
+				foreach ( $widgets as $widget_id ) {
+					if ( ! is_string( $widget_id ) || ! preg_match( '/^(.+)-(\d+)$/', $widget_id, $m ) ) {
+						continue;
+					}
+					$option = 'widget_' . $m[1];
+					$data   = get_option( $option, array() );
+					if ( ! is_array( $data ) ) {
+						continue;
+					}
+					$num = (int) $m[2];
+					if ( empty( $data[ $num ] ) || ! is_array( $data[ $num ] ) ) {
+						continue;
+					}
+					$instance = $data[ $num ];
+					$text     = '';
+					if ( isset( $instance['text'] ) ) {
+						$text .= (string) $instance['text'];
+					}
+					if ( isset( $instance['content'] ) ) {
+						$text .= (string) $instance['content'];
+					}
+					self::collect_tags_from_blob( $text, $tags );
+				}
+			}
+		}
+
+		$bundle = array(
+			'active' => ! empty( $tags ),
+			'tags'   => array_values( array_unique( $tags ) ),
+			'v'      => 2,
+		);
+		update_option( 'wi_asset_global_bundle', $bundle, true );
+		if ( class_exists( 'WI_Asset_Gate' ) ) {
+			WI_Asset_Gate::bust_cache();
+		}
+	}
+
+	/**
+	 * @param string $blob Raw text.
+	 * @param array  $tags Tags accumulator (by ref).
+	 * @return void
+	 */
+	private static function collect_tags_from_blob( $blob, array &$tags ) {
+		if ( ! is_string( $blob ) || '' === $blob ) {
+			return;
+		}
+		if ( preg_match( '/\[\s*wi_webinar_block\b/i', $blob ) ) {
+			$tags[] = 'wi_webinar_block';
+		}
+		if ( preg_match( '/\[\s*wi_grid\b/i', $blob ) ) {
+			$tags[] = 'wi_grid';
+		}
+		if ( preg_match( '/\[\s*webinarignition_footer\b/i', $blob ) ) {
+			$tags[] = 'webinarignition_footer';
+		}
+	}
+}

@@ -65,10 +65,10 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 			</div>
 
 			<button id="chatQuestion"
-				class="button wiButton wiButton-lg wiButton-block addedArrow"
-				style="color:#fff;border:1px solid rgba(0,0,0,0.10);background-color:<?php webinarignition_display( $webinar_data->webinar_qa_button_color, '#3E8FC7' ); ?>;"
+				type="button"
+				class="button wiButton wiButton-lg wiButton-block addedArrow wi-fse-primary-cta"
 				data-app_id="<?php echo esc_html( $webinar_id ); ?>"
-				data-video_live_time="<?php echo ( 'AUTO' === $webinar_data->webinar_date ) ? esc_attr( $lead->date_picked_and_live ) : esc_attr( $webinar_data->webinar_date ) . ' ' . esc_attr( $webinar_data->webinar_start_time ); ?>"
+				data-video_live_time="<?php echo ( webinarignition_is_auto( $webinar_data ) ) ? esc_attr( $lead->date_picked_and_live ) : esc_attr( $webinar_data->webinar_date ) . ' ' . esc_attr( $webinar_data->webinar_start_time ); ?>"
 			>
 				<?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?>
 			</button>
@@ -84,8 +84,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 		</div>
 		<a href="#"
 			id="askQuestion"
-			class="button wiButton wiButton-lg wiButton-block addedArrow"
-			style="color:#fff;border:1px solid rgba(0,0,0,0.10);background-color:<?php webinarignition_display( $webinar_data->webinar_qa_button_color, '#3E8FC7' ); ?>;">
+			class="button wiButton wiButton-lg wiButton-block addedArrow wi-fse-primary-cta">
 			<?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?>
 		</a>
 		<?php

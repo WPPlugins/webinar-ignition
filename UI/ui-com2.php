@@ -58,25 +58,49 @@ function webinarignition_display_color($num, $data, $title, $id, $help, $placeho
 }
 
 /**
- * Displays pickadate.js date picker
+ * Pickadate.js display format for a single storage layout (no weekday tokens — those break parsing).
  *
- * @param str $format               The format that the passed in string is in.
- * @param str $webinar_date_format  The format that user has chosen in webinar settings
+ * @param string $storage_format PHP DateTime::createFromFormat pattern for the stored value (e.g. m-d-Y, Y-m-d).
+ * @return string Pickadate format string.
+ */
+function webinarignition_admin_pickadate_display_format_for_storage( $storage_format ) {
+	$storage_format = is_string( $storage_format ) ? trim( $storage_format ) : '';
+	if ( 'Y-m-d' === $storage_format ) {
+		return 'yyyy-mm-dd';
+	}
+	// Default: live webinar + notification dates use m-d-Y in DB / POST (see callback2 webinar_date_submit).
+	return 'mm-dd-yyyy';
+}
+
+/**
+ * Displays an HTML5 date picker (type="date").
+ *
+ * The browser always sends Y-m-d; callback2 normalises to the DB storage format (m-d-Y).
+ *
+ * @param int    $num                Webinar ID (unused, kept for signature compat).
+ * @param string $data               Stored date value (in $format).
+ * @param string $format             PHP date format of the stored value (e.g. 'm-d-Y', 'Y-m-d').
+ * @param string $title              Field label.
+ * @param string $id                 Input name/id.
+ * @param string $help               Help text below label.
+ * @param string $placeholder        Placeholder (unused for type=date, kept for compat).
+ * @param string $webinar_date_format Display format (unused now, kept for compat).
  */
 function webinarignition_display_date_picker($num, $data, $format, $title, $id, $help, $placeholder, $webinar_date_format = null)
 {
-
-	$webinar_date_format        = ! empty($webinar_date_format) ? $webinar_date_format : get_option('date_format', 'l, F j, Y');
-
-	// Ensure $data is not null before calling stripcslashes()
 	$data = isset($data) ? $data : '';
+	$raw  = wp_unslash( (string) $data );
 
-	$webinarDateObject = DateTime::createFromFormat($format, htmlspecialchars(stripcslashes($data)));
-	if (is_object($webinarDateObject)) {
-		$webinarTimestamp = $webinarDateObject->getTimestamp();
-		$date = date_i18n($webinar_date_format, $webinarTimestamp);
+	// Convert stored value to Y-m-d for the HTML5 date input.
+	$html5_value = '';
+	if ( '' !== $raw ) {
+		$dt = DateTime::createFromFormat( $format, $raw );
+		if ( $dt instanceof DateTime ) {
+			$html5_value = $dt->format( 'Y-m-d' );
+		} elseif ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
+			$html5_value = $raw;
+		}
 	}
-
 ?>
 	<div class="editSection">
 		<div class="inputTitle">
@@ -84,10 +108,10 @@ function webinarignition_display_date_picker($num, $data, $format, $title, $id, 
 			<div class="inputTitleHelp"><?php echo esc_html($help); ?></div>
 		</div>
 
-		<div class="inputSection ">
-			<input class="inputField elem dp-date date-field-picker" placeholder="<?php echo esc_html($placeholder); ?>"
-				type="text" name="<?php echo esc_html($id); ?>" id="<?php echo esc_attr($id); ?>"
-				value="<?php echo ! empty($date) ? esc_attr($date) : ''; ?>">
+		<div class="inputSection">
+			<input class="inputField elem wi-html5-datepicker"
+				type="date" name="<?php echo esc_attr( $id ); ?>" id="<?php echo esc_attr( $id ); ?>"
+				value="<?php echo esc_attr( $html5_value ); ?>">
 		</div>
 		<br clear="left">
 	</div>
@@ -97,6 +121,17 @@ function webinarignition_display_date_picker($num, $data, $format, $title, $id, 
 // DISPLAY A TIME PICKER - 24hr
 function webinarignition_display_time_picker($num, $data, $title, $id, $help, $placeholder = '', $webinar_data = false)
 {
+	if ( empty( $data ) ) {
+		$data = '18:00';
+	}
+	// Normalize 12h AM/PM values to 24h H:i for the native HTML5 time input.
+	$time_24h = $data;
+	if ( preg_match( '/\d{1,2}:\d{2}\s*(AM|PM)/i', $data ) ) {
+		$dt = DateTime::createFromFormat( 'h:i A', trim( $data ) );
+		if ( $dt ) {
+			$time_24h = $dt->format( 'H:i' );
+		}
+	}
 ?>
 
 	<div class="editSection">
@@ -106,16 +141,15 @@ function webinarignition_display_time_picker($num, $data, $title, $id, $help, $p
 			<div class="inputTitleHelp"><?php echo esc_html($help); ?></div>
 		</div>
 
-		<div class="inputSection ">
+		<div class="inputSection">
 
-			<?php if (empty($data)) {
-				$data = '18:00';
-			} ?>
-
-			<input class="timepicker inputField inputFieldDash elem" placeholder="<?php echo esc_html($placeholder); ?>"
-				type="text" name="<?php echo esc_html($id); ?>" id="<?php echo esc_attr($id); ?>"
-				value="<?php echo esc_attr(webinarignition_get_localized_time($data, $webinar_data)); ?>"
-				data-time-format="<?php echo $webinar_data && $webinar_data->time_format === 'H:i' ? 'H' : 'false'; ?>">
+			<input type="time"
+				class="wi-html5-timepicker inputField inputFieldDash elem"
+				name="<?php echo esc_attr( $id ); ?>"
+				id="<?php echo esc_attr( $id ); ?>"
+				step="60"
+				value="<?php echo esc_attr( $time_24h ); ?>"
+				data-wi-nopickatime="1" />
 
 		</div>
 		<br clear="left">
@@ -685,15 +719,17 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 						}
 
 						
+						$wi_warn_btn = function_exists( 'wi_admin_registration_default_sc_warn_button' ) ? wi_admin_registration_default_sc_warn_button( $default_webinar_page_id, (int) $num ) : '';
 						$selected_page_links[] = sprintf(
-							'<div class="wi_webinar_preview_box wi_webinar_preview_box_%d %s"><input data-page_url="%s" name="default_registration_page" class="default_registration_page" value="%d" type="radio" %s><i class="icon %s"></i>%s<a href="%s" target="blank" class="wi_page_link"><i class="icon-external-link"></i> %s</a></div>',
+							'<div class="wi_webinar_preview_box wi_webinar_preview_box_%d %s"><input data-page_url="%s" name="default_registration_page" class="default_registration_page" value="%d" type="radio" %s><i class="icon %s"></i>%s%s<a href="%s" target="blank" class="wi_page_link"><i class="icon-external-link"></i> %s</a></div>',
 							$default_webinar_page_id,
 							$selected,
 							get_permalink($default_webinar_page_id),
 							$default_webinar_page_id,
 							$selected,
 							$i_class,
-							get_the_title($default_webinar_page_id),
+							get_the_title( $default_webinar_page_id ),
+							$wi_warn_btn,
 							get_permalink($default_webinar_page_id),
 							esc_html__('Preview', 'webinar-ignition')
 						);
@@ -716,10 +752,11 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 							continue;
 						}
 
+						$wi_warn_btn = function_exists( 'wi_admin_registration_default_sc_warn_button' ) ? wi_admin_registration_default_sc_warn_button( (int) $page_id, (int) $num ) : '';
 						$selected_page_links[] = sprintf(
 							'<div class="wi_register_page_preview_box mt-5 wi_webinar_preview_box wi_webinar_preview_box_%d %s">
 								<input data-page_url="%s" name="default_registration_page" class="default_registration_page" value="%d" type="radio" %s>
-								%s
+								%s%s
 								<a href="%s" target="blank" class="wi_page_link">
 								    <i class="icon-external-link"></i>
 									 %s
@@ -731,6 +768,7 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 							$page_id,
 							$selected,
 							get_the_title($page_id),
+							$wi_warn_btn,
 							get_permalink($page_id),
 							esc_html__('Preview', 'webinar-ignition')
 						);
@@ -760,6 +798,23 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 									'i' => array(
 										'class' => array(),
 									),
+									'input' => array(
+										'type' => array(),
+										'name' => array(),
+										'class' => array(),
+										'value' => array(),
+										'data-page_url' => array(),
+										'checked' => array(),
+									),
+									'button' => array(
+										'type' => array(),
+										'class' => array(),
+										'style' => array(),
+										'data-wi-msg' => array(),
+										'data-edit-url' => array(),
+										'data-view-url' => array(),
+										'title' => array(),
+									),
 								));
 							}
 						}
@@ -771,11 +826,14 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					
 				<?php endif; ?>
 
+				<?php if ( 'custom_registration_page' === $id ) : ?>
+				<div class="wi-reg-sc-select-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+				<?php endif; ?>
 				<select
 					name="<?php echo esc_html($name); ?>"
 					id="<?php echo esc_attr($id); ?>"
 					class="inputField inputFieldTemplateSelect elem <?php echo esc_html($class); ?>"
-					style="width: 100%; max-width: 100%; margin-bottom: 15px;"
+					style="width: 100%; max-width: 100%; <?php echo 'custom_registration_page' === $id ? 'flex:1 1 280px;min-width:200px;margin-bottom:0 !important;' : 'margin-bottom: 15px;'; ?>"
 					data-webinar-access="<?php echo $is_webinar_public ? 'public' : 'protected'; ?>"
 					<?php echo esc_html($multiple); ?>>
 					<?php
@@ -825,12 +883,33 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 							// Add preview parameter
 							$public_url = add_query_arg('preview', 'true', $public_url);
 							$protected_url = add_query_arg('preview', 'true', $protected_url);
+
+							$wi_opt_pid = (int) $val;
+							$wi_has_sc = '1';
+							$wi_opt_msg = '';
+							$wi_opt_edit = '';
+							if ( 'custom_registration_page' === $id && $wi_opt_pid > 0 && function_exists( 'wi_registration_fallback_page_has_working_shortcode' ) ) {
+								$wi_has_sc = wi_registration_fallback_page_has_working_shortcode( $wi_opt_pid, (int) $num ) ? '1' : '0';
+								if ( '0' === $wi_has_sc ) {
+									$wi_opt_msg = esc_attr(
+										__( 'This page is selected for registration but has no WebinarIgnition shortcode (and is not a WI-created registration page). It cannot be used as the default fallback. Open the editor and insert the registration shortcode, then save.', 'webinar-ignition' )
+									);
+									$wi_edit_raw = get_edit_post_link( $wi_opt_pid, 'raw' );
+									$wi_opt_edit = $wi_edit_raw ? esc_url( $wi_edit_raw ) : '';
+								}
+							}
 						?>
 							<option
 								data-url="<?php echo esc_url($item['url'] . esc_url($url_params)); ?>"
 								data-public-url="<?php echo esc_url($public_url); ?>"
 								data-protected-url="<?php echo esc_url($protected_url); ?>"
 								data-paid-thank-you-url="<?php echo esc_url($paid_thank_you_url); ?>"
+								<?php if ( 'custom_registration_page' === $id && $wi_opt_pid > 0 ) : ?>
+								data-wi-has-sc="<?php echo esc_attr( $wi_has_sc ); ?>"
+								data-wi-msg="<?php echo esc_attr( $wi_opt_msg ); ?>"
+								data-edit-url="<?php echo esc_attr( $wi_opt_edit ); ?>"
+								data-view-url="<?php echo esc_url( get_permalink( $wi_opt_pid ) ); ?>"
+								<?php endif; ?>
 								value="<?php echo esc_html($val); ?>"
 								<?php if ($is_selected) echo 'selected'; ?>>
 								<?php echo esc_html($val); ?> - <?php echo esc_html($item['label']); ?>
@@ -840,6 +919,20 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					}
 					?>
 				</select>
+				<?php if ( 'custom_registration_page' === $id ) : ?>
+					<button
+						type="button"
+						class="button-link wi-reg-default-sc-warn wi-reg-sc-select-warn"
+						style="display:none;flex-shrink:0;color:#dba617;padding:4px 8px;"
+						data-wi-msg=""
+						data-edit-url=""
+						data-view-url=""
+						title="<?php esc_attr_e( 'A selected page is missing the registration shortcode — click for details', 'webinar-ignition' ); ?>"
+					>
+						<i class="icon-warning-sign icon-large"></i>
+					</button>
+				</div>
+				<?php endif; ?>
 			</div>
 
 
@@ -863,8 +956,9 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 				), $default_paid_thank_you_url);
 			} else if ($id === 'custom_webinar_page') {
 				$selected_url = add_query_arg(array(
-					'webinar' => '',
-					'lid' => '[lead_id]',
+					'live'    => '1',
+					'webinar' => '1',
+					'lid'     => '11111',
 					'preview' => 'true',
 				), get_permalink($default_webinar_page_id));
 			} else if ($id === 'custom_replay_page') {
@@ -874,7 +968,7 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					'preview' => 'true',
 				), get_permalink($default_webinar_page_id));
 			} else if ($id === 'custom_countdown_page') {
-				if ($webinar_data->webinar_date !== 'AUTO') {
+				if (! webinarignition_is_auto( $webinar_data )) {
 					$selected_url = add_query_arg(array(
 						'countdown' => '',
 						'lid' => '[lead_id]',

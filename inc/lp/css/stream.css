@@ -633,6 +633,10 @@ a.dashTopBTN:hover, a.dashTopBTN{
     background-color: #FFF;
 }
 
+.webinarignition .questionBlockWrapper {
+    cursor: pointer;
+}
+
 .webinarignition .questionBlockWrapper:hover {
     background-color: #fafafa;
 }
@@ -1116,6 +1120,25 @@ body#webinarignition_console {
 
 }
 
+#dashboardTab ul.webinarStatus li a.wi-master-replay-disabled {
+    background-color: #2a282c;
+    color: #8a8888;
+    cursor: not-allowed;
+    opacity: 0.9;
+}
+#dashboardTab ul.webinarStatus li a.wi-master-replay-disabled:hover {
+    background-color: #2a282c;
+    color: #8a8888;
+}
+#dashboardTab ul.webinarStatus li a.wi-master-replay-disabled.webinarStatusSelected {
+    background-color: #5a5350;
+    color: #d0d0d0;
+}
+#dashboardTab ul.webinarStatus li a.wi-master-replay-disabled.webinarStatusSelected:hover {
+    background-color: #5a5350;
+    color: #d0d0d0;
+}
+
 .AlignmentRadiosForLiveWebinarCTAs, .PositionRadiosForLiveWebinarCTAs {
     display: flex;
     justify-content: flex-start;
@@ -1551,6 +1574,7 @@ body#webinarignition_console {
 .auto_action_header h4{
     margin-top: 10px;
     margin-bottom: 10px;
+    font-size: 18px;
 }
 
 .auto_action_header .icon-arrow-up, .auto_action_header .icon-arrow-down {

@@ -98,10 +98,11 @@
 	
 
 	if (bFwebinarData.is_auto_webinar) {
+			var wiAfterAutoNotifyInFlight = false;
 			function maybeSendAfterWebinarQuestionsNotification() {
 					const is_after_auto_webinar_questions_sent = localStorage.getItem('after_auto_webinar_' + webinar_id + '_questions_sent') ? true : false;
 
-					if (is_after_auto_webinar_questions_sent) {
+					if (is_after_auto_webinar_questions_sent || wiAfterAutoNotifyInFlight) {
 							return;
 					}
 
@@ -118,24 +119,25 @@
 							lead: "" + leadID + ""
 					};
 
-					if (!is_after_auto_webinar_questions_sent) {
-							$.post(ajaxurl, data, function (results) {
-									localStorage.setItem('after_auto_webinar_' + webinar_id + '_questions_sent', true);
-							});
-					}
+					wiAfterAutoNotifyInFlight = true;
+					$.post(ajaxurl, data, function (results) {
+							localStorage.setItem('after_auto_webinar_' + webinar_id + '_questions_sent', true);
+							wiAfterAutoNotifyInFlight = false;
+					}).fail(function () {
+							wiAfterAutoNotifyInFlight = false;
+					});
 			}
 
-			function handleBeforeUnload(e) {
-				e.preventDefault();
-				maybeSendAfterWebinarQuestionsNotification();
-				return undefined;
+			function wiOnLeaveAutoWebinar() {
+					maybeSendAfterWebinarQuestionsNotification();
 			}
-			
-			window.addEventListener('beforeunload', handleBeforeUnload);
-			
-			// Later, when you want to remove it
-			window.removeEventListener('beforeunload', handleBeforeUnload);
-			
+			window.addEventListener('pagehide', wiOnLeaveAutoWebinar);
+			document.addEventListener('visibilitychange', function () {
+					if (document.visibilityState === 'hidden') {
+							wiOnLeaveAutoWebinar();
+					}
+			});
+
 	} else {
 			if (typeof webinarignition_check_qna_enabled === "function") {
 					webinarignition_check_qna_enabled();

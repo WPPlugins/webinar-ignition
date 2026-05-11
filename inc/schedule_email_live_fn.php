@@ -75,7 +75,8 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 	}
 	$translated_date      = webinarignition_get_localized_date( $webinar_data );
-		$webinarTZ			  = isset($webinar_data->webinar_timezone) ? webinarignition_convert_utc_to_tzid($webinar_data->webinar_timezone) : '';
+		// Normalize to IANA via kernel so legacy offsets and DST are handled correctly.
+		$webinarTZ			  = isset( $webinar_data->webinar_timezone ) ? WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone ) : wp_timezone_string();
 		$timeonly             = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
 		$body 				  = $getBodyEmail;
 		$errs                 = 0;
@@ -105,21 +106,20 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		if (1 === absint($webinarignition_unsubscribe_links)) {
 			$bdy .= $unsubscribe_text;
 		}
-		$is_lead_protected          = ! empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
+		$is_lead_protected          = wi_is_lead_id_protected();
 
 		if ( $is_lead_protected ) {
 			$ics_lid = $lead->hash_ID;
 		} else {
 			$ics_lid = $lead->ID;
 		}
-		$thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+		$wi_calendar_base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
 		$googleCalendarURL = add_query_arg(
 					array(
 						'googlecalendar' => '1', // This line ensures '=' is included
 						'lid'             => $ics_lid,
-						'webinar'             => '',
 					),
-					$thankyou_URL
+					$wi_calendar_base_url
 				);
 
 				ob_start();
@@ -145,6 +145,9 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		$event_data = [
 			'id'		  	=> $ics_lid,
 			'webdata'       => $webinar_data,
+			'leadinfo'      => [
+				'lead_timezone' => $lead->lead_timezone ?? '',
+			],
 		];
 		$ics_file = generate_ics_file($event_data);
 	
@@ -172,20 +175,12 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 
 		$attachments = [$ics_file];
 		if($num == 2 || $num == 1){
-			$webinar_email_timezone = $lead->lead_browser_and_os ? $lead->lead_browser_and_os : $webinar_data->webinar_timezone;
-			$original_time = $webinar_data->webinar_start_time; // e.g., '2025-05-07 15:00:00'
-			$original_timezone = new DateTimeZone($webinar_data->webinar_timezone); // e.g., 'Asia/Riyadh'
-			$target_timezone = new DateTimeZone($webinar_email_timezone); // e.g., 'Asia/Karachi'
-			
-			// Create DateTime object in original timezone
-			$date = new DateTime($original_time, $original_timezone);
-			
-			// Convert to target timezone
-			$date->setTimezone($target_timezone);
-			
-			// Format using provided format
-			$converted_time = $date->format($time_format);
-			$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $converted_time, $time_format, $webinar_email_timezone, false, $timeonly ).' '.$wi_calendar_url.'<br>'.$duration_txt, $bdy );
+			// A046: Use kernel to format date+time in lead's TZ — eliminates strtotime("H:i") drift.
+			$webinar_email_timezone = WiCalendarExport::resolve_lead_tz( $lead ) ?: WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone );
+			$wi_email_datetime = class_exists( 'WiEventSchedule' )
+				? WiEventSchedule::format_for_lead_tz( $webinar_data, $webinar_email_timezone )
+				: ( $translated_date . ' ' . $webinar_data->webinar_start_time );
+			$bdy = str_replace( '{DATE}', $wi_email_datetime . ' ' . $wi_calendar_url . '<br>' . $duration_txt, $bdy );
 			try {
 				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers, $attachments ) ) {
 					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
@@ -196,24 +191,15 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
 		}else{
-			$webinar_email_timezone = $lead->lead_browser_and_os ? $lead->lead_browser_and_os : $webinar_data->webinar_timezone;
-			$original_time = $webinar_data->webinar_start_time; // e.g., '2025-05-07 15:00:00'
-			$original_timezone = new DateTimeZone($webinar_data->webinar_timezone); // e.g., 'Asia/Riyadh'
-			$target_timezone = new DateTimeZone($webinar_email_timezone); // e.g., 'Asia/Karachi'
-			
-			// Create DateTime object in original timezone
-			$date = new DateTime($original_time, $original_timezone);
-			
-			// Convert to target timezone
-			$date->setTimezone($target_timezone);
-			
-			// Format using provided format
-			$converted_time = $date->format($time_format);
+			// A046: Use kernel to format date+time in lead's TZ.
+			$webinar_email_timezone = WiCalendarExport::resolve_lead_tz( $lead ) ?: WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone );
+			$wi_email_datetime = class_exists( 'WiEventSchedule' )
+				? WiEventSchedule::format_for_lead_tz( $webinar_data, $webinar_email_timezone )
+				: ( $translated_date . ' ' . $webinar_data->webinar_start_time );
 			if($num == 5 || $num == 4){
 				$bdy = str_replace( 'Date: Join us live on {DATE}', '', $bdy );
-				
 			}else{
-				$bdy = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( $converted_time, $time_format, $webinar_email_timezone, false, $timeonly ), $bdy );
+				$bdy = str_replace( '{DATE}', $wi_email_datetime, $bdy );
 			}
 			try {
 				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers) ) {
@@ -366,7 +352,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			$getBodyEmail       .= '</html>';
 
 	}
-	$is_lead_protected = ! empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id;
+	$is_lead_protected = wi_is_lead_id_protected();
 
 	if ( $is_lead_protected ) {
 		$ics_lid = $lead->hash_ID;
@@ -378,14 +364,13 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 
 	// Replace
 	$timeonly     = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
-	$thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+	$wi_calendar_base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
 	$googleCalendarURL = add_query_arg(
 				array(
 					'googlecalendarA' => '1', // This line ensures '=' is included
 					'lid'             => $ics_lid,
-					'webinar'             => '',
 				),
-			$thankyou_URL
+			$wi_calendar_base_url
 			);
 
 	ob_start();
@@ -402,11 +387,11 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	<?php
 	$wi_calendar_url = ob_get_clean();
 	if($num == 2 || $num == 1){
-		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ).' '.$wi_calendar_url, $getBodyEmail );
+		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ).' '.$wi_calendar_url, $getBodyEmail );
 	}else{
-		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
+		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
 	}
-	$getBodyEmail = str_replace( '{DATE}', $translated_date . ' @ ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
+	$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
 	$getBodyEmail = str_replace( '{FIRSTNAME}', $NAME, $getBodyEmail );
 
 	$getSBJ   = 'email_notiff_sbj_' . $num;

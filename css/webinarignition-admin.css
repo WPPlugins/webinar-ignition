@@ -10657,6 +10657,60 @@ a .icon-flip-vertical:before {
 	margin-bottom: 16px;
 }
 
+/* GDPR + Privacy Policy combined slot (tab3): global .editSection uses flex + .inputTitle/.inputSection use floats — stack vertically here. */
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection {
+	display: block;
+	padding-top: 0;
+	border-bottom: none;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection::after {
+	content: "";
+	display: table;
+	clear: both;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection > .inputTitle,
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection > .inputSection {
+	float: none;
+	width: 100%;
+	max-width: 100%;
+	border-right: none;
+	padding-right: 0;
+	margin-right: 0;
+	box-sizing: border-box;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection > div {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .wi-gdpr-visibility-block {
+	clear: both;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .wi-pp-vis-toggle-group {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.section--ar_fields .wi-form-fieldblock-gdpr-combined .wi-pp-vis-toggle {
+	justify-content: center;
+	flex: 0 1 auto;
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+	white-space: nowrap;
+}
+
 .section--ar_fields .wi-form-fields--hidden .fieldblock__content:empty:before {
 	padding: 20px;
 	content: "No  hidden fields added. You can add fields from the left.";
@@ -11782,6 +11836,12 @@ table.free_license_table.license_registration_table.free a {
 	font-size: 0.875rem;
 }
 
+/* HTML5 native time input: override centered flex alignment to left-align value */
+input[type="time"].wi-html5-timepicker {
+	justify-content: flex-start;
+	text-align: left;
+}
+
 .weDashWebinarInner span {
 	display: block;
 	font-weight: bold;
@@ -11809,6 +11869,19 @@ table.free_license_table.license_registration_table.free a {
 	height: 37px !important;
 	line-height: 37px !important;
 	margin-top: 0;
+}
+
+/* HTML5 date/time inputs on create + settings forms: left-align content */
+.wi-create-wrapper input[type="date"],
+.wi-create-wrapper input[type="time"],
+#createToggle1 input[type="date"],
+#createToggle2 input[type="time"],
+.weDashDateInner input[type="date"],
+.weDashDateInner input[type="time"] {
+	text-align: left;
+	justify-content: flex-start;
+	padding-left: 10px !important;
+	-webkit-padding-start: 10px;
 }
 
 .inputField_select {
@@ -12439,9 +12512,161 @@ table.free_license_table.license_registration_table.free a {
 
 .editableSectionTitleSmall {
 	display: block;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
-	color: rgba(255, 255, 255, 0.55);
+	color: rgba(255, 255, 255, 0.82);
+	line-height: 1.45;
+}
+
+.wi-webinars-page-heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.04);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	color: #f5f2ea;
+	font-weight: 700;
+	font-size: 13px;
+	letter-spacing: 0.02em;
+}
+
+.wi-webinars-page-heading__icon {
+	color: #e64f1d;
+	font-size: 18px;
+	line-height: 1;
+}
+
+.wi-webinars-admin-toolbar {
+	margin: 0 0 16px;
+}
+
+.wi-webinars-admin-toolbar__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 14px;
+	row-gap: 8px;
+}
+
+.wi-webinars-admin-toolbar__add-new {
+	flex-shrink: 0;
+}
+
+.wi-webinars-admin-toolbar .subsubsub {
+	float: none;
+	margin: 0;
+}
+
+.wi-webinars-admin-toolbar__tabs {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.wi-webinars-admin-toolbar__tools {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.45;
+	flex-shrink: 0;
+	max-width: 100%;
+}
+
+.wi-webinars-admin-toolbar__tools a {
+	text-decoration: underline;
+}
+
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar__tools,
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar__tools a {
+	color: #9ecbff;
+}
+
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar__tools a:hover,
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar__tools a:focus {
+	color: #c5e4ff;
+}
+
+.wi-webinars-admin-toolbar__tools-sep {
+	opacity: 0.85;
+}
+
+.wi-webinars-admin-toolbar .subsubsub a {
+	color: #e3ddd4;
+}
+
+.wi-webinars-admin-toolbar .subsubsub a:hover,
+.wi-webinars-admin-toolbar .subsubsub a:focus {
+	color: #ffffff;
+}
+
+.wi-webinars-admin-toolbar .subsubsub a.current {
+	color: #ffffff;
+	font-weight: 600;
+}
+
+.wi-webinars-admin-toolbar .subsubsub .count {
+	color: rgba(255, 255, 255, 0.75);
+}
+
+/*
+ * Webinars list: WordPress prints <h1 class="wp-heading-inline"> as first child of .wrap — outside #mWrapper.
+ * Previous rules only targeted the duplicate h1 inside .wi-webinars-admin-toolbar (often removed / ignored).
+ */
+body.wi-admin-webinars-list #wpbody-content > .wrap > h1.wp-heading-inline {
+	color: #f5f2ea !important;
+}
+
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new,
+.wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new {
+	color: #fff !important;
+	border-color: #c9460f !important;
+	background: #e64f1d !important;
+	box-shadow: none;
+	text-shadow: none;
+}
+
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new:hover,
+body.wi-admin-webinars-list .wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new:focus,
+.wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new:hover,
+.wi-webinars-admin-toolbar .button.button-primary.wi-webinars-admin-toolbar__add-new:focus {
+	color: #fff !important;
+	border-color: #e64f1d !important;
+	background: #f06030 !important;
+}
+
+/* Hero line between toolbar and dark list — always visible */
+.wi-webinars-page-heading--list-hero {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 0 0 14px;
+	padding: 14px 16px;
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	color: #faf7f0 !important;
+	font-weight: 700;
+	font-size: 15px;
+	letter-spacing: 0.04em;
+	line-height: 1.35;
+}
+
+.wi-webinars-page-heading--list-hero .wi-webinars-page-heading__icon {
+	color: #e64f1d;
+	font-size: 20px;
+}
+
+.dashHeaderListing {
+	color: #d8d3cc !important;
+}
+
+.editableSectionHeadingDASH .appedit .ctrl {
+	color: rgba(255, 255, 255, 0.9);
+	font-weight: 600;
 }
 
 .editableSectionHeading-help .editableSectionTitle {
@@ -12927,6 +13152,25 @@ ul.webinarStatusGroup li{
 	border-bottom-right-radius: 5px;
 }
 
+a.webinarStatus.wi-master-replay-disabled {
+	background-color: #2a282c;
+	color: #8a8888;
+	cursor: not-allowed;
+	opacity: 0.9;
+}
+a.webinarStatus.wi-master-replay-disabled:hover {
+	background-color: #2a282c;
+	color: #8a8888;
+}
+a.webinarStatus.wi-master-replay-disabled.webinarStatusSelected {
+	background-color: #5a5350;
+	color: #d0d0d0;
+}
+a.webinarStatus.wi-master-replay-disabled.webinarStatusSelected:hover {
+	background-color: #5a5350;
+	color: #d0d0d0;
+}
+
 .webinarURLArea {
 	/*margin: -15px;*/
 	padding: 20px;
@@ -13127,6 +13371,20 @@ ul.webinarStatusGroup li{
 	border-radius: 5px;
 	margin-top: 14px;
 	display: inline-block;
+}
+
+.launchConsole span.wi-replay-preview-disabled {
+	color: #ccc;
+	background-color: #5c5a5a;
+	padding: 15px;
+	font-size: 16px;
+	font-weight: 700;
+	-webkit-border-radius: 5px;
+	-moz-border-radius: 5px;
+	border-radius: 5px;
+	margin-top: 14px;
+	display: inline-block;
+	cursor: not-allowed;
 }
 
 .launchConsole i {
@@ -13783,7 +14041,7 @@ CORE STYLES BELOW - NO TOUCHY
 
 /* Size: Extra Large */
 .editTop .toggle-switchy[data-size="xl"]>input+.toggle {
-	width: 110px;
+	width: 155px;
 	height: 43px;
 }
 
@@ -14471,6 +14729,16 @@ a.wi-dashboard-link:hover {
 	margin-right: 0px;
 }
 
+.wi_selected_pages_links .wi_webinar_preview_box:not(.checked) .wi-reg-page-structure-icons i {
+	color: #1d2327 !important;
+	opacity: 1 !important;
+}
+
+.wi_selected_pages_links .wi_webinar_preview_box.checked .wi-reg-page-structure-icons i {
+	color: #ffffff !important;
+	opacity: 1 !important;
+}
+
 .wi_selected_pages_links a {
 	float: right;
 }
@@ -14520,6 +14788,29 @@ a.wi-dashboard-link:hover {
 
 .free-license-table-container .popup-btn-opt-in {
 	display: block;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .editableSectionTitleSmall,
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .editableSectionTitleSmall {
+	color: rgba(255, 250, 245, 0.92) !important;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .ctrl,
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .ctrl {
+	color: rgba(255, 250, 245, 0.95) !important;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .editableSectionWebinarTitle {
+	color: #ffffff !important;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .wi-editable-section-icon-wrap {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	min-width: 4.5rem;
+	text-align: center;
 }
 
 .wi-list-apps .wi-webinar-wrap {

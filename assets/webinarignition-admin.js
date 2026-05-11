@@ -174,7 +174,7 @@
 					// Update the registration URL in tab1 if the input exists
 					var $regUrlInput = $('#custom_registration_page-shareUrl-1');
 					if ($regUrlInput.length && pageUrl) {
-						$regUrlInput.val(pageUrl);
+						$regUrlInput.val(decodeURI(pageUrl));
 					}
 				}
 			}
@@ -241,7 +241,7 @@
 					// Update the URL with the first selected page
 					var url = $('.wi_webinar_preview_box_' + firstSelected + ' .default_registration_page').data('page_url');
 					if (url) {
-						$('#custom_registration_page-shareUrl-1').val(url);
+						$('#custom_registration_page-shareUrl-1').val(decodeURI(url));
 						$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', url);
 					}
 				}

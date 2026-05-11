@@ -76,16 +76,23 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	}
 
 	<?php
-	$btn_color = isset($webinar_data->lp_optin_btn_color) && $webinar_data->lp_optin_btn_color !== '' ? $webinar_data->lp_optin_btn_color : '#74BB00';
-	$color_array = webinarignition_btn_color($btn_color);
-	$hover_color = $color_array['hover_color'];
-	$text_color = $color_array['text_color'];
+	// Default green when no custom opt-in color is set (HC Legacy LP; FSE path skips this block).
+	$btn_color_raw = isset( $webinar_data->lp_optin_btn_color ) ? trim( (string) $webinar_data->lp_optin_btn_color ) : '';
+	$btn_color     = ( function_exists( 'webinarignition_lp_optin_btn_color_is_effective' ) && webinarignition_lp_optin_btn_color_is_effective( $btn_color_raw ) )
+		? $btn_color_raw
+		: '#6bba40';
+	$color_array   = webinarignition_btn_color( $btn_color );
+	$hover_color   = $color_array['hover_color'];
+	$text_color    = $color_array['text_color'];
+	$wi_lp_optin_use_dashboard_css = ! function_exists( 'webinarignition_use_fse_native_cta_for_registration_optin' )
+		|| ! webinarignition_use_fse_native_cta_for_registration_optin( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
 	?>
 
 	/* #optinBTN, #verifyEmailBTN, .wi_arrow_button {
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 		color: <?php echo esc_attr( $text_color ); ?>;
 	} */
+	<?php if ( $wi_lp_optin_use_dashboard_css ) : ?>
 	.wi_registration #optinBTN{
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 	}
@@ -93,6 +100,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	.wi_registration .wi_arrow_button{
 		background-color: <?php echo esc_attr( $hover_color ); ?> !important;
 	}
+	<?php endif; ?>
 
 	/* #optinBTN:hover, #verifyEmailBTN:hover, .wi_arrow_button:hover {
 		background-color: <?php echo esc_attr( $btn_color ); ?> !important;

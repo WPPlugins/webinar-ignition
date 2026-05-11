@@ -40,7 +40,7 @@
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Join our exclusive webinar', 'webinar-ignition'); ?> <strong>"<?php echo esc_html__('How to Increase Your Email List in 2026?', 'webinar-ignition'); ?>"</strong> <?php echo esc_html__('and discover the latest strategies, tools, and growth hacks that top marketers are using to build powerful email lists. Whether you\'re a beginner or an experienced business owner, this session will give you actionable insights to attract more subscribers, boost conversions, and grow your audience—fast and effectively. Don\'t miss out on what\'s working', 'webinar-ignition'); ?> <em><?php echo esc_html__('right now', 'webinar-ignition'); ?></em> <?php echo esc_html__('in 2026!', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html__('Join the exclusive webinar', 'webinar-ignition'); ?> <strong>"<?php echo esc_html__('How to Increase Your Email List in 2026?', 'webinar-ignition'); ?>"</strong> <?php echo esc_html__('and discover the latest strategies, tools, and growth hacks that top marketers are using to build powerful email lists. Whether you\'re a beginner or an experienced business owner, this session will give you actionable insights to attract more subscribers, boost conversions, and grow your audience—fast and effectively. Don\'t miss out on what\'s working', 'webinar-ignition'); ?> <em><?php echo esc_html__('right now', 'webinar-ignition'); ?></em> <?php echo esc_html__('in 2026!', 'webinar-ignition'); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast","fontSize":"medium"} -->

@@ -387,7 +387,7 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( 'AUTO' !== $webinar_data->webinar_date ) {
+			if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 				webinarignition_display_date_picker(
 					$input_get['id'],
@@ -592,7 +592,7 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( 'AUTO' !== $webinar_data->webinar_date ) {
+			if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 				webinarignition_display_date_picker(
 					$input_get['id'],
@@ -795,7 +795,7 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( 'AUTO' !== $webinar_data->webinar_date ) {
+			if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 				webinarignition_display_date_picker(
 					$input_get['id'],
@@ -999,7 +999,7 @@ global $current_user;
 			);
 
 
-			if ( 'AUTO' !== $webinar_data->webinar_date ) {
+			if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 				webinarignition_display_date_picker(
 					$input_get['id'],
@@ -1202,7 +1202,7 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( 'AUTO' !== $webinar_data->webinar_date ) {
+			if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 				webinarignition_display_date_picker(
 					$input_get['id'],
@@ -1296,7 +1296,7 @@ global $current_user;
 					);
 
 
-					if ( 'AUTO' !== $webinar_data->webinar_date ) {
+					if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 						$first_question_notification_sent = property_exists( $webinar_data, 'first_question_notification_sent' ) ? $webinar_data->first_question_notification_sent : 'no';
 
@@ -1311,7 +1311,7 @@ global $current_user;
 
 					}
 
-					if ( 'AUTO' !== $webinar_data->webinar_date ) {
+					if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 						$enable_after_webinar_question_notification = property_exists( $webinar_data, 'enable_after_webinar_question_notification' ) ? $webinar_data->enable_after_webinar_question_notification : 'no';
 
@@ -1339,7 +1339,7 @@ global $current_user;
 
 					}//end if
 
-					if ( 'AUTO' !== $webinar_data->webinar_date ) {
+					if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 						$after_webinar_questions_notification_sent = property_exists( $webinar_data, 'after_webinar_questions_notification_sent' ) ? $webinar_data->after_webinar_questions_notification_sent : 'no';
 
@@ -1711,7 +1711,7 @@ global $current_user;
 
 	<?php
 
-	// if ( 'AUTO' === $webinar_data->webinar_date ) {
+	// if ( webinarignition_is_auto( $webinar_data ) ) {
 
 	// 	webinarignition_display_edit_toggle(
 	// 		'comments',
@@ -1831,7 +1831,7 @@ global $current_user;
 
 	$log_types = array( WebinarIgnition_Logs::LIVE_EMAIL, WebinarIgnition_Logs::LIVE_SMS );
 
-	if ( 'AUTO' === $webinar_data->webinar_date ) {
+	if ( webinarignition_is_auto( $webinar_data ) ) {
 		$log_types                      = array( WebinarIgnition_Logs::AUTO_EMAIL, WebinarIgnition_Logs::AUTO_SMS );
 		$webinar_data->webinar_timezone = false;
 	}

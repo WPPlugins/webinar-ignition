@@ -6,7 +6,8 @@
             this.ctaCounter = 0;
             this.existingCTAs = existingCTAs;
             this.nextId = this.getNextAvailableId();
-            this.webinarId = $('#webinarignition_console').attr("data-webinar-id") || null;
+            this.$console = $('#webinarignition_console');
+            this.webinarId = this.$console.attr("data-webinar-id") || null;
             this.proNoticeTemplate = $("#pro-cta-notice-template").html();
             this.isPremium = window.WEBINARIGNITION ? window.WEBINARIGNITION.can_use_multi_cta : false;
             
@@ -133,6 +134,9 @@
                 }
             });
 
+            // Accordion toggle handled globally in webinarignition-frontend.js
+            // (single source of truth: closes other CTAs, slideToggles current).
+
             this.$container.on('click', '.remove_cta', (e) => {
                 e.preventDefault();
                 // if (this.deleteCTA(e)) {
@@ -173,6 +177,16 @@
                 }
             });
 
+            this.$container.on('click', '.copy-code', (e) => {
+                e.preventDefault();
+                this.insertCodeIntoEditor($(e.currentTarget));
+            });
+
+            $('#wi-close-notification').off('click.wiCtaNotice').on('click.wiCtaNotice', (e) => {
+                e.preventDefault();
+                this.hideNotification();
+            });
+
             $('#save-cta').on('click', (e) => {
                 $("#saveAirText").text(WEBINARIGNITION.translations.text_saving);
                 e.preventDefault();
@@ -186,17 +200,74 @@
             });
         }
 
+        insertCodeIntoEditor($code) {
+            const code = $code.data('code') || $code.text();
+            const $block = $code.closest('.additional_auto_action_item');
+            const ctaId = $block.data('cta-id');
+            const editorId = 'aircodyEditor' + ctaId;
+
+            if (!code || !ctaId) {
+                return;
+            }
+
+            if (typeof tinymce !== 'undefined' && tinymce.get(editorId) && !tinymce.get(editorId).isHidden()) {
+                const editor = tinymce.get(editorId);
+                editor.focus();
+                editor.execCommand('mceInsertContent', false, code);
+            } else {
+                const $editor = $block.find('#' + editorId);
+                const current = $editor.val() || '';
+                const separator = current && !/\s$/.test(current) ? '\n' : '';
+                $editor.val(current + separator + code).trigger('change');
+            }
+
+            const $notice = $block.find('.wi-copy-code-inserted');
+            if ($notice.length) {
+                $notice.remove();
+            }
+            $('<span class="wi-copy-code-inserted" style="display:inline-block;margin-left:8px;color:#17663a;font-weight:600;">Inserted</span>')
+                .insertAfter($code)
+                .delay(1400)
+                .fadeOut(250, function () {
+                    $(this).remove();
+                });
+        }
+
+        getAjaxUrl() {
+            return window.ajaxurl || this.$console.data('ajax-url') || (window.WEBINARIGNITION && window.WEBINARIGNITION.ajax_url) || '';
+        }
+
+        getAjaxNonce() {
+            return (window.wiRegJS && window.wiRegJS.ajax_nonce) || this.$console.data('ajax-nonce') || (window.WEBINARIGNITION && (window.WEBINARIGNITION.ajax_nonce || window.WEBINARIGNITION.nonce)) || '';
+        }
+
+        hideNotification() {
+            $("#wi-notification-box").fadeOut(200, function () {
+                $(this).addClass("wi-hidden");
+            });
+            $("#wi-notification-overlay").fadeOut(200, function () {
+                $(this).addClass("wi-hidden");
+            });
+        }
+
+        scheduleNotificationAutoHide() {
+            clearTimeout(this.notificationAutoHideTimer);
+            this.notificationAutoHideTimer = setTimeout(() => {
+                this.hideNotification();
+            }, 3000);
+        }
+
         fetchLatestAirToggleAndSave() {
             console.log('Fetching latest air_toggle values from database...');
 
             // Fetch latest air_toggle values from the database
             $.ajax({
-                url: window.ajaxurl,
+                url: this.getAjaxUrl(),
                 type: 'GET',
                 data: {
                     action: 'webinarignition_get_latest_air_toggle',
                     id: this.webinarId,
-                    nonce: window.wiRegJS.ajax_nonce
+                    nonce: this.getAjaxNonce()
                 },
                 success: (response) => {
                     if (response.success && response.data.air_toggle_values) {
@@ -270,13 +341,13 @@
 
             // Save the data
             $.ajax({
-                url: window.ajaxurl,
+                url: this.getAjaxUrl(),
                 type: 'POST',
                 data: {
                     action: 'webinarignition_save_air',
                     ctas: JSON.stringify(data),
                     id: this.webinarId,
-                    nonce: window.wiRegJS.ajax_nonce
+                    nonce: this.getAjaxNonce()
                 },
                 success: (response) => {
                     var message = WEBINARIGNITION.translations.save_broadcast;
@@ -290,6 +361,7 @@
                     $("#wi-notification-box").removeClass("wi-hidden").fadeIn();
 
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
+                    this.scheduleNotificationAutoHide();
 
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                 },
@@ -384,7 +456,7 @@
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 
                     var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid';
 
                     var anchor = $('<a></a>')
                         .attr('href', pluginLink)
@@ -426,7 +498,7 @@
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 
                     var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid';
 
                     var anchor = $('<a></a>')
                         .attr('href', pluginLink)
@@ -560,7 +632,13 @@
                 $block.find('.auto_action_desc_holder').text(settings.tab_text);
             }
 
-            $block.find('.auto_action_header').trigger('click');
+            if (settings.openOnAdd !== false) {
+                $block.find('.auto_action_header').trigger('click');
+            } else {
+                $block.find('.auto_action_body, .auto_action_footer').hide();
+                $block.find('.icon-arrow-up').hide();
+                $block.find('.icon-arrow-down').show();
+            }
             // this.toggleAddButton();
 
             return $block;
@@ -837,7 +915,8 @@
                 console.log(`Loading CTA ${ctaId}: air_toggle = ${ctaData.air_toggle}, position = ${ctaData.cta_position}`);
                 const $addedBlock = this.addCTA({
                     ctaId: ctaId,
-                    ...ctaData
+                    ...ctaData,
+                    openOnAdd: false
                 });
 
                 // Verify the data attribute was set correctly after adding
@@ -1170,10 +1249,13 @@
     }
 
     $(document).ready(function ($) {
-        if (window.WEBINARIGNITION.webinar_page !== "console") {
-            return; // Exit if not a live webinar
+        const wiConfig = window.WEBINARIGNITION || {};
+        const isConsolePage = wiConfig.webinar_page === "console" || $('#webinarignition_console').length > 0;
+        if (!isConsolePage) {
+            return;
         }
-        const ctaManager = new CTAManager('#cta-container', '#cta-template', existingCTAs);
+        const ctas = typeof existingCTAs !== 'undefined' ? existingCTAs : {};
+        const ctaManager = new CTAManager('#cta-container', '#cta-template', ctas);
         $(".copy-code").css("cursor", "pointer");
     });
 })(jQuery);

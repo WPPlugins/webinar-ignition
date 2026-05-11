@@ -32,7 +32,7 @@ function webinarignition_get_lead( $webinarId, $leadId, $isAuto, $is_protected =
 function webinarignition_get_lead_info( $leadId, $webinar_data, $protected = true ) {
     if($webinar_data){
         $webinarId = absint( $webinar_data->id );
-        $is_lead_protected = ! empty( $webinar_data->protected_lead_id ) && 'protected' === $webinar_data->protected_lead_id && $protected;
+        $is_lead_protected = wi_is_lead_id_protected() && $protected;
 
         global $wpdb;
         $leadTable = WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ? 'webinarignition_leads_evergreen' : 'webinarignition_leads';
@@ -54,4 +54,32 @@ function webinarignition_get_lead_info( $leadId, $webinar_data, $protected = tru
             }
         }
     }
+}
+
+if ( ! function_exists( 'wi_get_preview_fallback_lead_hash_for_campaign' ) ) {
+	/**
+	 * Latest lead hash for preview redirects when lid is missing or still the email placeholder.
+	 *
+	 * @param int      $webinar_id   Campaign id.
+	 * @param object   $webinar_data Webinar object.
+	 * @return string  hash_ID or empty.
+	 */
+	function wi_get_preview_fallback_lead_hash_for_campaign( $webinar_id, $webinar_data ) {
+		$webinar_id = absint( $webinar_id );
+		if ( $webinar_id < 1 || empty( $webinar_data ) || ! class_exists( 'WebinarignitionManager' ) ) {
+			return '';
+		}
+		global $wpdb;
+		$is_auto = WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data );
+		$table   = $wpdb->prefix . ( $is_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT hash_ID FROM `{$table}` WHERE app_id = %d AND hash_ID IS NOT NULL AND hash_ID != '' ORDER BY ID DESC LIMIT 1",
+				$webinar_id
+			),
+			OBJECT
+		);
+		return ( $row && ! empty( $row->hash_ID ) ) ? (string) $row->hash_ID : '';
+	}
 }

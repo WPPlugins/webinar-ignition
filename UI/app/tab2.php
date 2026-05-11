@@ -14,16 +14,27 @@ if ( !empty( $settings_language ) ) {
  * @var $webinar_data
  */
 $is_too_late_lockout_enabled = WebinarignitionPowerups::webinarignition_is_too_late_lockout_enabled( $webinar_data );
-$webinar_template = ( !empty( $webinar_data->webinar_template ) ? esc_html( $webinar_data->webinar_template ) : 'classic' );
-$print_cta_cast = wp_kses_post( __( 'This is the copy that is shown above the main CTA button... <br> WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license.', 'webinar-ignition' ) . '<a href="' . esc_url( admin_url( "admin.php?page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true" ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
-if ( WebinarignitionPowerups::webinarignition_is_modern_template_enabled( $webinar_data ) ) {
-    $webinar_template = 'modern';
+$webinar_template = ( !empty( $webinar_data->webinar_template ) ? esc_html( $webinar_data->webinar_template ) : 'modern' );
+$wi_use_modern_webinar_admin_ui = in_array( $webinar_template, array('modern', 'gb_high_capacity'), true );
+$print_cta_cast = wp_kses_post( __( 'This is the copy that is shown above the main CTA button... <br> WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license.', 'webinar-ignition' ) . '<a href="' . esc_url( WEBINARIGNITION_UPGRADE_LINK ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
+// Use HCR/custom_webinar_page URL when set; ?live=1&webinar=1&lid=11111 enables preview-room CTAs.
+$_wi_t2_preview_obj = ( !empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data );
+$_wi_t2_preview_base_url = '';
+if ( class_exists( 'WebinarignitionManager' ) ) {
+    $_wi_t2_preview_pid = WebinarignitionManager::webinarignition_get_webinar_page_id( $_wi_t2_preview_obj, 'webinar' );
+    if ( !empty( $_wi_t2_preview_pid ) ) {
+        $_wi_t2_preview_base_url = get_permalink( (int) $_wi_t2_preview_pid );
+    }
+}
+if ( empty( $_wi_t2_preview_base_url ) ) {
+    $_wi_t2_preview_base_url = get_the_permalink( $data->postID );
 }
 $webinar_preview_url = add_query_arg( array(
-    'webinar' => '',
-    'lid'     => '[lead_id]',
+    'live'    => '1',
+    'webinar' => '1',
+    'lid'     => '11111',
     'preview' => 'true',
-), get_the_permalink( $data->postID ) );
+), $_wi_t2_preview_base_url );
 ?>
 <div class="tabber" id="tab2" style="display: none;">
 <div class="titleBar">
@@ -39,12 +50,12 @@ esc_html_e( 'Here you can edit & manage your webinar settings', 'webinar-ignitio
 	<div class="launchConsole">
 		
 		<a href="<?php 
-$console_link = webinarignition_fixPerma( $data->postID );
-if ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] == 'on' ) {
+$console_link = ( !empty( $webinar_data->webinar_permalink ) ? (string) $webinar_data->webinar_permalink : webinarignition_fixPerma( $data->postID ) );
+if ( isset( $_SERVER['HTTPS'] ) && 'on' === $_SERVER['HTTPS'] ) {
     $console_link = str_replace( 'http://', 'https://', $console_link );
 }
-echo esc_url( $console_link );
-?>console#/dashboard" target="_blank"><i
+echo esc_url( trailingslashit( $console_link ) );
+?>?console#/dashboard" target="_blank"><i
 					class="icon-external-link-sign"></i> <?php 
 esc_html_e( 'Show Live Console', 'webinar-ignition' );
 ?>
@@ -73,137 +84,6 @@ $input_get = array(
     'id' => ( isset( $_GET['id'] ) ? sanitize_text_field( wp_unslash( $_GET['id'] ) ) : null ),
 );
 ?>
-
-<?php 
-webinarignition_display_edit_toggle(
-    'time',
-    esc_html__( 'Countdown Page - Settings & Copy', 'webinar-ignition' ),
-    'we_edit_countdown',
-    esc_html__( 'SEPERATE PAGE: This is the settings for the countdown page... (before webinar is live)', 'webinar-ignition' )
-);
-?>
-
-<div id="we_edit_countdown" class="we_edit_area">
-	<?php 
-webinarignition_display_wpeditor(
-    $input_get['id'],
-    $webinar_data->cd_headline,
-    esc_html__( 'Countdown Headline', 'webinar-ignition' ),
-    'cd_headline',
-    esc_html__( 'This is the copy that is shown above the countdown timer...', 'webinar-ignition' )
-);
-if ( $webinar_data->webinar_date == 'AUTO' ) {
-} else {
-    webinarignition_display_option(
-        $input_get['id'],
-        $webinar_data->cd_button_show,
-        esc_html__( 'Show Registration Button', 'webinar-ignition' ),
-        'cd_button_show',
-        esc_html__( 'You can either show the registration button, or you can hide it.', 'webinar-ignition' ),
-        esc_html__( 'Show button', 'webinar-ignition' ) . ' [shown], ' . esc_html__( 'Hide button', 'webinar-ignition' ) . ' [hidden]'
-    );
-    ?>
-		<div class="cd_button_show" id="cd_button_show_shown">
-			<?php 
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->cd_button_copy,
-        esc_html__( 'Register Button Copy', 'webinar-ignition' ),
-        'cd_button_copy',
-        esc_html__( 'This is the copy that is shown on the button below the countdown timer...', 'webinar-ignition' ),
-        esc_html__( 'Ex. Register For The Webinar', 'webinar-ignition' )
-    );
-    webinarignition_display_color(
-        $input_get['id'],
-        $webinar_data->cd_button_color,
-        esc_html__( 'Button Color', 'webinar-ignition' ),
-        'cd_button_color',
-        esc_html__( 'This is the color of the button...', 'webinar-ignition' ),
-        esc_html__( 'Ex. #000000', 'webinar-ignition' )
-    );
-    webinarignition_display_option(
-        $input_get['id'],
-        $webinar_data->cd_button,
-        esc_html__( 'Register Button URL', 'webinar-ignition' ),
-        'cd_button',
-        esc_html__( 'You can either link to the landing page in this funnel or a custom URL', 'webinar-ignition' ),
-        esc_html__( 'Go To Registration Page', 'webinar-ignition' ) . ' [we], ' . esc_html__( 'Custom Registration Page URL', 'webinar-ignition' ) . ' [custom]'
-    );
-    ?>
-			<div class="cd_button" id="cd_button_custom">
-				<?php 
-    webinarignition_display_field(
-        $input_get['id'],
-        $webinar_data->cd_button_url,
-        esc_html__( 'Custom Registration Page URL', 'webinar-ignition' ),
-        'cd_button_url',
-        esc_html__( 'This is a custom URL you want the button to go on the countdown page...', 'webinar-ignition' ),
-        esc_html__( 'Ex. http://yoursite.com/register-for-webinar/', 'webinar-ignition' )
-    );
-    ?>
-			</div>
-		</div>
-		<?php 
-    webinarignition_display_wpeditor(
-        $input_get['id'],
-        $webinar_data->cd_headline2,
-        esc_html__( 'Register Headline', 'webinar-ignition' ),
-        'cd_headline2',
-        esc_html__( 'This is the copy that is shown under the countdown timer, above the button...', 'webinar-ignition' )
-    );
-}
-//end if
-webinarignition_display_info( esc_html__( 'Note: Countdown Page', 'webinar-ignition' ), esc_html__( 'This is the page people will see if they go to the webinar page if it is not yet live...', 'webinar-ignition' ) );
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_months,
-    esc_html__( 'Translate: months', 'webinar-ignition' ),
-    'cd_months',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. months', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_weeks,
-    esc_html__( 'Translate: weeks', 'webinar-ignition' ),
-    'cd_weeks',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. weeks', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_days,
-    esc_html__( 'Translate: Days', 'webinar-ignition' ),
-    'cd_days',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. days', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_hours,
-    esc_html__( 'Translate: hours', 'webinar-ignition' ),
-    'cd_hours',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. hours', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_minutes,
-    esc_html__( 'Translate: minutes', 'webinar-ignition' ),
-    'cd_minutes',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. minutes', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->cd_seconds,
-    esc_html__( 'Translate: seconds', 'webinar-ignition' ),
-    'cd_seconds',
-    esc_html__( 'You can change the sub title for the count down...', 'webinar-ignition' ),
-    esc_html__( 'Ex. seconds', 'webinar-ignition' )
-);
-?>
-</div>
 
 <?php 
 webinarignition_display_edit_toggle(
@@ -250,7 +130,7 @@ webinarignition_display_field(
     esc_html__( 'Host Title', 'webinar-ignition' ),
     'webinar_info_block_host',
     esc_html__( 'This is the copy that displays next to the hosts...', 'webinar-ignition' ),
-    esc_html__( 'Ex. Your Host:', 'webinar-ignition' )
+    esc_html__( 'e.g. Host:', 'webinar-ignition' )
 );
 webinarignition_display_field(
     $input_get['id'],
@@ -273,7 +153,7 @@ webinarignition_display_field(
 </div>
 
 <?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'play-sign',
         esc_html__( 'Webinar Auto Video Settings', 'webinar-ignition' ),
@@ -300,7 +180,7 @@ WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
 );
 ?>
 	<?php 
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     // Settings only for Evergreen webinar
     webinarignition_display_option(
         $input_get['id'],
@@ -394,15 +274,23 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 			<p>
 				<strong style="text-transform: uppercase;"><?php 
     esc_html_e( 'warning', 'webinar-ignition' );
-    ?>:</strong> <?php 
-    echo wp_kses_post( esc_html__( 'If you are using Iframes:
-                <ol>
-                <li>Your visitors reload the page the video will start from the beginning.</li>
-                <li>Also not redirecting after the end of the video... (could be developed)</li>
-                <li>Iframe maybe not fitting in screen or is not responsive.</li>
-                <li>Use Iframes only if you know what you are doing.</li>
-            </ol>', 'webinar-ignition' ) );
-    ?>
+    ?>:</strong> 
+				<?php 
+    $content = '
+					<ol>
+					<li>%s</li>
+					<li>%s</li>
+					<li>%s</li>
+					<li>%s</li>
+					</ol>';
+    echo wp_kses_post( sprintf( __( 'If you are using Iframes: %s', 'webinar-ignition' ), sprintf(
+        $content,
+        __( 'Your visitors reload the page the video will start from the beginning.', 'webinar-ignition' ),
+        __( 'Also not redirecting after the end of video... (could be developed)', 'webinar-ignition' ),
+        __( 'Iframe maybe not fitting in screen or is not responsive.', 'webinar-ignition' ),
+        __( 'Use Iframes only if you know what you are doing.', 'webinar-ignition' )
+    ) ) );
+    ?> 
 			</p>
 			<p>
 				<?php 
@@ -411,7 +299,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
 				<?php 
     $kb_iframe_url = 'https://webinarignition.tawk.help/article/auto-webinar-setting-up-an-evergreen-webinar';
     $kb_iframe_link = sprintf( '<a href="%s" target="_blank">%s</a>', esc_url( $kb_iframe_url ), esc_html__( 'See whole KB article about Evergreen Webinars.', 'webinar-ignition' ) );
-    echo esc_html( $kb_iframe_link );
+    echo wp_kses_post( $kb_iframe_link );
     ?>
 			</p>
 			<p>
@@ -472,7 +360,7 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
     echo ( 'classic' !== $webinar_template ? '' : '' );
     ?>>
 			<?php 
-    if ( $webinar_data->webinar_date == 'AUTO' ) {
+    if ( webinarignition_is_auto( $webinar_data ) ) {
         $outer_label = ( WebinarignitionPowerups::webinarignition_is_modern_template_enabled( $webinar_data ) ? esc_html__( 'Outer / In tab', 'webinar-ignition' ) : esc_html__( 'Outer', 'webinar-ignition' ) );
         webinarignition_display_option(
             $input_get['id'],
@@ -483,22 +371,6 @@ if ( 'AUTO' === $webinar_data->webinar_date ) {
             $outer_label . ' [outer], ' . esc_html__( 'Overlay', 'webinar-ignition' ) . ' [overlay]'
         );
     }
-    webinarignition_display_option(
-        $input_get['id'],
-        ( !isset( $webinar_data->cta_border_desktop ) ? 'yes' : $webinar_data->cta_border_desktop ),
-        esc_html__( 'CTA Border Desktop', 'webinar-ignition' ),
-        'cta_border_desktop',
-        esc_html__( 'Select if you want to show or hide CTA block border on desktop devices.', 'webinar-ignition' ),
-        esc_html__( 'Show', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'Hide', 'webinar-ignition' ) . ' [no]'
-    );
-    webinarignition_display_option(
-        $input_get['id'],
-        ( !isset( $webinar_data->cta_border_mobile ) ? 'yes' : $webinar_data->cta_border_mobile ),
-        esc_html__( 'CTA Border Mobile', 'webinar-ignition' ),
-        'cta_border_mobile',
-        esc_html__( 'Select if you want to show or hide CTA block border on mobile devices.', 'webinar-ignition' ),
-        esc_html__( 'Show', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'Hide', 'webinar-ignition' ) . ' [no]'
-    );
     ?>
 		</div>
 		<?php 
@@ -521,7 +393,7 @@ if ( !empty( $settings_language ) ) {
 // switch_to_locale( $webinar_data->webinar_lang );
 // unload_textdomain( 'webinar-ignition' );
 // load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'money',
         esc_html__( 'Auto Webinar Actions', 'webinar-ignition' ),
@@ -627,7 +499,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
                 esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
                 'additional-autoaction__cta_iframe_sc',
                 esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
-                esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
+                esc_html__( 'Example: [advanced_iframe width="100%" height="100%"]', 'webinar-ignition' )
             );
             ?>
 						</div>
@@ -728,22 +600,22 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     echo ( 'classic' !== $webinar_template ? '' : '' );
     ?>>
 			<?php 
-    webinarignition_display_option(
-        $input_get['id'],
-        ( !isset( $webinar_data->cta_border_desktop ) ? 'no' : $webinar_data->cta_border_desktop ),
-        esc_html__( 'CTA Border Desktop', 'webinar-ignition' ),
-        'cta_border_desktop',
-        esc_html__( 'Select if you want to show or hide CTA block border on desktop devices.', 'webinar-ignition' ),
-        esc_html__( 'Hide', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'Show', 'webinar-ignition' ) . ' [yes]'
-    );
-    webinarignition_display_option(
-        $input_get['id'],
-        ( !isset( $webinar_data->cta_border_mobile ) ? 'no' : $webinar_data->cta_border_mobile ),
-        esc_html__( 'CTA Border Mobile', 'webinar-ignition' ),
-        'cta_border_mobile',
-        esc_html__( 'Select if you want to show or hide CTA block border on mobile devices.', 'webinar-ignition' ),
-        esc_html__( 'Hide', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'Show', 'webinar-ignition' ) . ' [yes]'
-    );
+    // webinarignition_display_option(
+    // 	$input_get['id'],
+    // 	! isset( $webinar_data->cta_border_desktop ) ? 'no' : $webinar_data->cta_border_desktop,
+    // 	esc_html__( 'CTA Border Desktop', 'webinar-ignition' ),
+    // 	'cta_border_desktop',
+    // 	esc_html__( 'Select if you want to show or hide CTA block border on desktop devices.', 'webinar-ignition' ),
+    // 	esc_html__( 'Hide', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'Show', 'webinar-ignition' ) . ' [yes]'
+    // );
+    // webinarignition_display_option(
+    // 	$input_get['id'],
+    // 	! isset( $webinar_data->cta_border_mobile ) ? 'no' : $webinar_data->cta_border_mobile,
+    // 	esc_html__( 'CTA Border Mobile', 'webinar-ignition' ),
+    // 	'cta_border_mobile',
+    // 	esc_html__( 'Select if you want to show or hide CTA block border on mobile devices.', 'webinar-ignition' ),
+    // 	esc_html__( 'Hide', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'Show', 'webinar-ignition' ) . ' [yes]'
+    // );
     ?>
 		</div>
 		<?php 
@@ -898,7 +770,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
             esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
             'cta_iframe_sc',
             esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
-            esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
+            esc_html__( 'Example: [advanced_iframe width="100%" height="100%"]', 'webinar-ignition' )
         );
         ?>
 					</div>
@@ -1156,7 +1028,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
                     esc_html__( 'Advanced Iframe Shortcode', 'webinar-ignition' ),
                     'additional-autoaction__cta_iframe_sc__' . $index,
                     esc_html__( 'You can modify default Advanced Iframe shortcode settings by pasting the placeholder with your own settings here.', 'webinar-ignition' ),
-                    esc_html__( 'Example: [advanced_iframe width="100%" height="100"]', 'webinar-ignition' )
+                    esc_html__( 'Example: [advanced_iframe width="100%" height="100%"]', 'webinar-ignition' )
                 );
                 ?>
 									</div>
@@ -1542,7 +1414,7 @@ webinarignition_display_info( esc_html__( 'Note: Background Image', 'webinar-ign
 	</div>
 
 	<div id="we_edit_webinar_tabs_wrapper" class="section-visible-for-webinar-modern"<?php 
-echo ( 'modern' !== $webinar_template ? ' style="display:none;"' : '' );
+echo ( !$wi_use_modern_webinar_admin_ui ? ' style="display:none;"' : '' );
 ?>>
 		<?php 
 $webinar_modern_background_color = ( !empty( $webinar_data->webinar_modern_background_color ) ? $webinar_data->webinar_modern_background_color : '#ced4da' );
@@ -1614,7 +1486,7 @@ webinarignition_display_field(
     esc_html__( 'Name Field Placeholder', 'webinar-ignition' ),
     'webinar_qa_name_placeholder',
     esc_html__( 'This is the placeholder copy for the name field on the Q / A system...', 'webinar-ignition' ),
-    esc_html__( 'Ex. Your Full Name...', 'webinar-ignition' )
+    esc_html__( 'e.g. Full name...', 'webinar-ignition' )
 );
 webinarignition_display_field(
     $input_get['id'],
@@ -1967,19 +1839,9 @@ webinarignition_display_info( esc_html__( 'Note: Give Away', 'webinar-ignition' 
 
 </div>
 
-<?php 
-if ( !WebinarignitionPowerups::webinarignition_is_modern_template_enabled( $webinar_data ) ) {
-    ?>
-<div style="display: none;">
-<?php 
-} else {
-    ?>
 <div id="we_edit_webinar_tabs_wrapper" class="section-visible-for-webinar-modern"<?php 
-    echo ( 'modern' !== $webinar_template ? ' style="display:none;"' : '' );
-    ?>>
-<?php 
-}
-?>
+echo ( !$wi_use_modern_webinar_admin_ui ? ' style="display:none;"' : '' );
+?>>
 
 	<?php 
 webinarignition_display_edit_toggle(

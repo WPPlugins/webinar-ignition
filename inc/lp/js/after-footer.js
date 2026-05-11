@@ -57,33 +57,101 @@ document.addEventListener('DOMContentLoaded', function() {
 	var tzOffset = webinarData.tzOffset;
     if(window.WEBINARIGNITION){
         if ( window.WEBINARIGNITION.current_webinar_page === 'thank_you' || window.WEBINARIGNITION.current_webinar_page === 'countdown' ) {
-            
-            $('#defaultCountdown').wi_countdown({
+            // Thank-you: expanded countdown (D/H/M/S blocks). Compact "3 01:56:30" is one long line; TY pages
+            // may use theme templates without .wi-ty-gb__shell / wi-ty-gb-page (e.g. page-webinar-registration).
+            var isThankYouCd = window.WEBINARIGNITION.current_webinar_page === 'thank_you';
+            // Calendar mode for thank-you countdown: WP localizes camelCase webinarDate (legacy webinar_date).
+            var wiTyCalendarDateRaw = String((webinarData && (webinarData.webinarDate || webinarData.webinar_date)) || '');
+            var wiTyIsEvergreenCalendar = wiTyCalendarDateRaw === 'AUTO';
+            // Master Switch "Live" before scheduled start: only for non-evergreen calendars (do not rely on isAuto; TY localize may omit it).
+            var masterLiveEarly = webinarData
+                && String(webinarData.webinarSwitch || '') === 'live'
+                && !wiTyIsEvergreenCalendar;
+            var isPreviewTy = window.location.search.indexOf('preview=true') !== -1
+                || webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1';
+            if (isPreviewTy && $('#webinarBTNNN').length) {
+                // Evergreen TY preview: keep the fast "join" preview (no real per-lead slot).
+                // LIVE TY preview: show the real countdown when Tab1 has a fixed start (clear date/time in webinarData).
+                if (wiTyIsEvergreenCalendar) {
+                    var $previewJoinBtn = webinarignition_reveal_live_join_button(true);
+                    try {
+                        var previewJoinUrl = new URL($previewJoinBtn.attr('href'), window.location.origin);
+                        previewJoinUrl.searchParams.set('preview', 'true');
+                        $previewJoinBtn.attr('href', previewJoinUrl.toString());
+                    } catch (e) {}
+                } else {
+                    try {
+                        var $liveTyPreviewBtn = $('#webinarBTNNN');
+                        if ($liveTyPreviewBtn.length) {
+                            var liveTyPreviewUrl = new URL($liveTyPreviewBtn.attr('href'), window.location.origin);
+                            liveTyPreviewUrl.searchParams.set('preview', 'true');
+                            $liveTyPreviewBtn.attr('href', liveTyPreviewUrl.toString());
+                        }
+                    } catch (e) {}
+                }
+            }
+            if (masterLiveEarly && !isPreviewTy && $('#webinarBTNNN').length) {
+                webinarignition_expired_cd();
+            } else {
+            var cdOpts = {
                 until: $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
                 onExpiry: webinarignition_expired_cd,
-                compact: true,
                 alwaysExpire: true,
-                compactLabels: ['', '', '', '']
-            });
+                format: 'dHMS',
+                compact: !isThankYouCd
+            };
+            if (isThankYouCd) {
+                if (webinarData.labels && webinarData.labels.length) {
+                    cdOpts.labels = webinarData.labels;
+                }
+                if (webinarData.labels1 && webinarData.labels1.length) {
+                    cdOpts.labels1 = webinarData.labels1;
+                }
+            } else {
+                cdOpts.compactLabels = ['', '', '', ''];
+            }
+            var exY = parseInt(String(exYear), 10);
+                var wiTyCdLooksValid = !(isNaN(exY) || exY < 1970 || exY > 2100);
+                if (!(isThankYouCd && !wiTyCdLooksValid) && $('#defaultCountdown').length) {
+                    $('#defaultCountdown').wi_countdown(cdOpts);
+                }
+            }
         }
     }
 
-	function webinarignition_expired_cd() {
-			$(".ticketCDAreaBTN").text(webinarData.webinarInProgress);
+	function webinarignition_reveal_live_join_button(skipStatusUpdate) {
+			var $panel = $("#wiTyCountdownPanel");
+			if ($panel.length) {
+				$panel.hide();
+			}
 			$("#defaultCountdown").hide();
-			$("#webinarBTNNN").removeClass("disabled").removeClass("alert").addClass("success");
-			$.post(
-				ajaxurl,
-				{
-					action          :   'webinarignition_update_admin_webinar_status',
-					webinarId       :   webinarData.webinarId,
-					security        :   webinarData.nonce,
-					webinar_switch  :   'live'
-				}
-			);  
+			var $btn = $("#webinarBTNNN");
+			if (!$btn.length) {
+				return $btn;
+			}
+			$btn.text(webinarData.webinarInProgress);
+			$btn.removeClass("disabled alert wi-ty-live-join-hidden").addClass("success");
+			$btn.css("pointer-events", "auto");
+			var alreadyLive = webinarData && String(webinarData.webinarSwitch || '') === 'live';
+			if (!skipStatusUpdate && !alreadyLive) {
+				$.post(
+					ajaxurl,
+					{
+						action          :   'webinarignition_update_admin_webinar_status',
+						webinarId       :   webinarData.webinarId,
+						security        :   webinarData.nonce,
+						webinar_switch  :   'live'
+					}
+				);
+			}
+			return $btn;
+	}
+
+	function webinarignition_expired_cd() {
+			var $btn = webinarignition_reveal_live_join_button(false);
 			setTimeout(function () {
                 if (!window.location.search.includes('preview=true')) {
-                    window.location.href = $(".ticketCDAreaBTN").attr('href');
+                    window.location.href = $btn.attr('href');
                 }
 			}, 1000);
 	}
@@ -138,8 +206,14 @@ document.addEventListener('DOMContentLoaded', function() {
         if (additional_autoactions && additional_autoactions.length) {
             scheduleAdditionalAutoactions();
         }
+        // 100ms Prebuilt: #vidOvl is a full-height overlay (legacy Video.js gate). Showing it over
+        // #wi-hms-root blocks pointer delivery to the cross-origin HMS iframe. CTA/sidebar Video.js can
+        // emit wi_player_play for logged-in hosts earlier than typical participants.
+        if (document.querySelector('#vidBox.wi-100ms-vidbox') || document.getElementById('wi-hms-root')) {
+            return;
+        }
         $('#vidOvl').show();
-        if ( webinarData.webinar.auto_action && webinarData.webinar.auto_action !== 'time' ) {
+        if ( webinarData.webinar && webinarData.webinar.auto_action && webinarData.webinar.auto_action !== 'time' ) {
             setTimeout(function() {
                 $('#wi-cta-default-overlay').css('visibility','visible'); //Show first CTA if defined
                 $('#wi-cta-default-overlay').show();
@@ -290,3 +364,40 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
 })(jQuery);
+
+/**
+ * Live / replay webinar room: block browser context menu on the page shell.
+ * Keeps context menu on inputs / textareas / selects / contenteditable (Q&A, chat, etc.).
+ */
+(function () {
+    function wiInitWebinarRoomContextMenuBlock() {
+        var root = document.getElementById('webinarignition');
+        if (!root) {
+            return;
+        }
+        if (root.classList.contains('wi_registration') || root.classList.contains('page-thankyou_cp') || root.classList.contains('thankyou_cp_preview')) {
+            return;
+        }
+        if (!root.classList.contains('webinar_page') && !root.classList.contains('tpl-inc-lp-replay')) {
+            return;
+        }
+        root.addEventListener('contextmenu', function (e) {
+            var t = e.target;
+            if (!t || typeof t.closest !== 'function') {
+                return;
+            }
+            if (t.closest('input, textarea, select, option, [contenteditable="true"], .mce-content-body')) {
+                return;
+            }
+            if (t.closest('.countdown_page')) {
+                return;
+            }
+            e.preventDefault();
+        }, true);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wiInitWebinarRoomContextMenuBlock);
+    } else {
+        wiInitWebinarRoomContextMenuBlock();
+    }
+})();

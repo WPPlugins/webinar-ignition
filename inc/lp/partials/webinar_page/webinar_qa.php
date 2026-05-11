@@ -32,8 +32,18 @@
 							placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_desc_placeholder, __( 'Ask your question here', 'webinar-ignition' ) ); ?>"
 							style="height: 80px;"></textarea>
 			</div>
-			<a href="#" id="askQuestion" class="button"
-				style="border: 1px solid rgba(0,0,0,0.10); background-color: <?php webinarignition_display( $webinar_data->webinar_qa_button_color, '#3E8FC7' ); ?>;"><?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?></a>
+			<?php
+			$wi_fse_native_cta = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
+			$wi_qa_btn_class   = $wi_fse_native_cta
+				? 'button wiButton wiButton-lg wiButton-block addedArrow wi-fse-primary-cta'
+				: 'button';
+			$wi_qa_btn_bg      = ! empty( $webinar_data->webinar_qa_button_color ) ? $webinar_data->webinar_qa_button_color : '#3E8FC7';
+			$wi_qa_btn_style   = $wi_fse_native_cta
+				? ''
+				: 'border: 1px solid rgba(0,0,0,0.10); background-color: ' . esc_attr( $wi_qa_btn_bg ) . ';';
+			?>
+			<a href="#" id="askQuestion" class="<?php echo esc_attr( $wi_qa_btn_class ); ?>"
+				<?php echo $wi_qa_btn_style !== '' ? ' style="' . esc_attr( $wi_qa_btn_style ) . '"' : ''; ?>><?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?></a>
 			<?php
 		}//end if
 		?>

@@ -347,7 +347,7 @@ function webinarignition_get_questions() {
 
 		if ( 'live' === $questionsActive->status ) {
 
-			$deleteQuestionHtml = empty( $_POST['is_support'] ) ? "<div class='questionBlockIcons qbi-remove' qaID='" . $questionsActive->ID . "'><i class='icon-remove icon-large' data-toggle='tooltip' data-placement='top' title='Delete question'></i></div>" : '';
+			$deleteQuestionHtml = ('true' !== (string) ( $_POST['is_support'] ?? '' )) ? "<div class='questionBlockIcons qbi-remove' qaID='" . $questionsActive->ID . "'><i class='icon-remove icon-large' data-toggle='tooltip' data-placement='top' title='Delete question'></i></div>" : '';
 			$answerAttendeeHtml = ( empty( $questionsActive->attr4 ) || $questionsActive->attr2 == $current_user_id ) ? "<div class='questionBlockIcons qbi-reply'><a class='answerAttendee' data-toggle='tooltip' data-placement='top' title='" . __( 'Respond to attendee question', 'webinar-ignition' ) . "'data-questionid=" . $questionsActive->ID . ' data-attendee-email=' . $questionsActive->email . ' data-attendee-name=' . $questionsActive->name . "><i class='icon-comments icon-large'></i></a></div>" : '';
 			$message            = ( 'hold' === $questionsActive->attr4 && ! empty( $questionsActive->attr5 ) && $questionsActive->attr2 === $current_user_id ) ? __( "You're answering this question...", 'webinar-ignition' ) : $questionsActive->attr5 . ' ' . __( 'is answering this question...', 'webinar-ignition' );
 			$questionOnHoldHtml = ( 'hold' === $questionsActive->attr4 && ! empty( $questionsActive->attr5 ) ) ? '<span class="questionOnHold green bold"> ' . $message . '</span>' : '';
@@ -389,7 +389,7 @@ function webinarignition_get_questions() {
 	}
 
 	foreach ( $questionsDone as $question ) {
-		$is_support = ! empty( $_POST['is_support'] );
+		$is_support = ('true' === (string) ( $_POST['is_support'] ?? '' ));
 		$questionDone = $question;
 
 		ob_start();

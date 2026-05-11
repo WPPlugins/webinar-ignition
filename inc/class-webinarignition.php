@@ -111,12 +111,12 @@ final class WebinarIgnition {
             100,
             2
         );
-        // Save data in post type.
+        // Save data in post type (updated_option passes option, old_value, value — need 3 accepted args).
         add_action(
             'updated_option',
             array($this, 'webinarignition_save_option_data_in_post_meta'),
             100,
-            2
+            3
         );
         // Add cron job to convert the data.
         add_action( 'init', array($this, 'webinarignition_schedule_cron_job'), 100 );
@@ -128,6 +128,15 @@ final class WebinarIgnition {
         );
         add_action( 'wi_cron_convert_data', array($this, 'webinarignition_convert_data'), 100 );
         add_action( 'admin_head', array($this, 'webinarignition_prevent_theme_deletion_assets') );
+        // CPT is internal storage for AI-generated CTA copy; hide from admin sidebar clutter.
+        add_action( 'admin_menu', array($this, 'webinarignition_hide_ai_content_pages_menu'), 999 );
+    }
+
+    /**
+     * Remove "AI content pages" from the admin menu (post type ai_content_page).
+     */
+    public function webinarignition_hide_ai_content_pages_menu() {
+        remove_menu_page( 'edit.php?post_type=ai_content_page' );
     }
 
     public function webinarignition_add_get_started_link( $links ) {
@@ -195,17 +204,16 @@ final class WebinarIgnition {
             if ( in_array( $id, (array) $converted_webinars, true ) ) {
                 continue;
             }
-            $title = $webinar->appname;
             $camtype = $webinar->camtype;
             $page_id = $webinar->postID;
             $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar->ID );
+            $title = ( is_object( $webinar_data ) && !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $webinar->appname );
             $date_created = gmdate( 'Y-m-d', strtotime( $webinar->created ) );
             $total_lp = $webinar->total_lp;
             $total_ty = $webinar->total_ty;
             $total_live = $webinar->total_live;
             $total_replay = $webinar->total_replay;
             $meta_array = array();
-            $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar->ID );
             foreach ( (array) $webinar_data as $data_key => $data ) {
                 $meta_key = 'wi_' . $data_key;
                 $meta_array[$meta_key] = $data;
@@ -273,35 +281,45 @@ final class WebinarIgnition {
         register_post_type( 'wi_webinar', $args );
     }
 
-    public function webinarignition_save_option_data_in_post_meta( $option_name = '', $option_value = '' ) {
-        if ( false !== strpos( $option_name, 'webinarignition_campaign_' ) ) {
-            $campaign_id = str_replace( 'webinarignition_campaign_', '', $option_name );
-            if ( empty( intval( $campaign_id ) ) ) {
-                return;
-            }
-            $webinar_post_id = get_option( 'wi_webinar_post_id_' . $campaign_id );
-            if ( empty( $webinar_post_id ) || empty( get_post( $webinar_post_id ) ) ) {
-                $webinar_post_id = $this->webinarignition_create_post_for_campaign( $campaign_id );
-            }
-            if ( empty( $option_value ) ) {
-                $option_value = get_option( $option_name );
-            }
-            if ( !empty( $option_value ) ) {
-                foreach ( $option_value as $index => $value ) {
-                    update_post_meta( $webinar_post_id, 'wi_' . $index, $value );
-                }
+    public function webinarignition_save_option_data_in_post_meta( $option_name = '', $arg2 = null, $arg3 = null ) {
+        if ( false === strpos( (string) $option_name, 'webinarignition_campaign_' ) ) {
+            return;
+        }
+        $campaign_id = (int) str_replace( 'webinarignition_campaign_', '', (string) $option_name );
+        if ( $campaign_id <= 0 ) {
+            return;
+        }
+        $webinar_post_id = get_option( 'wi_webinar_post_id_' . $campaign_id );
+        if ( empty( $webinar_post_id ) || empty( get_post( $webinar_post_id ) ) ) {
+            $webinar_post_id = $this->webinarignition_create_post_for_campaign( $campaign_id );
+        }
+        // added_option: ( name, value ). updated_option: ( name, old_value, value ) — second arg was wrongly used as the new value before.
+        $option_value = ( null !== $arg3 ? $arg3 : $arg2 );
+        if ( empty( $option_value ) ) {
+            $option_value = get_option( $option_name );
+        }
+        if ( !empty( $option_value ) && is_object( $option_value ) ) {
+            // #468 — Derived mirror only. The canonical store is the campaign
+            // option above; this loop copies its already-normalized values into
+            // `wi_*` post meta. Field-specific sanitize callbacks live in
+            // `inc/wi-campaign-meta-registration.php` (`register_post_meta`),
+            // so on hardened hosts (WordPress.com / WP VIP) HTML body and
+            // multi-line preview fields no longer get silently emptied by the
+            // default `wp_filter_nohtml_kses` for unregistered meta. We do not
+            // re-sanitize here to avoid a second, divergent code path.
+            foreach ( (array) $option_value as $index => $value ) {
+                update_post_meta( $webinar_post_id, 'wi_' . $index, $value );
             }
         }
-        //end if
     }
 
     public function webinarignition_create_post_for_campaign( $campaign_id, $args = array() ) {
         $webinar = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $campaign_id, 'object' );
         $id = $webinar->ID;
-        $title = $webinar->appname;
         $camtype = $webinar->camtype;
         $page_id = $webinar->postID;
         $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar->ID );
+        $title = ( is_object( $webinar_data ) && !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $webinar->appname );
         $date_created = gmdate( 'Y-m-d', strtotime( $webinar->created ) );
         $total_lp = $webinar->total_lp;
         $total_ty = $webinar->total_ty;
@@ -405,8 +423,8 @@ final class WebinarIgnition {
         $statusCheck->title = 'Free';
         $statusCheck->member_area = '';
         $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+        $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+        $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
@@ -420,29 +438,16 @@ final class WebinarIgnition {
         if ( self::$plugin_basename !== $plugin_file ) {
             return $row_meta;
         }
-        $site_url = get_site_url();
-        $statusCheck = new stdClass();
-        $statusCheck->switch = 'free';
-        $statusCheck->slug = 'free';
-        $statusCheck->licensor = '';
-        $statusCheck->is_free = 1;
-        $statusCheck->is_dev = '';
-        $statusCheck->is_registered = '';
-        $statusCheck->title = 'Free';
-        $statusCheck->member_area = '';
-        $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-        $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-        $statusCheck->name = '';
+        $rollback_ver = ( function_exists( 'wi_wporg_free_rollback_version_for_zip' ) ? wi_wporg_free_rollback_version_for_zip() : (( defined( 'WEBINARIGNITION_ORG_FREE_ROLLBACK' ) && WEBINARIGNITION_ORG_FREE_ROLLBACK ? WEBINARIGNITION_ORG_FREE_ROLLBACK : WEBINARIGNITION_PREVIOUS_VERSION )) );
+        $rollback_url = sprintf( 'https://downloads.wordpress.org/plugin/webinar-ignition.%s.zip', rawurlencode( (string) $rollback_ver ) );
         ob_start();
         ?>
 		<a href="<?php 
-        echo esc_url( sprintf( 'https://downloads.wordpress.org/plugin/webinar-ignition.%s.zip', esc_html( WEBINARIGNITION_PREVIOUS_VERSION ) ) );
+        echo esc_url( $rollback_url );
         ?>">
 		<?php 
-        esc_html_e( 'Rollback to previous version.', 'webinar-ignition' );
+        /* translators: %s: WordPress.org free plugin zip version (previous patch or last public on wordpress.org). */
+        echo esc_html( sprintf( __( 'Rollback to wp.org free %s.', 'webinar-ignition' ), $rollback_ver ) );
         ?>
 		</a>
 		<?php 
@@ -462,8 +467,8 @@ final class WebinarIgnition {
         $statusCheck->title = 'Free';
         $statusCheck->member_area = '';
         $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+        $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+        $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
@@ -496,26 +501,6 @@ final class WebinarIgnition {
     }
 
     public function check_backup( $data ) {
-    }
-
-    public function webinarignition_auto_update_file( $update, $item ) {
-        $site_url = get_site_url();
-        $statusCheck = new stdClass();
-        $statusCheck->switch = 'free';
-        $statusCheck->slug = 'free';
-        $statusCheck->licensor = '';
-        $statusCheck->is_free = 1;
-        $statusCheck->is_dev = '';
-        $statusCheck->is_registered = '';
-        $statusCheck->title = 'Free';
-        $statusCheck->member_area = '';
-        $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-        $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-        $statusCheck->name = '';
-        return $update;
     }
 
     public function webinarignition_load_plugin_textdomain() {
@@ -631,17 +616,40 @@ final class WebinarIgnition {
      */
     public function includes() {
         include_once WEBINARIGNITION_PATH . 'vendor/autoload.php';
+        require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php';
+        require_once WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php';
+        require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php';
+        WI_Asset_Gate::init();
+        WI_Save_Scanner::init();
+        WI_Asset_Rest::init();
         require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-assets-manager.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-builder-context.php';
         include_once WEBINARIGNITION_PATH . 'inc/class-webinar-ignition-helper.php';
         include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-license-gate.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-live-watch-limits.php';
+        $wi_hms_streaming_premium = WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming__premium_only.php';
+        if ( is_readable( $wi_hms_streaming_premium ) ) {
+            require_once $wi_hms_streaming_premium;
+        } else {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming-stub.php';
+        }
         include_once WEBINARIGNITION_PATH . 'inc/wi-formatting-functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/WebinarIgnition_Logs.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-admin-functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionManager.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionEmailManager.php';
+        // Page-mode helpers (must load before migrations so wi_auto_classify_registration_pages is available).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-page-mode-admin.php';
+        // #468 — Register `wi_*` campaign post meta with field-aware sanitize
+        // callbacks so HTML body / preview fields survive hardened-host
+        // nohtml_kses on the option->meta mirror.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-meta-registration.php';
         // migrations
         include_once WEBINARIGNITION_PATH . 'inc/migrations.php';
+        // A046: backfill webinar_event_start_gmt for existing live campaigns
+        include_once WEBINARIGNITION_PATH . 'inc/wi-migration-backfill-gmt.php';
         // leads
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionLeadsManager.php';
         // updates
@@ -658,13 +666,24 @@ final class WebinarIgnition {
         // Functions
         include_once WEBINARIGNITION_PATH . 'inc/Functions/DateTimeFunctions.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/WebinarFunctions.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-health.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/LeadFunctions.php';
         include_once WEBINARIGNITION_PATH . 'inc/Helpers/DateHelpers.php';
+        include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-event-schedule.php';
+        include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-calendar-export.php';
+        // Short-lived webinar access cookie (opt-in alternative to wp_insert_user auto-login).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-webinar-access-cookie.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
+        // Node.js relay helpers (CTA URLs, minimal Q&A tick — no PII).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
         // AJAX Callbacks:
         include_once WEBINARIGNITION_PATH . 'inc/callback.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback2.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback3.php';
+        include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionGdprNotice.php';
+        if ( class_exists( 'WebinarignitionGdprNotice' ) ) {
+            WebinarignitionGdprNotice::init();
+        }
         // Email service integration
         include_once WEBINARIGNITION_PATH . 'inc/email_service_integration.php';
         include_once WEBINARIGNITION_PATH . 'inc/autowebinar_get_dates.php';
@@ -679,15 +698,40 @@ final class WebinarIgnition {
         // NEW :: Shortcode Widget
         include_once WEBINARIGNITION_PATH . 'inc/shortcode_widget.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-templates-functions.php';
+        // HCR Isolated Module — version resolver, admin toggle UI, router, renderer, assets.
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-version-resolver.php';
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-admin.php';
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-router.php';
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-youtube-aspect.php';
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-renderer.php';
+        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-assets.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-general-functions.php';
-        // Include Block Editor theme override for admin requests
-        if ( is_admin() ) {
+        // Tawk.to support chat (admin-only; WI admin + WI frontend surfaces).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-support-chat.php';
+        // Registration / TY router (frontend render + admin notices when Gutenberg mode is active).
+        include_once WEBINARIGNITION_PATH . 'inc/lp/wi-router.php';
+        // Theme capability matrix (FSE / classic+GB / classic-no-GB) — before template manager + admin overrides.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-theme-capability.php';
+        // Campaign type migration (HC-by-default policy + admin_init auto-run + dashboard button).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-type-migration.php';
+        // FSE page template meta (stylesheet//slug), body class, landing cleanup — must load on every request (not only on activation).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-template-manager.php';
+        // Include Block Editor / builder override guards early for wp-admin and
+        // frontend builder editor iframes (Oxygen/Breakdance are not is_admin()).
+        $is_builder_editor_request = function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request() || isset( $_GET['oxygen'] ) && 'builder' === sanitize_text_field( wp_unslash( $_GET['oxygen'] ) ) && !empty( $_GET['id'] ) || isset( $_GET['breakdance_iframe'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['breakdance_iframe'] ) ) && !empty( $_GET['breakdance_open_document'] );
+        if ( is_admin() || $is_builder_editor_request ) {
             include_once WEBINARIGNITION_PATH . 'inc/block-editor-theme-override.php';
+            if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php' ) ) {
+                require_once WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php';
+            }
         }
         if ( $this->webinarignition_is_request( 'frontend' ) ) {
             $this->frontend_includes();
         }
         include_once WEBINARIGNITION_PATH . 'inc/class-wi-emails.php';
+        if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            require_once WEBINARIGNITION_PATH . 'inc/cli/wi-page-mode-cli.php';
+        }
     }
 
     /**
@@ -695,6 +739,9 @@ final class WebinarIgnition {
      */
     public function frontend_includes() {
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-functions.php';
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php';
+        }
     }
 
     /**

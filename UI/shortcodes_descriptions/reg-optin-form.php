@@ -106,7 +106,7 @@ if (! empty($is_list)) {
 
 
 <?php
-if ($webinar_data->webinar_date !== 'AUTO') {
+if (! webinarignition_is_auto( $webinar_data )) {
 ?>
 	<div class="wi-code-example-wrap">
 

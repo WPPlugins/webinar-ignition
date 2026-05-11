@@ -28,12 +28,12 @@ esc_html_e( 'In the console, you will find your leads, questions, call-to-action
 
 		<div class="launchConsole">
 			<a href="<?php 
-$console_link = webinarignition_fixPerma( $data->postID );
-if ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] == 'on' ) {
+$console_link = ( !empty( $webinar_data->webinar_permalink ) ? (string) $webinar_data->webinar_permalink : webinarignition_fixPerma( $data->postID ) );
+if ( isset( $_SERVER['HTTPS'] ) && 'on' === $_SERVER['HTTPS'] ) {
     $console_link = str_replace( 'http://', 'https://', $console_link );
 }
-echo esc_url( $console_link );
-?>console#/dashboard" target="_blank"><i
+echo esc_url( trailingslashit( $console_link ) );
+?>?console#/dashboard" target="_blank"><i
 					class="icon-external-link-sign"></i> <?php 
 esc_html_e( 'Show Live Console', 'webinar-ignition' );
 ?></a>
@@ -48,9 +48,11 @@ esc_html_e( 'Show Live Console', 'webinar-ignition' );
 
 		<?php 
 // Evergreen Check
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     // Evergreen
 } else {
+    $wi_replay_has_embed = isset( $webinar_data->replay_video ) && '' !== trim( (string) $webinar_data->replay_video );
+    $wi_replay_needs_data = __( 'Needs a recording added in replay-tab', 'webinar-ignition' );
     ?>
 
 			<div class="weDashWebinarTitle wi-dash-webinar-title">
@@ -72,6 +74,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 			</div>
 
 			<div class="weDashWebinarInner">
+				<div id="wi-master-switch-confirm" class="wi-master-switch-confirm" role="status" aria-live="polite"></div>
 				<div class="webinarURLArea">
 					<div class="webinarURLAreaStatus">
 						<ul class="webinarStatusGroup">
@@ -80,7 +83,7 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     if ( $webinar_data->webinar_switch == 'countdown' || $webinar_data->webinar_switch == '' ) {
         echo 'webinarStatusSelected';
     }
-    ?>" data="countdown"><i class="icon-time"></i> <?php 
+    ?>" data-wi-webinar-switch="countdown"><i class="icon-time"></i> <?php 
     esc_html_e( 'Countdown', 'webinar-ignition' );
     ?></a></li>
 							<li><a href="#" class="webinarStatus 
@@ -88,15 +91,25 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     if ( $webinar_data->webinar_switch == 'live' ) {
         echo 'webinarStatusSelected';
     }
-    ?>" data="live"><i class="icon-microphone"></i> <?php 
+    ?>" data-wi-webinar-switch="live"><i class="icon-microphone"></i> <?php 
     esc_html_e( 'Live', 'webinar-ignition' );
     ?></a></li>
 							<li><a href="#" class="webinarStatus 
 							<?php 
-    if ( $webinar_data->webinar_switch == 'replay' ) {
+    if ( $webinar_data->webinar_switch === 'replay' ) {
         echo 'webinarStatusSelected';
     }
-    ?>" data="replay"><i class="icon-refresh"></i> <?php 
+    if ( !$wi_replay_has_embed ) {
+        echo ' wi-master-replay-disabled';
+    }
+    ?>"
+							data-wi-webinar-switch="replay"
+							<?php 
+    if ( !$wi_replay_has_embed ) {
+        echo ' aria-disabled="true" tabindex="-1" title="' . esc_attr( $wi_replay_needs_data ) . '"';
+    }
+    ?>
+							><i class="icon-refresh"></i> <?php 
     esc_html_e( 'Replay', 'webinar-ignition' );
     ?></a></li>
 							<li><a href="#" class="webinarStatus webinarStatusEnd 
@@ -104,15 +117,15 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
     if ( $webinar_data->webinar_switch == 'closed' ) {
         echo 'webinarStatusSelected';
     }
-    ?>" data="closed"><i class="icon-lock"></i> <?php 
+    ?>" data-wi-webinar-switch="closed"><i class="icon-lock"></i> <?php 
     esc_html_e( 'Closed', 'webinar-ignition' );
     ?></a></li>
-							<input type="hidden" name="webinar_switch" id="webinar_switch"
-								value="<?php 
-    echo esc_html( $webinar_data->webinar_switch );
-    ?>">
 							<br clear="left" />
 						</ul>
+						<input type="hidden" name="webinar_switch" id="webinar_switch"
+							value="<?php 
+    echo esc_attr( (string) $webinar_data->webinar_switch );
+    ?>">
 					</div>
 				</div>
 			</div>
@@ -130,7 +143,7 @@ esc_html_e( 'Your Webinar URL', 'webinar-ignition' );
 
 				<p>
 					<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     esc_html_e( 'This is the URL for your live webinar you can share with your audience.', 'webinar-ignition' );
 } else {
     esc_html_e( 'This is the URL for your evergreen webinar you can share with your audience.', 'webinar-ignition' );
@@ -147,6 +160,21 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 				<p class="wi-title"><?php 
 esc_html_e( 'Registration Page URL:', 'webinar-ignition' );
 ?></p>
+				<?php 
+// Compute initial URL server-side so it's visible immediately without JS.
+$_reg_share_url = '';
+if ( !empty( $webinar_data->default_registration_page ) && get_post_type( (int) $webinar_data->default_registration_page ) === 'page' ) {
+    $_reg_share_url = get_permalink( (int) $webinar_data->default_registration_page );
+} elseif ( !empty( $webinar_data->custom_registration_page ) ) {
+    $_first_cp = ( is_array( $webinar_data->custom_registration_page ) ? reset( $webinar_data->custom_registration_page ) : $webinar_data->custom_registration_page );
+    if ( $_first_cp ) {
+        $_reg_share_url = get_permalink( (int) $_first_cp );
+    }
+}
+if ( !$_reg_share_url ) {
+    $_reg_share_url = get_permalink( $data->postID );
+}
+?>
 				<input
 					id="custom_registration_page-shareUrl-1"
 
@@ -154,15 +182,15 @@ esc_html_e( 'Registration Page URL:', 'webinar-ignition' );
 					type="text"
 					class="inputField inputFieldDash wi-input"
 					data-default-value="<?php 
-echo esc_url( get_permalink( $data->postID ) );
+echo esc_attr( urldecode( get_permalink( $data->postID ) ) );
 ?>"
 					value="<?php 
-esc_html_e( 'Loading URL...', 'webinar-ignition' );
+echo esc_attr( urldecode( $_reg_share_url ) );
 ?>"
 					readonly>
 			</div>
 			<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 				<div class="wi-input-wrap">
 					<p class="wi-title"><?php 
@@ -235,7 +263,7 @@ echo esc_url( $registration_preview_url );
 ?>"
 			class="custom_registration_page-webinarPreviewLinkDefaultHolder-1 wi-color-dark">
 				<div class="webinarPreviewItem webinarPreviewItemTop " style="<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     echo 'margin-top:0px;';
 }
 ?>">
@@ -371,7 +399,7 @@ if ( $getTotal_ty[0] == '' ) {
 
 
 		<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     // Evergreen
 } else {
     $countdown_preview_url = add_query_arg( array(
@@ -418,11 +446,25 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 // Get Total & Uniques
 $getTotal_live = $data->total_live;
 $getTotal_live = explode( '%%', $getTotal_live );
+// Use custom_webinar_page (HCR) when set, otherwise fall back to canonical post URL.
+// $webinar_data is the full campaign object; $data may omit some fields.
+$_wi_preview_base_url = '';
+$_wi_preview_data_obj = ( !empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data );
+if ( class_exists( 'WebinarignitionManager' ) ) {
+    $_wi_preview_page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $_wi_preview_data_obj, 'webinar' );
+    if ( !empty( $_wi_preview_page_id ) ) {
+        $_wi_preview_base_url = get_permalink( (int) $_wi_preview_page_id );
+    }
+}
+if ( empty( $_wi_preview_base_url ) ) {
+    $_wi_preview_base_url = get_the_permalink( $data->postID );
+}
 $webinar_preview_url = add_query_arg( array(
-    'webinar' => '',
-    'lid'     => '[lead_id]',
+    'live'    => '1',
+    'webinar' => '1',
+    'lid'     => '11111',
     'preview' => 'true',
-), get_the_permalink( $data->postID ) );
+), $_wi_preview_base_url );
 ?>
 
 		<a
@@ -458,7 +500,7 @@ $getTotal_replay = $data->total_replay;
 $getTotal_replay = explode( '%%', $getTotal_replay );
 $replay_preview_url = add_query_arg( array(
     'replay'  => '',
-    'lid'     => '[lead_id]',
+    'lid'     => '11111',
     'preview' => 'true',
 ), get_the_permalink( $data->postID ) );
 ?>
@@ -487,19 +529,37 @@ esc_html_e( 'Preview Replay Page', 'webinar-ignition' );
 
 
 		<div class="timezoneRef" style="<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     echo 'display:none;';
 }
 ?>">
-			<div class="timezoneRefTitle"><b><?php 
-esc_html_e( 'REFERENCE', 'webinar-ignition' );
-?></b> :: <?php 
-esc_html_e( 'Current Time:', 'webinar-ignition' );
-?> <span class="timezoneRefZ"></span></div>
+			<div class="timezoneRefTitle">
+				<b><?php 
+esc_html_e( 'Reference', 'webinar-ignition' );
+?></b>
+				<?php 
+esc_html_e( 'Local time:', 'webinar-ignition' );
+?>
+				<?php 
+$wi_ref_tz = ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+$wi_ref_dfmt = ( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format', 'F j, Y' ) );
+$wi_ref_tfmt = ( !empty( $webinar_data->time_format ) && !in_array( $webinar_data->time_format, array('12hour', '24hour'), true ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' ) );
+?>
+				<span class="timezoneRefZ"
+					data-date-format="<?php 
+echo esc_attr( $wi_ref_dfmt );
+?>"
+					data-time-format="<?php 
+echo esc_attr( $wi_ref_tfmt );
+?>"
+				><?php 
+echo esc_html( WiEventSchedule::format_current_time_in_tz( $wi_ref_tz, $wi_ref_dfmt, $wi_ref_tfmt ) );
+?></span>
+			</div>
 		</div>
 
 		<?php 
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 
 			<div class="timezoneRef">
@@ -552,9 +612,13 @@ echo esc_attr( $webinar_data->webinarURLName2 );
 
 			<?php 
 if ( !empty( $webinar_data->webinar_lang ) ) {
-    require_once ABSPATH . 'wp-admin/includes/translation-install.php';
-    $languages = wp_get_available_translations();
-    $webinar_lang = ( $webinar_data->webinar_lang === 'en_US' ? 'English' : $languages[$webinar_data->webinar_lang]['native_name'] );
+    // #A135 — Reuse editapp preloaded translation list (single wp_get_available_translations per request).
+    $languages = ( isset( $GLOBALS['wi_editapp_available_translations'] ) && is_array( $GLOBALS['wi_editapp_available_translations'] ) ? $GLOBALS['wi_editapp_available_translations'] : array() );
+    if ( empty( $languages ) && file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+        $languages = ( function_exists( 'wp_get_available_translations' ) ? wp_get_available_translations() : array() );
+    }
+    $webinar_lang = ( 'en_US' === $webinar_data->webinar_lang ? 'English' : (( isset( $languages[$webinar_data->webinar_lang]['native_name'] ) ? $languages[$webinar_data->webinar_lang]['native_name'] : $webinar_data->webinar_lang )) );
     $webinar_lang_auto_set = false;
     if ( isset( $webinar_data->id ) && !empty( $webinar_data->id ) ) {
         $webinar_lang_auto_set = get_option( "webinarignition_lang_auto_set_{$webinar_data->id}", false );
@@ -597,7 +661,7 @@ echo esc_html( $webinar_data->webinar_host );
 
 			<?php 
 // Evergreen Check
-if ( $webinar_data->webinar_date == 'AUTO' ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     // Evergreen
     ?>
 				<input type="hidden" class="inputField inputFieldDash elem" name="webinar_date" id="webinar_date"
@@ -615,8 +679,31 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 						<span class="weDashSectionIcon"><i class="icon-calendar"></i></span>
 					</span>
 					<br clear="right" />
-					<input type="text" class="inputField inputFieldDash elem dp-date" name="webinar_date" id="webinar_date" value="<?php 
-    echo esc_html( webinarignition_get_live_date( $webinar_data ) );
+					<?php 
+    // Belt-and-suspenders: if ensure_legacy_fields already ran, webinar_date
+    // should be filled. If not, compute from kernel as a final fallback.
+    $wi_tab1_date_value = ( isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' );
+    if ( '' === $wi_tab1_date_value && class_exists( 'WiEventSchedule' ) ) {
+        $wi_dt = WiEventSchedule::from_campaign_live( $webinar_data );
+        if ( $wi_dt instanceof DateTimeImmutable ) {
+            $wi_iana = WiEventSchedule::normalize_tz( ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) );
+            $wi_tab1_date_value = $wi_dt->setTimezone( new DateTimeZone($wi_iana) )->format( 'm-d-Y' );
+        }
+    }
+    // Convert m-d-Y to Y-m-d for HTML5 date input.
+    $wi_tab1_html5_date = '';
+    if ( '' !== $wi_tab1_date_value ) {
+        $wi_tab1_dt = DateTime::createFromFormat( 'm-d-Y', $wi_tab1_date_value );
+        if ( $wi_tab1_dt instanceof DateTime ) {
+            $wi_tab1_html5_date = $wi_tab1_dt->format( 'Y-m-d' );
+        } elseif ( preg_match( '/^\\d{4}-\\d{2}-\\d{2}$/', $wi_tab1_date_value ) ) {
+            $wi_tab1_html5_date = $wi_tab1_date_value;
+        }
+    }
+    ?>
+					<input type="date" class="inputField inputFieldDash elem wi-html5-datepicker" name="webinar_date" id="webinar_date"
+						value="<?php 
+    echo esc_attr( $wi_tab1_html5_date );
     ?>" />
 					<!-- Hidden input field -->
 					<input type="hidden" name="notify_current_user" id="notify_current_user" value="<?php 
@@ -641,15 +728,31 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 						<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 					</span>
 					<br clear="right" />
-					<input type="text" class="timepicker inputField inputFieldDash elem" 
-					name="webinar_start_time" 
-					id="webinar_start_time" 
-					value="<?php 
-    echo esc_html( webinarignition_get_localized_time( $webinar_data->webinar_start_time, $webinar_data ) );
+					<?php 
+    // A046: native HTML5 time input — always 24h "H:i" internally,
+    // display-format is shown in the live caption below (via JS).
+    $wi_time_24h = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::format_admin_time_24h( $webinar_data ) : (( !empty( $webinar_data->webinar_start_time ) ? $webinar_data->webinar_start_time : '' )) );
+    // Server-side caption (initial render, updated live by JS).
+    $wi_caption_local = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::format_display_datetime( $webinar_data ) : '' );
+    $wi_caption_tz = ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+    ?>
+					<input type="time"
+						class="wi-html5-timepicker inputField inputFieldDash elem"
+						name="webinar_start_time"
+						id="webinar_start_time"
+						step="60"
+						value="<?php 
+    echo esc_attr( $wi_time_24h );
     ?>"
-					data-time-format="<?php 
-    echo ( $webinar_data->time_format === 'H:i' ? 'H' : 'false' );
-    ?>" />
+						data-wi-nopickatime="1" />
+					<p class="wi-event-datetime-caption" id="wi_event_datetime_caption"
+						data-tz="<?php 
+    echo esc_attr( $wi_caption_tz );
+    ?>">
+						<?php 
+    echo esc_html( $wi_caption_local );
+    ?>
+					</p>
 				</div>
 				<div class="weDashSection">
 					<span class="weDashSectionTitle"><?php 
@@ -677,7 +780,8 @@ if ( $webinar_data->webinar_date == 'AUTO' ) {
 					</span>
 					<br clear="right" />
 					<?php 
-    $webinarTZ = ( isset( $webinar_data->webinar_timezone ) ? webinarignition_convert_utc_to_tzid( $webinar_data->webinar_timezone ) : '' );
+    // Normalize stored timezone via kernel (handles IANA + legacy numeric offsets).
+    $webinarTZ = ( isset( $webinar_data->webinar_timezone ) ? WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone ) : wp_timezone_string() );
     ?>
 
 					<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem webinar_timezone_b">
@@ -716,14 +820,14 @@ $statusCheck->is_registered = '';
 $statusCheck->title = 'Free';
 $statusCheck->member_area = '';
 $statusCheck->is_pending_activation = 1;
-$statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-$statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+$statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+$statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
 $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
 $shortcode_string_old = "[wi_webinar id=\"{$ID}\"]";
 $shortcode_string_link_old = sprintf( ' %s <a href="https://webinarignition.tawk.help/article/shortcode-sign-up-widget-wi_webinar-id105-outdated" target="_blank">%s</a>', esc_html__( 'Outdated', 'webinar-ignition' ), esc_html__( 'Read more', 'webinar-ignition' ) );
-$shortcode_string = $shortcode_string_new = '[wi_webinar_block id="' . $ID . '" block="reg_optin_section" readonly="false" background_color="example: transparent, #000" contrast_color="example: #fff"]';
+$shortcode_string = $shortcode_string_new = '[wi_webinar_block id="' . $ID . '" block="reg_optin_section" readonly="false" background_color="transparent" contrast_color="example: #fff"]';
 $shortcode_string_link = '';
 $is_eg_webinar = strtolower( $webinar_data->webinar_date ) === 'auto';
 $shortcode_string_link = sprintf( ' <a href="https://webinarignition.tawk.help/article/create-your-own-designed-webinar-landing-pages_webinar-registration-pages" target="_blank">%s</a>', esc_html__( 'Read more', 'webinar-ignition' ) );
@@ -788,56 +892,177 @@ if ( !empty( $pages ) ) {
             $selected = '';
             $i_class = 'icon-circle-blank';
         }
-        $selected_page_links[] = sprintf(
-            '<div class="wi_webinar_preview_box wi_webinar_preview_box_%d %s"><input data-page_url="%s" name="default_registration_page" class="default_registration_page" value="%d" type="radio" %s><i class="icon %s"></i>%s<a href="%s" target="_blank" class="wi_page_link"><i class="icon-external-link"></i> %s</a></div>',
-            $page_id,
-            $selected,
-            get_permalink( $page_id ),
-            $page_id,
-            $selected,
-            $i_class,
-            get_the_title( $page_id ),
-            get_permalink( $page_id ),
-            esc_html__( 'Preview', 'webinar-ignition' )
+        $selected_page_links[] = array(
+            'page_id'  => $page_id,
+            'selected' => $selected,
+            'i_class'  => $i_class,
         );
+    }
+    if ( !function_exists( 'wi_admin_registration_page_structure_icons' ) ) {
+        function wi_admin_registration_page_structure_icons(  $page_id, $campaign_id  ) {
+            $page_id = absint( $page_id );
+            $campaign_id = absint( $campaign_id );
+            $icons = array();
+            if ( $page_id <= 0 || 'page' !== get_post_type( $page_id ) ) {
+                return $icons;
+            }
+            $tpl_meta = (string) get_post_meta( $page_id, '_wp_page_template', true );
+            $has_tpl = ( function_exists( 'webinarignition_is_wi_registration_page_template_meta_value' ) ? webinarignition_is_wi_registration_page_template_meta_value( $tpl_meta ) : false !== strpos( $tpl_meta, 'page-webinar-registration' ) );
+            $mode = ( function_exists( 'wi_get_page_mode_for_post' ) ? wi_get_page_mode_for_post( $page_id, $campaign_id ) : (string) get_post_meta( $page_id, '_wi_page_mode', true ) );
+            $created = '1' === (string) get_post_meta( $page_id, '_wi_created_by_wi', true ) || '' !== (string) get_post_meta( $page_id, 'webinarignition_registration_page_number', true );
+            $has_sc = '1' === (string) get_post_meta( $page_id, 'webinarignition_has_sc_page', true ) || function_exists( 'wi_is_gb_sc_mode' ) && wi_is_gb_sc_mode( $mode );
+            $builder = function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $page_id );
+            if ( $created || 'gutenberg' === $mode ) {
+                $icons[] = array(
+                    'icon'  => 'icon-th-large',
+                    'label' => __( 'GB generated page content', 'webinar-ignition' ),
+                );
+            }
+            if ( $has_tpl ) {
+                $icons[] = array(
+                    'icon'  => 'icon-file-alt',
+                    'label' => __( 'WI page template selected', 'webinar-ignition' ),
+                );
+            } else {
+                $icons[] = array(
+                    'icon'  => 'icon-desktop',
+                    'label' => __( 'Theme/default page template selected', 'webinar-ignition' ),
+                );
+            }
+            if ( $has_sc ) {
+                $icons[] = array(
+                    'icon'  => 'icon-code',
+                    'label' => __( 'Custom shortcode/content mode', 'webinar-ignition' ),
+                );
+            }
+            if ( $builder ) {
+                $icons[] = array(
+                    'icon'  => 'icon-puzzle-piece',
+                    'label' => __( 'Builder-owned page runtime', 'webinar-ignition' ),
+                );
+            }
+            return $icons;
+        }
+
     }
     if ( !empty( $selected_page_links ) ) {
         ?>
-							<div class="wi_selected_pages_links_container">
-								<p>
-									<?php 
+				<div class="wi_selected_pages_links_container">
+						<p>
+							<?php 
         echo esc_html__( 'If you are using multiple registration pages, select the default registration page below.', 'webinar-ignition' );
         ?>
-								</p>
-								<div class="wi_selected_pages_links">
+							<span style="display:inline-block;margin-left:6px;font-size:11px;color:#666;"><?php 
+        echo esc_html__( '(HC, GB, Custom SC)', 'webinar-ignition' );
+        ?></span>
+						</p>
+						<div class="wi_selected_pages_links">
+							<?php 
+        foreach ( $selected_page_links as $link_data ) {
+            $_box_pid = (int) $link_data['page_id'];
+            $_box_selected = $link_data['selected'];
+            $_box_i_class = $link_data['i_class'];
+            $_box_page_url = esc_url( get_permalink( $_box_pid ) );
+            $_box_title = esc_html( get_the_title( $_box_pid ) );
+            $_box_label = ( function_exists( 'wi_admin_registration_page_type_label' ) ? wi_admin_registration_page_type_label( $_box_pid, (int) $webinar_data->id ) : __( 'HC', 'webinar-ignition' ) );
+            $_wi_needs_sc = function_exists( 'wi_registration_fallback_page_has_working_shortcode' ) && !wi_registration_fallback_page_has_working_shortcode( $_box_pid, (int) $webinar_data->id );
+            $_wi_edit_url = get_edit_post_link( $_box_pid, 'raw' );
+            $_wi_warn_msg = __( 'This page is selected for registration but has no WebinarIgnition shortcode (and is not a WI-created registration page). It cannot be used as the default fallback. Open the editor and insert the registration shortcode, then save.', 'webinar-ignition' );
+            $_wi_structure_icons = ( function_exists( 'wi_admin_registration_page_structure_icons' ) ? wi_admin_registration_page_structure_icons( $_box_pid, (int) $webinar_data->id ) : array() );
+            $_wi_structure_icon_color = ( 'checked' === $_box_selected ? '#ffffff' : '#50575e' );
+            ?>
+							<div class="wi_webinar_preview_box wi_webinar_preview_box_<?php 
+            echo esc_attr( $_box_pid );
+            ?> <?php 
+            echo esc_attr( $_box_selected );
+            ?>">
+								<input
+									data-page_url="<?php 
+            echo $_box_page_url;
+            ?>"
+									name="default_registration_page"
+									class="default_registration_page"
+									value="<?php 
+            echo esc_attr( $_box_pid );
+            ?>"
+									type="radio"
 									<?php 
-        foreach ( $selected_page_links as $link ) {
-            echo wp_kses( $link, array(
-                'div'   => array(
-                    'class' => array(),
-                ),
-                'input' => array(
-                    'data-page_url' => array(),
-                    'name'          => array(),
-                    'class'         => array(),
-                    'value'         => array(),
-                    'type'          => array(),
-                    'checked'       => true,
-                ),
-                'i'     => array(
-                    'class' => array(),
-                ),
-                'a'     => array(
-                    'href'   => array(),
-                    'target' => array(),
-                    'class'  => array(),
-                ),
-            ) );
+            checked( $_box_selected, 'checked' );
+            ?>
+								>
+								<i class="icon <?php 
+            echo esc_attr( $_box_i_class );
+            ?>"></i>
+								<span class="wi-reg-page-type-badge" style="display:inline-block;margin:0 7px 0 2px;padding:2px 7px;border-radius:999px;background:#f0f0f1;color:#1d2327;font-size:11px;font-weight:600;line-height:1.4;"><?php 
+            echo esc_html( $_box_label );
+            ?></span>
+								<?php 
+            if ( !empty( $_wi_structure_icons ) ) {
+                ?>
+									<span class="wi-reg-page-structure-icons" style="display:inline-flex;gap:5px;margin:0 7px 0 0;vertical-align:middle;color:<?php 
+                echo esc_attr( $_wi_structure_icon_color );
+                ?>;" aria-label="<?php 
+                esc_attr_e( 'Registration page structure', 'webinar-ignition' );
+                ?>">
+										<?php 
+                foreach ( $_wi_structure_icons as $_wi_structure_icon ) {
+                    ?>
+											<i class="<?php 
+                    echo esc_attr( $_wi_structure_icon['icon'] );
+                    ?>" title="<?php 
+                    echo esc_attr( $_wi_structure_icon['label'] );
+                    ?>" aria-label="<?php 
+                    echo esc_attr( $_wi_structure_icon['label'] );
+                    ?>"></i>
+										<?php 
+                }
+                ?>
+									</span>
+								<?php 
+            }
+            ?>
+								<?php 
+            echo $_box_title;
+            ?>
+								<?php 
+            if ( $_wi_needs_sc ) {
+                ?>
+									<button
+										type="button"
+										class="button-link wi-reg-default-sc-warn"
+										style="margin-left:6px;color:#dba617;vertical-align:middle;"
+										data-wi-msg="<?php 
+                echo esc_attr( $_wi_warn_msg );
+                ?>"
+										data-edit-url="<?php 
+                echo esc_url( ( $_wi_edit_url ? $_wi_edit_url : '' ) );
+                ?>"
+										data-view-url="<?php 
+                echo esc_url( get_permalink( $_box_pid ) );
+                ?>"
+										title="<?php 
+                esc_attr_e( 'Missing shortcode — click for details', 'webinar-ignition' );
+                ?>"
+									>
+										<i class="icon-warning-sign"></i>
+									</button>
+								<?php 
+            }
+            ?>
+								<a href="<?php 
+            echo $_box_page_url;
+            ?>" target="_blank" class="wi_page_link">
+									<i class="icon-external-link"></i> <?php 
+            echo esc_html__( 'Preview', 'webinar-ignition' );
+            ?>
+								</a>
+							</div>
+							<?php 
         }
         ?>
-								</div>
-							</div>
-						<?php 
+						</div>
+					</div>
+				<?php 
     }
     ?>
 						<?php 
@@ -1116,9 +1341,28 @@ esc_html_e( 'Copy & paste this code to the target website: Open the WebinarIgnit
 ?></p>
 		<textarea onclick="this.select()"
 			style="width:100%; height:250px;"><?php 
-echo esc_textarea( wp_json_encode( $webinar_data, JSON_PRETTY_PRINT ) );
+$wi_export_payload = $webinar_data;
+if ( is_object( $wi_export_payload ) ) {
+    $wi_export_payload = clone $wi_export_payload;
+} else {
+    $wi_export_payload = (object) (array) $wi_export_payload;
+}
+$wi_export_cid = ( isset( $data->ID ) ? (int) $data->ID : 0 );
+if ( $wi_export_cid && function_exists( 'wi_get_page_mode' ) ) {
+    $wi_export_payload->wi_page_mode = wi_get_page_mode( $wi_export_cid );
+}
+if ( $wi_export_cid && function_exists( 'wi_get_campaign_type' ) ) {
+    $wi_export_payload->campaign_type = wi_get_campaign_type( $wi_export_cid );
+    $wi_export_payload->wi_detection = array(
+        'version'  => 1,
+        'family'   => wi_get_campaign_type( $wi_export_cid ),
+        'source'   => 'export',
+        'baseline' => '4.07.68-compatible',
+    );
+}
+echo esc_textarea( wp_json_encode( $wi_export_payload, JSON_PRETTY_PRINT ) );
 ?></textarea>
 	</div>
 
-
 </div>
+

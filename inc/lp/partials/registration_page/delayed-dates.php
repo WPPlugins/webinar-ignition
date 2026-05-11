@@ -32,7 +32,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	$dateTime     = webinarignition_make_delayed_date( $webinar_data );
 	$tz_abbr      = $dateTime->format( 'T' );
 	$date_format  = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
-	$delayed_date = webinarignition_get_translated_date( $dateTime->format($date_format), 'm-d-Y', $date_format );
+	$delayed_date = wp_date( $date_format, $dateTime->getTimestamp() );
 	?>
 
 
@@ -62,7 +62,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			<?php endif; ?>
 			>
 		<?php
-		echo esc_html( $webinar_data->auto_time_delayed ) . ' ';
+		echo esc_html( webinarignition_auto_custom_time( $webinar_data, $webinar_data->auto_time_delayed ) ) . ' ';
 		if ( 'user_specific' !== $webinar_data->delayed_timezone_type ) {
 			echo esc_html( $tz_abbr );
 		} else {
@@ -105,6 +105,6 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			}
 			?>
 					">
-	<input type="hidden" id="today_date" value="<?php echo esc_html( gmdate( 'Y-m-d' ) ); ?>">
+	<input type="hidden" id="today_date" value="<?php echo esc_html( wp_date( 'Y-m-d', time() ) ); ?>">
 	<br clear="left"/>
 </div>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Template Name: Webinar Registration (No Header/Footer)
+ * Template Name: WebinarIgnition
  * 
  * Custom page template for webinar registration pages
  * This template removes the header and footer for a clean registration experience

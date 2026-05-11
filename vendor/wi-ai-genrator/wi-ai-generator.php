@@ -1208,6 +1208,14 @@ class WI_AI_Generator {
 	}
 
 	private function merge_content_into_template( $template, $ai_content, $wizard_session ) {
+		// A046: WiEventSchedule lives in core; vendor AI merge may run before the class is autoloaded.
+		if ( ! class_exists( 'WiEventSchedule', false ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+			$wi_ev_file = WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-event-schedule.php';
+			if ( is_readable( $wi_ev_file ) ) {
+				require_once $wi_ev_file;
+			}
+		}
+
 		if ( ! isset( $ai_content['content'] ) || ! is_array( $ai_content['content'] ) ) {
 			return $template;
 		}
@@ -1571,23 +1579,53 @@ class WI_AI_Generator {
 			$template['import_type'] = $base_template['import_type'];
 		}
 
-		// For live webinars, set date to 2 days from today (format: MM-DD-YYYY to match base template)
+		// For live webinars set date to 2 days from now in WP site timezone, not server UTC.
 		if ( $webinar_type === 'live' ) {
-			$two_days_later = date_create( '+2 days' );
-			if ( $two_days_later ) {
-				// Format: MM-DD-YYYY (e.g., "12-13-2025") to match base template format
-				$date_formatted = $two_days_later->format( 'm-d-Y' );
-				$template['webinar_date'] = $date_formatted;
-				$template['webinar_date_submit'] = $date_formatted;
+			$wi_site_tz      = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+			$two_days_later  = ( new DateTimeImmutable( 'now', $wi_site_tz ) )->modify( '+2 days' );
+			$date_formatted  = $two_days_later->format( 'm-d-Y' );
+			$template['webinar_date']        = $date_formatted;
+			$template['webinar_date_submit'] = $date_formatted;
+
+			// Default timezone to site IANA identifier when template lacks one.
+			if ( empty( $template['webinar_timezone'] ) && class_exists( 'WiEventSchedule' ) ) {
+				$template['webinar_timezone'] = WiEventSchedule::normalize_tz( wp_timezone_string() );
+			} elseif ( empty( $template['webinar_timezone'] ) ) {
+				$template['webinar_timezone'] = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : 'UTC';
 			}
 		}
 
-		// Use AI-provided webinar start time if available
+		// Use AI-provided webinar start time if available.
 		$ai_start_time = $this->get_first_non_empty( $ai_data, array( 'webinar_start_time', 'start_time' ) );
 		if ( $ai_start_time !== null && ! empty( trim( $ai_start_time ) ) ) {
 			$time_value = sanitize_text_field( trim( $ai_start_time ) );
-			$template['webinar_start_time'] = $time_value;
+			// Normalise to H:i via kernel for consistent storage (avoids "09:30 AM" format drift).
+			if ( class_exists( 'WiEventSchedule' ) ) {
+				$normalised_time = WiEventSchedule::normalize_time_string( $time_value );
+				if ( ! empty( $normalised_time ) ) {
+					$time_value = $normalised_time;
+				}
+			}
+			$template['webinar_start_time']        = $time_value;
 			$template['webinar_start_time_submit'] = $time_value;
+		}
+
+		// After all fields are assembled, compute and store the canonical UTC moment.
+		if (
+			$webinar_type === 'live' &&
+			class_exists( 'WiEventSchedule' ) &&
+			! empty( $template['webinar_date'] ) &&
+			! empty( $template['webinar_start_time'] )
+		) {
+			$wi_tz_raw = isset( $template['webinar_timezone'] ) ? $template['webinar_timezone'] : wp_timezone_string();
+			$wi_ev = WiEventSchedule::prepare_live_event(
+				$template['webinar_date'],
+				$template['webinar_start_time'],
+				$wi_tz_raw,
+				intval( $template['webinar_start_duration'] ?? 60 )
+			);
+			$template['webinar_event_start_gmt'] = $wi_ev['webinar_event_start_gmt'];
+			$template['webinar_timezone']        = $wi_ev['webinar_timezone'];
 		}
 
 		return $template;
@@ -1656,23 +1694,16 @@ class WI_AI_Generator {
 		$final_cta_headline  = isset( $lp_copy['final_cta_headline'] ) ? $lp_copy['final_cta_headline'] : '';
 		$final_cta_description = isset( $lp_copy['final_cta_description'] ) ? $lp_copy['final_cta_description'] : '';
 
-		// Template 1 & 2: replace placeholders
+		// Template 1 & 2: replace placeholders unconditionally so no raw tokens leak to the frontend.
+		// Empty AI values become empty strings; the final safety-net (see below) strips any LP token that might remain.
 		foreach ( array( 'template_1', 'template_2' ) as $tpl_key ) {
 			if ( isset( $pages[ $tpl_key ]['content'] ) ) {
 				$c = $pages[ $tpl_key ]['content'];
-				
-				// Basic text replacements
-				if ( $hero_headline ) {
-					$c = str_replace( '{HERO_HEADLINE}', esc_html( $hero_headline ), $c );
-				}
-				if ( $hero_subheadline ) {
-					$c = str_replace( '{HERO_SUBHEADLINE}', esc_html( $hero_subheadline ), $c );
-				}
-				if ( $about_description ) {
-					$c = str_replace( '{ABOUT_DESCRIPTION}', esc_html( $about_description ), $c );
-				}
-				
-				// Image replacements - always replace placeholders, even if empty (to remove placeholder)
+
+				$c = str_replace( '{HERO_HEADLINE}',    esc_html( $hero_headline ),    $c );
+				$c = str_replace( '{HERO_SUBHEADLINE}', esc_html( $hero_subheadline ), $c );
+				$c = str_replace( '{ABOUT_DESCRIPTION}', esc_html( $about_description ), $c );
+
 				if ( $tpl_key === 'template_1' ) {
 					$fallback_id = abs( crc32( 'template1_profile' . time() ) ) % 1000;
 					$fallback_url = 'https://picsum.photos/seed/' . $fallback_id . '/800/600';
@@ -1683,140 +1714,69 @@ class WI_AI_Generator {
 					$fallback_url = 'https://picsum.photos/seed/' . $fallback_id . '/800/600';
 					$c = str_replace( '{IMAGE_PROFILE_2}', $image_profile_2 ? $image_profile_2 : $fallback_url, $c );
 				}
-				
-				$pages[ $tpl_key ]['content'] = $c;
+
+				$pages[ $tpl_key ]['content'] = $this->strip_unfilled_lp_tokens( $c );
 			}
 		}
 
-		// Template 3: replace all placeholders with AI-generated content
+		// Template 3: replace all LP placeholders with AI copy — always, even when empty.
 		if ( isset( $pages['template_3']['content'] ) ) {
 			$c = $pages['template_3']['content'];
+
+			$c = str_replace( '{HERO_HEADLINE}',              esc_html( $hero_headline ),            $c );
+			$c = str_replace( '{HERO_SUBHEADLINE}',           esc_html( $hero_subheadline ),         $c );
+			$c = str_replace( '{ABOUT_TITLE}',                esc_html( $about_title ),              $c );
+			$c = str_replace( '{ABOUT_DESCRIPTION}',          wp_kses_post( $about_description ),    $c );
+			$c = str_replace( '{KEY_LEARNINGS_LABEL}',        esc_html( $key_learnings_label ),      $c );
+			$c = str_replace( '{INSTRUCTOR_LABEL}',           esc_html( $instructor_label ),         $c );
+			$c = str_replace( '{INSTRUCTOR_NAME}',            esc_html( $instructor_name ),          $c );
+			$c = str_replace( '{INSTRUCTOR_TITLE}',           esc_html( $instructor_title ),         $c );
+			$c = str_replace( '{INSTRUCTOR_BIO}',             wp_kses_post( $instructor_bio ),       $c );
+			$c = str_replace( '{WEBINAR_INCLUDES_LABEL}',     esc_html( $webinar_includes_label ),   $c );
+			$c = str_replace( '{CTA_BUTTON_TEXT}',            esc_html( $cta_button_text ),          $c );
+			$c = str_replace( '{FAQ_SECTION_TITLE}',          esc_html( $faq_section_title ),        $c );
+			$c = str_replace( '{FAQ_SECTION_DESCRIPTION}',    esc_html( $faq_section_description ),  $c );
+			$c = str_replace( '{TESTIMONIALS_SECTION_TITLE}', esc_html( $testimonials_section_title ),       $c );
+			$c = str_replace( '{TESTIMONIALS_SECTION_DESCRIPTION}', esc_html( $testimonials_section_description ), $c );
+			$c = str_replace( '{TESTIMONIAL_TEXT}',           esc_html( $testimonial_text ),         $c );
+			$c = str_replace( '{TESTIMONIAL_AUTHOR}',         esc_html( $testimonial_author ),       $c );
+			$c = str_replace( '{FEATURES_SECTION_TITLE}',     esc_html( $features_section_title ),   $c );
+			$c = str_replace( '{FEATURES_SECTION_DESCRIPTION}', esc_html( $features_section_description ), $c );
+			$c = str_replace( '{FINAL_CTA_HEADLINE}',         esc_html( $final_cta_headline ),       $c );
+			$c = str_replace( '{FINAL_CTA_DESCRIPTION}',      esc_html( $final_cta_description ),    $c );
 			
-			// Basic text replacements
-			if ( $hero_headline ) {
-				$c = str_replace( '{HERO_HEADLINE}', esc_html( $hero_headline ), $c );
+			// Array replacements — always fill all slots so leftover indexes don't leak as raw tokens.
+			for ( $i = 0; $i < 3; $i++ ) {
+				$val = isset( $key_learnings[ $i ] ) ? $key_learnings[ $i ] : '';
+				$c = str_replace( '{KEY_LEARNING_' . ( $i + 1 ) . '}', esc_html( $val ), $c );
 			}
-			if ( $hero_subheadline ) {
-				$c = str_replace( '{HERO_SUBHEADLINE}', esc_html( $hero_subheadline ), $c );
+			for ( $i = 0; $i < 4; $i++ ) {
+				$val = isset( $webinar_includes[ $i ] ) ? $webinar_includes[ $i ] : '';
+				$c = str_replace( '{WEBINAR_INCLUDE_' . ( $i + 1 ) . '}', esc_html( $val ), $c );
 			}
-			if ( $about_title ) {
-				$c = str_replace( '{ABOUT_TITLE}', esc_html( $about_title ), $c );
-			}
-			if ( $about_description ) {
-				$c = str_replace( '{ABOUT_DESCRIPTION}', wp_kses_post( $about_description ), $c );
-			}
-			if ( $key_learnings_label ) {
-				$c = str_replace( '{KEY_LEARNINGS_LABEL}', esc_html( $key_learnings_label ), $c );
-			}
-			if ( $instructor_label ) {
-				$c = str_replace( '{INSTRUCTOR_LABEL}', esc_html( $instructor_label ), $c );
-			}
-			if ( $instructor_name ) {
-				$c = str_replace( '{INSTRUCTOR_NAME}', esc_html( $instructor_name ), $c );
-			}
-			if ( $instructor_title ) {
-				$c = str_replace( '{INSTRUCTOR_TITLE}', esc_html( $instructor_title ), $c );
-			}
-			if ( $instructor_bio ) {
-				$c = str_replace( '{INSTRUCTOR_BIO}', wp_kses_post( $instructor_bio ), $c );
-			}
-			if ( $webinar_includes_label ) {
-				$c = str_replace( '{WEBINAR_INCLUDES_LABEL}', esc_html( $webinar_includes_label ), $c );
-			}
-			if ( $cta_button_text ) {
-				$c = str_replace( '{CTA_BUTTON_TEXT}', esc_html( $cta_button_text ), $c );
-			}
-			if ( $faq_section_title ) {
-				$c = str_replace( '{FAQ_SECTION_TITLE}', esc_html( $faq_section_title ), $c );
-			}
-			if ( $faq_section_description ) {
-				$c = str_replace( '{FAQ_SECTION_DESCRIPTION}', esc_html( $faq_section_description ), $c );
-			}
-			if ( $testimonials_section_title ) {
-				$c = str_replace( '{TESTIMONIALS_SECTION_TITLE}', esc_html( $testimonials_section_title ), $c );
-			}
-			if ( $testimonials_section_description ) {
-				$c = str_replace( '{TESTIMONIALS_SECTION_DESCRIPTION}', esc_html( $testimonials_section_description ), $c );
-			}
-			if ( $testimonial_text ) {
-				$c = str_replace( '{TESTIMONIAL_TEXT}', esc_html( $testimonial_text ), $c );
-			}
-			if ( $testimonial_author ) {
-				$c = str_replace( '{TESTIMONIAL_AUTHOR}', esc_html( $testimonial_author ), $c );
-			}
-			if ( $features_section_title ) {
-				$c = str_replace( '{FEATURES_SECTION_TITLE}', esc_html( $features_section_title ), $c );
-			}
-			if ( $features_section_description ) {
-				$c = str_replace( '{FEATURES_SECTION_DESCRIPTION}', esc_html( $features_section_description ), $c );
-			}
-			if ( $final_cta_headline ) {
-				$c = str_replace( '{FINAL_CTA_HEADLINE}', esc_html( $final_cta_headline ), $c );
-			}
-			if ( $final_cta_description ) {
-				$c = str_replace( '{FINAL_CTA_DESCRIPTION}', esc_html( $final_cta_description ), $c );
+			for ( $i = 0; $i < 6; $i++ ) {
+				$val = isset( $features[ $i ] ) ? $features[ $i ] : '';
+				$c = str_replace( '{FEATURE_' . ( $i + 1 ) . '}', esc_html( $val ), $c );
 			}
 			
-			// Array replacements - Key Learnings
-			if ( ! empty( $key_learnings ) ) {
-				for ( $i = 0; $i < 3; $i++ ) {
-					if ( isset( $key_learnings[ $i ] ) ) {
-						$c = str_replace( '{KEY_LEARNING_' . ( $i + 1 ) . '}', esc_html( $key_learnings[ $i ] ), $c );
-					}
-				}
+			// Instructor Achievements — always replace the three slots.
+			$achievement_1 = isset( $instructor_achievements[0] ) ? $instructor_achievements[0] : '';
+			if ( $achievement_1 && preg_match( '/^(.+?)[:–-]\s*(.+)$/', $achievement_1, $matches ) ) {
+				$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( trim( $matches[1] ) ), $c );
+				$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', esc_html( trim( $matches[2] ) ), $c );
+			} else {
+				$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( $achievement_1 ), $c );
+				$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', '', $c );
 			}
-			
-			// Array replacements - Webinar Includes
-			if ( ! empty( $webinar_includes ) ) {
-				for ( $i = 0; $i < 4; $i++ ) {
-					if ( isset( $webinar_includes[ $i ] ) ) {
-						$c = str_replace( '{WEBINAR_INCLUDE_' . ( $i + 1 ) . '}', esc_html( $webinar_includes[ $i ] ), $c );
-					}
-				}
-			}
-			
-			// Array replacements - Features
-			if ( ! empty( $features ) ) {
-				for ( $i = 0; $i < 6; $i++ ) {
-					if ( isset( $features[ $i ] ) ) {
-						$c = str_replace( '{FEATURE_' . ( $i + 1 ) . '}', esc_html( $features[ $i ] ), $c );
-					}
-				}
-			}
-			
-			// Array replacements - Instructor Achievements
-			if ( ! empty( $instructor_achievements ) ) {
-				if ( isset( $instructor_achievements[0] ) ) {
-					// Split achievement into label and value if it contains a colon or dash
-					$achievement_1 = $instructor_achievements[0];
-					if ( preg_match( '/^(.+?)[:–-]\s*(.+)$/', $achievement_1, $matches ) ) {
-						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( trim( $matches[1] ) ), $c );
-						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', esc_html( trim( $matches[2] ) ), $c );
-					} else {
-						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', esc_html( $achievement_1 ), $c );
-						$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', '', $c );
-					}
-				}
-				if ( isset( $instructor_achievements[1] ) ) {
-					$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_2_VALUE}', esc_html( $instructor_achievements[1] ), $c );
-				}
-			}
-			
-			// FAQ items - replace placeholders
-			if ( ! empty( $faq_items ) ) {
-				for ( $i = 0; $i < 4; $i++ ) {
-					if ( isset( $faq_items[ $i ] ) && is_array( $faq_items[ $i ] ) ) {
-						$question = isset( $faq_items[ $i ]['question'] ) ? $faq_items[ $i ]['question'] : '';
-						$answer   = isset( $faq_items[ $i ]['answer'] ) ? $faq_items[ $i ]['answer'] : '';
-						
-						if ( $question ) {
-							$c = str_replace( '{FAQ_QUESTION_' . ( $i + 1 ) . '}', esc_html( $question ), $c );
-						}
-						if ( $answer ) {
-							$c = str_replace( '{FAQ_ANSWER_' . ( $i + 1 ) . '}', esc_html( $answer ), $c );
-						}
-					}
-				}
+			$achievement_2 = isset( $instructor_achievements[1] ) ? $instructor_achievements[1] : '';
+			$c = str_replace( '{INSTRUCTOR_ACHIEVEMENT_2_VALUE}', esc_html( $achievement_2 ), $c );
+
+			// FAQ items — always replace all four slots.
+			for ( $i = 0; $i < 4; $i++ ) {
+				$question = isset( $faq_items[ $i ]['question'] ) ? $faq_items[ $i ]['question'] : '';
+				$answer   = isset( $faq_items[ $i ]['answer'] )   ? $faq_items[ $i ]['answer']   : '';
+				$c = str_replace( '{FAQ_QUESTION_' . ( $i + 1 ) . '}', esc_html( $question ), $c );
+				$c = str_replace( '{FAQ_ANSWER_'   . ( $i + 1 ) . '}', esc_html( $answer ),   $c );
 			}
 			
 			// Image replacements for template 3 - always replace placeholders, even if empty (to remove placeholder)
@@ -1830,11 +1790,46 @@ class WI_AI_Generator {
 			$c = str_replace( '{IMAGE_INSTRUCTOR_SECTION}', $image_instructor_section ? $image_instructor_section : 'https://picsum.photos/seed/' . $fallback_section_id . '/800/600', $c );
 			$c = str_replace( '{IMAGE_INSTRUCTOR_PROFILE}', $image_instructor_profile ? $image_instructor_profile : 'https://picsum.photos/seed/' . $fallback_profile_id . '/800/600', $c );
 			$c = str_replace( '{IMAGE_INSTRUCTOR_BIO}', $image_instructor_bio ? $image_instructor_bio : 'https://picsum.photos/seed/' . $fallback_bio_id . '/800/600', $c );
-			
-			$pages['template_3']['content'] = $c;
+
+			$pages['template_3']['content'] = $this->strip_unfilled_lp_tokens( $c );
 		}
 
 		return $pages;
+	}
+
+	/**
+	 * Safety net: remove any LP (landing-page) placeholder tokens that somehow survived the replacement loop.
+	 *
+	 * Runtime tokens the webinar room / emails rely on at render time (e.g. {FIRSTNAME}, {TITLE}, {DATE},
+	 * {HOST}, {LINK}, {YEAR}, {FULLNAME}, {EMAIL}, {ATTENDEE}, {ANSWER}, {QUESTION}, {SUPPORTNAME},
+	 * {AFFILIATE}) are deliberately left intact.
+	 */
+	private function strip_unfilled_lp_tokens( $content ) {
+		if ( ! is_string( $content ) || $content === '' ) {
+			return $content;
+		}
+
+		$lp_tokens = array(
+			'{HERO_HEADLINE}', '{HERO_SUBHEADLINE}',
+			'{ABOUT_TITLE}', '{ABOUT_DESCRIPTION}',
+			'{KEY_LEARNINGS_LABEL}', '{KEY_LEARNING_1}', '{KEY_LEARNING_2}', '{KEY_LEARNING_3}',
+			'{INSTRUCTOR_LABEL}', '{INSTRUCTOR_NAME}', '{INSTRUCTOR_TITLE}', '{INSTRUCTOR_BIO}',
+			'{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', '{INSTRUCTOR_ACHIEVEMENT_2_VALUE}',
+			'{WEBINAR_INCLUDES_LABEL}', '{WEBINAR_INCLUDE_1}', '{WEBINAR_INCLUDE_2}', '{WEBINAR_INCLUDE_3}', '{WEBINAR_INCLUDE_4}',
+			'{CTA_BUTTON_TEXT}',
+			'{FAQ_SECTION_TITLE}', '{FAQ_SECTION_DESCRIPTION}',
+			'{FAQ_QUESTION_1}', '{FAQ_QUESTION_2}', '{FAQ_QUESTION_3}', '{FAQ_QUESTION_4}',
+			'{FAQ_ANSWER_1}', '{FAQ_ANSWER_2}', '{FAQ_ANSWER_3}', '{FAQ_ANSWER_4}',
+			'{TESTIMONIALS_SECTION_TITLE}', '{TESTIMONIALS_SECTION_DESCRIPTION}',
+			'{TESTIMONIAL_TEXT}', '{TESTIMONIAL_AUTHOR}',
+			'{FEATURES_SECTION_TITLE}', '{FEATURES_SECTION_DESCRIPTION}',
+			'{FEATURE_1}', '{FEATURE_2}', '{FEATURE_3}', '{FEATURE_4}', '{FEATURE_5}', '{FEATURE_6}',
+			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}',
+			'{IMAGE_CONTENT}', '{IMAGE_INSTRUCTOR_SECTION}', '{IMAGE_INSTRUCTOR_PROFILE}', '{IMAGE_INSTRUCTOR_BIO}',
+			'{IMAGE_PROFILE_1}', '{IMAGE_PROFILE_2}',
+		);
+
+		return str_replace( $lp_tokens, '', $content );
 	}
 
 	/**
@@ -2078,3 +2073,51 @@ class WI_AI_Generator {
 if ( class_exists( 'WI_AI_Generator' ) ) {
 	WI_AI_Generator::get_instance();
 }
+
+/**
+ * Frontend safety net: strip LP placeholder tokens from rendered content.
+ *
+ * Protects already-created AI-generated registration pages whose post_content
+ * still contains literal tokens like {HERO_HEADLINE}, {ABOUT_DESCRIPTION},
+ * {TESTIMONIAL_TEXT}, etc. because the AI response didn't cover those fields.
+ *
+ * Only LP (landing-page) tokens are stripped. Runtime tokens used by the
+ * webinar room / emails (e.g. {FIRSTNAME}, {TITLE}, {DATE}, {HOST}, {LINK},
+ * {YEAR}, {FULLNAME}, {EMAIL}, {ATTENDEE}, {ANSWER}, {QUESTION},
+ * {SUPPORTNAME}, {AFFILIATE}) are left intact.
+ */
+if ( ! function_exists( 'wi_ai_strip_lp_tokens_from_content' ) ) {
+	function wi_ai_strip_lp_tokens_from_content( $content ) {
+		if ( ! is_string( $content ) || $content === '' ) {
+			return $content;
+		}
+		// Quick bailout: avoid array replace on content without any curly-brace token.
+		if ( strpos( $content, '{' ) === false ) {
+			return $content;
+		}
+		static $lp_tokens = array(
+			'{HERO_HEADLINE}', '{HERO_SUBHEADLINE}',
+			'{ABOUT_TITLE}', '{ABOUT_DESCRIPTION}',
+			'{KEY_LEARNINGS_LABEL}', '{KEY_LEARNING_1}', '{KEY_LEARNING_2}', '{KEY_LEARNING_3}',
+			'{INSTRUCTOR_LABEL}', '{INSTRUCTOR_NAME}', '{INSTRUCTOR_TITLE}', '{INSTRUCTOR_BIO}',
+			'{INSTRUCTOR_ACHIEVEMENT_1_LABEL}', '{INSTRUCTOR_ACHIEVEMENT_1_VALUE}', '{INSTRUCTOR_ACHIEVEMENT_2_VALUE}',
+			'{WEBINAR_INCLUDES_LABEL}', '{WEBINAR_INCLUDE_1}', '{WEBINAR_INCLUDE_2}', '{WEBINAR_INCLUDE_3}', '{WEBINAR_INCLUDE_4}',
+			'{CTA_BUTTON_TEXT}',
+			'{FAQ_SECTION_TITLE}', '{FAQ_SECTION_DESCRIPTION}',
+			'{FAQ_QUESTION_1}', '{FAQ_QUESTION_2}', '{FAQ_QUESTION_3}', '{FAQ_QUESTION_4}',
+			'{FAQ_ANSWER_1}', '{FAQ_ANSWER_2}', '{FAQ_ANSWER_3}', '{FAQ_ANSWER_4}',
+			'{TESTIMONIALS_SECTION_TITLE}', '{TESTIMONIALS_SECTION_DESCRIPTION}',
+			'{TESTIMONIAL_TEXT}', '{TESTIMONIAL_AUTHOR}',
+			'{FEATURES_SECTION_TITLE}', '{FEATURES_SECTION_DESCRIPTION}',
+			'{FEATURE_1}', '{FEATURE_2}', '{FEATURE_3}', '{FEATURE_4}', '{FEATURE_5}', '{FEATURE_6}',
+			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}',
+			'{IMAGE_CONTENT}', '{IMAGE_INSTRUCTOR_SECTION}', '{IMAGE_INSTRUCTOR_PROFILE}', '{IMAGE_INSTRUCTOR_BIO}',
+			'{IMAGE_PROFILE_1}', '{IMAGE_PROFILE_2}',
+		);
+		return str_replace( $lp_tokens, '', $content );
+	}
+
+	add_filter( 'the_content', 'wi_ai_strip_lp_tokens_from_content', 9999 );
+	add_filter( 'the_excerpt', 'wi_ai_strip_lp_tokens_from_content', 9999 );
+}
+

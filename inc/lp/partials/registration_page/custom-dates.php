@@ -29,11 +29,25 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 }
 
 if ( function_exists( 'wi_get_shortcode_background_color_style' ) ) {
-    $inline_style .= wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
+	$inline_style .= wi_get_shortcode_background_color_style( $webinarignition_shortcode_params, $webinar_data->id );
 }
+
+/*
+ * FSE / normal pages: webinar-modern + theme rules add horizontal padding to `.eventDate` while
+ * `.optinFormArea` stays flush inside `.wi-sc-form-wrap--flat` — “Select date” looks narrower than fields.
+ * Inline wins over late theme CSS; skip dedicated registration landing (body class restores 1rem via CSS).
+ */
+if ( ! in_array( 'wi-wb-registration-landing', get_body_class(), true ) ) {
+	$inline_style .= 'padding-left:0 !important;padding-right:0 !important;';
+}
+
 switch_to_locale( $webinar_data->webinar_lang );
 unload_textdomain( 'webinar-ignition' );
 load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+
+$auto_translate_headline1    = isset( $webinar_data->auto_translate_headline1 ) ? $webinar_data->auto_translate_headline1 : '';
+$auto_translate_subheadline1 = isset( $webinar_data->auto_translate_subheadline1 ) ? $webinar_data->auto_translate_subheadline1 : '';
+$auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) ? $webinar_data->auto_translate_headline2 : '';
 
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 ?>
@@ -43,31 +57,17 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 		<?php
 		if ( ! $is_compact ) {
 			?>
-			<label 
-				for="webinar_start_date" 
-				class="wi-label" 
-				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
-			>
-				
-					<?php
-					webinarignition_display(
-						$webinar_data->auto_translate_headline1,
-						__( 'Choose A Date To Attend', 'webinar-ignition' )
-					);
-					?>
-				
-					<h5 
-					class="autoSubTitle"
-					style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
-					>
-					<?php
-					webinarignition_display(
-						$webinar_data->auto_translate_subheadline1,
-						__( 'Select a date that best suits your schedule', 'webinar-ignition' )
-					);
-					?>
-				</h5>
-			</label>
+			<label for="webinar_start_date" class="wi-label" style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"><?php
+				webinarignition_display(
+					$auto_translate_headline1,
+					__( 'Select date', 'webinar-ignition' )
+				);
+			if ( ! empty( $auto_translate_subheadline1 ) ) {
+				?><h5 class="autoSubTitle" style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"><?php
+					webinarignition_display( $auto_translate_subheadline1 );
+				?></h5><?php
+			}
+			?></label>
 			<?php
 		}//end if
 		?>
@@ -82,18 +82,12 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 			<?php
 			if ( ! $is_compact ) {
 				?>
-				
-				<label 
-    for="webinar_start_time" 
-    class="wi-label" 
-    style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
->
-    <?php webinarignition_display( 
-        $webinar_data->auto_translate_headline2, 
-        __( 'What Time Is Best For You', 'webinar-ignition' ) 
-    ); ?>
-</label>
-
+				<label for="webinar_start_time" class="wi-label" style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"><?php
+					webinarignition_display(
+						$auto_translate_headline2,
+						__( 'Best time?', 'webinar-ignition' )
+					);
+				?></label>
 				<?php
 			}
 			?>
@@ -159,7 +153,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 		id="webinar_timezone"
 		value="<?php echo 'fixed' === $webinar_data->auto_timezone_type ? esc_html( $webinar_data->auto_timezone_custom ) : ''; ?>"
 	>
-	<input type="hidden" id="today_date" value="<?php echo esc_html( gmdate( 'Y-m-d' ) ); ?>">
+	<input type="hidden" id="today_date" value="<?php echo esc_html( wp_date( 'Y-m-d', time() ) ); ?>">
 </div>
 
 <?php

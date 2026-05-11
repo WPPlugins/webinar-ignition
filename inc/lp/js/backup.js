@@ -37,23 +37,22 @@ if ( playerRoot ) {
 		}
 	}
 
-	//Immediate autoplay stopped working in chrome,
-	//Workaround: Play the video programmatically, few seconds after player is ready,
-	// and detect if that fails then do autoplay in muted mode.
+	// Autoplay muted only; on load show Unmute only (see assets/webinarignition-thank-you-page.js).
 	wi_ctaVideoPlayer.ready(function() {
 		setTimeout(function() {
 
-			wi_ctaVideoPlayer.fluid('true')
+			wi_ctaVideoPlayer.fluid('true');
 
-			wi_videojs_do_autoplay(wi_ctaVideoPlayer, false, function() {
-				jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+			jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').hide();
+			jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+
+			wi_videojs_do_autoplay(wi_ctaVideoPlayer, true, function() {
+				jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+				jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
 			}, function(error) {
 				console.log(error);
-				wi_videojs_do_autoplay(wi_ctaVideoPlayer, true, function() {
-					jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
-				}, function(error) {
-					console.log(error);
-				});
+				jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+				jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
 			});
 
 		}, 500);

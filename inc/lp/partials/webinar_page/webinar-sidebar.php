@@ -219,13 +219,15 @@ if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) >
 										<div id="orderBTNArea_<?php echo absint( $index ); ?>">
 											<?php
 											if ( ! empty( $single_action['auto_action_url'] ) ) :
-												$btn_id     = wp_unique_id( 'orderBTN_' );
-												$bg_color   = empty( $single_action['replay_order_color'] ) ? '#6BBA40' : $single_action['replay_order_color'];
-												$text_color = webinarignition_get_text_color_from_bg_color( $bg_color );
+												$btn_id            = wp_unique_id( 'orderBTN_' );
+												$wi_fse_native_cta = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
+												$bg_color          = empty( $single_action['replay_order_color'] ) ? '#6BBA40' : $single_action['replay_order_color'];
+												$text_color        = webinarignition_get_text_color_from_bg_color( $bg_color );
 
 												$hover_color      = webinarignition_get_hover_color_from_bg_color( $bg_color );
 												$text_hover_color = webinarignition_get_text_color_from_bg_color( $hover_color );
-												?>
+												if ( ! $wi_fse_native_cta ) :
+													?>
 												<style>
 													#<?php echo esc_html( $btn_id ); ?> {
 														background-color: <?php echo esc_html( $bg_color ); ?>;
@@ -238,7 +240,14 @@ if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) >
 														color: <?php echo esc_html( $text_hover_color ); ?>;
 													}
 												</style>
-												<a href="<?php webinarignition_display( $single_action['auto_action_url'], '#' ); ?>" id="<?php echo esc_attr( $btn_id ); ?>" target="_blank" class="large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block" style="border: 1px solid rgba(0,0,0,0.20);">
+													<?php
+												endif;
+												$wi_replay_btn_class = $wi_fse_native_cta
+													? 'large radius button addedArrow replayOrder wiButton wiButton-lg wiButton-block wi-fse-primary-cta wp-block-button__link'
+													: 'large radius button success addedArrow replayOrder wiButton wiButton-lg wiButton-block';
+												$wi_replay_btn_style = $wi_fse_native_cta ? '' : 'border: 1px solid rgba(0,0,0,0.20);';
+												?>
+												<a href="<?php webinarignition_display( $single_action['auto_action_url'], '#' ); ?>" id="<?php echo esc_attr( $btn_id ); ?>" target="_blank" class="<?php echo esc_attr( $wi_replay_btn_class ); ?>"<?php echo $wi_replay_btn_style !== '' ? ' style="' . esc_attr( $wi_replay_btn_style ) . '"' : ''; ?>>
 													<?php webinarignition_display( $single_action['auto_action_btn_copy'], __( 'Click Here To Grab Your Copy Now', 'webinar-ignition' ) ); ?>
 												</a>
 											<?php endif ?>

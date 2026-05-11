@@ -21,7 +21,7 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 	$thank_you_page_url = esc_url_raw($webinar_data->custom_ty_url);
 	$reg_page_url = esc_url_raw($webinar_data->custom_ty_url);
 } else {
-	if('AUTO' != $webinar_data->webinar_date){
+	if(! webinarignition_is_auto( $webinar_data )){
 		$request_uri = get_the_permalink(WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id));
 	}else{
 		$request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw($_SERVER['REQUEST_URI']) : '';
@@ -41,15 +41,15 @@ $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
 
 // remove any ?query=string
 $reg_page_url = strtok($current_url, '?');
-$email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'] ) : null;//phpcs:ignore
+$email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'], ENT_QUOTES, 'UTF-8' ) : null;//phpcs:ignore
 $plain_email         = $email;
 $email               = is_email( $email ) ? $email : base64_decode( $email );//phpcs:ignore
 $readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
 $login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
-$name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'] ) : null; // phpcs:ignore
-$salutation			 = isset( $_GET['sal'] ) ? htmlspecialchars( $_GET['sal'] ) : null; // phpcs:ignore
-$reason			 	 = isset( $_GET['r'] ) ? htmlspecialchars( $_GET['r'] ) : null; // phpcs:ignore
-$last_name			 = isset( $_GET['ln'] ) ? htmlspecialchars( $_GET['ln'] ) : null; // phpcs:ignore
+$name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
+$salutation			 = isset( $_GET['sal'] ) ? htmlspecialchars( $_GET['sal'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
+$reason			 	 = isset( $_GET['r'] ) ? htmlspecialchars( $_GET['r'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
+$last_name			 = isset( $_GET['ln'] ) ? htmlspecialchars( $_GET['ln'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
 $ty_salutation		 = isset( $salutation ) ? '&sal='.$salutation: ''; // phpcs:ignore
 $ty_lname		 	 = isset( $last_name ) ? '&ln='.$last_name: ''; // phpcs:ignore
 $ty_reason		 	 = isset( $reason ) ? '&r='.$reason: ''; // phpcs:ignore
@@ -75,7 +75,7 @@ $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
 	data-ip="<?php echo esc_attr( $ip ); ?>"
 	data-thank-you-page-url="<?php echo esc_url( $thank_you_page_url ); ?>"
 	data-reg-you-page-url="<?php echo esc_url( $reg_page_url ); ?>"
-	data-webinar-type="<?php echo 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live'; ?>"
+	data-webinar-type="<?php echo webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live'; ?>"
 	data-email-verification-setting="<?php echo esc_html( $webinar_data->email_verification ); ?>"
 	data-email-verification-enabled="<?php echo wp_json_encode( filter_var( get_option( 'webinarignition_email_verification', 0 ), FILTER_VALIDATE_BOOLEAN ) ); ?>"
 	data-plain-email="<?php echo esc_attr( $plain_email ); ?>"
@@ -111,4 +111,6 @@ if ( $webinarignition_enable_honeypot_field ) {
 </div>
 </body>
 </html>
-<?php wp_footer(  ); ?>
+<?php wp_footer(  );
+exit();
+?>

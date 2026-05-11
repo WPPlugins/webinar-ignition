@@ -51,24 +51,28 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 }//end if
 ?>
 
-<div class="webinarURLArea Ali HAMZA">
+<div class="webinarURLArea">
 	<div class="webinarURLHeadline">
 		<i class="icon-bookmark" style="margin-right: 10px;"></i>
 		<?php
-			$url_message = __( 'Here Is Your Webinar Event URL...', 'webinar-ignition' );
+			$url_message = __( 'Webinar URL:', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_headline, $url_message );
 		?>
 	</div>
 
 	<!-- AUTO CODE BLOCK AREA -->
 	<div class="wiFormGroup wiFormGroup-lg">
-		<input type="url" id="webbyURL" class="radius fieldRadius wiRegForm optNamer wiFormControl" value="<?php echo esc_url( $url ); ?>">
+		<?php
+		// Inline contrast: FSE dark presets often set light --wi-fse-body-text while the field stays light-filled.
+		$wi_webby_url_field_style = 'color:#000;-webkit-text-fill-color:#000;background-color:#fff;border:1px solid rgba(15,23,42,0.28);caret-color:#000;';
+		?>
+		<input type="url" id="webbyURL" class="radius fieldRadius wiRegForm optNamer wiFormControl" style="<?php echo esc_attr( $wi_webby_url_field_style ); ?>" value="<?php echo esc_url( $url ); ?>">
 	</div>
 	<!-- END AUTO CODE BLOCK AREA -->
 
 	<div class="webinarURLHeadline2">
 		<?php
-			$save_bkmrk_msg = __( 'Save and bookmark this URL so you can get access to the live webinar and webinar replay...', 'webinar-ignition' );
+			$save_bkmrk_msg = __( 'Bookmark this URL so you can get access to the webinar.', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_subheadline, $save_bkmrk_msg );
 		?>
 	</div>

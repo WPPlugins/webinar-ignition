@@ -1,14 +1,14 @@
-=== WebinarIgnition - Live, Automated & Evergreen Webinars for WooCommerce ===
+=== WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
 Contributors: Tobias_Conrad, Freemius
 Tags: conversion, live webinar, marketing automation, webinar, woocommerce
 Requires at least: 5.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.07.56-beta.3
+Stable tag: 4.09.86
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-500 visitors. Zero sales. One webinar changed that. Live & evergreen webinars for WooCommerce. Free forever.
+500 visitors & zero sales. One webinar changed that. Run live, automated & evergreen webinars — free, unlimited, directly on your site. WooCommerce ready.
 
 == Description ==
 
@@ -413,25 +413,39 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
-= Current status =
+= Version 4.09.86 2026.05.11 =
 
-- Latest beta: 4.07.56-beta.3 (recommended for most sites)
-- Next beta: 4.07.xx-beta.4 -- in progress, see preview below
-- Stable: 4.06.07
-- Beta downloads + quick-start videos: https://webinarignition.com/webinarignition-quick-start-videos-links/
+Redone from root:
 
-Install the latest beta, check your existing webinars, continue or roll back.
-Issues? Tell us in the live meetings or email support@webinarignition.com -- we fix fast, often within hours.
+* date and time handling
+* date and time format
 
-= Soon: 4.07.xx-beta.4 - 2026.03.xx =
+* Improved non latin languages (Hindi ect.) handling
+* General improvements in usability
+* Lot of testing
+* If you find anything strange write in the new admin only chat.
+
+= Version 4.09.1 2026.05.06 =
+
+* Fixed logic on select EU TZ and not have the Privacy Policy section on.
+* Hardcoded Webinars HC redirect fix.
+* Big clean up to separate Hardcoded and GB Gutenberg webinars.
+* Webinar room "Modern" is now final mobile fixed and the base of the upcoming High Capacity live webinar room (600+)
+* Nearly all polling is reduced and managed by the node.js server. Only on new data like build in chat messages or CTA data is transferred.
+* 2 way-Chat updated, use in non 100ms streams like youtube or embbed code which have no chat.
+
+**Version 4.08.253 soon 5.0**
+
+* AI-assisted content creation: generate webinar page copy and notification emails automatically
+* Built-in Gutenberg editor support for registration and thank-you pages — edit directly without switching screens
+* Registration shortcodes placeable anywhere on a page, with unlimited instances per page
+* 100+ compatibility fixes for popular themes, plugins, and internal improvements
 
 - Global colors and fonts on registration shortcodes -- works with any page builder or theme, not just Gutenberg.
   Set styles once in "Edit Site" and all registration forms fit together automatically.
 - Webinar room rebuilt in Gutenberg -- direct content editing, registration settings reduced by ~80%.
   Hint: migrate existing webinars by re-importing -- video source, CTAs, and emails are kept.
 - On the roadmap: embed registration forms on non-WordPress pages, including external AI landing page builders.
-
-= 4.07.56-beta.3 - 2026.03.13 =
 
 - Registration shortcodes (SCs) can be used almost everywhere inside your WordPress site and multiple times on the same page (body, footer, sidebar, widget, popup, ...)
 - Simple email template added for the verification code email
@@ -440,21 +454,27 @@ Issues? Tell us in the live meetings or email support@webinarignition.com -- we 
 - Optimized: loading of timezones on registration pages and in the webinar grid view
 - Internal cleanup to prepare per-tab settings that will later appear directly on the new Gutenberg pages
 
-Known limitations (beta):
-
-- Blocksy theme conflict: in some setups, certain pages may no longer be editable in the WordPress block editor after updating. If you are using Blocksy on a production site, please wait for the next beta instead of installing this one.
-- Backwards compatibility: existing webinars should continue to run in parallel with the new webinar type, but we are still testing edge cases -- therefore this build is still marked as beta.
-
-= 4.07.02-beta.2 - 2026.01.04 =
-
 - New AI content wizard to auto-fill 3 registration pages, the thank you page and email notifications with site-related content (optional)
 - AI-assisted translations: new French translation (rated 6/10 by native speaker David, old version was not usable) and first improved languages in WI NL beta-3: Portuguese (Portugal), Bulgarian, Romanian
 - 3 Gutenberg registration page templates for new webinars
 - 1 Gutenberg thank you page template for new webinars
 
-Beta download and AI features:
+**Planned for Future 5.x Releases**
 
-- Beta here: <a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank"><strong>Get free AI texted reminder mails and 3 registration templates with content that fits to you. Just answer 3 questions and add a link.</strong></a>
+* Natural-language AI prompt interface — describe the webinar you want, and the plugin builds and updates it for you
+* Revision system for fast iteration and easy rollbacks
+* Expanded integrations for AI-powered video content creation
+* Webinar room and in-room CTAs built natively in Gutenberg
+* **MCP server support — orchestrate webinar creation and updates directly from your AI assistant, alongside all other MCP-compatible AI services**
+
+= Current status =
+
+- Latest RC: 4.08.253 (recommended for most sites)
+- Stable: 4.06.09 free - 4.06.11 premium
+- Quick-start videos: https://webinarignition.com/webinarignition-quick-start-videos-links/
+
+Install the latest RC, check your existing webinars, continue or roll back.
+Issues? Tell us in the live meetings or email support@webinarignition.com -- we fix fast, often within hours.
 
 Step-by-step setup playlist (AI in the 3rd video, this beta version needed):
 https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb

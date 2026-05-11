@@ -14,6 +14,7 @@ if ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webina
 } else {
     $webinar_status = 'not_redirect';
 }
+$page_id = get_the_ID();
 echo '<input class="wi_webinar_status" type="hidden" id="wi_webinar_status" value="' . esc_attr( $webinar_status ) . '">';
 if ( class_exists( 'NextendSocialLogin' ) ) {
     $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
@@ -43,7 +44,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
     echo esc_url( get_home_url() );
     ?>"><span style="font-weight:bold;"><?php 
     esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
-    ?></span> <span><a target="_blank" href="https://webinarignition.tawk.help/article/this-webinar-is-unpublished-what-to-do-when-your-registration-form-wont-show"><?php 
+    ?></span><span class="wi-unpublished-msg-space" aria-hidden="true">&nbsp;</span><span><a target="_blank" href="https://webinarignition.tawk.help/article/this-webinar-is-unpublished-what-to-do-when-your-registration-form-wont-show"><?php 
     esc_html_e( 'Read More...', 'webinar-ignition' );
     ?></a></span></p>
 			

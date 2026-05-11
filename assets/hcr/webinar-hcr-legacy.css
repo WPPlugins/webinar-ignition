@@ -1,0 +1,109 @@
+/*!
+ * webinar-hcr-legacy.css — HCR Legacy Room Button Styles
+ *
+ * Loaded ONLY for legacy HCR rooms (room_version = legacy).
+ * Fully independent of webinar-modern.css — no shared handle, no shared vars assumed.
+ *
+ * Scope: .wi-high-capacity-gb-shortcode-shell (legacy HCR shortcode wrapper)
+ *
+ * Color resolution order:
+ *   1. Webinar-specific button color (--wi-cta-bg / --wi-cta-color) injected by PHP inline style.
+ *   2. FSE site-editor accent (--wi-fse-accent / --wi-fse-cta-fill).
+ *   3. FSE/Block-theme preset vars (--wp--preset--color--primary / --contrast).
+ *   4. Hard fallback (#32373c bg / #ffffff text) — always visible.
+ */
+
+/* ── Resolved vars on the video/CTA scope (set once, consumed by all buttons below) ── */
+.wi-high-capacity-gb-shortcode-shell #vidBox,
+.wi-high-capacity-gb-shortcode-shell .webinarVideoCtaCombined {
+  --wi-hcr-leg-p: var(
+    --wi-cta-bg,
+    var(
+      --wi-fse-cta-fill,
+      var(
+        --wi-fse-accent,
+        var(
+          --wp--preset--color--primary,
+          var(--wp--preset--color--contrast, #32373c)
+        )
+      )
+    )
+  );
+  --wi-hcr-leg-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+}
+
+/* ── Audio-On / Mute-Unmute button ────────────────────────────────────────────────────── */
+/* Uses full class-chain to beat stray theme rules (wp-block-button__link, wiButton etc.). */
+.wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link {
+  width: auto !important;
+  max-width: 92%;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  min-height: 44px;
+  height: auto;
+  padding: 0.75rem 1.5rem 0.75rem 1.25rem !important;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: inherit;
+  line-height: 1.25;
+  font-family: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--wi-hcr-leg-p) !important;
+  background-image: url(../../inc/lp/images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  color: var(--wi-hcr-leg-c) !important;
+  -webkit-text-fill-color: var(--wi-hcr-leg-c) !important;
+  text-shadow: none !important;
+  border: none !important;
+  border-radius: 0.33em;
+  box-shadow: none !important;
+}
+
+.wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link:hover,
+.wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link:focus {
+  background-color: color-mix(in srgb, var(--wi-hcr-leg-p) 86%, #000) !important;
+  color: var(--wi-hcr-leg-c) !important;
+  -webkit-text-fill-color: var(--wi-hcr-leg-c) !important;
+  outline: none;
+}
+
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  .wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link:hover,
+  .wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link:focus {
+    filter: brightness(0.92);
+  }
+}
+
+/* ── 100ms Join button ────────────────────────────────────────────────────────────────── */
+.wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton {
+  background-color: var(--wi-hcr-leg-p) !important;
+  border-color: var(--wi-hcr-leg-p) !important;
+  color: var(--wi-hcr-leg-c) !important;
+  -webkit-text-fill-color: var(--wi-hcr-leg-c) !important;
+}
+
+.wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton:hover,
+.wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton:focus {
+  background-color: color-mix(in srgb, var(--wi-hcr-leg-p) 86%, #000) !important;
+  color: var(--wi-hcr-leg-c) !important;
+  -webkit-text-fill-color: var(--wi-hcr-leg-c) !important;
+}
+
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  .wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton:hover,
+  .wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton:focus {
+    filter: brightness(0.92);
+  }
+}
+
+/* ── CTA overlay buttons inside the legacy room ───────────────────────────────────────── */
+/* Overlay CTAs in the legacy room use the same FSE-chain as the mute button.             */
+.wi-high-capacity-gb-shortcode-shell .wi-fse-primary-cta.wp-block-button__link:not(.wi-hms-join-btn) {
+  color: var(--wi-hcr-leg-c) !important;
+  -webkit-text-fill-color: var(--wi-hcr-leg-c) !important;
+  background-color: var(--wi-hcr-leg-p) !important;
+}

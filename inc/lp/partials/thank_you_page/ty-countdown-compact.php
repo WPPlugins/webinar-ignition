@@ -28,12 +28,18 @@ $watch_type = sanitize_text_field( filter_input( INPUT_GET, 'watch_type', FILTER
 if ( empty( $watch_type ) ) {
 	$watch_type = 'live';
 }
+$wi_fse_native_cta  = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
+$wi_ty_cd_btn_ex    = $wi_fse_native_cta ? ' wi-fse-primary-cta' : '';
+// The CTA is hidden pre-start via .wi-ty-live-join-hidden. Only the countdown is visible
+// until it reaches zero; then JS (webinarignition_expired_cd) reveals this button and
+// (optionally) overrides the label via webinarData.webinarInProgress.
+$wi_ty_live_default = __( 'Webinar Is In Progress', 'webinar-ignition' );
 ?>
 
-<div id="<?php echo esc_attr( $uid ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew">
+<div id="<?php echo esc_attr( $uid ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew ts">
 	<!-- AUTO CODE BLOCK AREA -->
 	<?php
-	if ( 'AUTO' === $webinar_data->webinar_date ) {
+	if ( webinarignition_is_auto( $webinar_data ) ) {
 		$url = webinarignition_fixPerma( $data->postID ) . 'live&webinar&lid=' . $leadId . ( $webinar_data->paid_status === 'paid' ? ( '&' . md5( $webinar_data->paid_code ) ) : '' );
 
 		if ( ! empty( $webinar_data->custom_webinar_page ) ) {
@@ -53,27 +59,28 @@ if ( empty( $watch_type ) ) {
 		$url = remove_query_arg( 'webinar', $url ); // Remove webinar ID, as we can retrieve it from lead ID
 		$url = add_query_arg(
 			array(
-				'live'       => '',
-				'webinar'       => '',
+				'live'       => '1',
+				'webinar'    => '1',
 				'watch_type' => $watch_type,
 			),
 			$url
 		);
 		?>
-		<a href="<?php echo esc_url( $url ); ?>"
-			class="ticketCDAreaBTN button alert radius disabled addedArrow  wiButton wiButton-success wiButton-block wiButton-lg"
-			id="webinarBTNNN">
-			<?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts Soon:', 'webinar-ignition' ) ); ?>
+		<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
+			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts In:', 'webinar-ignition' ) ); ?></div>
 			<div id="defaultCountdown"></div>
-		</a>
+		</div>
+		<a href="<?php echo esc_url( $url ); ?>"
+			class="ticketCDAreaBTN button alert radius disabled addedArrow wiButton wiButton-success wiButton-block wiButton-lg wi-ty-live-join-btn wi-ty-live-join-hidden<?php echo esc_attr( $wi_ty_cd_btn_ex ); ?>"
+			id="webinarBTNNN"><?php echo esc_html( $wi_ty_live_default ); ?></a>
 		<?php
 	} else {
 		if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
 				$liveWebinarUrl = $webinar_data->ty_werbinar_custom_url;
 		} else {
 			$liveWebinarUrl = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
-			$liveWebinarUrl = add_query_arg( 'live', '', $liveWebinarUrl );
-			$liveWebinarUrl = add_query_arg( 'webinar', '', $liveWebinarUrl );
+			$liveWebinarUrl = add_query_arg( 'live', '1', $liveWebinarUrl );
+			$liveWebinarUrl = add_query_arg( 'webinar', '1', $liveWebinarUrl );
 
 			if ( empty( $leadId ) && isset( $getLiveIDByEmail->id ) && ! empty( $getLiveIDByEmail->id ) ) {
 				$leadId = $getLiveIDByEmail->id;
@@ -87,12 +94,13 @@ if ( empty( $watch_type ) ) {
 			$liveWebinarUrl = add_query_arg( 'watch_type', $watch_type, $liveWebinarUrl );
 		}
 		?>
-			<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"
-				class="ticketCDAreaBTN button alert radius disabled addedArrow  wiButton wiButton-success wiButton-block wiButton-lg"
-				id="webinarBTNNN">
-				<?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts Soon:', 'webinar-ignition' ) ); ?>
-				<div id="defaultCountdown"></div>
-			</a>
+		<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
+			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts In:', 'webinar-ignition' ) ); ?></div>
+			<div id="defaultCountdown"></div>
+		</div>
+		<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"
+			class="ticketCDAreaBTN button alert radius disabled addedArrow wiButton wiButton-success wiButton-block wiButton-lg wi-ty-live-join-btn wi-ty-live-join-hidden<?php echo esc_attr( $wi_ty_cd_btn_ex ); ?>"
+			id="webinarBTNNN"><?php echo esc_html( $wi_ty_live_default ); ?></a>
 		<?php
 	}//end if
 	?>
@@ -101,12 +109,4 @@ if ( empty( $watch_type ) ) {
 </div>
 <?php
 // Validate that this shortcode is being used on the correct thank you page
-if ( ! webinarignition_validate_thankyou_page_context_by_data( $webinar_data ) ) {
-	// Optionally log this for debugging
-	// error_log( 'WebinarIgnition: ty-calendar-reminder shortcode used on unauthorized page. Webinar ID: ' . ( isset( $webinar_data->id ) ? $webinar_data->id : 'unknown' ) . ', Page ID: ' . get_the_ID() );
-	?>
-	<div class="warning-text-container">
-		<p class="warning-text-ty"><?php echo esc_html__( 'The thx page is attached to the wrong webinar! change the shortcode ID or attach to other webinar.', 'webinar-ignition' ); ?></p>
-	</div>
-	<?php
-}
+// Validation: webinarignition_validate_thankyou_page_context_by_data

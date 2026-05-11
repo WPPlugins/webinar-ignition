@@ -16,7 +16,9 @@ if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
 	$show_gb_mesasage = false;
 }
 
-if ( $show_gb_mesasage ) {
+// Show GB-hint only to admins and only when NOT already on a block theme.
+// On classic CP hardcoded templates this is never useful → hidden there via $show_gb_mesasage logic.
+if ( $show_gb_mesasage && is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 	?>
 	<div class="wi-gutenberg-notice">
 		<p style="margin: 0; color: #2c3e50; font-size: 14px; line-height: 1.4;">
@@ -27,13 +29,6 @@ if ( $show_gb_mesasage ) {
 }
 
 // Validate that this shortcode is being used on the correct thank you page
-if ( ! webinarignition_validate_thankyou_page_context_by_data( $webinar_data ) ) {
-	?>
-	<div class="warning-text-container">
-		<p class="warning-text-ty"><?php echo esc_html__('The thx page is attached to the wrong webinar! change the shortcode ID or attach to other webinar.', 'webinar-ignition'); ?></p>
-	</div>
-	<?php
-}
 
 $is_preview = get_query_var( 'preview' );
 $thankyou_URL = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
@@ -60,13 +55,13 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 			);
 		?>
 		<!-- AUTO CODE BLOCK AREA -->
-		<?php if ( 'AUTO' === $webinar_data->webinar_date ) { ?>
+		<?php if ( webinarignition_is_auto( $webinar_data ) ) { ?>
 			<?php
 			if ( $is_preview ) {
 				?>
 				<!-- AUTO DATE -->
 				<div class="wi-btns-wrap">
-					<a href="#" class="wp-block-button__link wp-element-button small button wiButton wiButton-block">
+					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
 						<i class="icon-google-plus"></i> 
 						<?php
 						webinarignition_display(
@@ -75,7 +70,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 						);
 						?>
 					</a>
-					<a href="#" class="wp-block-button__link wp-element-button small button wiButton wiButton-block">
+					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
 						<i class="icon-calendar"></i> <?php webinarignition_display( $webinar_data->ty_calendar_ical, __( 'iCal / Outlook', 'webinar-ignition' ) ); ?>
 					</a>
 				</div>
@@ -100,7 +95,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 				
 				<!-- AUTO DATE -->
 				<div class="wi-btns-wrap">
-					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wiButton wiButton-block" target="_blank">
+					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
 						<i class="icon-google-plus"></i>
 						<?php
 						webinarignition_display(
@@ -109,7 +104,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 						);
 						?>
 					</a>
-					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wiButton wiButton-block" target="_blank">
+					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
 						<i class="icon-calendar"></i>
 						<?php
 						webinarignition_display(
@@ -127,7 +122,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 			if ( $is_preview ) {
 				?>
 				<div class="wi-btns-wrap">
-					<a href="#" class="wp-block-button__link wp-element-button small button wiButton wiButton-block">
+					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
 						<i class="icon-google-plus"></i>
 						<?php
 						webinarignition_display(
@@ -136,7 +131,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 						);
 						?>
 					</a>
-					<a href="#" class="wp-block-button__link wp-element-button wiButton wiButton-block">
+					<a href="#" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block">
 						<i class="icon-calendar"></i>
 						<?php
 						webinarignition_display(
@@ -165,7 +160,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 				);
 				?>
 				<div class="wi-btns-wrap">
-					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button wiButton wiButton-block" target="_blank">
+					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
 						<i class="icon-google-plus"></i>
 						<?php
 						webinarignition_display(
@@ -174,7 +169,7 @@ $thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $web
 						);
 						?>
 					</a>
-					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button wiButton wiButton-block" target="_blank">
+					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
 						<i class="icon-calendar"></i>
 						<?php
 						webinarignition_display(

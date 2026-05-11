@@ -45,13 +45,13 @@ $statusCheck->is_registered = '';
 $statusCheck->title = 'Free';
 $statusCheck->member_area = '';
 $statusCheck->is_pending_activation = 1;
-$statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-$statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+$statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+$statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
 $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
 if ( $lead ) {
-    $lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead->ID, 'wiRegForm', ( 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' ) );
+    $lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead->ID, 'wiRegForm', ( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' ) );
     if ( !empty( $lead_meta['meta_value'] ) ) {
         $lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
         $lead_meta_data = WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta_data );
@@ -122,6 +122,9 @@ if ( $hasFreemiusAdvancedIframe || $hasFreemiusIframe ) {
         // Remove [advanced_iframe] shortcode for security purpose
         $cta_content = preg_replace( '/\\[advanced_iframe[^\\]]*\\]/i', '', $cta_content );
         ob_start();
+        $wi_pro_notice = array(
+            'context' => 'cta_embed_removed',
+        );
         include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
         $cta_content .= ob_get_clean();
     }

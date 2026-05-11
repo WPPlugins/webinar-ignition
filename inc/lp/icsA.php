@@ -1,5 +1,5 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 /**
  * @var $webinar_data
@@ -8,80 +8,66 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * @var $leadinfo
  */
 
-// Get Results
-$results = $webinar_data;
-$data    = $leadinfo;
+// ══════════════════════════════════════════════════════════════
+// EVERGREEN WEBINAR — ICS download
+// Uses WiCalendarExport: UTC-Zulu DTSTART/DTEND (max. Outlook compat).
+// Slot: lead_timezone; Fixed: host wall-clock in auto_timezone_fixed.
+// ══════════════════════════════════════════════════════════════
 
-// Webinar Info
-$webinar_title = $results->webinarURLName2 ? $results->webinarURLName2 : __( 'Webinar Title', 'webinar-ignition' );
-$desc          = $results->webinar_desc ? $results->webinar_desc : __( 'Info on what you will learn on the webinar...', 'webinar-ignition' );
-$host          = $results->webinar_host ? $results->webinar_host : __( 'Webinar Host', 'webinar-ignition' );
+$results  = $webinar_data;
+$lead_row = $leadinfo;
+if ( is_array( $lead_row ) ) {
+	$lead_row = (object) $lead_row;
+}
 
-if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url ) {
-	$url = $results->ty_werbinar_custom_url;
+$webinar_id    = isset( $webinar_id ) ? intval( $webinar_id ) : 0;
+$webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
+$desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
+
+if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url && ! empty( $results->ty_werbinar_custom_url ) ) {
+	$url = esc_url_raw( $results->ty_werbinar_custom_url );
 } else {
-	$url = isset($results->webinar_permalink) ? ($results->webinar_permalink) . '?live&webinar&lid=' . $leadId : '#';
+	$live_base = '';
+	if ( class_exists( 'WebinarignitionManager' ) && is_object( $results ) ) {
+		$live_base = WebinarignitionManager::webinarignition_get_permalink( $results, 'webinar' );
+	}
+	if ( empty( $live_base ) && isset( $results->webinar_permalink ) ) {
+		$live_base = $results->webinar_permalink;
+	}
+	$url = ! empty( $live_base )
+		? esc_url_raw( $live_base . '?live&webinar&lid=' . $leadId )
+		: '#';
 }
 
-$timezone = isset($data->lead_timezone) ? $data->lead_timezone : '+00'; // Default to UTC if not set
-if ( isset($timezone) && ! in_array( $timezone[0], array( '-', '+' ), true ) ) {
-	$timezone = '+' . $timezone;
+// Determine range depending on schedule type.
+if ( property_exists( $webinar_data, 'lp_schedule_type' ) && 'fixed' === $webinar_data->lp_schedule_type ) {
+	$range = WiCalendarExport::evergreen_fixed_range_utc( $webinar_data );
+} else {
+	if ( empty( $lead_row->date_picked_and_live ) ) {
+		status_header( 404 );
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo esc_html__( 'Lead or schedule not found.', 'webinar-ignition' );
+		exit;
+	}
+	$range = WiCalendarExport::evergreen_slot_range_utc( $webinar_data, $lead_row );
 }
-if(property_exists($webinar_data, 'lp_schedule_type') && $webinar_data->lp_schedule_type == 'fixed'){
-	$date = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->auto_date_fixed_submit. ' ' . $webinar_data->auto_time_fixed_submit, new DateTimeZone( $webinar_data->auto_timezone_fixed  ) );
-	$data->lead_timezone = $webinar_data->auto_timezone_fixed;
-	
-}else{
 
-	$date = DateTime::createFromFormat( 'Y-m-d H:i', $data->date_picked_and_live, new DateTimeZone( $data->lead_timezone ) );
+if ( ! $range ) {
+	status_header( 500 );
+	nocache_headers();
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo esc_html__( 'Could not build calendar date for this event.', 'webinar-ignition' );
+	exit;
 }
 
-define( 'WEBINARIGNITION_DATE_FORMAT', 'Ymd\THis' );
+[ $start_utc, $end_utc ] = $range;
+$uid = $start_utc->getTimestamp() . '@' . $webinar_id . '.wi';
 
-header( 'Content-type: application/text' );
+header( 'Content-Type: text/calendar; charset=utf-8' );
 header( 'Content-Disposition: attachment; filename=webinar-date.ics' );
 header( 'Pragma: no-cache' );
 header( 'Expires: 0' );
-$tzid = trim( $data->lead_timezone ); // e.g. "Asia/Karachi"
 
-// Validate timezone, fallback to UTC if invalid
-try {
-    $timezone = new DateTimeZone( $tzid );
-} catch (Exception $e) {
-    $timezone = new DateTimeZone( 'UTC' );
-    $tzid = 'UTC';
-}
-
-// Get offset for the event start time
-$offsetSeconds = $timezone->getOffset( $date ); // $date is your already-set DateTime
-$sign = ($offsetSeconds < 0) ? '-' : '+';
-$offsetSeconds = abs($offsetSeconds);
-$hours = floor($offsetSeconds / 3600);
-$minutes = floor(($offsetSeconds % 3600) / 60);
-$offsetFormatted = sprintf('%s%02d%02d', $sign, $hours, $minutes);
-
-// Build .ics content
-echo 'BEGIN:VCALENDAR' . "\r\n" .
-    'VERSION:2.0' . "\r\n" .
-    'PRODID:-//project/author//NONSGML v1.0//EN' . "\r\n" .
-    'CALSCALE:GREGORIAN' . "\r\n" .
-    'METHOD:PUBLISH' . "\r\n" .
-    'BEGIN:VTIMEZONE' . "\r\n" .
-    'TZID:' . esc_html($tzid) . "\r\n" .
-    'BEGIN:STANDARD' . "\r\n" .
-    'DTSTART:20000101T000000' . "\r\n" .
-    'TZOFFSETTO:' . esc_html($offsetFormatted) . "\r\n" .
-    'TZOFFSETFROM:' . esc_html($offsetFormatted) . "\r\n" .
-    'END:STANDARD' . "\r\n" .
-    'END:VTIMEZONE' . "\r\n" .
-    'BEGIN:VEVENT' . "\r\n" .
-    'DTSTART;TZID=' . esc_html($tzid) . ':' . esc_html( $date->format( 'Ymd\THis' ) ) . "\r\n" .
-    'DTEND;TZID=' . esc_html($tzid) . ':' . esc_html( (clone $date)->modify('60 minutes' )->format( 'Ymd\THis' ) ) . "\r\n" .
-    'UID:' . esc_html( $date->getTimestamp() ) . '@' . esc_html( $webinar_id ) . "\r\n" .
-    'DTSTAMP:' . esc_html( gmdate( 'Ymd\THis' ) ) . 'Z' . "\r\n" .
-    'SUMMARY:' . esc_html( $webinar_title ) . "\r\n" .
-    'DESCRIPTION:' . esc_html( $desc ) . '. Visit ' . wp_kses_post($url) . "\r\n" .
-    'URL;VALUE=URI:' .  esc_url_raw($url) . "\r\n" .
-    'END:VEVENT' . "\r\n" .
-    'END:VCALENDAR';
-
+echo WiCalendarExport::ics_string( $webinar_title, $desc, $url, $start_utc, $end_utc, $uid );
+exit;

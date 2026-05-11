@@ -18,12 +18,12 @@ class WebinarignitionPowerups {
         $statusCheck->title = 'Free';
         $statusCheck->member_area = '';
         $statusCheck->is_pending_activation = 1;
-        $statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-        $statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+        $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+        $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
         $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
         $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
         $statusCheck->name = '';
-        $type = ( $webinar_data->webinar_date === 'AUTO' ? 'auto' : 'live' );
+        $type = ( webinarignition_is_auto( $webinar_data ) ? 'auto' : 'live' );
         if ( $statusCheck && 'free' === $statusCheck->switch ) {
             if ( !empty( $statusCheck->is_registered ) && 'auto' === $type ) {
                 return true;
@@ -57,7 +57,7 @@ class WebinarignitionPowerups {
     }
 
     public static function webinarignition_is_two_way_qa_enabled( $webinar_data ) {
-        $type = ( $webinar_data->webinar_date === 'AUTO' ? 'auto' : 'live' );
+        $type = ( webinarignition_is_auto( $webinar_data ) ? 'auto' : 'live' );
         if ( 'auto' === $type ) {
             return false;
         }

@@ -30,7 +30,7 @@ if ( ! empty( $settings_language ) ) {
 				'preview' => 'true',
 			), $preview_url );
 		} else {
-			if ( $webinar_data->webinar_date == 'AUTO' ) {
+			if ( webinarignition_is_auto( $webinar_data ) ) {
 				$preview_url = add_query_arg( array(
 					'thankyou' => '',
 					'lid' => '[lead_id]',
@@ -68,54 +68,6 @@ if ( ! empty( $settings_language ) ) {
 
 
 <?php
-	webinarignition_display_edit_toggle(
-		'edit-sign',
-		esc_html__( 'Thank You Page Actions', 'webinar-ignition' ),
-		'we_edit_ty_actions',
-		esc_html__( 'Enable/Disable Thank-You/Confirmation page', 'webinar-ignition' )
-	);
-
-	?>
-
-	<div id="we_edit_ty_actions" class="we_edit_area">
-		<?php
-
-		if ( $webinar_data->webinar_date == 'AUTO' ) {
-
-				webinarignition_display_option(
-					$input_get['id'],
-					$webinar_data->skip_ty_page,
-					esc_html__( 'Skip Thank you page for future date webinars', 'webinar-ignition' ),
-					'skip_ty_page',
-					esc_html__( 'For future-date webinars, users will be sent to the Thank-You/Confirmation page after registration. You can disable this here...', 'webinar-ignition' ),
-					esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
-				);
-
-				webinarignition_display_option(
-					$input_get['id'],
-					$webinar_data->skip_instant_acces_confirm_page,
-					esc_html__( 'Skip Thank you page for Instant Access webinars', 'webinar-ignition' ),
-					'skip_instant_acces_confirm_page',
-					esc_html__( 'By default, attendees will be automatically redirected to the webinar if they choose to watch the webinar instantly. You can disable this here..', 'webinar-ignition' ),
-					esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no]'
-				);
-
-		} else {
-
-				webinarignition_display_option(
-					$input_get['id'],
-					$webinar_data->skip_ty_page,
-					esc_html__( 'Skip Thank you page', 'webinar-ignition' ),
-					'skip_ty_page',
-					esc_html__( 'By default, attendees will be sent to the Thank-You/Confirmation page after registration. You can disable this here..', 'webinar-ignition' ),
-					esc_html__( 'disabled', 'webinar-ignition' ) . ' [no],' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
-				);
-
-		}//end if
-		?>
-	</div>
-
-<?php
 
 webinarignition_display_edit_toggle(
 	'edit-sign',
@@ -135,7 +87,7 @@ webinarignition_display_edit_toggle(
 		esc_html__( 'Main Headline', 'webinar-ignition' ),
 		'ty_ticket_headline',
 		esc_html__( 'This is the copy that is shown at the top of page...', 'webinar-ignition' ),
-		esc_html__( 'e.g. Congrats - You Are Signed Up For The Event!', 'webinar-ignition' )
+		esc_html__( 'e.g. Congrats – Registered!', 'webinar-ignition' )
 	);
 	webinarignition_display_field(
 		$input_get['id'],
@@ -267,9 +219,9 @@ webinarignition_display_edit_toggle(
 		esc_html__( 'Webinar URL Sub Title Copy', 'webinar-ignition' ),
 		'ty_webinar_subheadline',
 		esc_html__( 'This is the sub title that is shown UNDER the webinar url form field...', 'webinar-ignition' ),
-		esc_html__( 'e.g. Save and bookmark this URL so you can get access to the live webinar and webinar replay...', 'webinar-ignition' )
+		esc_html__( 'e.g. Bookmark this URL so you can get access to the webinar.', 'webinar-ignition' )
 	);
-	if ( $webinar_data->webinar_date == 'AUTO' ) {
+	if ( webinarignition_is_auto( $webinar_data ) ) {
 	} else {
 		webinarignition_display_option(
 			$input_get['id'],
@@ -461,7 +413,7 @@ webinarignition_display_edit_toggle(
 			esc_html__( "This is the text for the date text (for translating), leave blank if you don't need to translate this...", 'webinar-ignition' ),
 			esc_html__( 'e.g. Date', 'webinar-ignition' )
 		);
-		if ( $webinar_data->webinar_date != 'AUTO' ) {
+		if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 			webinarignition_display_field(
 				$input_get['id'],
@@ -496,7 +448,7 @@ webinarignition_display_edit_toggle(
 			esc_html__( "This is the text for the time text (for translating), leave blank if you don't need to translate this...", 'webinar-ignition' ),
 			esc_html__( 'e.g. Date', 'webinar-ignition' )
 		);
-		if ( $webinar_data->webinar_date != 'AUTO' ) {
+		if ( ! webinarignition_is_auto( $webinar_data ) ) {
 
 			webinarignition_display_field(
 				$input_get['id'],

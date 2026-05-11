@@ -74,7 +74,7 @@ if ( 'hide' !== trim($webinar_data->webinar_qa) || $has_qa_tab ) {
 			$chat_refresh = (int) $webinar_data->webinar_qa_chat_refresh;
 		}
 		?>
-		<div id="chatQArea" data-app_id="<?php echo absint( $webinar_id ); ?>" data-email="<?php echo esc_attr( $email ); ?>" data-refresh="<?php echo esc_attr( $chat_refresh ); ?>">
+		<div id="chatQArea" data-app_id="<?php echo absint( $webinar_id ); ?>" data-email="<?php echo esc_attr( $email ); ?>" data-lead-hash="<?php echo esc_attr( function_exists( 'wi_node_get_lead_hash' ) ? wi_node_get_lead_hash( $email ) : hash( 'sha256', sanitize_email( strtolower( trim( (string) $email ) ) ) ) ); ?>" data-refresh="<?php echo esc_attr( $chat_refresh ); ?>">
 			<div id="chatQA">
 				<div id="chatQAMessages" data-wimsg-bg="<?php echo esc_attr( $webinar_qa_chat_answer_color ); ?>" data-wimsg-color="<?php echo esc_attr( $webinar_qa_chat_answer_text_color ); ?>" >
 

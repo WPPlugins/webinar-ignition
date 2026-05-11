@@ -25,13 +25,23 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'home_url'                  => esc_url( home_url() ),
                 'plugin_name'               => 'webinarignition',
                 'is_preview'                => isset( $_GET['preview'] ),
+                'wi_use_fse_primary_cta'    => function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets(),
                 'current_webinar_page'      => get_query_var( 'webinarignition_page' ),
                 'current_user'              => wp_get_current_user(),
                 'current_user_can'          => array(
                     'edit_posts' => current_user_can( 'edit_posts' ),
                 ),
                 'branding'                  => wp_validate_boolean( get_option( 'webinarignition_show_footer_branding', false ) ),
-                'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 0 ) ),
+                'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
+                'node_push_questions'       => absint( get_option( 'webinarignition_node_push_questions', 1 ) ),
+                'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+                'node_relay_health'         => ( function_exists( 'wi_node_get_cached_health_status' ) ? wi_node_get_cached_health_status() : array(
+                    'enabled'   => false,
+                    'available' => false,
+                ) ),
+                'node_relay_available'      => ( function_exists( 'wi_node_get_cached_health_status' ) ? ( !empty( wi_node_get_cached_health_status()['available'] ) ? '1' : '0' ) : '1' ),
+                'wi_socket_cta_toast_admin' => ( current_user_can( 'manage_options' ) ? '1' : '0' ),
+                'wi_node_relay_tip'         => ( current_user_can( 'manage_options' ) && function_exists( 'wi_node_get_relay_tip_for_js' ) ? wp_json_encode( wi_node_get_relay_tip_for_js(), JSON_UNESCAPED_UNICODE ) : '' ),
             );
             if ( is_user_logged_in() ) {
                 $site_url = get_site_url();
@@ -45,8 +55,8 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 $lkey->title = 'Free';
                 $lkey->member_area = '';
                 $lkey->is_pending_activation = 1;
-                $lkey->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-                $lkey->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+                $lkey->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+                $lkey->trial_url = WEBINARIGNITION_UPGRADE_LINK;
                 $lkey->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
                 $lkey->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
                 $lkey->name = '';
@@ -55,6 +65,9 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             return apply_filters( 'webinarignition_common_localizeable_scripts', $localizeable_data );
         }
 
+        /**
+         * @deprecated Grid JS/CSS is owned by vendor WI_GRID (wi-grid-js / wi-grid). Kept for backwards compatibility if called elsewhere.
+         */
         function webinarignition_register_grid_scripts() {
             $assets = WEBINARIGNITION_URL . 'inc/lp/';
             wp_register_script(
@@ -204,6 +217,13 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'all'
             );
             wp_register_style(
+                'webinarignition_ty_gutenberg',
+                $assets . 'css/ty-gutenberg.css',
+                array(),
+                WEBINARIGNITION_VERSION,
+                'all'
+            );
+            wp_register_style(
                 'webinarignition_countdown_ty_inline',
                 false,
                 array('webinarignition_countdown_ty'),
@@ -329,7 +349,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'webinarignition_frontend_js',
                 $assets . 'js/frontend.js',
                 array('jquery', 'webinarignition_cookie_js', 'webinarignition_intlTelInput_js'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/frontend.js' ),
                 true
             );
             wp_register_script(
@@ -383,42 +403,42 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                     'webinarignition_tz_js',
                     'webinarignition_luxon_js'
                 ),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/registration-page.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_webinar_new_js',
                 $assets . 'js/webinar-new.js',
                 array('jquery'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/webinar-new.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_webinar_modern_js',
-                $assets . 'js/webinar-modern.js',
+                $assets . 'js/webinar-modern-a312.js',
                 array('jquery'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/webinar-modern-a312.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_backup_js',
                 $assets . 'js/backup.js',
                 array('jquery', 'webinarignition_video_js'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/backup.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_webinar_cta_js',
                 $assets . 'js/webinar-cta.js',
                 array('jquery'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/webinar-cta.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_webinar_shared_js',
                 $assets . 'js/webinar-shared.js',
                 array('jquery'),
-                WEBINARIGNITION_VERSION . '-' . time(),
+                wi_asset_version( 'inc/lp/js/webinar-shared.js' ),
                 true
             );
             wp_register_script(

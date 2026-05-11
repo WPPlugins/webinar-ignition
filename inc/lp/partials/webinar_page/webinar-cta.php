@@ -3,7 +3,7 @@
  * @var $webinar_data
  */
 
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
 	?>
 	<div class="webinarVideoCTA<?php echo 'time' === $webinar_data->auto_action ? '' : ' webinarVideoCTAActive'; ?>">
 		<div class="ctaArea">

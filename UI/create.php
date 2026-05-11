@@ -102,29 +102,37 @@ echo esc_attr__( 'copy', 'webinar-ignition' );
 								<?php 
 global $wpdb;
 $table_db_name = $wpdb->prefix . 'webinarignition';
-$templates = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name}" ), ARRAY_A );
-$templates = array_reverse( $templates );
-foreach ( $templates as $template ) {
-    $name = stripslashes( $template['appname'] );
-    $id = stripslashes( $template['ID'] );
-    $webinar_data_to_clone = WebinarignitionManager::webinarignition_get_webinar_data( $id );
-    $webinar_to_clone_type = ( isset( $webinar_data_to_clone->webinar_date ) && $webinar_data_to_clone->webinar_date === 'AUTO' ? 'AUTO' : 'live' );
-    echo "<option value='" . esc_attr( $id ) . "'>" . esc_html( $name ) . "</option>";
-}
+// Init user/format vars here so they are always defined regardless of DB content.
 $current_user = wp_get_current_user();
-$current_user_first_name = ( $current_user->user_firstname ? $current_user->user_firstname : '' );
-$current_user_last_name = ( $current_user->user_lastname ? $current_user->user_lastname : '' );
+$current_user_first_name = ( $current_user->user_firstname ?: '' );
+$current_user_last_name = ( $current_user->user_lastname ?: '' );
 $current_user_name = ( $current_user->user_firstname && $current_user->user_lastname ? $current_user_first_name . ' ' . $current_user_last_name : $current_user->display_name );
-$tzstring = get_option( 'timezone_string' );
-$date_formats = array(
+$locale = get_user_locale();
+$is_de = strpos( $locale, 'de_' ) === 0;
+$date_formats = ( $is_de ? array(
+    'j. F Y',
+    'd.m.Y',
+    'Y-m-d',
+    'd/m/Y'
+) : array(
     __( 'F j, Y', 'webinar-ignition' ),
     'Y-m-d',
     'm/d/Y',
     'd/m/Y'
-);
+) );
 $default_date_format = $date_formats[0];
+$wp_time_format = get_option( 'time_format', 'g:i a' );
 $time_formats = array('g:i a', 'g:i A', 'H:i');
-$time_format = $time_formats[0];
+$time_format = ( in_array( $wp_time_format, $time_formats, true ) ? $wp_time_format : $time_formats[0] );
+$templates = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name}" ), ARRAY_A );
+$templates = array_reverse( $templates );
+foreach ( $templates as $template ) {
+    $id = stripslashes( $template['ID'] );
+    $webinar_data_to_clone = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+    $name = ( is_object( $webinar_data_to_clone ) && !empty( $webinar_data_to_clone->webinarURLName2 ) ? stripslashes( $webinar_data_to_clone->webinarURLName2 ) : stripslashes( $template['appname'] ) );
+    $webinar_to_clone_type = ( isset( $webinar_data_to_clone->webinar_date ) && webinarignition_is_auto( $webinar_data_to_clone ) ? 'AUTO' : 'live' );
+    echo "<option value='" . esc_attr( $id ) . "'>" . esc_html( $name ) . "</option>";
+}
 ?>
 							</optgroup>
 						</select>
@@ -138,26 +146,10 @@ esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a 
 // echo esc_html__('Give your new webinar a name / pretty url...','webinar-ignition');
 ?></span> -->
 
-					<div class="wi-input-wrap">
-						<div class="createTitleCopy1 flex gap-1 items-center">
-
-						<svg fill="currentColor"  height="16px" width="16px"  xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M160 96C124.7 96 96 124.7 96 160L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 160C544 124.7 515.3 96 480 96L160 96zM421.8 203.7L436.2 218.1C451.8 233.7 451.8 259 436.2 274.7L412.4 298.5L341.4 227.5L365.2 203.7C380.8 188.1 406.1 188.1 421.8 203.7zM215.9 353L307.4 261.4L378.4 332.4L286.8 423.9C282.7 428 277.6 430.9 271.9 432.3L211.8 447.3C206.3 448.7 200.6 447.1 196.6 443.1C192.6 439.1 191 433.4 192.4 427.9L207.4 367.8C208.8 362.2 211.7 357 215.8 352.9z"/></svg>
-
-							<span>
-								<?php 
-echo esc_html__( 'Name', 'webinar-ignition' );
-?><span class="name-fixed">*</span></span>
-						</div>
-						<input class="inputField inputFieldDash2" placeholder="<?php 
-echo esc_attr__( 'Enter webinar name', 'webinar-ignition' );
-?>" type="text" name="appname" id="appname" value="">
-
-						<p class="createTitleCopy2"><?php 
-echo esc_html__( 'Name will be also used for pretty url. ie:', 'webinar-ignition' );
-?> <b><?php 
-echo esc_html__( 'http://yoursite.com/webinar-name', 'webinar-ignition' );
-?></b></p>
-					</div>
+					<?php 
+/* Name/slug field removed — slug is auto-generated from Title */
+?>
+					<input type="hidden" name="appname" id="appname" value="">
 
 					<div class="wi-input-wrap">
 
@@ -374,7 +366,7 @@ echo esc_html__( 'Date and Time Format', 'webinar-ignition' );
 									<div></div>
 									<div class="flex flex-col">
 										<span class="wi-title">Date Format </span>
-										<span class="formatPreview" id="date_format_preview"><?php 
+										<span class="formatPreview" id="date_format_preview_tab"><?php 
 echo esc_html( date_i18n( 'D ' . $default_date_format ) );
 ?></span>
 									</div>
@@ -431,82 +423,93 @@ esc_html_e( 'Date Format', 'webinar-ignition' );
 ?> * <span class="weDashSectionIcon"><i class="icon-calendar"></i></span> </span>
 
 
+									<?php 
+$wi_custom_sentinel = '__WI_CUSTOM__';
+$date_formats_unique = array_unique( $date_formats );
+// For create, always start with first preset selected.
+$create_date_format = $date_formats_unique[0];
+?>
 									<div class="date-radio-wrap">
-
 										<?php 
-$date_formats = array_unique( $date_formats );
-foreach ( $date_formats as $date_format ) {
+foreach ( $date_formats_unique as $date_format ) {
     ?>
 											<label id='default_date_radio_label'>
 												<input type='radio' name="date_format_custom_new" value="<?php 
     echo esc_attr( $date_format );
     ?>" <?php 
-    echo ( $date_format === $date_formats[0] ? 'checked' : '' );
-    ?> /><span class="date-time-text format-i18n"><?php 
+    echo ( $date_format === $create_date_format ? 'checked' : '' );
+    ?> />
+												<span class="date-time-text format-i18n"><?php 
     echo esc_html( date_i18n( $date_format ) );
-    ?></span><code><?php 
+    ?></span>
+												<code><?php 
     echo esc_html( $date_format );
     ?></code>
 											</label>
-
 										<?php 
 }
 ?>
 									</div>
 
-
+									<?php 
+// A066: Custom radio with sentinel — same as Tab6.
+?>
 									<label>
-										<span style="display: none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="D <?php 
-echo esc_attr( $date_formats[0] );
-?>" /></span>
+										<input type='radio' name="date_format_custom_new" id="wi_date_format_custom_radio_new" value="<?php 
+echo esc_attr( $wi_custom_sentinel );
+?>" />
 										<span class="date-time-text date-time-custom-text"><?php 
 esc_html_e( 'Custom:', 'webinar-ignition' );
 ?></span>
-										<input type="text" name="date_format_custom" id="date_format_custom" value="D <?php 
-echo esc_attr( $date_formats[0] );
+										<input type="text" name="date_format_custom" id="date_format_custom" value="<?php 
+echo esc_attr( $create_date_format );
 ?>" class="ml-5 small-text" autocomplete="off" />
 									</label>
+									<span style="display: none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="<?php 
+echo esc_attr( $create_date_format );
+?>" /></span>
 									<input type="hidden" id="apptz" value="<?php 
 echo esc_attr( wp_timezone_string() );
 ?>" />
-									<div id="wi_show_day_wrap" style="margin-top:12px;">
-										<label class="flex">
-											<input name="wi_show_day" type="checkbox" checked><span style="margin-left: 15px;"><?php 
-esc_html_e( 'Show Day', 'webinar-ignition' );
-?></span> (<code id="wi_day_string"><?php 
-echo esc_html( date_i18n( 'D' ) );
-?></code>)
-											<div id="wi_day_string_input" style="width: 160px; display: flex;">
-												<label style="text-align: right;">
-													<input type="radio" name="day_string" value="D" data-string="<?php 
+
+									<?php 
+// A066: Tag-Button replaces checkbox — same as Tab6.
+?>
+									<div id="wi_show_day_wrap" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+										<button type="button" id="wi_add_day_btn" class="button button-secondary" style="font-size:12px; padding:2px 10px; height:auto;">
+											<?php 
+printf( 
+    /* translators: %s = localized day abbreviation */
+    esc_html__( '+ Add day (%s)', 'webinar-ignition' ),
+    '<span id="wi_day_string">' . esc_html( date_i18n( 'D' ) ) . '</span>'
+ );
+?>
+										</button>
+										<div id="wi_day_string_input" style="display:inline-flex; gap:8px;">
+											<label style="font-size:12px;">
+												<input type="radio" name="day_string" value="D" data-string="<?php 
 echo esc_html( date_i18n( 'D' ) );
 ?>" checked>
-													<?php 
+												<?php 
 esc_html_e( 'Short', 'webinar-ignition' );
 ?>
-												</label>
-												<label style="text-align: right;">
-													<input type="radio" name="day_string" value="l" data-string="<?php 
+											</label>
+											<label style="font-size:12px;">
+												<input type="radio" name="day_string" value="l" data-string="<?php 
 echo esc_attr( date_i18n( 'l' ) );
 ?>">
-													<?php 
+												<?php 
 esc_html_e( 'Long', 'webinar-ignition' );
 ?>
-												</label>
-											</div>
-										</label>
-										<br />
-										<br />
+											</label>
+										</div>
 									</div>
-
-									<!-- <p> -->
-									<!-- <strong class="preview_text"><?php 
-// esc_html_e('Preview:', 'webinar-ignition');
-?></strong> -->
-									<!-- <span class="formatPreview" id="date_format_preview"><?php 
-// echo esc_html(date_i18n('D ' . $default_date_format));
-?></span> -->
-									<!-- </p> -->
+									<br />
+									<p><strong><?php 
+esc_html_e( 'Preview:', 'webinar-ignition' );
+?></strong> <span class="formatPreview" id="date_format_preview"><?php 
+echo esc_html( date_i18n( $create_date_format ) );
+?></span></p>
 
 								</div>
 								<p class="createTitleCopy2"><?php 
@@ -522,20 +525,9 @@ esc_html_e( 'Time Format', 'webinar-ignition' );
 
 									<div class="wi-create-time-format">
 										<?php 
-$custom = true;
-$current_time_format = get_option( 'time_format' );
-// Get current WP time format
-$time_formats = [
-    __( 'g:i a', 'webinar-ignition' ),
-    // 12-hour format
-    __( 'g:i A', 'webinar-ignition' ),
-    // 12-hour format with uppercase AM/PM
-    __( 'H:i', 'webinar-ignition' ),
-];
 $counter = 0;
 foreach ( $time_formats as $format ) {
-    // Check if this is the first iteration
-    $checked = ( $counter === 0 ? 'checked' : '' );
+    $checked = ( $format === $wp_time_format ? 'checked' : '' );
     echo "\t<div><label id='default_time_radio_label'>\n\t\t\t\t\t\t\t\t\t<input type='radio' name='time_format' value='" . esc_html( $format ) . "' " . esc_attr( $checked ) . " />\n\t\t\t\t\t\t\t\t\t<span class='date-time-text format-i18n'>" . esc_html( date_i18n( $format ) ) . "</span>\n\t\t\t\t\t\t\t\t\t<code>" . esc_html( $format ) . "</code>\n\t\t\t\t\t\t\t\t</label></div>\n";
     $counter++;
 }
@@ -643,8 +635,9 @@ esc_html_e( 'Event Date', 'webinar-ignition' );
 ?> * <span class="weDashSectionIcon"><i class="icon-calendar"></i></span>
 						</span>
 						<!-- <br clear="right"> -->
-						<input type="text" class="inputField inputFieldDash elem dp-date" name="webinar_date" id="webinar_date" value="<?php 
-echo esc_attr( date_i18n( $default_date_format ) );
+						<input type="date" class="inputField inputFieldDash elem" name="webinar_date" id="webinar_date"
+							value="<?php 
+echo esc_attr( wp_date( 'Y-m-d', strtotime( '+3 days' ) ) );
 ?>">
 					</div>
 
@@ -655,9 +648,11 @@ esc_html_e( 'Event Time', 'webinar-ignition' );
 							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 						</span>
 						<!-- <br clear="right"> -->
-						<input type="text" class="timepicker inputField inputFieldDash elem" name="webinar_start_time" id="webinar_start_time" value="<?php 
-echo esc_attr( date_i18n( $time_format ) );
-?>" />
+						<input type="time" class="inputField inputFieldDash elem" name="webinar_start_time" id="webinar_start_time"
+							data-wi-nopickatime="1"
+							value="<?php 
+echo esc_attr( wp_date( 'H:i' ) );
+?>">
 					</div>
 
 					<div class="weDashSection" id="createToggle4">
@@ -679,41 +674,19 @@ esc_html_e( 'Event Timezone', 'webinar-ignition' );
 						<!-- <br clear="right"> -->
 						<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone wi_webinar_timezone_create inputField inputFieldDash elem" required>
 							<?php 
-// Get the timezone from WordPress general settings
-$timezone_string = get_option( 'timezone_string' );
-$gmt_offset = get_option( 'gmt_offset' );
-// Check if the timezone is a named timezone or a UTC offset
-if ( !empty( $timezone_string ) ) {
-    // If it's a named timezone, select it in the dropdown
-    echo wp_kses( webinarignition_create_tz_select_list( $timezone_string, get_user_locale() ), array(
-        'option'   => array(
-            'value'    => array(),
-            'selected' => array(),
-        ),
-        'optgroup' => array(
-            'label' => array(),
-        ),
-    ) );
-} else {
-    // If it's a UTC offset, display the dropdown without selection
-    echo wp_kses( webinarignition_create_tz_select_list( '', get_user_locale() ), array(
-        'option'   => array(
-            'value'    => array(),
-            'selected' => array(),
-        ),
-        'optgroup' => array(
-            'label' => array(),
-        ),
-    ) );
-}
+// Always resolve to a real IANA identifier (handles gmt_offset-only sites too).
+$wi_create_tz = WiEventSchedule::normalize_tz( wp_timezone_string() );
+echo wp_kses( webinarignition_create_tz_select_list( $wi_create_tz, get_user_locale() ), array(
+    'option'   => array(
+        'value'    => array(),
+        'selected' => array(),
+    ),
+    'optgroup' => array(
+        'label' => array(),
+    ),
+) );
 ?>
 						</select>
-						<?php 
-// If the timezone is a UTC offset, display a message under the field
-if ( empty( $timezone_string ) ) {
-    // echo '<p class="description">' . esc_html__('Select timezone. Your current timezone is set to a UTC offset.', 'webinar-ignition') . '</p>';
-}
-?>
 					</div>
 					<!-- <a class="wi-btn-create-webinar" id="createnewapp" href="<?php 
 //  echo esc_url(admin_url('?page=webinarignition-dashboard&create'));
@@ -761,13 +734,23 @@ esc_html_e( 'Create New Webinar', 'webinar-ignition' );
 
 	<div class="timezoneRef wi-time-zone-ref">
 		<div class="timezoneRefTitle">
-			<span class="wi-title"> <?php 
+			<span class="wi-title"><?php 
 esc_html_e( 'Reference', 'webinar-ignition' );
 ?></span>
 			<span class="wi-time">
 				<?php 
-esc_html_e( 'Current time:', 'webinar-ignition' );
-?> <span class="timezoneRefZ"></span>
+esc_html_e( 'Local time:', 'webinar-ignition' );
+?>
+				<span class="timezoneRefZ"
+					data-date-format="<?php 
+echo esc_attr( $default_date_format );
+?>"
+					data-time-format="<?php 
+echo esc_attr( $time_format );
+?>"
+				><?php 
+echo esc_html( WiEventSchedule::format_current_time_in_tz( $wi_create_tz, $default_date_format, $time_format ) );
+?></span>
 			</span>
 		</div>
 	</div>

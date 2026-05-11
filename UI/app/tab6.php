@@ -1,5 +1,21 @@
 <?php
 
+/**
+ * Tab6 — Extra Settings (Display / Format)
+ *
+ * Canonical display inputs (A046):
+ *  - date_format      : resolved by WiEventSchedule::resolve_admin_format() on save
+ *  - time_format      : same — single source of truth for all display helpers
+ *  - display_tz       : 'yes'/'no' toggle; when 'yes', TZ abbreviation appended in display
+ *
+ * All downstream formatters (TY page, Email {DATE}, Countdown, Tab1 caption) read
+ * these values via WiEventSchedule::format_display_datetime() / format_for_lead_tz().
+ * Do NOT store time_format as '12hour' or '24hour' — the resolver normalises these
+ * to the real PHP time_format string from WP Settings.
+ *
+ * The Live-Bus JS (webinarignition-admin-dashboard.js, A046 section) syncs the
+ * previews in this tab in real-time whenever Tab1 or Tab6 fields change.
+ */
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
@@ -68,14 +84,7 @@ if ( !WebinarignitionPowerups::webinarignition_is_secure_access_enabled( $webina
 		</div>
 		<?php 
 }
-webinarignition_display_option(
-    $input_get['id'],
-    ( !empty( $webinar_data->protected_webinar_id ) ? trim( $webinar_data->protected_webinar_id ) : 'public' ),
-    esc_html__( 'Protected webinar ID', 'webinar-ignition' ),
-    'protected_webinar_id',
-    esc_html__( 'Choose if webinar should be available only by encoded webinar ID, so no can enter webinar without that ID', 'webinar-ignition' ),
-    esc_html__( 'Protected', 'webinar-ignition' ) . ' [protected], ' . esc_html__( 'Public', 'webinar-ignition' ) . ' [public]'
-);
+// Protected webinar ID / protected lead ID toggles removed — URLs always use encoded webinar id and hashed lead id (see wi_is_webinar_id_protected(), wi_is_lead_id_protected()).
 webinarignition_display_option(
     $input_get['id'],
     ( !empty( $webinar_data->email_verification ) ? trim( $webinar_data->email_verification ) : 'global' ),
@@ -83,14 +92,6 @@ webinarignition_display_option(
     'email_verification',
     esc_html__( 'Choose if you want to verify email on registration page for current webinar. You can use general settings, or enable / disable only for this specific webinar.', 'webinar-ignition' ),
     esc_html__( 'General Settings', 'webinar-ignition' ) . ' [global],' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [no], ' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [yes]'
-);
-webinarignition_display_option(
-    $input_get['id'],
-    ( !empty( $webinar_data->protected_lead_id ) ? $webinar_data->protected_lead_id : 'protected' ),
-    esc_html__( 'Protected lead ID', 'webinar-ignition' ),
-    'protected_lead_id',
-    esc_html__( 'Choose if webinar should be available only by encoded webinar ID, so no can enter webinar without that ID', 'webinar-ignition' ),
-    esc_html__( 'Protected', 'webinar-ignition' ) . ' [protected], ' . esc_html__( 'Public', 'webinar-ignition' ) . ' [public]'
 );
 webinarignition_display_field(
     $input_get['id'],
@@ -142,7 +143,7 @@ echo esc_html__( 'Choose date format', 'webinar-ignition' );
 		</div>
 		<div class="inputSection dateTime" style="padding-top:20px; padding-bottom: 30px;">
 			<?php 
-$date_format_new = ( isset( $webinar_data ) && property_exists( $webinar_data, 'date_format_custom_new' ) && $webinar_data->date_format_custom_new ? $webinar_data->date_format_custom_new : get_option( 'date_format', 'F j, Y' ) );
+$date_format_new = ( isset( $webinar_data ) && property_exists( $webinar_data, 'date_format_custom_new' ) && $webinar_data->date_format_custom_new ? $webinar_data->date_format_custom_new : '' );
 $date_format = ( isset( $webinar_data ) && property_exists( $webinar_data, 'date_format' ) && $webinar_data->date_format ? $webinar_data->date_format : get_option( 'date_format', 'F j, Y' ) );
 $webinar_locale = ( isset( $webinar_data->webinar_lang ) && !empty( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : determine_locale() );
 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $input_get['id'] );
@@ -161,24 +162,48 @@ if ( $webinar_locale === 'de_DE' ) {
         'd/m/Y'
     );
 }
-$custom = true;
+// A048: If date_format_custom_new is empty, derive base format from date_format
+// by stripping any leading day-of-week tokens ("l ", "D ", "dddd ", "ddd ").
+if ( '' === $date_format_new && '' !== $date_format ) {
+    $date_format_base = preg_replace( '/^[lD]\\s+/', '', $date_format );
+    $date_format_base = preg_replace( '/^dddd?\\s+/', '', $date_format_base );
+    if ( in_array( $date_format_base, $date_formats, true ) ) {
+        $date_format_new = $date_format_base;
+    } else {
+        // Still no match — fall back to the WP date_format stripped of day tokens.
+        $wp_base = preg_replace( '/^[lD]\\s+/', '', get_option( 'date_format', 'F j, Y' ) );
+        $date_format_new = ( in_array( $wp_base, $date_formats, true ) ? $wp_base : $date_formats[0] );
+    }
+}
+// Final safety net: always default to first option so a radio is always checked.
+// A066b: exclude sentinel — it is a valid non-preset value and must not be reset.
+$wi_custom_sentinel_early = '__WI_CUSTOM__';
+if ( '' === $date_format_new || $wi_custom_sentinel_early !== $date_format_new && !in_array( $date_format_new, $date_formats, true ) ) {
+    $date_format_new = $date_formats[0];
+}
+// A066: __WI_CUSTOM__ sentinel — stored in date_format_custom_new when a non-preset format is active.
+$wi_custom_sentinel = '__WI_CUSTOM__';
+$custom = $wi_custom_sentinel === $date_format_new || !in_array( $date_format_new, $date_formats, true );
 $documentation_link_str = esc_html__( 'Documentation on date and time formatting', 'webinar-ignition' );
 $add_language_link_str = esc_html__( 'Want to add a language?', 'webinar-ignition' );
 $default_date_format = $date_formats[0];
 foreach ( $date_formats as $format ) {
     echo "\t<label><input type='radio' name='date_format_custom_new' value='" . esc_attr( $format ) . "'";
-    if ( $date_format_new === $format ) {
+    if ( !$custom && $date_format_new === $format ) {
         echo " checked='checked'";
-        $custom = false;
     }
     echo ' /> <span class="date-time-text format-i18n">' . esc_html( date_i18n( $format ) ) . '</span><code>' . esc_html( $format ) . "</code></label><br/><br/>\n";
 }
+// Custom radio with sentinel value — checked when saved format is not a preset.
+echo "\t<label><input type='radio' name='date_format_custom_new' id='wi_date_format_custom_radio_new' value='" . esc_attr( $wi_custom_sentinel ) . "'";
+if ( $custom ) {
+    echo " checked='checked'";
+}
+echo ' /> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span>';
+echo '<input type="text" name="date_format_custom" id="date_format_custom" value="' . esc_attr( $date_format ) . '" class="float-right small-text" /></label>';
+echo '<br/><br/>';
 ?>
 			<?php 
-$wi_show_day = 0;
-if ( isset( $webinar_data->wi_show_day ) && !empty( $webinar_data->wi_show_day ) ) {
-    $wi_show_day = $webinar_data->wi_show_day;
-}
 $day_string = 'D';
 if ( isset( $webinar_data->day_string ) && !empty( $webinar_data->day_string ) ) {
     $day_string = $webinar_data->day_string;
@@ -190,35 +215,39 @@ echo esc_attr( $webinar_locale );
 			<input type="hidden" id="apptz" value="<?php 
 echo esc_attr( wp_timezone_string() );
 ?>" />
-			<div id="wi_show_day_wrap">
-				<label>
-					<input name="wi_show_day" type="checkbox" <?php 
-checked( 1 === $wi_show_day, true, true );
-?>>
-					<span style="margin-left: 15px;"><?php 
-esc_html_e( 'Show Day', 'webinar-ignition' );
-?></span>
-					(<code id="wi_day_string"><?php 
-echo esc_attr( date_i18n( $day_string ) );
-?></code>)
-				</label>
-				<div id="wi_day_string_input" style="margin-left: 35px; display: inline-flex;">
-					<label style="text-align: right; min-width: 75px;">
+			<?php 
+// A066: Tag-Button — replaces the old wi_show_day checkbox.
+// On click, once prepends D/l to Custom string, selects Custom radio, refreshes preview.
+$day_short_label = esc_html( date_i18n( 'D' ) );
+$day_long_label = esc_html( date_i18n( 'l' ) );
+?>
+			<div id="wi_show_day_wrap" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+				<button type="button" id="wi_add_day_btn" class="button button-secondary" style="font-size:12px; padding:2px 10px; height:auto;">
+					<?php 
+printf( 
+    /* translators: %s = localized day abbreviation e.g. "Sa." */
+    esc_html__( '+ Add day (%s)', 'webinar-ignition' ),
+    '<span id="wi_day_string">' . $day_short_label . '</span>'
+ );
+?>
+				</button>
+				<div id="wi_day_string_input" style="display:inline-flex; gap:8px;">
+					<label style="font-size:12px;">
 						<input type="radio" name="day_string" value="D" data-string="<?php 
 echo esc_attr( date_i18n( 'D' ) );
 ?>" <?php 
 checked( 'D' === $day_string, true, true );
-?>> 
+?>>
 						<?php 
 esc_html_e( 'Short', 'webinar-ignition' );
 ?>
 					</label>
-					<label style="text-align: right; min-width: 75px;">
+					<label style="font-size:12px;">
 						<input type="radio" name="day_string" value="l" data-string="<?php 
 echo esc_attr( date_i18n( 'l' ) );
 ?>" <?php 
 checked( 'l' === $day_string, true, true );
-?>> 
+?>>
 						<?php 
 esc_html_e( 'Long', 'webinar-ignition' );
 ?>
@@ -227,9 +256,9 @@ esc_html_e( 'Long', 'webinar-ignition' );
 			</div>
 			<br/>
 			<?php 
-echo '<label><span style= "display: none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="' . esc_attr( $date_format ) . '"';
-checked( $custom );
-echo '/></span> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span><input type="text" name="date_format_custom" id="date_format_custom" value="' . esc_attr( $date_format ) . '" class="float-right small-text" /></label>' . '<br/><br/>' . '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="date_format_preview" class="formatPreview">' . esc_attr( date_i18n( $date_format ) ) . '</span>' . "<span class='spinner'></span>\n" . '</p>';
+// Hidden legacy radio kept for backward compat with JS that reads name="date_format".
+echo '<span style="display:none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="' . esc_attr( $date_format ) . '" /></span>';
+echo '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="date_format_preview" class="formatPreview">' . esc_html( date_i18n( $date_format ) ) . '</span>' . "<span class='spinner'></span></p>\n";
 echo "\t<p class='date-time-doc'>" . '<a href="https://wordpress.org/support/article/formatting-date-and-time/" target="_blank" title="' . esc_attr( $documentation_link_str ) . '">' . esc_attr( $documentation_link_str ) . '</a>' . "</p>\n";
 echo "\t<p class='date-time-doc'>" . '<a href="https://webinarignition.tawk.help/article/add-language-to-webinarignition" title="' . esc_attr( $add_language_link_str ) . '" target="_blank">' . esc_attr( $add_language_link_str ) . '</a>' . "</p>\n";
 ?>
@@ -276,7 +305,7 @@ webinarignition_display_option(
     ( !empty( $webinar_data->display_tz ) ? $webinar_data->display_tz : 'no' ),
     esc_html__( 'Display Time Zone', 'webinar-ignition' ),
     'display_tz',
-    esc_html__( 'Choose whether to show the timezone when displaying the webinar start time', 'webinar-ignition' ),
+    esc_html__( 'Show timezone with start time', 'webinar-ignition' ),
     esc_html__( 'Yes', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'No', 'webinar-ignition' ) . ' [no]'
 );
 ?>
@@ -284,7 +313,7 @@ webinarignition_display_option(
 </div>
 
 <?php 
-if ( 'AUTO' !== $webinar_data->webinar_date ) {
+if ( !webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'edit-sign',
         esc_html__( 'Raw Optin Form Code -- 3rd Party Integration', 'webinar-ignition' ),
@@ -372,7 +401,7 @@ webinarignition_display_field(
     esc_html__( 'Site Description', 'webinar-ignition' ),
     'meta_desc_ty',
     esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'Ex: On This Webinar You Will Learn Amazing Things...', 'webinar-ignition' )
+    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
 );
 ?>
 
@@ -416,7 +445,7 @@ webinarignition_display_field(
     esc_html__( 'Site Description', 'webinar-ignition' ),
     'meta_desc_webinar',
     esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'Ex: On This Webinar You Will Learn Amazing Things...', 'webinar-ignition' )
+    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
 );
 ?>
 
@@ -460,7 +489,7 @@ webinarignition_display_field(
     esc_html__( 'Site Description', 'webinar-ignition' ),
     'meta_desc_replay',
     esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'Ex: On This Webinar You Will Learn Amazing Things...', 'webinar-ignition' )
+    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
 );
 ?>
 
@@ -549,7 +578,7 @@ webinarignition_display_edit_toggle(
 
 	<div id="we_live_console_settings" class="we_edit_area">
 		<?php 
-if ( isset( $webinar_data->webinar_date ) && $webinar_data->webinar_date == 'AUTO' ) {
+if ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
 } else {
     webinarignition_display_field(
         $input_get['id'],

@@ -167,10 +167,12 @@ $results = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_db_name WHE
 $export_filename = sprintf( 'webinarignition-leads-%d-%s', $ID, gmdate( 'Y-m-d_H-i-s', current_time( 'U' ) ) );
 
 // CSV Header:
-header( 'Content-type: application/text' );
+header( 'Content-type: text/csv; charset=UTF-8' );
 header( "Content-Disposition: attachment; filename={$export_filename}.csv" );
 header( 'Pragma: no-cache' );
 header( 'Expires: 0' );
+
+echo "\xEF\xBB\xBF"; // UTF-8 BOM for Excel
 
 $headers = array(
     __( 'Registration date', 'webinar-ignition' ),
@@ -221,7 +223,7 @@ usort($results, function($a, $b) {
 	return $b->ID <=> $a->ID;
 });
 foreach ( $results as $r ) {
-	$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $r->ID, 'wiRegForm', 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' );
+	$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $r->ID, 'wiRegForm', webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' );
 
 	if ( ! empty( $lead_meta['meta_value'] ) ) {
 		$lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );

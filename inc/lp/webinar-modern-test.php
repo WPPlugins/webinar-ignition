@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<title>
 		<?php
 		if ( empty( $webinar_data->meta_site_title_webinar ) ) {
-			webinarignition_display( $webinar_data->lp_metashare_title, 'Amazing Webinar' );
+			webinarignition_display( ! empty( $webinar_data->lp_metashare_title ) ? $webinar_data->lp_metashare_title : ( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : '' ), __( 'Webinar', 'webinar-ignition' ) );
 		} else {
 			echo esc_html( $webinar_data->meta_site_title_webinar );
 		}
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<meta name="description" content="<?php
 	if ( empty( $webinar_data->meta_desc_webinar ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this amazing webinar, and discover industry trade secrets!', 'webinar-ignition' ) );
+		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_webinar );
 	}

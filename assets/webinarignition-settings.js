@@ -60,9 +60,9 @@
 
 			$(document).on('change', '#webinarignition_registration_auto_login', function (e) {
 				if ($(this).is(':checked')) {
-					$('#wi-auto-login-password-email').slideDown();
+					$('#wi-auto-login-password-email, #wi-use-webinar-cookie-row').slideDown();
 				} else {
-					$('#wi-auto-login-password-email').slideUp();
+					$('#wi-auto-login-password-email, #wi-use-webinar-cookie-row').slideUp();
 				}
 			});
 

@@ -59,7 +59,7 @@ if ( empty( $answer_initial ) ) {
 					$webinar_data->webinar_qa = 'we';
 				}
 
-				if ( 'AUTO' === $webinar_data->webinar_date || ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
+				if ( webinarignition_is_auto( $webinar_data ) || ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
 					$send_answer_via_email = 'on';
 					$always_email          = true;
 				}
@@ -109,7 +109,7 @@ if ( empty( $answer_initial ) ) {
 						<label for="answer<?php echo esc_attr( $form_id ); ?>Content"><?php esc_html_e( 'Answer Body', 'webinar-ignition' ); ?></label>
 						<p>
 							<small>
-								<?php esc_attr_e( 'Do not remove <strong>{ANSWER}</strong> placeholder from template, it will be replaced with <strong>"Your Answer"</strong> field content.', 'webinar-ignition' ); ?>
+								<?php esc_attr_e( 'Keep {ANSWER} placeholder in template – it will be replaced with the answer content.', 'webinar-ignition' ); ?>
 							</small>
 
 						</p>

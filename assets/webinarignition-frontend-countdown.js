@@ -1,5 +1,5 @@
 (function ($) {
-	$(document).ready(function() {
+	$(document).ready(function () {
 		const FULL_DASH_ARRAY = 283;
 		const WARNING_THRESHOLD = 10;
 		const ALERT_THRESHOLD = 5;
@@ -10,177 +10,257 @@
 			alert: { color: "red", threshold: ALERT_THRESHOLD },
 		};
 
-		var WI_TIME_LIMIT = wi_data.time_limit;
-		var webinar_type = wi_data.webinar_type;
-		var wi_timeover_timeLeft = wi_data.time_limit;
-		var show_timer = wi_data.show_timer;
-		let remainingPathColor = COLOR_CODES.info.color;
-		var wi_paused_interval = false;
-		
-		// Video element (assuming you have a video element on the page)
-		const videoElement = document.querySelector("video");
-
-		// Start countdown based on video timing
-		jQuery(document.body).on("wi_start_timeout_countdown", function () {
-			document.getElementById("wi_count_down_5_mint").innerHTML = `
-			<div class="base-timer">
-				<svg class="base-timer__svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-				<g class="base-timer__circle">
-					<circle class="base-timer__path-elapsed" cx="50" cy="50" r="45"></circle>
-					<path
-					id="base-timer-path-remaining"
-					stroke-dasharray="283"
-					class="base-timer__path-remaining ${remainingPathColor}"
-					d="M 50, 50 m -45, 0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0"
-					></path>
-				</g>
-				</svg>
-				<span id="base-timer-label" class="base-timer__label">${wi_timeover_formatTime(wi_timeover_timeLeft)}</span>
-			</div>
-			`;
-
-		});
-		if( show_timer && webinar_type == 'live' ) {
-			document.getElementById("wi_count_down_5_mint").style.display = 'block';
-			// Update the timer label and progress
-			var wi_timeover_totalTime = 45 * 60; // Total time in seconds (45 minutes)
-			var wi_timeover_timeLeft = wi_timeover_totalTime; // Start with the full time
-		
-			function wi_timeover_formatTime(seconds) {
-				const minutes = Math.floor(seconds / 60);
-				const remainingSeconds = seconds % 60;
-				return `${minutes}:${remainingSeconds < 10 ? "0" : ""}${remainingSeconds}`;
-			}
-			const FULL_DASH_ARRAY = 283; // Full length of the SVG path
-
-			function wi_timeover_calculateTimeFraction() {
-				// Assuming wi_timeover_timeLeft and wi_timeover_totalTime are defined
-				// wi_timeover_totalTime should be set to 45 minutes in seconds (2700 seconds)
-				return wi_timeover_timeLeft / wi_timeover_totalTime;
-			}
-			
-			function wi_timeover_setCircleDasharray_live() {
-				// Calculate the percentage of the remaining time
-				const circleDasharray = `${(wi_timeover_calculateTimeFraction() * FULL_DASH_ARRAY).toFixed(0)} 283`;
-			
-				// Update the SVG element with the calculated dasharray
-				var element = document.getElementById("base-timer-path-remaining");
-				if (element) {
-					element.setAttribute("stroke-dasharray", circleDasharray);
-				}
-			}
-			function updateTimer() {
-				if (wi_timeover_timeLeft > 0) {
-					wi_timeover_timeLeft--;
-		
-					// Update the timer label
-					var timerLabel = $("#base-timer-label");
-					if (timerLabel.length) {
-						timerLabel.html(wi_timeover_formatTime(wi_timeover_timeLeft));
-					}
-		
-					// Update the circle dasharray
-					wi_timeover_setCircleDasharray_live();
-				} else {
-					clearInterval(timerInterval);
-					// Add any logic for when the timer finishes
-				}
-			}
-		
-			// Run the updateTimer function every second
-			var timerInterval = setInterval(updateTimer, 1000);
-
-		}
-		if (wi_data.is_preview || wi_data.webinar_live_video) {
-			WI_TIME_LIMIT = wi_data.time_limit;
-			wi_timeover_timeLeft = wi_data.time_limit;
-			jQuery(document.body).trigger("wi_start_timeout_countdown");
-		}
-
-		// Attach an event listener to the video element to sync the timer with the video
-		if (videoElement) {
-			videoElement.addEventListener("timeupdate", () => {
-				if (!wi_paused_interval) {
-					const videoCurrentTime = videoElement.currentTime;
-					const videoDuration = videoElement.duration;
-
-					wi_timeover_timeLeft = WI_TIME_LIMIT - videoCurrentTime;
-
-					// Show the timer only when there are 5 minutes or less remaining
-					if (wi_timeover_timeLeft <= 300) {
-						document.getElementById("wi_count_down_5_mint").style.display = 'block';
-					} else {
-						document.getElementById("wi_count_down_5_mint").style.display = 'none';
-					}
-
-					// If the time is up, stop everything
-					if (wi_timeover_timeLeft <= 0) {
-						wi_timeover_onTimesUp();
-						return;
-					}
-
-					// Update the timer label and progress
-					var timerLabel = document.getElementById("base-timer-label");
-					if (timerLabel) {
-						timerLabel.innerHTML = wi_timeover_formatTime(wi_timeover_timeLeft);
-					}
-					wi_timeover_setCircleDasharray();
-					setRemainingPathColor(wi_timeover_timeLeft);
-				}
-			});	
-		}
-
-		function wi_timeover_onTimesUp() {
-			videoElement.pause(); // Optionally pause the video when the timer is up
-		}
-
-		function wi_timeover_formatTime(time) {
+		function wiFormatCountdownSeconds(time) {
 			const minutes = Math.floor(time / 60);
 			let seconds = Math.floor(time % 60);
-
 			if (seconds < 10) {
-				seconds = `0${seconds}`;
+				seconds = "0" + seconds;
 			}
-
-			return `${minutes}:${seconds}`;
+			return minutes + ":" + seconds;
 		}
 
-		function setRemainingPathColor(wi_timeover_timeLeft) {
-			const { alert, warning, info } = COLOR_CODES;
-			if (wi_timeover_timeLeft <= alert.threshold) {
-				var pathRemainingElement = document.getElementById("base-timer-path-remaining");
-				if (pathRemainingElement) {
-					pathRemainingElement.classList.remove(warning.color);
-				}
-				var pathRemainingElement = document.getElementById("base-timer-path-remaining");
-				if (pathRemainingElement) {
-					pathRemainingElement.classList.add(alert.color);
-				}
-			} else if (wi_timeover_timeLeft <= warning.threshold) {
-				var pathRemainingElement = document.getElementById("base-timer-path-remaining");
-				if (pathRemainingElement) {
-					pathRemainingElement.classList.remove(info.color);
-				}
-				var pathRemainingElement = document.getElementById("base-timer-path-remaining");
-				if (pathRemainingElement) {
-					pathRemainingElement.classList.add(warning.color);
-				}
+		var webinar_type = wi_data.webinar_type;
+		var show_timer = wi_data.show_timer;
+		var wi_paused_interval = false;
+
+		var WI_TIME_LIMIT = parseInt(wi_data.time_limit, 10) || 0;
+		var wi_timeover_timeLeft = WI_TIME_LIMIT;
+		let remainingPathColor = COLOR_CODES.info.color;
+
+		const videoElement = document.querySelector("video");
+
+		jQuery(document.body).on("wi_start_timeout_countdown", function () {
+			var el = document.getElementById("wi_count_down_5_mint");
+			if (!el) {
+				return;
 			}
+			el.innerHTML =
+				'<div class="base-timer">' +
+				'<svg class="base-timer__svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+				'<g class="base-timer__circle">' +
+				'<circle class="base-timer__path-elapsed" cx="50" cy="50" r="45"></circle>' +
+				'<path id="base-timer-path-remaining" stroke-dasharray="283" class="base-timer__path-remaining ' +
+				remainingPathColor +
+				'" d="M 50, 50 m -45, 0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0"></path>' +
+				"</g></svg>" +
+				'<span id="base-timer-label" class="base-timer__label">' +
+				wiFormatCountdownSeconds(wi_timeover_timeLeft) +
+				"</span></div>";
+		});
+
+		function wiTimeoverCalculateTimeFraction() {
+			var total = parseInt(wi_data.watch_limit, 10) || WI_TIME_LIMIT || 1;
+			if (total < 1) {
+				total = 1;
+			}
+			return wi_timeover_timeLeft / total;
 		}
 
-		function wi_timeover_calculateTimeFraction() {
-			const rawTimeFraction = wi_timeover_timeLeft / WI_TIME_LIMIT;
-			return rawTimeFraction - (1 / WI_TIME_LIMIT) * (1 - rawTimeFraction);
-		}
-
-		function wi_timeover_setCircleDasharray() {
-			const circleDasharray = `${(
-				wi_timeover_calculateTimeFraction() * FULL_DASH_ARRAY
-			).toFixed(0)} 283`;
+		function wiTimeoverSetCircleDasharrayLive() {
+			var circleDasharray = (wiTimeoverCalculateTimeFraction() * FULL_DASH_ARRAY).toFixed(0) + " 283";
 			var element = document.getElementById("base-timer-path-remaining");
 			if (element) {
 				element.setAttribute("stroke-dasharray", circleDasharray);
 			}
+		}
+
+		function wiTimeoverCalculateTimeFractionVideo() {
+			var lim = WI_TIME_LIMIT || 1;
+			const rawTimeFraction = wi_timeover_timeLeft / lim;
+			return rawTimeFraction - (1 / lim) * (1 - rawTimeFraction);
+		}
+
+		function wiTimeoverSetCircleDasharrayVideo() {
+			const circleDasharray =
+				(wiTimeoverCalculateTimeFractionVideo() * FULL_DASH_ARRAY).toFixed(0) + " 283";
+			var element = document.getElementById("base-timer-path-remaining");
+			if (element) {
+				element.setAttribute("stroke-dasharray", circleDasharray);
+			}
+		}
+
+		function setRemainingPathColor(secs) {
+			const alert = COLOR_CODES.alert;
+			const warning = COLOR_CODES.warning;
+			const info = COLOR_CODES.info;
+			var pathRemainingElement = document.getElementById("base-timer-path-remaining");
+			if (!pathRemainingElement) {
+				return;
+			}
+			if (secs <= alert.threshold) {
+				pathRemainingElement.classList.remove(warning.color);
+				pathRemainingElement.classList.add(alert.color);
+			} else if (secs <= warning.threshold) {
+				pathRemainingElement.classList.remove(info.color);
+				pathRemainingElement.classList.add(warning.color);
+			}
+		}
+
+		function wiLiveWatchAjaxPayload(base) {
+			var p = base || {};
+			if (wi_data.watch_quota_global) {
+				p.watch_quota_global = 1;
+			}
+			return p;
+		}
+
+		function wiLiveWatchFinalize() {
+			if (!wi_data.lead_id || !wi_data.finalize_nonce || !wi_data.ajax_url) {
+				return;
+			}
+			$.post(
+				wi_data.ajax_url,
+				wiLiveWatchAjaxPayload({
+					action: "wi_live_watch_finalize",
+					nonce: wi_data.finalize_nonce,
+					lead_id: wi_data.lead_id,
+				})
+			);
+		}
+
+		var liveTimerInterval = null;
+		var liveHeartbeatInterval = null;
+		var wiServerRemainBase = 0;
+		var wiLastHbAtMs = Date.now();
+
+		function wiLiveSyncedRemaining() {
+			return Math.max(0, wiServerRemainBase - Math.floor((Date.now() - wiLastHbAtMs) / 1000));
+		}
+
+		if (wi_data.live_watch_tick && wi_data.lead_id && wi_data.heartbeat_nonce && wi_data.ajax_url && webinar_type === "live") {
+			var hbSec = 20;
+			function wiLiveWatchDoHeartbeat() {
+				$.post(
+					wi_data.ajax_url,
+					wiLiveWatchAjaxPayload({
+						action: "wi_live_watch_heartbeat",
+						nonce: wi_data.heartbeat_nonce,
+						lead_id: wi_data.lead_id,
+					})
+				)
+					.done(function (res) {
+						var p = res && res.success && res.data ? res.data : res && res.data ? res.data : res;
+						if (p && p.remaining !== undefined && p.remaining !== null) {
+							var r = parseInt(p.remaining, 10);
+							if (!isNaN(r) && r >= 0) {
+								wiServerRemainBase = r;
+								wiLastHbAtMs = Date.now();
+								wi_timeover_timeLeft = wiLiveSyncedRemaining();
+								var tl = $("#base-timer-label");
+								if (tl.length) {
+									tl.html(wiFormatCountdownSeconds(wi_timeover_timeLeft));
+								}
+								wiTimeoverSetCircleDasharrayLive();
+							}
+						}
+						if (p && (p.blocked === true || p.blocked === 1)) {
+							if (liveTimerInterval) {
+								clearInterval(liveTimerInterval);
+								liveTimerInterval = null;
+							}
+							if (liveHeartbeatInterval) {
+								clearInterval(liveHeartbeatInterval);
+								liveHeartbeatInterval = null;
+							}
+							wiLiveWatchFinalize();
+							window.setTimeout(function () {
+								window.location.reload();
+							}, 400);
+						}
+					})
+					.fail(function () {});
+			}
+			window.setTimeout(wiLiveWatchDoHeartbeat, 600);
+			liveHeartbeatInterval = setInterval(wiLiveWatchDoHeartbeat, hbSec * 1000);
+		}
+
+		if (show_timer && webinar_type === "live") {
+			var wiOrbTotal = parseInt(wi_data.watch_limit, 10);
+			if (!wiOrbTotal || wiOrbTotal < 1) {
+				wiOrbTotal = WI_TIME_LIMIT || 300;
+			}
+			var tlInit = parseInt(wi_data.time_limit, 10);
+			if (isNaN(tlInit) || tlInit < 0) {
+				tlInit = wiOrbTotal;
+			}
+			wiServerRemainBase = tlInit;
+			wiLastHbAtMs = Date.now();
+			wi_timeover_timeLeft = wiLiveSyncedRemaining();
+
+			document.getElementById("wi_count_down_5_mint").style.display = "block";
+			jQuery(document.body).trigger("wi_start_timeout_countdown");
+			wiTimeoverSetCircleDasharrayLive();
+
+			liveTimerInterval = setInterval(function () {
+				wi_timeover_timeLeft = wiLiveSyncedRemaining();
+				var timerLabel = $("#base-timer-label");
+				if (timerLabel.length) {
+					timerLabel.html(wiFormatCountdownSeconds(wi_timeover_timeLeft));
+				}
+				setRemainingPathColor(wi_timeover_timeLeft);
+				wiTimeoverSetCircleDasharrayLive();
+				if (wi_timeover_timeLeft <= 0) {
+					if (liveTimerInterval) {
+						clearInterval(liveTimerInterval);
+						liveTimerInterval = null;
+					}
+					if (liveHeartbeatInterval) {
+						clearInterval(liveHeartbeatInterval);
+						liveHeartbeatInterval = null;
+					}
+					wiLiveWatchFinalize();
+					window.setTimeout(function () {
+						window.location.reload();
+					}, 400);
+				}
+			}, 1000);
+		}
+
+		if (
+			(wi_data.is_preview || wi_data.webinar_live_video) &&
+			!(show_timer && webinar_type === "live")
+		) {
+			WI_TIME_LIMIT = parseInt(wi_data.time_limit, 10) || 0;
+			wi_timeover_timeLeft = WI_TIME_LIMIT;
+			if (WI_TIME_LIMIT > 0 || wi_data.is_preview) {
+				jQuery(document.body).trigger("wi_start_timeout_countdown");
+			}
+		}
+
+		if (videoElement) {
+			videoElement.addEventListener("timeupdate", function () {
+				if (!wi_paused_interval) {
+					const videoCurrentTime = videoElement.currentTime;
+
+					wi_timeover_timeLeft = WI_TIME_LIMIT - videoCurrentTime;
+
+					if (wi_timeover_timeLeft <= 300) {
+						var box = document.getElementById("wi_count_down_5_mint");
+						if (box) {
+							box.style.display = "block";
+						}
+					} else {
+						var box2 = document.getElementById("wi_count_down_5_mint");
+						if (box2) {
+							box2.style.display = "none";
+						}
+					}
+
+					if (wi_timeover_timeLeft <= 0) {
+						if (videoElement.pause) {
+							videoElement.pause();
+						}
+						return;
+					}
+
+					var timerLabel = document.getElementById("base-timer-label");
+					if (timerLabel) {
+						timerLabel.innerHTML = wiFormatCountdownSeconds(wi_timeover_timeLeft);
+					}
+					wiTimeoverSetCircleDasharrayVideo();
+					setRemainingPathColor(wi_timeover_timeLeft);
+				}
+			});
 		}
 	});
 })(jQuery);

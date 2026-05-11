@@ -45,10 +45,7 @@
     "webinar_info_block_host": "",
     "webinar_info_block_eventtitle": "",
     "webinar_info_block_desc": "",
-    "cta_border_desktop": "yes",
-    "cta_border_mobile": "yes",
     "video_integration": "video_sdk",
-    "privacy_status": "unlisted",
     "webinar_live_video": "",
     "webinar_live_overlay": "1",
     "webinar_live_bgcolor": "#212032",
@@ -369,6 +366,9 @@
             "box_alignment": "center"
         }
     },
+    "webinar_video_type_toggle": "iframe",
+    "webinar_youtube_url": "",
+    "webinar_youtube_gdpr": "no",
     "admin_meeting_code": "",
     "attendee_meeting_code": "",
     "hunderedms_template_room_id": "",

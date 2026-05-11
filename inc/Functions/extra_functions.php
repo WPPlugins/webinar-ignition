@@ -3,6 +3,37 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+if ( ! function_exists( 'wi_is_lead_id_protected' ) ) {
+	/**
+	 * Lead-ID protection policy: always on.
+	 *
+	 * Historically each campaign had a `protected_lead_id` toggle ('protected' vs 'public').
+	 * The toggle has been removed — every campaign now uses the hashed lead id in URLs so
+	 * registration / thank-you / live / replay links cannot be iterated or guessed.
+	 * Legacy callers that used the old `$webinar_data->protected_lead_id === 'protected'`
+	 * pattern now go through this helper and get `true` unconditionally.
+	 *
+	 * @return bool Always true.
+	 */
+	function wi_is_lead_id_protected() {
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_is_webinar_id_protected' ) ) {
+	/**
+	 * Webinar/campaign ID in URLs is always the encoded hash (`hash_id`), never the numeric id.
+	 *
+	 * The `protected_webinar_id` admin toggle has been removed; this helper replaces checks like
+	 * `! empty( $webinar_data->protected_webinar_id ) && 'protected' === $webinar_data->protected_webinar_id`.
+	 *
+	 * @return bool Always true.
+	 */
+	function wi_is_webinar_id_protected() {
+		return true;
+	}
+}
+
 // fnc fix permalink uri variable deliminator
 // --------------------------------------------------------
 function webinarignition_fixPerma( $postID = false, $url = false ) {
@@ -204,9 +235,9 @@ function webinarignition_display( $var, $placeholder = null ) {
     }
 }
 
-function webinarignition_btn_color($btn_color = '#74BB00') {
+function webinarignition_btn_color($btn_color = '#6bba40') {
     // Sanitize the button color and remove the leading '#'
-    $btn_color = isset($btn_color) ? sanitize_hex_color($btn_color) : '#74BB00';
+    $btn_color = isset($btn_color) ? sanitize_hex_color($btn_color) : '#6bba40';
     $hexCode   = ltrim($btn_color, '#');
 
     // Ensure the hex code only contains valid characters
@@ -219,7 +250,7 @@ function webinarignition_btn_color($btn_color = '#74BB00') {
 
     // Validate the length of the hex code
     if (strlen($hexCode) !== 6) {
-        $hexCode = '74BB00'; // Default fallback color
+        $hexCode = '6bba40'; // Default fallback (same as .wi-fse-primary-cta theme-primary fallback)
     }
 
     // Convert hex to RGB values
@@ -272,46 +303,23 @@ function webinarignition_generate_key( $length = 32 ) {
 
 
 function webinarignition_live_notification_times( $start_date, $start_time, $webinar_timezone, $webinar_duration ) {
-    // Convert the start date and time into a DateTime object
-    $dateTimeString = $start_date[2] . '-' . $start_date[0] . '-' . $start_date[1] . ' ' . $start_time;
-    $dateTime = new DateTime($dateTimeString, new DateTimeZone('UTC'));
+	// Delegates to WiEventSchedule kernel for DST-correct reminder arithmetic.
+	// $start_date is ['m', 'd', 'Y'] as supplied by callback2.php.
+	$date_str = $start_date[0] . '-' . $start_date[1] . '-' . $start_date[2]; // m-d-Y
 
-    // Extract the corrected date and time
-    $newDate = $dateTime->format('Y-m-d');
-    $newTime = $dateTime->format('H:i');
+	$iana     = WiEventSchedule::normalize_tz( $webinar_timezone );
+	$dtz      = WiEventSchedule::make_dtz( $iana );
+	$dt_live  = WiEventSchedule::parse_local( $date_str, $start_time, $iana );
 
-    // Create DateTime objects for each notification time
-    $notificationTimes = array();
+	if ( null === $dt_live ) {
+		// Fallback to old UTC-based behaviour if parse fails (edge case).
+		$dt_live = new DateTimeImmutable(
+			$start_date[2] . '-' . $start_date[0] . '-' . $start_date[1] . ' ' . $start_time,
+			new DateTimeZone( 'UTC' )
+		);
+	}
 
-    $notificationTimes['live']['date']       = $dateTime->format('m-d-Y');
-    $notificationTimes['live']['time']       = $newTime;
-
-    // Day before
-    $dayBefore = clone $dateTime;
-    $dayBefore->modify('-1 day');
-    $notificationTimes['daybefore']['date']  = $dayBefore->format('m-d-Y');
-    $notificationTimes['daybefore']['time']  = $newTime;
-
-    // Hour before
-    $hourBefore = clone $dateTime;
-    $hourBefore->modify('-1 hour');
-    $notificationTimes['hourbefore']['date'] = $hourBefore->format('m-d-Y');
-    $notificationTimes['hourbefore']['time'] = $hourBefore->format('H:i');
-
-    // Hour after
-    $hourAfter = clone $dateTime;
-	$webinar_duration = absint( $webinar_duration) + 60 ; // Add 1 hour to the duration;
-    $hourAfter->modify($webinar_duration . ' minutes');
-    $notificationTimes['hourafter']['date']  = $hourAfter->format('m-d-Y');
-    $notificationTimes['hourafter']['time']  = $hourAfter->format('H:i');
-
-    // Day after
-    $dayAfter = clone $dateTime;
-    $dayAfter->modify('+1 day');
-    $notificationTimes['dayafter']['date']   = $dayAfter->format('m-d-Y');
-    $notificationTimes['dayafter']['time']   = $newTime;
-
-    return $notificationTimes;
+	return WiEventSchedule::build_notification_times( $dt_live, (int) $webinar_duration, $dtz );
 }
 
 function webinarignition_prettifyNotificationTitle( $num ) {
@@ -392,6 +400,12 @@ function webinarignition_export_leads_example() {
 
 // extra stuff
 function webinarignition_admin_scripts() {
+	// Only load jquery-ui-sortable on WI admin screens. No reason to add it to every wp-admin page,
+	// especially not inside Thrive Architect / Elementor / Divi visual editors.
+	if ( function_exists( 'webinarignition_admin_should_stand_down' )
+		&& webinarignition_admin_should_stand_down() ) {
+		return;
+	}
 	wp_enqueue_script( 'jquery-ui-sortable' );
 }
 
@@ -596,7 +610,7 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 	$custom_thankyou_page_url = '';
 	$custom_webinar_page_url = '';
 
-	$is_webinar_protected = ! empty( $rawWebinarData->protected_webinar_id ) && 'protected' === $rawWebinarData->protected_webinar_id;
+	$is_webinar_protected = function_exists( 'wi_is_webinar_id_protected' ) && wi_is_webinar_id_protected();
 	$webinarIdUrl = $is_webinar_protected ? (isset($rawWebinarData->hash_id) ? $rawWebinarData->hash_id : '') : $webinarId;
 
 	if ( ! empty( $rawWebinarData->custom_thankyou_page ) ) {
@@ -621,12 +635,14 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		'webinarId'                 => $webinarId,
 		'webinarType'               => webinarignition_is_auto( $rawWebinarData ) ? 'evergreen' : 'live',
 		'ajaxUrl'                   => admin_url( 'admin-ajax.php' ),
+		// Used by registration-page.js AJAX (same action as window.WEBINARIGNITION.nonce on legacy TY).
+		'nonce'                     => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 		'webinarUrl'                => $webinarUrl,
 		'custom_thankyou_page_url'  => $custom_thankyou_page_url,
 		'custom_webinar_page_url'   => $custom_webinar_page_url,
 		// This is the registration page url, to get the event/webinar page url, just append &live to it later (and the lid of course).
 		'thankYouPageUrl'           => $thankYouPageUrl,
-		'skipThankYouPage'          => isset( $rawWebinarData->skip_ty_page ) && $rawWebinarData->skip_ty_page === 'yes',
+		'skipThankYouPage'          => false, // skip_ty_page setting removed in 4.09.0
 		'useCustomThankYouUrl'      => $useCustomThankYouUrl,
 		'arUrl'                     => ! empty( $w->ar_url ) ? $w->ar_url : 'none',
 		'paidCode'                  => ! empty( $rawWebinarData->paid_code ) ? $rawWebinarData->paid_code : '',
@@ -663,9 +679,17 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 				'fixed'   => array(),
 				'delayed' => array(),
 			),
-			'skip_instant_acces_confirm_page' => ( isset( $rawWebinarData->skip_instant_acces_confirm_page ) && $rawWebinarData->skip_instant_acces_confirm_page === 'yes' ),
+			'skip_instant_acces_confirm_page' => true, // always skip TY for instant_access since 4.09.0
 		),
 	);
+
+	$wi_gdpr_vis = isset( $rawWebinarData->gdpr_field_visibility ) ? sanitize_key( (string) $rawWebinarData->gdpr_field_visibility ) : 'eu_only';
+	if ( ! in_array( $wi_gdpr_vis, array( 'always', 'eu_only', 'never' ), true ) ) {
+		$wi_gdpr_vis = 'eu_only';
+	}
+	$parsed['gdpr_field_visibility'] = $wi_gdpr_vis;
+	$parsed['webinar_timezone_identifier'] = ! empty( $rawWebinarData->webinar_timezone ) ? (string) $rawWebinarData->webinar_timezone : '';
+	$parsed['eu_tz_identifiers']     = function_exists( 'webinarignition_get_eu_timezone_identifier_list' ) ? webinarignition_get_eu_timezone_identifier_list() : array();
 
 	return $parsed;
 }
@@ -1007,6 +1031,16 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 		// 	return; // bail here, invalid verification code
 		// }
 
+		// Cookie-mode short-circuit: skip wp_insert_user + wp_set_auth_cookie entirely.
+		// Personalised plugins read name/email via wi_get_display_participant() which
+		// resolves the signed cookie to the lead row. See inc/wi-webinar-access-cookie.php.
+		if ( function_exists( 'wi_webinar_cookie_is_enabled' ) && wi_webinar_cookie_is_enabled() ) {
+			wi_webinar_cookie_set( $webinar_id, $lead_id );
+			/** @see do_action( 'webinarignition_after_user_auto_log_in', ... ) below for the legacy flow. */
+			do_action( 'webinarignition_after_webinar_cookie_issued', $webinar_id, $lead_id );
+			return;
+		}
+
 		$user              = get_user_by( 'email', $user_email );
 
 		if ( ! $user && false == email_exists( $user_email ) ) {
@@ -1223,8 +1257,13 @@ function webinarignition_display_post_states( $post_states, $post ) {
 	$is_webinar_page = webinarignition_admin_is_webinar_page( $post->ID );
 
 	if ( $is_webinar_page ) {
-		if ( $is_webinar_page['appname'] ) {
-			$post_states['wi_webinar_page'] = __( 'Webinar', 'webinar-ignition' ) . " ({$is_webinar_page['appname']} - ID: {$is_webinar_page['ID']})";
+		$wi_ps_title = $is_webinar_page['appname'];
+		$wi_ps_data  = get_option( 'webinarignition_campaign_' . $is_webinar_page['ID'] );
+		if ( is_object( $wi_ps_data ) && ! empty( $wi_ps_data->webinarURLName2 ) ) {
+			$wi_ps_title = $wi_ps_data->webinarURLName2;
+		}
+		if ( $wi_ps_title ) {
+			$post_states['wi_webinar_page'] = __( 'Webinar', 'webinar-ignition' ) . " ({$wi_ps_title} - ID: {$is_webinar_page['ID']})";
 		} else {
 			$post_states['wi_webinar_page'] = __( 'Webinar Page', 'webinar-ignition' );
 		}
@@ -1411,13 +1450,36 @@ function webinarignition_validate_thankyou_page_context( $webinar_id ) {
         $current_page_id = get_the_ID();
         
         // Check if we're on the webinar post page with thankyou parameter
-        if ( $current_page_id === $webinar_post_id && isset( $_GET['thankyou'] ) ) {
+        if ( $current_page_id === $webinar_post_id ) {
             return true;
         }
     }
     
     return false;
-}/**
+}
+
+/**
+ * validation function that works with webinar_data object instead of webinar ID
+ * 
+ * @param object $webinar_data The webinar data object
+ * @param object $page_id The ID of the current page
+ * @return bool True if current page is a valid registration page for the webinar, false otherwise
+ */
+function webinarignition_validate_registration_page_context_by_data( $webinar_data, $page_id ) {
+	$selected_page_id = isset($webinar_data->custom_registration_page) && !empty($webinar_data->custom_registration_page)
+		? (array) $webinar_data->custom_registration_page 
+		: array($first_reg_page_id);
+	$selected_page_id = is_array($selected_page_id) ? array_unique(array_filter($selected_page_id)) : $selected_page_id;
+	$saved_registration_page = empty($webinar_data->default_registration_page) || get_post_type( $webinar_data->default_registration_page ) != 'page' 
+		? ( !empty($selected_page_id) ? absint(reset($selected_page_id)) : 0 )
+		: absint($webinar_data->default_registration_page);
+    if ( in_array( absint($page_id), $selected_page_id ) || absint($page_id) === $saved_registration_page ) {
+        return true;
+    }
+    return false;
+}
+
+/**
 
  * Alternative validation function that works with webinar_data object instead of webinar ID
  * 

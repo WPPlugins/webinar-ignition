@@ -93,22 +93,38 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 
 		<?php
-		$wi_is_block_theme = wp_is_block_theme();
+		$wi_is_block_theme   = wp_is_block_theme();
+		$wi_styles_url       = function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : admin_url( 'site-editor.php?p=' . rawurlencode( '/styles' ) );
+		$wi_latest_reg_url   = function_exists( 'wi_get_site_editor_latest_registration_url' ) ? wi_get_site_editor_latest_registration_url() : '';
 		?>
 		<div class="form-group">
 			<label for="webinarignition_use_grid_custom_color" class="col-sm-3 control-label">
-				<?php 
-				if($wi_is_block_theme){
+				<?php
+				if ( $wi_is_block_theme ) {
 					esc_html_e( 'Change Global Colors', 'webinar-ignition' );
-				}else{
+				} else {
 					esc_html_e( 'Change the color of all webinar pages and grid view', 'webinar-ignition' );
 				}
 				?>
 			</label>
 			<div class="col-sm-9">
-				<a href="<?php echo esc_url( admin_url( 'site-editor.php?canvas=edit' ) ); ?>" class="btn btn-primary" target="_blank" style="text-decoration: none;">
-					<?php esc_html_e( 'Change Colors', 'webinar-ignition' ); ?>
+				<a href="<?php echo esc_url( $wi_styles_url ); ?>" class="btn btn-primary" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">
+					<?php esc_html_e( 'Global colors (Site Editor → Styles)', 'webinar-ignition' ); ?>
 				</a>
+				<?php if ( $wi_is_block_theme && $wi_latest_reg_url !== '' ) : ?>
+				<a href="<?php echo esc_url( $wi_latest_reg_url ); ?>" class="btn btn-default" target="_blank" rel="noopener noreferrer" style="text-decoration: none; margin-left: 8px;">
+					<?php esc_html_e( 'Latest registration page in Site Editor', 'webinar-ignition' ); ?>
+				</a>
+				<?php endif; ?>
+				<p class="help-block" style="margin-top: 10px;">
+					<?php
+					if ( $wi_is_block_theme ) {
+						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Open the latest registration page when you want to see the layout while you adjust styles.', 'webinar-ignition' );
+					} else {
+						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid.', 'webinar-ignition' );
+					}
+					?>
+				</p>
 			</div>
 		</div>
 		
@@ -232,14 +248,15 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 </div>
 <div class="form-group">
 	<label
-		class="col-sm-3 control-label"><?php esc_attr_e( 'Allow auto-login on registration?', 'webinar-ignition' ); ?></label>
+		class="col-sm-3 control-label"><?php esc_html_e( 'Post-registration participant session', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<input type="checkbox" class="form-control" id="webinarignition_registration_auto_login"
 			name="webinarignition_registration_auto_login"
 			value="1" <?php checked( 1 === absint($webinarignition_registration_auto_login), true ); ?>>
 		<span class="help-block">
-			<?php esc_attr_e( 'Automatically log-in user on webinar registration.', 'webinar-ignition' ); ?><br>
-			<?php esc_attr_e( 'If user email does not found, it will create a new user before auto-login.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'Runs WebinarIgnition’s post-registration session (thank-you / room access hooks). Leave enabled for normal funnels.', 'webinar-ignition' ); ?>
+			<br>
+			<?php esc_html_e( 'If “Use lightweight webinar cookie” below is ON, no WordPress subscriber is created for each lead — a signed cookie is used instead. If it is OFF, WI may create/log in a WP user when the visitor’s email does not exist yet.', 'webinar-ignition' ); ?>
 		</span>
 	</div>
 </div>
@@ -272,6 +289,31 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		</span>
 	</div>
 </div>
+<div class="form-group"
+	id="wi-use-webinar-cookie-row" <?php echo 1 !== absint( $webinarignition_registration_auto_login ) ? 'style="display: none;"' : ''; ?>>
+	<label
+		class="col-sm-3 control-label"><?php esc_html_e( 'Use lightweight webinar cookie (no WP user creation)?', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="checkbox" class="form-control"
+			id="webinarignition_use_webinar_cookie"
+			name="webinarignition_use_webinar_cookie"
+			value="1" <?php checked( 1 === absint( get_option( 'webinarignition_use_webinar_cookie', 1 ) ), true ); ?>>
+		<span class="help-block">
+			<?php esc_html_e( 'Sub-option of “Post-registration participant session” above — only applies when that box is checked. Recommended: personalize the webinar room without creating a WordPress subscriber for every lead. A signed, HttpOnly, 24-hour cookie scoped to this campaign is issued instead; name/email in the room still come from the lead record.', 'webinar-ignition' ); ?>
+			<br><em><?php esc_html_e( 'Why: prevents the public registration flow from overwriting an admin session in the same browser and keeps wp_users free of lead records (functional cookie only).', 'webinar-ignition' ); ?></em>
+		</span>
+	</div>
+</div>
+
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_html_e( 'Troubleshooting', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<p class="help-block">
+			<?php esc_html_e( 'If the browser console shows JavaScript errors mentioning your_user_id or Hotjar identify(), that comes from your site’s Hotjar / Google Tag Manager snippet — not from WebinarIgnition’s cookie options. Fix or remove the snippet in GTM or your theme, or define a real user id variable before Hotjar runs.', 'webinar-ignition' ); ?>
+		</p>
+	</div>
+</div>
+
 <div class="form-group"
 	id="wi-auto-login-password-email" <?php echo 1 !== absint($webinarignition_registration_auto_login) ? 'style="display: none;"' : ''; ?>>
 	<label
@@ -333,7 +375,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<?php
 		printf(
 			/* translators: %s: Placeholder for verification code */
-			esc_html__( 'Make sure that you included %s placeholder in template, otherwise template will be switched to the default one.', 'webinar-ignition' ),
+			esc_html__( 'Include %s placeholder in template, otherwise template will be switched to the default one.', 'webinar-ignition' ),
 			'{VERIFICATION_CODE}'
 		);
 		?>
@@ -354,16 +396,60 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 </div>
 <div class="form-group">
 	<label
-		class="col-sm-3 control-label"><?php esc_attr_e( 'Enable third party server for CTAs of live webinar?', 'webinar-ignition' ); ?></label>
+		class="col-sm-3 control-label"><?php esc_attr_e( 'Enable realtime relay (WebSocket) for the live webinar room?', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<input type="checkbox" class="form-control" id="webinarignition_enable_third_party_server"
 			name="webinarignition_enable_third_party_server"
 			value="1" <?php checked( 1 === absint(get_option('webinarignition_enable_third_party_server', 1)), true ); ?>>
 		<span class="help-block">
-			<?php esc_attr_e( 'Enable third party server for CTAs of live webinar or keep the ajax on own server?', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'Uses a lightweight relay for impulses your WordPress server should not carry alone—live CTA updates, chat/Q&A refresh signals, and similar events. Browsers use a WebSocket so traffic and load spike only when an impulse happens, instead of constant heavy polling against your site.', 'webinar-ignition' ); ?>
 		</span>
 	</div>
 </div>
+<div class="form-group">
+	<label
+		class="col-sm-3 control-label"><?php esc_attr_e( 'Send live Q&A refresh ticks through the relay (when relay above is on)?', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="checkbox" class="form-control" id="webinarignition_node_push_questions"
+			name="webinarignition_node_push_questions"
+			value="1" <?php checked( 1 === absint( get_option( 'webinarignition_node_push_questions', 1 ) ), true ); ?>>
+		<span class="help-block">
+			<?php esc_html_e( 'When enabled, WordPress sends only a minimal webinar id tick to the relay so participant browsers refetch Q&A from your site. If disabled, the room keeps using ordinary polling only.', 'webinar-ignition' ); ?>
+		</span>
+	</div>
+</div>
+<?php
+$wi_node_capacity = function_exists( 'wi_node_get_capacity_guidance' ) ? wi_node_get_capacity_guidance() : null;
+if ( is_array( $wi_node_capacity ) ) :
+	$wi_node_health = isset( $wi_node_capacity['node_health'] ) && is_array( $wi_node_capacity['node_health'] ) ? $wi_node_capacity['node_health'] : array();
+	$wi_node_ok     = ! empty( $wi_node_health['available'] );
+	?>
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_html_e( 'Live room capacity guidance', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<div style="border:1px solid #ccd0d4;border-left:4px solid <?php echo $wi_node_ok ? '#2e7d32' : '#d63638'; ?>;padding:12px 14px;background:#fff;max-width:760px;">
+			<strong><?php echo esc_html( $wi_node_capacity['tier'] ); ?></strong>
+			<p style="margin:6px 0 0;"><?php echo esc_html( $wi_node_capacity['summary'] ); ?></p>
+			<ul style="margin:8px 0 0 18px;list-style:disc;">
+				<li><?php echo esc_html( $wi_node_capacity['measured_node'] ); ?></li>
+				<li><?php echo esc_html( $wi_node_capacity['wordpress_warning'] ); ?></li>
+				<li>
+					<?php
+					printf(
+						/* translators: %s: relay health message */
+						esc_html__( 'WordPress relay check: %s', 'webinar-ignition' ),
+						esc_html( isset( $wi_node_health['message'] ) ? $wi_node_health['message'] : '' )
+					);
+					?>
+				</li>
+			</ul>
+			<p class="description" style="margin:8px 0 0;">
+				<?php esc_html_e( 'For 600+ attendee webinars, use the HCR GB room with the realtime relay enabled and keep WordPress polling as fallback/recovery only.', 'webinar-ignition' ); ?>
+			</p>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
 </div>
 	<input type="hidden" name="submit-webinarignition-general-settings" value="1">
 	<p>

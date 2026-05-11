@@ -88,18 +88,6 @@
         ajaxRequest(data, function() {}, function() {});
     });
 
-    $(document.body).on('change', '#protected_webinar_id', function() {
-        var selected = $(this).val();
-        var inputFieldTemplateSelect = $('.inputFieldTemplateSelect');
-
-        if (inputFieldTemplateSelect.length) {
-            inputFieldTemplateSelect.each(function() {
-                $(this).data('webinar-access', selected);
-                $(this).trigger('change');
-            });
-        }
-    });
-
     // $(document.body).on('change', '.inputFieldTemplateSelect', function() {
     //     var select = $(this);
     //     var container = select.parents('.editSection');
@@ -365,5 +353,154 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // Initialize remove button state on load
     checkRemoveButtonState();
+
+	const loadTBtn = document.getElementById("wi-100ms-load-templates");
+	const statusEl = document.getElementById("wi-100ms-templates-status");
+	const tokInput = document.getElementById("hundered_ms_token");
+	const tplSel = document.getElementById("hunderedms_template");
+	const subdomainInput = document.getElementById("hundered_ms_template_subdomain");
+	const pairingStatus = document.getElementById("wi-100ms-subdomain-pairing-status");
+	let templateSubdomainMap = {};
+	if (tplSel && tplSel.dataset && tplSel.dataset.subdomainMap) {
+		try {
+			templateSubdomainMap = JSON.parse(tplSel.dataset.subdomainMap) || {};
+		} catch (e) {
+			templateSubdomainMap = {};
+		}
+	}
+	let lastTemplateValue = tplSel ? tplSel.value : "";
+	const setPairingStatus = function (message, isWarning) {
+		if (!pairingStatus) {
+			return;
+		}
+		pairingStatus.textContent = message || "";
+		pairingStatus.style.color = isWarning ? "#b32d2e" : "#2271b1";
+	};
+	const update100msSubdomainPairingStatus = function (options) {
+		if (!tplSel || !subdomainInput) {
+			return;
+		}
+		const selectedTemplate = String(tplSel.value || "").trim();
+		const currentSubdomain = String(subdomainInput.value || "").trim();
+		const knownSubdomain = selectedTemplate ? String(templateSubdomainMap[selectedTemplate] || "").trim() : "";
+		const switchedTemplate = Boolean(options && options.switchedTemplate);
+		const matchedTemplateForSubdomain = Object.keys(templateSubdomainMap).find(function (templateId) {
+			return String(templateSubdomainMap[templateId] || "").trim() === currentSubdomain;
+		});
+
+		if (!selectedTemplate) {
+			setPairingStatus("", false);
+			lastTemplateValue = selectedTemplate;
+			return;
+		}
+
+		if (knownSubdomain) {
+			if (!currentSubdomain || (switchedTemplate && lastTemplateValue !== selectedTemplate && currentSubdomain !== knownSubdomain)) {
+				subdomainInput.value = knownSubdomain;
+				setPairingStatus("Known pairing: subdomain filled for this 100ms template.", false);
+			} else if (currentSubdomain === knownSubdomain) {
+				setPairingStatus("Known pairing: this subdomain belongs to the selected 100ms template.", false);
+			} else {
+				setPairingStatus("Possible mismatch: this template was previously saved with a different subdomain.", true);
+			}
+		} else if (currentSubdomain && matchedTemplateForSubdomain && matchedTemplateForSubdomain !== selectedTemplate) {
+			setPairingStatus("Possible mismatch: this subdomain was previously saved with another 100ms template.", true);
+		} else if (currentSubdomain && switchedTemplate) {
+			setPairingStatus("Please verify: this template has no saved subdomain yet, and the current field may still contain the previous template's subdomain.", true);
+		} else if (currentSubdomain) {
+			setPairingStatus("New pairing: save the webinar to remember this subdomain for the selected template.", false);
+		} else {
+			setPairingStatus("Add the subdomain from the selected 100ms template. WebinarIgnition will remember it after saving.", false);
+		}
+
+		lastTemplateValue = selectedTemplate;
+	};
+	if (tplSel && subdomainInput) {
+		tplSel.addEventListener("change", function () {
+			update100msSubdomainPairingStatus({ switchedTemplate: true });
+		});
+		subdomainInput.addEventListener("input", function () {
+			update100msSubdomainPairingStatus();
+		});
+		update100msSubdomainPairingStatus();
+	}
+	const ajaxBase =
+		typeof ajaxurl !== "undefined" && ajaxurl
+			? ajaxurl
+			: typeof wi_admin_100ms_ajax !== "undefined" && wi_admin_100ms_ajax && wi_admin_100ms_ajax.url
+				? wi_admin_100ms_ajax.url
+				: "";
+	const nonce100 =
+		typeof webinarignitionTranslations !== "undefined" && webinarignitionTranslations.ajax_nonce
+			? webinarignitionTranslations.ajax_nonce
+			: typeof wi_admin_100ms_ajax !== "undefined" && wi_admin_100ms_ajax && wi_admin_100ms_ajax.nonce
+				? wi_admin_100ms_ajax.nonce
+				: "";
+	if (loadTBtn && tplSel && ajaxBase) {
+		loadTBtn.addEventListener("click", async function () {
+			const token = tokInput ? String(tokInput.value || "").trim() : "";
+			if (!token) {
+				if (statusEl) {
+					statusEl.textContent =
+						typeof webinarignitionTranslations !== "undefined"
+							? webinarignitionTranslations.someWrong || "Paste token first."
+							: "Paste token first.";
+				}
+				return;
+			}
+			const nonce = nonce100;
+			loadTBtn.disabled = true;
+			if (statusEl) {
+				statusEl.textContent = "...";
+			}
+			try {
+				const body = new URLSearchParams();
+				body.append("action", "wi_100ms_fetch_templates");
+				body.append("security", nonce);
+				body.append("management_token", token);
+				const res = await fetch(ajaxBase, {
+					method: "POST",
+					headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+					body,
+					credentials: "same-origin",
+				});
+				const json = await res.json();
+				if (!json.success || !json.data || !Array.isArray(json.data.templates)) {
+					throw new Error(
+						(json.data && json.data.message) ||
+							(typeof webinarignitionTranslations !== "undefined"
+								? webinarignitionTranslations.someWrong
+								: "Request failed")
+					);
+				}
+				const keep = tplSel.value;
+				const firstLabel = tplSel.options[0] ? tplSel.options[0].textContent : "";
+				tplSel.innerHTML = "";
+				const opt0 = document.createElement("option");
+				opt0.value = "";
+				opt0.textContent = firstLabel || "";
+				tplSel.appendChild(opt0);
+				json.data.templates.forEach(function (t) {
+					const o = document.createElement("option");
+					o.value = t.id;
+					o.textContent = t.name || t.id;
+					if (keep && keep === t.id) {
+						o.selected = true;
+					}
+					tplSel.appendChild(o);
+				});
+				update100msSubdomainPairingStatus();
+				if (statusEl) {
+					statusEl.textContent = "OK";
+				}
+			} catch (e) {
+				if (statusEl) {
+					statusEl.textContent = e.message || "Error";
+				}
+			} finally {
+				loadTBtn.disabled = false;
+			}
+		});
+	}
 });
 

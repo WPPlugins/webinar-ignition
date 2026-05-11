@@ -25,6 +25,12 @@ if ( ! empty( $settings_language ) ) {
 		$webinar_id = $_GET['id'];
 		$registration_pages = get_webinar_registration_pages($webinar_id);
 		$has_registration_pages = $registration_pages && !empty($registration_pages);
+		// HC/Legacy campaigns must always use the static template image picker (else branch),
+		// even if slot pages exist from older imports.
+		$_wi_cam_mode           = function_exists( 'wi_get_page_mode' ) ? wi_get_page_mode( (int) $webinar_id ) : 'legacy';
+		if ( 'legacy' === $_wi_cam_mode ) {
+			$has_registration_pages = false;
+		}
 
 		webinarignition_display_edit_toggle(
 			' icon-picture',
@@ -152,6 +158,8 @@ if ( ! empty( $settings_language ) ) {
 					?>
 					<input type="hidden" name="custom_registration_page_selected" id="custom_registration_page_selected" 
 						   value="<?php echo esc_attr(implode(',', $selected_page_id)); ?>" class="elem">
+					<?php // GB funnel: never use HC Bootstrap takeover for wizard registration pages (A088). ?>
+					<input type="hidden" name="fe_template" id="fe_template" value="gb" class="elem" />
 					</div>
 					<script>
 						document.addEventListener("DOMContentLoaded", () => {
@@ -240,9 +248,14 @@ if ( ! empty( $settings_language ) ) {
 				</div>
 
 			<?php else: ?>
-				<!-- Show Legacy Template Selection for Existing Webinars -->
 				<?php
-				$fe_template 	= ! empty($webinar_data->fe_template) ? $webinar_data->fe_template : '';
+				// A088: HC Bootstrap (lp/ss/cp) only for campaigns already on legacy funnel; new default = gb.
+				$fe_template = ! empty( $webinar_data->fe_template ) ? (string) $webinar_data->fe_template : '';
+				$show_legacy_fe_picker = ( '' === $fe_template || in_array( $fe_template, array( 'lp', 'ss', 'cp' ), true ) );
+				?>
+				<?php if ( $show_legacy_fe_picker ) : ?>
+				<!-- Show Legacy Template Selection for HC / legacy webinars -->
+				<?php
 				$template_items = "$sitePath" . "images/lp1.png [lp],
 												$sitePath" . "images/lp2.png [ss],
 												$sitePath" . 'images/lp3.png [cp]';
@@ -268,13 +281,8 @@ if ( ! empty( $settings_language ) ) {
 							$item[0] = trim($item[0]);
 							$item[1] = str_replace(']', '', $item[1]);
 
-							if ($fe_template == '' && $i == '0') {
-								// Is First Element && Data is null
-								$selectedClass = 'dub_select_image_selected';
-							}
-
 						?>
-							<div class="dub_select_image ds_fe_template <?php echo esc_attr($selectedClass); ?> <?php if ($fe_template == $item[1]) {
+							<div class="dub_select_image ds_fe_template <?php echo esc_attr($selectedClass); ?> <?php if ( $fe_template === $item[1] ) {
 																													echo 'dub_select_image_selected';
 																												} ?>" dsData="<?php echo esc_attr($item[1]); ?>" dsID="fe_template">
 
@@ -290,8 +298,11 @@ if ( ! empty( $settings_language ) ) {
 						?>
 					</div>
 					<br clear="all" />
-					<input type='hidden' class="elem" name="fe_template" id="fe_template" value="<?php echo esc_attr(isset($webinar_data->fe_template) ? $webinar_data->fe_template : 'lp'); ?>" />
+					<input type='hidden' class="elem" name="fe_template" id="fe_template" value="<?php echo esc_attr( '' !== $fe_template ? $fe_template : 'gb' ); ?>" />
 				</div>
+				<?php else : ?>
+				<input type="hidden" class="elem" name="fe_template" id="fe_template" value="gb" />
+				<?php endif; ?>
 			<?php endif; ?>
 
 			<?php
@@ -299,19 +310,24 @@ if ( ! empty( $settings_language ) ) {
 			$webinar_template_selected = ! empty($webinar_data->webinar_template) ? $webinar_data->webinar_template : 'modern';
 
 			$webinar_templates = array(
-				'modern' => array(
-					'preview' => $sitePath . 'images/webip-modern.png',
-				),
 				'classic' => array(
 					'preview' => $sitePath . 'images/webip-classic.png',
+					'label'   => __( 'Classic / former room', 'webinar-ignition' ),
+					'help'    => __( 'Legacy grey room. Kept for existing webinars.', 'webinar-ignition' ),
+				),
+				'gb_high_capacity' => array(
+					'preview' => $sitePath . 'images/webip-modern.png',
+					'label'   => __( 'HCR GB Room (Beta)', 'webinar-ignition' ),
+					'help'    => __( 'Gutenberg/FSE-ready HCR room target for 600+ attendee webinars after beta validation.', 'webinar-ignition' ),
+					'badge'   => __( 'Recommended after beta', 'webinar-ignition' ),
+				),
+				'modern' => array(
+					'preview' => $sitePath . 'images/webip-modern.png',
+					'label'   => __( 'Modern room', 'webinar-ignition' ),
+					'help'    => __( 'Current modern room with overlay/sidebar behavior.', 'webinar-ignition' ),
 				),
 			);
 
-			if ($webinar_data && ! WebinarignitionPowerups::webinarignition_is_modern_template_enabled($webinar_data)) {
-			?>
-				<div style="display: none">
-				<?php
-			}
 				?>
 				<div class="editSection flex flex-col px-20 py-25 bg-white mt-7">
 					<div class="inputTitle" style="float: none;width: 100%;margin-bottom: 25px;">
@@ -326,12 +342,20 @@ if ( ! empty( $settings_language ) ) {
 						$selectedClass = '';
 
 						foreach ($webinar_templates as $slug => $item) {
+							$is_high_capacity_gb = ( 'gb_high_capacity' === $slug );
 						?>
 							<div
-								class="dub_select_image ds_webinar_template<?php echo $slug === $webinar_template_selected ? ' dub_select_image_selected' : ''; ?>"
+								class="dub_select_image ds_webinar_template<?php echo $slug === $webinar_template_selected ? ' dub_select_image_selected' : ''; ?><?php echo $is_high_capacity_gb ? ' wi-high-capacity-gb-room-option' : ''; ?>"
 								dsData="<?php echo esc_attr($slug); ?>"
-								dsID="webinar_template">
+								dsID="webinar_template"
+								title="<?php echo esc_attr( $item['help'] ); ?>"
+								style="position:relative;vertical-align:top;max-width:230px;">
+								<?php if ( $is_high_capacity_gb ) : ?>
+									<span style="position:absolute;top:8px;left:8px;z-index:2;background:#1d7f46;color:#fff;font-size:10px;font-weight:700;padding:3px 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.02em;"><?php echo esc_html( $item['badge'] ); ?></span>
+								<?php endif; ?>
 								<img src="<?php echo esc_url($item['preview']); ?>" />
+								<div style="padding:7px 8px 4px;font-weight:700;line-height:1.25;color:#222;background:#fff;"><?php echo esc_html( $item['label'] ); ?></div>
+								<div style="padding:0 8px 8px;font-size:11px;line-height:1.25;color:#555;background:#fff;"><?php echo esc_html( $item['help'] ); ?></div>
 							</div>
 						<?php
 						} // foreachend
@@ -341,14 +365,40 @@ if ( ! empty( $settings_language ) ) {
 					<br clear="all" />
 
 					<input type='hidden' class="elem" name="webinar_template" id="webinar_template" value="<?php echo esc_attr($webinar_template_selected); ?>" />
+					<?php
+					$wi_hc_gb_page_id = ! empty( $webinar_data->high_capacity_gb_room_page ) ? absint( $webinar_data->high_capacity_gb_room_page ) : ( ! empty( $webinar_data->custom_webinar_page ) ? absint( $webinar_data->custom_webinar_page ) : 0 );
+					if ( $wi_hc_gb_page_id > 0 && 'page' === get_post_type( $wi_hc_gb_page_id ) ) :
+						$wi_hc_edit_url = get_edit_post_link( $wi_hc_gb_page_id, '' );
+						$wi_hc_view_url = get_permalink( $wi_hc_gb_page_id );
+						$wi_hcr_video_mode = function_exists( 'wi_get_effective_video_integration_for_display' )
+							? wi_get_effective_video_integration_for_display( $webinar_data )
+							: ( isset( $webinar_data->video_integration ) ? (string) $webinar_data->video_integration : '' );
+						$wi_hcr_video_status = '';
+						if ( '100_ms_integration' === $wi_hcr_video_mode || 'video_sdk' === $wi_hcr_video_mode ) {
+							$wi_hcr_room_id      = ! empty( $webinar_data->hunderedms_template_room_id ) ? (string) $webinar_data->hunderedms_template_room_id : '';
+							$wi_hcr_video_status = $wi_hcr_room_id
+								? sprintf( esc_html__( 'Video source: 100ms room linked (%s).', 'webinar-ignition' ), esc_html( $wi_hcr_room_id ) )
+								: esc_html__( 'Video source: 100ms selected, but no room id is linked yet.', 'webinar-ignition' );
+						} else {
+							$wi_hcr_embed_source = ! empty( $webinar_data->webinar_live_video ) ? trim( (string) $webinar_data->webinar_live_video ) : '';
+							$wi_hcr_video_status = '' !== $wi_hcr_embed_source
+								? esc_html__( 'Video source: embedded/video URL is set.', 'webinar-ignition' )
+								: esc_html__( 'Video source: missing - add it in Webinar Settings before using this room live.', 'webinar-ignition' );
+						}
+						?>
+						<div class="wi-high-capacity-gb-room-links" style="margin-top:12px;padding:10px 12px;background:#f0f8f3;border-left:4px solid #1d7f46;">
+							<strong><?php esc_html_e( 'HCR GB room page', 'webinar-ignition' ); ?></strong>
+							<p style="margin:6px 0 0;"><?php esc_html_e( 'This editable Gutenberg page contains the webinar video + CTA sidebar shortcode.', 'webinar-ignition' ); ?></p>
+							<p style="margin:6px 0 0;font-weight:600;"><?php echo esc_html( $wi_hcr_video_status ); ?></p>
+							<p style="margin:8px 0 0;">
+								<?php if ( $wi_hc_edit_url ) : ?><a class="button button-primary" href="<?php echo esc_url( $wi_hc_edit_url ); ?>" target="_blank"><?php esc_html_e( 'Edit Gutenberg room page', 'webinar-ignition' ); ?></a><?php endif; ?>
+								<?php if ( $wi_hc_view_url ) : ?><a class="button" href="<?php echo esc_url( $wi_hc_view_url ); ?>" target="_blank"><?php esc_html_e( 'View room page', 'webinar-ignition' ); ?></a><?php endif; ?>
+							</p>
+						</div>
+					<?php else : ?>
+						<p class="description wi-high-capacity-gb-room-pending" style="margin-top:10px;"><?php esc_html_e( 'Select HCR GB Room and save once to create the editable Gutenberg room page.', 'webinar-ignition' ); ?></p>
+					<?php endif; ?>
 				</div>
-				<?php
-				if ($webinar_data && ! WebinarignitionPowerups::webinarignition_is_modern_template_enabled($webinar_data)) {
-				?>
-				</div>
-				<?php
-				}
-				?>
 		</div>
 
 
@@ -439,7 +489,7 @@ if ( ! empty( $settings_language ) ) {
 			
 
 
-			if ($webinar_data->webinar_date == 'AUTO') {
+			if (webinarignition_is_auto( $webinar_data )) {
 				unset($custom_templates['custom_closed_page']);
 			}
 			

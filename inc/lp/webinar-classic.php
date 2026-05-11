@@ -21,13 +21,12 @@ $statusCheck->is_registered = '';
 $statusCheck->title = 'Free';
 $statusCheck->member_area = '';
 $statusCheck->is_pending_activation = 1;
-$statusCheck->upgrade_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
-$statusCheck->trial_url = $site_url . '/wp-admin/admin.php?billing_cycle=annual&trial=true&page=webinarignition-dashboard-pricing&trial=paid&coupon=dfskjfhfhje45&hide_coupon=true';
+$statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
+$statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
 $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
-add_action( 'admin_bar_menu', 'webinarignition_admin_bar_links', 999 );
-// Add custom links to admin bar
+// Add custom links to admin bar (hook registered below — live webinars only).
 if ( !function_exists( 'webinarignition_admin_bar_links' ) ) {
     function webinarignition_admin_bar_links() {
         global $wpdb;
@@ -119,6 +118,12 @@ if ( !function_exists( 'webinarignition_admin_bar_links' ) ) {
 
 }
 //end if
+// Evergreen (AUTO) room: no WP admin bar / WI host links. Scheduled live: keep bar for hosts.
+if ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
+    add_filter( 'show_admin_bar', '__return_false' );
+} else {
+    add_action( 'admin_bar_menu', 'webinarignition_admin_bar_links', 999 );
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -130,7 +135,7 @@ if ( !function_exists( 'webinarignition_admin_bar_links' ) ) {
 	<title>
 		<?php 
 if ( empty( $webinar_data->meta_site_title_webinar ) ) {
-    webinarignition_display( $webinar_data->lp_metashare_title, __( 'Amazing Webinar', 'webinar-ignition' ) );
+    webinarignition_display( ( !empty( $webinar_data->lp_metashare_title ) ? $webinar_data->lp_metashare_title : (( !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : '' )) ), __( 'Webinar', 'webinar-ignition' ) );
 } else {
     echo esc_html( $webinar_data->meta_site_title_webinar );
 }
@@ -139,7 +144,7 @@ if ( empty( $webinar_data->meta_site_title_webinar ) ) {
 	<meta name="description" content="
 	<?php 
 if ( empty( $webinar_data->meta_desc_webinar ) ) {
-    webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this amazing webinar, and discover industry trade secrets!', 'webinar-ignition' ) );
+    webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ) );
 } else {
     echo esc_html( $webinar_data->meta_desc_webinar );
 }
@@ -204,6 +209,9 @@ if ( isset( $webinar_data->social_share_links ) && 'disabled' !== $webinar_data-
 			<!-- WEBINAR VIDEO -->
 			<div class="webinarVideo wi_position_relative">
 				<?php 
+if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() ) {
+    require WEBINARIGNITION_PATH . 'inc/lp/partials/timeout_page/timeout-countdown-five-minutes.php';
+}
 ?>
 				<div class="ctaArea">
 					<?php 
@@ -237,7 +245,7 @@ if ( !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) 
 ?>
 
 						<?php 
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 							<?php 
     if ( webinarignition_should_use_videojs( $webinar_data ) ) {
@@ -330,7 +338,7 @@ $is_cta_aside = false;
 $is_cta_overlay = false;
 /** TODO: Need clean up - END */
 $has_overlay_ctas = false;
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     $webinar_cta_by_position = WebinarignitionManager::webinarignition_get_webinar_cta_by_position( $webinar_data );
     $has_overlay_ctas = !empty( $webinar_cta_by_position['overlay'] );
     // Webinar has overlay CTAs
@@ -393,7 +401,7 @@ if ( $has_overlay_ctas ) {
 
 
 					<?php 
-if ( 'AUTO' === $webinar_data->webinar_date ) {
+if ( webinarignition_is_auto( $webinar_data ) ) {
     include WEBINARIGNITION_PATH . 'inc/lp/partials/auto-overlay-cta-area.php';
 } else {
     ?>

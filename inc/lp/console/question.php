@@ -47,7 +47,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<div class="airSwitch" style="padding-top: 0px;">
 
-					<?php if ( ( 'AUTO' !== $webinar_data->webinar_date ) && ( ! $is_support ) ) : ?>
+					<?php if ( ( ! webinarignition_is_auto( $webinar_data ) ) && ( ! $is_support ) ) : ?>
 
 						<div style="padding-bottom:45px;">
 

@@ -19,23 +19,10 @@ if (!empty($webinar_data->cta_position) ) {
     $cta_position_default = $webinar_data->cta_position;
 }
 
-$cta_border_desktop = '';
-$cta_border_mobile = '';
-
 $show_main_cta = false;
 
 if ($webinar_data->auto_action !== "time" && $cta_position_default === $cta_position_allowed) {
     $show_main_cta = true;
-}
-
-if (WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled($webinar_data)) {
-    if (isset($webinar_data->cta_border_desktop) && 'no' === $webinar_data->cta_border_desktop) {
-        $cta_border_desktop = ' cta_border_hide_desktop';
-    }
-
-    if (isset($webinar_data->cta_border_mobile) && 'no' === $webinar_data->cta_border_mobile) {
-        $cta_border_mobile = ' cta_border_hide_mobile';
-    }
 }
 
 if ($webinar_data->auto_action !== "time" && !empty($webinar_data->auto_action_max_width)) {
@@ -90,7 +77,7 @@ $cta_transparency_single        = $cta_shadow_transparency / 100;
 <?php
 if ($show_main_cta) {
 ?>
-<div class="timedUnderArea <?php echo esc_attr($cta_border_desktop . $cta_border_mobile); ?> timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr($align_class); ?>" id="wi-cta-default-overlay" style="display:none;<?php echo esc_attr($max_width . $align_style); ?> <?php echo ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . floatval( $cta_transparency_single ) . ') !important;' : ''; ?>" data-cta-index="default">
+<div class="timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr($align_class); ?>" id="wi-cta-default-overlay" style="display:none;<?php echo esc_attr($max_width . $align_style); ?> <?php echo ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . floatval( $cta_transparency_single ) . ') !important;' : ''; ?>" data-cta-index="default">
     <div id="overlayOrderBTNCopy" style="color:#212529; font-size:initial;">
         <?php
         if ($show_main_cta) {

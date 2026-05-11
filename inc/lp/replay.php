@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<title>
 		<?php
 		if ( empty( $webinar_data->meta_site_title_replay ) ) {
-			webinarignition_display( $webinar_data->lp_metashare_title, __( 'Amazing Webinar', 'webinar-ignition' ) );
+			webinarignition_display( ! empty( $webinar_data->lp_metashare_title ) ? $webinar_data->lp_metashare_title : ( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : '' ), __( 'Webinar', 'webinar-ignition' ) );
 		} else {
 			echo esc_html( $webinar_data->meta_site_title_replay );
 		}
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<meta name="description" content="
 	<?php
 	if ( empty( $webinar_data->meta_desc_replay ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this amazing webinar!', 'webinar-ignition' ) );
+		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this webinar!', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_replay );
 	}
@@ -137,7 +137,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 						<div class="ctaArea">
 							<div id="vidBox" class="<?php echo webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : ''; ?>" style="display:inline-block; position:absolute">
-								<?php if ( 'AUTO' === $webinar_data->webinar_date ) { ?>
+								<?php if ( webinarignition_is_auto( $webinar_data ) ) { ?>
 									<?php if ( webinarignition_should_use_videojs( $webinar_data ) ) { ?>
 										<div id="video-loading-block">
 											<div id="video-loading-overlay" type="button" name="button"></div>
@@ -222,7 +222,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							?>
 
 						<?php
-						if ( 'AUTO' === $webinar_data->webinar_date ) {
+						if ( webinarignition_is_auto( $webinar_data ) ) {
 							?>
 							<?php
 							if ( $is_cta_overlay ) {
@@ -417,15 +417,18 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<textarea id="question"
 										placeholder="<?php webinarignition_display( $webinar_data->webinar_qa_desc_placeholder, __( 'Ask Your Question Here...', 'webinar-ignition' ) ); ?>"
 										style="height: 80px;"></textarea>
-							<a href="#" id="askQuestion" class="button"
-								style="border: 1px solid rgba(0,0,0,0.10); background-color: 
-									<?php
-									webinarignition_display(
-										$webinar_data->webinar_qa_button_color,
-										'#3E8FC7'
-									);
-									?>
-								;"><?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?></a>
+							<?php
+							$wi_fse_native_cta = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
+							$wi_qa_btn_class   = $wi_fse_native_cta
+								? 'button wiButton wiButton-lg wiButton-block addedArrow wi-fse-primary-cta'
+								: 'button';
+							$wi_qa_btn_bg      = ! empty( $webinar_data->webinar_qa_button_color ) ? $webinar_data->webinar_qa_button_color : '#3E8FC7';
+							$wi_qa_btn_style   = $wi_fse_native_cta
+								? ''
+								: 'border: 1px solid rgba(0,0,0,0.10); background-color: ' . esc_attr( $wi_qa_btn_bg ) . ';';
+							?>
+							<a href="#" id="askQuestion" class="<?php echo esc_attr( $wi_qa_btn_class ); ?>"
+								<?php echo $wi_qa_btn_style !== '' ? ' style="' . esc_attr( $wi_qa_btn_style ) . '"' : ''; ?>><?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?></a>
 						</div>
 
 						<div id="askQThankyou" style="display:none;">

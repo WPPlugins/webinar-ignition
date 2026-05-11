@@ -9,8 +9,7 @@ $footer_copy         = str_replace( '{site_description}', get_bloginfo( 'descrip
 $privacy_policy_link = get_privacy_policy_url();
 $privacy_policy      = '<a href="' . $privacy_policy_link . '" target="_blank">' . __( 'Privacy Policy', 'webinar-ignition' ) . '</a>';
 $footer_copy         = str_replace( '{privacy_policy}', $privacy_policy, $footer_copy );
-$imprint_page        = wi_get_page_by_title( 'Imprint' );
-$imprint_page        = empty( $imprint_page ) ? wi_get_page_by_title( 'Impressum' ) : $imprint_page;
+$imprint_page        = wi_get_imprint_page();
 $imprint_page_url    = ! empty( $imprint_page ) ? get_permalink( $imprint_page->ID ) : '';
 $imprint_page_title  = ! empty( $imprint_page ) && isset($imprint_page->post_title) ? $imprint_page->post_title : '';
 $imprint_page_link   = '<a href="' . $imprint_page_url . '" target="_blank">' . $imprint_page_title . '</a>';

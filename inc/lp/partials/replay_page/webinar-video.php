@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <div class="webinarVideo">
 	<div class="ctaArea">
 		<div id="vidBox" class="<?php webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : ''; ?>">
-			<?php if ( 'AUTO' === $webinar_data->webinar_date ) { ?>
+			<?php if ( webinarignition_is_auto( $webinar_data ) ) { ?>
 				<?php if ( webinarignition_should_use_videojs( $webinar_data ) ) { ?>
 					<div id="video-loading-block">
 						<div id="video-loading-overlay" type="button" name="button"></div>

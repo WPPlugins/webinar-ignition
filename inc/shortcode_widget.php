@@ -33,9 +33,19 @@ function webinarignition_widget( $atts ) {
 		$webi_timezone = $webinar_data->webinar_timezone;
 
 		$time_format = !empty($webinar_data->time_format) ? $webinar_data->time_format : get_option('time_format', 'H:i');
-		$translated_date = isset($webinar_data->webinar_date) ? webinarignition_get_translated_date($webinar_data->webinar_date, 'm-d-Y', $date_format) : '';
-		$timeonly           = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( 'yes' == $webinar_data->display_tz ) ) ) ? false : true;
-		$autoTime = isset($webinar_data->webinar_start_time) && isset($webinar_data->webinar_timezone) ? webinarignition_get_time_tz($webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly) : '';
+		$translated_date = '';
+		$autoTime        = '';
+		$timeonly         = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( 'yes' == $webinar_data->display_tz ) ) ) ? false : true;
+		if ( class_exists( 'WiEventSchedule' ) && isset( $webinar_data->webinar_date ) && ! webinarignition_is_auto( $webinar_data ) ) {
+			$translated_date = WiEventSchedule::get_live_date_formatted( $webinar_data, $date_format );
+			$autoTime        = WiEventSchedule::get_live_time_formatted( $webinar_data, $time_format, ! $timeonly );
+		}
+		if ( '' === $translated_date ) {
+			$translated_date = isset($webinar_data->webinar_date) ? webinarignition_get_translated_date($webinar_data->webinar_date, 'm-d-Y', $date_format) : '';
+		}
+		if ( '' === $autoTime ) {
+			$autoTime = isset($webinar_data->webinar_start_time) && isset($webinar_data->webinar_timezone) ? webinarignition_get_time_tz($webinar_data->webinar_start_time, $time_format, $webinar_data->webinar_timezone, false, $timeonly) : '';
+		}
 		$TZID = isset($webinar_data->webinar_timezone) ? webinarignition_convert_utc_to_tzid($webinar_data->webinar_timezone) : 'UTC'; // Default to 'UTC' if not set
 		$dateTime           = new DateTime();
 		$dateTime->setTimeZone( new DateTimeZone( $TZID ) );

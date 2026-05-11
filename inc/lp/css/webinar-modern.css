@@ -165,16 +165,24 @@
 	height: 100%;
 }
 
+/* Match thank-you CTA unmute: comfortable tap target; avoid vh height squeezing label */
 #wi_ctaVideo > .wi_videoPlayerUnmute {
 	position: absolute;
-	width: fit-content;
-  height: 5vh;
+	min-width: 124px;
+	width: auto;
+	max-width: 90%;
 	top: 50%;
-	margin-top: -22px;
 	left: 50%;
-	margin-left: -62px;
+	transform: translate(-50%, -50%);
+	margin-top: 0;
+	margin-left: 0;
 	z-index: 9999;
 	display: none;
+	padding: 0.75rem 1.25rem;
+	min-height: 44px;
+	box-sizing: border-box;
+	line-height: 1.25;
+	height: auto;
 }
 
 #wi_ctaVideo > .wi_videoPlayerMute {
@@ -192,6 +200,25 @@
 	z-index: 9999;
 	cursor: pointer;
 }
+
+#wi_ctaVideo > .wi_videoPlayerReplay {
+	position: absolute;
+	min-width: 140px;
+	width: auto;
+	max-width: 90%;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	margin: 0;
+	z-index: 9999;
+	display: none;
+	padding: 0.75rem 1.25rem;
+	min-height: 44px;
+	box-sizing: border-box;
+	line-height: 1.25;
+	height: auto;
+}
+
 .wi-register-page-wrapper{
   box-shadow: rgba(17, 17, 26, 0.05) 0px 1px 0px, rgba(17, 17, 26, 0.1) 0px 0px 8px;
 }
@@ -4708,7 +4735,9 @@
 .wi-nav-tabs {
   border-bottom: 1px solid #dee2e6;
 }
-.webinar_video_cta_sidebar_combine #webinarHeader {
+/* HCR shortcode generates its own .wi-hcr-room-header inside .webinar_video_cta_sidebar_combine;
+   only the legacy standalone #webinarHeader (no HCR class) must be hidden to avoid duplication. */
+.webinar_video_cta_sidebar_combine #webinarHeader:not(.wi-hcr-room-header) {
   display: none;
 }
 .webinar-modern-header-container{
@@ -4814,7 +4843,11 @@
 
 .wi-tab-content {
   position: relative;
-  max-height: 86lvh;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .wi-tab-content > .wi-tab-pane {
@@ -4828,30 +4861,99 @@
 
 .wi-tab-content > .active {
   display: block;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1rem;
-  overflow: scroll;
+  overflow-x: hidden;
+  overflow-y: auto;
   box-sizing: border-box;
+  height: auto;
 }
 
 @media screen and (min-width: 992px) {
     .wi-tab-content > .active {
       height: 100%;
     }
+    /* Live chat/Q&A: keep scroll on #chatQAMessages, not the whole tab (nested scroll + trackpad on macOS). */
+    .wi-tab-content > .wi-tab-pane.wi-live-qa-pane.active {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: hidden;
+      box-sizing: border-box;
+    }
 }
 
 @media screen and (max-width: 991px) {
+    /* Sticky footers on all modern live shells: template uses body#webinarignition.webinar_page (not only .webinar_page_modern). */
+    body#webinarignition.webinar_page,
     .webinar_page_modern {
-      padding-bottom: 70px;
+      padding-bottom: max(90px, calc(70px + env(safe-area-inset-bottom, 0px)));
+      box-sizing: border-box;
     }
+    body#webinarignition.webinar_page #webinarFooter,
     .webinar_page_modern #webinarFooter {
       position: fixed;
       bottom: 0;
+      left: 0;
+      right: 0;
       width: 100%;
+      max-width: 100%;
+      z-index: 100;
       font-size: 14px;
+      background: #fafafa;
+      box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.08);
     }
     #webinarignition.webinar_page_modern .webinar-modern-title-container .wi-h4,
     #webinarignition.webinar_page_modern .webinar-host-name-container .wi-h4 {
       font-size: 16px;
+    }
+    /* Mobile CTA fill: video stacks on top, sidebar fills remaining height below (#A001). */
+    #webinarContent {
+      display: flex;
+      flex-direction: column;
+    }
+    #webinar-content-container-X {
+      flex: 1 1 auto;
+      min-height: 0;
+      flex-direction: column;
+      flex-wrap: nowrap;
+    }
+    #webinarVideo {
+      flex: 0 0 auto;
+    }
+    /* #A002/#A004/#A005 — Cap video on mobile; 100ms room needs more vertical room than 16:9 embeds.
+       :has() picks integration before JS debounce; overflow + relative CTA avoid sidebar "behind video". */
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) {
+      max-height: min(50vh, 50dvh) !important;
+      overflow: hidden !important;
+    }
+    /* #A006: JS is single-source of height for 100ms — CSS cap caused clipping of Join Now
+       on participant mobile (admin-bar shrinks effective cap differently than participants). */
+    #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout),
+    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) {
+      max-height: none !important;
+      overflow: hidden !important;
+    }
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) #vidBox,
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) .webinarVideoCtaCombined {
+      max-height: min(50vh, 50dvh) !important;
+    }
+    #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout) #vidBox,
+    #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout) .webinarVideoCtaCombined,
+    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) #vidBox,
+    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) .webinarVideoCtaCombined {
+      max-height: none !important;
+    }
+    #webinarContent #webinarVideo .webinarVideoCtaCombined {
+      position: relative !important;
+    }
+    #webinarSidebar {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      min-height: 40vh;
     }
 }
 
@@ -4864,6 +4966,140 @@
 }
 .webinarVideo {
   position: relative;
+}
+
+/* 100ms meeting iframe: clip outer #vidBox + flex-fill so iframe always uses full available
+ * height/width (#A734 — fix tiny video on portrait + admin desktop preview). */
+#vidBox.wi-100ms-vidbox {
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: #000;
+}
+#vidBox.wi-100ms-vidbox > .wi-hms-root,
+#vidBox.wi-100ms-vidbox #wi-hms-root {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0; /* override inline min-height:min(560px,80vh) so flex parent decides height */
+  display: flex;
+}
+#vidBox.wi-100ms-vidbox #wi-hms-root > iframe,
+#vidBox.wi-100ms-vidbox iframe {
+  display: block;
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: 100%;
+  height: 100% !important;
+  min-height: 100%;
+  border: 0;
+  /* #A006 splash: iframe fades in after 100ms app shell renders; prevents white flash */
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#vidBox.wi-100ms-vidbox #wi-hms-root > iframe.wi-hms-ready,
+#vidBox.wi-100ms-vidbox iframe.wi-hms-ready {
+  opacity: 1;
+}
+/* #A006 splash: dark background fills the gap between DOM-ready and iframe paint */
+#vidBox.wi-100ms-vidbox .wi-hms-root,
+#wi-hms-root {
+  background: #0b0f17;
+}
+/* Loading overlay sits above the dark bg and hides once the iframe is in DOM */
+#wi-hms-root .wi-hms-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b0f17;
+  pointer-events: none;
+}
+/* Hide overlay as soon as iframe exists (CSS-only, no JS race) */
+#wi-hms-root:has(> iframe) .wi-hms-loading {
+  display: none;
+}
+@keyframes wi-hms-spin {
+  to { transform: rotate(360deg); }
+}
+.wi-hms-loading-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  animation: wi-hms-spin 0.8s linear infinite;
+}
+
+/*
+ * 100ms join gate (participant + host): theme-neutral card on dark #vidBox.
+ * Dual selectors: some stacks omit .wi-100ms-vidbox on #vidBox; block themes often zero `p` margins/fonts.
+ */
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap {
+  box-sizing: border-box;
+  text-align: center;
+  max-width: 32rem;
+  margin: clamp(28px, 10vh, 80px) auto 12px;
+  padding: 16px 18px 18px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+  z-index: 4;
+}
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap .wi-hms-join-hint,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap .wi-hms-join-hint {
+  display: block;
+  margin: 0 0 12px;
+  color: #0f172a !important;
+  font-size: clamp(14px, 2.4vw, 16px) !important;
+  line-height: 1.5 !important;
+  font-weight: 500 !important;
+  min-height: 2.75em;
+}
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap .wi-hms-join-btn.wiButton,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap .wi-hms-join-btn.wiButton {
+  color: #fff !important;
+  background-color: #1e40af !important;
+  border-color: #1e3a8a !important;
+}
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap .wi-hms-join-btn.wiButton:hover,
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap .wi-hms-join-btn.wiButton:focus,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap .wi-hms-join-btn.wiButton:hover,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap .wi-hms-join-btn.wiButton:focus {
+  background-color: #1d4ed8 !important;
+  border-color: #1e40af !important;
+  color: #fff !important;
+}
+#vidBox.wi-100ms-vidbox .wi-hms-join-wrap .wi-hms-join-error,
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-join-wrap .wi-hms-join-error {
+  color: #b91c1c !important;
+}
+
+#webinarignition.webinar_page .webinarVideoCtaCombined.wi-100ms-layout #vidBox .wi-hms-root {
+  position: relative;
+  z-index: 1;
+}
+
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideo {
+  overflow: hidden;
+}
+@media (min-width: 992px) {
+  /* Match setVideoRatio (100ms): do not vertically center in a full-height #webinarVideo. */
+  #webinarVideo .webinarVideoCtaCombined.wi-100ms-layout {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0;
+    transform: none !important;
+  }
 }
 .webinarVideo #vidBox #video-loading-block {
   position: absolute;
@@ -5044,6 +5280,16 @@
 }
 #webinarFooter{
   min-height: 40px;
+}
+body#webinarignition.webinar_page #webinarFooter .wi-p-2 {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+body#webinarignition.webinar_page #webinarFooter .bottomArea .wiContainer {
+  line-height: 1.25;
+}
+body#webinarignition.webinar_page #webinarFooter .bottomArea .wiContainer > div + div {
+  margin-top: 4px !important;
 }
 #webinarFooter p {
   margin-bottom: 5px;
@@ -5366,7 +5612,7 @@ fieldset[disabled] .wiButton-info.focus {
   /* background-color: var(--wp--preset--color--contrast, #111111); */
   border: 1px solid rgba(0, 0, 0, 0.2);
   background-repeat: no-repeat;
-  background-position: center right;
+  background-position: right center;
   text-shadow: initial;
   font-family: inherit;
   font-size: 16px;
@@ -5374,10 +5620,185 @@ fieldset[disabled] .wiButton-info.focus {
   /* color: var(--wp--preset--color--base, #fff); */
   
 }
-#optinBTNText{
-  font-size: 1rem;
-  font-weight: 500;
+/* #optinBTN ID beats .wi-fse-primary-cta alone — mirror FSE CTA when wrapped (Hello/Elementor/shortcodes + classic LP body). */
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wp--preset--color--contrast, #32373c)));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, var(--wp--preset--color--base, #ffffff)));
+  /* Rim from page/surface tone so light CTAs don’t melt into the same-toned background. */
+  --wi-fse-cta-rim: color-mix(
+    in srgb,
+    var(--wi-fse-surface-bg, var(--wp--preset--color--base, #ffffff)) 80%,
+    var(
+      --wi-fse-on-light-chrome-text,
+      var(--wp--preset--color--contrast, #1a1a1a)
+    ) 20%
+  );
+  cursor: pointer;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 188px;
+  min-height: var(--wp--preset--spacing--50, 3rem);
+  margin: 0;
+  font-size: var(
+    --wp--preset--font-size--medium,
+    var(--wp--preset--font-size--small, 1rem)
+  );
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  border: 1px solid var(--wi-fse-cta-rim) !important;
+  border-radius: 0.33em;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.875rem 3.75rem !important;
+  background-color: var(--wi-fse-p) !important;
+  background-image: none !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
+  background-clip: padding-box !important;
+  -webkit-background-clip: padding-box !important;
+  text-shadow: none;
+  box-shadow: none !important;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    filter 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+  position: relative;
+  overflow: hidden;
 }
+/* Arrow strip: inline SVG mask painted in the button's ink color (currentColor via background-color). arrows2.png is <11% alpha — invisible on bright CTAs; mask+color gives solid chevrons regardless of CTA hue. Same fade gradient as arrows2.png so look is familiar, just fully opaque. */
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow::after,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow::after,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4rem;
+  height: 100%;
+  background-color: var(--wi-fse-c, #111);
+  -webkit-mask-image: url("data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40' fill='none' stroke='black' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'><path opacity='0.3' d='M8 12 L18 20 L8 28'/><path opacity='0.55' d='M22 12 L32 20 L22 28'/><path opacity='0.8' d='M36 12 L46 20 L36 28'/><path opacity='1' d='M50 12 L60 20 L50 28'/></svg>");
+          mask-image: url("data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40' fill='none' stroke='black' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'><path opacity='0.3' d='M8 12 L18 20 L8 28'/><path opacity='0.55' d='M22 12 L32 20 L22 28'/><path opacity='0.8' d='M36 12 L46 20 L36 28'/><path opacity='1' d='M50 12 L60 20 L50 28'/></svg>");
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+          mask-position: center;
+  -webkit-mask-size: auto 60%;
+          mask-size: auto 60%;
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover {
+  filter: none;
+  background-color: color-mix(in srgb, var(--wi-fse-p) 68%, #000) !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 24px color-mix(in srgb, var(--wi-fse-p) 42%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover::after,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover::after,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover::after {
+  transform: translateX(2px) scale(1.08);
+}
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active {
+  filter: none;
+  background-color: color-mix(in srgb, var(--wi-fse-p) 58%, #000) !important;
+  transform: translateY(0);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--wi-fse-p) 30%, transparent) !important;
+}
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active::after,
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active::after,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active::after,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active::after,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active::after,
+body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active::after {
+  transform: translateX(1px) scale(1.02);
+}
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover,
+  body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover,
+  body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:hover {
+    filter: brightness(0.88);
+    transform: translateY(-1px);
+  }
+  .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+  .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active,
+  body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+  body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active,
+  body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow:active,
+  body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow.active {
+    filter: brightness(0.82);
+  }
+}
+#optinBTNText{
+  font-size: inherit;
+  font-weight: inherit;
+}
+/* Astra / .button gradient-text: keep label same ink as button */
+.wi-sc-hosted #optinBTN.wi-fse-primary-cta #optinBTNText,
+body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta #optinBTNText,
+body.wi_registration #optinBTN.wi-fse-primary-cta #optinBTNText {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Astra / .entry-content button: theme !important on background & text — re-assert bridge after theme sheet */
+.entry-content .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing .entry-content #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing main .wp-block-post-content #optinBTN.wi-fse-primary-cta.wiButton.addedArrow {
+  background: var(--wi-fse-p, var(--wi-cta-bg, var(--wi-fse-cta-fill, #32373c))) !important;
+  color: var(--wi-fse-c, var(--wi-fse-cta-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--wi-fse-c, var(--wi-fse-cta-text, #ffffff)) !important;
+  opacity: 1 !important;
+}
+/* Astra body classes: ast-single-post / ast-plain-container — not .ast-page */
+body.ast-plain-container .entry-content .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.ast-single-post .entry-content .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+.ast-page .entry-content .wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing.ast-plain-container .entry-content #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing.ast-single-post .entry-content #optinBTN.wi-fse-primary-cta.wiButton.addedArrow {
+  background: var(--wi-fse-p, var(--wi-cta-bg, var(--wi-fse-cta-fill, #32373c))) !important;
+  color: var(--wi-fse-c, var(--wi-fse-cta-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--wi-fse-c, var(--wi-fse-cta-text, #ffffff)) !important;
+  opacity: 1 !important;
+}
+
+/* Astra: .entry-content a often gets gradient `background` !important — grid labels were invisible */
+body.ast-plain-container .entry-content .wi_grid_container a.wi_grid_cta_btn,
+body.ast-plain-container .entry-content .wi_grid_container a.wi_grid_cta_btn:link,
+body.ast-plain-container .entry-content .wi_grid_container a.wi_grid_cta_btn:visited,
+body.ast-single-post .entry-content .wi_grid_container a.wi_grid_cta_btn,
+body.ast-single-post .entry-content .wi_grid_container a.wi_grid_cta_btn:link,
+body.ast-single-post .entry-content .wi_grid_container a.wi_grid_cta_btn:visited,
+body.wi-wb-registration-landing .entry-content .wi_grid_container a.wi_grid_cta_btn,
+body.wi-wb-registration-landing .entry-content .wi_grid_container a.wi_grid_cta_btn:link,
+body.wi-wb-registration-landing .entry-content .wi_grid_container a.wi_grid_cta_btn:visited,
+.ast-page .entry-content .wi_grid_container a.wi_grid_cta_btn,
+.ast-page .entry-content .wi_grid_container a.wi_grid_cta_btn:link,
+.ast-page .entry-content .wi_grid_container a.wi_grid_cta_btn:visited {
+  background: var(--wi-fse-cta-fill, #1a1a1a) !important;
+  background-color: var(--wi-cta-bg, var(--wi-fse-cta-fill, #32373c)) !important;
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--wi-fse-cta-text, #ffffff) !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+}
+
 #optinBTN:focus-visible {
   outline: none;
 }
@@ -5863,6 +6284,17 @@ select[multiple].input-lg {
   height: auto;
 }
 
+/*
+ * Thank-you CTA: global .ctaArea.video above uses #212121 (shared with registration).
+ * TY shells must stay transparent so the message + player read on light columns (ty_message_area.php).
+ */
+.page-thankyou_cp .ctaArea.video,
+body.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video,
+body.wi-wb-registration-landing .cpTyTwoCol .cpRightSide .ctaArea.video,
+body.wi-wb-registration-landing .cpWrapper .cpTyTwoCol .cpRightSide .ctaArea.video {
+  background-color: transparent !important;
+}
+
 /* ===================================
     Registration page
    =================================== */
@@ -5893,8 +6325,9 @@ select[multiple].input-lg {
 .addedArrow {
   background-image: url(../images/arrows2.png);
   background-repeat: no-repeat;
-  background-position: center right;
-  background-size: contain;
+  background-position: right center;
+  /* Full height; anchor graphic flush to right edge (x y = horizontal right, vertical center). */
+  background-size: auto 100%;
 }
 
 .innerHeadline {
@@ -6043,10 +6476,42 @@ select[multiple].input-lg {
 #webinarVideo {
   background: #000000;
   position: relative;
+  /* #A005 — native <video> / iframe aspect can update this from JS for layout + future caps */
+  --wi-video-ratio: 16 / 9;
 }
 
 .webinarVideoCtaCombined {
   position: relative;
+}
+
+/* Live YouTube: iframe (0) < interaction blocker (1) < CTA overlay (2) < mute UI (3) */
+.webinarVideoCtaCombined > .webinarVideo {
+  z-index: 1;
+}
+.webinarVideoCtaCombined > .webinarVideoCTA {
+  z-index: 2;
+}
+.webinarVideoCtaCombined > .wi-youtube-mute-top-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.webinarVideoCtaCombined > .wi-youtube-mute-top-layer .youtube-mute-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.webinarVideoCtaCombined > .wi-youtube-mute-top-layer .youtube-mute-controls .loading-indicator,
+.webinarVideoCtaCombined > .wi-youtube-mute-top-layer .youtube-mute-controls .mute-unmute-btn,
+.webinarVideoCtaCombined > .wi-youtube-mute-top-layer .youtube-mute-controls .unmute-btn {
+  pointer-events: auto;
 }
 
 .webinarVideo,
@@ -6066,17 +6531,6 @@ select[multiple].input-lg {
   border: none;
 }
 
-@media only screen and (max-width: 991px) {
-  .timedUnderArea.cta_border_hide_mobile {
-    border: none;
-  }
-}
-
-@media only screen and (min-width: 992px) {
-  .timedUnderArea.cta_border_hide_desktop {
-    border: none;
-  }
-}
 
 .webinarVideoCTA.webinarVideoCTAActive {
   display: block;
@@ -6167,15 +6621,108 @@ select[multiple].input-lg {
   flex-direction: column;
 }
 .dateIcon {
-  float: left;
-  min-width: 50px;
-  max-width: 55px;
+  flex-shrink: 0;
+  min-width: 72px;
+  width: 72px;
+  max-width: none;
   white-space: nowrap;
   background-image: url(../images/datebgnew.png);
   background-repeat: no-repeat;
-  background-size: cover;
-  width: 50px;
-  height: 50px;
+  background-size: contain;
+  background-position: center center;
+  min-height: 78px;
+  height: 78px;
+  overflow: visible;
+  box-sizing: content-box;
+}
+
+/*
+ * Live registration row (HC + shortcode): .dateIcon is background-only; inner .dateMonth/.dateDay
+ * stay empty in live-dates.php but still matched global .dateDay padding — broke the calendar tile.
+ * Class .wi-live-dates-wrap is only used on that template (inc/lp/partials/registration_page/live-dates.php).
+ * #A101 — Explicit flex row: without display:flex, FSE / theme rules treat .eventDate as block and stack
+ * .dateIcon above .dateInfo (calendar tile no longer sits left of the headline copy).
+ */
+.eventDate.wi-live-dates-wrap {
+	display: flex !important;
+	flex-direction: row !important;
+	flex-wrap: nowrap;
+	align-items: center !important;
+	justify-content: flex-start;
+	gap: 14px;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+/*
+ * WI shortcode host — scope invariant (touchpoints + Prüfmodus):
+ * Registration vs Grid vs Footer vs gb_sc_custom; Admin + Inkognito = zwei Prüfmodi derselben Invariante.
+ * Host-Modifier: .wi-sc-hosted--wi-webinar-block | .wi-sc-hosted--wi-grid | .wi-sc-hosted--wi-footer (set in block-editor-theme-override.php).
+ * Vollständige Tabelle / Patch-Gate: .cursor/rules/wi-shortcode-css-scope.mdc
+ */
+
+/*
+ * #A108 — Live row uses .wi-live-dates-wrap (not .evergreen-Registration); .optinFormArea has padding 0 1rem — without
+ * the same inset the calendar tile sits flush-left while fields start 1rem in. Match horizontal padding everywhere the SC stacks.
+ */
+body.wi-wb-registration-landing .eventDate.wi-live-dates-wrap,
+body.wi-wb-registration-landing .wi-sc-hosted .eventDate.wi-live-dates-wrap,
+.entry-content .wi-sc-hosted .eventDate.wi-live-dates-wrap,
+.wi-sc-hosted .eventDate.wi-live-dates-wrap {
+	padding-left: 1rem;
+	padding-right: 1rem;
+	box-sizing: border-box;
+}
+
+.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
+	padding-left: 1rem !important;
+	padding-right: 1rem !important;
+	box-sizing: border-box !important;
+}
+
+/* Wrapper zeroes optin horizontal padding — keep live row flush to the same box as the form. */
+body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted .eventDate.wi-live-dates-wrap {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+}
+
+.eventDate.wi-live-dates-wrap .dateInfo.wi_date_time_wrap,
+.eventDate.wi-live-dates-wrap .dateInfo {
+	flex: 1 1 auto;
+	min-width: 0;
+	align-self: center;
+}
+
+.eventDate.wi-live-dates-wrap .dateIcon {
+	box-sizing: border-box !important;
+	width: 72px !important;
+	min-width: 72px !important;
+	max-width: 72px !important;
+	height: 72px !important;
+	min-height: 72px !important;
+	max-height: 72px !important;
+	padding: 3px !important;
+	overflow: visible;
+	flex-shrink: 0;
+	background-origin: content-box !important;
+	background-clip: padding-box !important;
+	background-size: contain !important;
+	background-position: center center !important;
+	background-repeat: no-repeat !important;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.eventDate.wi-live-dates-wrap .dateIcon .dateMonth,
+.eventDate.wi-live-dates-wrap .dateIcon .dateDay,
+.eventDate.wi-live-dates-wrap .dateIcon .dateDayWeek {
+	display: none !important;
 }
 
 .wi_fix_wrap{
@@ -6198,10 +6745,20 @@ select[multiple].input-lg {
 
 }
 
-.wi_fix_wrap .wi_img_wrap img{
+.wi_fix_wrap .wi_img_wrap {
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 
-  width: 50px;
-
+.wi_fix_wrap .wi_img_wrap img {
+  width: 56px;
+  max-width: 100%;
+  height: auto;
+  max-height: 72px;
+  object-fit: contain;
 }
 
 .wi_fix_wrap .fixed-web-time{
@@ -6273,7 +6830,15 @@ select[multiple].input-lg {
   border-radius: 12px;
   margin-bottom: 0px;
   background-color: var(--wp--preset--color--base);
+  overflow: visible;
   /* background: white !important; */
+}
+
+.eventDate.ticketSectionNew.ts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow: visible;
 }
 
 
@@ -6320,6 +6885,10 @@ select[multiple].input-lg {
   bottom: 50px;
   left: 0;
   height: auto;
+}
+/* Legacy timed CTAs only — `!important` here used to win over JS and forced `overflow:auto` on live overlay
+ * (.hippopotemus), which showed a grey vertical scrollbar track on the video (#A724). */
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea:not(.hippopotemus) {
   overflow: auto !important;
 }
 .webinarVideoCtaCombined
@@ -6336,7 +6905,8 @@ select[multiple].input-lg {
   .wig_overlayOrderBTNCopy p{
     width: 100%;
   }
-.webinarVideoCtaCombined .webinarVideoCTA .test-7 {
+/* Legacy non-overlay timed areas — keep 60% width. Live overlay (.hippopotemus) gets width from JS / max-width only. */
+.webinarVideoCtaCombined .webinarVideoCTA .test-7:not(.hippopotemus) {
   display: flex;
   bottom: 0px;
   left: 0;
@@ -6347,6 +6917,48 @@ select[multiple].input-lg {
   padding: 15px;
   border-radius: 6px;
 }
+.webinarVideoCtaCombined .webinarVideoCTA .test-7.hippopotemus {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: auto;
+  max-width: min(96%, 920px);
+  min-height: 0;
+  box-sizing: border-box;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .test-7.hippopotemus > [id^="orderBTNCopy"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background-color: #fff;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .test-7.hippopotemus > [id^="orderBTNCopy"] > div {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .test-7.hippopotemus > [id^="orderBTNCopy"] iframe {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .test-7.hippopotemus > [id^="orderBTNArea"] {
+  flex-shrink: 0;
+}
+
+/* Live overlay slot: JS sets --wi-live-overlay-cta-slot-px on :root; !important wins over legacy height:auto. */
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus {
+  height: var(--wi-live-overlay-cta-slot-px) !important;
+  min-height: var(--wi-live-overlay-cta-slot-px) !important;
+  max-height: var(--wi-live-overlay-cta-slot-px) !important;
+  overflow: hidden !important;
+}
 .test-7{
   position: relative;
 }
@@ -6356,7 +6968,8 @@ select[multiple].input-lg {
 .cta-overlay-hide-icon{
   position: absolute;
   top: 0;
-  left: 0;
+  right: 0;
+  left: auto;
   background: #ced4d969;
   border-radius: 6px;
   display: flex;
@@ -6369,17 +6982,19 @@ select[multiple].input-lg {
 .cta-overlay-show-icon img{
   width: 33px;
 }
+/* Pin inside video/overlay stack — top:-70vh was clipped by #webinarContent { overflow:hidden }. */
 .cta-overlay-show-icon{
   position: absolute;
-  top: -70vh;
-  left: 10px;
+  top: 12px;
+  left: 12px;
   background: rgba(255, 255, 255, 0.6);
   box-shadow: 0px 0px 8px #eaeaea;
   border-radius: 6px;
-  display: flex;
   cursor: pointer;
   display: none;
-  z-index: 99999;
+  align-items: center;
+  justify-content: center;
+  z-index: 100000;
 }
 .cta-overlay-show-icon:hover{
   background: #ced4d9;
@@ -6676,11 +7291,16 @@ height: 43px;
   max-width: 45px;
 }
 
-.wi_no_stack_columns{
+/* Hero rows with video + reg SC need to stack on phones — do not force nowrap there (see #A120). */
+.wi_no_stack_columns:not(:has(.ctaArea.video)) {
   flex-wrap: nowrap !important;
     overflow-x: auto; /* optional for horizontal scroll */
 }
- .wi_no_stack_columns> .wp-block-column:first-child{
+/*
+ * Narrow first column was for icon-only strips. If that column hosts evergreen “Select date”
+ * (#webinar_start_date), 50px max-width made the dropdown smaller than the form below (#A722).
+ */
+.wi_no_stack_columns:not(:has(.ctaArea.video)) > .wp-block-column:first-child:not(:has(#webinar_start_date)) {
   flex-basis: auto !important;
     max-width: 50px; /* adjust based on content */
  }
@@ -6693,15 +7313,22 @@ height: 43px;
    
   }
   #wi_ctaVideo > .wi_videoPlayerUnmute{
-    padding: 5px 15px;
+    padding: 0.75rem 1.25rem;
+    min-width: 124px;
     width: auto;
+    min-height: 44px;
   }
   .wiOptinHeadline2{
     text-align: left;
   }
-  .dateIcon{
-    min-width: 50px;
-    max-width: 50px;
+  .dateIcon {
+    min-width: 68px;
+    width: 68px;
+    min-height: 74px;
+    height: 74px;
+    max-width: none;
+    background-size: contain;
+    background-position: center center;
   }
   #webinarTabsContent {
     padding: 0 !important;
@@ -6732,26 +7359,634 @@ height: 43px;
   background-color: #d2cece;
   margin: 0;
 }
+
+/* Live + evergreen (modern room): do not let Bootstrap 25% sidebar crush CTAs, Freemius, or Q&A. */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinar-content-container-X {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  body#webinarignition.webinar_page #webinar-content-container-X > #webinarVideo.wi-col-lg-9 {
+    -webkit-flex: 1 1 0 !important;
+    -ms-flex: 1 1 0 !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0;
+  }
+
+  body#webinarignition.webinar_page #webinar-content-container-X > #webinarSidebar.wi-col-lg-3,
+  body#webinarignition.webinar_page #webinar-content-container-X > #webinarSidebarSlot.wi-col-lg-3 {
+    -webkit-flex: 0 0 auto !important;
+    -ms-flex: 0 0 auto !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 320px !important;
+    max-width: min(480px, 45vw) !important;
+  }
+
+  /* In case a stack uses the comb helper class (video + slot side-by-side). */
+  .webinar-video-sidebar-comb {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .webinar-video-sidebar-comb .webinarVideo {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto !important;
+  }
+  .webinar-video-sidebar-comb #webinarSidebar,
+  .webinar-video-sidebar-comb #webinarSidebarSlot {
+    flex: 0 0 auto;
+    width: auto !important;
+    min-width: 320px !important;
+    max-width: min(480px, 45vw) !important;
+  }
+}
+
+/* #A770 — Standard modern room sidebar CTA: flex-chain so iframe height="100%" resolves
+   to sidebar height (= video height via flex stretch) instead of content height.
+   Desktop only — on mobile the sidebar stacks with height:auto, where 100% = content-size, which is fine.
+   Mirrors the HCR-room chain (#A059e) but scoped to the standard live-room wrapper. */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarSidebar {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar > .wi-col-12 {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner > .wi-tab-content {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTN] {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  /* .orderBTNCopy is the inner CTA wrapper between .timedUnderArea and the iframe.
+     Without flex on this layer height:100% on the iframe resolves against content-size only. */
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  /* #A002 — orderBTNArea (CTA button row) must NOT grow when empty; only the content above should fill. */
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNArea] {
+    flex: 0 0 auto !important;
+  }
+  /* wpautop wraps shortcode iframes in <p> — make it flex-transparent */
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active p {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=advanced_iframe],
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .ai-class,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .aiContainer {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 200px !important;
+    border: none !important;
+    display: block !important;
+    box-sizing: border-box;
+  }
+}
+
 #cta-controls-bar{
-  display: flex; align-items: center;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 8px;
   transition: all 0.3s ease-in-out;
-  overflow: hidden;
+  /* Allow floating Node relay tooltip above the bar (was clipping with overflow:hidden). */
+  overflow: visible;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 991.98px) {
+  html,
+  body#webinarignition.webinar_page {
+    height: auto !important;
+    min-height: 100dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  #webinarContent {
+    display: block !important;
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  #webinar-content-container-X {
+    display: block !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #webinarVideo,
+  #webinarSidebar {
+    flex: 0 0 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  #webinarSidebar {
+    position: static !important;
+    left: 0 !important;
+    right: auto !important;
+    transform: none !important;
+    margin-top: 0 !important;
+  }
+
+  #webinarVideo .webinarVideoCtaCombined {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+  }
+
+  #webinarTabsContent,
+  #webinarTabsContent .webinarTabsContent-inner,
+  #webinarTabsContent .wi-tab-content,
+  #webinarTabsContent .wi-tab-pane.active {
+    height: auto !important;
+  }
+
+  #webinarSidebar .additional_autoaction_item,
+  #tab-cta-sidebar {
+    max-height: min(75dvh, 680px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* Q&A below video: bounded column — messages scroll inside, not the whole page (see setStackedQaChatMessagesMaxHeight in webinar-modern.js).
+   * Stacked live pages use #webinarSidebarSlot (see webinar-sidebar.php); panes may omit .wi-live-qa-pane, so :has(#chatQA) / active #askQArea covers both templates. */
+  #webinarTabsContent .wi-tab-pane.wi-live-qa-pane.active,
+  #webinarSidebar .wi-tab-pane.wi-live-qa-pane.active,
+  #webinarSidebarSlot .wi-tab-pane.wi-live-qa-pane.active,
+  #webinarTabsContent .wi-tab-pane.active:has(#chatQA),
+  #webinarSidebar .wi-tab-pane.active:has(#chatQA),
+  #webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) {
+    display: flex;
+    flex-direction: column;
+    /* Floor so stacked mobile layout never shrinks the Q&A “window” to a sliver (#A749); inner #chatQAMessages still uses min-height:0 for scroll. */
+    min-height: clamp(220px, 34dvh, 520px);
+  }
+
+  /* One-way Q&A (“we”): same comfortable minimum as chat tab (sidebar slot + default aside). */
+  #webinarTabsContent .wi-live-qa-pane.active #askQArea,
+  #webinarSidebar .wi-live-qa-pane.active #askQArea,
+  #webinarSidebarSlot .wi-live-qa-pane.active #askQArea,
+  #webinarTabsContent .wi-tab-pane.active #askQArea,
+  #webinarSidebar .wi-tab-pane.active #askQArea,
+  #webinarSidebarSlot .wi-tab-pane.active #askQArea {
+    min-height: clamp(200px, 30dvh, 480px);
+    box-sizing: border-box;
+  }
+
+  #webinarTabsContent .wi-live-qa-pane.active #chatQArea,
+  #webinarSidebar .wi-live-qa-pane.active #chatQArea,
+  #webinarSidebarSlot .wi-live-qa-pane.active #chatQArea,
+  #webinarTabsContent .wi-tab-pane.active:has(#chatQA) #chatQArea,
+  #webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQArea,
+  #webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQArea {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+    max-height: 100%;
+  }
+
+  #webinarTabsContent .wi-live-qa-pane.active #chatQA,
+  #webinarSidebar .wi-live-qa-pane.active #chatQA,
+  #webinarSidebarSlot .wi-live-qa-pane.active #chatQA,
+  #webinarTabsContent .wi-tab-pane.active:has(#chatQA) #chatQA,
+  #webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQA,
+  #webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQA {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    margin-bottom: 10px;
+  }
+
+  #webinarTabsContent .wi-live-qa-pane.active #chatQAMessages,
+  #webinarSidebar .wi-live-qa-pane.active #chatQAMessages,
+  #webinarSidebarSlot .wi-live-qa-pane.active #chatQAMessages,
+  #webinarTabsContent .wi-tab-pane.active:has(#chatQA) #chatQAMessages,
+  #webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQAMessages,
+  #webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQAMessages {
+    flex: 1 1 auto;
+    min-height: 0;
+    /* height/ max-height set by JS for true “remaining viewport”; fallback if script late */
+    max-height: min(100%, 50dvh) !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  #webinarTabsContent .wi-live-qa-pane.active #chatQASubmit,
+  #webinarSidebar .wi-live-qa-pane.active #chatQASubmit,
+  #webinarSidebarSlot .wi-live-qa-pane.active #chatQASubmit,
+  #webinarTabsContent .wi-tab-pane.active:has(#chatQA) #chatQASubmit,
+  #webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQASubmit,
+  #webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQASubmit {
+    flex: 0 0 auto;
+  }
+
+  /* Admin CTA bar: on small screens keep controls one-line and scroll horizontally instead of pushing video down. */
+  #cta-controls-bar {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px;
+    padding: 4px 8px;
+    min-height: 44px;
+    max-height: 96px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    white-space: normal;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  #wi-live-qa-admin-toggle-slot {
+    width: auto;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 0;
+    flex: 0 0 auto;
+  }
+  #wi-live-qa-admin-toggle-slot .wi-live-qa-chat-toggle-wrap {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    gap: 4px;
+  }
+  #wi-live-qa-admin-toggle-slot .wi-live-master-switch-select {
+    flex: 0 0 auto;
+    min-width: 112px;
+    max-width: 140px;
+  }
+  #cta-toggle-container {
+    width: auto;
+    max-width: none;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 2px;
+    justify-content: flex-start;
+  }
+  #cta-toggle-container .cta-toggle,
+  #cta-toggle-container .toggle-btn,
+  #cta-toggle-container .hide-show-cta-btn,
+  #cta-toggle-container .cta-reload-btn {
+    flex: 0 0 auto;
+  }
+}
+
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay,
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea {
+  box-sizing: border-box;
+}
+
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea {
+  top: 20px !important;
+  bottom: auto !important;
+}
+
+.webinarVideoCtaCombined .webinarVideoCTA [id^="orderBTNCopy"] {
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  min-height: 0;
+}
+
+/* Live-room sidebar CTA panes: short CTAs use content height; iframe/checkout CTAs get a usable scrollable viewport. */
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"],
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"],
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"] {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"] .timedUnderArea,
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"] .timedUnderArea,
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"] .timedUnderArea {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+}
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"] .orderBTNCopy:has(iframe),
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"] .orderBTNCopy:has(iframe),
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"] .orderBTNCopy:has(iframe) {
+  min-height: clamp(320px, 42dvh, 620px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Chat toggle + live CTAs: one row when there is room, wrapped rows when labels exceed the bar width. */
+@media (min-width: 992px) {
+  #cta-controls-bar {
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 44px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #wi-live-qa-admin-toggle-slot {
+    padding: 0 0 0 8px;
+    align-items: center;
+    align-self: center;
+  }
+  /* Make CTAs flow inline next to "Chat: an/aus" by dissolving the container
+     into direct flex items of #cta-controls-bar. Descendant selectors still work
+     because display:contents keeps the element in the DOM. Mobile (<992px) keeps
+     the old scrollable-row layout via the block below. */
+  #cta-toggle-container {
+    display: contents;
+  }
+}
+#wi-live-qa-admin-toggle-slot {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+#wi-live-qa-admin-toggle-slot .wi-live-qa-chat-toggle-wrap {
+  margin: 0;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Admin live room: keep "Chat: on/off" on one line (narrow bars were wrapping the label). */
+#wi-live-qa-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  max-width: none;
+  white-space: nowrap;
+}
+#wi-live-qa-toggle-btn span {
+  white-space: nowrap;
+}
+
+/* Match status row height to segmented CTA (32px) for vertical centering in the bar. */
+#wi-live-qa-admin-toggle-slot .wi-live-master-switch-select {
+  height: 32px !important;
+  min-height: 32px !important;
+  box-sizing: border-box;
+}
+#wi-live-qa-toggle-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  box-sizing: border-box;
+  padding: 0 10px !important;
+  line-height: 1.2 !important;
+}
+#wi-live-qa-admin-toggle-slot .wi-live-qa-chat-toggle-wrap {
+  gap: 4px;
+}
+
+#cta-toggle-container {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: visible;
+}
+
+/* Live admin CTA: segmented control (eye | green | reload) — flush, no gray slivers; match bar height. */
+#cta-toggle-container .cta-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  align-self: center;
+  gap: 0;
+  margin: 0;
+}
+#cta-toggle-container .cta-toggle .hide-show-cta-btn,
+#cta-toggle-container .cta-toggle .cta-reload-btn {
+  margin: 0 !important;
+  margin-left: -1px !important;
+  box-sizing: border-box !important;
+  width: 30px !important;
+  height: 32px !important;
+  min-width: 30px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0 !important;
+  vertical-align: middle;
+}
+#cta-toggle-container .cta-toggle .hide-show-cta-btn {
+  margin-left: 0 !important;
+  border-top-left-radius: 8px !important;
+  border-bottom-left-radius: 8px !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+#cta-toggle-container .cta-toggle .cta-reload-btn {
+  border-top-right-radius: 8px !important;
+  border-bottom-right-radius: 8px !important;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+#cta-toggle-container .cta-toggle .toggle-btn {
+  margin: 0 !important;
+  margin-left: -1px !important;
+  box-sizing: border-box !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0 !important;
+  line-height: 1.2 !important;
+}
+#cta-toggle-container .cta-toggle .toggle-btn span {
+  line-height: 1.2;
+}
+
+/* Admin-only: Node relay status (hover / focus on "i" only — not the chat toggle). */
+.wi-node-relay-admin-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.wi-node-relay-hover-target {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+/* Invisible hit area below "i" so the cursor can move into the tip without closing it. */
+.wi-node-relay-hover-target::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: 100%;
+  height: 220px;
+  z-index: 12040;
+}
+.wi-node-relay-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1;
+  cursor: help;
+  box-sizing: border-box;
+}
+.wi-node-relay-info-btn:hover,
+.wi-node-relay-info-btn:focus {
+  background: rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+.wi-node-relay-info-tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 8px;
+  bottom: auto;
+  min-width: 268px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 10px 12px;
+  background: #1e1e1e;
+  color: #eee;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  z-index: 12050;
+  text-align: left;
+  font-weight: 400;
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+}
+.wi-node-relay-hover-target:hover .wi-node-relay-info-tip,
+.wi-node-relay-hover-target:focus-within .wi-node-relay-info-tip {
+  display: block;
+}
+.wi-node-relay-tip-row {
+  margin-top: 6px;
+  display: block;
+}
+.wi-node-relay-tip-k {
+  display: block;
+  color: #aaa;
+  font-size: 11px;
+}
+.wi-node-relay-tip-v {
+  display: block;
+  color: #fff;
+  word-break: break-word;
+  font-weight: 700;
+}
+.wi-node-relay-tip-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: #fff;
+  margin: 0 0 4px;
+}
+.wi-node-relay-tip-tz {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #444;
+  font-size: 11px;
+  color: #999;
 }
 #cta-controls-bar.bar-closed{
-  /* max-height: 0; */
-  height: 0;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-width: 0 !important;
   opacity: 0;
+  overflow: hidden !important;
 }
 #cta-toggle-parent-container{
   position: relative;
-}
-#cta-toggle-container{
-  display: flex; gap: 10px;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  width: 100%;
-  padding: 10px;
+  overflow: visible;
 }
 .cta-toggle{
   display: flex; 
@@ -6959,11 +8194,29 @@ label .autoTitle{
 .wi-datetime-icon-wrap {
     display: flex;
     justify-content: flex-start;
+    align-items: center;
     gap: 10px;
+    overflow: visible;
 }
 .wi-datetime-icon-wrap .wi-icon-wrap {
-    width: 55px;
-    height: 55px;
+    min-width: 64px;
+    min-height: 70px;
+    width: auto;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.wi-datetime-icon-wrap .wi-icon-wrap img {
+    display: block;
+    width: 56px;
+    max-width: 100%;
+    height: auto;
+    max-height: 72px;
+    object-fit: contain;
 }
 
 .wi-datetime-icon-wrap .wi-datetime{
@@ -7000,6 +8253,532 @@ label .autoTitle{
 .wiFormGroup select{
 color: rgb(51, 65, 85);
 }
+
+/*
+ * FSE registration: .eventDate comes after .evergreen-Registration in legacy CSS and resets
+ * align-items:center — flex children (the date <select>) shrink. Stretch + column matches opt-in fields.
+ */
+body.wi-wb-registration-landing .eventDate.evergreen-Registration {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100%;
+  max-width: 100%;
+  /* Match .optinFormArea horizontal inset (0 1rem …) so “Select date” lines up with fields below. */
+  padding-left: 1rem;
+  padding-right: 1rem;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .eventDate.evergreen-Registration .wiFormGroup {
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+}
+body.wi-wb-registration-landing .eventDate.evergreen-Registration .wiFormGroup.wiFormGroup-lg label.wi-label {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+/* Evergreen date/time selects sit in .eventDate (sibling of .optinFormArea), not inside the form. */
+body.wi-wb-registration-landing .eventDate select.wiFormControl,
+body.wi-wb-registration-landing .wiFormGroup-lg select.wiFormControl,
+body.wi-wb-registration-landing .optinFormArea select.wiFormControl,
+body.wi-wb-registration-landing .wi_registration select.wiFormControl {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  height: 46px !important;
+  padding: 10px 16px !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+}
+
+/*
+ * Reg SC on normal pages (no body.wi-wb-registration-landing): legacy .eventDate flex + align-items:center
+ * shrinks the “Select date” row vs .optinFormArea — mirror full-width selects + stretch groups.
+ */
+.wi-sc-hosted .eventDate.evergreen-Registration .wiFormGroup.wiFormGroup-lg,
+.wi-sc-hosted .eventDate.evergreen-Registration .wiFormGroup {
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  box-sizing: border-box;
+}
+.wi-sc-hosted .eventDate.evergreen-Registration select.wiFormControl,
+.wi-sc-hosted .optinFormArea.optin-form-area select.wiFormControl {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  height: 46px !important;
+  padding: 10px 16px !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+}
+
+/*
+ * FSE / block-theme registration: full-width inputs in a wide column look oversized and clip long emails.
+ * Cap stack width and allow horizontal scroll inside inputs so full addresses stay reachable.
+ * Inside .wi-sc-hosted, width + centering live on the host — not on each sibling (else date block centers narrower than form).
+ */
+body.wi-wb-registration-landing .eventDate.evergreen-Registration,
+body.wi-wb-registration-landing .optinFormArea.optin-form-area {
+  max-width: min(100%, 26rem);
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .wi-sc-hosted .eventDate.evergreen-Registration,
+body.wi-wb-registration-landing .wi-sc-hosted .optinFormArea.optin-form-area {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+  max-width: min(100%, 26rem);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Shortcode stack: theme columns often zero horizontal padding — pin same inset as .optinFormArea (1rem). */
+body.wi-wb-registration-landing .wi-sc-hosted > .eventDate.evergreen-Registration,
+body.wi-wb-registration-landing .wi-sc-hosted > .optinFormArea.optin-form-area {
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  box-sizing: border-box !important;
+}
+body.wi-wb-registration-landing .wi-sc-hosted > .eventDate.evergreen-Registration select.wiFormControl {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+body.wi-wb-registration-landing .optinFormArea.optin-form-area input.wiFormControl,
+body.wi-wb-registration-landing .optinFormArea.optin-form-area textarea.wiFormControl,
+body.wi-wb-registration-landing .wi_registration input.wiFormControl,
+body.wi-wb-registration-landing .wi_registration textarea.wiFormControl {
+  overflow-x: auto;
+}
+/* Shortcode-hosted in entry-content: do NOT margin-auto each sibling (date block drifts right vs form). */
+.entry-content .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+  max-width: min(100%, 26rem);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* [wi_grid] host: opt-in 26rem cap above is for registration stacks only — grid needs full column for multi-track layout. */
+.entry-content .wi-sc-hosted.wi-sc-hosted--wi-grid,
+.wp-block-post-content .wi-sc-hosted.wi-sc-hosted--wi-grid,
+body.wi-wb-registration-landing .wi-sc-hosted.wi-sc-hosted--wi-grid {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+
+/*
+ * Same intent without relying on `wi-sc-hosted--wi-grid` on the host (cached HTML / shortcode path may omit it).
+ * `data-wi-grid-instance` is always emitted on `.wi_grid_container` by `[wi_grid]`.
+ */
+.entry-content .wi-sc-hosted:has(.wi_grid_container[data-wi-grid-instance]),
+.wp-block-post-content .wi-sc-hosted:has(.wi_grid_container[data-wi-grid-instance]),
+body.wi-wb-registration-landing .wi-sc-hosted:has(.wi_grid_container[data-wi-grid-instance]),
+.wp-site-blocks .wi-sc-hosted:has(.wi_grid_container[data-wi-grid-instance]) {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+
+.entry-content .wi-sc-hosted .eventDate.evergreen-Registration,
+.entry-content .wi-sc-hosted .optinFormArea.optin-form-area {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergreen-Registration {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+.entry-content .wi-sc-hosted .eventDate.evergreen-Registration .wiFormGroup.wiFormGroup-lg label.wi-label {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+.entry-content .wi-sc-hosted .optinFormArea.optin-form-area input.wiFormControl,
+.entry-content .wi-sc-hosted .optinFormArea.optin-form-area textarea.wiFormControl {
+  overflow-x: auto;
+}
+
+/* First child hidden status input must not participate in flex layout (pushes date block sideways). */
+.wi-sc-hosted > input.wi_webinar_status[type="hidden"] {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/*
+ * #A100 — Shortcode admin FABs (Site Editor / Styles / Settings): absolutely positioned so they do not
+ * consume horizontal space in flex columns (symmetric green card preview for admins).
+ * #A106 — Top-right gutter so the stack sits clearly aside from TY/reg copy (was top-left over headline).
+ */
+.wi-sc-hosted.wi-sc-hosted--admin-fabs .wi-sc-design-stack {
+  position: absolute;
+  left: auto !important;
+  right: clamp(0.5rem, 2.5vw, 1.25rem);
+  top: clamp(0.35rem, 1.5vw, 0.75rem);
+  z-index: 50;
+  pointer-events: auto;
+}
+
+/*
+ * #A081d Shortcode admin icons column: date block + form share one max-width column so left/right edges align.
+ * (Works with or without body.wi-wb-registration-landing.) Stack is out-of-flow when .wi-sc-hosted--admin-fabs (#A100).
+ */
+.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: min(100%, 26rem);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * #A294 [wi_grid] + admin FABs: nth-child(2) wraps the shortcode output; the 26rem cap above is for
+ * registration date+form stacks. For grids it collapses auto-fit to one column for logged-in admins only.
+ */
+.wi-sc-hosted.wi-sc-hosted--wi-grid:has(.wi-sc-design-stack) > div:nth-child(2) {
+  display: block;
+  max-width: 100% !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.evergreen-Registration,
+.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .optinFormArea.optin-form-area {
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: 100% !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  box-sizing: border-box !important;
+}
+.wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: min(100%, 26rem);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * Split block layout (e.g. two wp-block-columns): video shortcode lives alone in the left column.
+ * The 26rem cap is for a single-column date+form stack — do not shrink the video column vs. the form column.
+ */
+.wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
+body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
+.entry-content .wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/*
+ * #A095 / #A109 / #A120 — FSE GB hero (video | form): tight responsive gap + column inset (was looser #A110).
+ * Covers three common column wrappers: #signup, .wi-register-page-wrapper, .wi_no_stack_columns.
+ * Caps #wi_ctaVideo height in the two-column row so portrait/small frames do not leave huge pillarboxed areas.
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video),
+.entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+.entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+.entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) {
+  align-items: flex-start !important;
+  gap: clamp(0.3rem, 0.9vw, 0.75rem) !important;
+  column-gap: clamp(0.3rem, 0.9vw, 0.75rem) !important;
+  row-gap: clamp(0.3rem, 0.9vw, 0.75rem) !important;
+}
+
+/*
+ * #A115 — FSE GB hero (mint row): match width + horizontal inset to the next row (often inner columns are
+ * alignfull while hero is alignwide; editor may use spacing--20 on the row vs spacing--60 on cards below).
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-group.is-layout-constrained > .wp-block-columns.alignwide.has-accent-5-background-color:has(.ctaArea.video) {
+  /* alignwide can be wider than the next row’s alignfull columns — snap to parent width */
+  max-width: 100% !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/*
+ * #A115 — Mint hero: same inset as accent-5 host/bio rows below (editor uses spacing--60 on those cards).
+ * Uniform padding in rem via theme preset + clamp fallback; column vertical padding zeroed in #A115b so this is the single shell inset.
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video),
+.entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) {
+  padding-top: var(--wp--preset--spacing--60, clamp(1.25rem, 0.65rem + 2.4vw, 3rem)) !important;
+  padding-right: var(--wp--preset--spacing--60, clamp(1.25rem, 0.65rem + 2.4vw, 3rem)) !important;
+  padding-bottom: var(--wp--preset--spacing--60, clamp(1.25rem, 0.65rem + 2.4vw, 3rem)) !important;
+  padding-left: var(--wp--preset--spacing--60, clamp(1.25rem, 0.65rem + 2.4vw, 3rem)) !important;
+  box-sizing: border-box;
+}
+
+/* Let row padding handle inset; avoid stacking with editor column padding (spacing--50) on video / #signup. */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) .wi-sc-hosted,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) .wi-sc-hosted {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video),
+.entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video) {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column {
+  align-self: flex-start !important;
+  padding-left: clamp(0.2rem, 1.2vw, 0.85rem) !important;
+  padding-right: clamp(0.2rem, 1.2vw, 0.85rem) !important;
+  box-sizing: border-box;
+}
+
+/* #A115b — mint hero: shell padding is on the row (#A115); columns use 0 (overrides editor spacing--50 / horizontal). */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns.has-accent-5-background-color.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+.entry-content .wp-block-columns.has-accent-5-background-color.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column {
+  padding-top: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: 0 !important;
+}
+
+/*
+ * #A116 — Bordered registration “card” shell (e.g. mmh-register-now-1 white, mmh-register-now-2 accent):
+ * equal inset top/left/right + column gap; bottom 30% larger; fluid (rem + vw via clamp).
+ * `has-border-color` scopes to editor card pattern; exclude accent-5 mint hero row (handled by #A115/#A115b).
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper.has-background.has-border-color:has(.ctaArea.video):not(.has-accent-5-background-color) {
+  --wi-reg-card-shell-pad: clamp(0.875rem, 0.5rem + 1.85vw, 1.875rem);
+  padding-top: var(--wi-reg-card-shell-pad) !important;
+  padding-right: var(--wi-reg-card-shell-pad) !important;
+  padding-left: var(--wi-reg-card-shell-pad) !important;
+  padding-bottom: calc(var(--wi-reg-card-shell-pad) * 1.3) !important;
+  box-sizing: border-box;
+  column-gap: var(--wi-reg-card-shell-pad) !important;
+  gap: var(--wi-reg-card-shell-pad) !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper.has-background.has-border-color:has(.ctaArea.video):not(.has-accent-5-background-color) > .wp-block-column {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video),
+.entry-content .wp-block-columns:has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video) {
+  align-self: flex-start;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.video) .ctaArea.video,
+.entry-content .wp-block-columns:has(.ctaArea.video) .ctaArea.video {
+  padding: clamp(0.1rem, 0.6vw, 0.4rem) !important;
+  min-height: 0 !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.video) #wi_ctaVideo,
+.entry-content .wp-block-columns:has(.ctaArea.video) #wi_ctaVideo {
+  min-height: 0 !important;
+  max-height: clamp(11rem, 52vmin, 72vh);
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.video) #wi_ctaVideoPlayer,
+.entry-content .wp-block-columns:has(.ctaArea.video) #wi_ctaVideoPlayer {
+  min-height: 0 !important;
+  max-height: 100%;
+}
+
+/*
+ * #A097 — Registration shortcode in hero row: fill the column (no 26rem cap); min width ≈ CTA text + padding.
+ * `ch` tracks longer translations; `rem` keeps a sane floor when fit-content is unreliable on flex hosts.
+ * `body.wi-wb-registration-landing` prefix beats body-scoped 26rem caps on `.wi-sc-hosted`.
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper > .wp-block-column .wi-sc-hosted:has(.optinFormArea.optin-form-area),
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup) > .wp-block-column#signup .wi-sc-hosted:has(.optinFormArea.optin-form-area),
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.wi_col_reg_optin_section) > .wp-block-column.wi_col_reg_optin_section .wi-sc-hosted:has(.optinFormArea.optin-form-area),
+.entry-content .wp-block-columns.wi-register-page-wrapper > .wp-block-column .wi-sc-hosted:has(.optinFormArea.optin-form-area),
+.entry-content .wp-block-columns:has(> .wp-block-column#signup) > .wp-block-column#signup .wi-sc-hosted:has(.optinFormArea.optin-form-area),
+.entry-content .wp-block-columns:has(.wi_col_reg_optin_section) > .wp-block-column.wi_col_reg_optin_section .wi-sc-hosted:has(.optinFormArea.optin-form-area) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  min-width: min(100%, max(11.5rem, 22ch)) !important;
+  box-sizing: border-box;
+}
+
+/*
+ * #A097b — Same hero: template blocks often inline flex-basis 30%/70%; widen the opt-in column so the SC can read “full size”.
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.wi_col_reg_optin_section):has(.ctaArea.video) > .wp-block-column.wi_col_reg_optin_section,
+.entry-content .wp-block-columns.wi-register-page-wrapper:has(.wi_col_reg_optin_section):has(.ctaArea.video) > .wp-block-column.wi_col_reg_optin_section {
+  flex-basis: 44% !important;
+  flex-grow: 1 !important;
+  min-width: min(100%, max(11.5rem, 22ch)) !important;
+  max-width: none !important;
+}
+body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.wi_col_reg_optin_section):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video),
+.entry-content .wp-block-columns.wi-register-page-wrapper:has(.wi_col_reg_optin_section):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video) {
+  flex-basis: 56% !important;
+  flex-grow: 1 !important;
+  min-width: 0 !important;
+}
+
+/* #A097b — mmh-register-now-3 style: #signup column + video sibling (no .wi_col_reg_optin_section). */
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column#signup,
+.entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column#signup {
+  flex-basis: 44% !important;
+  flex-grow: 1 !important;
+  min-width: min(100%, max(11.5rem, 22ch)) !important;
+  max-width: none !important;
+}
+body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup),
+.entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) {
+  flex-basis: 56% !important;
+  flex-grow: 1 !important;
+  min-width: 0 !important;
+}
+
+/*
+ * #A120 — Narrow viewports: stack video above registration shortcode (single column). Scoped to hero
+ * `.ctaArea.video` + opt-in column patterns only — does not target `[wi_grid]` / `.wi_grid_container`.
+ */
+@media (max-width: 781px) {
+  body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video),
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video),
+  .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video),
+  .wp-block-post-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  .wp-block-post-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  .wp-block-post-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+  }
+  body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column,
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+  body.wi-wb-registration-landing .wp-block-post-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column,
+  .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+  .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+  .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column,
+  .wp-block-post-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column,
+  .wp-block-post-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video) > .wp-block-column,
+  .wp-block-post-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) > .wp-block-column {
+    flex-basis: 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 380px) {
+  body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video),
+  .entry-content .wp-block-columns:has(> .wp-block-column#signup):has(.ctaArea.video),
+  .entry-content .wp-block-columns.wi-register-page-wrapper:has(.ctaArea.video),
+  .entry-content .wp-block-columns.wi_no_stack_columns:has(.ctaArea.video) {
+    flex-wrap: wrap !important;
+  }
+}
+
+.wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+.wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: 100% !important;
+  /* Default: no horizontal inset so “Select date” matches .optinFormArea field width on normal pages. */
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Registration landing: restore 1rem inset after the rule above (comes later in cascade). */
+body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  box-sizing: border-box !important;
+}
+/* Override legacy global .eventDate flex center when evergreen (all viewports). */
+.wi-sc-hosted .eventDate.evergreen-Registration.hola,
+.wi-sc-hosted .eventDate.evergreen-Registration,
+.entry-content .wi-sc-hosted .eventDate.evergreen-Registration {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+
 .evergreen-Registration .wiFormGroup  label{
   line-height: 1.4 !important;
   font-family: inherit;
@@ -7014,6 +8793,11 @@ color: rgb(51, 65, 85);
 }
 .wi-padding{
   padding: 2rem !important;
+}
+
+/* #A109b / #A110 / #A120 — GB outer shell: leaner padding so hero columns keep room (two-col longer). */
+body.wi-wb-registration-landing .entry-content .wi-padding {
+  padding: clamp(0.45rem, 1.6vw, 1rem) clamp(0.3rem, 1.4vw, 1rem) !important;
 }
 
 .wi-reg-profile-img-wrap img{
@@ -7217,6 +9001,9 @@ color: var(--wi-brand-contrast-color);
   .wi-padding{
     padding: 2rem 1rem !important;
   }
+  body.wi-wb-registration-landing .entry-content .wi-padding {
+    padding: clamp(0.8rem, 3.8vw, 1.35rem) clamp(0.45rem, 3.2vw, 1rem) !important;
+  }
   .wi-default-reg-page .hostInfoPhoto{
     width: 80px;
     height: 80px;
@@ -7251,12 +9038,11 @@ color: var(--wi-brand-contrast-color);
   .wi-timezone-inline{
     font-size: 1rem;
   }
-  }
-  
+
   .wi-date-inline{
     font-size: 1rem;
   }
-  .eventDate{
+  .eventDate {
     font-size: 1rem;
     /* background: var(--wp--preset--color--base, #fff); */
     padding-right: 1rem;
@@ -7264,7 +9050,9 @@ color: var(--wi-brand-contrast-color);
     padding-top: 1rem;
     padding-bottom: 0;
     display: flex;
+    align-items: center;
     gap: 8px;
+    overflow: visible;
   }
   .eventDate.evergreen-Registration.hola{
     flex-direction: column;
@@ -7291,7 +9079,7 @@ color: var(--wi-brand-contrast-color);
     font-size: 0.95rem;
   }
   #optinBTNText{
-    font-size: 0.875rem;
+    font-size: inherit;
   }
   .gdprHeading{
     font-size: 0.875rem;
@@ -7332,12 +9120,25 @@ color: var(--wi-brand-contrast-color);
     flex-grow: 1;
   }
 
-  .wiFormGroup-lg input[type="email"].wiFormControl, .wiFormGroup-lg input[type="number"].wiFormControl, .wiFormGroup-lg input[type="password"].wiFormControl, .wiFormGroup-lg input[type="search"].wiFormControl, .wiFormGroup-lg input[type="tel"].wiFormControl, .wiFormGroup-lg input[type="text"].wiFormControl, .wiFormGroup-lg input[type="url"].wiFormControl, .wiFormGroup-lg textarea.wiFormControl, .wiFormGroup-lg .wiFormControl{
+  .wiFormGroup-lg input[type="email"].wiFormControl, .wiFormGroup-lg input[type="number"].wiFormControl, .wiFormGroup-lg input[type="password"].wiFormControl, .wiFormGroup-lg input[type="search"].wiFormControl, .wiFormGroup-lg input[type="tel"].wiFormControl, .wiFormGroup-lg input[type="text"].wiFormControl, .wiFormGroup-lg input[type="url"].wiFormControl, .wiFormGroup-lg textarea.wiFormControl, .wiFormGroup-lg input.wiFormControl:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]){
     font-size: 0.875rem;
     padding: 12px 10px;
     align-items: center;
     display: flex;
     justify-content: left;
+    height: 43px;
+    font-weight: 400;
+    margin-bottom: 0;
+  }
+  /* Select must stay block-level full width; display:flex on <select> shrinks the control. */
+  .wiFormGroup-lg select.wiFormControl {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    font-size: 0.875rem;
+    padding: 12px 10px;
     height: 43px;
     font-weight: 400;
     margin-bottom: 0;
@@ -7357,4 +9158,2280 @@ color: var(--wi-brand-contrast-color);
   .wi-md-max-w-500{
     max-width: 500px !important;
   }
+}
+
+/*
+ * FSE CTA: align with theme.json elements.button (Twenty Twenty-Five and Core pattern):
+ * fill = preset contrast, label = preset base (inverted in dark style variations → matches Site Editor).
+ * --wi-fse-accent from PHP bridge still wins when themes use non-standard slugs.
+ * Fallbacks: --wi-cta-* (PHP bridge), primary/contrast presets, then WI dark #32373c.
+ */
+.wi-fse-primary-cta.wiButton.addedArrow,
+#webinarSidebar .wi-fse-primary-cta.button.addedArrow,
+#webinarSidebar a.wi-fse-primary-cta.button.addedArrow {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, var(--wp--preset--color--contrast, var(--wp--preset--color--primary, #32373c)))));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, var(--wp--preset--color--base, #ffffff)));
+  --wi-fse-cta-rim: color-mix(
+    in srgb,
+    var(--wi-fse-surface-bg, var(--wp--preset--color--base, #ffffff)) 80%,
+    var(
+      --wi-fse-on-light-chrome-text,
+      var(--wp--preset--color--contrast, #1a1a1a)
+    ) 20%
+  );
+  box-sizing: border-box;
+  min-width: 188px;
+  min-height: var(--wp--preset--spacing--50, 3rem);
+  margin: 0;
+  font-size: var(
+    --wp--preset--font-size--medium,
+    var(--wp--preset--font-size--small, 1rem)
+  );
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  border: 1px solid var(--wi-fse-cta-rim) !important;
+  border-radius: 0.33em;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.875rem 3.25rem !important;
+  background-color: var(--wi-fse-p) !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.35rem center !important;
+  background-size: auto 112% !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
+  text-shadow: none;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    filter 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-size 0.2s ease;
+}
+.wi-fse-primary-cta.wiButton.addedArrow:hover,
+#webinarSidebar .wi-fse-primary-cta.button.addedArrow:hover,
+#webinarSidebar a.wi-fse-primary-cta.button.addedArrow:hover {
+  filter: none;
+  background-color: color-mix(in srgb, var(--wi-fse-p) 68%, #000) !important;
+  background-size: auto 124% !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 24px color-mix(in srgb, var(--wi-fse-p) 42%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+.wi-fse-primary-cta.wiButton.addedArrow:active,
+.wi-fse-primary-cta.wiButton.addedArrow.active,
+#webinarSidebar .wi-fse-primary-cta.button.addedArrow:active,
+#webinarSidebar a.wi-fse-primary-cta.button.addedArrow:active {
+  background-image: url(../images/arrows2.png) !important;
+  filter: none;
+  background-color: color-mix(in srgb, var(--wi-fse-p) 58%, #000) !important;
+  background-size: auto 108% !important;
+  transform: translateY(0);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--wi-fse-p) 30%, transparent) !important;
+}
+#webinarSidebar .wi-fse-primary-cta.wiButton-block {
+  width: auto !important;
+  display: inline-flex !important;
+  align-self: center !important;
+}
+.wi-fse-primary-cta.wiButton.addedArrow:focus-visible,
+#webinarSidebar .wi-fse-primary-cta.button.addedArrow:focus-visible {
+  outline: 2px solid var(--wp--preset--color--secondary, currentColor);
+  outline-offset: 2px;
+}
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  .wi-fse-primary-cta.wiButton.addedArrow:hover,
+  #webinarSidebar .wi-fse-primary-cta.button.addedArrow:hover,
+  #webinarSidebar a.wi-fse-primary-cta.button.addedArrow:hover {
+    filter: brightness(0.86);
+  }
+  .wi-fse-primary-cta.wiButton.addedArrow:active,
+  .wi-fse-primary-cta.wiButton.addedArrow.active,
+  #webinarSidebar .wi-fse-primary-cta.button.addedArrow:active,
+  #webinarSidebar a.wi-fse-primary-cta.button.addedArrow:active {
+    filter: brightness(0.8);
+  }
+}
+
+/* Thank-you / countdown page: join CTA fully hidden until countdown expires.
+   JS (webinarignition_expired_cd in after-footer.js) removes .wi-ty-live-join-hidden on expiry. */
+a.wi-ty-live-join-btn.wi-ty-live-join-hidden {
+  display: none !important;
+}
+
+/* TY / MP4 CTA: beat theme .wp-block-button__link; label stays white (theme primary is often red for links). */
+body#webinarignition #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow,
+body#webinarignition #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #32373c)));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+  background-color: var(--wi-fse-p) !important;
+  color: var(--wi-fse-c) !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  text-shadow: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body#webinarignition #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow:hover,
+body#webinarignition #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow:hover {
+  background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
+  color: var(--wi-fse-c) !important;
+}
+
+/*
+ * TY shortcodes inside theme pages: body has wi-wb-registration-landing but NOT id=webinarignition — rules above do not apply.
+ * Neutral URL / message copy; green MP4 + calendar CTAs; sized video box so player is visible.
+ */
+body.wi-wb-registration-landing #wi_ctaVideo {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 12.5rem;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing #wi_ctaVideoPlayer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 12.5rem;
+  object-fit: contain;
+  background: #000;
+}
+body.wi-wb-registration-landing #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-wb-registration-landing #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #32373c)));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+  background-color: var(--wi-fse-p) !important;
+  color: var(--wi-fse-c) !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  text-shadow: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body.wi-wb-registration-landing #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow:hover,
+body.wi-wb-registration-landing #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow:hover {
+  background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
+  color: var(--wi-fse-c) !important;
+}
+
+/*
+ * #A096 — Gutenberg/native TY: same MP4 unmute/replay look as registration (wi-wb-registration-landing block above).
+ * TY body is often wi-ty-gb-page + page-thankyou_cp without wi-wb-registration-landing.
+ */
+body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow,
+body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #32373c)));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+  background-color: var(--wi-fse-p) !important;
+  color: var(--wi-fse-c) !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  text-shadow: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow:hover,
+body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow:hover {
+  background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
+  color: var(--wi-fse-c) !important;
+}
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerUnmute.wi-fse-primary-cta.wiButton.addedArrow:hover,
+  body.wi-ty-gb-page #wi_ctaVideo > button.wi_videoPlayerReplay.wi-fse-primary-cta.wiButton.addedArrow:hover {
+    filter: brightness(0.86);
+  }
+}
+
+body.wi-wb-registration-landing .webinarURLArea {
+  color: var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327)) !important;
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0;
+}
+body.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline,
+body.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2,
+body.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline i,
+body.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2 i {
+  color: inherit !important;
+}
+body.wi-wb-registration-landing .webinarURLArea a {
+  color: inherit !important;
+  text-decoration: none;
+}
+body.wi-wb-registration-landing .webinarURLArea #webbyURL {
+  /* Always dark text on light field — FSE dark presets set --wi-fse-body-text light, which fails on #fff. */
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  background-color: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.28) !important;
+  caret-color: #000000 !important;
+}
+body.wi-wb-registration-landing .ctaArea.video .wi_ty_cta_message_below {
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+  -webkit-text-fill-color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+}
+body.wi-wb-registration-landing .ctaArea.video .wi_ty_cta_message_below h3,
+body.wi-wb-registration-landing .ctaArea.video .wi_ty_cta_message_below p,
+body.wi-wb-registration-landing .ctaArea.video .wi_ty_cta_message_below a,
+body.wi-wb-registration-landing .ctaArea.video .wi_ty_cta_message_below * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta.wp-block-button__link,
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link,
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.button,
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wiButton {
+  /*
+   * GB/native TY: same fill as the registration CTA button (--wi-fse-cta-fill = reg button colour).
+   * No arrow image – arrow strip belongs on #optinBTN.addedArrow only.
+   * HC/cpWrapper/page-thankyou_cp contexts override below with santegra-style outline.
+   */
+  background-color: var(--wi-fse-cta-fill, var(--wi-fse-accent, var(--wp--preset--color--primary))) !important;
+  background-image: none !important;
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+  border: none !important;
+  text-decoration: none !important;
+  text-shadow: none !important;
+}
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link:hover,
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.button:hover,
+body.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wiButton:hover {
+  filter: brightness(0.94);
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+}
+
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.wi-fse-primary-cta.wp-block-button__link,
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.wp-block-button__link,
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.button,
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.wiButton {
+  opacity: 1 !important;
+  background-color: var(--wi-fse-cta-fill, var(--wi-fse-accent, var(--wp--preset--color--primary))) !important;
+  background-image: none !important;
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+  border: none !important;
+  text-decoration: none !important;
+  text-shadow: none !important;
+  -webkit-text-fill-color: var(--wi-fse-cta-text, #ffffff) !important;
+}
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.wp-block-button__link:hover,
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.button:hover,
+body.wi-wb-registration-landing .ticketCDArea .wi-btns-wrap a.wiButton:hover {
+  filter: brightness(0.94);
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--wi-fse-cta-text, #ffffff) !important;
+}
+
+/*
+ * Legacy cp thank-you (cpWrapper / cpTyTwoCol) inside FSE body.wi-wb-registration-landing: broad TY rules
+ * above use --wi-fse-body-text / accent tokens that can resolve to white-on-white on white cards, hiding
+ * URL labels and calendar chrome. Force readable defaults on that subtree only.
+ */
+body.wi-wb-registration-landing .cpWrapper .webinarURLArea,
+body.wi-wb-registration-landing .cpTyTwoCol .webinarURLArea {
+  color: #3d4f44 !important;
+}
+body.wi-wb-registration-landing .cpWrapper .webinarURLArea .webinarURLHeadline,
+body.wi-wb-registration-landing .cpWrapper .webinarURLArea .webinarURLHeadline2,
+body.wi-wb-registration-landing .cpTyTwoCol .webinarURLArea .webinarURLHeadline,
+body.wi-wb-registration-landing .cpTyTwoCol .webinarURLArea .webinarURLHeadline2,
+body.wi-wb-registration-landing .cpWrapper .webinarURLArea .wiFormGroup-lg label,
+body.wi-wb-registration-landing .cpTyTwoCol .webinarURLArea .wiFormGroup-lg label {
+  color: #3d4f44 !important;
+}
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea .optinHeadline12,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea .optinHeadline12,
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea p,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea p {
+  color: #3d4f44 !important;
+}
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea .wi-btns-wrap a.button,
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea .wi-btns-wrap a.wiButton,
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea .wi-btns-wrap a.button,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea .wi-btns-wrap a.wiButton,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link {
+  /* Santegra-style: classic WI CP default – light background, warm border */
+  background-color: #e9e9e9 !important;
+  background-image: none !important;
+  border: 1px solid #a75b24 !important;
+  color: #92311c !important;
+  text-decoration: none !important;
+  text-shadow: none !important;
+}
+
+/*
+ * TT5 `page-webinar-registration` thank-you: body is page-thankyou_cp + id=webinarignition but markup may omit .cpWrapper.
+ * Same white-on-white / invisible calendar icons as above.
+ */
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketInfo .webinarURLArea {
+  color: #3d4f44 !important;
+}
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .wiFormGroup-lg label {
+  color: #3d4f44 !important;
+}
+/* Beat body.wi-wb-registration-landing … color:inherit !important on headlines (otherwise subhead inherits light token). */
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline i,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2 i {
+  color: #3d4f44 !important;
+}
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea #webbyURL {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  background-color: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.28) !important;
+  caret-color: #000000 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 2.75rem !important;
+  box-sizing: border-box !important;
+  font-size: clamp(12px, 1.05vw, 14px) !important;
+  line-height: 1.35 !important;
+}
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .webinarURLArea .webinarURLHeadline2 {
+  font-size: clamp(12px, 1.05vw, 14px) !important;
+  line-height: 1.45 !important;
+  margin-top: 0.5rem !important;
+}
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .optinHeadline12,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea p {
+  color: #3d4f44 !important;
+}
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.button,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wiButton,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link {
+  /* #A780 — HC TY (FSE page-webinar-registration): readable filled CTA. Previous outline (#e9e9e9 bg + #92311c text)
+     had near-invisible contrast against the same-toned page background. Filled brand color matches the
+     live-join CTA visual language and stays readable on light + dark theme presets. */
+  background-color: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #a75b24))) !important;
+  background-image: none !important;
+  border: none !important;
+  color: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff)) !important;
+  text-decoration: none !important;
+  text-shadow: none !important;
+}
+
+/* Same TY copy/CTA fixes when using standalone Gutenberg TY shell */
+.wi-ty-gb .webinarURLArea {
+  color: var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327)) !important;
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0;
+}
+.wi-ty-gb .webinarURLArea .webinarURLHeadline,
+.wi-ty-gb .webinarURLArea .webinarURLHeadline2 {
+  color: inherit !important;
+}
+.wi-ty-gb .webinarURLArea a {
+  color: inherit !important;
+}
+.wi-ty-gb .webinarURLArea #webbyURL {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  background-color: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.28) !important;
+  caret-color: #000000 !important;
+}
+.wi-ty-gb .ctaArea.video .wi_ty_cta_message_below {
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+  -webkit-text-fill-color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+}
+.wi-ty-gb .ctaArea.video .wi_ty_cta_message_below h3,
+.wi-ty-gb .ctaArea.video .wi_ty_cta_message_below p,
+.wi-ty-gb .ctaArea.video .wi_ty_cta_message_below a,
+.wi-ty-gb .ctaArea.video .wi_ty_cta_message_below * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta.wp-block-button__link,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.button,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wiButton,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta.wp-block-button__link,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.button,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wiButton {
+  /* GB shell: same fill as reg CTA button, no arrow image. HC TY (id=webinarignition) overrides below. */
+  background-color: var(--wi-fse-cta-fill, var(--wi-fse-accent, var(--wp--preset--color--primary))) !important;
+  background-image: none !important;
+  color: var(--wi-fse-cta-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--wi-fse-cta-text, #ffffff) !important;
+  border: none !important;
+  text-decoration: none !important;
+}
+
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta:hover,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link:hover,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.button:hover,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wiButton:hover,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta:focus-visible,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link:focus-visible,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.button:focus-visible,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wiButton:focus-visible,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta:hover,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link:hover,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.button:hover,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wiButton:hover,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wi-fse-primary-cta:focus-visible,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link:focus-visible,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.button:focus-visible,
+body.wi-ty-gb-page .ticketCalendarArea .wi-btns-wrap a.wiButton:focus-visible {
+  /* Match WI CTA hover (readable ink); avoid wp--preset--color--base on dark hover fills. */
+  background-color: color-mix(in srgb, var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #32373c))) 68%, #000000) !important;
+  background-image: none !important;
+  color: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff)) !important;
+  border: none !important;
+  filter: none !important;
+  text-decoration: none !important;
+}
+
+/*
+ * TY / countdown on block themes that use body.wi-wb-registration-landing (e.g. page-webinar-registration
+ * template for thank-you): NOT body.wi-ty-gb-page — ty-gutenberg.css does not apply.
+ * :has(.wi-ty-countdown-panel) = split panel + hidden live link; legacy = countdown inside <a>.
+ */
+body.wi-wb-registration-landing .ticketCDArea.ticketSection:has(.wi-ty-countdown-panel) {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  /* Floated ticket rows (cp.css) must not pull countdown beside an icon column (#A098). */
+  clear: both !important;
+  display: flow-root;
+  text-align: center;
+  /* Same hairline rim as .ticketSection.ticketSectionNew.ts; no fill (countdown sits on page/column). */
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: rgba(0, 0, 0, 0.05) 0px 0px 0px 1px !important;
+  border-radius: 12px;
+  padding: 20px 10px !important;
+}
+body.wi-wb-registration-landing .ticketCDArea.ticketSection:not(:has(.wi-ty-countdown-panel)) {
+  width: 100%;
+  max-width: min(22rem, 100%);
+  margin-left: auto;
+  margin-right: auto;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .ticketCDArea a.ticketCDAreaBTN:not(.wi-ty-live-join-btn) {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0 !important;
+  box-sizing: border-box;
+}
+/* Beat theme / .ticketCDAreaBTN flex rule (higher specificity than a.wi-ty-live-join-hidden alone). */
+body.wi-wb-registration-landing .ticketCDArea a.wi-ty-live-join-btn.wi-ty-live-join-hidden {
+  display: none !important;
+}
+body.wi-wb-registration-landing .ticketCDArea a.ticketCDAreaBTN.wi-fse-primary-cta.wi-ty-live-join-btn:not(.wi-ty-live-join-hidden) {
+  display: inline-flex !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0 !important;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .ticketCDArea .ticketCDAreaBTN #defaultCountdown,
+body.wi-wb-registration-landing .ticketCDArea .ticketCDAreaBTN .hasCountdown {
+  width: 100%;
+  max-width: min(22rem, 100%);
+  margin-left: auto;
+  margin-right: auto;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .ticketCDArea .wi-ty-countdown-panel {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  text-align: center;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent none !important;
+  background-color: transparent !important;
+}
+body.wi-wb-registration-landing .ticketCDArea .wi-ty-countdown-headline {
+  margin: 0 0 0.65rem;
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center !important;
+}
+body.wi-wb-registration-landing .ticketCDArea .wi-ty-countdown-panel #defaultCountdown,
+body.wi-wb-registration-landing .ticketCDArea .wi-ty-countdown-panel .hasCountdown {
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+/*
+ * Countdown inside CTA anchor only (legacy registration embed): gray strip + arrow — not the TY live-join link.
+ */
+body.wi-wb-registration-landing .ticketCDArea .ticketCDAreaBTN.wi-fse-primary-cta:not(.wi-ty-live-join-btn) {
+  background-color: #ececec !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  color: #191919 !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 5px;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  padding: 0.45rem 2.35rem 0.55rem 0.65rem !important;
+  font-weight: 600;
+}
+body.wi-wb-registration-landing .ticketCDArea .ticketCDAreaBTN.wi-fse-primary-cta:not(.wi-ty-live-join-btn):hover,
+body.wi-wb-registration-landing .ticketCDArea .ticketCDAreaBTN.wi-fse-primary-cta:not(.wi-ty-live-join-btn):focus {
+  background-color: #e0e0e0 !important;
+  color: #191919 !important;
+  filter: none !important;
+}
+/* #A107 / #A111 / #A125 — TY countdown grid; tiles: flex-start + align-self center (Zahl↔Label tight). */
+body.wi-wb-registration-landing .ticketCDArea .countdown_row,
+body.wi-wb-registration-landing .tyCountdown .countdown_row {
+  display: grid !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 0.35rem;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  align-items: stretch;
+}
+body.wi-wb-registration-landing .ticketCDArea .countdown_row .countdown_section,
+body.wi-wb-registration-landing .tyCountdown .countdown_row .countdown_section {
+  min-width: 0 !important;
+  max-width: none !important;
+  width: auto !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center !important;
+  align-items: center;
+  align-content: center;
+  gap: 0;
+  min-height: clamp(2.75rem, 7.5vmin, 4.1rem) !important;
+  align-self: stretch;
+  padding-top: clamp(0.2rem, 0.55vmin, 0.38rem) !important;
+  padding-bottom: clamp(0.2rem, 0.55vmin, 0.38rem) !important;
+  padding-left: clamp(0.35rem, 1vw, 0.5rem) !important;
+  padding-right: clamp(0.35rem, 1vw, 0.5rem) !important;
+  border-radius: 8px;
+  /* Keep the countdown visible without letting theme accent colors dominate the TY page. */
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wp--preset--color--base, #ffffff) 94%, var(--wp--preset--color--contrast, #1d2327) 6%),
+    color-mix(in srgb, var(--wp--preset--color--base, #ffffff) 89%, var(--wp--preset--color--contrast, #1d2327) 11%)
+  ) !important;
+  color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, var(--wp--preset--color--foreground, #1d2327))) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  text-shadow: none;
+}
+body.wi-wb-registration-landing .ticketCDArea .countdown_amount,
+body.wi-wb-registration-landing .tyCountdown .countdown_amount {
+  font-size: clamp(1.45rem, 4.5vw, 2.85rem);
+  line-height: 1;
+  padding: 0 !important;
+  margin: 0 0 -0.1em;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+body.wi-wb-registration-landing .ticketCDArea .countdown_descr,
+body.wi-wb-registration-landing .tyCountdown .countdown_descr {
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+  font-size: clamp(0.95rem, 1.35vw, 1.1rem);
+  line-height: 1.05;
+  margin: -0.38em 0 0;
+  padding: 0;
+  text-align: center;
+}
+
+body#webinarignition.page-thankyou_cp.wi-ty-gb-page .wi-ty-gb__card :where(
+  .dateInfo,
+  .dateHeadline,
+  .dateSubHeadline,
+  .tyTicketInfoCopy,
+  .tyTicketInfoCopy b,
+  .tyTicketInfoNewHeadline,
+  .webinarURLArea,
+  .webinarURLHeadline,
+  .webinarURLHeadline i,
+  .webinarURLHeadline2,
+  .wi-ty-countdown-headline,
+  .countdown_section,
+  .countdown_amount,
+  .countdown_descr,
+  .ticketCalendarArea .optinHeadline12,
+  .ticketCalendarArea p
+) {
+  color: #191919 !important;
+  -webkit-text-fill-color: #191919 !important;
+}
+
+/*
+ * TY in FSE page template (.thankyou-page-container): core layout often sets max-width:95% on group
+ * children — webinar URL card must match ticket row width. Video + message: reduce vertical gap.
+ */
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-columns > .wp-block-column:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-columns > .wp-block-column:first-child > * {
+  align-self: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-column .ticketInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100% !important;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/* #A103 — FSE native TY: same 72px tiles for date + webinar/host (legacy .ticketInfoIcon width:60px). */
+body.wi-wb-registration-landing .thankyou-page-container .eventDate.ticketSectionNew.ts,
+body.wi-wb-registration-landing .thankyou-page-container .ticketSection.ticketSectionNew.ts.newticketTest {
+  align-items: center;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .dateIcon,
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon,
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon2 {
+  width: 72px !important;
+  min-width: 72px !important;
+  max-width: 72px !important;
+  height: 72px !important;
+  min-height: 72px !important;
+  max-height: 72px !important;
+  flex-shrink: 0;
+  box-sizing: border-box !important;
+  display: flex !important;
+  float: none !important;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .dateIcon {
+  overflow: hidden;
+  background-size: 82% auto !important;
+  background-position: center center !important;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon,
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon2 {
+  overflow: visible;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  margin: 0 auto;
+  /* #A103 — Align PNG weight with calendar row (ty-gutenberg). */
+  transform: scale(1.14) !important;
+  transform-origin: center center !important;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon2 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  margin: 0 auto;
+  transform: scale(1.18, 1.08) !important;
+  transform-origin: center center !important;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .eventDate .dateInfo,
+body.wi-wb-registration-landing .thankyou-page-container .eventDate .dateHeadline,
+body.wi-wb-registration-landing .thankyou-page-container .eventDate .dateSubHeadline {
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketWebinar .tyTicketInfoCopy,
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoCopy {
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+}
+
+/* Native FSE TY: webinar/host — match .dateHeadline / .dateSubHeadline scale + family. */
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketWebinar .tyTicketInfoCopy > b,
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoCopy > b {
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  display: block;
+  margin: 0 0 0.2rem;
+  opacity: 1;
+  color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1d2327));
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketWebinar .tyTicketInfoNewHeadline,
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoNewHeadline {
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+  font-size: 1.12rem !important;
+  line-height: 1.35 !important;
+  font-weight: 700;
+  margin: 0 !important;
+  color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1d2327));
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea,
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea .wiFormGroup-lg {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  clear: both;
+  flex: 0 0 auto;
+  align-self: stretch !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea #webbyURL {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* TY URL block: same hairline rim as info cards; transparent fill (user request). */
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLArea {
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: rgba(0, 0, 0, 0.05) 0px 0px 0px 1px !important;
+  border-radius: 12px;
+  padding: 20px 10px !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLHeadline,
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLHeadline2,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLHeadline,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLHeadline2 {
+  color: var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327)) !important;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLHeadline2,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLHeadline2 {
+  font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+  font-size: 1.1rem;
+  line-height: 1.35;
+  font-weight: 400;
+}
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea .webinarURLHeadline i,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLArea .webinarURLHeadline i {
+  color: inherit;
+}
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea #webbyURL,
+body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLArea #webbyURL {
+  /* Solid light field: color-mix(..., --wp--preset--color--base) goes dark in TT5 dark presets and kills contrast. */
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  caret-color: #000000 !important;
+  border: 1px solid rgba(15, 23, 42, 0.28) !important;
+  background-position: right 0.75rem center;
+  font-weight: 600 !important;
+  font-size: clamp(13px, 1.05vw, 15px) !important;
+}
+/* Autofill / core theme inputs can override #webbyURL; keep URL readable on light field. */
+body.wi-wb-registration-landing .wi-ty-gb .wi-ty-gb__col--left .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill,
+body.wi-wb-registration-landing .wi-ty-gb .wi-ty-gb__col--left .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill:hover,
+body.wi-wb-registration-landing .wi-ty-gb .wi-ty-gb__col--left .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill:focus,
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill,
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill:hover,
+body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea input#webbyURL.wiFormControl:-webkit-autofill:focus {
+  -webkit-text-fill-color: #000000 !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  transition: background-color 99999s ease-out;
+}
+body.wi-wb-registration-landing .thankyou-page-container .is-layout-constrained .webinarURLArea,
+body.wi-wb-registration-landing .thankyou-page-container .is-layout-constrained .ticketSection,
+body.wi-wb-registration-landing .thankyou-page-container .is-layout-constrained .ticketCDArea,
+body.wi-wb-registration-landing .thankyou-page-container .is-layout-constrained .eventDate {
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-column .ticketSection,
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-column .ticketCDArea,
+body.wi-wb-registration-landing .thankyou-page-container .wp-block-column .eventDate {
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video #wi_ctaVideo {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .video-js {
+  margin-bottom: 0 !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below {
+  margin-top: 0.85rem !important;
+  padding-top: 0.65rem !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below h3:first-child {
+  margin-top: 0;
+  margin-bottom: 0.35rem;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video {
+  padding: 8px 10px 6px !important;
+  background-color: transparent !important;
+}
+
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below {
+  background: transparent none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+  -webkit-text-fill-color: var(--wi-fse-heading-text, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+}
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below h3,
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below p,
+body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_cta_message_below * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Blocker catches clicks for iframe; cursor stays default — only mute/unmute use pointer */
+.youtube-interaction-blocker {
+  cursor: default !important;
+}
+.youtube-video-container {
+  cursor: default;
+}
+
+.youtube-video-container .mute-unmute-btn.wiButton.addedArrow.wi-fse-primary-cta,
+.wi-youtube-mute-top-layer .mute-unmute-btn.wiButton.addedArrow.wi-fse-primary-cta {
+  width: auto;
+  height: auto !important;
+  align-self: center;
+  max-width: 92%;
+}
+.youtube-video-container .mute-unmute-btn.wiButton.addedArrow.wi-fse-primary-cta .mute-icon,
+.wi-youtube-mute-top-layer .mute-unmute-btn.wiButton.addedArrow.wi-fse-primary-cta .mute-icon {
+  text-align: center;
+}
+.youtube-video-container .unmute-btn.wi-youtube-mute-fab,
+.wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab {
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, var(--wp--preset--color--contrast, var(--wp--preset--color--primary, #32373c)))));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+  background-color: var(--wi-fse-p) !important;
+  color: var(--wi-fse-c) !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  border-radius: 50%;
+  width: 58px !important;
+  height: 58px !important;
+  min-width: 58px;
+  min-height: 58px;
+  font-size: 0;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  padding: 8px;
+  z-index: 2;
+}
+.youtube-video-container .unmute-btn.wi-youtube-mute-fab::before,
+.wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 7.97v8.05A4.5 4.5 0 0016.5 12zm-2.5-8.5v2.06A7 7 0 0118 12a7 7 0 01-4 6.44v2.06A9 9 0 0020 12a9 9 0 00-6-8.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 7.97v8.05A4.5 4.5 0 0016.5 12zm-2.5-8.5v2.06A7 7 0 0118 12a7 7 0 01-4 6.44v2.06A9 9 0 0020 12a9 9 0 00-6-8.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.youtube-video-container .unmute-btn.wi-youtube-mute-fab:hover,
+.wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab:hover {
+  transform: scale(1.06);
+  filter: none;
+  background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
+}
+@supports not (background-color: color-mix(in srgb, red, blue)) {
+  .youtube-video-container .unmute-btn.wi-youtube-mute-fab:hover,
+  .wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab:hover {
+    filter: brightness(0.92);
+  }
+}
+.youtube-video-container .unmute-btn.wi-youtube-mute-fab img,
+.wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab img {
+  width: 28px;
+  height: 28px;
+  display: none;
+  margin: 0 auto;
+  filter: brightness(0) invert(1);
+}
+.youtube-video-container .unmute-btn.wi-youtube-mute-fab img + *,
+.wi-youtube-mute-top-layer .unmute-btn.wi-youtube-mute-fab img + * {
+  display: none;
+}
+
+/* CTA overlay: keep scrollable when content is tall (e.g. Freemius). */
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab {
+  max-height: min(88vh, 920px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+/* Calendar buttons — centered in all themes and contexts */
+/* Calendar buttons — flex row, centered */
+.wi-btns-wrap,
+.wi-calendar-btns {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: center !important;
+  align-items: center !important;
+  width: 100% !important;
+  gap: 12px;
+  flex-wrap: wrap;
+  text-align: center;
+}
+/* Override wiButton-block (display:block; width:100%) inside the flex row */
+.wi-btns-wrap .wiButton-block,
+.wi-btns-wrap .wiButton,
+.wi-calendar-btns .wp-block-button {
+  width: auto !important;
+  display: inline-flex !important;
+  flex: 0 0 auto;
+}
+@media screen and (max-width: 480px) {
+  .wi-btns-wrap,
+  .wi-calendar-btns {
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+  .wi-btns-wrap .wiButton-block,
+  .wi-btns-wrap .wiButton,
+  .wi-calendar-btns .wp-block-button {
+    width: 100% !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   CP Thank-you page: hero header + 2-column card (thankyou_cp.php)
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ty-headline.php: success icon on same row as main headline (subhead below). */
+.tyHeadlineLeadRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.tyHeadlineLeadRow .tyHeadlineIcon {
+  flex-shrink: 0;
+  line-height: 0;
+  margin-top: 0.2em;
+  color: var(--wp--preset--color--primary, #2e7d32);
+}
+.tyHeadlineLeadRow .tyHeadlineIcon .wi-ty-success-check {
+  color: inherit;
+}
+.tyHeadlineLeadRow .tyHeadlineTextStack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: min-content;
+  flex: 0 0 auto;
+}
+.tyHeadlineLeadRow .optinHeadline1 {
+  /* One line with icon; row scrolls horizontally on very narrow viewports. */
+  flex: 0 0 auto;
+  min-width: min-content;
+  margin-bottom: 0 !important;
+  text-align: center;
+  display: flex;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tyHeadlineLeadRow .wi-ty-success-check svg {
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  display: block;
+}
+body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineTextStack .optinHeadline2,
+body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineTextStack .wiOptinHeadline2 {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--wp--preset--color--contrast, #3d4f44);
+}
+
+/* No linked thank-you pages: single headline + subhead — match centered TY hero. */
+.tyHeadlineCopy:not(:has(.tyHeadlineLeadRow)) .optinHeadline1,
+.tyHeadlineCopy:not(:has(.tyHeadlineLeadRow)) .optinHeadline2 {
+  text-align: center;
+}
+
+/* Thank-you hero: success strip + typography (template may add its own .tyHeadlineIcon — hide duplicate) */
+.page-thankyou_cp .headlineArea.wi-ty-hero {
+  padding: clamp(16px, 3vw, 28px) 0 8px;
+  text-align: center;
+  background: linear-gradient(165deg, #f4f7f5 0%, #e8f0eb 45%, #e3ebe6 100%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__container {
+  max-width: 52rem;
+}
+
+/* Icon + headline on one row (compact); subhead stays under copy block */
+.page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__inner {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px 16px;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: 0.2em;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff 0%, #f1f8f2 100%);
+  box-shadow: 0 2px 10px rgba(46, 125, 50, 0.16), 0 0 0 1px rgba(46, 125, 50, 0.12);
+  color: #2e7d32;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__mark .wi-ty-success-check {
+  color: #2e7d32;
+  display: inline-flex;
+  line-height: 0;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__mark .wi-ty-success-check svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  display: block;
+}
+
+.tyHeadlineIcon .wi-ty-success-check {
+  color: #2e7d32;
+  line-height: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tyHeadlineIcon .wi-ty-success-check svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: block;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineContainer {
+  flex: 1 1 16rem;
+  min-width: min(100%, 12rem);
+  max-width: min(100%, 52rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineContainer .tyHeadlineIcon,
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineLeadRow .tyHeadlineIcon {
+  display: none;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy {
+  width: 100%;
+  max-width: min(100%, 52rem);
+  text-align: center;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .optinHeadline1,
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .wiOptinHeadline1 {
+  font-size: clamp(1.375rem, 2.5vw, 1.875rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--wp--preset--color--contrast, #14221a);
+  margin: 0 0 0.5em;
+  white-space: nowrap;
+}
+
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .optinHeadline2,
+.page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .wiOptinHeadline2 {
+  font-size: clamp(0.95rem, 1.6vw, 1.0625rem);
+  line-height: 1.55;
+  color: var(--wp--preset--color--contrast, #3d4f44);
+  margin: 0;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.page-thankyou_cp .mainWrapper {
+  background-color: #eceff1;
+}
+
+/* Grey background outside the card — tight gap under hero, above green accent */
+.page-thankyou_cp .cpWrapperWrapper {
+  padding: 0 0 48px;
+  background-color: #eceff1;
+}
+
+/* Constrain and center the inner container */
+.page-thankyou_cp .cpWrapperWrapper .wiContainer,
+.page-thankyou_cp .cpWrapperWrapper .container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+/* Card/box on cpWrapper — column stack + top accent bar */
+.page-thankyou_cp .cpWrapper {
+  position: relative;
+  background: #fff !important;
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 12px 28px -8px rgba(15, 23, 42, 0.1) !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  padding: 0 !important;
+}
+
+.page-thankyou_cp .cpWrapper::before {
+  content: "";
+  display: block;
+  height: 4px;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #1b5e20 0%, #43a047 38%, #66bb6a 62%, #1b5e20 100%);
+  opacity: 0.95;
+}
+
+.page-thankyou_cp .cpTyTwoCol {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  /* flex-start: avoid equal-height column + margin-top:auto pushing right CTA down */
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Legacy ticket box pulls up with negative margin; neutralize so right column can align */
+.page-thankyou_cp .cpTyTwoCol .ticketWrapper {
+  margin: 0;
+}
+
+/* Each column gets its own padding */
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide {
+  flex: 0 0 50% !important;
+  max-width: 50% !important;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 32px);
+  box-sizing: border-box;
+}
+
+/* cp.css margin on .cpRightSide; stack CTA from top (theme/cpres_ty margin-left on wide screens) */
+.page-thankyou_cp .cpTyTwoCol .cpRightSide {
+  margin-left: 0 !important;
+  margin-top: 0 !important;
+  width: auto !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea {
+  margin-top: 0 !important;
+  margin-left: 0 !important;
+}
+
+/* Right column content aligned with left column — column padding (clamp 20–32px) is the only inset */
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea:not(.video) {
+  padding: 0;
+  text-align: left !important;
+}
+
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea:not(.video) h3,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea:not(.video) p {
+  text-align: left;
+}
+
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .remindersBlock {
+  margin-top: 0;
+  margin-left: 0 !important;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea h3:first-child,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea .optinHeadline:first-child {
+  margin-top: 0;
+}
+
+/* main.css uses margin-top:auto for video CTA inside stretched flex — reset on TY */
+.page-thankyou_cp .ctaArea.video {
+  margin-top: 0 !important;
+}
+
+/*
+ * HC thank-you (cpres_ty.css): .cpRightSide .ctaArea.video uses a white card (#fff).
+ * FSE/theme tokens (--wi-fse-body-text, --wp--preset--color--contrast) can still resolve to light ink
+ * → “Looking forward…” block invisible. Force readable body copy on that shell only.
+ */
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea.video .wi_ty_cta_message_below,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea.video .wi_ty_cta_message_below h3,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea.video .wi_ty_cta_message_below p,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea.video .wi_ty_cta_message_below a,
+.page-thankyou_cp .cpTyTwoCol .cpRightSide .ctaArea.video .wi_ty_cta_message_below * {
+  color: #1d2327 !important;
+  -webkit-text-fill-color: #1d2327 !important;
+}
+
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide {
+  width: auto !important;
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+/* Left column: subtle right border separator */
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide {
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(180deg, #fafcfb 0%, #fff 28%);
+}
+
+@media (max-width: 768px) {
+  .page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__inner {
+    gap: 10px 12px;
+  }
+
+  .page-thankyou_cp .headlineArea.wi-ty-hero .wi-ty-hero__mark {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.2rem;
+    margin-top: 0.15em;
+  }
+
+  .page-thankyou_cp .cpTyTwoCol {
+    flex-wrap: wrap !important;
+  }
+  .page-thankyou_cp .cpTyTwoCol .cpLeftSide,
+  .page-thankyou_cp .cpTyTwoCol .cpRightSide {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    border-right: none;
+  }
+  .page-thankyou_cp .cpTyTwoCol .cpLeftSide {
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    background: #fff;
+  }
+}
+
+/* Gutenberg thank-you template: force side-by-side columns on wide viewports */
+@media (min-width: 782px) {
+  .thankyou-page-container > .wp-block-columns,
+  .thankyou-page-container .wp-block-columns.is-style-default {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start;
+  }
+  .thankyou-page-container .wp-block-columns > .wp-block-column {
+    flex-basis: 50% !important;
+    flex-grow: 0 !important;
+    max-width: 50% !important;
+    min-width: 0;
+  }
+}
+
+/* #A055 — Calendar / clock art + FA calendar icons: avoid intermittent clip (overflow stacks, subpixel). */
+.ticketCalendarArea .wi-btns-wrap a.button,
+.ticketCalendarArea .wi-btns-wrap a.wiButton,
+.ticketCalendarArea .wi-btns-wrap a.wp-block-button__link,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.button,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wiButton,
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link {
+  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  line-height: 1.25;
+  box-sizing: border-box;
+}
+.ticketCalendarArea .wi-btns-wrap a i[class^="icon-"],
+.ticketCalendarArea .wi-btns-wrap a i[class*=" icon-"],
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a i[class^="icon-"],
+.wi-ty-gb .ticketCalendarArea .wi-btns-wrap a i[class*=" icon-"] {
+  display: inline-block;
+  overflow: visible;
+  line-height: 1;
+  vertical-align: middle;
+  margin-right: 0.35em;
+}
+
+/*
+ * #A082 — FSE page-webinar-registration: global footer shortcode on one row; TY native — no duplicate WI footers.
+ * Template prints [webinarignition_footer] after post content; hide copies inside .wp-block-post-content + legacy append.
+ * #A094 — Also center footer on default-template reg pages + TY (not only body … webinar-registration …).
+ * #A099 — One physical line: flex-wrap was splitting Privacy | Imprint | © … onto separate rows; nowrap + scroll on narrow viewports.
+ * #A112 — Block + inline centering (not flex on mixed text/links): flex was clipping long one-line copy inside narrow columns.
+ * alignfull: break out to 100vw so the scrollable strip matches the viewport, not the content column width.
+ */
+/*
+ * #A127 — Footer SC everywhere: full width + wrap on narrow viewports. Rolls back #A099/#A112 one-line-nowrap which forced horizontal scroll
+ * on mobile even on plain WP pages using [webinarignition_footer]. Shortcode output ships its own inline CSS now (class-only, no body class),
+ * so these selectors stay here only to keep legacy-scoped overrides consistent and to win vs. theme block rules that target .entry-content.
+ */
+body[class*="webinar-registration"] .wi-webinarignition-footer.wi-registration-global-footer,
+.entry-content .wi-webinarignition-footer.wi-registration-global-footer,
+body.wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer,
+body.wi-ty-gb-page .wi-webinarignition-footer.wi-registration-global-footer {
+  display: block;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+  overflow-x: visible;
+  overflow-y: visible;
+}
+body[class*="webinar-registration"] .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+.entry-content .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+body.wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+body.wi-ty-gb-page .wi-webinarignition-footer.wi-registration-global-footer.alignfull {
+  width: 100vw;
+  max-width: 100vw;
+  position: relative;
+  left: 50%;
+  right: auto;
+  margin-left: -50vw;
+  margin-right: -50vw;
+}
+@media (max-width: 781px) {
+  body[class*="webinar-registration"] .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+  .entry-content .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+  body.wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer.alignfull,
+  body.wi-ty-gb-page .wi-webinarignition-footer.wi-registration-global-footer.alignfull {
+    width: 100%;
+    max-width: 100%;
+    position: static;
+    left: auto;
+    right: auto;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+body[class*="webinar-registration"] .wi-webinarignition-footer.wi-registration-global-footer a,
+.entry-content .wi-webinarignition-footer.wi-registration-global-footer a,
+body.wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer a,
+body.wi-ty-gb-page .wi-webinarignition-footer.wi-registration-global-footer a {
+  color: inherit !important;
+  white-space: normal;
+}
+
+/* Legacy append + in-content footer shortcode: template after post content already prints the global footer. */
+body.wi-ty-native.page-thankyou_cp .wi-ty-native-footer-append {
+  display: none !important;
+}
+body.wi-ty-native.page-thankyou_cp[class*="webinar-registration"] .entry-content.wp-block-post-content .wi-webinarignition-footer {
+  display: none !important;
+}
+
+/*
+ * #A118 — GB opt-in column (live row + form), mobile: single horizontal inset on `.wi-sc-hosted` so
+ * `.eventDate.wi-live-dates-wrap` and `.optinFormArea` share the same left edge (placed last in this file
+ * so it wins over `.wi-sc-hosted > .optinFormArea` padding rules above).
+ */
+@media only screen and (max-width: 767px) {
+	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)),
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+		padding-left: 1rem !important;
+		padding-right: 1rem !important;
+		box-sizing: border-box !important;
+	}
+	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
+	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+		padding-left: 0 !important;
+		padding-right: 0 !important;
+		margin-left: 0 !important;
+		margin-right: 0 !important;
+		box-sizing: border-box !important;
+	}
+}
+
+/*
+ * #A119 — Evergreen “Select date” inside `.wi-sc-form-wrap--flat` (nested under .wi-sc-hosted): global
+ * `.eventDate` padding / theme rules can still win over wi-sc-form.css. Keep terminal override at EOF.
+ */
+body .entry-content .wi-sc-hosted .wi-sc-form-wrap.wi-sc-form-wrap--flat .eventDate.evergreen-Registration.hola,
+body .entry-content .wi-sc-hosted .wi-sc-form-wrap.wi-sc-form-wrap--flat .eventDate.evergreen-Registration,
+body .wp-block-post-content .wi-sc-hosted .wi-sc-form-wrap.wi-sc-form-wrap--flat .eventDate.evergreen-Registration.hola,
+body .wp-block-post-content .wi-sc-hosted .wi-sc-form-wrap.wi-sc-form-wrap--flat .eventDate.evergreen-Registration {
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+}
+
+/*
+ * #A718 — Standalone live/console uses body#webinarignition; core/theme global styles can still cap width.
+ */
+html body#webinarignition.webinar_page,
+body#webinarignition.webinar_page {
+	width: 100% !important;
+	max-width: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	/* Desktop live layout uses JS pixel heights for #webinarContent; min-height:100vh + dvh children caused extra document scroll (#A725). */
+	min-height: 0;
+	box-sizing: border-box;
+}
+@media (max-width: 991.98px) {
+	body#webinarignition.webinar_page {
+		min-height: 100vh;
+	}
+}
+body#webinarignition.webinar_page #webinarHeader,
+body#webinarignition.webinar_page #webinarContent,
+body#webinarignition.webinar_page #webinarFooter,
+body#webinarignition.webinar_page #webinar-content-container-X {
+	width: 100% !important;
+	max-width: none !important;
+	box-sizing: border-box;
+}
+
+/*
+ * Oxygen theme: outer layout max-width shrinks WI live/console into a centered column. Relax wrappers
+ * only when body carries Oxygen’s class and WI marks the webinar surface (#webinarignition).
+ */
+body.oxygen.webinar_page #webinarignition,
+body.oxygen.webinar_page_modern #webinarignition {
+	max-width: 100% !important;
+	width: 100% !important;
+	margin-left: auto !important;
+	margin-right: auto !important;
+	box-sizing: border-box !important;
+}
+body.oxygen.webinar_page .oxy-inner-content,
+body.oxygen.webinar_page .ct-inner-content,
+body.oxygen.webinar_page #inner_content,
+body.oxygen.webinar_page .site-content,
+body.oxygen.webinar_page #content,
+body.oxygen.webinar_page .entry-content,
+body.oxygen.webinar_page_modern .oxy-inner-content,
+body.oxygen.webinar_page_modern .ct-inner-content,
+body.oxygen.webinar_page_modern #inner_content,
+body.oxygen.webinar_page_modern .site-content,
+body.oxygen.webinar_page_modern #content,
+body.oxygen.webinar_page_modern .entry-content {
+	max-width: none !important;
+	width: 100% !important;
+	box-sizing: border-box !important;
+}
+
+/*
+ * #A001/#A002 — WI modern surface isolation. FSE/theme values may enter only through
+ * WI variables; broad theme selectors must not reshape modern shortcode/TY/live UI.
+ * HC/legacy templates are intentionally left out of this contract.
+ */
+.wi-sc-hosted,
+.wi-registration-wrapper,
+.wi_grid_container,
+.webinar-block-shell,
+body.wi-ty-gb-page,
+body#webinarignition.webinar_page #webinarHeader,
+body#webinarignition.webinar_page #webinarContent,
+body#webinarignition.webinar_page #webinarFooter {
+	box-sizing: border-box;
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+	color: var(--wi-text-color, var(--wi-fse-body-text, #1d2327));
+}
+.wi-sc-hosted *,
+.wi-sc-hosted *::before,
+.wi-sc-hosted *::after,
+.wi-registration-wrapper *,
+.wi-registration-wrapper *::before,
+.wi-registration-wrapper *::after,
+.wi_grid_container *,
+.wi_grid_container *::before,
+.wi_grid_container *::after,
+.webinar-block-shell *,
+.webinar-block-shell *::before,
+.webinar-block-shell *::after,
+body.wi-ty-gb-page .ticketCDArea,
+body.wi-ty-gb-page .ticketCDArea *,
+body.wi-ty-gb-page .ticketCDArea *::before,
+body.wi-ty-gb-page .ticketCDArea *::after {
+	box-sizing: inherit;
+}
+.wi-sc-hosted :where(h1,h2,h3,h4,h5,h6,.wiOptinHeadline,.wiOptinHeadline1,.wiOptinHeadline2),
+.wi-registration-wrapper :where(h1,h2,h3,h4,h5,h6,.wiOptinHeadline,.wiOptinHeadline1,.wiOptinHeadline2),
+.wi_grid_container :where(h1,h2,h3,h4,h5,h6),
+.webinar-block-shell :where(h1,h2,h3,h4,h5,h6),
+body.wi-ty-gb-page :where(.ticketCDArea h1,.ticketCDArea h2,.ticketCDArea h3,.ticketCDArea h4) {
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+	color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, #1d2327))) !important;
+}
+.wi-sc-hosted :where(input,select,textarea,button),
+.wi-registration-wrapper :where(input,select,textarea,button),
+.webinar-block-shell :where(input,select,textarea,button),
+body.wi-ty-gb-page .ticketCDArea :where(input,select,textarea,button) {
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+}
+.wi-sc-hosted :where(.wiButton,.button,#optinBTN,.wi_grid_cta_btn),
+.wi-registration-wrapper :where(.wiButton,.button,#optinBTN,.wi_grid_cta_btn),
+.wi_grid_container :where(.wiButton,.button,.wi_grid_cta_btn),
+.webinar-block-shell :where(.wiButton,.button,#optinBTN),
+body.wi-ty-gb-page .ticketCDArea :where(.wiButton,.button,.ticketCDAreaBTN) {
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+}
+body#webinarignition.webinar_page .wiContainer {
+	max-width: none;
+}
+.wi-sc-hosted :where(p,span:not(#optinBTNText):not(#optinBTNLoading),label,li,small,strong,em),
+.wi-registration-wrapper :where(p,span:not(#optinBTNText):not(#optinBTNLoading),label,li,small,strong,em),
+.wi_grid_container :where(p,span:not(#optinBTNText):not(#optinBTNLoading),label,li,small,strong,em),
+.webinar-block-shell :where(p,span:not(#optinBTNText):not(#optinBTNLoading),label,li,small,strong,em),
+body.wi-ty-gb-page .ticketCDArea :where(p,span:not(#optinBTNText):not(#optinBTNLoading),label,li,small,strong,em) {
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+	color: var(--wi-text-color, var(--wi-fse-body-text, #1d2327)) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, #1d2327)) !important;
+}
+.wi-sc-hosted .wiButton,
+.wi-sc-hosted .button,
+.wi-sc-hosted #optinBTN,
+.wi-sc-hosted .wi_grid_cta_btn,
+.wi-registration-wrapper .wiButton,
+.wi-registration-wrapper .button,
+.wi-registration-wrapper #optinBTN,
+.wi-registration-wrapper .wi_grid_cta_btn,
+.wi_grid_container .wiButton,
+.wi_grid_container .button,
+.wi_grid_container .wi_grid_cta_btn,
+.webinar-block-shell .wiButton,
+.webinar-block-shell .button,
+.webinar-block-shell #optinBTN,
+body.wi-ty-gb-page .ticketCDArea .wiButton,
+body.wi-ty-gb-page .ticketCDArea .button,
+body.wi-ty-gb-page .ticketCDArea .ticketCDAreaBTN {
+	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
+}
+
+
+/* #A003 — Opt-in label must match button ink (nested #optinBTNText must not pick up body text tokens). */
+.wi-sc-hosted #optinBTN #optinBTNText,
+.wi-registration-wrapper #optinBTN #optinBTNText,
+.webinar-block-shell #optinBTN #optinBTNText {
+	color: inherit !important;
+	-webkit-text-fill-color: inherit !important;
+}
+
+
+/* =====================================================================
+   #A059 — HCR Shortcode Room in GB / Block-Theme Context
+   ===================================================================== */
+
+/* 1. Full-width shell: breakout of theme content-max-width (full-bleed technique).
+   We use 100vw + negative margin so the shell fills the viewport even when the GB
+   post-content block is constrained by the theme's content-width preset. */
+.wi-high-capacity-gb-shortcode-shell {
+  width: 100vw;
+  max-width: 100vw;
+  margin-left: calc((100% - 100vw) / 2);
+  margin-right: 0;
+  box-sizing: border-box;
+  display: block;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* 2. HCR header: make it visible in the shortcode context (was hidden by the parent rule above) */
+.wi-high-capacity-gb-shortcode-shell #webinarHeader,
+.wi-high-capacity-gb-shortcode-shell .wi-hcr-room-header {
+  display: block !important;
+}
+
+/* 3. Video + vidBox: fill available viewport height (no setContentHeight JS runs here).
+   #A061: removed 580px cap so YT/100ms player uses full window height instead of letterboxing.
+   Scope to the outer HCR column (#webinarVideo.wi-hcr-video-col) so the inner legacy
+   .webinarVideo nodes from the fragment partial are not affected. */
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col {
+  min-height: clamp(260px, calc(100vh - 120px), 100vh);
+  position: relative;
+  /* Layout: take all remaining width next to the sidebar (do not depend on JS adding
+     wi-col-lg-9 — selectors below also kept as a fallback). */
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col #vidBox,
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col > .webinarVideo {
+  /* Explicit height required so youtube-video-container's height:100% resolves correctly.
+     Without this the percentage resolves to 0 and YouTube plays at a smaller size (#A775).
+     #A061: scale with viewport instead of fixed 580px clamp. */
+  min-height: clamp(240px, calc(100vh - 130px), 100vh);
+  height: clamp(240px, calc(100vh - 130px), 100vh);
+}
+/* Admin bar offset: subtract WP admin bar height from viewport calc */
+body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col {
+  min-height: clamp(260px, calc(100vh - 166px), calc(100vh - 46px));
+}
+body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col #vidBox,
+body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col > .webinarVideo {
+  min-height: clamp(240px, calc(100vh - 176px), calc(100vh - 46px));
+  height: clamp(240px, calc(100vh - 176px), calc(100vh - 46px));
+}
+@media screen and (min-width: 783px) {
+  body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col {
+    min-height: clamp(260px, calc(100vh - 152px), calc(100vh - 32px));
+  }
+  body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col #vidBox,
+  body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col > .webinarVideo {
+    min-height: clamp(240px, calc(100vh - 162px), calc(100vh - 32px));
+    height: clamp(240px, calc(100vh - 162px), calc(100vh - 32px));
+  }
+}
+/* Sidebar: ensure it has a flex basis so it sits next to the video (independent of
+   wi-col-lg-3 class which depends on legacy JS). */
+@media (min-width: 992px) {
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 280px !important;
+    max-width: min(400px, 38vw) !important;
+  }
+}
+/* Propagate height to the YouTube/video wrapper and its iframe */
+.wi-high-capacity-gb-shortcode-shell #vidBox .youtube-video-container,
+.wi-high-capacity-gb-shortcode-shell #vidBox .webinarIframe,
+.wi-high-capacity-gb-shortcode-shell #vidBox > div:not(.webinarVideoCTA):not(#webinarVideoCTA) {
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* 4. Side-by-side layout for video + sidebar inside shortcode shell */
+.wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+}
+@media (min-width: 992px) {
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb .webinarVideo {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb #webinarSidebarSlot,
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb #webinarSidebar {
+    flex: 0 0 auto;
+    width: auto !important;
+    min-width: 300px !important;
+    max-width: min(420px, 40vw) !important;
+  }
+}
+@media (max-width: 991.98px) {
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb {
+    flex-direction: column;
+  }
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb .webinarVideo,
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb #webinarSidebarSlot,
+  .wi-high-capacity-gb-shortcode-shell .webinar-video-sidebar-comb #webinarSidebar {
+    width: 100% !important;
+  }
+}
+
+/* 5. Hide WP editor heading + intro paragraph on HCR room template pages */
+/* HCR page title hidden via page content cleanup (see wi-hcr-admin.php) */
+
+/* 6. Mobile: WP admin bar offset for sticky HCR header */
+body.admin-bar .wi-high-capacity-gb-shortcode-shell .wi-hcr-room-header,
+body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
+  scroll-margin-top: 46px;
+}
+@media screen and (min-width: 783px) {
+  body.admin-bar .wi-high-capacity-gb-shortcode-shell .wi-hcr-room-header,
+  body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
+    scroll-margin-top: 32px;
+  }
+}
+
+/* 7. Mobile: ensure Q&A tabs are not obscured (z-index above CTA overlay layers) */
+.wi-high-capacity-gb-shortcode-shell .wi-nav-tabs {
+  position: relative;
+  z-index: 10;
+}
+
+/* 8. Footer in HCR shortcode: show WP theme footer, not the WI legacy footer */
+.webinar_video_cta_sidebar_combine.wi-high-capacity-gb-shortcode-shell #webinarFooter {
+  display: none !important;
+}
+
+
+/* =====================================================================
+   #A059b — HCR Content Row: flex layout for video + injected sidebar
+   ===================================================================== */
+
+/* HCR content row: side-by-side video + sidebar (Bootstrap-style columns applied by JS) */
+.wi-high-capacity-gb-shortcode-shell .wi-hcr-content-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  width: 100%;
+}
+
+/* Video column: flex-grow fills remaining space (PHP may omit wi-col-lg-9 on #webinarVideo) */
+.wi-high-capacity-gb-shortcode-shell #webinarVideo,
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col,
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-col-lg-9 {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0;
+}
+
+/* Sidebar column: fixed width range (PHP may omit wi-col-lg-3) */
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar,
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar.wi-col-lg-3 {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 280px !important;
+  max-width: min(400px, 38vw) !important;
+}
+
+/* Stack video + sidebar below 992px (matches modern room behavior) */
+@media (max-width: 991.98px) {
+  .wi-high-capacity-gb-shortcode-shell .wi-hcr-content-row {
+    flex-direction: column;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo,
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col,
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-col-lg-9,
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar,
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar.wi-col-lg-3 {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+  }
+}
+
+
+/* =====================================================================
+   #A059c — HCR Room: Sidebar-Pane-Height, Overlay-CTA fill, Mobile video
+   ===================================================================== */
+
+/* 1. Sidebar CTA pane: cap height so footer isn't pushed far below.
+   Legacy JS (setSidebarCtaPaneHeights) doesn't run in the HCR/GB context because
+   #webinarContent and body#webinarignition are absent. We provide CSS fallback. */
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar .wi-tab-pane.active {
+  max-height: calc(100vh - 150px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar .wi-tab-pane.active .orderBTNCopy {
+  max-height: calc(100vh - 170px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar .wi-tab-pane.active .orderBTNCopy:has(iframe) {
+  min-height: clamp(280px, 42vh, 540px) !important;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar .wi-tab-pane.active iframe {
+  min-height: clamp(280px, 38vh, 520px) !important;
+  height: clamp(280px, 38vh, 520px) !important;
+  width: 100% !important;
+}
+
+/* 2. Overlay CTA: ensure it fills the full video area and the iframe inside is visible.
+   The overlay container (.webinarVideoCTA) is absolute over #vidBox. We ensure the
+   inner #overlayCta* div and its iframe fill the available height. */
+.wi-high-capacity-gb-shortcode-shell .webinarVideoCTA,
+.wi-high-capacity-gb-shortcode-shell #webinarVideoCTA {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 100% !important;
+  width: 100% !important;
+  position: absolute !important;
+  overflow: hidden;
+}
+.wi-high-capacity-gb-shortcode-shell .webinarVideoCTA .ctaArea,
+.wi-high-capacity-gb-shortcode-shell #webinarVideoCTA .ctaArea {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* anchor CTA content to bottom so small content rises from bottom (#A775) */
+}
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] {
+  height: 100%;
+  display: flex !important;
+  flex-direction: column;
+}
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .timedUnderArea,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .orderBTNCopy {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex !important;
+  flex-direction: column !important;
+  -webkit-overflow-scrolling: touch;
+}
+/* wpautop wraps iframes in <p> — make it flex-transparent so height:100% resolves (#A775).
+   The overlay CTA uses #orderBTN{n} (not .orderBTNCopy) as the direct flex child. */
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] [id^="orderBTN"] > p,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .orderBTNCopy > p,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .timedUnderArea > p {
+  flex: 1 1 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: auto !important;
+}
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] iframe,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] [id^="orderBTN"] > p > iframe,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .orderBTNCopy > p > iframe {
+  width: 100% !important;
+  min-height: clamp(320px, 50vh, 600px);
+  height: 100% !important;
+  flex: 1 1 0 !important;
+  display: block !important;
+}
+
+/* 3. Mobile: override legacy #webinarVideo min-height so the video column keeps usable height. */
+@media (max-width: 991.98px) {
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo,
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-hcr-video-col {
+    min-height: clamp(220px, 50vw, 400px) !important;
+    height: auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo .webinarVideo,
+  .wi-high-capacity-gb-shortcode-shell #webinarVideo #vidBox {
+    min-height: clamp(200px, 48vw, 380px) !important;
+  }
+  /* Sidebar on mobile: content-height only */
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar {
+    min-height: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar .wi-tab-pane.active {
+    max-height: 60vh !important;
+  }
+}
+
+
+/* =====================================================================
+   #A059e — HCR Sidebar CTA: Flex-Chain so iframe height="100%" works
+   DOM: #webinarSidebar > .wi-col-12 > #webinarTabsContent > .wi-tab-pane.active
+   Percent heights on iframes only resolve when EVERY parent has explicit height.
+   We build a display:flex column chain from sidebar down to iframe.
+   ===================================================================== */
+
+/* 1. Content row: no wrapping on desktop, stretch children to equal height */
+@media (min-width: 992px) {
+  .wi-high-capacity-gb-shortcode-shell .wi-hcr-content-row {
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+  }
+}
+
+/* 2. Sidebar: flex column */
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* 3. .wi-col-12 wrapper (direct child of sidebar injected by JS): fill the sidebar */
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar > .wi-col-12 {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* 4. #webinarTabsContent (the actual tab-pane container): fill below tab nav */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* 4b. .webinarTabsContent-inner: another wrapper between content and pane */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent > .webinarTabsContent-inner {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* 4c. .wi-tab-content: ANOTHER wrapper between .webinarTabsContent-inner and .wi-tab-pane */
+.wi-high-capacity-gb-shortcode-shell .webinarTabsContent-inner > .wi-tab-content {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* 5. Active pane: fills .wi-tab-content.
+   Note: webinar-modern.js setSidebarCtaPaneHeights sets inline style height:auto !important
+   which ignores flex-basis. We override with min-height to guarantee visible content. */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* 6. CTA content wrappers inside the pane */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active [id^=orderBTN] {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* 7. iframe and advanced-iframe wrapper: fill remaining height.
+   height="100%" on [advanced_iframe] now resolves correctly through the chain. */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active iframe,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active [id^=advanced_iframe],
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .ai-class {
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 200px !important;
+  border: none !important;
+  display: block !important;
+  box-sizing: border-box;
+}
+
+/* Mobile: stacked sidebar — fixed max-height + scroll, not stretch */
+@media (max-width: 991.98px) {
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar {
+    overflow: visible !important;
+    /* On mobile the sidebar stacks below the video; remove flex column stretch
+       so it sizes to its own content height */
+    height: auto !important;
+    max-height: none !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarSidebar > .wi-col-12 {
+    overflow: visible !important;
+    flex: 0 0 auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent,
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .webinarTabsContent-inner,
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-content {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    min-height: 0 !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active {
+    max-height: 60vh !important;
+    overflow-y: auto !important;
+    flex: 0 0 auto !important;
+    display: block !important;
+    height: auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active iframe,
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active [id^="advanced_iframe"] {
+    min-height: clamp(280px, 50vh, 480px) !important;
+    height: clamp(280px, 50vh, 480px) !important;
+    flex: none !important;
+  }
+}
+
+
+/* =====================================================================
+   #A059j — HCR: Overlay-CTA z-index higher than 100ms join-wrap (z:4)
+   ===================================================================== */
+.wi-high-capacity-gb-shortcode-shell #vidBox .webinarVideoCTA,
+.wi-high-capacity-gb-shortcode-shell #vidBox #webinarVideoCTA,
+.wi-high-capacity-gb-shortcode-shell #vidBox .wi-live-overlay-cta-fallback {
+  z-index: 10 !important;
+}
+
+
+/* =====================================================================
+   #A767 / #A059k — HCR Sidebar CTA: pass flex-chain through wpautop <p>
+   wpautop wraps [advanced_iframe] / Freemius checkout in <p>, which is not
+   a flex container by default. iframe { flex:1 1 0; height:100% } in the
+   #A059e chain then collapses to ~200 px because <p> stays at content height.
+   Make the <p> wrapper transparent in the flex column so iframe expands
+   to the available pane height. Scope: HCR shortcode shell only.
+   ===================================================================== */
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> iframe),
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> [id^="advanced_iframe"]) {
+  flex: 1 1 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p > iframe,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p > [id^="advanced_iframe"] {
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: clamp(420px, 60vh, 720px) !important;
+  border: none !important;
+  display: block !important;
+}
+
+@media (max-width: 991.98px) {
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p {
+    display: block !important;
+    flex: 0 0 auto !important;
+  }
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p > iframe,
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p > [id^="advanced_iframe"] {
+    height: clamp(360px, 60vh, 620px) !important;
+    min-height: clamp(360px, 60vh, 620px) !important;
+  }
+}
+
+
+
+/* =====================================================================
+   #A771 — Q&A tab + pane: hide when wi-qa-tab-hidden (Chat: off toggle)
+   The same rule exists as an inline style in webinar-modern.php for the
+   standard live room. We duplicate it in the external CSS so it also
+   covers HCR shortcode rooms that never render webinar-modern.php.
+   ===================================================================== */
+#webinarTabs li.wi-live-qa-sidebar.wi-qa-tab-hidden,
+#webinarTabsContent .wi-tab-pane.wi-live-qa-pane.wi-qa-tab-hidden,
+#webinarSidebar .wi-tab-pane.wi-live-qa-pane.wi-qa-tab-hidden,
+#webinarSidebarSlot .wi-tab-pane.wi-live-qa-pane.wi-qa-tab-hidden {
+  display: none !important;
+}
+
+/* =====================================================================
+   #A774 — Sidebar CTA button-only tab: full-width pane, centered small button
+   When the CTA tab has no iframe content (button-only), the active pane
+   should fill the available space edge-to-edge, and the button should be
+   auto-width and centered rather than a full-width block.
+   ===================================================================== */
+
+/* Remove inner padding on button-only pane so the pane is truly edge-to-edge */
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"].active:not(:has(.orderBTNCopy:not(:empty))),
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"].active:not(:has(.orderBTNCopy:not(:empty))),
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"].active:not(:has(.orderBTNCopy:not(:empty))) {
+  padding: 0 !important;
+}
+
+/* Center the button container horizontally in the pane */
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"],
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"],
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"] {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 1rem 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* FSE/block-theme sidebar button: auto width, centered, reasonable max-width */
+#webinarTabsContent .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"] .wi-fse-primary-cta.wiButton,
+#webinarSidebar .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"] .wi-fse-primary-cta.wiButton,
+#webinarSidebarSlot .wi-tab-pane[id^="tab-new-tab-content"] [id^="orderBTNAreaPanel"] .wi-fse-primary-cta.wiButton {
+  width: auto !important;
+  max-width: 90%;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =====================================================================
+   #A779 — HCR Sidebar: fully hide when all tabs are collapsed (no flash)
+   When Q&A is off and no CTA tabs exist, the sidebar collapses to a 5px
+   stub due to flex box model. wi-hcr-sidebar-empty is added by JS when
+   applyLiveQaSidebarVisibility removes the last visible tab.
+   ===================================================================== */
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar.wi-hcr-sidebar-empty {
+  display: none !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarVideo.wi-col-lg-12 {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+/* Sticky-hide override: needed because .hide() (inline display:none) loses
+   to other stylesheet rules that use display:flex !important on overlay CTA layers. */
+.wi-cta-user-hidden,
+.wi-cta-user-hidden[id^="overlayCta"],
+.wi-cta-user-hidden[id^="orderBTN"],
+.wi-cta-user-hidden[id^="wi-cta-"],
+.wi-high-capacity-gb-shortcode-shell .wi-cta-user-hidden,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"].wi-cta-user-hidden,
+.wi-high-capacity-gb-shortcode-shell [id^="overlayCta"] .timedUnderArea.wi-cta-user-hidden {
+    display: none !important;
+}
+
+
+/* HCR YT audio-on: match registration / TY MP4 "Audio On" (#wi_ctaVideo … wi-fse-primary-cta) + qa-form #chatQuestion.
+   #vidBox scope + long selector beats stray theme rules. width:auto undoes wiButton-block in the video overlay. */
+.wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link {
+  width: auto !important;
+  max-width: 92%;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  --wi-fse-p: var(--wi-cta-bg, var(--wi-fse-cta-fill, var(--wi-fse-accent, #32373c)));
+  --wi-fse-c: var(--wi-cta-color, var(--wi-fse-cta-text, #ffffff));
+  background-color: var(--wi-fse-p) !important;
+  background-image: url(../images/arrows2.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: right center !important;
+  background-size: auto 100% !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
+  text-shadow: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.wi-high-capacity-gb-shortcode-shell #vidBox .mute-unmute-btn.button.addedArrow.wiButton.wiButton-block.wiButton-lg.wi-fse-primary-cta.wp-block-button__link:hover {
+  background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
+  color: var(--wi-fse-c) !important;
+  -webkit-text-fill-color: var(--wi-fse-c) !important;
 }

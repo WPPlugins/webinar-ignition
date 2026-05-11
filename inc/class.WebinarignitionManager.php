@@ -4,6 +4,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 class WebinarignitionManager {
+
+	/**
+	 * Counts successful switch_to_locale() calls from webinarignition_set_locale() for paired restore_previous_locale().
+	 *
+	 * @var int
+	 */
+	private static $wi_locale_switch_depth = 0;
+
 	public static function webinarignition_is_webinarignition() {
 		global $post;
 
@@ -69,9 +77,139 @@ class WebinarignitionManager {
 			$webinar_data->hash_id = $id_to_hash[ $id ];
 		}
 		$webinar_data = self::webinarignition_trimObject($webinar_data);
+		// Default room layout for records missing webinar_template (new webinars / legacy data).
+		if ( is_object( $webinar_data ) && ( ! isset( $webinar_data->webinar_template ) || '' === trim( (string) $webinar_data->webinar_template ) ) ) {
+			$webinar_data->webinar_template = 'modern';
+		}
+		// Self-heal legacy date/time fields from canonical GMT if they are empty.
+		if ( is_object( $webinar_data ) && class_exists( 'WiEventSchedule' ) ) {
+			$webinar_data = WiEventSchedule::ensure_legacy_fields( $webinar_data, $id );
+		}
 		return $webinar_data;
 	}
+		public static function wi_ics_offset( int $seconds ): string {
+			$sign = $seconds < 0 ? '-' : '+';
+			$abs  = abs( $seconds );
+			return sprintf( '%s%02d%02d', $sign, (int) floor( $abs / 3600 ), (int) floor( ( $abs % 3600 ) / 60 ) );
+		}
 
+		public static function wi_ics_byday( int $ts ): string {
+			static $names = [ 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' ];
+			$dow         = (int) gmdate( 'w', $ts );
+			$day         = (int) gmdate( 'j', $ts );
+			$days_in_mon = (int) gmdate( 't', $ts );
+			return ( $day > $days_in_mon - 7 )
+				? '-1' . $names[ $dow ]
+				: ( (int) ceil( $day / 7 ) ) . $names[ $dow ];
+		}
+
+		public static function wi_ics_escape( string $str ): string {
+			$str = str_replace( '\\', '\\\\', $str );
+			$str = str_replace( ';',  '\\;',  $str );
+			$str = str_replace( ',',  '\\,',  $str );
+			$str = str_replace( "\n", '\\n',  $str );
+			return $str;
+		}
+
+		public static function wi_ics_vtimezone( string $tzid, DateTime $event_date ): string {
+			try {
+				$tz = new DateTimeZone( $tzid );
+			} catch ( Exception $e ) {
+				$tz   = new DateTimeZone( 'UTC' );
+				$tzid = 'UTC';
+			}
+			$year       = (int) $event_date->format( 'Y' );
+			$range_from = mktime( 0, 0, 0, 1, 1, $year - 1 );
+			$range_to   = mktime( 23, 59, 59, 12, 31, $year + 1 );
+			$all = $tz->getTransitions( $range_from, $range_to );
+			if ( ! is_array( $all ) ) { $all = []; }
+			usort( $all, fn( $a, $b ) => $a['ts'] <=> $b['ts'] );
+			$year_start = mktime( 0, 0, 0, 1, 1, $year );
+			$year_end   = mktime( 23, 59, 59, 12, 31, $year );
+			$dst_trans = $std_trans = $dst_prev = $std_prev = null;
+			foreach ( $all as $i => $t ) {
+				if ( $t['ts'] < $year_start || $t['ts'] > $year_end ) continue;
+				$prev = $all[ $i - 1 ] ?? null;
+				if ( $t['isdst'] && $dst_trans === null )       { $dst_trans = $t; $dst_prev = $prev; }
+				elseif ( ! $t['isdst'] && $std_trans === null ) { $std_trans = $t; $std_prev = $prev; }
+			}
+			$out = "BEGIN:VTIMEZONE\r\nTZID:{$tzid}\r\nX-LIC-LOCATION:{$tzid}\r\n";
+			if ( $dst_trans === null && $std_trans === null ) {
+				$off =self::wi_ics_offset( $tz->getOffset( $event_date ) );
+				$out .= "BEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:{$off}\r\nTZOFFSETTO:{$off}\r\nEND:STANDARD\r\n";
+			} else {
+				if ( $dst_trans !== null ) {
+					$prev_off = $dst_prev ? $dst_prev['offset'] : ( $std_trans ? $std_trans['offset'] : $dst_trans['offset'] - 3600 );
+					$local_ts = $dst_trans['ts'] + $prev_off;
+					$abbr     = preg_replace( '/[^A-Za-z0-9+\-]/', '', $dst_trans['abbr'] ?? 'DST' );
+					$out .= "BEGIN:DAYLIGHT\r\nDTSTART:" . gmdate( 'Ymd\THis', $local_ts ) . "\r\n"
+						. "TZOFFSETFROM:" . self::wi_ics_offset( $prev_off ) . "\r\nTZOFFSETTO:" . self::wi_ics_offset( $dst_trans['offset'] ) . "\r\n"
+						. "TZNAME:{$abbr}\r\nRRULE:FREQ=YEARLY;BYMONTH=" . (int) gmdate( 'n', $local_ts ) . ";BYDAY=" . self::	wi_ics_byday( $local_ts ) . "\r\nEND:DAYLIGHT\r\n";
+				}
+				if ( $std_trans !== null ) {
+					$prev_off = $std_prev ? $std_prev['offset'] : ( $dst_trans ? $dst_trans['offset'] : $std_trans['offset'] + 3600 );
+					$local_ts = $std_trans['ts'] + $prev_off;
+					$abbr     = preg_replace( '/[^A-Za-z0-9+\-]/', '', $std_trans['abbr'] ?? 'STD' );
+					$out .= "BEGIN:STANDARD\r\nDTSTART:" . gmdate( 'Ymd\THis', $local_ts ) . "\r\n"
+						. "TZOFFSETFROM:" . self::wi_ics_offset( $prev_off ) . "\r\nTZOFFSETTO:" . self::wi_ics_offset( $std_trans['offset'] ) . "\r\n"
+						. "TZNAME:{$abbr}\r\nRRULE:FREQ=YEARLY;BYMONTH=" . (int) gmdate( 'n', $local_ts ) . ";BYDAY=" . self::wi_ics_byday( $local_ts ) . "\r\nEND:STANDARD\r\n";
+				}
+			}
+			$out .= "END:VTIMEZONE\r\n";
+			return $out;
+		}
+		public static function wi_normalize_tzid( string $raw ): string {
+        // Try as-is first (covers IANA names AND already-valid offsets like "+05:00")
+        try {
+            new DateTimeZone( $raw );
+            return $raw;
+        } catch ( Exception $e ) {
+            // Not valid — treat as bare numeric offset
+        }
+        // Ensure sign prefix
+        if ( ! in_array( $raw[0] ?? '', [ '-', '+' ], true ) ) {
+            $raw = '+' . $raw;
+        }
+        $sign   = $raw[0];
+        $digits = str_pad( str_replace( '0', '', substr( $raw, 1 ) ), 4, '0', STR_PAD_BOTH );
+        $tzid   = $sign . substr( $digits, 0, 2 ) . ':' . substr( $digits, 2, 2 ); // e.g. "-05:00"
+        try {
+            new DateTimeZone( $tzid );
+            return $tzid;
+        } catch ( Exception $e ) {
+            return 'UTC';
+        }
+    }
+
+	/**
+	 * Parse evergreen lead slot datetime for ICS (DB may store seconds or 1-digit hour).
+	 *
+	 * @param string $datetime_string Stored value e.g. date_picked_and_live.
+	 * @param string $tzid            Normalized timezone (IANA or offset).
+	 * @return DateTime|null
+	 */
+	public static function wi_ics_parse_datetime_string( $datetime_string, $tzid ) {
+		$datetime_string = trim( (string) $datetime_string );
+		if ( '' === $datetime_string ) {
+			return null;
+		}
+		try {
+			$tz = new DateTimeZone( $tzid );
+		} catch ( Exception $e ) {
+			$tz = new DateTimeZone( 'UTC' );
+		}
+		foreach ( array( 'Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d G:i:s', 'Y-m-d G:i' ) as $fmt ) {
+			$d = DateTime::createFromFormat( $fmt, $datetime_string, $tz );
+			if ( $d instanceof DateTime ) {
+				return $d;
+			}
+		}
+		try {
+			return new DateTime( $datetime_string, $tz );
+		} catch ( Exception $e ) {
+			return null;
+		}
+	}
 	
 	public static function generate_100ms_room_codes( $bearer_token, $room_id ) {
 		if ( empty( $room_id ) || empty( $bearer_token ) ) {
@@ -89,14 +227,12 @@ class WebinarignitionManager {
 			),
 			'timeout'   => 60
 			));
-		if (is_wp_error($response_room)) {
-				error_log('Request failed: ' . $response_room->get_error_message());
-			} else {
-				$status_code = wp_remote_retrieve_response_code($response_room);
-				$response_body = wp_remote_retrieve_body($response_room);
-				$response_body = json_decode($response_body, true); // Decode the JSON response
-				return $response_body; // Return the response body
-			}
+		if ( is_wp_error( $response_room ) ) {
+			error_log( 'Request failed: ' . $response_room->get_error_message() );
+			return false;
+		}
+		$response_body = json_decode( wp_remote_retrieve_body( $response_room ), true );
+		return is_array( $response_body ) ? $response_body : false;
 	}
 
 	public static function get_100ms_templates( $bearer_token) {
@@ -247,21 +383,59 @@ class WebinarignitionManager {
 	}
 
 	/**
+	 * Resolve WP locale string for a campaign (webinar UI language).
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 * @return string Locale like de_DE, or empty string if none.
+	 */
+	public static function webinarignition_get_webinar_locale( $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return '';
+		}
+		$candidate = '';
+		if ( ! empty( $webinar_data->webinar_lang ) ) {
+			$candidate = (string) $webinar_data->webinar_lang;
+		} elseif ( ! empty( $webinar_data->settings_language ) ) {
+			$candidate = (string) $webinar_data->settings_language;
+		}
+		$candidate = trim( $candidate );
+		if ( '' === $candidate ) {
+			return '';
+		}
+		if ( function_exists( 'sanitize_locale_name' ) ) {
+			$san = sanitize_locale_name( $candidate );
+			return is_string( $san ) && '' !== $san ? $san : $candidate;
+		}
+
+		return sanitize_text_field( $candidate );
+	}
+
+	/**
 	 * Set locale based on webinar
 	 *
 	 * @param obj $webinar_data The webinar data.
 	 */
 	public static function webinarignition_set_locale( $webinar_data ) {
 		$text_domain = 'webinar-ignition';
-		$mopath = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
+		$mopath      = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
+
+		$effective = self::webinarignition_get_webinar_locale( $webinar_data );
+		if ( '' === $effective ) {
+			return;
+		}
 
 		$current_locale = self::webinarignition_get_current_locale();
-		if ( isset( $webinar_data->webinar_lang ) && ! empty( $webinar_data->webinar_lang ) && $current_locale !== $webinar_data->webinar_lang ) {
-			$switched = switch_to_locale( $webinar_data->webinar_lang );
+		$switched       = false;
+		if ( $current_locale !== $effective && function_exists( 'switch_to_locale' ) ) {
+			$switched = (bool) switch_to_locale( $effective );
 			if ( $switched ) {
-				$mo_file = $mopath . $text_domain . '-' . $webinar_data->webinar_lang . '.mo';
-				load_textdomain( $text_domain, $mo_file );
+				++self::$wi_locale_switch_depth;
 			}
+		}
+
+		$mo_file = $mopath . $text_domain . '-' . $effective . '.mo';
+		if ( is_readable( $mo_file ) ) {
+			load_textdomain( $text_domain, $mo_file );
 		}
 	}
 
@@ -271,10 +445,17 @@ class WebinarignitionManager {
 	 * @param obj $webinar_data The webinar data.
 	 */
 	public static function webinarignition_restore_locale( $webinar_data ) {
-		$current_locale = self::webinarignition_get_current_locale();
+		if ( self::$wi_locale_switch_depth > 0 && function_exists( 'restore_previous_locale' ) ) {
+			restore_previous_locale();
+			--self::$wi_locale_switch_depth;
+		}
 
-		if ( isset( $webinar_data->webinar_lang ) && ! empty( $webinar_data->webinar_lang ) && $current_locale === $webinar_data->webinar_lang ) {
-			// restore_previous_locale();
+		$text_domain    = 'webinar-ignition';
+		$mopath         = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
+		$current_locale = self::webinarignition_get_current_locale();
+		$mo_file        = $mopath . $text_domain . '-' . $current_locale . '.mo';
+		if ( is_readable( $mo_file ) ) {
+			load_textdomain( $text_domain, $mo_file );
 		}
 	}
 
@@ -296,14 +477,12 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_is_webinar_public( $webinar_data ) {
-		// Safety check: If webinar_data is not an object, assume public
+		// Encoded webinar id (`hash_id`) is always required in URLs — the `protected_webinar_id` toggle was removed.
 		if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
-			return true; // Default to public if data is invalid
+			return true;
 		}
-		
-		$webinar_access = ! empty( $webinar_data->protected_webinar_id ) ? $webinar_data->protected_webinar_id : 'public';
 
-		return 'public' === $webinar_access;
+		return false;
 	}
 
 	public static function webinarignition_maybe_redirect_to_custom_page( $webinar_data, $lid, $page ) {
@@ -515,7 +694,6 @@ class WebinarignitionManager {
 			'webinar_info_block_host',
 			'webinar_info_block_eventtitle',
 			'webinar_info_block_desc',
-			'privacy_status',
 			'webinar_live_video',
 			'webinar_live_bgcolor',
 			'webinar_banner_bg_color',
@@ -617,6 +795,7 @@ class WebinarignitionManager {
 			'replay_closed',
 			'footer_copy',
 			'footer_branding'                => 'hide',
+			'gdpr_field_visibility',
 			'custom_lp_js',
 			'custom_lp_css',
 			'meta_site_title_ty',
@@ -792,7 +971,6 @@ class WebinarignitionManager {
 			'webinar_info_block_host',
 			'webinar_info_block_eventtitle',
 			'webinar_info_block_desc',
-			'privacy_status',
 			'webinar_live_video',
 			'webinar_live_overlay',
 			'webinar_live_bgcolor',
@@ -895,6 +1073,7 @@ class WebinarignitionManager {
 			'replay_closed',
 			'footer_copy',
 			'footer_branding',
+			'gdpr_field_visibility',
 			'custom_lp_js',
 			'custom_lp_css',
 			'meta_site_title_ty',
@@ -923,6 +1102,10 @@ class WebinarignitionManager {
 			'twilio_token',
 			'twilio_number',
 			'webinar_source_toggle',
+			'webinar_video_type_toggle',
+			'webinar_youtube_url',
+			'webinar_youtube_gdpr',
+			'webinar_youtube_resume_on_reload',
 			'auto_video_url',
 			'auto_video_load',
 			'webinar_show_videojs_controls',
@@ -1072,11 +1255,19 @@ class WebinarignitionManager {
 			return 'classic';
 		}
 
-		return ! empty( $webinar_data->webinar_template ) ? $webinar_data->webinar_template : 'modern';
+		$template = ! empty( $webinar_data->webinar_template ) ? sanitize_key( (string) $webinar_data->webinar_template ) : 'modern';
+
+		// MVP: high_capacity_gb is selectable/savable now, but renders through the proven modern
+		// template until the dedicated GB room shell + hydration path is implemented.
+		if ( 'gb_high_capacity' === $template ) {
+			return 'modern';
+		}
+
+		return in_array( $template, array( 'classic', 'modern' ), true ) ? $template : 'modern';
 	}
 
 	public static function webinarignition_get_webinar_cta_by_position( $webinar_data ) {
-		$webinar_type = 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live';
+		$webinar_type = webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live';
 
 		if ( 'evergreen' !== $webinar_type ) {
 			return false;
@@ -1174,7 +1365,22 @@ class WebinarignitionManager {
 		}
 
 		$webinar_data = get_option( 'webinarignition_campaign_' . $app_id );
-		if ( empty( $webinar_data ) ) {
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return false;
+		}
+
+		$host_presenters_url = trim( (string) $host_presenters_url );
+		$support_stuff_url   = trim( (string) $support_stuff_url );
+
+		if ( ! empty( $host_presenters_url ) && ! empty( $support_stuff_url ) ) {
+			return false;
+		}
+
+		if ( ! empty( $host_presenters_url ) ) {
+			if ( empty( $webinar_data->host_presenters_url ) || ! hash_equals( (string) $webinar_data->host_presenters_url, $host_presenters_url ) ) {
+				return false;
+			}
+		} elseif ( empty( $webinar_data->support_stuff_url ) || ! hash_equals( (string) $webinar_data->support_stuff_url, $support_stuff_url ) ) {
 			return false;
 		}
 
@@ -1395,30 +1601,61 @@ class WebinarignitionManager {
 		return $page_id;
 	}
 
+	public static function wi_ensure_absolute_email_url( $url ) {
+		if ( empty( $url ) || false === $url ) {
+			return home_url( '/' );
+		}
+		$url = (string) $url;
+		if ( str_starts_with( $url, '?' ) ) {
+			return home_url( '/' ) . $url;
+		}
+		if ( str_starts_with( $url, '/' ) && ! str_starts_with( $url, '//' ) ) {
+			return home_url( $url );
+		}
+		if ( preg_match( '#^https?://#i', $url ) ) {
+			return $url;
+		}
+		return home_url( '/' . ltrim( $url, '/' ) );
+	}
+
 	public static function webinarignition_get_permalink( $webinar_data, $page_type ) {
 		$page_id = self::webinarignition_get_webinar_page_id( $webinar_data, $page_type );
 
 		if ( 'registration' === $page_type ) {
-			$default = isset( $webinar_data->default_registration_page ) ? $webinar_data->default_registration_page : 0;
-
-			if ( is_array( $page_id ) ) {
-				if ( ! in_array( $default, $page_id, true ) ) {
-					$default = reset( $page_id );
+			// Prefer default_registration_page when set (e.g. GB page), even if it is not listed in
+			// custom_registration_page (shortcode picker). Legacy code replaced the default with the first
+			// shortcode page when the two lists diverged — see wi_get_default_registration_page_id_for_campaign().
+			if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'id' ) && function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
+				$resolved = wi_get_default_registration_page_id_for_campaign( (int) $webinar_data->id );
+				if ( $resolved > 0 ) {
+					return self::wi_ensure_absolute_email_url( get_the_permalink( $resolved ) );
 				}
 			}
 
-			if ( ! empty( $default ) ) {
-				return get_the_permalink( $default );
+			$fallback = is_object( $webinar_data ) && property_exists( $webinar_data, 'id' )
+				? self::webinarignition_get_webinar_post_id( $webinar_data->id )
+				: 0;
+			if ( ! empty( $fallback ) ) {
+				return self::wi_ensure_absolute_email_url( get_the_permalink( $fallback ) );
 			}
 
-			$default = self::webinarignition_get_webinar_post_id( $webinar_data->id );
-
-			if ( ! empty( $default ) ) {
-				return get_the_permalink( $default );
+			if ( is_array( $page_id ) && ! empty( $page_id ) ) {
+				$first = (int) reset( $page_id );
+				if ( $first > 0 ) {
+					return self::wi_ensure_absolute_email_url( get_the_permalink( $first ) );
+				}
 			}
 		}
 
-		return get_the_permalink( $page_id );
+		// Fallback: if webinar page is unset (page_id=0), use thank_you page as base URL
+		if ( empty( $page_id ) && 'webinar' === $page_type && is_object( $webinar_data ) ) {
+			$ty_page_id = self::webinarignition_get_webinar_page_id( $webinar_data, 'thank_you' );
+			if ( ! empty( $ty_page_id ) && is_numeric( $ty_page_id ) && (int) $ty_page_id > 0 ) {
+				return self::wi_ensure_absolute_email_url( get_the_permalink( (int) $ty_page_id ) );
+			}
+		}
+
+		return self::wi_ensure_absolute_email_url( get_the_permalink( $page_id ) );
 	}
 
 	public static function webinarignition_get_user_from_wc_order_id() {
@@ -1518,6 +1755,14 @@ class WebinarignitionManager {
 			return true;
 		}
 
+		// Divi Frontend Builder (?et_fb=1) — prevents WI from redirecting away while Divi is editing.
+		if ( $has_editor_access && isset( $_GET['et_fb'] ) ) {
+			return true;
+		}
+		if ( $has_editor_access && function_exists( 'et_core_is_fb_enabled' ) && et_core_is_fb_enabled() ) {
+			return true;
+		}
+
 		return false;
 	}
 
@@ -1526,23 +1771,52 @@ class WebinarignitionManager {
 		$preview_webinar       = sanitize_text_field( filter_input( INPUT_GET, 'preview-webinar' ) );
 		$preview_replay        = sanitize_text_field( filter_input( INPUT_GET, 'preview-replay' ) );
 		$preview_countdown     = sanitize_text_field( filter_input( INPUT_GET, 'preview-countdown' ) );
-		$lead_id               = absint( filter_input( INPUT_GET, 'lid', FILTER_SANITIZE_NUMBER_INT ) );
+		// Dashboard TY/reg links: ?preview=true (not WP core post preview).
+		$wi_preview_flag = isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) );
+		// Placeholder from email merge tags; must use raw lid — absint( '[lead_id]' ) is always 0.
+		$lead_id_raw = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+		$is_dashboard_lid_placeholder = ( '[lead_id]' === $lead_id_raw );
 
 		// Check if current user has editor access for this particular post/page
-		$has_editor_access = current_user_can( 'edit_published_pages' );
+		$has_editor_access = current_user_can( 'manage_options' )
+			|| current_user_can( 'edit_published_pages' )
+			|| current_user_can( 'administrator' );
 
-		return (
-				$has_editor_access &&
-				(
-						is_preview() ||
-						self::webinarignition_is_builder_preview() ||
-						!empty($preview_auto_thankyou) ||
-						!empty($preview_webinar) ||
-						!empty($preview_replay) ||
-						!empty($preview_countdown) ||
-						( !empty($lead_id) && '[lead_id]' === $lead_id )
-				)
+		// WI Host/Support/Admin roles often lack WP's generic page caps but must still open dashboard preview links.
+		if ( ! $has_editor_access && is_user_logged_in() ) {
+			$user  = wp_get_current_user();
+			$roles = is_array( $user->roles ) ? $user->roles : array();
+			if ( array_intersect( array( 'webinarignition_host', 'webinarignition_support', 'webinarignition_admin' ), $roles ) ) {
+				$has_editor_access = true;
+			}
+		}
+
+		$wi_inner_ok = (
+			is_preview()
+			|| self::webinarignition_is_builder_preview()
+			|| ! empty( $preview_auto_thankyou )
+			|| ! empty( $preview_webinar )
+			|| ! empty( $preview_replay )
+			|| ! empty( $preview_countdown )
+			|| $wi_preview_flag
+			|| $is_dashboard_lid_placeholder
 		);
+
+		// Dashboard TY merge link: ?thankyou&preview=true&lid=[lead_id] — some customer roles can edit content
+		// but do not have edit_published_pages (e.g. custom roles). Keep narrow: TY markers + logged in + edit_posts.
+		if (
+			! $has_editor_access
+			&& $wi_inner_ok
+			&& is_user_logged_in()
+			&& current_user_can( 'edit_posts' )
+			&& isset( $_GET['thankyou'] )
+			&& $wi_preview_flag
+			&& $is_dashboard_lid_placeholder
+		) {
+			$has_editor_access = true;
+		}
+
+		return ( $has_editor_access && $wi_inner_ok );
 	}
 
 	public static function webinarignition_url_has_valid_wc_order_id() {
@@ -1592,23 +1866,19 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_url_is_calendar_page() {
-		global $post;
+		// Do not gate on global $post — it can be unset during early routing (e.g. email client opens
+		// TY URL with ?googlecalendar=1); without this, users land on TY HTML instead of google.php redirect.
+		$googlecalendarA = sanitize_text_field( filter_input( INPUT_GET, 'googlecalendarA' ) );
+		$icsA            = sanitize_text_field( filter_input( INPUT_GET, 'icsA' ) );
+		$googlecalendar  = sanitize_text_field( filter_input( INPUT_GET, 'googlecalendar' ) );
+		$ics             = sanitize_text_field( filter_input( INPUT_GET, 'ics' ) );
 
-		if ( $post ) {
-			$googlecalendarA = sanitize_text_field( filter_input( INPUT_GET, 'googlecalendarA' ) );
-			$icsA            = sanitize_text_field( filter_input( INPUT_GET, 'icsA' ) );
-			$googlecalendar  = sanitize_text_field( filter_input( INPUT_GET, 'googlecalendar' ) );
-			$ics             = sanitize_text_field( filter_input( INPUT_GET, 'ics' ) );
-
-			return (
-				! empty( $googlecalendarA ) ||
-				! empty( $icsA ) ||
-				! empty( $googlecalendar ) ||
-				! empty( $ics )
-			);
-		}
-
-		return false;
+		return (
+			! empty( $googlecalendarA ) ||
+			! empty( $icsA ) ||
+			! empty( $googlecalendar ) ||
+			! empty( $ics )
+		);
 	}
 
 	/**
@@ -1681,7 +1951,7 @@ class WebinarignitionManager {
 									<tr>
 										<td align="center">
 											<p style="color: #666666; font-family: "Segoe UI", "Arial", sans-serif; font-size: 14px; line-height: 20px; margin: 0; padding: 0;">
-												<?php esc_html_e( 'Enter this code in the verification field to complete your registration.', 'webinar-ignition' ); ?>
+												<?php esc_html_e( 'Enter this code to complete registration.', 'webinar-ignition' ); ?>
 											</p>
 										</td>
 									</tr>

@@ -17,18 +17,6 @@ if (
 	$additional_autoactions = $webinar_cta_by_position['outer'];
 }
 
-$cta_border_desktop = '';
-$cta_border_mobile = '';
-
-if ( WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
-	if ( isset( $webinar_data->cta_border_desktop ) && 'no' === $webinar_data->cta_border_desktop ) {
-		$cta_border_desktop = ' cta_border_hide_desktop';
-	}
-
-	if ( isset( $webinar_data->cta_border_mobile ) && 'no' === $webinar_data->cta_border_mobile ) {
-		$cta_border_mobile = ' cta_border_hide_mobile';
-	}
-}
 
 foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 	$cta_position = $cta_position_default;
@@ -55,7 +43,7 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 		$auto_action_title = $additional_autoaction['auto_action_btn_copy'];
 	}
 	?>
-	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="timedUnderArea <?php echo esc_attr( $cta_border_desktop ) . esc_attr( $cta_border_mobile ); ?> wi-cta-tab" style="display: none; left:100vw;">
+	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="timedUnderArea wi-cta-tab" style="display: none; left:100vw;">
 		<div id="orderBTNCopy_<?php echo absint( $index ); ?>">
 			<?php
 			// Advanced Iframe detection for evergreen sidebar CTAs

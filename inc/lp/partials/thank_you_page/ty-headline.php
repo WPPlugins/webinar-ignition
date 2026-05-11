@@ -1,6 +1,8 @@
-<?php 
+<?php
 
-if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly
+}
 
 /**
  * @var $webinarId
@@ -17,30 +19,23 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	unload_textdomain( 'webinar-ignition' );
 	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
 $prefix = 'tyHeadlineContainer-';
-$uid = wp_unique_id( $prefix );
-if (!function_exists('get_webinar_thank_you_pages')) {
-    include_once WEBINARIGNITION_PATH . 'UI/ui-com2.php';
-}
-$thank_you_pages = get_webinar_thank_you_pages($webinar_id);
+$uid    = wp_unique_id( $prefix );
 ?>
 <div id="<?php echo esc_attr( $uid ); ?>" class="tyHeadlineContainer tyHeadlineContainer-<?php echo esc_attr( $webinarId ); ?>">
-	<?php
-		$has_thank_you_pages = !empty($thank_you_pages);
-		if($has_thank_you_pages){
-			?>
-			<div class="tyHeadlineIcon"> 
-				<i class="icon-check-sign icon-3x"></i>
-			</div>		
-			<?php
-		}
-	?>
 	<div class="tyHeadlineCopy">
-		<div class="optinHeadline1 wiOptinHeadline1">
-			<?php webinarignition_display( $webinar_data->ty_ticket_headline, __( 'Congratulations! You are signed up!', 'webinar-ignition' ) ); ?>
-		</div>
-
-		<div class="optinHeadline2 wiOptinHeadline2">
-			<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, __( 'Below is all the information you need for the webinar...', 'webinar-ignition' ) ); ?>
+		<?php // Success mark left of both lines (headline + subhead) in .tyHeadlineTextStack. ?>
+		<div class="tyHeadlineLeadRow">
+			<div class="tyHeadlineIcon" aria-hidden="true">
+				<?php require WEBINARIGNITION_PATH . 'inc/lp/partials/thank_you_page/ty-check-mark-icon.php'; ?>
+			</div>
+			<div class="tyHeadlineTextStack">
+				<div class="optinHeadline1 wiOptinHeadline1">
+					<?php webinarignition_display( $webinar_data->ty_ticket_headline, __( 'Congratulations! You are signed up!', 'webinar-ignition' ) ); ?>
+				</div>
+				<div class="optinHeadline2 wiOptinHeadline2">
+					<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, __( 'Below is all the information you need for the webinar...', 'webinar-ignition' ) ); ?>
+				</div>
+			</div>
 		</div>
 	</div>
 </div>

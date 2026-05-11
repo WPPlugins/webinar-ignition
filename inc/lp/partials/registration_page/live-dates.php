@@ -89,18 +89,21 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			>
 				<?php
 				if($webinar_data){
-					$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-					if($webinarDateObject === false) {
-						$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
+					// Kernel-first: use WiEventSchedule for DST-correct time formatting.
+					$webinarTime = '';
+					if ( class_exists( 'WiEventSchedule' ) ) {
+						$webinarTime = WiEventSchedule::get_live_time_formatted( $webinar_data );
 					}
-					if($webinarDateObject === false) {
-						$webinarDateObject      = DateTime::createFromFormat( 'm-d-Y '.$webinar_data->time_format, $webinar_data->webinar_date. ' '. $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );	
-
-					}
-					if($webinarDateObject === false) {
-						$webinarTime = '';
-					}else{
-						$webinarTime = $webinarDateObject->format($webinar_data->time_format);
+					// Legacy fallback if kernel unavailable.
+					if ( '' === $webinarTime ) {
+						$webinarDateObject = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
+						if ( $webinarDateObject === false ) {
+							$webinarDateObject = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
+						}
+						if ( $webinarDateObject === false ) {
+							$webinarDateObject = DateTime::createFromFormat( 'm-d-Y ' . $webinar_data->time_format, $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
+						}
+						$webinarTime = ( $webinarDateObject !== false ) ? $webinarDateObject->format( $webinar_data->time_format ) : '';
 					}
 
 					$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;

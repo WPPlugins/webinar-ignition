@@ -72,7 +72,8 @@ class WebinarignitionAjax {
     }
 
     public static function webinarignition_register_support() {
-        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) && !current_user_can( 'manage_options' ) ) {
+        $nonce = ( isset( $_POST['security'] ) ? $_POST['security'] : $_POST['nonce'] ?? '' );
+        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce ) ), 'webinarignition_ajax_nonce' ) && !current_user_can( 'manage_options' ) ) {
             wp_send_json_error( [
                 'message' => 'Invalid security token',
             ], 403 );
@@ -93,6 +94,22 @@ class WebinarignitionAjax {
         }
         $host_presenters_url = sanitize_text_field( $data['host_presenters_url'] );
         $support_stuff_url = sanitize_text_field( $data['support_stuff_url'] );
+        if ( !empty( $host_presenters_url ) && !empty( $support_stuff_url ) ) {
+            self::error_response( array(
+                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
+            ) );
+        }
+        if ( !empty( $host_presenters_url ) ) {
+            if ( empty( $webinar_data->host_presenters_url ) || !hash_equals( (string) $webinar_data->host_presenters_url, (string) $host_presenters_url ) ) {
+                self::error_response( array(
+                    'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
+                ) );
+            }
+        } elseif ( empty( $webinar_data->support_stuff_url ) || !hash_equals( (string) $webinar_data->support_stuff_url, (string) $support_stuff_url ) ) {
+            self::error_response( array(
+                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
+            ) );
+        }
         unset($data['app_id']);
         unset($data['host_presenters_url']);
         unset($data['support_stuff_url']);
@@ -136,10 +153,11 @@ class WebinarignitionAjax {
         $app_id = ( isset( $_POST['app_id'] ) ? sanitize_text_field( $_POST['app_id'] ) : null );
         $name = ( isset( $_POST['name'] ) ? sanitize_text_field( $_POST['name'] ) : null );
         $email = ( isset( $_POST['email'] ) ? sanitize_text_field( $_POST['email'] ) : null );
-        $question = ( isset( $_POST['question'] ) ? htmlspecialchars( $_POST['question'] ) : null );
+        $question = ( isset( $_POST['question'] ) ? htmlspecialchars( $_POST['question'], ENT_QUOTES, 'UTF-8' ) : null );
         $webinarTime = ( isset( $_POST['webinarTime'] ) ? sanitize_text_field( $_POST['webinarTime'] ) : null );
         $is_first_question = ( isset( $_POST['is_first_question'] ) ? $_POST['is_first_question'] : null );
-        $last_message = ( isset( $_POST['last_message'] ) ? sanitize_text_field( $_POST['last_message'] ) : null );
+        // last_message must be numeric only — it is interpolated into SQL in webinarignition_get_chat_messages().
+        $last_message = ( isset( $_POST['last_message'] ) ? absint( wp_unslash( $_POST['last_message'] ) ) : 0 );
         if ( empty( $app_id ) || empty( $name ) || empty( $email ) || empty( $question ) ) {
             self::error_response( array(
                 'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
@@ -164,15 +182,15 @@ class WebinarignitionAjax {
             $data['webinarTime'] = $webinarTime;
         }
         $id = WebinarignitionQA::webinarignition_create_question( $data );
-        $data['webinar_type'] = ( 'AUTO' === $webinar_data->webinar_date ? 'evergreen' : 'live' );
+        $data['webinar_type'] = ( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' );
         $data['is_first_question'] = $is_first_question;
         do_action( 'webinarignition_question_asked', $data );
-        if ( !empty( $last_message ) ) {
+        if ( $last_message > 0 ) {
             $chat_messages = WebinarignitionQA::webinarignition_get_chat_messages(
                 $app_id,
                 $data['email'],
                 null,
-                'AND ID > ' . $last_message
+                sprintf( 'AND ID > %d', $last_message )
             );
         } else {
             $chat_messages = WebinarignitionQA::webinarignition_get_chat_messages( $app_id, $data['email'] );
@@ -197,15 +215,21 @@ class WebinarignitionAjax {
             ], 403 );
             exit;
         }
-        if ( empty( $_POST['app_id'] ) || empty( $_POST['email'] ) ) {
+        if ( empty( $_POST['app_id'] ) ) {
             $params = array(
                 'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-                'reload'  => 1,
+                'reload'  => 0,
             );
             self::error_response( $params );
         }
-        $app_id = sanitize_text_field( $_POST['app_id'] );
-        $email = sanitize_text_field( $_POST['email'] );
+        $app_id = sanitize_text_field( wp_unslash( $_POST['app_id'] ) );
+        $email = ( isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '' );
+        if ( '' === $email ) {
+            self::webinarignition_success_response( array(
+                'chat_messages' => array(),
+                'reload'        => 0,
+            ) );
+        }
         $params = array(
             'chat_messages' => WebinarignitionQA::webinarignition_get_chat_messages(
                 $app_id,
@@ -241,23 +265,29 @@ class WebinarignitionAjax {
             ) );
         }
         $email = sanitize_text_field( $_POST['email'] );
-        $last_message = ( !empty( $_POST['last_message'] ) ? sanitize_text_field( $_POST['last_message'] ) : false );
-        if ( !empty( $last_message ) ) {
-            $chat_messages = WebinarignitionQA::webinarignition_get_chat_messages(
-                $app_id,
-                $email,
-                null,
-                'AND ID > ' . $last_message
-            );
-        } else {
-            $chat_messages = WebinarignitionQA::webinarignition_get_chat_messages( $app_id, $email );
-        }
-        $chat_messages_deleted = WebinarignitionQA::webinarignition_get_chat_messages(
+        $last_message = ( !empty( $_POST['last_message'] ) ? intval( $_POST['last_message'] ) : 0 );
+        // Single combined query: fetch new/active rows (ID > last_message) and any
+        // newly-deleted rows in one round-trip. Previously this endpoint hit the
+        // questions table twice per poll tick for every viewer (2 queries × every
+        // 2s × 600 viewers = 600 queries/sec, all full-scans). The server collapses
+        // both result sets in PHP below.
+        $all_messages = WebinarignitionQA::webinarignition_get_chat_messages(
             $app_id,
             $email,
             null,
-            'AND status IN ("deleted")'
+            sprintf( 'AND ( ID > %d OR status = "deleted" )', $last_message )
         );
+        $chat_messages = array();
+        $chat_messages_deleted = array();
+        if ( !empty( $all_messages ) ) {
+            foreach ( $all_messages as $msg ) {
+                if ( !empty( $msg['status'] ) && 'deleted' === $msg['status'] ) {
+                    $chat_messages_deleted[] = $msg;
+                } else {
+                    $chat_messages[] = $msg;
+                }
+            }
+        }
         self::webinarignition_success_response( array(
             'chat_messages'         => $chat_messages,
             'chat_messages_deleted' => $chat_messages_deleted,
@@ -277,7 +307,7 @@ class WebinarignitionAjax {
             $message = __( 'Freemius disabled!!', 'webinar-ignition' );
         } else {
             update_option( 'webinarignition_activate_freemius', 1 );
-            $message = __( "Let's see what we have for you!!!", 'webinar-ignition' );
+            $message = __( "Here's what's available:", 'webinar-ignition' );
         }
         $params = array(
             'message' => $message,
@@ -289,7 +319,7 @@ class WebinarignitionAjax {
     public static function webinarignition_deactivate_freemius() {
         $activate_freemius = get_option( 'webinarignition_activate_freemius' );
         $params = array(
-            'message' => __( 'Hooray!!!', 'webinar-ignition' ) . ' ' . __( "Let's see what we have for you!!!", 'webinar-ignition' ),
+            'message' => __( 'Hooray!!!', 'webinar-ignition' ) . ' ' . __( "Here's what's available:", 'webinar-ignition' ),
             'reload'  => 1,
         );
         self::webinarignition_success_response( $params );
@@ -362,7 +392,7 @@ class WebinarignitionAjax {
                 ob_start();
                 ?>
 					<p style="margin: 5px"><?php 
-                echo esc_html__( 'Looks like you already watching this webinar on another device/browser.', 'webinar-ignition' );
+                echo esc_html__( 'Webinar already open on another device.', 'webinar-ignition' );
                 ?></p>
 					<p style="margin: 5px"><?php 
                 echo esc_html__( 'To continue watching here you need to logout from another device.', 'webinar-ignition' );

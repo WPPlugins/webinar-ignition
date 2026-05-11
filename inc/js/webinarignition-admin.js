@@ -7581,7 +7581,17 @@ jQuery(document).ready(function ($) {
                 obtmp.find(".field-block.field-block--cell:nth-child(2) .sublabel span").text(camelCased);
             }
 
-            $form_builder.sortable();
+            $form_builder.sortable({
+                // Only real AR field rows are draggable; fixed GDPR / PP admin row stays put.
+                items: "> li.wi-form-fieldblock",
+                // Drag only from the header row — keeps checkbox / label clicks from fighting sortable timers.
+                handle: "> .field-block--table",
+                // Belt-and-suspenders: still cancel common interactive targets inside a row.
+                cancel: "input,textarea,button,select,option,a,.field__ar-mapping,label,.field__actions,.field__action,.wi-form-fieldblock-gdpr-combined,.sublabel,small",
+                delay: 0,
+                distance: 6,
+                tolerance: "pointer",
+            });
 
             $form_builder.on("mouseover", ".field__ar-mapping", function () {
                 var current_value = $(this).val();
@@ -7683,12 +7693,15 @@ jQuery(document).ready(function ($) {
                 $("<input>").attr("type", "hidden").attr("name", "ar_url").val($("#ar_url").val()).appendTo($ar_settings);
                 $("<input>").attr("type", "hidden").attr("name", "ar_method").val($("#ar_method").val()).appendTo($ar_settings);
 
+                // ar_privacy_policy can still exist as a legacy sortable row OR be controlled from #form-builder-gdpr-heading — emit at most one ar_required_fields[] entry.
+                var privacyPolicyRequired = false;
+
                 $form_builder.find(".wi-form-fieldblock").each(function (elem) {
                     var ar_mapping = $(this).find(".field__ar-mapping").val(),
                         ar_field_name = $(this).find(".field__ar-name").val(),
                         label_field_name = $(this).find(".field__label-name").val(),
                         label = $(this).find(".field__label").val(),
-                        isRequired = $(this).find(".required_ar").is(":checked"), 
+                        isRequired = $(this).find(".required_ar").is(":checked"),
 						// multi col code
                         // isShowInNewRow = $(this).find(".new_row_ar").is(":checked"),
                         options = "";
@@ -7702,7 +7715,9 @@ jQuery(document).ready(function ($) {
                         $("<textarea>").attr("name", label_field_name.replace("lp_optin_custom", "lp_optin_custom_select")).val(options).appendTo($ar_settings);
                     }
 
-                    if (isRequired) {
+                    if (isRequired && ar_field_name === "ar_privacy_policy") {
+                        privacyPolicyRequired = true;
+                    } else if (isRequired) {
                         $("<input>").attr("type", "hidden").attr("name", "ar_required_fields[]").val(ar_field_name).appendTo($ar_settings);
                     }
 					// multi col code
@@ -7721,6 +7736,18 @@ jQuery(document).ready(function ($) {
                         hidden_fields += $("<input>").attr("type", "hidden").attr("name", name).val(value)[0].outerHTML;
                     });
                 $("<input>").attr("type", "hidden").attr("name", "ar_hidden").val(hidden_fields).appendTo($ar_settings);
+
+                var $gdprSlot = $("#form-builder-gdpr-heading");
+                if ($gdprSlot.length && $gdprSlot.find(".required_ar").is(":checked")) {
+                    privacyPolicyRequired = true;
+                }
+                if (privacyPolicyRequired) {
+                    $("<input>")
+                        .attr("type", "hidden")
+                        .attr("name", "ar_required_fields[]")
+                        .val("ar_privacy_policy")
+                        .appendTo($ar_settings);
+                }
             }
 
             // assign webinarignition_pre_save variable
@@ -7770,7 +7797,7 @@ jQuery(document).ready(function ($) {
                         "ar_custom_18",
 
                         "ar_utm_source",
-                        "ar_privacy_policy",
+                        // ar_privacy_policy is managed via the dedicated PP settings slot (form-builder-gdpr-heading (combined GDPR + PP settings)), not as a sortable field.
                         "ar_terms_and_conditions",
                         "ar_mailing_list",
                         "ar_webinar_title",
@@ -7800,6 +7827,11 @@ jQuery(document).ready(function ($) {
                 }
                 //hide used fields from available fields
                 hide_used_fields();
+                if ($form_builder.data("ui-sortable")) {
+                    try {
+                        $form_builder.sortable("refresh");
+                    } catch (eSortRefresh) { /* noop */ }
+                }
             }
 
             update_ar_builder_from_settings();
@@ -8031,22 +8063,34 @@ jQuery(document).ready(function ($) {
             .addClass("icon-circle");
 
         let url = $(".wi_webinar_preview_box.checked .default_registration_page").data("page_url");
-        $("#custom_registration_page-shareUrl-1").val(url);
+        $("#custom_registration_page-shareUrl-1").val(decodeURI(url));
         $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
     });
 
-    // Only set URL if there's a checked preview box (no auto-selection)
+    // Set URL from checked preview box, or fall back to data-default-value (main campaign page).
     var $checkedBox = $(".wi_webinar_preview_box.checked .default_registration_page");
     if ($checkedBox.length) {
         var url = $checkedBox.data("page_url");
         if (url) {
-            $("#custom_registration_page-shareUrl-1").val(url);
+            $("#custom_registration_page-shareUrl-1").val(decodeURI(url));
             $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", url);
             if ($("#auto_registration_page-shareUrl-1").length) {
-                $("#auto_registration_page-shareUrl-1").val(url + webinarignitionoegparama);
+                $("#auto_registration_page-shareUrl-1").val(decodeURI(url) + webinarignitionoegparama);
             }
             if ($("#auto_registration_page-shareUrl-2").length) {
-                $("#auto_registration_page-shareUrl-2").val(url + webinarignitiononeclickparama);
+                $("#auto_registration_page-shareUrl-2").val(decodeURI(url) + webinarignitiononeclickparama);
+            }
+        }
+    } else {
+        // No selected registration page — use the PHP-computed value already in the field,
+        // or fall back to data-default-value (main campaign page permalink).
+        var $urlField = $("#custom_registration_page-shareUrl-1");
+        var currentVal = $urlField.val();
+        if (!currentVal || currentVal === "Loading URL...") {
+            var fallbackUrl = $urlField.data("default-value");
+            if (fallbackUrl) {
+                $urlField.val(fallbackUrl);
+                $(".custom_registration_page-webinarPreviewLinkDefaultHolder-1").attr("href", fallbackUrl);
             }
         }
     }
@@ -8055,9 +8099,9 @@ jQuery(document).ready(function ($) {
         if (radioInput.length > 0) {
             // Do whatever you want with the radio input here
             var page_url_data = radioInput.data("page_url");
-            $("#custom_registration_page-shareUrl-1").val(page_url_data);
-            $("#auto_registration_page-shareUrl-1").val(page_url_data + webinarignitionoegparama);
-            $("#auto_registration_page-shareUrl-2").val(page_url_data + webinarignitiononeclickparama);
+            $("#custom_registration_page-shareUrl-1").val(decodeURI(page_url_data));
+            $("#auto_registration_page-shareUrl-1").val(decodeURI(page_url_data) + webinarignitionoegparama);
+            $("#auto_registration_page-shareUrl-2").val(decodeURI(page_url_data) + webinarignitiononeclickparama);
         } else {
             console.log("Radio input not found within this div.");
         }

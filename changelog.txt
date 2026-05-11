@@ -1,3 +1,338 @@
+= 4.09.0 – 2026-05-06 =
+
+**Engine Alignment: HC/GB Subgruppen, Mode-Rename, Skip-TY entfernt, Block-SC GB-only**
+
+* **`inc/wi-engine-group.php` (neu):** Einheitlicher Engine-Helper `wi_is_hc()` / `wi_is_gb()` / `wi_get_engine_group()` / `wi_engine_modes()` — liest `wi_campaign_type_{id}`, wird früh aus `webinarignition.php` geladen.
+* **V3-Auto-Reset (`inc/wi-campaign-type-migration.php`):** Benennt `_wi_page_mode`-Wert `high_capacity_gb` → `gb_high_capacity` in der DB um und re-klassifiziert alle Kampagnen beim ersten Admin-Login nach Update (idempotent, Option-Flag `wi_campaign_type_auto_classified_v3`).
+* **Mode-Rename:** Interner page-mode-String `high_capacity_gb` → `gb_high_capacity` in 13 PHP-Dateien (56 Treffer) — Post-Meta-Keys und Funktionsnamen bleiben für DB-Stabilität erhalten.
+* **Neuer Mode `hc_sc_custom`:** In `wi_valid_page_modes()` ergänzt (Symmetrie zu `gb_sc_custom`); Dashboard-Badge zeigt `HC + Custom SC` für HC-Kampagnen mit Builder/Shortcode-Seite.
+* **Skip-TY-Settings entfernt:** Sektion „Thank You Page Actions" aus Tab 4 entfernt. `instant_access` leitet immer direkt zum Live-Raum; Datum-Registrierung landet immer auf der TY-Seite. Bestandskunden mit `skip_ty_page = yes` sehen ab jetzt die TY-Page (Breaking, im Changelog dokumentiert).
+* **TY-Inline-Hijacks bereinigt:** `apply_filters('wi_render_ty_on_registration_page')` aus allen drei Inline-TY-Pfaden entfernt (war nie per `add_filter` überschrieben).
+* **`[wi_webinar_block]` ist GB-only:** HC-Kampagnen erhalten `return ''` bevor der Shortcode rendert — verhindert doppelten Output auf HC-Reg-Seiten.
+* **GB + `?live` auf `reg_optin_section`:** Für GB-Kampagnen mit aktivem Live-Flag + `lid` wird `webinar_console` statt Opt-in-Formular gerendert (schließt Iska-Kartare-Loop strukturell).
+* **Dashboard-Badge:** `wi_admin_campaign_type_badge_label()` zeigt jetzt `HC`, `HC + Custom SC`, `GB`, `GB + Custom SC`, `GB + HCR Legacy`, `GB + HCR` (letzte zwei je nach `wi_hcr_resolve_room_version()`).
+
+= 4.08.421 – 2026-05-03 =
+
+**HCR / Legacy 100ms — mobile video height fluid + sidebar visible**
+
+* **`inc/lp/js/webinar-modern-a312.js` + `webinar-modern.js`:** Mobile 100ms room: video height calculated as `remainingViewportHeight - asideHeight` (sidebar tab height + 8px). Previously `stackFactor = 1` gave full viewport height; HMS Prebuilt rendered compact and left large dark area below. New formula makes video shorter so sidebar tabs are visible below the video without scrolling, and HMS content fills a larger proportion of the container. Dynamic resize works because `setWebinarPageDimensions()` (called on `window.resize`) recalculates with the new formula.
+
+= 4.08.417 – 2026-05-03 =
+
+**HCR — 100ms mobile: mirror modern #vidBox flex-fill**
+
+* **`wi-hcr-video-100ms.php`:** `#vidBox` erhält Klasse **`wi-hcr-100ms-vidbox`** (isoliertes HCR lädt kein `webinar-modern.css`).
+* **`webinar-hcr.css`:** Viewport-**`clamp`/`100dvh`** + **`safe-area-inset-bottom`** für `.wi-hcr__video--100ms`; **`#vidBox.wi-hcr-100ms-vidbox`** wie modernes **`#vidBox.wi-100ms-vidbox`** (Flex-Spalte, **`#wi-hcr-hms-root`** + **iframe** `height:100%`), damit Preflight/Raum die Spalte füllen — weniger schwarzer Leerraum auf schmalen Viewports.
+
+= 4.08.416 – 2026-05-03 =
+
+**HCR — 100ms: remove black band under Prebuilt**
+
+* **`webinar-hcr.js`:** 100ms layout no longer sets a fixed **viewport-height** on `.wi-hcr__video` (that left empty black space below the SDK UI).
+* **`webinar-hcr.css`:** With **`:has(.wi-hcr__video--100ms)`**, `.wi-hcr__stage` grows between header and sidebar; `.wi-hcr__video--100ms` + inner **flex chain** lets the 100ms container use the full column.
+
+= 4.08.415 – 2026-05-03 =
+
+**HCR — stacked layout + fluid video sizing (YouTube + 100ms)**
+
+* **`webinar-hcr.css`:** Live room body is always **column** (video above, sidebar below); sidebar uses **top border** instead of left; YouTube box uses oEmbed **aspect-ratio vars**; 100ms box fills a viewport-height band without forcing 16:9.
+* **`wi-hcr-youtube-aspect.php` + `class-webinarignition.php`:** YouTube **oEmbed** width/height cached (transient) for correct horizontal vs vertical proportion.
+* **`class-wi-hcr-renderer.php`:** `.wi-hcr__video` classes `wi-hcr__video--youtube` / `--100ms`, `data-wi-hcr-video-kind`, and aspect data attributes for YouTube.
+* **`webinar-hcr.js`:** **ResizeObserver** + resize/orientation handlers; **contain** fit for YouTube; **fill-height** fit for 100ms; extended **`playerVars`** (`iv_load_policy`, `fs`, `disablekb`); removed stray debug ingest calls.
+
+= 4.08.414 – 2026-05-03 =
+
+**Live Q&A / HCR — Audio On + chat bubble tint**
+
+* **Live YouTube + HCR YT:** "Audio On" uses the same `wi-fse-primary-cta` / `wp-block-button__link` class chain as registration CTA; HCR `#vidBox` and `wi-hcr__yt-audio-btn` styles match TY `#wi_ctaVideo` (CTA vars + chevron strip), not the old green "Chat: on" pill.
+* **Q&A chat bubbles:** `webinar-shared.js` tints message bubbles from `#chatQuestion` computed background at **30% opacity**, with label color from the same button; falls back to `data-wimsg-*` when submit is missing.
+
+= 4.08.392 – 2026-05-03 =
+
+**Live / preview — undefined `$lead_id` (watch cap)**
+
+* **`wi-frontend-functions.php`:** `webinarignition_template_redirect_cb` used `$lead_id` in `get_option( 'wi_lead_watch_time_' . … )` while only **`$leadId`** exists (from `extract` + `?lid=`). Fixed with a sanitized `$_wi_watch_lid` fallback so admin preview (`?lid=11111&preview=true`) does not emit PHP 8+ warnings.
+
+= 4.08.391 – 2026-05-03 =
+
+**HCR (High-Capacity Room) — admin bar + status stub**
+
+* **`webinar-hcr.css`:** scoped overrides for legacy `#cta-controls-bar` inside `.wi-hcr` (horizontal row, hide floating toggle icons).
+* **`class-wi-hcr-assets.php`:** `WEBINARIGNITION.webinar` stub includes `webinar_switch` + `id` when the object is first created.
+* **`class-wi-hcr-renderer.php`:** `data-webinar-switch` on `.wi-hcr` root for client-side reads.
+* **`webinarignition-cta-live-frontend.js` / `-a312.js`:** HCR guard merges `webinar_switch` from `data-webinar-switch` when the top-level guard had only created `{ webinar_date, live_stats, id }`, so the master-switch UI matches server state (e.g. **Live** instead of default **Countdown**).
+
+= 4.08.154 – 2026-04-26 =
+
+**Live — watch countdown sync + teaser cooldown**
+
+* **Post-cap cooldown** (lockout window) and **teaser panel** when live/replay is hidden for the lead (`webinar-live-teaser-cooldown.php` via `wi_live_watch_lead_should_hide_video_room`).
+* **Admin / preview orb:** remaining time from server; **`wi_live_tick`** + localized fields for JS sync; preview testers see the timer when under the cap.
+* **`webinarignition-frontend-countdown.js`:** countdown sync with server ticks / reload-safe remaining seconds.
+* **`wi-live-watch-limits`:** cooldown option keys, `wi_live_watch_lead_start_cooldown`, daily reset clears heartbeat stamp.
+
+= 4.08.145 – 2026-04-25 =
+
+**Live room — admin session countdown**
+
+* **Plan limits:** Essential (`ultimate_powerup_tier1a`) **5 minutes**; Ultimate and higher tiers (`ultimate_powerup`, `tier2a`–`tier4a`) **40 minutes** — one helper `wi_live_watch_limit_seconds()` + **Helper plugin** still forces **300s** for QA.
+* **Ultimate fix:** Countdown partial + script data load whenever the license has a non-zero limit (previously only `tier1a` or empty `switch`, so **Ultimate never got the orb**).
+* **Admin-only orb:** Circle timer in live webinars only for users with **`edit_posts`** (hosts/editors).
+* **AJAX / tracking:** `webinarignition_track_video_time`, iframe tracker, and `webinarignition_return_video_time_left` use the same caps; `get_option( 'wi_lead_watch_time_*' )` default **`0`** (was wrongly `true`).
+* **JS:** `webinarignition-frontend-countdown.js` uses **`wi_data.watch_limit`** and **`wi_data.time_limit`** from PHP instead of a hardcoded 45 minutes.
+
+= 4.08.142 – 2026-04-25 =
+
+**Freemius**
+
+* Re-release bump for Freemius upload (same 100ms gating / tier4a / embed toggle fixes as 4.08.141).
+
+= 4.08.141 – 2026-04-25 =
+
+**100ms licensing, wp.org split, Live tab UX**
+
+* **Freemius plan gate:** 100ms admin + live only for `ultimate_powerup_tier2a`, `ultimate_powerup`, `ultimate_powerup_tier3a`, `ultimate_powerup_tier4a`; other paid tiers see **placeholder + embedded/YouTube only**; saves force `video_integration` to `embeded_video` when 100ms is not licensed. Room API block in save is gated the same way.
+* **VIP plan slug:** `ultimate_powerup_tier4a` added alongside tier3a in license switch/title, webinar limit bypass, and notices **AVAILABLE_PRO_LICENSE_LEVELS**.
+* **Code split for wp.org free zip:** `wi-100ms-streaming__premium_only.php`, `tab2-100-ms-settings__premium_only.php`, `webinar-live-video-content-hunderedms__premium_only.php` + **`wi-100ms-streaming-stub.php`** when premium file is absent; bootstrap loads **gate** then premium or stub.
+* **YouTube vs embed display:** `wi_resolve_webinar_video_type_toggle_for_display()` (if toggle is YouTube but URL empty and embed field has content → show **iframe** panel) in admin embedded settings and live video partial so UI matches playback.
+* **Live partial:** loads RoomKit partial only when `…hunderedms__premium_only.php` exists (premium zip).
+
+= 4.08.138 – 2026-04-25 =
+
+**Live — mobile Q&A (follow-up)**
+
+* Same **min-height** rules now apply to **`#webinarSidebarSlot`** (stacked live template) and to panes **without** `.wi-live-qa-pane` (`:has(#chatQA)` / `#askQArea` under `.wi-tab-pane.active`), so Q&A is not a ~40px strip on phones.
+
+= 4.08.137 – 2026-04-25 =
+
+**Live — mobile Q&A**
+
+* Stacked layout (`max-width: 991.98px`): **minimum height** for the active Q&A tab and for **`#askQArea`** (`clamp` + `dvh`) so the chat/question block below the video stays usable; chat message list cap JS floor raised slightly (`150` → `180` px).
+
+= 4.08.136 – 2026-04-25 =
+
+**Freemius deploy script**
+
+* `scripts/freemius-deploy.php`: **HTTP/1.1** for cURL (avoids empty API body on some macOS/PHP 8.5 + large multipart uploads), **trim** public/secret keys from env, clearer stderr when the response body is empty.
+
+= 4.08.135 – 2026-04-25 =
+
+**100ms / Admin (regression after VideoSDK removal)**
+
+* If `video_integration` was **cleared in the DB** but the campaign still has a **100ms room id**, live pages again use the **100ms player** (`wi_webinar_uses_100ms_video_integration` infers from room when mode is empty; explicit `embeded_video` still wins).
+* **Save guard** in `webinarignition_edit_callback`: empty `video_integration` in POST no longer overwrites an existing 100ms / VideoSDK row — restores `100_ms_integration` from prior data or room id.
+* **Admin tab:** hidden `video_integration` field now has a **PHP `value`**, so a save without accordion JS still posts the correct mode.
+* **Tab2 UI:** if `video_integration` is empty but `hunderedms_template_room_id` is set, the **100MS** accordion is selected.
+
+**Freemius / Ops**
+
+* **`scripts/freemius-upload-premium-zip.sh`:** enforce **no API keys in repo** — keys only via env / `op run`. Documents that **Bitbucket push ≠ Freemius release** unless pipeline `FREEMIUS_*` vars exist or you run this script locally. **If real keys were ever pasted into a tracked file or chat, rotate them in Freemius.**
+* **`scripts/env/freemius-upload-from-1p.env.example`** + `.gitignore` for `freemius-upload.local.env`.
+* **`bitbucket-pipelines.yml`** + **`STAGING-ACCESS.local.example.md`:** clarify BB vs Freemius vs Staging.
+
+= 4.08.134 – 2026-04-25 =
+
+**Maintenance**
+
+* Removed temporary **debug instrumentation** (`setVideoRatio` → local ingest) from `webinar-modern.js` (session `faab5a`).
+
+= 4.08.133 – 2026-04-25 =
+
+**100ms / Live — full-bleed iframe + no WI Join screen (#A734)**
+
+* **WI Join screen removed** for everyone (hosts AND cookie-identified guests). 100ms's own Prebuilt UI already provides the camera/mic preview ("Get Started") gate, so the WI Join button was a redundant double-gate. New filter **`wi_100ms_autostart_room`** (default `true`) lets legacy installs restore the gate if needed.
+* **Iframe fills the whole video panel** (horizontal AND vertical, incl. portrait phones). `#vidBox.wi-100ms-vidbox` is now a flex column; `#wi-hms-root` + iframe `flex:1; height:100%`. Inline `min-height: min(560px,80vh)` from the markup is overridden in flex flow.
+* **`setVideoRatio` (mobile / portrait)**: 100ms no longer caps at 16:9 height (`mobileRatioHeight`). Uses `maxStackedVideoHeight` (≈ 92% of viewport-after-chrome), `minStackedH` raised to 320px so room controls always fit. Fixes "tiny video, big dark gap" on phones.
+* **`setVideoRatio` (desktop / lg+)**: `#vidBox` and `#wi-hms-root` get explicit `h` height pre-iframe-load — iframe `height:100%` now resolves to a real basis instead of a collapsed implicit height.
+* **MutationObserver in `bind100msIframeLoad`**: `wi-hms-live.js` mounts the iframe AFTER document-ready, so the previous synchronous bind missed it on autostart pages. Observer attaches as soon as 100ms appends the iframe and re-runs `setWebinarPageDimensions`.
+
+= 4.08.132 – 2026-04-25 =
+
+**100ms / Live**
+
+* **Auto-open room (no Join click)** on `?live` for users who can **edit this webinar's WordPress page** (`current_user_can( 'edit_post', $page_id )`), not only `manage_options` / `edit_published_pages`. Same WP display name + hidden join wrap as hosts. Filter: **`wi_user_can_100ms_autostart_live_preview`**.
+
+= 4.08.131 – 2026-04-25 =
+
+**100ms / Live (participant view)**
+
+* Join hint: **`<div>`** instead of `<p>` (fewer block-theme collisions). CSS also targets **`#webinarignition.webinar_page … #vidBox .wi-hms-join-wrap`** so the light card + hint survive if `#vidBox` misses `.wi-100ms-vidbox`. **`z-index`** so the gate stays above `#wi-hms-root`.
+
+= 4.08.130 – 2026-04-25 =
+
+**100ms / Live (Safari + contrast)**
+
+* **Join gate legibility:** removed generic `description` class (themes/WP admin gray collides with dark `#vidBox`). Added **`wi-hms-join-hint`** + light card panel and high-contrast primary **Join** button styles in `webinar-modern.css` so hint + CTA stay readable in **Safari** and on dark video wells.
+
+= 4.08.129 – 2026-04-25 =
+
+**Live / Admin**
+
+* **Host CTA bar** (master status + relay „i“ + optional chat toggle): mounts even when the CTA manager is inactive (`webinar_date` AUTO / `live_stats` disabled). **Mount container** in `webinar-modern.php` also when the URL is `?live&webinar` on evergreen-style campaigns. Host detection: **`manage_options` or `edit_published_pages`** (same hidden `#is-user-admin` flag).
+
+= 4.08.128 – 2026-04-25 =
+
+**100ms / Live**
+
+* **Stable embed via iframe** (`https://<subdomain>.app.100ms.live/meeting/<roomCode>?name=…`) instead of esm.sh dynamic RoomKit module — esm.sh published versions break transitive deps (e.g. `eventemitter2` SyntaxError on 0.4.4, 1.2.0 missing). Mic/camera/autoplay/screenshare permissions explicitly allowed on the iframe.
+
+= 4.08.127 – 2026-04-25 =
+
+**100ms / Live**
+
+* Pinned dynamic import to `@100mslive/roomkit-react@0.4.4` on esm.sh (1.2.0 returned 404). Reverted in 4.08.128 in favor of iframe embed.
+
+= 4.08.126 – 2026-04-25 =
+
+**100ms / Live**
+
+* Fixed broken module URL: removed duplicate `?ver=` after `admin-ajax.php?action=wi_hms_live_esm&ver=…` (second `?` broke the script request).
+* Live auto-start + host meeting code: **`edit_published_pages`** in addition to **`manage_options`** (Editors/moderators, not only super admins).
+
+= 4.08.125 – 2026-04-25 =
+
+**100ms / Live**
+
+* Auto-run Prebuilt (no Join click): same as preview for **logged-in users with `manage_options` on `?live`** (in addition to `?preview=true` + logged in). Display name from WP for that path.
+
+= 4.08.124 – 2026-04-25 =
+
+**100ms / Live**
+
+* RoomKit bootstrap loads via `admin-ajax.php?action=wi_hms_live_esm` so WordPress always sends `Content-Type: application/javascript` (fixes hosts that still serve `.mjs`/static `.js` as `application/octet-stream` and stale HTML pointing at the old filename).
+
+= 4.08.123 – 2026-04-25 =
+
+**100ms / Live**
+
+* Renamed `wi-hms-live.mjs` → `wi-hms-live.js` with the same `type="module"` tag so nginx/Apache default MIME maps send `application/javascript` (fixes strict module load: *Expected JavaScript-or-Wasm module script but got application/octet-stream*).
+
+= 4.08.122 – 2026-04-25 =
+
+**100ms / Preview**
+
+* Live preview: `preview=true` detected with `wp_validate_boolean`; host meeting code uses `manage_options` (WP has no `administrator` capability).
+* If a 100ms room exists but meeting codes were never stored, logged-in editors refresh codes via the 100ms API once and persist them so RoomKit `previewAutoStart` receives a `roomCode` (Prebuilt / Get Started instead of stuck „Join video room“).
+
+= 4.08.121 – 2026-04-25 =
+
+**Live / Admin bar**
+
+* Live CTA admin strip: webinar status (master switch) and relay **„i“** always mount for admins even when Q&A is **„ausblenden“** / no `.wi-live-qa-sidebar` tab; **Chat: on/off** only when a WI Q&A sidebar tab exists (100ms still hides the tab by default via existing JS).
+* New webinar DB defaults: `webinar_qa` **chat** instead of **hide** so Chat Q&A is on for new campaigns (100ms room still defaults WI Q&A tab hidden in the live UI).
+
+= 4.08.120 – 2026-04-25 =
+
+**100ms / Preview**
+
+* Editor preview `?webinar&preview=true` (dashboard / merge-tag lid) redirects to canonical `?live&webinar&lid=…&watch_type=live&preview=true`, resolving `[lead_id]` / missing lid to the latest campaign lead hash when possible.
+
+= 4.08.119 – 2026-04-25 =
+
+**100ms / Preview**
+
+* Logged-in `?preview=true`: 100ms Prebuilt opens automatically (Get Started / device check); WI „Join video room“ step hidden; taller preview area.
+
+= 4.08.118 – 2026-04-25 =
+
+**100ms / Live**
+
+* Removed temporary debug instrumentation (NDJSON + ingest); behavior unchanged from 4.08.117.
+
+= 4.08.117 – 2026-04-25 =
+
+**100ms / Live**
+
+* 100ms module script + `WI_HMS` config print in `wp_footer` (was enqueued too late during body → Join did nothing); admin meeting code falls back to attendee code when empty; clearer missing-room message; admin “Load templates” gets `admin-ajax.php` + nonce via `wi_admin_100ms_ajax` when `ajaxurl` is missing.
+
+= 4.08.116 – 2026-04-25 =
+
+**100ms / Live**
+
+* Legacy DB value `video_sdk` is treated like `100_ms_integration` on the live path, uses global 100ms credentials via `wi_streaming_use_global_100ms()`, and normalizes to `100_ms_integration` + `wi_streaming_use_global=yes` on save.
+
+= 4.08.115 – 2026-04-24 =
+
+**100ms / Live**
+
+* VideoSDK integration removed; 100ms live uses in-page RoomKit (ES module) after Join; shared admin “Use streaming” (global vs current webinar) + moderators; global 100ms defaults in options; AJAX load templates; `wi_get_100ms_streaming_config()` resolver.
+
+= 4.08.101 – 2026-04-24 =
+
+**Participant UI**
+
+* Unpublished notice: `webinar-shared.css` flex-safe gap for `.wi-unpublished-msg-space`.
+
+= 4.08.100 – 2026-04-24 =
+
+**Participant UI**
+
+* Unpublished webinar notice: guaranteed space between “Show” and “Read More…” (FSE/flex-safe `&nbsp;` spacer); `optin-section.php` + `optin-form.php`.
+
+= 4.08.97 – 2026-04-24 =
+
+**Asset cache / updates**
+
+* Stable `wi_asset_version()` for WI CSS/JS (replaces per-request `time()` busting); optional dev filemtime when `WEBINARIGNITION_DEV_MODE` is true.
+* One-time cache purge on plugin version bump (`webinarignition_cache_purged_version`) plus `upgrader_process_complete` for WP plugin updates; best-effort hooks for common page-cache plugins.
+
+= 4.08.19 – 2026-04-24 =
+
+**Realtime relay & settings**
+
+* Settings: clearer relay / WebSocket copy; Q&A tick option label aligned with relay.
+* Live room: relay tooltip hidden until hover (CSS + inline fallback), control bar overflow allows floating tip; optional `wi_node_wi_signal_url` filter.
+* Node smoke script: `scripts/wi-node-relay-smoke.sh` + `scripts/env/node-relay-smoke-from-1p.env`.
+
+= 4.08.18 – 2026-04-24 =
+
+**Realtime relay**
+
+* Admin relay “i”: `wi_node_relay_tip` is passed as **JSON string** (wp_localize nested arrays unreliable); JS parses it. Icon always shown for admins beside chat toggle with English fallback labels if parse fails.
+
+= 4.08.17 – 2026-04-24 =
+
+**Realtime relay**
+
+* Admin relay tooltip: AJAX `webinarignition_wi_node_relay_status` refreshes last WP→Node timestamps on hover (no full page reload).
+
+= 4.08.16 – 2026-04-24 =
+
+**Realtime relay (optional Node.js) & live room**
+
+* Optional third-party relay: CTA `cta-updated` + Q&A `wi-signal` ticks (webinar id only, no participant content); settings checkbox for Q&A push; admin-only “i” tooltip beside chat toggle (connection + last WP→Node sends + last inbound in tab); AJAX refresh of server timestamps on hover.
+* CTA socket: filter by webinar id; admin toasts `manage_options`; no `lead_id` in socket auth; relay base URL from options/localize.
+* Local backup helper: `scripts/wi-node-fly-backup.sh` (Fly status/releases/config; optional git bundle).
+
+= 4.08.01 – 2026-04-22 =
+
+**Fixes & improvements**
+
+* Campaign type (`hc` / `gb`): new webinars (manual live, auto/evergreen, AI live/evergreen) persist `campaign_type` as `gb` in campaign data; imports keep or infer type from payload; numeric clones inherit the parent type. Fixes misclassification when `add_option` ran with an empty campaign before the real save.
+* `wi_campaign_type_{id}` is mirrored into the campaign JSON (`campaign_type`) for exports and self-heal; `added_option` hook removed so empty placeholder rows no longer stamp HC.
+* One-time admin re-classification after upgrade (`wi_campaign_type_auto_classified_v2`); the dashboard “Re-classify page modes” control and admin-post handler were removed.
+* Admin bar: “+ New” menu includes **Webinar**, linking to the Create Webinar screen (`admin.php?page=webinarignition-dashboard&create`). Registered on `wp_before_admin_bar_render` so the parent `new-content` node exists; filter `wi_admin_bar_new_webinar_show` (default: `manage_options`) can override visibility.
+
+= 4.07.86 – 2026-04-22 =
+
+**Fixes & improvements**
+
+* Registration → thank-you → webinar room: lead hash, deduplicated URL parameters, master-switch redirect behaviour.
+* Campaign handling: HC/GB classification, always-protected IDs, registration routing.
+* FSE / Gutenberg registration flow, shortcode forms, assets; admin FAB deduplication.
+* Thrive and page-builder compatibility: launcher, editor, preview, FAB visibility.
+* Multi-registration campaigns on one page; auto-registration redirect robustness.
+* Admin webinars list (native tabs), shortcode notices scoped to list context, grid layout and health UX follow-ups.
+
+= 4.07.69 – 2026-04-10 =
+
+**Security & updates**
+
+* WordPress.org **free** users: install security release **4.06.09** manually (Plugins → upload, or download from wordpress.org) if your site does not auto-update; this version includes the security hardening shipped in the 4.x wp.org line.
+* Premium / Freemius builds: wp.org rollback link uses `wi_wporg_free_rollback_version_for_zip()` with floor **4.06.09** and directory cap **4.06.07** when the plugin directory lags; rollback target is never below the configured floor.
+* Auto-update policy (`wi_filter_auto_update_plugin`) applies to **both** `webinar-ignition` and `webinarignition-premium` rows regardless of Freemius load order (background updates: patch-only within the same major.minor).
+
 = 4.05.13 – 2025-10-07 =
 
 **MILESTONE: Gutenberg Templates (preparations) & Registration UX Redesign**

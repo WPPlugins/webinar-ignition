@@ -108,7 +108,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 <form class="wi-optin-form" action="#" method="post" novalidate>
 <?php
 // Add hidden fields for webinar ID and type so each form can work independently
-$webinar_type = ( isset( $webinar_data->webinar_date ) && 'AUTO' === $webinar_data->webinar_date ) ? 'evergreen' : 'live';
+$webinar_type = ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
 
 // Get the thank you page URL - prioritize custom thank you page over legacy page
 if ( ! empty( $webinar_data->custom_thankyou_page ) && get_post( $webinar_data->custom_thankyou_page ) ) {
@@ -147,7 +147,7 @@ if( is_user_logged_in() && current_user_can('activate_plugins') ) {
 			
 
 	// Manually format date and time
-	$todays_date = gmdate('mdY'); // Format: mmddyyyy
+	$todays_date = wp_date( 'mdY', time() ); // Format: mmddyyyy
 	$todays_time = current_time('Hi');  // Format: 24-hour time without colon (e.g., 0000)
 
 	// Get and sanitize the website URL
@@ -172,17 +172,15 @@ if ( isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['first'] ) );
 }
 ?>
-<p 
+<p
 	class="wi-required-text"
-	<?php 
+	<?php
 		// Apply inline contrast color if available
 		if ( ! empty( $wi_shortcode_contrast_color ) ) {
 			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
 		}
 	?>
->
-	<?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?>
-</p>
+><?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?></p>
 
 
 <?php
@@ -266,7 +264,17 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 // <div class="wi-reg-row wi-flex wi-gap-4 wi-mb-3">
 ?>
 <?php
-    foreach ( $webinar_data->ar_fields_order as $_field ) {
+	// When Privacy Policy visibility is not "never", ensure the PP field is rendered even if the host
+	// did not add it in the form builder (gdpr_field_visibility / EU visibility only apply to this field).
+	$wi_ar_fields_order = is_array( $webinar_data->ar_fields_order ) ? $webinar_data->ar_fields_order : array();
+	$wi_gdpr_vis_order = isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only';
+	if ( ! in_array( $wi_gdpr_vis_order, array( 'always', 'eu_only', 'never' ), true ) ) {
+		$wi_gdpr_vis_order = 'eu_only';
+	}
+	if ( 'never' !== $wi_gdpr_vis_order && ! in_array( 'ar_privacy_policy', $wi_ar_fields_order, true ) ) {
+		$wi_ar_fields_order[] = 'ar_privacy_policy';
+	}
+    foreach ( $wi_ar_fields_order as $_field ) {
         if ( in_array( $_field, $alreadyAddedFields ) ) {
             continue;
         }
@@ -336,21 +344,16 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
                 } else {
                     ?>
                     <div class="wiFormGroup wiFormGroup-lg">
-					<label 
-						class="wi-label" 
+					<label
+						class="wi-label"
 						for="optName"
-						<?php 
+						<?php
 							// Apply inline contrast color if available
 							if ( ! empty( $wi_shortcode_contrast_color ) ) {
 								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
 							}
 						?>
-					>
-						<?php esc_html_e( 'First Name', 'webinar-ignition' ); ?>
-						<?php if ( $required ) : ?>
-							<span aria-hidden="true">*</span>
-						<?php endif; ?>
-					</label>
+					><?php esc_html_e( 'First Name', 'webinar-ignition' ); ?><?php if ( $required ) : ?><span aria-hidden="true">*</span><?php endif; ?></label>
 						<input 
 							type="text" 
 							class="radius testclass fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
@@ -545,26 +548,23 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 				
                 ?>
                 <div class="wiFormGroup wiFormGroup-lg">
-					<label 
-						class="wi-label" 
+					<label
+						class="wi-label"
 						for="optEmail"
-						<?php 
+						<?php
 							// Apply inline contrast color if available
 							if ( ! empty( $wi_shortcode_contrast_color ) ) {
 								echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
 							}
 						?>
-					>
-						<?php 
-							echo esc_html(
-								WebinarignitionManager::webinarignition_ar_field_translated_name(
-									'optEmail',
-									esc_html( $applang )
-								)
-							); 
-						?>
-						<span aria-hidden="true">*</span>
-					</label>
+					><?php
+						echo esc_html(
+							WebinarignitionManager::webinarignition_ar_field_translated_name(
+								'optEmail',
+								esc_html( $applang )
+							)
+						);
+						?><span aria-hidden="true">*</span></label>
 
 
 					<input 
@@ -966,16 +966,30 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					break;
 
 				case 'ar_privacy_policy':
+					$wi_gdpr_vis = isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only';
+					if ( ! in_array( $wi_gdpr_vis, array( 'always', 'eu_only', 'never' ), true ) ) {
+						$wi_gdpr_vis = 'eu_only';
+					}
+					if ( 'never' === $wi_gdpr_vis ) {
+						break;
+					}
 					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields );
-					webinarignition_showGDPRHeading( $webinar_data, $wi_shortcode_contrast_color  );
+					$wi_pp_needs_required = $is_required;
+					if ( 'eu_only' === $wi_gdpr_vis ) {
+						$is_required = false;
+					}
+					$wi_pp_wrap_style = ( 'eu_only' === $wi_gdpr_vis ) ? 'display:none;' : '';
 					?>
-					<div class="gdprConsentField gdpr-pp wiFormCheckbox wiFormCheckbox-sm">
+					<div class="wi-pp-visibility-wrap<?php echo 'eu_only' === $wi_gdpr_vis ? ' wi-pp-eu-only' : ''; ?>" <?php echo 'eu_only' === $wi_gdpr_vis ? 'data-wi-pp-eu-only="1"' : ''; ?> style="<?php echo esc_attr( $wi_pp_wrap_style ); ?>">
+					<?php webinarignition_showGDPRHeading( $webinar_data, $wi_shortcode_contrast_color ); ?>
+						<div class="gdprConsentField gdpr-pp wiFormCheckbox wiFormCheckbox-sm">
 						<input 
 							type="checkbox" 
 							name="optGDPR_PP" 
 							id="gdpr-pp"
 							class="<?php echo $is_required ? 'required' : ''; ?>" 
 							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
+							<?php echo ( $wi_pp_needs_required && 'eu_only' === $wi_gdpr_vis ) ? 'data-wi-pp-required="1"' : ''; ?>
 							
 							style="margin:4px 0 -5px;"
 						>
@@ -1000,7 +1014,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 										echo wp_kses_post($privacy_html);
 									}								?>
 
-							<?php if ( $is_required ) : ?>
+							<?php if ( $wi_pp_needs_required ) : ?>
 								<span aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
@@ -1008,6 +1022,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						<span id="gdprPPError" class="wi-error-message" role="alert">
 							<?php esc_html_e( 'You must agree to the Privacy Policy to proceed', 'webinar-ignition' ); ?>
 						</span>
+					</div>
 					</div>
 
 					<?php
@@ -1129,22 +1144,33 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 	switch_to_locale( $webinar_data->webinar_lang );
 	unload_textdomain( 'webinar-ignition' );
 	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-	$btn_color = $webinar_data->lp_optin_btn_color;
-	$color_array = webinarignition_btn_color($btn_color);
-	$hover_color = $color_array['hover_color'];
-	$text_color = $color_array['text_color'];
-	// Build style attribute only if btn_color is not empty
-	$button_style      = '';
-	$button_onmouseover = '';
-	$button_onmouseout  = '';
-	
-	if ( ! empty( $btn_color ) ) {
-		$button_style = 'style="background-color: ' . esc_attr($btn_color) . ' !important; color: ' . esc_attr($text_color) . ';"';
-		$button_onmouseover = 'onmouseover="this.style.backgroundColor=\'' . esc_attr($hover_color) . '\'"';
-	$button_onmouseout = 'onmouseout="this.style.backgroundColor=\'' . esc_attr( $btn_color ) . '\' !important;"';
+	// Opt-in fill: explicit dashboard color wins; else FSE uses theme primary + #6bba40 CSS fallback; legacy uses ss/lp_css fallback.
+	$btn_color_raw          = isset( $webinar_data->lp_optin_btn_color ) ? $webinar_data->lp_optin_btn_color : '';
+	$has_custom_optin_color = function_exists( 'webinarignition_lp_optin_btn_color_is_effective' )
+		? webinarignition_lp_optin_btn_color_is_effective( $btn_color_raw )
+		: ( '' !== trim( (string) $btn_color_raw ) );
+	$btn_color              = $has_custom_optin_color ? trim( (string) $btn_color_raw ) : '';
+	$button_style           = '';
+	$button_onmouseover     = '';
+	$button_onmouseout      = '';
+	$wi_fse_native_cta      = function_exists( 'webinarignition_use_fse_native_cta_for_registration_optin' )
+		&& webinarignition_use_fse_native_cta_for_registration_optin( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
+	$wi_optin_fse_classes   = '';
+
+	if ( $wi_fse_native_cta ) {
+		// Native block/FSE registrations use one CTA system across the whole page.
+		// Ignore stored dashboard colours here so the opt-in matches sibling buttons + hover states.
+		$wi_optin_fse_classes = ' wi-fse-primary-cta wi-optin-fse-native';
+	} elseif ( $has_custom_optin_color ) {
+		$color_array        = webinarignition_btn_color( $btn_color );
+		$hover_color        = $color_array['hover_color'];
+		$text_color         = $color_array['text_color'];
+		$button_style       = 'style="background-color: ' . esc_attr( $btn_color ) . ' !important; color: ' . esc_attr( $text_color ) . ';"';
+		$button_onmouseover = 'onmouseover="this.style.backgroundColor=\'' . esc_attr( $hover_color ) . '\'"';
+		$button_onmouseout  = 'onmouseout="this.style.backgroundColor=\'' . esc_attr( $btn_color ) . '\' !important;"';
 	}
     ?>
-	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wp-block-button__link wi-optin-submit"
+	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wi-optin-submit<?php echo esc_attr( $wi_optin_fse_classes ); ?>"
 	<?php echo wp_kses_post($button_style); ?>
     <?php echo wp_kses_post($button_onmouseover); ?>
     <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><?php echo isset($webinar_data->lp_optin_btn) ? wp_kses_post(webinarignition_display( $webinar_data->lp_optin_btn, esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ) )) : esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ); ?>

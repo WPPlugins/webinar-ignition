@@ -2,6 +2,13 @@
 
 add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts' );
 function webinarignition_enqueue_admin_scripts( $hook ) {
+	// Stand down on non-WI admin screens + third-party editors (Thrive Architect, Elementor, Divi…).
+	// Prevents WI notice CSS/JS from leaking into every wp-admin page.
+	if ( function_exists( 'webinarignition_admin_should_stand_down' )
+		&& webinarignition_admin_should_stand_down() ) {
+		return;
+	}
+
 	wp_enqueue_style( 'wi-notice-assets', WEBINARIGNITION_URL . 'css/notices-style.css', false, WEBINARIGNITION_VERSION, 'all' );
 
 	wp_enqueue_script( 'webinarignition-admin-notice-js', WEBINARIGNITION_URL . 'inc/js/admin-notice.js', array( 'jquery' ), WEBINARIGNITION_VERSION, true );
@@ -10,8 +17,14 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 		'nonce'   => wp_create_nonce( 'webinarignition-notice' ),
 	));
 
-		$assets         = WEBINARIGNITION_URL . 'inc/lp/';
-		$current_screen = get_current_screen();
+	$assets         = WEBINARIGNITION_URL . 'inc/lp/';
+	$current_screen = get_current_screen();
+	$webinar_data   = null;
+
+	// Media, editor, locale: only on WebinarIgnition admin screens (#A127 wp-admin perf).
+	if ( ! $current_screen instanceof WP_Screen || strpos( $current_screen->id, 'webinarignition' ) === false ) {
+		return;
+	}
 
 	if (
 		( $current_screen->base === 'webinarignition_page_webinarignition_settings' ) ||
@@ -25,7 +38,7 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 	wp_enqueue_media();
 
 	if ( isset( $_GET['id'] ) ) {
-		$webinar_data           = WebinarignitionManager::webinarignition_get_webinar_data( $_GET['id'] );
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $_GET['id'] );
 		if ( ! empty( $webinar_data->webinar_lang ) ) {
 			$applang = $webinar_data->webinar_lang;
 			switch_to_locale( $applang );
@@ -37,7 +50,7 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 	if ( $current_screen->base === 'toplevel_page_webinarignition-dashboard' ) :
 		// <head> css
 		wp_enqueue_style( 'google-font', '//fonts.googleapis.com/css?family=Source+Sans+Pro:400,600', array(), WEBINARIGNITION_VERSION, true );
-		wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), '2.0.84-' . time() );
+		wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), wi_asset_version( 'css/webinarignition-admin.css' ) );
 		wp_enqueue_script( 'wp-color-picker' );
 		wp_enqueue_style( 'wp-color-picker' );
 

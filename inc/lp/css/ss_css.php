@@ -70,7 +70,13 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 	<?php
 		$background_color = empty( $webinar_data->lp_sales_headline_color ) ? '#0496AC' : $webinar_data->lp_sales_headline_color;
-		$optin_btn_bg_color = empty( $webinar_data->lp_optin_btn_color ) ? '#74BB00' : $webinar_data->lp_optin_btn_color;
+		// Default matches .wi-fse-primary-cta fallback (--wp--preset--color--primary, #6bba40) when no custom opt-in color is set.
+		$optin_btn_raw      = isset( $webinar_data->lp_optin_btn_color ) ? trim( (string) $webinar_data->lp_optin_btn_color ) : '';
+		$optin_btn_bg_color = ( function_exists( 'webinarignition_lp_optin_btn_color_is_effective' ) && webinarignition_lp_optin_btn_color_is_effective( $optin_btn_raw ) )
+			? $optin_btn_raw
+			: '#6bba40';
+		$wi_lp_optin_use_dashboard_css = ! function_exists( 'webinarignition_use_fse_native_cta_for_registration_optin' )
+			|| ! webinarignition_use_fse_native_cta_for_registration_optin( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
 	?>
 
 	.ctaArea.video {
@@ -80,7 +86,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	.innerHeadline {
 		background-color: <?php echo esc_attr( $background_color ); ?>;
 	}
+	<?php if ( $wi_lp_optin_use_dashboard_css ) : ?>
 	#optinBTN, #verifyEmailBTN, .wi_arrow_button {
 		background-color: <?php echo esc_attr( $optin_btn_bg_color ); ?>;
 	}
+	<?php endif; ?>
 </style>

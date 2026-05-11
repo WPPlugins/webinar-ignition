@@ -21,11 +21,17 @@
 				}
 
 				$arCustomDateFormat = isset( $webinar_data->ar_custom_date_format ) ? $webinar_data->ar_custom_date_format : 'not-set';
-				if ( 'AUTO' !== $webinar_data->webinar_date ) {
-					$dateParts = explode( '-', $webinar_data->webinar_date );
-					$wi_webinar_date = $dateParts[2] . '-' . $dateParts[0] . '-' . $dateParts[1];
-					$wi_webinar_datetime = $wi_webinar_date . ' ' . $webinar_data->webinar_start_time;
-					$webinarignition_webinar_timestamp = strtotime( $wi_webinar_datetime );
+				if ( ! webinarignition_is_auto( $webinar_data ) ) {
+					// A046: derive timestamp from kernel (webinar_event_start_gmt or legacy fallback).
+					if ( class_exists( 'WiEventSchedule' ) ) {
+						$wi_dt_ar = WiEventSchedule::from_campaign_live( $webinar_data );
+						$webinarignition_webinar_timestamp = $wi_dt_ar ? $wi_dt_ar->getTimestamp() : 0;
+					} else {
+						$dateParts = explode( '-', $webinar_data->webinar_date );
+						$wi_webinar_date = $dateParts[2] . '-' . $dateParts[0] . '-' . $dateParts[1];
+						$wi_webinar_datetime = $wi_webinar_date . ' ' . $webinar_data->webinar_start_time;
+						$webinarignition_webinar_timestamp = strtotime( $wi_webinar_datetime );
+					}
 				} else {
 					$webinarignition_webinar_timestamp = 0;
 				}

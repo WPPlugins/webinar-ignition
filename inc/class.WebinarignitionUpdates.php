@@ -62,6 +62,15 @@ class WebinarignitionUpdates {
 		if ( empty( $webinarignition_2_12_0_update ) ) {
 			self::webinarignition_check_2_12_0_update();
 		}
+
+		// 4.08.11 — add hot-path indexes for Q&A chat polling and lead lookups.
+		// Without these every chat refresh does a full table scan of
+		// wp_webinarignition_questions and wp_webinarignition_leads, which makes
+		// webinar rooms unusable well before 600 concurrent viewers are reached.
+		$webinarignition_4_08_11_update = get_option( 'webinarignition_4_08_11_update' );
+		if ( empty( $webinarignition_4_08_11_update ) ) {
+			self::webinarignition_check_4_08_11_update();
+		}
 	}
 	private static function webinarignition_check_2_2_0_update() {
 	}
@@ -364,6 +373,14 @@ class WebinarignitionUpdates {
 		$table_name = $wpdb->prefix . 'webinarignition_webhooks';
 		$charset_collate = $wpdb->get_charset_collate();
 
+		// Hot path: schema already complete — avoid INFORMATION_SCHEMA work every request (#A127).
+		if ( $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) === $table_name
+			&& self::webinarignition_is_db_column_exist( $table_name, 'integration' )
+			&& self::webinarignition_is_db_column_exist( $table_name, 'conditions' )
+		) {
+			return;
+		}
+
 		if ( $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) != $table_name ) {
 			$sql = "CREATE TABLE `{$table_name}` (
 				  `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -494,5 +511,69 @@ class WebinarignitionUpdates {
 		}
 
 		update_option( 'webinarignition_2_12_0_update', 1 );
+	}
+
+	/**
+	 * 4.08.11 — add composite indexes to hot tables.
+	 *
+	 * The webinar room fires `webinarignition_refresh_chat_messages` every
+	 * 2 seconds per viewer. Each request runs `WHERE app_id=%d AND email=%s`
+	 * on `wp_webinarignition_questions` — with no index that is a full table
+	 * scan. At 600 concurrent viewers that is 300 RPS × full scans and the
+	 * MySQL connection pool melts long before we get there. Same story for
+	 * `wp_webinarignition_leads` which is hit on every page load.
+	 */
+	private static function webinarignition_check_4_08_11_update() {
+		global $wpdb;
+
+		$tables_indexes = array(
+			$wpdb->prefix . 'webinarignition_questions'     => array(
+				'wi_app_email'  => '(`app_id`, `email`)',
+				'wi_app_status' => '(`app_id`, `status`)',
+				'wi_parent_id'  => '(`parent_id`)',
+			),
+			$wpdb->prefix . 'webinarignition_questions_new' => array(
+				'wi_app_email'  => '(`app_id`, `email`)',
+				'wi_app_status' => '(`app_id`, `status`)',
+			),
+			$wpdb->prefix . 'webinarignition_leads'         => array(
+				'wi_app_email'  => '(`app_id`, `email`)',
+				'wi_hash_id'    => '(`hash_ID`)',
+			),
+			$wpdb->prefix . 'webinarignition_leads_evergreen' => array(
+				'wi_app_email'  => '(`app_id`, `email`)',
+				'wi_hash_id'    => '(`hash_ID`)',
+			),
+			$wpdb->prefix . 'webinarignition_users_online'  => array(
+				'wi_app_id'  => '(`app_id`)',
+				'wi_lead_id' => '(`lead_id`)',
+			),
+		);
+
+		foreach ( $tables_indexes as $table => $indexes ) {
+			$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+			if ( $exists !== $table ) {
+				continue;
+			}
+
+			$existing = $wpdb->get_results( "SHOW INDEX FROM `{$table}`", ARRAY_A );// phpcs:ignore WordPress.DB
+			$have = array();
+			if ( ! empty( $existing ) ) {
+				foreach ( $existing as $row ) {
+					if ( ! empty( $row['Key_name'] ) ) {
+						$have[ $row['Key_name'] ] = true;
+					}
+				}
+			}
+
+			foreach ( $indexes as $idx_name => $cols ) {
+				if ( isset( $have[ $idx_name ] ) ) {
+					continue;
+				}
+				$wpdb->query( "ALTER TABLE `{$table}` ADD INDEX `{$idx_name}` {$cols}" );// phpcs:ignore WordPress.DB
+			}
+		}
+
+		update_option( 'webinarignition_4_08_11_update', 1 );
 	}
 }

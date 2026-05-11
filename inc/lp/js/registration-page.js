@@ -5,28 +5,27 @@
 
     // This file is the first attempt to merge the bulk of the Javascript code that is duplicated across index.php, index_ss.php and index_cp.php,
     // into one? external file that can be reused in all 3 registration templates.
-	jQuery(document).ready(function ($) {
-		let shouldRedirect = true;
+	// jQuery(document).ready(function ($) {
+	// 	let shouldRedirect = true;
 
-		$('.wi_webinar_status').each(function () {
-			if ($(this).val() === 'not_redirect') {
-				shouldRedirect = false;
-				return false; // break the loop early
-			}
-		});
+	// 	$('.wi_webinar_status').each(function () {
+	// 		if ($(this).val() === 'not_redirect') {
+	// 			shouldRedirect = false;
+	// 			return false; // break the loop early
+	// 		}
+	// 	});
 
-		if (shouldRedirect) {
-			setTimeout(function () {
-				window.location = window.WEBINARIGNITION.home_url;
-			}, 20000);		}
-	});
+	// 	if (shouldRedirect) {
+	// 		setTimeout(function () {
+	// 			window.location = window.WEBINARIGNITION.home_url;
+	// 		}, 20000);		}
+	// });
     var initialWebinarignition = {
         webinarId: 0,
         webinarType: '',
         ajaxUrl: '',
         thankYouPageUrl: '',
         useCustomThankYouUrl: false,
-        skipThankYouPage: false,
         arUrl: 'none',
         paidCode: '',
         paymentProvider: 'unknown',
@@ -55,16 +54,50 @@
 
         },
         addQueryArg: function(arg, arg_value, url) {
-
-            if( url.indexOf('?') !== -1 ) {
-                url += '&';
-            } else {
-                url += '?';
+            if (!url) {
+                return url;
             }
-
-            url += arg + '=' + arg_value;
-
-            return url;
+            // Replace existing `arg=value` / bare `arg` in query instead of blindly appending
+            // (prevented duplicate `lid=` / `webinar=` that broke downstream TY/live redirects).
+            var qIdx = url.indexOf('?');
+            var base = qIdx === -1 ? url : url.substring(0, qIdx);
+            var query = qIdx === -1 ? '' : url.substring(qIdx + 1);
+            var hashIdx = query.indexOf('#');
+            var hash = '';
+            if (hashIdx !== -1) {
+                hash = query.substring(hashIdx);
+                query = query.substring(0, hashIdx);
+            }
+            var parts = query ? query.split('&') : [];
+            var argStr = String(arg);
+            var valStr = String(arg_value == null ? '' : arg_value);
+            var encodedName = encodeURIComponent(argStr);
+            var newPair = encodedName + '=' + encodeURIComponent(valStr);
+            var replaced = false;
+            for (var i = 0; i < parts.length; i++) {
+                if (!parts[i]) { continue; }
+                var eq = parts[i].indexOf('=');
+                var name = eq === -1 ? parts[i] : parts[i].substring(0, eq);
+                if (name === argStr || name === encodedName) {
+                    if (replaced) {
+                        parts.splice(i, 1);
+                        i--;
+                        continue;
+                    }
+                    parts[i] = newPair;
+                    replaced = true;
+                }
+            }
+            if (!replaced) {
+                parts.push(newPair);
+            }
+            var result = base;
+            var filtered = parts.filter(function(p){ return !!p; });
+            if (filtered.length) {
+                result += '?' + filtered.join('&');
+            }
+            result += hash;
+            return result;
         },
         videoFixes: function() {
             //This is to prevent auto-playing videos on Thank You page; see https://support.digitalkickstart.com/helpdesk/tickets/179864
@@ -495,7 +528,8 @@
 
             // Set current form context based on the clicked button
             wi.currentForm = $(e.currentTarget).closest('.wi-optin-form, .optinFormArea').first();
-            
+            wi.applyRegistrationCampaign(wi.getWebinarId());
+
             // Get validated data or false if validation failed
             var v = wi.validateForm();
 
@@ -625,6 +659,13 @@
         // Handle registration form submission.
         handleSubmit: function(e) {
             window.webinarignition_add_lead_auto = true;
+            if (e && e.currentTarget) {
+                var $tSubmit = $(e.currentTarget);
+                if ($tSubmit.is('#optinBTN, .wi-optin-submit')) {
+                    wi.currentForm = $tSubmit.closest('.wi-optin-form, .optinFormArea').first();
+                }
+            }
+            wi.applyRegistrationCampaign(wi.getWebinarId());
 			if($('#full_name_pot').val() != '') {
 				// If honeypot field is filled, do not proceed with email verification
 				alert(wi.translations.bot_submission);
@@ -668,6 +709,9 @@
 
             // Lead data to be saved to database.
             var currentWebinarId = wi.getWebinarId();
+            // Capture GDPR consent if a Privacy Policy checkbox is present (admin-configured `ar_privacy_policy`).
+            var $gdprPP = $formScope.find('.gdpr-pp input[type="checkbox"], input[name="optGDPR_PP"]').first();
+            var gdprPPValue = ($gdprPP.length && $gdprPP.is(':checked')) ? ($gdprPP.val() || 'yes') : '';
             var data = {
                 action: 'webinarignition_add_lead',
                 security: window.WEBINARIGNITION.nonce,
@@ -679,7 +723,8 @@
                 phone: v.phone,
                 ip: wi.userIp,
                 source: 'Optin',
-				timezone : currentTimezone
+				timezone : currentTimezone,
+				optGDPR_PP : gdprPPValue
 
             };
 
@@ -725,7 +770,7 @@
                 type: 'post',
                 url: wi.ajaxUrl,
                 data: verifyEmailData,
-                success: function (response){                    
+                success: function (response){
                     var result = $.parseJSON(response);
 
                     if(result['status'] == 'success'){
@@ -856,6 +901,19 @@
                                             wi.ajaxUrl,
                                             data,
                                             function (leadId) {
+                                            // AJAX body must be numeric id or 40-char hash only; strip accidental trailing output from plugins/notices.
+                                            // Match 40-hex FIRST: protected_lead_id hashes can start with digits (e.g. 367306abc...), and
+                                            // ^(\d+|[a-f0-9]{40}) would otherwise capture only the leading digits and break TY lookup.
+                                            if (leadId != null && typeof leadId !== 'object') {
+                                                var _raw = String(leadId).trim();
+                                                var _mHex = _raw.match(/^[a-f0-9]{40}/i);
+                                                if (_mHex) {
+                                                    leadId = _mHex[0];
+                                                } else {
+                                                    var _mNum = _raw.match(/^\d+/);
+                                                    leadId = _mNum ? _mNum[0] : _raw;
+                                                }
+                                            }
 
                                             // Set Cookie - Signed Up
                                             $.cookie('we-trk-' + currentWebinarId, leadId, {expires: 30, path: '/'});
@@ -866,28 +924,12 @@
                                             // Set unique thank you url for lead.
                                             
 
-                                            //if user chose to watch instantly, take them directly to webinar.
+                                            // Evergreen + instant_access: always redirect directly to live room.
                                             if(currentWebinarType === 'evergreen' && data['date'] === 'instant_access') {
-                                                if( wi.evergreen.skip_instant_acces_confirm_page ) {
-                                                    currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
-                                                    currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
-                                                }
-                                            } else if( data['date'] !== 'instant_access' ) {
-                                                if (wi.skipThankYouPage === true) {
-                                                    // registrant will be redirected directly to the webinar event.
-                                                    currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
-													currentThankYouUrl = initialWebinarignition.addQueryArg('webinar', '', currentThankYouUrl);
-                                                    // currentThankYouUrl = wi.webinarUrl + 'live&lid=' + leadId;
-
-                                                    if ('' !== wi.custom_webinar_page_url) {
-                                                    }
-                                                }
+                                                currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
+                                                currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
                                             }
 											currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
-                                            if( (currentWebinarType === 'live') && ( wi.live.webinar_switch == 'live' ) ){
-                                                currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
-												currentThankYouUrl = initialWebinarignition.addQueryArg('webinar', '', currentThankYouUrl);
-                                            }
 
                                             var params = new window.URLSearchParams(window.location.search);
                                             var login = params.get('login');
@@ -895,10 +937,9 @@
                                                 currentThankYouUrl = initialWebinarignition.addQueryArg('login', login, currentThankYouUrl);
                                             }
                                             currentThankYouUrl = initialWebinarignition.addQueryArg('code', code, currentThankYouUrl);
-                                            currentThankYouUrl = initialWebinarignition.addQueryArg('webinar', '', currentThankYouUrl);
                                             // AR Integration
                                             // If no AR Integration was configured we just redirect registrant to the thank you page.
-                                            if ($("#AR-INTEGRATION").length < 1 || wi.arUrl === 'none') {
+                                            if (!wi.shouldSubmitAutoresponderBeforeRedirect()) {
                                                 console.log('No AR Submission needed.');
                                                 window.location.href = currentThankYouUrl;
                                                 return;
@@ -928,7 +969,13 @@
                                                         lid: leadId
                                                     },
                                                     function (lead) {
-                                                        var leadData = JSON.parse(lead);
+                                                        var leadData;
+                                                        try {
+                                                            leadData = $.parseJSON(lead);
+                                                        } catch (errLead) {
+                                                            window.location.href = currentThankYouUrl;
+                                                            return;
+                                                        }
                                                         $("#ar-webinar-url").val(eventUrl);
 														$("#ar-webinar-user-date-time").val(data['date']+' '+data['time']+' '+data['timezone']);
                                                         $("#ar-webinar-date").val(leadData.webinar_date);
@@ -942,6 +989,8 @@
                                                         setTimeout(function() {
                                                             window.location = currentThankYouUrl;
                                                         }, 1000);
+                                                    }).fail(function () {
+                                                        window.location.href = currentThankYouUrl;
                                                     });
                                             }
 
@@ -1009,10 +1058,19 @@
                 var $dateSelect = $eventContainer.find('.webinar_start_date').first();
                 if (!$dateSelect.length) return;
 
-                // Find the associated form (usually after the eventDate)
+                // Find the associated form: stacked siblings, or same .wi-sc-hosted / column wrapper (FSE footer/columns).
                 var $form = $eventContainer.nextAll('.optinFormArea').first().find('.wi-optin-form').first();
                 if (!$form.length) {
                     $form = $eventContainer.prevAll('.optinFormArea').first().find('.wi-optin-form').first();
+                }
+                if (!$form.length) {
+                    var $host = $eventContainer.closest('.wi-sc-hosted');
+                    if ($host.length) {
+                        $form = $host.find('.optinFormArea .wi-optin-form').first();
+                    }
+                }
+                if (!$form.length) {
+                    $form = $eventContainer.closest('.wp-block-column, .elementor-widget-container, .widget').find('.optinFormArea .wi-optin-form').first();
                 }
 
                 var webinarId = $form.length ? $form.find('input[name="wi_webinar_id"]').val() : '';
@@ -1037,6 +1095,10 @@
                     // store in cache
                     wi._datesCache[webinarId] = decoded;
                     wi.populateCustomDatesField.call($dateSelect[0], decoded);
+                }).fail(function (xhr) {
+                    if (window.console && console.warn) {
+                        console.warn('WebinarIgnition: webinarignition_auto_lp_get_dates failed', xhr.status, webinarId);
+                    }
                 });
             });
         },
@@ -1332,19 +1394,12 @@
                     // currentThankYouUrl = currentThankYouUrl + '&lid=' + leadId;
                 }
 
-                if (wi.skipThankYouPage === true) {
-                    // registrant will be redirected directly to the webinar event.
-                    currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', wi.webinarUrl);
-                    currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
-
-                    // currentThankYouUrl = wi.webinarUrl + 'live&lid=' + leadId;
-                }
 
                 // AR Integration
                 // ---------------
 
                 // If no AR Integration was configured we just redirect registrant to the thank you page.
-                if ($("#AR-INTEGRATION").length < 1 || wi.arUrl === 'none') {
+                if (!wi.shouldSubmitAutoresponderBeforeRedirect()) {
                     window.location.href = currentThankYouUrl;
                     return;
                 }
@@ -1366,11 +1421,80 @@
         },
 
         init: function() {
+            // Bind registration submit first: if anything below throws (timezone libs, GDPR, etc.),
+            // we still must prevent native POST to action="#" (full page reload).
+            $(document.body)
+                .off('submit.wiOptinFp', '.wi-optin-form')
+                .on('submit.wiOptinFp', '.wi-optin-form', function (e) {
+                    e.preventDefault();
+                    wi.verifyemailsub(e);
+                });
+
             // USER TIMEZONE
-            wi.userTimezone = jstz.determine_timezone().timezone.olson_tz;
-            if( !wi.userTimezone ) {
+            try {
+                if (typeof jstz !== 'undefined' && jstz && typeof jstz.determine_timezone === 'function') {
+                    var _wiJstz = jstz.determine_timezone();
+                    wi.userTimezone = (_wiJstz && _wiJstz.timezone && _wiJstz.timezone.olson_tz) ? _wiJstz.timezone.olson_tz : '';
+                } else {
+                    wi.userTimezone = '';
+                }
+            } catch (eJstz) {
+                wi.userTimezone = '';
+            }
+            if (!wi.userTimezone) {
                 wi.userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
             }
+            wi.applyGdprFieldVisibility = function () {
+                try {
+                    var mode = (wi && wi.gdpr_field_visibility) ? String(wi.gdpr_field_visibility) : 'always';
+                    if (mode !== 'eu_only') {
+                        return;
+                    }
+                    var ids = (wi && wi.eu_tz_identifiers) ? wi.eu_tz_identifiers : [];
+                    var set = {};
+                    if (ids && ids.length) {
+                        for (var i = 0; i < ids.length; i++) {
+                            if (ids[i]) {
+                                set[String(ids[i])] = 1;
+                            }
+                        }
+                    }
+                    var tz = (wi && wi.userTimezone) ? String(wi.userTimezone) : '';
+                    if (!tz && window.Intl && Intl.DateTimeFormat) {
+                        tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                    }
+                    var webinarTz = (wi && wi.webinar_timezone_identifier) ? String(wi.webinar_timezone_identifier) : '';
+                    var visitorHit = !!(tz && set[tz]);
+                    var webinarHit = !!(webinarTz && set[webinarTz]);
+                    var domTz = '';
+                    try {
+                        var $domSel = $('#webinar_timezone').first();
+                        if ($domSel.length && $domSel.val()) {
+                            domTz = String($domSel.val());
+                        } else {
+                            var $altSel = $('.wi_webinar_timezone').filter(function () { return $(this).val(); }).first();
+                            if ($altSel.length && $altSel.val()) {
+                                domTz = String($altSel.val());
+                            }
+                        }
+                    } catch (eDom) { /* ignore */ }
+                    domTz = String(domTz || '').trim();
+                    // EU-only privacy: explicit dropdown selection wins (admin QA + participant override).
+                    // Initial UX typically mirrors browser TZ in the select, so first paint stays consistent.
+                    // With no usable DOM value, fall back to detected visitor TZ + webinar campaign TZ.
+                    var domHit = domTz !== '' && !!set[domTz];
+                    var show = (domTz !== '') ? domHit : (visitorHit || webinarHit);
+                    var $wrap = $('[data-wi-pp-eu-only="1"]');
+                    if (show) {
+                        $wrap.show();
+                        $wrap.find('input[data-wi-pp-required="1"]').prop('required', true).attr('aria-required', 'true');
+                    } else {
+                        $wrap.hide();
+                        $wrap.find('input[data-wi-pp-required="1"]').prop('required', false).removeAttr('aria-required');
+                    }
+                } catch (e) { /* ignore */ }
+            };
+            wi.applyGdprFieldVisibility();
 			// Create a function to get offset in minutes for a timezone
 			function getTimezoneOffsetMinutes(timeZone) {
 				const now = new Date();
@@ -1482,8 +1606,8 @@
                 return;
             }
 
-            // Listen for registration form submission.
-            $(document.body).on('click', '#optinBTN, .wi-optin-submit', wi.verifyemailsub);
+            // Registration submit: bound at start of init (submit.wiOptinFp) so early throws cannot skip it.
+
             $(document.body).on('click', '.verify_now', wi.handleSubmit);
 
             $(document).on('change', '.optinFormArea input.required.errorField', function() {
@@ -1501,7 +1625,7 @@
                     $(this).addClass('errorField');
                 }
             });
-			$('document').ready(function() {
+			$(document).ready(function() {
 			// Normal page load (non-popup)
 				if ($('.webinar_start_date').length && !window.customDateFieldsInit) {
 					window.customDateFieldsInit = true;
@@ -1512,6 +1636,27 @@
 				$(window).on('elementor/popup/show', function () {
 					wi.customDateFields();
 				});
+
+				// TY / block themes: footer widgets can register after first ready tick — one extra pass if dates still unloaded.
+				$(window).on('load', function () {
+					if (!$('.webinar_start_date').length) {
+						return;
+					}
+					var needsRetry = false;
+					$('.webinar_start_date').each(function () {
+						var $o = $(this).find('option:first');
+						if ($o.length && $o.val() === 'none' && /load/i.test($o.text())) {
+							needsRetry = true;
+							return false;
+						}
+					});
+					if (needsRetry) {
+						wi._datesCache = {};
+						window.customDateFieldsInit = false;
+						wi.customDateFields();
+						window.customDateFieldsInit = true;
+					}
+				});
 			
 			});
         },
@@ -1519,6 +1664,40 @@
         doARSubmit: function(leadId) {
             var target_form = $("#AR-INTEGRATION");
             HTMLFormElement.prototype.submit.call(target_form[0]);
+        },
+
+        /**
+         * True when an AR form exists on the page and this campaign has a real autoresponder endpoint.
+         * (Hidden AR markup can exist from field mapping even when arUrl is "none".)
+         */
+        shouldSubmitAutoresponderBeforeRedirect: function () {
+            if ($("#AR-INTEGRATION").length < 1) {
+                return false;
+            }
+            if (this.arUrl == null || this.arUrl === '') {
+                return false;
+            }
+            var u = String(this.arUrl).trim().toLowerCase();
+            return u !== '' && u !== 'none';
+        },
+
+        /**
+         * When several registration shortcodes/blocks share one page, each campaign has its own
+         * localized config in window.wiRegistrationCampaigns[id]. Sync wi before AJAX/redirect logic.
+         */
+        applyRegistrationCampaign: function (campaignId) {
+            var key = String(campaignId == null ? '' : campaignId);
+            if (!key) {
+                return;
+            }
+            var cfg = window.wiRegistrationCampaigns && window.wiRegistrationCampaigns[key];
+            if (!cfg) {
+                return;
+            }
+            Object.assign(wi, cfg);
+            if (typeof webinarignitionTranslations !== 'undefined') {
+                wi.translations = webinarignitionTranslations;
+            }
         }
     };
 	var playerElement = document.getElementById('wi_ctaVideoPlayer');
@@ -1621,6 +1800,9 @@ if (myPlayer) {
 			// Fallback: update all (for backward compatibility)
 			$('#timezone_user').val(selectedTimezone);
 		}
+		if (typeof wi !== 'undefined' && typeof wi.applyGdprFieldVisibility === 'function') {
+			wi.applyGdprFieldVisibility();
+		}
 		// Get webinar type and ID from the timezone select's form context
 		var $tzSelect = $(this);
 		var $tzForm = $tzSelect.closest('.optinFormArea').find('.wi-optin-form').first();
@@ -1674,6 +1856,30 @@ if (myPlayer) {
 	})
     window.customDateFieldsInit = false;
     var wi = Object.assign(initialWebinarignition, wiParsed);
-    window.addEventListener('DOMContentLoaded', wi.init);
+
+    window.wiRegistrationCampaigns = window.wiRegistrationCampaigns || {};
+    var wiBootstrapKey = String(wi.webinarId || '');
+    if (wiBootstrapKey && !window.wiRegistrationCampaigns[wiBootstrapKey]) {
+        window.wiRegistrationCampaigns[wiBootstrapKey] = $.extend(true, {}, wi);
+    }
+
+    // registration-page.js posts use window.WEBINARIGNITION.nonce; TY pages only set webinarData + minimal WEBINARIGNITION — bridge from wi / webinarData / wiRegJS.
+    window.WEBINARIGNITION = window.WEBINARIGNITION || {};
+    if (typeof window.WEBINARIGNITION.nonce === 'undefined' || !window.WEBINARIGNITION.nonce) {
+        if (wi.nonce) {
+            window.WEBINARIGNITION.nonce = wi.nonce;
+        } else if (typeof window.webinarData !== 'undefined' && window.webinarData.nonce) {
+            window.WEBINARIGNITION.nonce = window.webinarData.nonce;
+        } else if (typeof wiRegJS !== 'undefined' && wiRegJS.ajax_nonce) {
+            window.WEBINARIGNITION.nonce = wiRegJS.ajax_nonce;
+        }
+    }
+
+    // Footer-enqueued scripts often run after DOMContentLoaded already fired; never miss init.
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wi.init);
+    } else {
+        wi.init();
+    }
 
 })(jQuery);

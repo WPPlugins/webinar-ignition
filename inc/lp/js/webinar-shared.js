@@ -4,8 +4,18 @@
 
     var chatStarted = false;
     var chatBlocked = false;
+    var chatRefreshTimer = null;
+    var chatRefreshInFlight = false;
+    var chatRefreshErrorCount = 0;
+    var chatNodeHeartbeatMs = 60000;
+    var chatNodeFallbackMinMs = 5000;
+    var chatNodeFallbackMaxMs = 15000;
 
-    $('#chatQuestion').on('click', function () {
+    $(document).on('click', '#chatQuestion', function (event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
         var btn = $(this);
 
         var question = $("#question").val().trim();
@@ -73,6 +83,8 @@
                 console.log(response);
             });
         }
+
+        return false;
     });
 
     $(document).ready(function () {
@@ -107,73 +119,178 @@
                     appendChatMessage(message);
                 });
 
-                $("#chatQAMessages").scrollTop($("#chatQAMessages")[0].scrollHeight);
+                scrollChatToBottom();
 
                 chatStarted = true;
             }
 
-            refreshChatMessages();
+            scrollChatToBottom();
+            scheduleChatRefresh(getNextChatRefreshDelay());
         }, function(response) {
             console.log(response);
         });
     }
 
+    function getChatBasePeriod() {
+        var chatQArea = $('#chatQArea');
+        var period = parseInt(chatQArea.data('refresh'), 10) * 1000;
+
+        return period > 0 ? period : 2000;
+    }
+
+    function getNodeConnectionStatus() {
+        if (
+            window.wiLiveCtaManager &&
+            typeof window.wiLiveCtaManager.getConnectionStatus === 'function'
+        ) {
+            return window.wiLiveCtaManager.getConnectionStatus();
+        }
+
+        return null;
+    }
+
+    function isNodeRelayEnabled() {
+        var wi = window.WEBINARIGNITION || {};
+        return wi.enable_third_party_server === 1 ||
+            wi.enable_third_party_server === '1' ||
+            wi.enable_third_party_server === true;
+    }
+
+    function isNodeChatHealthy() {
+        var status = getNodeConnectionStatus();
+
+        return isNodeRelayEnabled() &&
+            !!status &&
+            (status.isConnected || status.state === 'authenticated');
+    }
+
+    function getNextChatRefreshDelay() {
+        var basePeriod = getChatBasePeriod();
+
+        if (isNodeChatHealthy()) {
+            return Math.max(chatNodeHeartbeatMs, basePeriod * 15);
+        }
+
+        if (isNodeRelayEnabled()) {
+            return Math.min(
+                chatNodeFallbackMaxMs,
+                Math.max(chatNodeFallbackMinMs, basePeriod) * Math.max(1, chatRefreshErrorCount + 1)
+            );
+        }
+
+        return basePeriod;
+    }
+
+    function scheduleChatRefresh(delay) {
+        if (chatRefreshTimer) {
+            clearTimeout(chatRefreshTimer);
+        }
+
+        chatRefreshTimer = setTimeout(function() {
+            refreshChatMessages();
+        }, delay);
+    }
+
+    function getLastMessageId() {
+        var last_message = false;
+        var last_message_container = $('#chatQAMessages .wi_msg_container:last-child');
+
+        if (last_message_container.length) {
+            last_message = $(last_message_container[0]).data('id');
+        }
+
+        return last_message;
+    }
+
+    function buildChatRefreshData() {
+        var chatQArea = $('#chatQArea');
+        var data = {
+            action: 'webinarignition_refresh_chat_messages',
+            app_id: chatQArea.data('app_id'),
+            email: chatQArea.data('email'),
+            security: wiJsObj.ajax_nonce
+        };
+        var last_message = getLastMessageId();
+
+        if (last_message) {
+            data.last_message = last_message;
+        }
+
+        return data;
+    }
+
+    function handleChatRefreshResponse(response) {
+        if (response.chat_messages && response.chat_messages.length) {
+            $.each(response.chat_messages, function(i, message) {
+                appendChatMessage(message);
+            });
+
+            scrollChatToBottom();
+        }
+
+        if (response.chat_messages_deleted && response.chat_messages_deleted.length) {
+            deleteChatMessages(response.chat_messages_deleted);
+        }
+    }
+
+    function scrollChatToBottom() {
+        var messages = $('#chatQAMessages');
+        if (!messages.length || !messages[0]) {
+            return;
+        }
+
+        function applyScroll() {
+            messages.scrollTop(messages[0].scrollHeight);
+        }
+
+        applyScroll();
+        if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(applyScroll);
+        }
+        setTimeout(applyScroll, 80);
+    }
+
     function refreshChatMessages() {
         var chatQArea = $('#chatQArea');
         if (!chatQArea.length) return true;
-        var period = chatQArea.data('refresh') * 1000;
 
         if (!chatStarted) {
-            setTimeout(function() {
-                refreshChatMessages();
-            }, period);
+            scheduleChatRefresh(getNextChatRefreshDelay());
+        } else if (chatRefreshInFlight) {
+            scheduleChatRefresh(getNextChatRefreshDelay());
         } else {
-            var email = chatQArea.data('email');
-            var app_id = chatQArea.data('app_id');
-            var lead = $("#leadID").val();
-            var last_message = false;
-
-            var last_message_container = $('#chatQAMessages .wi_msg_container:last-child');
-
-            if (last_message_container.length) {
-                last_message = $(last_message_container[0]).data('id');
-            }
-
-            var data = {
-                action: 'webinarignition_refresh_chat_messages',
-                app_id: app_id,
-                email: email,
-                security: wiJsObj.ajax_nonce
-            };
-
-            if (last_message) {
-                data.last_message = last_message;
-            }
-
-            ajaxRequest(data, function(response) {
-                if (response.chat_messages && response.chat_messages.length) {
-                    $.each(response.chat_messages, function(i, message) {
-                        appendChatMessage(message);
-                    });
-
-                    $("#chatQAMessages").scrollTop($("#chatQAMessages")[0].scrollHeight);
-                }
-
-                if (response.chat_messages_deleted && response.chat_messages_deleted.length) {
-                    deleteChatMessages(response.chat_messages_deleted);
-                }
-
-                setTimeout(function() {
-                    refreshChatMessages();
-                }, period);
+            chatRefreshInFlight = true;
+            ajaxRequest(buildChatRefreshData(), function(response) {
+                chatRefreshErrorCount = 0;
+                chatRefreshInFlight = false;
+                handleChatRefreshResponse(response);
+                scheduleChatRefresh(getNextChatRefreshDelay());
             }, function(response) {
-                setTimeout(function() {
-                    refreshChatMessages();
-                }, period);
-
+                chatRefreshErrorCount++;
+                chatRefreshInFlight = false;
+                scheduleChatRefresh(getNextChatRefreshDelay());
                 console.log(response);
             });
         }
+    }
+
+    function refetchChatMessagesFromNodeTick() {
+        if (chatRefreshInFlight) {
+            return;
+        }
+
+        chatRefreshInFlight = true;
+        ajaxRequest(buildChatRefreshData(), function (response) {
+            chatRefreshErrorCount = 0;
+            chatRefreshInFlight = false;
+            handleChatRefreshResponse(response);
+            scheduleChatRefresh(getNextChatRefreshDelay());
+        }, function (response) {
+            chatRefreshErrorCount++;
+            chatRefreshInFlight = false;
+            scheduleChatRefresh(getNextChatRefreshDelay());
+            console.log(response);
+        });
     }
 
     function ajaxRequest(data, cb, cbError) {
@@ -209,11 +326,17 @@
                     } else {
                         if (decoded.message) {
                             // alert(decoded.message);
-							let currentUrl = window.location.href;
-    
-							// Remove variables (query string)
-							let cleanUrl = currentUrl.split('?')[0];
-							window.location.href = cleanUrl;
+                            // Guard: only strip-URL-redirect when a ?lid= is present.
+                            // Without lid the visitor has no valid session; redirecting to the
+                            // base URL just reloads the same error → infinite loop (e.g. HCR
+                            // room visited during countdown without a lead id).
+                            const _hasLidParam = window.location.search.indexOf('lid=') !== -1;
+                            if (_hasLidParam) {
+                                let currentUrl = window.location.href;
+                                // Remove variables (query string)
+                                let cleanUrl = currentUrl.split('?')[0];
+                                window.location.href = cleanUrl;
+                            }
                         }
 
                         if (typeof cbError === 'function') {
@@ -239,9 +362,43 @@
         }
     }
 
+    /**
+     * Q&A chat bubbles: tint = same RGB as #chatQuestion CTA fill at 30% opacity (not a separate hex).
+     * Falls back to #chatQAMessages data-wimsg-* when submit is absent (e.g. non-chat layouts).
+     */
+    function wiChatBubblePaintFromSubmit() {
+        var submit = document.getElementById('chatQuestion');
+        var fallbackBg = $('#chatQAMessages').data('wimsg-bg');
+        var fallbackColor = $('#chatQAMessages').data('wimsg-color');
+        if (!submit || typeof window.getComputedStyle !== 'function') {
+            return { bg: fallbackBg, color: fallbackColor };
+        }
+        var cs = window.getComputedStyle(submit);
+        var raw = cs.backgroundColor;
+        if (!raw || raw === 'transparent' || raw === 'rgba(0, 0, 0, 0)') {
+            raw = cs.getPropertyValue('background-color');
+        }
+        var m = String(raw || '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/);
+        if (!m) {
+            return { bg: fallbackBg, color: fallbackColor };
+        }
+        var r = Math.round(parseFloat(m[1]));
+        var g = Math.round(parseFloat(m[2]));
+        var b = Math.round(parseFloat(m[3]));
+        var labelColor = cs.color || fallbackColor;
+        return {
+            bg: 'rgba(' + r + ',' + g + ',' + b + ',0.3)',
+            color: labelColor || fallbackColor
+        };
+    }
+
     function appendChatMessage(message) {
         var messages_container = $('#chatQAMessages');
         var type = 'outgoing';
+
+        if (message.ID && $('#wi_msg_' + message.ID).length) {
+            return;
+        }
 
         if (message.type) {
             type = message.type;
@@ -271,9 +428,10 @@
             html += '</div>';
 
         messages_container.append(html);
-        var answerBgColor = $('#chatQAMessages').data('wimsg-bg');
-        var answerTextColor = $('#chatQAMessages').data('wimsg-color');
-    
+        var paint = wiChatBubblePaintFromSubmit();
+        var answerBgColor = paint.bg || $('#chatQAMessages').data('wimsg-bg');
+        var answerTextColor = paint.color || $('#chatQAMessages').data('wimsg-color');
+
         // Apply styles dynamically to the chat messages
         $('#chatQAMessages .wi_msg').css({
             'background-color': answerBgColor,
@@ -286,6 +444,29 @@
         });
 
     }
+
+    /**
+     * Node relay tick: refetch chat deltas via WordPress (no chat text over Node).
+     */
+    $(document.body).on('wi_node_questions_tick', function (e, payload) {
+        var chatQArea = $('#chatQArea');
+        if (!chatQArea.length || !chatStarted) {
+            return;
+        }
+        var app_id = chatQArea.data('app_id');
+        if (!payload || String(payload.webinar_id) !== String(app_id)) {
+            return;
+        }
+
+        if (payload.scope === 'lead' && payload.lead_hash) {
+            var leadHash = String(chatQArea.data('lead-hash') || '');
+            if (!leadHash || String(payload.lead_hash) !== leadHash) {
+                return;
+            }
+        }
+
+        refetchChatMessagesFromNodeTick();
+    });
 })(jQuery);
 
 // Countdown timer

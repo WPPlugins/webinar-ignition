@@ -9,21 +9,39 @@ var ip = window.WEBINARIGNITION.ip;
 var lid = window.WEBINARIGNITION.lid;
 var globalOffset = 0;
 var isPreview = new URLSearchParams(window.location.search).has('preview');
-var $is_webinar_page = window.WEBINARIGNITION.is_webinar_page;
-var $is_alt_webinar_page = window.WEBINARIGNITION.is_alt_webinar_page;
+	var $is_webinar_page = window.WEBINARIGNITION.is_webinar_page;
+	var $is_alt_webinar_page = window.WEBINARIGNITION.is_alt_webinar_page;
+	// Live console (?console) is host/admin context — do not run attendee leave tracking there.
+	var wiIsLiveConsole = false;
+	try {
+		wiIsLiveConsole = new URLSearchParams(window.location.search).has('console');
+	} catch (e) {
+		wiIsLiveConsole = /\b[?&]console(?:=|&|$)/.test(window.location.search);
+	}
 
 	jQuery.expr.pseudos.parents = function (a, i, m) {
 		return jQuery(a).parents(m[3]).length < 1;
 	};
 
 	(function ($) {
-		if ( $.trim(lead_info) !== '' && ( $is_webinar_page || $is_alt_webinar_page ) ) {
-			
-			$(window).on('beforeunload', function(e) {
-				e.preventDefault();
+		if (
+			! wiIsLiveConsole &&
+			$.trim(lead_info) !== '' &&
+			( $is_webinar_page || $is_alt_webinar_page )
+		) {
+			var wiLeadCompleteSent = false;
+			function wiMaybeMarkLeadComplete() {
+				if (wiLeadCompleteSent) {
+					return;
+				}
+				wiLeadCompleteSent = true;
 				webinarignition_mark_lead_status('complete');
-
-				return null;
+			}
+			window.addEventListener('pagehide', wiMaybeMarkLeadComplete);
+			document.addEventListener('visibilitychange', function () {
+				if (document.visibilityState === 'hidden') {
+					wiMaybeMarkLeadComplete();
+				}
 			});
 		}
 

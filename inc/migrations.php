@@ -226,7 +226,124 @@ function webinarignition_smtp_migration() {
 	}//end if
 }
 
+// Migration 13: auto-classify existing registration pages as gutenberg (WI-created) or gb_sc_custom (admin-linked).
+// Runs on 'init' priority 1 so all plugin files (including wi-page-mode-admin.php) are loaded.
+if ( $webinarignition_db_version < 13 ) {
+	add_action( 'init', 'wi_migration_13_auto_classify', 1 );
+}
 
+// Migration 14: content-aware reclassification + initial unlinked SC page index.
+// Must run AFTER Migration 13 (both at init:1 — 13 bumps DB to 13 first, then 14 runs).
+if ( $webinarignition_db_version < 14 ) {
+	add_action( 'init', 'wi_migration_14_scan_and_fix', 1 );
+}
+
+if ( ! function_exists( 'wi_migration_13_auto_classify' ) ) {
+	function wi_migration_13_auto_classify() {
+		if ( (int) get_option( 'webinarignition_db_version' ) >= 13 ) {
+			return;
+		}
+		if ( function_exists( 'wi_auto_classify_registration_pages' ) ) {
+			global $wpdb;
+			$rows = $wpdb->get_col(// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+			);
+			foreach ( $rows as $option_name ) {
+				$cid = (int) str_replace( 'webinarignition_campaign_', '', $option_name );
+				if ( $cid > 0 ) {
+					wi_auto_classify_registration_pages( $cid );
+				}
+			}
+		}
+		update_option( 'webinarignition_db_version', 13 );
+	}
+}
+
+
+
+if ( ! function_exists( 'wi_migration_14_scan_and_fix' ) ) {
+	/**
+	 * Fix pages mis-classified as 'gutenberg' by Migration 13 and build the initial unlinked SC index.
+	 *
+	 * A page is mis-classified when it is NOT truly WI-created (no _wi_created_by_wi, not a wizard
+	 * slot, no webinarignition_registration_page_number) but contains a [wi_webinar_block block="reg_…"
+	 * or "ty_…"] shortcode.  Those pages should be 'gb_sc_custom' — WI steps aside, the shortcode
+	 * handles rendering, the active theme provides the layout.
+	 */
+	function wi_migration_14_scan_and_fix() {
+		if ( (int) get_option( 'webinarignition_db_version' ) >= 14 ) {
+			return;
+		}
+
+		// Collect wizard-slot IDs across all campaigns.
+		$wizard_ids = function_exists( 'wi_collect_all_wizard_created_page_ids' )
+			? wi_collect_all_wizard_created_page_ids()
+			: array();
+
+		// Fix mis-classified pages: 'gutenberg' but not truly WI-created AND has reg/ty shortcode.
+		global $wpdb;
+		$page_ids = $wpdb->get_col( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			"SELECT DISTINCT pm.post_id
+			   FROM {$wpdb->postmeta} pm
+			   JOIN {$wpdb->posts}    p ON p.ID = pm.post_id
+			  WHERE pm.meta_key   = %s
+			    AND pm.meta_value = %s
+			    AND p.post_type   = %s",
+			'_wi_page_mode',
+			'gutenberg',
+			'page'
+		) );
+		foreach ( $page_ids as $raw_pid ) {
+			$pid = (int) $raw_pid;
+			if ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid, $wizard_ids ) ) {
+				continue; // WI wizard created this page — keep gutenberg.
+			}
+			$content = get_post_field( 'post_content', $pid );
+			if ( preg_match( '/\[wi_webinar_block\b[^\]]*\bblock=["\'](?:reg_|ty_)/', $content ) ) {
+				update_post_meta( $pid, '_wi_page_mode', 'gb_sc_custom' );
+			}
+		}
+
+		// Build the initial unlinked SC pages index (runs once; save_post keeps it current afterwards).
+		if ( function_exists( 'wi_rescan_all_pages_for_unlinked_shortcodes' ) ) {
+			wi_rescan_all_pages_for_unlinked_shortcodes();
+		}
+
+		update_option( 'webinarignition_db_version', 14 );
+	}
+}
+
+// Migration 15: one-time — set Privacy Policy checkbox visibility to EU/EEA/UK/CH for campaigns that still used legacy "always" or had no explicit value.
+if ( $webinarignition_db_version < 15 ) {
+	add_action( 'init', 'wi_migration_15_gdpr_field_visibility_eu_default', 1 );
+}
+
+if ( ! function_exists( 'wi_migration_15_gdpr_field_visibility_eu_default' ) ) {
+	/**
+	 * Move existing webinars off implicit "always" to "eu_only". Preserves explicit "never" and "eu_only".
+	 */
+	function wi_migration_15_gdpr_field_visibility_eu_default() {
+		if ( (int) get_option( 'webinarignition_db_version' ) >= 15 ) {
+			return;
+		}
+		global $wpdb;
+		$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+		);
+		foreach ( $rows as $option_name ) {
+			$data = get_option( $option_name, false );
+			if ( ! is_object( $data ) ) {
+				continue;
+			}
+			$cur = isset( $data->gdpr_field_visibility ) ? sanitize_key( (string) $data->gdpr_field_visibility ) : '';
+			if ( '' === $cur || 'always' === $cur || ! in_array( $cur, array( 'always', 'eu_only', 'never' ), true ) ) {
+				$data->gdpr_field_visibility = 'eu_only';
+				update_option( $option_name, $data );
+			}
+		}
+		update_option( 'webinarignition_db_version', 15 );
+	}
+}
 
 add_action( 'admin_notices', 'webinarignition_smtp_migration_admin_notice' );
 
