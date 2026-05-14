@@ -567,7 +567,14 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 		$autoDate_info     = explode( ' ', $lead->date_picked_and_live );
 		$webinarDateObject = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
 	} elseif ( property_exists( $webinar_data, 'lp_schedule_type' ) && 'fixed' === $webinar_data->lp_schedule_type ) {
-		$webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $webinar_data->auto_date_fixed_submit, new DateTimeZone( 'UTC' ) );
+		$ds = isset( $webinar_data->auto_date_fixed_submit ) ? trim( (string) $webinar_data->auto_date_fixed_submit ) : '';
+		if ( '' === $ds && isset( $webinar_data->auto_date_fixed ) ) {
+			$ds = trim( (string) $webinar_data->auto_date_fixed );
+		}
+		$webinarDateObject = DateTime::createFromFormat( 'Y-m-d', $ds, new DateTimeZone( 'UTC' ) );
+		if ( false === $webinarDateObject ) {
+			$webinarDateObject = DateTime::createFromFormat( 'm-d-Y', $ds, new DateTimeZone( 'UTC' ) );
+		}
 	} else {
 		if ( property_exists( $webinar_data, 'webinar_date' ) ) {
 			if ( $lead && is_array( $lead ) && array_key_exists( 'lead_browser_and_os', $lead ) ) {
@@ -914,8 +921,14 @@ function webinarignition_convert_wp_to_js_time_format( $wp_time_format = '' ) {
  * @return mixed|string
  */
 function webinarignition_get_webinar_timezone( $webinar_data, $user_js_detected_timezone, $lead = null ) {
-	$webinar_time_zone = wp_timezone_string(); // Set wp timezone by default
+	// Live / one-time events: wall clock + stored GMT are defined in the campaign timezone — not the lead's browser TZ.
+	if ( ! empty( $webinar_data ) && function_exists( 'webinarignition_is_auto' ) && ! webinarignition_is_auto( $webinar_data ) ) {
+		if ( ! empty( $webinar_data->webinar_timezone ) && class_exists( 'WiEventSchedule' ) ) {
+			return WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone );
+		}
+		return wp_timezone_string();
+	}
 
-	// Delegate to kernel for proper IANA normalisation in all cases.
+	// Evergreen: delegate to kernel for proper IANA normalisation (fixed vs user-specific slot).
 	return WiEventSchedule::evergreen_effective_tz( $webinar_data, $user_js_detected_timezone, $lead );
 }

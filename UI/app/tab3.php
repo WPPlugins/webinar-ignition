@@ -1936,7 +1936,7 @@ esc_html_e( 'auto-added', 'webinar-ignition' );
 ?></span>
 									</div>
 									<div class="inputTitleHelp"><?php 
-esc_html_e( 'Heading above GDPR fields on the registration form. The Privacy Policy checkbox is appended at the end of the field list when visibility is not "Never".', 'webinar-ignition' );
+esc_html_e( 'Heading above the Privacy Policy checkbox on the registration form. Map the checkbox to your AR field below. The checkbox is appended at the end of the field list when visibility is not "Never". When it is shown, participants must accept it (required).', 'webinar-ignition' );
 ?></div>
 								</div>
 
@@ -1946,6 +1946,43 @@ esc_html_e( 'Ex. Please confirm that you', 'webinar-ignition' );
 ?>" type="text" name="gdpr_heading" id="gdpr_heading" value="<?php 
 echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
 ?>">
+								</div>
+
+								<?php 
+$wi_gvis = ( isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only' );
+if ( !in_array( $wi_gvis, array('always', 'eu_only', 'never'), true ) ) {
+    $wi_gvis = 'always';
+}
+$wi_pp_ar_map = ( property_exists( $webinar_data, 'ar_privacy_policy' ) && !is_array( $webinar_data->ar_privacy_policy ) ? (string) $webinar_data->ar_privacy_policy : '' );
+?>
+
+								<div class="wi-gdpr-pp-ar-slot" style="width:100%;margin-bottom:14px;padding-top:10px;border-top:1px solid #e0e0e0;">
+									<div class="field-block--table" style="margin-bottom:10px;">
+										<div class="field-block field-block--cell">
+											<small class="sublabel" style="background: #0074A2; color: white; border: none;"><?php 
+esc_html_e( 'Field Type (Visible):', 'webinar-ignition' );
+?></small>
+											<input type="text" class="fieldblock field__ar-label" value="<?php 
+echo esc_attr( __( 'Privacy Policy', 'webinar-ignition' ) );
+?>" disabled="disabled"/>
+										</div>
+										<div class="field-block field-block--cell">
+											<small class="sublabel"><?php 
+esc_html_e( 'Map to AR Form Field', 'webinar-ignition' );
+?> (<span>optGDPR_PP</span>):</small>
+											<select class="fieldblock field__ar-mapping" id="wi_gdpr_pp_ar_mapping" data-wi-initial-mapping="<?php 
+echo esc_attr( $wi_pp_ar_map );
+?>">
+												<option value=""><?php 
+esc_html_e( '* Not mapped', 'webinar-ignition' );
+?></option>
+											</select>
+										</div>
+									</div>
+									<div class="hidden">
+										<input type="hidden" class="field__ar-name" value="ar_privacy_policy" autocomplete="off" />
+										<input type="hidden" class="field__label-name" value="lp_optin_privacy_policy" autocomplete="off" />
+									</div>
 								</div>
 
 								<div style="width:100%;margin-bottom:14px;padding-top:10px;border-top:1px solid #e0e0e0;">
@@ -1961,19 +1998,21 @@ echo ( isset( $webinar_data->lp_optin_privacy_policy ) ? esc_textarea( $webinar_
 									<small style="color:#888;font-size:11px;"><?php 
 esc_html_e( 'e.g.', 'webinar-ignition' );
 ?> I agree to the <a href="#">Privacy Policy</a></small>
-									<div style="margin-top:8px;">
-										<?php 
-$wi_pp_req = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_privacy_policy', $webinar_data->ar_required_fields, true );
-?>
-										<label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-											<input type="checkbox" id="wi_pp_required_toggle" class="required_ar" value="1" <?php 
-checked( $wi_pp_req );
-?> style="width:16px;height:16px;" />
-											<span><?php 
-esc_html_e( 'Required?', 'webinar-ignition' );
+									<p class="wi-pp-required-hint" style="margin:10px 0 0;font-size:12px;color:#555;">
+										<span class="wi-pp-hint-never" style="display:<?php 
+echo ( 'never' === $wi_gvis ? 'inline' : 'none' );
+?>;"><?php 
+esc_html_e( 'Visibility is set to "Never": the checkbox is not shown and consent is not required. You can still edit the text and mapping for later use.', 'webinar-ignition' );
 ?></span>
-										</label>
-									</div>
+										<span class="wi-pp-hint-visible" style="display:<?php 
+echo ( 'never' === $wi_gvis ? 'none' : 'inline' );
+?>;"><?php 
+esc_html_e( 'When the checkbox is shown on the registration form, participants must accept it (required). This matches your visibility setting below.', 'webinar-ignition' );
+?></span>
+									</p>
+									<input type="checkbox" id="wi_pp_required_toggle" class="required_ar" value="1" <?php 
+checked( 'never' !== $wi_gvis );
+?> style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;" tabindex="-1" aria-hidden="true" />
 								</div>
 
 								<div class="wi-gdpr-visibility-block" style="padding-top:12px;border-top:1px solid #e0e0e0;">
@@ -1984,10 +2023,6 @@ esc_html_e( 'Privacy Policy checkbox visibility', 'webinar-ignition' );
 esc_html_e( 'Controls when the Privacy Policy checkbox appears on the registration form. "EU / EEA / UK / CH only" uses the visitor\'s browser timezone as a heuristic, not legal proof. If the webinar timezone you select for this webinar is in the EU/EEA/UK/CH list, the checkbox is shown to all visitors (same list as the admin hint on the timezone field).', 'webinar-ignition' );
 ?></div>
 									<?php 
-$wi_gvis = ( isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only' );
-if ( !in_array( $wi_gvis, array('always', 'eu_only', 'never'), true ) ) {
-    $wi_gvis = 'always';
-}
 $wi_gvis_opts = array(
     'always'  => esc_html__( 'Always', 'webinar-ignition' ),
     'eu_only' => esc_html__( 'EU / EEA / UK / CH only', 'webinar-ignition' ),

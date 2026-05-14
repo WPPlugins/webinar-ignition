@@ -30,14 +30,17 @@ $webinarTime     = '';
 $lead_timezone   = isset( $webinar_data->webinar_timezone ) && class_exists( 'WiEventSchedule' )
 	? WiEventSchedule::normalize_tz( (string) $webinar_data->webinar_timezone )
 	: ( isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : '' );
-$webinar_duration = 60;
 
 $webinar_type = ( webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
 
+$webinar_duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
+if ( $webinar_duration <= 0 ) {
+	$webinar_duration = 60;
+}
+
 if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead ) ) {
 	if ( 'live' === $webinar_type ) {
-		$webinar_duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
-		$dt               = WiEventSchedule::from_campaign_live( $webinar_data );
+		$dt = WiEventSchedule::from_campaign_live( $webinar_data );
 		if ( $dt ) {
 			$lead_tz_raw = ! empty( $lead->lead_browser_and_os ) ? (string) $lead->lead_browser_and_os : (string) $webinar_data->webinar_timezone;
 			$iana        = WiEventSchedule::normalize_tz( $lead_tz_raw );
@@ -56,9 +59,19 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 		}
 	} elseif ( isset( $webinar_data->lp_schedule_type ) && 'fixed' === $webinar_data->lp_schedule_type ) {
 		$dt_fixed = WiEventSchedule::parse_fixed_evergreen_submit( $webinar_data );
-		if ( $dt_fixed && ! empty( $lead->lead_timezone ) ) {
-			$iana     = WiEventSchedule::normalize_tz( (string) $lead->lead_timezone );
-			$lead_dtz = new DateTimeZone( $iana );
+		if ( $dt_fixed ) {
+			$tz_pick = '';
+			if ( ! empty( $lead->lead_timezone ) ) {
+				$tz_pick = (string) $lead->lead_timezone;
+			} elseif ( ! empty( $webinar_data->auto_timezone_fixed ) ) {
+				$tz_pick = (string) $webinar_data->auto_timezone_fixed;
+			} elseif ( ! empty( $webinar_data->webinar_timezone ) ) {
+				$tz_pick = (string) $webinar_data->webinar_timezone;
+			} else {
+				$tz_pick = 'UTC';
+			}
+			$iana     = WiEventSchedule::normalize_tz( $tz_pick );
+			$lead_dtz = WiEventSchedule::make_dtz( $iana );
 
 			$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
 			$time_format = ! empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' );
@@ -66,10 +79,10 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 				$time_format = get_option( 'time_format', 'H:i' );
 			}
 
-			$ts            = $dt_fixed->getTimestamp();
-			$date          = WiEventSchedule::format_for_display( $ts, $date_format, $lead_dtz );
-			$webinarTime   = WiEventSchedule::format_for_display( $ts, $time_format, $lead_dtz );
-			$lead_timezone = $iana;
+			$ts              = $dt_fixed->getTimestamp();
+			$date            = WiEventSchedule::format_for_display( $ts, $date_format, $lead_dtz );
+			$webinarTime     = WiEventSchedule::format_for_display( $ts, $time_format, $lead_dtz );
+			$lead_timezone   = $iana;
 		}
 	} else {
 		$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
@@ -116,7 +129,7 @@ $sub = ! empty( $webinar_data->lp_webinar_subheadline )
 echo esc_html( $sub );
 ?>
 			·
-			<?php if ( 'live' === $webinar_type ) { ?>
+			<?php if ( $webinar_duration > 0 ) { ?>
 				<?php
 				/* translators: %s: Webinar duration in minutes. */
 				echo esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), (string) $webinar_duration ) );

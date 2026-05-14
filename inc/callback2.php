@@ -181,6 +181,7 @@ function webinarignition_create_callback() {
     $clone = ( isset( $_POST['cloneapp'] ) ? sanitize_text_field( wp_unslash( $_POST['cloneapp'] ) ) : null );
     $template_names = array();
     $importcode = ( isset( $_POST['importcode'] ) ? $_POST['importcode'] : null );
+    $maintitle = ( !empty( $_POST['webinarURLName2'] ) ? sanitize_text_field( wp_unslash( $_POST['webinarURLName2'] ) ) : sanitize_text_field( wp_unslash( $_POST['appname'] ?? '' ) ) );
     if ( 'import' === $clone || 'ailive' === $clone || 'aievergreen' === $clone ) {
         $clean = preg_replace( '/^\\xEF\\xBB\\xBF/', '', trim( $importcode ) );
         // Fix escaped quotes
@@ -740,6 +741,7 @@ function webinarignition_create_callback() {
             'footer_code_ty'                             => '',
             'live_stats'                                 => '',
             'wp_head_footer'                             => '',
+            'asset_guard_allowed_plugins'                => '',
             'email_signup'                               => '',
             'email_notiff_1'                             => '',
             'email_notiff_2'                             => '',
@@ -1253,6 +1255,7 @@ function webinarignition_create_callback() {
             'footer_code_ty'                             => '',
             'live_stats'                                 => '',
             'wp_head_footer'                             => '',
+            'asset_guard_allowed_plugins'                => '',
             'email_signup'                               => '',
             'email_notiff_1'                             => '',
             'email_notiff_2'                             => '',
@@ -2272,6 +2275,22 @@ function webinarignition_edit_callback() {
         $wi_gv = 'eu_only';
     }
     $object->gdpr_field_visibility = $wi_gv;
+    // Privacy Policy checkbox: required whenever it can be shown (not "Never").
+    $wi_ar_req = ( isset( $object->ar_required_fields ) ? $object->ar_required_fields : array() );
+    if ( is_string( $wi_ar_req ) ) {
+        $wi_ar_req_maybe = maybe_unserialize( $wi_ar_req );
+        $wi_ar_req = ( is_array( $wi_ar_req_maybe ) ? $wi_ar_req_maybe : array() );
+    }
+    if ( !is_array( $wi_ar_req ) ) {
+        $wi_ar_req = array();
+    }
+    $wi_ar_req = array_values( array_unique( array_map( 'strval', $wi_ar_req ) ) );
+    if ( 'never' === $wi_gv ) {
+        $wi_ar_req = array_values( array_diff( $wi_ar_req, array('ar_privacy_policy') ) );
+    } elseif ( !in_array( 'ar_privacy_policy', $wi_ar_req, true ) ) {
+        $wi_ar_req[] = 'ar_privacy_policy';
+    }
+    $object->ar_required_fields = $wi_ar_req;
     if ( strpos( $object->webinar_date, '-' ) ) {
         $fullDate = explode( '-', $object->webinar_date );
     } else {
@@ -2458,6 +2477,9 @@ function webinarignition_edit_callback() {
         if ( $wi_hc_room_page_id > 0 ) {
             $object->custom_webinar_page = (string) $wi_hc_room_page_id;
             $object->high_capacity_gb_room_page = (string) $wi_hc_room_page_id;
+            // Write HCR room version (legacy vs new) on the room page meta.
+            $wi_hcr_version = ( isset( $object->hcr_room_version ) && in_array( (string) $object->hcr_room_version, array('new', 'legacy'), true ) ? (string) $object->hcr_room_version : 'legacy' );
+            update_post_meta( $wi_hc_room_page_id, '_wi_hcr_room_version', $wi_hcr_version );
         }
     }
     // Update Option Field:

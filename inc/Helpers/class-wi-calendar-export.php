@@ -126,25 +126,16 @@ class WiCalendarExport {
 	 * @return DateTimeImmutable[]|null
 	 */
 	public static function evergreen_fixed_range_utc( $webinar ): ?array {
-		$tzid = WebinarignitionManager::wi_normalize_tzid(
-			(string) ( $webinar->auto_timezone_fixed ?? 'UTC' )
-		);
-		$date_str = (string) ( $webinar->auto_date_fixed_submit ?? '' );
-		$time_str = (string) ( $webinar->auto_time_fixed_submit ?? '' );
-		if ( '' === trim( $date_str ) ) {
+		if ( ! class_exists( 'WiEventSchedule' ) ) {
 			return null;
 		}
-		$tz  = new DateTimeZone( $tzid );
-		$dt  = DateTime::createFromFormat( 'm-d-Y h:i A', $date_str . ' ' . $time_str, $tz );
-		if ( ! $dt instanceof DateTime ) {
-			$dt = DateTime::createFromFormat( 'm-d-Y H:i', $date_str . ' ' . $time_str, $tz );
-		}
-		if ( ! $dt instanceof DateTime ) {
+		$dt = WiEventSchedule::parse_fixed_evergreen_submit( $webinar );
+		if ( ! $dt instanceof DateTimeImmutable ) {
 			return null;
 		}
 		$duration  = ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 )
 			? (int) $webinar->webinar_start_duration : 60;
-		$start_utc = DateTimeImmutable::createFromMutable( $dt )->setTimezone( new DateTimeZone( 'UTC' ) );
+		$start_utc = $dt->setTimezone( new DateTimeZone( 'UTC' ) );
 		$end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
 		return [ $start_utc, $end_utc ];
 	}

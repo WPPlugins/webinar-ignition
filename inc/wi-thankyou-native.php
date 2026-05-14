@@ -668,10 +668,10 @@ function wi_sc_ty_all( $atts ) {
 				<div class="wi-ty-gb__grid">
 					<div class="wi-ty-gb__col wi-ty-gb__col--left">
 						<div class="wi-ty-gb__stack ticketWrapper">
+							<?php webinarignition_get_ty_ticket_webinar( $wd, true ); ?>
 							<?php webinarignition_get_ty_ticket_date( $wd, true ); ?>
 							<div class="ticketInfo wi-ty-gb__ticket-info">
 								<div class="ticketInfoNew wi-ty-gb__ticket-info-new">
-									<?php webinarignition_get_ty_ticket_webinar( $wd, true ); ?>
 									<?php webinarignition_get_ty_ticket_host( $wd, true ); ?>
 									<?php
 									webinarignition_get_ty_countdown( $wd, true );

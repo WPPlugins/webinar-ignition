@@ -4224,6 +4224,7 @@ if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
                 'webinarSwitch'          => $_wi_sw_ty,
                 'enableThirdPartyServer' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
                 'nodeSocketBaseUrl'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+                'nodeSocketToken'        => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
                 'socketIoScriptUrl'      => WEBINARIGNITION_URL . 'assets/socket.io.min.js',
             ) ) );
         }
@@ -4325,6 +4326,9 @@ if ( !function_exists( 'webinarignition_webinar_page_scripts' ) ) {
                 'can_use_multi_cta'         => (bool) $wi_can_use_multi_cta,
                 'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
                 'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+                'node_socket_token'         => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
+                'wi_global_hash'            => ( function_exists( 'wi_compute_global_hash' ) ? wi_compute_global_hash( ( isset( $webinar_data->id ) ? $webinar_data->id : 0 ) ) : '' ),
+                'wi_safe_poll_interval_ms'  => ( function_exists( 'wi_get_safe_polling_interval_ms' ) ? wi_get_safe_polling_interval_ms() : 30000 ),
                 'wi_live_qa_visibility_set' => '1',
                 'wi_live_qa_visible'        => ( $wi_live_qa_visible ? '1' : '0' ),
                 'wi_socket_cta_toast_admin' => '0',
@@ -4715,6 +4719,7 @@ if ( !function_exists( 'webinarignition_master_switch_realtime_data' ) ) {
             'is_preview'             => WebinarignitionManager::webinarignition_url_is_preview_page(),
             'enableThirdPartyServer' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
             'nodeSocketBaseUrl'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+            'nodeSocketToken'        => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
             'socketIoScriptUrl'      => WEBINARIGNITION_URL . 'assets/socket.io.min.js',
             'masterSwitchUrls'       => array(
                 'live'      => esc_url_raw( $live_url ),

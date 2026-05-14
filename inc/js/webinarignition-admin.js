@@ -7346,11 +7346,98 @@ jQuery(document).ready(function ($) {
                 });
                 //hide fields that are used already
                 hide_used_fields();
+                wiHydrateGdprPpMappingSelect();
+                wiSyncGdprPrivacyPolicyUiForVisibility();
             });
 
             // when page is loaded, populate the form builder area
             $ar_code.change();
             // up to here
+
+            function wiMigrateLegacyPrivacyPolicyRows() {
+                try {
+                    $form_builder.find("> li.wi-form-fieldblock").each(function () {
+                        var $row = $(this);
+                        var n = ($row.find(".field__ar-name").val() || "").toString();
+                        if (n !== "ar_privacy_policy") {
+                            return;
+                        }
+                        var map = $row.find(".field__ar-mapping").val() || "";
+                        var lbl = $row.find(".field__label").val() || "";
+                        var $slotSel = $("#wi_gdpr_pp_ar_mapping");
+                        if ($slotSel.length && map) {
+                            $slotSel.attr("data-wi-initial-mapping", map);
+                        }
+                        if (lbl && $("#lp_optin_privacy_policy").length && !String($("#lp_optin_privacy_policy").val() || "").trim()) {
+                            $("#lp_optin_privacy_policy").val(lbl);
+                        }
+                        $row.remove();
+                    });
+                } catch (eWiPpMigrate) { /* noop */ }
+            }
+
+            function wiHydrateGdprPpMappingSelect() {
+                var $sel = $("#wi_gdpr_pp_ar_mapping");
+                if (!$sel.length) {
+                    return;
+                }
+                var mappings = $ar_available_mappings.data("mappings");
+                var initial = $sel.attr("data-wi-initial-mapping") || "";
+                var cur = $sel.val();
+                if (mappings && mappings.length) {
+                    $sel.empty();
+                    $sel.append($("<option>", { value: "", text: "* Not mapped" }));
+                    for (var mi = 0; mi < mappings.length; mi++) {
+                        if (mappings[mi]) {
+                            $sel.append($("<option>", { value: mappings[mi], text: mappings[mi] }));
+                        }
+                    }
+                    var pick = cur || initial || "";
+                    $sel.val(pick);
+                }
+                $sel.data("mappingsHydrated", 1);
+            }
+
+            function wiRefreshGdprVisibilityToggleStyles() {
+                $("input[name='gdpr_field_visibility']").each(function () {
+                    var $inp = $(this);
+                    var $lab = $inp.closest(".wi-pp-vis-toggle");
+                    if (!$lab.length) {
+                        return;
+                    }
+                    if ($inp.is(":checked")) {
+                        $lab
+                            .addClass("wi-pp-vis-toggle--active")
+                            .css({ border: "2px solid #0074A2", background: "#0074A2", color: "#fff", fontWeight: "600" });
+                    } else {
+                        $lab
+                            .removeClass("wi-pp-vis-toggle--active")
+                            .css({ border: "2px solid #d0d0d0", background: "#f8f8f8", color: "#333", fontWeight: "400" });
+                    }
+                });
+            }
+
+            function wiSyncGdprPrivacyPolicyUiForVisibility() {
+                var v = $("input[name='gdpr_field_visibility']:checked").val() || "eu_only";
+                var never = v === "never";
+                $(".wi-pp-hint-never").toggle(!!never);
+                $(".wi-pp-hint-visible").toggle(!never);
+                var $cb = $("#wi_pp_required_toggle");
+                if ($cb.length) {
+                    $cb.prop("checked", !never).prop("disabled", true);
+                }
+                wiRefreshGdprVisibilityToggleStyles();
+            }
+
+            function wiBindGdprPrivacyPolicyUi() {
+                $(document)
+                    .off("change.wiGdprVis", "input[name='gdpr_field_visibility']")
+                    .on("change.wiGdprVis", "input[name='gdpr_field_visibility']", function () {
+                        wiSyncGdprPrivacyPolicyUiForVisibility();
+                    });
+                wiSyncGdprPrivacyPolicyUiForVisibility();
+            }
+
 
             function hide_used_fields() {
                 $extracted_form_fields.find(".wi-form-field").each(function () {
@@ -7409,6 +7496,13 @@ jQuery(document).ready(function ($) {
             });
 
             function is_field_name_in_form_builder(field_name) {
+                if (field_name === "ar_privacy_policy") {
+                    if ($("#form-builder-gdpr-heading").find("input.field__ar-name").filter(function () {
+                        return (this.value || "") === "ar_privacy_policy";
+                    }).length) {
+                        return true;
+                    }
+                }
                 var $_fields = $form_builder.find("input.field__ar-name");
                 for (var i = 0; i < $_fields.length; i++) {
                     if ($_fields[i].value === field_name) return true;
@@ -7473,7 +7567,24 @@ jQuery(document).ready(function ($) {
 
                 if ($.inArray(field_ar_name, hiddenFields) >= 0) {
                     obtmp = $("#ar_templates .form-builder .wi-form-fieldblock.wi-form-fieldblock-invisible").clone().insertBefore(gdprHeading);
-                } else if ($.inArray(field_ar_name, ["ar_privacy_policy", "ar_terms_and_conditions", "ar_mailing_list"]) >= 0) {
+                } else if (field_ar_name === "ar_privacy_policy") {
+                    gdprHeading.show();
+                    try {
+                        if (field_mapping) {
+                            var $ppMap = $("#wi_gdpr_pp_ar_mapping");
+                            if ($ppMap.length) {
+                                $ppMap.attr("data-wi-initial-mapping", field_mapping);
+                                if ($ppMap.data("mappingsHydrated")) {
+                                    $ppMap.val(field_mapping).trigger("change");
+                                }
+                            }
+                        }
+                        if (field_label && $("#lp_optin_privacy_policy").length && !String($("#lp_optin_privacy_policy").val() || "").trim()) {
+                            $("#lp_optin_privacy_policy").val(field_label);
+                        }
+                    } catch (eWiPpAdd) { /* noop */ }
+                    return;
+                } else if ($.inArray(field_ar_name, ["ar_terms_and_conditions", "ar_mailing_list"]) >= 0) {
                     obtmp = $("#ar_templates .form-builder .wi-form-fieldblock.wi-form-fieldblock-visible").clone().insertAfter($("#wi-form-builder li:last-child"));
                     if ($.inArray(field_ar_name, required_fields_array) >= 0) {
                         obtmp.find(".required_ar").prop("checked", true);
@@ -7693,8 +7804,11 @@ jQuery(document).ready(function ($) {
                 $("<input>").attr("type", "hidden").attr("name", "ar_url").val($("#ar_url").val()).appendTo($ar_settings);
                 $("<input>").attr("type", "hidden").attr("name", "ar_method").val($("#ar_method").val()).appendTo($ar_settings);
 
-                // ar_privacy_policy can still exist as a legacy sortable row OR be controlled from #form-builder-gdpr-heading — emit at most one ar_required_fields[] entry.
-                var privacyPolicyRequired = false;
+                var gdprVis = $("input[name='gdpr_field_visibility']:checked").val() || "eu_only";
+                if ($.inArray(gdprVis, ["always", "eu_only", "never"]) < 0) {
+                    gdprVis = "eu_only";
+                }
+                var privacyPolicyRequired = gdprVis !== "never";
 
                 $form_builder.find(".wi-form-fieldblock").each(function (elem) {
                     var ar_mapping = $(this).find(".field__ar-mapping").val(),
@@ -7706,6 +7820,10 @@ jQuery(document).ready(function ($) {
                         // isShowInNewRow = $(this).find(".new_row_ar").is(":checked"),
                         options = "";
 
+                    if (ar_field_name === "ar_privacy_policy") {
+                        return;
+                    }
+
                     $("<input>").attr("type", "hidden").attr("name", "ar_fields_order[]").val(ar_field_name).appendTo($ar_settings);
                     $("<input>").attr("type", "hidden").attr("name", ar_field_name).val(ar_mapping).appendTo($ar_settings);
                     $("<input>").attr("type", "hidden").attr("name", label_field_name).val(label).appendTo($ar_settings);
@@ -7715,9 +7833,7 @@ jQuery(document).ready(function ($) {
                         $("<textarea>").attr("name", label_field_name.replace("lp_optin_custom", "lp_optin_custom_select")).val(options).appendTo($ar_settings);
                     }
 
-                    if (isRequired && ar_field_name === "ar_privacy_policy") {
-                        privacyPolicyRequired = true;
-                    } else if (isRequired) {
+                    if (isRequired) {
                         $("<input>").attr("type", "hidden").attr("name", "ar_required_fields[]").val(ar_field_name).appendTo($ar_settings);
                     }
 					// multi col code
@@ -7738,10 +7854,14 @@ jQuery(document).ready(function ($) {
                 $("<input>").attr("type", "hidden").attr("name", "ar_hidden").val(hidden_fields).appendTo($ar_settings);
 
                 var $gdprSlot = $("#form-builder-gdpr-heading");
-                if ($gdprSlot.length && $gdprSlot.find(".required_ar").is(":checked")) {
-                    privacyPolicyRequired = true;
+                if ($gdprSlot.length) {
+                    var $ppSel = $gdprSlot.find(".field__ar-mapping").first();
+                    var ppMapVal = $ppSel.length ? String($ppSel.val() || "") : "";
+                    $("<input>").attr("type", "hidden").attr("name", "ar_privacy_policy").val(ppMapVal).appendTo($ar_settings);
                 }
+
                 if (privacyPolicyRequired) {
+                    $("<input>").attr("type", "hidden").attr("name", "ar_fields_order[]").val("ar_privacy_policy").appendTo($ar_settings);
                     $("<input>")
                         .attr("type", "hidden")
                         .attr("name", "ar_required_fields[]")
@@ -7834,7 +7954,10 @@ jQuery(document).ready(function ($) {
                 }
             }
 
+            wiMigrateLegacyPrivacyPolicyRows();
             update_ar_builder_from_settings();
+            wiHydrateGdprPpMappingSelect();
+            wiBindGdprPrivacyPolicyUi();
         },
     });
 });

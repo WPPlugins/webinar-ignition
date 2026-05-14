@@ -86,7 +86,7 @@ if ( ! isset( $campaignID ) ) {
 			&& $webinar_data->{"email_notiff_status_{$num}"} != 'sent'
 			&& null !== $notif_ts
 			&& (
-				( $num == 3 && $time >= ( $notif_ts - 300 ) ) // 5 min before or after
+				( $num == 3 && $time >= ( $notif_ts - wi_live_email_adaptive_offset_sec( $campaignID ) ) ) // adaptive: 5-15 min before
 				|| ( $num != 3 && ( $time - $notif_ts >= 0 ) && ( $notif_ts >= ( $time - 2700 ) ) ) // all others
 			)
 		) {

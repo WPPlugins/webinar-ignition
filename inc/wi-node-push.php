@@ -58,20 +58,87 @@ function wi_node_get_wi_signal_url() {
 }
 
 /**
+ * API key for Node relay authentication. Set via WP option or constant.
+ *
+ * @return string
+ */
+function wi_node_get_api_key() {
+	if ( defined( 'WI_NODE_API_KEY' ) && '' !== WI_NODE_API_KEY ) {
+		return WI_NODE_API_KEY;
+	}
+	$key = get_option( 'webinarignition_node_api_key', '' );
+	return is_string( $key ) ? trim( $key ) : '';
+}
+
+/**
+ * Standard headers for WP → Node JSON POST calls (Content-Type + API key).
+ *
+ * @return array<string,string>
+ */
+function wi_node_json_headers() {
+	$headers = array( 'Content-Type' => 'application/json' );
+	$key     = wi_node_get_api_key();
+	if ( '' !== $key ) {
+		$headers['X-WI-API-Key'] = $key;
+	}
+	return $headers;
+}
+
+/**
+ * Socket token for browser Socket.IO auth (shared with Node).
+ * Falls back to API key if no dedicated socket token is defined.
+ *
+ * @return string
+ */
+function wi_node_get_socket_token() {
+	if ( defined( 'WI_NODE_SOCKET_TOKEN' ) && '' !== WI_NODE_SOCKET_TOKEN ) {
+		return WI_NODE_SOCKET_TOKEN;
+	}
+	return wi_node_get_api_key();
+}
+
+
+/**
  * JSON body for /cta-updated (includes webinar_id for room-scoped clients).
  *
  * @param int                  $webinar_id Webinar id.
  * @param array<string,mixed> $extra      Extra keys (action, title, …).
  * @return array<string,mixed>
  */
+
+/**
+ * Compute a single global hash for a webinar that changes only on admin actions.
+ * Covers: CTA states, master switch, Q&A visibility, language switch.
+ * Used by Node relay (in-memory cache) and WP fallback endpoint.
+ *
+ * @param int $webinar_id
+ * @return string MD5 hash (32 chars)
+ */
+function wi_compute_global_hash( $webinar_id ) {
+	$wid = absint( $webinar_id );
+	$data = get_option( 'webinarignition_campaign_' . $wid );
+	$arr  = is_object( $data ) ? (array) $data : (array) $data;
+
+	$hash_input = wp_json_encode( array(
+		isset( $arr['live_ctas'] )      ? $arr['live_ctas']      : array(),
+		isset( $arr['webinar_switch'] ) ? $arr['webinar_switch'] : '',
+		get_option( 'webinarignition_live_qa_visible_' . $wid, '' ),
+		get_option( 'webinarignition_100ms_language_switch_visible_' . $wid, '' ),
+	) );
+
+	return md5( $hash_input );
+}
+
 function wi_node_cta_broadcast_body( $webinar_id, $extra = array() ) {
 	$wid = absint( $webinar_id );
+	wi_invalidate_global_hash_cache( $wid );
 	return array_merge(
 		array(
 			'id'         => 'webinarID-' . $wid,
 			'webinar_id' => (string) $wid,
 			'site'       => site_url(),
 			'timestamp'  => current_time( 'c' ),
+			'hash'       => wi_compute_global_hash( $wid ),
 		),
 		$extra
 	);
@@ -138,7 +205,7 @@ function wi_node_push_questions_signal( $webinar_id, $extra = array() ) {
 		wi_node_get_wi_signal_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => array( 'Content-Type' => 'application/json' ),
+			'headers'     => wi_node_json_headers(),
 			'body'        => $body,
 			'timeout'     => 3,
 			'blocking'    => false,
@@ -171,7 +238,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
 		wi_node_get_wi_signal_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => array( 'Content-Type' => 'application/json' ),
+			'headers'     => wi_node_json_headers(),
 			'body'        => wp_json_encode(
 				array(
 					'kind'            => 'questions_refresh',
@@ -224,7 +291,7 @@ function wi_node_push_live_qa_visibility_cta_compat_signal( $webinar_id, $visibl
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => array( 'Content-Type' => 'application/json' ),
+			'headers'     => wi_node_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -261,7 +328,7 @@ function wi_node_push_master_switch_signal( $webinar_id, $status ) {
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => array( 'Content-Type' => 'application/json' ),
+			'headers'     => wi_node_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -397,8 +464,9 @@ function wi_node_get_cached_health_status( $force = false ) {
 		array(
 			'timeout'     => 2,
 			'redirection' => 1,
-			'headers'     => array(
-				'Accept' => 'application/json',
+			'headers'     => array_merge(
+				array( 'Accept' => 'application/json' ),
+				wi_node_get_api_key() ? array( 'X-WI-API-Key' => wi_node_get_api_key() ) : array()
 			),
 		)
 	);
@@ -429,6 +497,34 @@ function wi_node_get_cached_health_status( $force = false ) {
  *
  * @return array<string,mixed>
  */
+
+/**
+ * Compute a safe WP fallback polling interval in milliseconds.
+ *
+ * Based on measured staging capacity (~5 rps via admin-ajax), this ensures
+ * the fallback poll frequency stays within server limits even at high participant counts.
+ * Node-first browsers should rarely hit this; it is the safety net.
+ *
+ * @param int $expected_participants 0 = use wp_options fallback (default 100).
+ * @return int Interval in milliseconds (minimum 15000, capped at 300000 / 5 min).
+ */
+function wi_get_safe_polling_interval_ms( $expected_participants = 0 ) {
+	$max_rps = (float) apply_filters( 'wi_server_max_rps', 5.0 );
+	if ( $max_rps < 0.5 ) {
+		$max_rps = 0.5;
+	}
+
+	$participants = absint( $expected_participants );
+	if ( $participants < 1 ) {
+		$participants = 100;
+	}
+
+	$interval_sec = ceil( $participants / $max_rps );
+	$interval_ms  = (int) max( 15000, min( $interval_sec * 1000, 300000 ) );
+
+	return (int) apply_filters( 'wi_safe_polling_interval_ms', $interval_ms, $participants, $max_rps );
+}
+
 function wi_node_get_capacity_guidance() {
 	$health = wi_node_get_cached_health_status();
 	if ( empty( $health['enabled'] ) ) {
@@ -640,7 +736,7 @@ function wi_node_push_100ms_language_switch_signal( $webinar_id, $visible ) {
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => array( 'Content-Type' => 'application/json' ),
+			'headers'     => wi_node_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -683,3 +779,213 @@ function wi_node_ajax_100ms_language_switch_callback() {
 	);
 }
 add_action( 'wp_ajax_webinarignition_100ms_language_switch', 'wi_node_ajax_100ms_language_switch_callback' );
+
+/**
+ * Lightweight AJAX endpoint: return only the global hash for a webinar.
+ * Used as WP fallback when Node relay is unreachable.
+ * No nonce required (public, read-only, no PII).
+ * Cached via Transient (5 min TTL, invalidated on admin actions).
+ */
+function wi_ajax_poll_hash_callback() {
+	$webinar_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+	if ( ! $webinar_id ) {
+		$webinar_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+	}
+	if ( $webinar_id < 1 ) {
+		wp_send_json_error( array( 'message' => 'Missing webinar id' ), 400 );
+	}
+
+	$transient_key = 'wi_global_hash_' . $webinar_id;
+	$hash = get_transient( $transient_key );
+	if ( false === $hash ) {
+		$hash = wi_compute_global_hash( $webinar_id );
+		set_transient( $transient_key, $hash, 5 * MINUTE_IN_SECONDS );
+	}
+
+	wp_send_json( array( 'hash' => $hash ) );
+}
+add_action( 'wp_ajax_wi_poll_hash', 'wi_ajax_poll_hash_callback' );
+add_action( 'wp_ajax_nopriv_wi_poll_hash', 'wi_ajax_poll_hash_callback' );
+
+/**
+ * Invalidate the global hash transient when admin changes something.
+ * Call this after any admin action that changes CTA/switch/QA/language state.
+ *
+ * @param int $webinar_id
+ */
+function wi_invalidate_global_hash_cache( $webinar_id ) {
+	$wid = absint( $webinar_id );
+	delete_transient( 'wi_global_hash_' . $wid );
+	delete_transient( 'wi_cta_resp_' . $wid );
+}
+
+/**
+ * Auto-invalidate the global hash transient whenever any webinar campaign option is updated.
+ * Covers all admin actions in callback.php without touching individual call sites.
+ */
+function wi_auto_invalidate_hash_on_option_update( $option, $old, $new ) {
+	if ( 0 === strpos( $option, 'webinarignition_campaign_' ) ) {
+		$webinar_id = absint( str_replace( 'webinarignition_campaign_', '', $option ) );
+		if ( $webinar_id > 0 ) {
+			wi_invalidate_global_hash_cache( $webinar_id );
+		}
+	}
+	if ( 0 === strpos( $option, 'webinarignition_live_qa_visible_' )
+		|| 0 === strpos( $option, 'webinarignition_100ms_language_switch_visible_' ) ) {
+		$parts = explode( '_', $option );
+		$webinar_id = absint( end( $parts ) );
+		if ( $webinar_id > 0 ) {
+			wi_invalidate_global_hash_cache( $webinar_id );
+		}
+	}
+}
+add_action( 'updated_option', 'wi_auto_invalidate_hash_on_option_update', 10, 3 );
+
+/**
+ * REST endpoint: receive batched watch-time heartbeats from Node relay.
+ * POST /wp-json/wi/v1/watch-heartbeat-batch
+ * Body: { heartbeats: [ { webinar_id, lead_id, seconds }, ... ] }
+ * Protected by shared secret (X-WI-Secret header).
+ */
+function wi_rest_register_heartbeat_batch() {
+	register_rest_route( 'wi/v1', '/watch-heartbeat-batch', array(
+		'methods'             => 'POST',
+		'callback'            => 'wi_rest_heartbeat_batch_callback',
+		'permission_callback' => 'wi_rest_verify_node_secret',
+	) );
+}
+add_action( 'rest_api_init', 'wi_rest_register_heartbeat_batch' );
+
+function wi_rest_verify_node_secret( $request ) {
+	$expected = defined( 'WI_NODE_HEARTBEAT_SECRET' ) ? WI_NODE_HEARTBEAT_SECRET : '';
+	if ( '' === $expected ) {
+		return false;
+	}
+	$header = $request->get_header( 'X-WI-Secret' );
+	return is_string( $header ) && hash_equals( $expected, $header );
+}
+
+function wi_rest_heartbeat_batch_callback( $request ) {
+	$heartbeats = $request->get_param( 'heartbeats' );
+	if ( ! is_array( $heartbeats ) || empty( $heartbeats ) ) {
+		return new WP_REST_Response( array( 'ok' => false, 'error' => 'empty batch' ), 400 );
+	}
+
+	global $wpdb;
+	$table = $wpdb->prefix . 'wi_watch_time';
+	$updated = 0;
+
+	foreach ( $heartbeats as $hb ) {
+		$hb = (array) $hb;
+		$wid     = absint( isset( $hb['webinar_id'] ) ? $hb['webinar_id'] : 0 );
+		$lead_id = sanitize_text_field( isset( $hb['lead_id'] ) ? $hb['lead_id'] : '' );
+		$seconds = absint( isset( $hb['seconds'] ) ? $hb['seconds'] : 0 );
+		if ( $wid < 1 || '' === $lead_id || $seconds < 1 ) {
+			continue;
+		}
+
+		$wpdb->query( $wpdb->prepare(
+			"INSERT INTO {$table} (webinar_id, lead_id, seconds_watched, updated_at)
+			 VALUES (%d, %s, %d, NOW())
+			 ON DUPLICATE KEY UPDATE seconds_watched = seconds_watched + %d, updated_at = NOW()",
+			$wid, $lead_id, $seconds, $seconds
+		) );
+		$updated++;
+	}
+
+	return new WP_REST_Response( array( 'ok' => true, 'updated' => $updated ), 200 );
+}
+
+/**
+ * REST endpoint: proxy presence count from Node relay.
+ * GET /wp-json/wi/v1/presence?webinar_id=X
+ * Falls back to DB count if Node is unreachable.
+ */
+function wi_rest_register_presence() {
+	register_rest_route( 'wi/v1', '/presence', array(
+		'methods'             => 'GET',
+		'callback'            => 'wi_rest_presence_callback',
+		'permission_callback' => '__return_true',
+	) );
+}
+add_action( 'rest_api_init', 'wi_rest_register_presence' );
+
+function wi_rest_presence_callback( $request ) {
+	$wid = absint( $request->get_param( 'webinar_id' ) );
+	if ( $wid < 1 ) {
+		return new WP_REST_Response( array( 'count' => 0, 'error' => 'webinar_id required' ), 400 );
+	}
+
+	$transient_key = 'wi_presence_' . $wid;
+	$cached = get_transient( $transient_key );
+	if ( false !== $cached ) {
+		return new WP_REST_Response( array(
+			'count'      => (int) $cached,
+			'source'     => 'cache',
+			'webinar_id' => $wid,
+		), 200 );
+	}
+
+	$node_url = wi_node_get_base_url() . '/presence?webinar_id=' . $wid;
+	$response = wp_remote_get( $node_url, array( 'timeout' => 3 ) );
+
+	if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$count = isset( $body['count'] ) ? absint( $body['count'] ) : 0;
+		set_transient( $transient_key, $count, 15 );
+		return new WP_REST_Response( array(
+			'count'      => $count,
+			'source'     => 'node',
+			'webinar_id' => $wid,
+		), 200 );
+	}
+
+	return new WP_REST_Response( array(
+		'count'      => 0,
+		'source'     => 'fallback',
+		'webinar_id' => $wid,
+		'note'       => 'Node unreachable',
+	), 200 );
+}
+
+
+
+/**
+ * Phase 2f: Prefetch hint for the live room page on TY pages.
+ * Helps browsers pre-load the room page so the redirect at countdown=0 feels instant.
+ */
+function wi_ty_prefetch_room_link() {
+	if ( ! isset( $_GET['confirmed'] ) && ! isset( $_GET['thankyou'] ) ) {
+		return;
+	}
+	$lead_id = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+	if ( '' === $lead_id ) {
+		return;
+	}
+
+	$webinar_id = (int) get_query_var( 'webinar_id', 0 );
+	if ( $webinar_id < 1 ) {
+		$post_id = get_the_ID();
+		if ( $post_id > 0 ) {
+			$webinar_id = absint( get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true ) );
+		}
+	}
+	if ( $webinar_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+		return;
+	}
+
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! is_object( $webinar_data ) ) {
+		return;
+	}
+
+	$room_url = function_exists( 'wi_ty_build_live_join_url' )
+		? wi_ty_build_live_join_url( $webinar_data, $lead_id )
+		: '';
+	if ( '' === $room_url ) {
+		return;
+	}
+
+	echo '<link rel="prefetch" href="' . esc_url( $room_url ) . '" as="document">' . "\n";
+}
+add_action( 'wp_head', 'wi_ty_prefetch_room_link', 5 );

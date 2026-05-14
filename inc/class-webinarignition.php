@@ -619,7 +619,9 @@ final class WebinarIgnition {
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-asset-guard.php';
         WI_Asset_Gate::init();
+        WI_Asset_Guard::init();
         WI_Save_Scanner::init();
         WI_Asset_Rest::init();
         require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
@@ -676,6 +678,8 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
         // Node.js relay helpers (CTA URLs, minimal Q&A tick — no PII).
         include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
+        // Preflight check (email rate, server capacity, readiness tacho).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-preflight-check.php';
         // AJAX Callbacks:
         include_once WEBINARIGNITION_PATH . 'inc/callback.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback2.php';
@@ -714,6 +718,8 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/wi-theme-capability.php';
         // Campaign type migration (HC-by-default policy + admin_init auto-run + dashboard button).
         include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-type-migration.php';
+        // One-time repair for campaigns whose page was never created (postID=0 bug).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-page-repair-migration.php';
         // FSE page template meta (stylesheet//slug), body class, landing cleanup — must load on every request (not only on activation).
         include_once WEBINARIGNITION_PATH . 'inc/wi-template-manager.php';
         // Include Block Editor / builder override guards early for wp-admin and

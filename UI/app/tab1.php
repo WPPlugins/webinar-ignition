@@ -134,6 +134,107 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 //end if
 ?>
 
+	<?php 
+if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !empty( $webinar_data->id ) && !webinarignition_is_auto( $webinar_data ) ) {
+    ?>
+	<div class="wi-preflight-tacho" id="wi-preflight-widget" style="margin:12px 0 18px;padding:16px 20px;background:#f8f9fa;border:1px solid #e2e4e7;border-radius:8px;display:flex;align-items:center;gap:16px;">
+		<div class="wi-preflight-gauge" id="wi-preflight-gauge" style="width:64px;height:64px;position:relative;flex-shrink:0;">
+			<svg viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg);">
+				<circle cx="18" cy="18" r="15.5" fill="none" stroke="#e9ecef" stroke-width="3"></circle>
+				<circle id="wi-preflight-arc" cx="18" cy="18" r="15.5" fill="none" stroke="#adb5bd" stroke-width="3" stroke-dasharray="0 97.4" stroke-linecap="round"></circle>
+			</svg>
+			<span id="wi-preflight-score" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#495057;">—</span>
+		</div>
+		<div class="wi-preflight-info" style="flex:1;min-width:0;">
+			<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+				<strong style="font-size:14px;"><?php 
+    esc_html_e( 'Readiness Check', 'webinar-ignition' );
+    ?></strong>
+				<span id="wi-preflight-badge" style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#e9ecef;color:#495057;"><?php 
+    esc_html_e( 'Loading...', 'webinar-ignition' );
+    ?></span>
+			</div>
+			<div id="wi-preflight-items" style="font-size:12px;color:#6c757d;line-height:1.6;"></div>
+			<button type="button" id="wi-preflight-refresh" class="button button-small" style="margin-top:6px;font-size:11px;" disabled>
+				<?php 
+    esc_html_e( 'Refresh', 'webinar-ignition' );
+    ?>
+			</button>
+			<div id="wi-preflight-last-checked" style="margin-top:8px;font-size:12px;color:#6c757d;line-height:1.45;"></div>
+			<div style="margin-top:4px;font-size:11px;color:#868e96;line-height:1.45;"><?php 
+    esc_html_e( 'Refresh re-runs all checks and sends one test email to measure mail speed again.', 'webinar-ignition' );
+    ?></div>
+		</div>
+	</div>
+	<script>
+	(function(){
+		var wid = <?php 
+    echo (int) $webinar_data->id;
+    ?>;
+		var nonce = '<?php 
+    echo esc_js( wp_create_nonce( "webinarignition_ajax_nonce" ) );
+    ?>';
+		var ajaxUrl = typeof webinarignition_ajax !== 'undefined' ? webinarignition_ajax.ajaxurl : (typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php');
+		var statusColors = { green: '#28a745', yellow: '#ffc107', red: '#dc3545' };
+		var statusLabels = { green: '<?php 
+    echo esc_js( __( 'Ready', 'webinar-ignition' ) );
+    ?>', yellow: '<?php 
+    echo esc_js( __( 'Check Recommended', 'webinar-ignition' ) );
+    ?>', red: '<?php 
+    echo esc_js( __( 'Action Required', 'webinar-ignition' ) );
+    ?>' };
+		var icons = { green: '✅', yellow: '⚠️', red: '🔴' };
+
+		function runCheck(force) {
+			var btn = document.getElementById('wi-preflight-refresh');
+			if (btn) btn.disabled = true;
+
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_check');
+			fd.append('security', nonce);
+			fd.append('webinar_id', wid);
+			if (force) fd.append('force', '1');
+
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					if (!resp.success) return;
+					var d = resp.data;
+					// Update gauge
+					var arc = document.getElementById('wi-preflight-arc');
+					var scoreEl = document.getElementById('wi-preflight-score');
+					var badge = document.getElementById('wi-preflight-badge');
+					var dash = (d.score / 100) * 97.4;
+					if (arc) { arc.style.strokeDasharray = dash + ' 97.4'; arc.style.stroke = statusColors[d.overall] || '#adb5bd'; }
+					if (scoreEl) { scoreEl.textContent = d.score + '%'; scoreEl.style.color = statusColors[d.overall] || '#495057'; }
+					if (badge) { badge.textContent = statusLabels[d.overall] || d.overall; badge.style.background = statusColors[d.overall] || '#e9ecef'; badge.style.color = d.overall === 'yellow' ? '#856404' : '#fff'; }
+					// Items
+					var container = document.getElementById('wi-preflight-items');
+					if (container && d.items) {
+						container.innerHTML = d.items.map(function(item){
+							return '<div>' + (icons[item.status]||'') + ' ' + item.message + (item.action ? ' <strong>' + item.action + '</strong>' : '') + '</div>';
+						}).join('');
+					}
+					var lastEl = document.getElementById('wi-preflight-last-checked');
+					if (lastEl && d.mail_benchmark_last_checked_human) {
+						lastEl.textContent = d.mail_benchmark_last_checked_human;
+					}
+					if (btn) btn.disabled = false;
+				})
+				.catch(function(){ if (btn) btn.disabled = false; });
+		}
+
+		document.addEventListener('DOMContentLoaded', function(){
+			var btn = document.getElementById('wi-preflight-refresh');
+			if (btn) btn.addEventListener('click', function(){ runCheck(true); });
+			if (nonce) runCheck(false);
+		});
+	})();
+	</script>
+	<?php 
+}
+?>
+
 		<div class="weDashWebinarTitle">
 			<div class="dashWebinarTitleIcon"><i class="icon-share-sign icon-3x"></i></div>
 			<div class="dashWebinarTitleCopy">

@@ -550,6 +550,76 @@ function webinarignition_is_auto( $webinar ) {
 	return isset( $webinar->webinar_date ) && ( $webinar->webinar_date === 'AUTO' );
 }
 
+if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
+	/**
+	 * Default Privacy Policy checkbox label HTML with a link.
+	 *
+	 * Uses the WordPress privacy policy URL when set; otherwise a reserved-placeholder URL
+	 * (filterable) so the label stays a real anchor and hosts can replace it in the campaign
+	 * option or by assigning a WP privacy page later.
+	 *
+	 * @return string HTML fragment.
+	 */
+	function wi_get_default_lp_optin_privacy_policy_html() {
+		$before = esc_html__( 'I have read and understood the', 'webinar-ignition' );
+		$link   = esc_html__( 'Privacy Policy', 'webinar-ignition' );
+
+		$url = '';
+		if ( function_exists( 'get_privacy_policy_url' ) ) {
+			$candidate = get_privacy_policy_url();
+			if ( is_string( $candidate ) ) {
+				$url = trim( $candidate );
+			}
+		}
+
+		$used_placeholder = false;
+		if ( '' === $url ) {
+			$used_placeholder = true;
+			/**
+			 * Placeholder href when no WP privacy page is configured yet.
+			 *
+			 * Must stay an absolute http(s) URL so wp_kses_post keeps the anchor on output.
+			 *
+			 * @param string $placeholder_url Default reserved TLD placeholder.
+			 */
+			$url = (string) apply_filters(
+				'wi_privacy_policy_missing_url_placeholder',
+				'https://wi.invalid/privacy-policy'
+			);
+		}
+
+		$class_attr = $used_placeholder ? ' class="wi-privacy-policy-url-placeholder"' : '';
+
+		return sprintf(
+			'%s <a href="%s" target="_blank" rel="noopener noreferrer"%s>%s</a>.',
+			$before,
+			esc_url( $url ),
+			$class_attr,
+			$link
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
+	/**
+	 * Resolves Privacy Policy checkbox label HTML: saved campaign value or default link HTML.
+	 *
+	 * @param object $webinar_data Campaign settings object.
+	 * @return string HTML suitable for wp_kses_post().
+	 */
+	function wi_get_lp_optin_privacy_policy_label_html( $webinar_data ) {
+		$raw = '';
+		if ( is_object( $webinar_data ) && isset( $webinar_data->lp_optin_privacy_policy ) ) {
+			$raw = trim( (string) $webinar_data->lp_optin_privacy_policy );
+		}
+		if ( '' !== $raw ) {
+			return wp_kses_post( $raw );
+		}
+
+		return wp_kses_post( wi_get_default_lp_optin_privacy_policy_html() );
+	}
+}
+
 function webinarignition_is_email_verification_enabled( $webinarData ) {
 	if ( ! empty( $webinarData->email_verification ) ) {
 		if ( $webinarData->email_verification === 'no' ) {

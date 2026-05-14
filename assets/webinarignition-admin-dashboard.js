@@ -181,7 +181,7 @@ jQuery(document).ready(function ($) {
 			}).then(function(response) {
 				console.log('date response');
 				console.log(response);
-				return response === 'true';
+				return response === true || response === 'true';
 			});
 		}
 		// Sync slug (appname) from title (webinarURLName2) on the create form.
@@ -644,7 +644,7 @@ jQuery(document).ready(function ($) {
 
 		// Image Option Selector
 
-		$(".dub_select_image").on("click", function () {
+		$(document).on("click", ".dub_select_image", function () {
 			// Get Data
 			$ID = $(this).attr("dsID");
 			$Data = $(this).attr("dsData");
@@ -1131,11 +1131,9 @@ jQuery(document).ready(function ($) {
 				const currentTime = wiReadCurrentTime();
 				const currentTimezone = $("[name='webinar_timezone']").val();
 				const webinar_id = $("[name='wi_webinar_id_resend_mail']").val();
-	
-		
-				// Send data to WordPress via AJAX
+
 				return $.ajax({
-					url: ajaxurl, // WordPress AJAX URL
+					url: ajaxurl,
 					type: 'POST',
 					data: {
 						action: 'check_webinar_time_change',
@@ -1147,55 +1145,60 @@ jQuery(document).ready(function ($) {
 						webinar_id: webinar_id,
 						new_timezone: currentTimezone,
 						wp_nonce : wp_nonce
-
 					}
 				}).then(function(response) {
 					console.log('response');
 					console.log(response);
-					return response === 'true';
+					if ( typeof response !== 'string' && typeof response !== 'boolean' ) {
+						console.warn('[WI] check_webinar_time_change: unexpected response shape');
+						return null;
+					}
+					return response === true || response === 'true';
 				});
 			}
-		
+
 			// Event handlers for all three fields
 			$("[name='webinar_date'], [name='webinar_start_time'], #webinar_timezone").on('change', function() {
-				checkIfMovedForward().then(function(isMovedForward) {
-					originalValues = {
-						date: $("[name='webinar_date']").val() || $("[name='webinar_date_submit']").val() || "",
-						time: wiReadCurrentTime(),
-						timezone: $("[name='webinar_timezone']").val()
-					};
-					if (isMovedForward) {
-						let messageContainer = $("#date-change-message");
+				checkIfMovedForward()
+					.then(function(isFuture) {
+						if ( isFuture === null ) {
+							// Do not lock save on transport/parse ambiguity.
+							$('#saveIt').removeClass('disabled-date-time');
+							return;
+						}
+						originalValues = {
+							date: $("[name='webinar_date']").val() || $("[name='webinar_date_submit']").val() || "",
+							time: wiReadCurrentTime(),
+							timezone: $("[name='webinar_timezone']").val()
+						};
+						if (isFuture) {
+							let messageContainer = $("#date-change-message");
+							$('#saveIt').removeClass('disabled-date-time');
+
+							$( ".webinarStatusFirst[data-wi-webinar-switch='countdown']" ).trigger( "click" );
+
+							if (!messageContainer.length) {
+								messageContainer = $("<div id='date-change-message'></div>");
+								$("#webinar_timezone").after(messageContainer);
+							}
+
+							messageContainer.html($date_change_message);
+							messageContainer.show();
+						} else {
+							let messageContainer = $("#date-change-message");
+							if (!messageContainer.length) {
+								messageContainer = $("<div id='date-change-message'></div>");
+								$("#webinar_timezone").after(messageContainer);
+							}
+
+							messageContainer.hide();
+							$('#saveIt').addClass('disabled-date-time');
+						}
+					})
+					.catch(function(error) {
+						console.error('Error checking webinar time:', error);
 						$('#saveIt').removeClass('disabled-date-time');
-
-						$( ".webinarStatusFirst[data-wi-webinar-switch='countdown']" ).trigger( "click" );
-					
-						if (!messageContainer.length) {
-							// If the message container doesn't exist, create it
-							messageContainer = $("<div id='date-change-message'></div>");
-							$("#webinar_timezone").after(messageContainer);
-						}
-					
-						// Update the message if it already exists
-						messageContainer.html($date_change_message);
-						messageContainer.show();
-
-					}else{
-						let messageContainer = $("#date-change-message");
-						if (!messageContainer.length) {
-							// If the message container doesn't exist, create it
-							messageContainer = $("<div id='date-change-message'></div>");
-							$("#webinar_timezone").after(messageContainer);
-						}
-					
-						// Update the message if it already exists
-						messageContainer.hide();
-						$('#saveIt').addClass('disabled-date-time');
-					}
-					
-				}).catch(function(error) {
-					console.error('Error checking webinar time:', error);
-				});
+					});
 			});
 		});
 		
@@ -1370,8 +1373,6 @@ jQuery(document).ready(function ($) {
 					if ( prevDate ) {
 						$("#wi_live_previous_date").val(previousDateValue);
 					}
-				} else if ( prevDate && selectedDate < prevDate ) {
-					$("#date-change-message").html("Please select a webinar start in the future.").show();
 				}
 
 				// Sync notification dates (Tab 8) if they exist
@@ -1394,6 +1395,38 @@ jQuery(document).ready(function ($) {
 			});
 		})();
 
+		// A070: When main event time (HTML5) changes, keep notification times aligned (live webinars only).
+		function wiPad2(n) { return String(n).padStart(2, "0"); }
+		function wiHHmmFromDate(d) {
+			return wiPad2(d.getHours()) + ":" + wiPad2(d.getMinutes());
+		}
+		function wiSyncNotificationTimesFromEventTime() {
+			var $t = $("#webinar_start_time");
+			if ( ! $t.length || $t.attr("type") !== "time" ) { return; }
+			if ( ! $("#email_notiff_time_1").length ) { return; }
+			var raw = $t.val() || "";
+			if ( ! raw ) { return; }
+			var parts = raw.split(":");
+			var h = parseInt(parts[0], 10);
+			var mi = parseInt(parts[1], 10);
+			if ( isNaN(h) || isNaN(mi) ) { return; }
+			var ref = new Date(2000, 0, 1, h, mi, 0, 0);
+			$("#email_notiff_time_1").val(wiHHmmFromDate(ref));
+			var d2 = new Date(ref.getTime());
+			d2.setHours(d2.getHours() - 1);
+			$("#email_notiff_time_2").val(wiHHmmFromDate(d2));
+			$("#email_notiff_time_3").val(wiHHmmFromDate(ref));
+			var d4 = new Date(ref.getTime());
+			d4.setHours(d4.getHours() + 1);
+			$("#email_notiff_time_4").val(wiHHmmFromDate(d4));
+			$("#email_notiff_time_5").val(wiHHmmFromDate(ref));
+			if ( typeof webinarignition_pre_save === "function" ) {
+				webinarignition_pre_save();
+			}
+		}
+		$(document).on("change input", "#webinar_start_time", function () {
+			wiSyncNotificationTimesFromEventTime();
+		});
 
 		// A046: exclude HTML5 time inputs (data-wi-nopickatime=1) from pickatime init.
 		var $wi_timepickers = $(".timepicker").not('[data-wi-nopickatime]');
@@ -3316,6 +3349,21 @@ jQuery(document).ready(function ($) {
 		$(document.body).on("change", "#webinar_template", function () {
 			var input = $(this);
 			var template = input.val();
+			var hcrInput = $("#hcr_room_version");
+
+			// Split composite HCR slugs into webinar_template + hcr_room_version.
+			if (template === "gb_high_capacity_legacy") {
+				input.val("gb_high_capacity");
+				hcrInput.val("legacy");
+				template = "gb_high_capacity";
+			} else if (template === "gb_high_capacity_new") {
+				input.val("gb_high_capacity");
+				hcrInput.val("new");
+				template = "gb_high_capacity";
+			} else {
+				hcrInput.val("");
+			}
+
 			var visible_for_classic = $(".section-visible-for-webinar-classic");
 			var visible_for_modern = $(".section-visible-for-webinar-modern");
 

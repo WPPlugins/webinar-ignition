@@ -298,7 +298,8 @@ body.wi-ty-gb-page .wi-ty-gb__col--left .ticketWrapper {
 }
 
 body.wi-ty-gb-page .wi-ty-gb__col--left .wi-ty-gb__stack > .eventDate.ticketSectionNew.ts:first-child,
-body.wi-ty-gb-page .wi-ty-gb__col--left .wi-ty-gb__stack > .ticketSection.ticketSectionNew.ts:first-child {
+body.wi-ty-gb-page .wi-ty-gb__col--left .wi-ty-gb__stack > .ticketSection.ticketSectionNew.ts:first-child,
+body.wi-ty-gb-page .wi-ty-gb__col--left .wi-ty-gb__stack > .ticketSection.ticketSectionNew.ts:first-child + .eventDate.ticketSectionNew.ts {
 	margin-top: 0;
 }
 

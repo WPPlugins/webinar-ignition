@@ -7,7 +7,7 @@
     var chatRefreshTimer = null;
     var chatRefreshInFlight = false;
     var chatRefreshErrorCount = 0;
-    var chatNodeHeartbeatMs = 60000;
+    var chatNodeHeartbeatMs = 300000;
     var chatNodeFallbackMinMs = 5000;
     var chatNodeFallbackMaxMs = 15000;
 

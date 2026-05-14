@@ -4,7 +4,7 @@ Tags: conversion, live webinar, marketing automation, webinar, woocommerce
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.09.86
+Stable tag: 4.10.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -412,6 +412,19 @@ No participant data is sent to any external service without your explicit config
 WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), googleapis.com (optional), stripe.com (optional), social login provider domains (optional), CDN domains for Bootstrap, Video.js, jQuery, Moment.js, Luxon.
 
 == CHANGELOG ==
+
+= Version 4.10.32 2026.05.13 =
+
+= 4.10.x (highlights since 4.09.86) =
+
+* Live webinars: deliverability “readiness” notices are scoped to live funnels so evergreen setups see fewer misleading warnings.
+* Email: site-wide mail preflight / benchmark helps verify outbound email health before you go live.
+* Live room: “Asset Guard” reduces third-party scripts and styles inside the webinar room for a more predictable player experience.
+* Live room: CTA overlays no longer sit on top of the 100ms player control bar, so mute/camera and other controls stay clickable.
+* Registration / opt-in: the privacy/consent label is always a proper link, with a safe placeholder when no dedicated policy page is configured yet.
+* Evergreen: thank-you date, calendar timezone fallback, and thank-you block rendering fixes; lead timezones are normalized more consistently.
+* Thank-you page: when the countdown URL matches the thank-you URL, the master switch avoids an unnecessary full-page reload.
+* Webhooks / Hookshot: improved participant timezone handling, clearer GDPR/field policy behavior, and updated 1-click integration notes.
 
 = Version 4.09.86 2026.05.11 =
 

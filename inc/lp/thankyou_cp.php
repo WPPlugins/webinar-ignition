@@ -72,12 +72,12 @@ webinarignition_get_ty_banner( $webinar_data, true ); ?>
 					<div class="cpTyTwoCol">
 						<div class="cpLeftSide col-md-6">
 							<div class="ticketWrapper">
+								<?php webinarignition_get_ty_ticket_webinar( $webinar_data, true ); ?>
+
 								<?php webinarignition_get_ty_ticket_date( $webinar_data, true ); ?>
 
 								<div class="ticketInfo">
 									<div class="ticketInfoNew">
-										<?php webinarignition_get_ty_ticket_webinar( $webinar_data, true ); ?>
-
 										<?php webinarignition_get_ty_ticket_host( $webinar_data, true ); ?>
 
 										<?php

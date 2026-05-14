@@ -827,10 +827,8 @@
 			var webinarData = window.webinarData;
 			if (!webinarData || typeof webinarData !== 'object') {
 				return;
-			}
-			if (webinarData.currentPage == 'thank_you' && !sessionStorage.getItem('reloadedAfterLogin')) {
-				sessionStorage.setItem('reloadedAfterLogin', '1');
-				window.location.reload();
+			}			if (webinarData.currentPage == 'thank_you' && !sessionStorage.getItem('reloadedAfterLogin')) {
+				sessionStorage.setItem('reloadedAfterLogin', '1');				window.location.reload();
 			}
 			var austDay = new Date();
 	
@@ -898,6 +896,10 @@
 							var target = urls[normalized] || (normalized === 'live' ? ($("#webbyURL").val() || $("#webinarBTNNN").attr('href') || '') : '');
 							if (target) {
 									if (target === window.location.href) {
+											// Same URL as TY during countdown: polling would full-reload forever.
+											if (String(webinarData.currentPage || '') === 'thank_you' && normalized === 'countdown') {
+													return;
+											}
 											window.location.reload();
 									} else {
 											window.location.href = target;
@@ -954,15 +956,16 @@
 									}
 									var socketConnected = false;
 									var masterSwitchEventSeen = false;
+									var socketToken = webinarData.nodeSocketToken || '';
 									var socket = io(webinarData.nodeSocketBaseUrl, {
 											transports: ['websocket', 'polling'],
 											upgrade: true,
 											timeout: 20000,
-											reconnection: true
+											reconnection: true,
+											auth: socketToken ? { token: socketToken } : {}
 									});
 									socket.on('connect', function () {
-											socketConnected = true;
-											socket.emit('authenticate', {
+											socketConnected = true;											socket.emit('authenticate', {
 													webinar_id: webinarData.webinarId,
 													nonce: webinarData.security || webinarData.nonce,
 													user_role: 'viewer'
@@ -980,9 +983,10 @@
 									});
 									socket.on('connect_error', startMasterSwitchFallbackPolling);
 									socket.on('reconnect_failed', startMasterSwitchFallbackPolling);
-									setTimeout(function () {
-											if (!socketConnected || !masterSwitchEventSeen) {
+									setTimeout(function () {											if (!socketConnected || !masterSwitchEventSeen) {
 													startMasterSwitchFallbackPolling();
+											}
+											if (!socketConnected && String(webinarData.currentPage || '') === 'thank_you') {													setInterval(function () { window.location.reload(); }, 60000);
 											}
 									}, 10000);
 							}
@@ -993,9 +997,8 @@
 							jQuery.getScript(webinarData.socketIoScriptUrl).done(connect).fail(startMasterSwitchFallbackPolling);
 					}
 					startNodeMasterSwitchListener();
-					if (String(webinarData.currentPage || '') === 'thank_you') {
-						setInterval(function () { window.location.reload(); }, 60000);
-					}
+					// TY page reload moved into startNodeMasterSwitchListener 10s timeout
+					// (only triggers if socket fails to connect)
 			}
 	});
 })(jQuery);

@@ -35,6 +35,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
                 'node_push_questions'       => absint( get_option( 'webinarignition_node_push_questions', 1 ) ),
                 'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+                'node_socket_token'         => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
                 'node_relay_health'         => ( function_exists( 'wi_node_get_cached_health_status' ) ? wi_node_get_cached_health_status() : array(
                     'enabled'   => false,
                     'available' => false,

@@ -653,6 +653,77 @@ global $current_user;
 		?>
 		<div class="email_notiff_3" id="email_notiff_3_on">
 
+			<?php if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && ! empty( $webinar_data->id ) ) : ?>
+			<div class="wi-email-timing-indicator" id="wi-email3-timing" style="margin:8px 0 16px;padding:12px 16px;background:#f0f6ff;border:1px solid #c3dafe;border-radius:6px;font-size:13px;line-height:1.5;">
+				<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+					<span id="wi-email3-icon" style="font-size:18px;">⏱️</span>
+					<strong id="wi-email3-headline"><?php esc_html_e( 'Calculating send timing...', 'webinar-ignition' ); ?></strong>
+				</div>
+				<div id="wi-email3-detail" style="color:#4a5568;"></div>
+			</div>
+			<script>
+			(function(){
+				var wid = <?php echo (int) $webinar_data->id; ?>;
+				var nonce = '<?php echo esc_js( wp_create_nonce( "webinarignition_ajax_nonce" ) ); ?>';
+				var ajaxUrl = typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php';
+				var fd = new FormData();
+				fd.append('action', 'wi_preflight_check');
+				fd.append('security', nonce);
+				fd.append('webinar_id', wid);
+
+				fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+					.then(function(r){ return r.json(); })
+					.then(function(resp){
+						if (!resp.success) return;
+						var d = resp.data;
+						var rateItem = d.items.find(function(i){ return i.key === 'email_rate'; });
+						var partItem = d.items.find(function(i){ return i.key === 'participants'; });
+						var rate = rateItem ? rateItem.value : 0;
+						var participants = partItem ? partItem.value : 0;
+						var timeNeeded = rate > 0 ? participants / rate : 99999;
+						var icon = document.getElementById('wi-email3-icon');
+						var headline = document.getElementById('wi-email3-headline');
+						var detail = document.getElementById('wi-email3-detail');
+
+						if (rate <= 0) {
+							if (icon) icon.textContent = '🔴';
+							if (headline) headline.textContent = '<?php echo esc_js( __( 'Email sending not working — check SMTP settings', 'webinar-ignition' ) ); ?>';
+							return;
+						}
+
+						var minsBefore, mode, wording;
+						if (timeNeeded <= 240) {
+							minsBefore = 5;
+							mode = 'fast';
+							wording = '<?php echo esc_js( __( 'We are going live soon!', 'webinar-ignition' ) ); ?>';
+						} else {
+							minsBefore = 15;
+							mode = 'early';
+							wording = '<?php echo esc_js( __( 'We are going live soon!', 'webinar-ignition' ) ); ?>';
+						}
+
+						var timeStr = timeNeeded < 60
+							? Math.round(timeNeeded) + ' sec'
+							: Math.round(timeNeeded/60) + ' min ' + Math.round(timeNeeded%60) + ' sec';
+
+						if (icon) icon.textContent = mode === 'fast' ? '🟢' : '🟡';
+						if (headline) headline.textContent = minsBefore + ' <?php echo esc_js( __( 'min before webinar start', 'webinar-ignition' ) ); ?>';
+						if (detail) {
+							detail.innerHTML = '<div>' + participants + ' <?php echo esc_js( __( 'participants', 'webinar-ignition' ) ); ?> × '
+								+ rate.toFixed(1) + ' <?php echo esc_js( __( 'emails/sec', 'webinar-ignition' ) ); ?> = ~'
+								+ timeStr + ' <?php echo esc_js( __( 'send time', 'webinar-ignition' ) ); ?></div>'
+								+ '<div style="margin-top:4px;">'
+								+ (mode === 'fast'
+									? '✅ <?php echo esc_js( __( 'Fast enough — email goes out 5 min before start: "We are going live soon!" Read more below.', 'webinar-ignition' ) ); ?>'
+									: '⚠️ <?php echo esc_js( __( 'Needs more time — email starts 15 min early: "We are going live soon!" So all participants are in the webinar room when you start. Read more below.', 'webinar-ignition' ) ); ?>')
+								+ '</div>'
+								+ (mode === 'early' ? '<div style="margin-top:4px;font-size:12px;color:#718096;">💡 <?php echo esc_js( __( 'Tip: With a faster mail service (MailHawk, Postmark, Amazon SES), you can send closer to start time.', 'webinar-ignition' ) ); ?></div>' : '');
+						}
+					});
+			})();
+			</script>
+			<?php endif; ?>
+
 			<?php
 			webinarignition_display_field(
 				$input_get['id'],
@@ -818,16 +889,63 @@ global $current_user;
 					$webinar_data
 				);
 
+				$_wi_email3_date = $webinar_data->email_notiff_date_3;
+				$_wi_email3_time = $webinar_data->email_notiff_time_3;
+				if ( function_exists( 'wi_preflight_adaptive_email_timing' ) && ! empty( $_wi_email3_date ) && ! empty( $_wi_email3_time ) ) {
+					$_wi_adap        = wi_preflight_adaptive_email_timing( $webinar_data->id );
+					$_wi_offset_sec  = $_wi_adap['minutes_before'] * 60;
+					$_wi_sched_raw   = webinarignition_build_time( $_wi_email3_date, $_wi_email3_time );
+					$_wi_tz_str      = isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : 'UTC';
+					if ( class_exists( 'WiEventSchedule' ) ) { $_wi_tz_str = WiEventSchedule::normalize_tz( $_wi_tz_str ); }
+					try { $_wi_tz_obj = new DateTimeZone( $_wi_tz_str ); } catch ( Exception $e ) { $_wi_tz_obj = new DateTimeZone( 'UTC' ); }
+					$_wi_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $_wi_sched_raw, $_wi_tz_obj );
+					if ( $_wi_dt ) {
+						$_wi_send_dt     = $_wi_dt->modify( '-' . $_wi_offset_sec . ' seconds' );
+						$_wi_email3_date = $_wi_send_dt->format( 'm-d-Y' );
+						$_wi_email3_time = $_wi_send_dt->format( 'H:i' );
+					}
+				}
+
 				webinarignition_display_live_notification_option(
 					$input_get['id'],
 					isset($webinar_data->email_notiff_status_3) ? $webinar_data->email_notiff_status_3 : '',
-					$webinar_data->email_notiff_date_3,
-					$webinar_data->email_notiff_time_3,
+					$_wi_email3_date,
+					$_wi_email3_time,
 					esc_html__( 'Status Of Email', 'webinar-ignition' ),
 					'email_notiff_status_3',
 					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
 					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
 				);
+
+				if ( function_exists( 'wi_preflight_adaptive_email_timing' ) && ! empty( $webinar_data->email_notiff_date_3 ) && ! empty( $webinar_data->email_notiff_time_3 ) ) {
+					$_wi_timing = wi_preflight_adaptive_email_timing( $webinar_data->id );
+					$_wi_offset_min = $_wi_timing['minutes_before'];
+					$_wi_sched_str = webinarignition_build_time( $webinar_data->email_notiff_date_3, $webinar_data->email_notiff_time_3 );
+					$_wi_tz_raw = isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : 'UTC';
+					if ( class_exists( 'WiEventSchedule' ) ) { $_wi_tz_raw = WiEventSchedule::normalize_tz( $_wi_tz_raw ); }
+					try { $_wi_dtz = new DateTimeZone( $_wi_tz_raw ); } catch ( Exception $e ) { $_wi_dtz = new DateTimeZone( 'UTC' ); }
+					$_wi_sched_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $_wi_sched_str, $_wi_dtz );
+					if ( $_wi_sched_dt ) {
+						$_wi_send_dt = $_wi_sched_dt->modify( '-' . $_wi_offset_min . ' minutes' );
+						$_wi_send_display = $_wi_send_dt->format( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
+					} else {
+						$_wi_send_display = '';
+					}
+					if ( $_wi_send_display ) {
+						$_wi_color = $_wi_offset_min > 5 ? '#b7791f' : '#276749';
+						$_wi_icon  = $_wi_offset_min > 5 ? '⚠️' : '✅';
+						$_wi_msg   = sprintf(
+							esc_html__( 'Email will be sent ~%1$s (%2$d min before start)', 'webinar-ignition' ),
+							esc_html( $_wi_send_display ),
+							$_wi_offset_min
+						);
+						echo '<div class="editSection" style="margin-top:-8px;">'
+							. '<div class="inputTitle"><div class="inputTitleCopy">' . esc_html__( 'Adaptive Send Time', 'webinar-ignition' ) . '</div></div>'
+							. '<div class="inputSection" style="font-size:13px;">'
+							. '<span style="color:' . esc_attr( $_wi_color ) . ';">' . $_wi_icon . ' ' . $_wi_msg . '</span>'
+							. '</div><br clear="left"></div>';
+					}
+				}
 			}//end if
 
 			?>

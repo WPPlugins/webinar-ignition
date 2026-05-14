@@ -564,7 +564,121 @@ webinarignition_display_option(
     esc_html__( 'Allows to other plugins to integrate custom scripts/style in WebinarIgnition pages', 'webinar-ignition' ),
     esc_html__( 'disabled', 'webinar-ignition' ) . '[disabled], ' . esc_html__( 'enabled', 'webinar-ignition' ) . ' [enabled]'
 );
+webinarignition_display_field(
+    $input_get['id'],
+    ( !empty( $webinar_data->asset_guard_allowed_plugins ) ? $webinar_data->asset_guard_allowed_plugins : '' ),
+    esc_html__( 'Allowed Plugin Scripts in Webinar Room', 'webinar-ignition' ),
+    'asset_guard_allowed_plugins',
+    esc_html__( 'Third-party scripts are always blocked in the live webinar room and replay. Enter comma-separated handle prefixes of plugins that should remain active. WI core + WordPress core are always allowed.', 'webinar-ignition' ),
+    esc_html__( 'Ex. woocommerce, elementor, custom-plugin', 'webinar-ignition' )
+);
 ?>
+	<div class="editSection wi-asset-guard-plugin-picker">
+		<div class="inputTitle">
+			<div class="inputTitleCopy"><?php 
+esc_html_e( 'Active Plugins — click to allow', 'webinar-ignition' );
+?></div>
+		</div>
+		<div class="inputSection">
+			<input type="text" id="wi-ag-plugin-search" class="inputField" placeholder="<?php 
+esc_attr_e( 'Search plugins...', 'webinar-ignition' );
+?>" style="margin-bottom:8px;">
+			<div id="wi-ag-plugin-list" style="max-height:220px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;padding:4px;background:#fafafa;">
+			<?php 
+if ( !function_exists( 'get_plugins' ) ) {
+    require_once ABSPATH . 'wp-admin/includes/plugin.php';
+}
+$all_plugins = get_plugins();
+$active_plugins = (array) get_option( 'active_plugins', array() );
+$current_val = ( !empty( $webinar_data->asset_guard_allowed_plugins ) ? $webinar_data->asset_guard_allowed_plugins : '' );
+$current_list = array_filter( array_map( 'trim', explode( ',', $current_val ) ) );
+foreach ( $active_plugins as $plugin_file ) {
+    if ( !isset( $all_plugins[$plugin_file] ) ) {
+        continue;
+    }
+    $slug = dirname( $plugin_file );
+    if ( '.' === $slug ) {
+        $slug = basename( $plugin_file, '.php' );
+    }
+    if ( 0 === strpos( $slug, 'webinarignition' ) ) {
+        continue;
+    }
+    $name = esc_html( $all_plugins[$plugin_file]['Name'] );
+    $prefix = esc_attr( $slug );
+    $is_allowed = in_array( $slug, $current_list, true );
+    $btn_class = ( $is_allowed ? 'button-primary' : 'button-secondary' );
+    $btn_label = ( $is_allowed ? '✓' : '+' );
+    ?>
+				<div class="wi-ag-row" data-slug="<?php 
+    echo $prefix;
+    ?>" data-name="<?php 
+    echo esc_attr( strtolower( $name ) );
+    ?>" style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:1px solid #eee;">
+					<span style="flex:1;font-size:13px;"><?php 
+    echo $name;
+    ?> <code style="font-size:11px;color:#888;"><?php 
+    echo $prefix;
+    ?></code></span>
+					<button type="button" class="button <?php 
+    echo $btn_class;
+    ?> wi-ag-toggle" data-prefix="<?php 
+    echo $prefix;
+    ?>" style="min-width:32px;padding:0 8px;line-height:24px;height:26px;"><?php 
+    echo $btn_label;
+    ?></button>
+				</div>
+				<?php 
+}
+?>
+			</div>
+		</div>
+		<br clear="left">
+	</div>
+	<script>
+	(function(){
+		var $input  = document.getElementById('asset_guard_allowed_plugins');
+		var $search = document.getElementById('wi-ag-plugin-search');
+		var $list   = document.getElementById('wi-ag-plugin-list');
+		if (!$input || !$list) return;
+
+		function getList() {
+			return $input.value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+		}
+		function setList(arr) {
+			$input.value = arr.join(', ');
+		}
+
+		$list.addEventListener('click', function(e) {
+			var btn = e.target.closest('.wi-ag-toggle');
+			if (!btn) return;
+			var prefix = btn.getAttribute('data-prefix');
+			var list   = getList();
+			var idx    = list.indexOf(prefix);
+			if (idx > -1) {
+				list.splice(idx, 1);
+				btn.textContent = '+';
+				btn.className = btn.className.replace('button-primary','button-secondary');
+			} else {
+				list.push(prefix);
+				btn.textContent = '\u2713';
+				btn.className = btn.className.replace('button-secondary','button-primary');
+			}
+			setList(list);
+		});
+
+		if ($search) {
+			$search.addEventListener('input', function() {
+				var q    = this.value.toLowerCase();
+				var rows = $list.querySelectorAll('.wi-ag-row');
+				for (var i = 0; i < rows.length; i++) {
+					var name = rows[i].getAttribute('data-name') || '';
+					var slug = rows[i].getAttribute('data-slug') || '';
+					rows[i].style.display = (!q || name.indexOf(q) > -1 || slug.indexOf(q) > -1) ? '' : 'none';
+				}
+			});
+		}
+	})();
+	</script>
 </div>
 
 <?php 

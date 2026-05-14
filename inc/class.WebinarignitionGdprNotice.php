@@ -62,7 +62,17 @@ class WebinarignitionGdprNotice {
 	 */
 	public static function has_privacy_field( $webinar_id ) {
 		$w = WebinarignitionManager::webinarignition_get_webinar_data( absint( $webinar_id ) );
-		if ( ! $w || ! isset( $w->ar_fields_order ) ) {
+		if ( ! $w || ! is_object( $w ) ) {
+			return false;
+		}
+		$wi_gv = isset( $w->gdpr_field_visibility ) ? sanitize_key( (string) $w->gdpr_field_visibility ) : 'eu_only';
+		if ( ! in_array( $wi_gv, array( 'always', 'eu_only', 'never' ), true ) ) {
+			$wi_gv = 'eu_only';
+		}
+		if ( 'never' !== $wi_gv ) {
+			return true;
+		}
+		if ( ! isset( $w->ar_fields_order ) ) {
 			return false;
 		}
 		$order = $w->ar_fields_order;

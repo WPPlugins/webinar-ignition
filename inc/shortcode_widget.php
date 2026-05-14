@@ -205,7 +205,15 @@ function webinarignition_widget( $atts ) {
 										webinarignition_showGDPRHeading( $webinar_data );
 										?>
 										<div class="gdprConsentField gdpr-pp">
-										<label for="gdpr-pp"> <?php if ( ! empty( $webinar_data->lp_optin_privacy_policy ) ) { echo wp_kses_post( $webinar_data->lp_optin_privacy_policy ); } else { esc_html_e( 'Have read and understood our Privacy Policy', 'webinar-ignition' ); } ?> </label>
+										<label for="gdpr-pp"> <?php
+													if ( function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
+														echo wp_kses_post( wi_get_lp_optin_privacy_policy_label_html( $webinar_data ) );
+													} elseif ( ! empty( $webinar_data->lp_optin_privacy_policy ) ) {
+														echo wp_kses_post( $webinar_data->lp_optin_privacy_policy );
+													} else {
+														esc_html_e( 'Have read and understood our Privacy Policy', 'webinar-ignition' );
+													}
+													?> </label>
 											<input required type="checkbox" name="optGDPR_PP" id="gdpr-pp">
 										</div>
 										<?php

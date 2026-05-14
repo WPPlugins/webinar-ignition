@@ -521,18 +521,21 @@ class WiEventSchedule {
 		if ( ! $webinar || ! is_object( $webinar ) ) {
 			return null;
 		}
+		// HTML5 + callback2: prefer canonical auto_date_fixed / auto_time_fixed; legacy *_submit still supported.
 		$ds = isset( $webinar->auto_date_fixed_submit ) ? trim( (string) $webinar->auto_date_fixed_submit ) : '';
+		if ( '' === $ds && isset( $webinar->auto_date_fixed ) ) {
+			$ds = trim( (string) $webinar->auto_date_fixed );
+		}
 		$ts = isset( $webinar->auto_time_fixed_submit ) ? trim( (string) $webinar->auto_time_fixed_submit ) : '';
+		if ( '' === $ts && isset( $webinar->auto_time_fixed ) ) {
+			$ts = trim( (string) $webinar->auto_time_fixed );
+		}
 		if ( '' === $ds || '' === $ts ) {
 			return null;
 		}
 		$tz_raw = isset( $webinar->auto_timezone_fixed ) ? (string) $webinar->auto_timezone_fixed : 'UTC';
 		$iana   = self::normalize_tz( $tz_raw );
-		$dtz    = self::make_dtz( $iana );
-		$dt     = DateTimeImmutable::createFromFormat( 'm-d-Y h:i A', $ds . ' ' . $ts, $dtz );
-		if ( ! $dt instanceof DateTimeImmutable ) {
-			$dt = DateTimeImmutable::createFromFormat( 'm-d-Y H:i', $ds . ' ' . $ts, $dtz );
-		}
+		$dt     = self::parse_local( $ds, $ts, $iana );
 		return $dt instanceof DateTimeImmutable ? $dt : null;
 	}
 

@@ -53,6 +53,7 @@
             this.lastAdminActivation = { href: '', ts: 0 };
             this.lastPresencePollAt = 0;
             this.presencePollIntervalMs = 30000;
+            this.lastKnownHash = (window.WEBINARIGNITION && window.WEBINARIGNITION.wi_global_hash) || '';
             this.startupFetchTimer = null;
             this.overlayLayoutRaf = null;
             /** @type {number|null} ms since epoch — last matching socket push from Node in this tab */
@@ -116,6 +117,7 @@
                 this.fallbackToPolling();
             } else {
                 this.startSocketConnection();
+                this.startPresenceCounter();
             }
         }
 
@@ -606,6 +608,7 @@
             }
             const controlBar = `
                 <div id="cta-controls-bar" class="bar-closed" aria-hidden="true">
+                    <span id="wi-live-viewer-count" title="Active participants (excl. admin)" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;margin-right:8px;font-size:13px;font-weight:600;color:#fff;background:rgba(0,0,0,0.45);border-radius:12px;cursor:default;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="wi-viewer-num">–</span></span>
                     <div id="wi-live-qa-admin-toggle-slot"></div>
                     <div id="cta-toggle-container"></div>
                 </div>
@@ -1827,6 +1830,31 @@
             });
         }
 
+
+        startPresenceCounter() {
+            if (!this.shouldShowSocketAdminToast()) return;
+            const webinarId = this.settings.webinar && this.settings.webinar.id;
+            if (!webinarId) return;
+            const baseUrl = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_socket_base_url)
+                ? String(window.WEBINARIGNITION.node_socket_base_url).replace(/\/$/, '')
+                : '';
+            if (!baseUrl) return;
+            const update = () => {
+                fetch(baseUrl + '/presence?webinar_id=' + encodeURIComponent(webinarId), { mode: 'cors' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                        if (data && typeof data.count === 'number') {
+                            const viewers = Math.max(0, data.count - 1);
+                            const el = document.getElementById('wi-viewer-num');
+                            if (el) el.textContent = String(viewers);
+                        }
+                    })
+                    .catch(() => {});
+            };
+            update();
+            this._presenceInterval = setInterval(update, 15000);
+        }
+
         startSocketConnection() {
             // Check if socket.io is available and enabled
             console.log('Starting socket connection');
@@ -1856,6 +1884,7 @@
                 console.log('Socket URL:', socketUrl);
 
                 // Socket.io connection with proper configuration
+                var socketToken = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_socket_token) || '';
                 this.socket = io(socketUrl, {
                     transports: ['websocket', 'polling'],
                     upgrade: true,
@@ -1866,7 +1895,8 @@
                     reconnectionAttempts: 5,
                     reconnectionDelay: 1000,
                     reconnectionDelayMax: 5000,
-                    maxReconnectionAttempts: 5
+                    maxReconnectionAttempts: 5,
+                    auth: socketToken ? { token: socketToken } : {}
                 });
 
                 // Connection state management
@@ -1914,6 +1944,9 @@
                 // Listen for CTA updates from the Socket.io server
                 this.socket.on('cta_updated', (data) => {
                     console.log('CTA Updated via Socket.io:', data);
+                    if (data && data.hash) {
+                        this.lastKnownHash = data.hash;
+                    }
                     const payload = this.normalizeSocketPayload(data);
                     const hasScope = this.socketPayloadHasWebinarScope(payload);
                     if (hasScope && !this.socketPayloadMatchesThisWebinar(payload)) {
@@ -2024,6 +2057,7 @@
                     this.connectionState = 'connected';
                     this.reconnectAttempts = 0;
                     this.stopPolling();
+                    this.stopMasterSwitchFallbackPolling();
 
                     // Re-authenticate and re-join rooms
                     this.emitSocketAuthenticate();
@@ -2221,38 +2255,73 @@
 
         // Poll webinar status
         pollWebinarStatus(options) {
+            const serverSafeInterval = (window.WEBINARIGNITION && window.WEBINARIGNITION.wi_safe_poll_interval_ms) || 30000;
+            const baseInterval = this.isNodeRelayPushEnabled()
+                ? Math.max(serverSafeInterval, parseInt(this.settings.fallbackPollingInterval, 10) || serverSafeInterval)
+                : Math.max(4000, parseInt(this.settings.pollingInterval, 10) || 4000);
+
             const settings = $.extend({
                 method: 'GET',
                 dataType: 'json',
-                interval: this.isNodeRelayPushEnabled()
-                    ? Math.max(15000, parseInt(this.settings.fallbackPollingInterval, 10) || 30000)
-                    : Math.max(4000, parseInt(this.settings.pollingInterval, 10) || 4000),
+                interval: baseInterval,
                 data: {},
                 url: ajaxurl
             }, options);
+
+            this._pollBackoffFactor = 1;
 
             const poll = () => {
                 if (this.isNodeRelayHealthy()) {
                     this.stopPolling();
                     return;
                 }
-                $.ajax({
-                    url: settings.url,
-                    method: settings.method,
-                    dataType: settings.dataType,
-                    data: (typeof settings.data === 'function') ? settings.data() : settings.data,
-                    success: (jsonString) => {
-                        this.handlePollResponse(jsonString);
-                        this.pollingInterval = setTimeout(poll, settings.interval);
-                    },
-                    error: (xhr, status, error) => {
-                        console.error("Error in AJAX polling request: ", status, error);
-                        this.pollingInterval = setTimeout(poll, settings.interval);
-                    }
-                });
+
+                const webinarId = this.settings.webinar && this.settings.webinar.id;
+                if (webinarId && this.lastKnownHash) {
+                    $.ajax({
+                        url: ajaxurl,
+                        method: 'GET',
+                        dataType: 'json',
+                        data: { action: 'wi_poll_hash', id: webinarId },
+                        success: (res) => {
+                            const serverHash = (res && res.hash) || '';
+                            if (serverHash && serverHash === this.lastKnownHash) {
+                                this._pollBackoffFactor = Math.min(this._pollBackoffFactor * 1.5, 4);
+                                const nextInterval = Math.round(settings.interval * this._pollBackoffFactor);
+                                this.pollingInterval = setTimeout(poll, nextInterval);
+                                return;
+                            }
+                            this.lastKnownHash = serverHash;
+                            this._pollBackoffFactor = 1;
+                            this._doFullPoll(settings, poll);
+                        },
+                        error: () => {
+                            this._doFullPoll(settings, poll);
+                        }
+                    });
+                } else {
+                    this._doFullPoll(settings, poll);
+                }
             };
 
             poll();
+        }
+
+        _doFullPoll(settings, nextPoll) {
+            $.ajax({
+                url: settings.url,
+                method: settings.method,
+                dataType: settings.dataType,
+                data: (typeof settings.data === 'function') ? settings.data() : settings.data,
+                success: (jsonString) => {
+                    this.handlePollResponse(jsonString);
+                    this.pollingInterval = setTimeout(nextPoll, settings.interval);
+                },
+                error: (xhr, status, error) => {
+                    console.error("Error in AJAX polling request: ", status, error);
+                    this.pollingInterval = setTimeout(nextPoll, settings.interval);
+                }
+            });
         }
 
         // Handle no CTAs scenario

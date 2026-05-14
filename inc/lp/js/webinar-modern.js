@@ -7323,6 +7323,7 @@ return;
     }
   });
 
+
   window.addEventListener('video_sdk_iframe_loaded', function () {
     setTimeout(function () {
       setWebinarPageDimensions();

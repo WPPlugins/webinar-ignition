@@ -16839,3 +16839,9 @@ body.wi-admin-webinars-list .wi-list-apps .wi-editable-section-icon-wrap {
 .registration-selection-help li {
 	margin-bottom: 5px;
 }
+/* A072: HTML5 date/time inputs — left-align value like live Tab1 (Safari/WebKit centers type=date by default). */
+.wp-admin input.wi-html5-datepicker[type="date"],
+.wp-admin input.wi-html5-timepicker[type="time"] {
+	text-align: start;
+	direction: ltr;
+}

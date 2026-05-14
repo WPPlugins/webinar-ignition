@@ -71,6 +71,18 @@ class WebinarignitionUpdates {
 		if ( empty( $webinarignition_4_08_11_update ) ) {
 			self::webinarignition_check_4_08_11_update();
 		}
+
+		// 4.10.16 — backfill empty lp_optin_privacy_policy for live campaigns when WP privacy URL exists.
+		$webinarignition_4_10_16_update = get_option( 'webinarignition_4_10_16_update' );
+		if ( empty( $webinarignition_4_10_16_update ) ) {
+			self::webinarignition_check_4_10_16_update();
+		}
+
+		// 4.10.17 — backfill empty lp_optin_privacy_policy for evergreen (auto) campaigns when WP privacy URL exists.
+		$webinarignition_4_10_17_update = get_option( 'webinarignition_4_10_17_update' );
+		if ( empty( $webinarignition_4_10_17_update ) ) {
+			self::webinarignition_check_4_10_17_update();
+		}
 	}
 	private static function webinarignition_check_2_2_0_update() {
 	}
@@ -575,5 +587,97 @@ class WebinarignitionUpdates {
 		}
 
 		update_option( 'webinarignition_4_08_11_update', 1 );
+	}
+
+	/**
+	 * One-time: set lp_optin_privacy_policy for live (non-evergreen) webinars when the field is empty.
+	 * Uses WP privacy URL when set; otherwise a filterable placeholder URL (see wi_get_default_lp_optin_privacy_policy_html).
+	 */
+	private static function webinarignition_check_4_10_16_update() {
+		global $wpdb;
+
+		if ( ! function_exists( 'webinarignition_is_auto' ) || ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
+			update_option( 'webinarignition_4_10_16_update', 1 );
+			return;
+		}
+
+		$html = wi_get_default_lp_optin_privacy_policy_html();
+		$table = $wpdb->prefix . 'webinarignition';
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+		if ( $exists !== $table ) {
+			update_option( 'webinarignition_4_10_16_update', 1 );
+			return;
+		}
+
+		$ids = $wpdb->get_col( "SELECT ID FROM `{$table}`" );// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( ! empty( $ids ) && is_array( $ids ) && '' !== $html ) {
+			foreach ( $ids as $campaign_id ) {
+				$campaign_id = absint( $campaign_id );
+				if ( $campaign_id < 1 ) {
+					continue;
+				}
+				$w = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+				if ( ! is_object( $w ) ) {
+					continue;
+				}
+				if ( webinarignition_is_auto( $w ) ) {
+					continue;
+				}
+				$existing = isset( $w->lp_optin_privacy_policy ) ? trim( (string) $w->lp_optin_privacy_policy ) : '';
+				if ( '' !== $existing ) {
+					continue;
+				}
+				$w->lp_optin_privacy_policy = $html;
+				update_option( 'webinarignition_campaign_' . $campaign_id, $w );
+			}
+		}
+
+		update_option( 'webinarignition_4_10_16_update', 1 );
+	}
+
+	/**
+	 * One-time: set lp_optin_privacy_policy for evergreen (auto) webinars when the field is empty.
+	 * Uses WP privacy URL when set; otherwise a filterable placeholder URL (see wi_get_default_lp_optin_privacy_policy_html).
+	 */
+	private static function webinarignition_check_4_10_17_update() {
+		global $wpdb;
+
+		if ( ! function_exists( 'webinarignition_is_auto' ) || ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
+			update_option( 'webinarignition_4_10_17_update', 1 );
+			return;
+		}
+
+		$html = wi_get_default_lp_optin_privacy_policy_html();
+		$table = $wpdb->prefix . 'webinarignition';
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+		if ( $exists !== $table ) {
+			update_option( 'webinarignition_4_10_17_update', 1 );
+			return;
+		}
+
+		$ids = $wpdb->get_col( "SELECT ID FROM `{$table}`" );// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( ! empty( $ids ) && is_array( $ids ) && '' !== $html ) {
+			foreach ( $ids as $campaign_id ) {
+				$campaign_id = absint( $campaign_id );
+				if ( $campaign_id < 1 ) {
+					continue;
+				}
+				$w = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+				if ( ! is_object( $w ) ) {
+					continue;
+				}
+				if ( ! webinarignition_is_auto( $w ) ) {
+					continue;
+				}
+				$existing = isset( $w->lp_optin_privacy_policy ) ? trim( (string) $w->lp_optin_privacy_policy ) : '';
+				if ( '' !== $existing ) {
+					continue;
+				}
+				$w->lp_optin_privacy_policy = $html;
+				update_option( 'webinarignition_campaign_' . $campaign_id, $w );
+			}
+		}
+
+		update_option( 'webinarignition_4_10_17_update', 1 );
 	}
 }

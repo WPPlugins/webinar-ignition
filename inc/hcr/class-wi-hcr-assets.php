@@ -140,6 +140,7 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 					'qa_visible'         => (string) $wi_live_qa_visible,
 					'can_use_multi_cta'  => $wi_can_use_multi_cta,
 					'socket_base'        => $socket_base,
+					'socket_token'       => function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '',
 					'enable_realtime'    => (string) absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
 					'webinar_page'       => 'webinar',
 					'is_webinar_page'    => true,

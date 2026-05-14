@@ -112,12 +112,12 @@ webinarignition_get_ty_banner( $webinar_data, true );
 				<div class="wi-ty-gb__grid">
 					<div class="wi-ty-gb__col wi-ty-gb__col--left">
 						<div class="wi-ty-gb__stack ticketWrapper">
+							<?php webinarignition_get_ty_ticket_webinar( $webinar_data, true ); ?>
+
 							<?php webinarignition_get_ty_ticket_date( $webinar_data, true ); ?>
 
 							<div class="ticketInfo wi-ty-gb__ticket-info">
 								<div class="ticketInfoNew wi-ty-gb__ticket-info-new">
-									<?php webinarignition_get_ty_ticket_webinar( $webinar_data, true ); ?>
-
 									<?php webinarignition_get_ty_ticket_host( $webinar_data, true ); ?>
 
 									<?php

@@ -973,8 +973,9 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					if ( 'never' === $wi_gdpr_vis ) {
 						break;
 					}
-					$is_required = isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( $_field, $webinar_data->ar_required_fields );
-					$wi_pp_needs_required = $is_required;
+					// When the checkbox is shown, consent is required (visibility controls display; "Never" exits above).
+					$wi_pp_needs_required = true;
+					$is_required          = ( 'always' === $wi_gdpr_vis );
 					if ( 'eu_only' === $wi_gdpr_vis ) {
 						$is_required = false;
 					}
@@ -989,7 +990,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							id="gdpr-pp"
 							class="<?php echo $is_required ? 'required' : ''; ?>" 
 							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
-							<?php echo ( $wi_pp_needs_required && 'eu_only' === $wi_gdpr_vis ) ? 'data-wi-pp-required="1"' : ''; ?>
+							<?php echo ( 'eu_only' === $wi_gdpr_vis ) ? 'data-wi-pp-required="1"' : ''; ?>
 							
 							style="margin:4px 0 -5px;"
 						>
@@ -1002,10 +1003,12 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							?>
 						>
 
-							<?php 
-									$privacy_html = ! empty( $webinar_data->lp_optin_privacy_policy ) 
-										? wp_kses_post( $webinar_data->lp_optin_privacy_policy ) 
-										: esc_html__( 'I have read and understood the Privacy Policy', 'webinar-ignition' ); 
+							<?php
+									$privacy_html = function_exists( 'wi_get_lp_optin_privacy_policy_label_html' )
+										? wi_get_lp_optin_privacy_policy_label_html( $webinar_data )
+										: ( ! empty( $webinar_data->lp_optin_privacy_policy )
+											? wp_kses_post( $webinar_data->lp_optin_privacy_policy )
+											: esc_html__( 'I have read and understood the Privacy Policy', 'webinar-ignition' ) );
 
 									// Privacy HTML
 									if ( function_exists( 'wi_add_color_style_to_a_tag' ) ) {

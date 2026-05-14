@@ -5092,6 +5092,32 @@
 .webinarVideoCtaCombined.wi-100ms-layout > .webinarVideo {
   overflow: hidden;
 }
+/* 100ms: CTA overlay container must pass pointer events through to the interactive
+   100ms iframe. Without this, styleOverlayCTA() sets height:100% + position:absolute
+   on .webinarVideoCTA which captures all clicks. (#A043 — H6 confirmed via elementFromPoint.) */
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA {
+  pointer-events: none;
+}
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .cta-overlay-show-icon,
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .cta-overlay-hide-icon {
+  pointer-events: auto;
+}
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .timedUnderArea.hippopotemus {
+  pointer-events: none;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 50% !important;
+  bottom: 70px;
+  top: auto !important;
+}
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .timedUnderArea.hippopotemus > * {
+  pointer-events: auto;
+}
+/* 100ms: #vidOvl (z-index:99) is a YouTube click-blocker — must stay hidden for 100ms rooms. */
+.webinarVideoCtaCombined.wi-100ms-layout #vidOvl {
+  display: none !important;
+  pointer-events: none !important;
+}
 @media (min-width: 992px) {
   /* Match setVideoRatio (100ms): do not vertically center in a full-height #webinarVideo. */
   #webinarVideo .webinarVideoCtaCombined.wi-100ms-layout {
@@ -11434,4 +11460,13 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
   background-color: color-mix(in srgb, var(--wi-fse-p) 86%, #000) !important;
   color: var(--wi-fse-c) !important;
   -webkit-text-fill-color: var(--wi-fse-c) !important;
+}
+
+/*
+ * Jetpack Instant Search injects a fixed overlay with z-index:2147483647
+ * that blocks pointer events on the 100ms live-room iframe. Disable it on
+ * WI webinar pages where search UI is not needed.
+ */
+body#webinarignition .jetpack-instant-search__overlay {
+  display: none !important;
 }
