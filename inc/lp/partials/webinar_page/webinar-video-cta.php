@@ -46,9 +46,14 @@ $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
 $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
 $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
 $statusCheck->name = '';
+$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
 $wi_cvc_class = 'webinarVideoCtaCombined';
-if ( function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
+$wi_cvc_embedded = function_exists( 'wi_webinar_uses_embedded_live_vidbox' ) && wi_webinar_uses_embedded_live_vidbox( $webinar_data );
+if ( !$wi_cvc_embedded && function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
     $wi_cvc_class .= ' wi-100ms-layout';
+}
+if ( function_exists( 'wi_webinar_live_video_controls_blocked' ) && !wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) ) {
+    $wi_cvc_class .= ' wi-live-video-controls-enabled';
 }
 ?>
 
@@ -57,11 +62,11 @@ echo esc_attr( $wi_cvc_class );
 ?>">
 	<div class="webinarVideo wi_position_relative">
 		<?php 
-if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() ) {
+if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() && function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
     require WEBINARIGNITION_PATH . 'inc/lp/partials/timeout_page/timeout-countdown-five-minutes.php';
 }
-$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-if ( !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) && (!isset( $webinar_data->webinar_live_video ) || !strpos( $webinar_data->webinar_live_video, 'zoom' )) ) {
+$wi_live_controls_blocked = ( function_exists( 'wi_webinar_live_video_controls_blocked' ) ? wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) : !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) );
+if ( $wi_live_controls_blocked && (!isset( $webinar_data->webinar_live_video ) || !strpos( $webinar_data->webinar_live_video, 'zoom' )) ) {
     ?>
 			<!-- disable video controls -->
 			<div id="vidOvl" style="display:none;"></div>
@@ -86,16 +91,9 @@ if ( !empty( $webinar_data->webinar_live_video ) ) {
 ?>
 
 			<?php 
-$wi_vidbox_classes = array();
-if ( webinarignition_should_use_videojs( $webinar_data ) ) {
-    $wi_vidbox_classes[] = 'vidBoxjs';
-}
-if ( function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
-    $wi_vidbox_classes[] = 'wi-100ms-vidbox';
-}
 ?>
 			<div id="vidBox" class="<?php 
-echo esc_attr( implode( ' ', $wi_vidbox_classes ) );
+echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get_webinar_vidbox_css_classes( $webinar_data ) : '' ) );
 ?>">
 				<?php 
 if ( webinarignition_is_auto( $webinar_data ) ) {

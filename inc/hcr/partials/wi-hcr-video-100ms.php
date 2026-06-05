@@ -20,12 +20,18 @@ if ( function_exists( 'wi_100ms_try_create_room_for_editor_preview' ) ) {
 	wi_100ms_try_create_room_for_editor_preview( $webinar_data );
 }
 
-$wi_hms_is_host = $can_control ?? ( current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' ) );
+$wi_hms_is_host = $can_control ?? ( function_exists( 'wi_100ms_is_host_context' )
+	? wi_100ms_is_host_context()
+	: ( current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' ) ) );
 $admin_code     = ! empty( $webinar_data->admin_meeting_code ) ? (string) $webinar_data->admin_meeting_code : '';
 $attendee_code  = ! empty( $webinar_data->attendee_meeting_code ) ? (string) $webinar_data->attendee_meeting_code : '';
-$meeting_code   = $wi_hms_is_host
-	? ( '' !== $admin_code ? $admin_code : $attendee_code )
-	: $attendee_code;
+$lang_streams   = function_exists( 'wi_100ms_get_language_streams_for_embed' )
+	? wi_100ms_get_language_streams_for_embed( $webinar_data, $admin_code )
+	: array();
+$meeting_code   = function_exists( 'wi_100ms_resolve_meeting_code' )
+	? wi_100ms_resolve_meeting_code( $webinar_data, (bool) $wi_hms_is_host, $lang_streams )
+	: ( $wi_hms_is_host && '' !== $admin_code ? $admin_code : $attendee_code );
+$host_room_code = '' !== $admin_code ? $admin_code : $attendee_code;
 
 $subdomain = function_exists( 'wi_get_100ms_effective_subdomain' )
 	? (string) wi_get_100ms_effective_subdomain( $webinar_data )
@@ -44,53 +50,45 @@ $script_url = add_query_arg(
 	admin_url( 'admin-ajax.php' )
 );
 
-// Multilingual streams.
-$lang_streams = array();
-if ( ! empty( $webinar_data->wi_100ms_multilingual_enabled ) && 'yes' === (string) $webinar_data->wi_100ms_multilingual_enabled && is_array( $webinar_data->wi_100ms_language_streams ) ) {
-	foreach ( $webinar_data->wi_100ms_language_streams as $ls ) {
-		if ( ! is_array( $ls ) || empty( $ls['label'] ) || empty( $ls['hms_attendee_code'] ) ) {
-			continue;
-		}
-		$lang_streams[] = array(
-			'label'    => sanitize_text_field( $ls['label'] ),
-			'code'     => sanitize_text_field( $ls['hms_attendee_code'] ),
-			'isDefault' => ! empty( $ls['is_default'] ),
-		);
-	}
-}
-if ( $lang_streams ) {
+// HCR langStreams: only when room switcher is enabled (join codes stay on host/guest roles).
+$hcr_lang_streams = array();
+if ( function_exists( 'wi_100ms_room_switcher_enabled' ) && wi_100ms_room_switcher_enabled( $webinar_data ) ) {
 	foreach ( $lang_streams as $ls ) {
-		if ( $ls['isDefault'] ) {
-			$meeting_code = $ls['code'];
-			break;
-		}
-	}
-	if ( ! $meeting_code ) {
-		$meeting_code = $lang_streams[0]['code'];
+		$hcr_lang_streams[] = array(
+			'label'        => isset( $ls['label'] ) ? (string) $ls['label'] : '',
+			'code'         => isset( $ls['roomCode'] ) ? (string) $ls['roomCode'] : '',
+			'hostRoomCode' => isset( $ls['hostRoomCode'] ) ? (string) $ls['hostRoomCode'] : $host_room_code,
+			'isDefault'    => ! empty( $ls['isDefault'] ),
+		);
 	}
 }
 
 $user_name = '';
-if ( is_user_logged_in() ) {
-	$user_name = wp_get_current_user()->display_name;
-}
-if ( ! $user_name ) {
-	if ( function_exists( 'wi_webinar_cookie_get_participant' ) ) {
-		$cp = wi_webinar_cookie_get_participant( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
-		if ( $cp && ! empty( $cp->display_name ) ) {
-			$user_name = (string) $cp->display_name;
-		}
+if ( function_exists( 'wi_get_display_participant' ) ) {
+	$wi_hms_participant = wi_get_display_participant( isset( $leadinfo ) ? $leadinfo : null, isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
+	if ( is_object( $wi_hms_participant ) && ! empty( $wi_hms_participant->display_name ) ) {
+		$user_name = trim( (string) $wi_hms_participant->display_name );
 	}
+}
+if ( ! $user_name && function_exists( 'wi_get_live_room_actor_display_name' ) ) {
+	$user_name = wi_get_live_room_actor_display_name( $webinar_data, isset( $leadinfo ) ? $leadinfo : null );
+}
+if ( ! $user_name && is_user_logged_in() ) {
+	$user_name = function_exists( 'wi_get_wp_user_public_display_name' )
+		? wi_get_wp_user_public_display_name( get_current_user_id() )
+		: wp_get_current_user()->display_name;
 }
 $user_name = $user_name ?: __( 'Guest', 'webinar-ignition' );
 
 $hms_data = array(
-	'roomCode'   => $meeting_code,
-	'subdomain'  => $subdomain,
-	'userName'   => $user_name,
-	'isHost'     => (bool) $wi_hms_is_host,
-	'sdkUrl'     => $script_url,
-	'langStreams' => $lang_streams,
+	'roomCode'      => $meeting_code,
+	'hostRoomCode'  => $host_room_code,
+	'subdomain'     => $subdomain,
+	'userName'      => $user_name,
+	'isHost'        => (bool) $wi_hms_is_host,
+	'participantNeedsMedia' => function_exists( 'wi_100ms_participant_join_needs_media_preflight' ) ? wi_100ms_participant_join_needs_media_preflight( $webinar_data ) : true,
+	'sdkUrl'        => $script_url,
+	'langStreams'   => $hcr_lang_streams,
 );
 ?>
 <div class="wi-hcr__hms-container wi-hcr-100ms-vidbox" id="vidBox"

@@ -268,8 +268,8 @@ function webinarignition_get_questions() {
 	// Only get the required values from INPUT_POST
 	$webinar_id = isset($_POST['id']) ? sanitize_text_field($_POST['id']) : null;
 	$search_for = isset($_POST['search_for']) ? sanitize_text_field($_POST['search_for']) : null;
-	$limit = isset($_POST['limit']) ? intval($_POST['limit']) : null;
-	$offset = isset($_POST['offset']) ? intval($_POST['offset']) : null;
+	$limit = isset( $_POST['limit'] ) ? max( 1, absint( $_POST['limit'] ) ) : 1000;
+	$offset = isset( $_POST['offset'] ) ? max( 0, absint( $_POST['offset'] ) ) : 0;
 
 	if ( ! isset( $webinar_id ) || ! is_numeric( $webinar_id ) ) {
 		wp_send_json_error( array( 'error' => 'Invalid Webinar ID' ) );
@@ -277,22 +277,8 @@ function webinarignition_get_questions() {
 
 	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 
-	$table_db_name = $wpdb->prefix . 'webinarignition_questions';
+	$table_db_name = WebinarignitionQA::webinarignition_get_table();
 
-	// check if table exists
-
-	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table_db_name ) ) ) !== $table_db_name ) {
-		$table_db_name = $wpdb->prefix . 'webinarignition_questions_new';
-	}
-
-	// Prepare and execute the query
-	$totalQuestions = $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d",
-			intval($webinar_id)
-		)
-	);
-	
 	if ( ! empty( $search_for ) ) {
 		
 		if ( ! empty( $search_for ) ) {
@@ -318,6 +304,7 @@ function webinarignition_get_questions() {
                   FROM {$table_db_name}
                   WHERE app_id = %d
                   AND `email` LIKE %s
+                  AND `status` IN ('live', 'done')
                 ",
 				$webinar_id,
 				'%%' . $wpdb->esc_like( $search_for ) . '%%'
@@ -331,7 +318,8 @@ function webinarignition_get_questions() {
 				$offset
 			), OBJECT_K );
 		}else{
-			$questions = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE app_id = %d LIMIT %d OFFSET %d",
+			$questions = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM {$table_db_name} WHERE app_id = %d AND status NOT IN ('deleted', 'answer') AND (type IS NULL OR type = '' OR type = 'question') ORDER BY ID DESC LIMIT %d OFFSET %d",
 				$webinar_id,
 				$limit,
 				$offset
@@ -339,7 +327,15 @@ function webinarignition_get_questions() {
 		}
 	}//end if
 
-	$questions              = is_array( $questions ) ? array_reverse( $questions ) : $questions;
+	if ( ! is_array( $questions ) ) {
+		$questions = array();
+	}
+	$questions              = array_reverse( $questions );
+	if ( function_exists( 'wi_console_question_attendee_display_name' ) && ! empty( $questions ) ) {
+		foreach ( $questions as $wi_q_row ) {
+			$wi_q_row->name = wi_console_question_attendee_display_name( $wi_q_row, $webinar_data );
+		}
+	}
 	$active_questions       = '';
 	$current_user_id        = get_current_user_id();
 
@@ -347,21 +343,29 @@ function webinarignition_get_questions() {
 
 		if ( 'live' === $questionsActive->status ) {
 
+			$wi_q_minutes_cb = function_exists( 'wi_question_minutes_into_webinar_display' )
+				? wi_question_minutes_into_webinar_display( $questionsActive, $webinar_data )
+				: '';
+			$wi_q_minutes_suffix = ( '' !== $wi_q_minutes_cb && is_numeric( $wi_q_minutes_cb ) )
+				? ' (' . esc_html( $wi_q_minutes_cb ) . ' ' . esc_html__( 'minutes into the webinar)', 'webinar-ignition' )
+				: '';
+
 			$deleteQuestionHtml = ('true' !== (string) ( $_POST['is_support'] ?? '' )) ? "<div class='questionBlockIcons qbi-remove' qaID='" . $questionsActive->ID . "'><i class='icon-remove icon-large' data-toggle='tooltip' data-placement='top' title='Delete question'></i></div>" : '';
-			$answerAttendeeHtml = ( empty( $questionsActive->attr4 ) || $questionsActive->attr2 == $current_user_id ) ? "<div class='questionBlockIcons qbi-reply'><a class='answerAttendee' data-toggle='tooltip' data-placement='top' title='" . __( 'Respond to attendee question', 'webinar-ignition' ) . "'data-questionid=" . $questionsActive->ID . ' data-attendee-email=' . $questionsActive->email . ' data-attendee-name=' . $questionsActive->name . "><i class='icon-comments icon-large'></i></a></div>" : '';
-			$message            = ( 'hold' === $questionsActive->attr4 && ! empty( $questionsActive->attr5 ) && $questionsActive->attr2 === $current_user_id ) ? __( "You're answering this question...", 'webinar-ignition' ) : $questionsActive->attr5 . ' ' . __( 'is answering this question...', 'webinar-ignition' );
+$answerAttendeeHtml = ( empty( $questionsActive->attr4 ) || $questionsActive->attr2 == $current_user_id ) ? "<div class='questionBlockIcons qbi-reply'><a class='answerAttendee' data-toggle='tooltip' data-placement='top' title='" . esc_attr__( 'Respond to attendee question', 'webinar-ignition' ) . "' data-questionid='" . esc_attr( $questionsActive->ID ) . "' data-attendee-email='" . esc_attr( $questionsActive->email ) . "' data-attendee-name='" . esc_attr( $questionsActive->name ) . "'><i class='icon-comments icon-large'></i></a></div>" : '';
+			$hold_responder_name = wi_get_wp_user_public_display_name( $questionsActive->attr2, $questionsActive->attr5 );
+			$message            = ( 'hold' === $questionsActive->attr4 && ! empty( $questionsActive->attr5 ) && $questionsActive->attr2 === $current_user_id ) ? __( "You're answering this question...", 'webinar-ignition' ) : $hold_responder_name . ' ' . __( 'is answering this question...', 'webinar-ignition' );
 			$questionOnHoldHtml = ( 'hold' === $questionsActive->attr4 && ! empty( $questionsActive->attr5 ) ) ? '<span class="questionOnHold green bold"> ' . $message . '</span>' : '';
 
+			$wi_show_q_email_cb = ! function_exists( 'wi_qa_is_synthetic_attendee_email' ) || ! wi_qa_is_synthetic_attendee_email( $questionsActive->email );
+			$wi_q_email_html_cb = $wi_show_q_email_cb ? " - <span data-toggle='tooltip' data-placement='top' title='Search leads table' class='radius secondary label qa-lead-search'>" . esc_html( $questionsActive->email ) . '</span>' : '';
 			$active_questions .= "<!-- QUESTION BLOCK -->
                                         <div class='questionBlockWrapper questionBlockWrapperActive' qa_lead='" . $questionsActive->ID . "' id='QA-BLOCK-" . $questionsActive->ID . "' >
                                                 <div class='questionBlockQuestion'>
-                                                <span class='questionTimestamp'> " . $questionsActive->created . " </span>
+                                                <span class='questionTimestamp'> " . $questionsActive->created . $wi_q_minutes_suffix . " </span>
                                                     <p style='padding: 10px; background-color: #eee; width: 100%;border-radius: 7px;'>
                                                         <span class='questionBlockText' >" . $questionsActive->question . "</span>
                                                         <span class='questionBlockAuthor' >
-                                                            " . $questionsActive->name . " - 
-                                                            <span data-toggle='tooltip' data-placement='top' title='Search leads table' class='radius secondary label qa-lead-search'>" . $questionsActive->email . '
-                                                            </span>
+                                                            " . esc_html( $questionsActive->name ) . $wi_q_email_html_cb . '
                                                         </span>
                                                     </p>
                                                             ' . $questionOnHoldHtml . "   
@@ -397,16 +401,6 @@ function webinarignition_get_questions() {
 		$answered_questions .= ob_get_clean();
 	}
 
-	// Prepare and execute queries
-	$totalQuestions = $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d",
-			intval($webinar_id)
-		)
-	);
-
-	$totalQueryQuestions = isset($totalQueryQuestions) ? $totalQueryQuestions : $totalQuestions;
-
 	$totalActiveQuestions = $wpdb->get_var(
 		$wpdb->prepare(
 			"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d AND `status` = %s",
@@ -422,14 +416,27 @@ function webinarignition_get_questions() {
 			'done'
 		)
 	);
+
+	$totalQuestions = (int) $totalActiveQuestions + (int) $totalDoneQuestions;
+
+	$totalQueryQuestions = isset( $totalQueryQuestions ) ? $totalQueryQuestions : $totalQuestions;
+	$wi_chat_status = function_exists( 'wi_get_live_chat_status_display' )
+		? wi_get_live_chat_status_display( $webinar_data )
+		: array(
+			'state' => 'off',
+			'label' => __( 'Chat: Off', 'webinar-ignition' ),
+			'tip'   => '',
+			'bg'    => 'rgba(158,158,158,0.55)',
+		);
 	$data = array(
+		'chat_status'                   => $wi_chat_status,
 		'active_questions'              => $active_questions,
 		'answered_questions'            => $answered_questions,
 		'total_questions'               => $totalQuestions,
 		'total_query_questions'         => $totalQueryQuestions,
 		'total_active_questions'        => $totalActiveQuestions,
 		'total_done_questions'          => $totalDoneQuestions,
-		'number_of_pages'               => ceil( $totalQueryQuestions / $limit ),
+		'number_of_pages'               => $limit > 0 ? (int) ceil( $totalQueryQuestions / $limit ) : 0,
 	);
 
 	wp_send_json_success( $data );

@@ -1,9 +1,25 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly ?>
 
+<?php
+	$_wi_ar_action = function_exists( 'wi_normalize_autoresponder_url' )
+		? wi_normalize_autoresponder_url( $webinar_data->ar_url ?? '' )
+		: ( ! empty( $webinar_data->ar_url ) ? (string) $webinar_data->ar_url : 'none' );
+
+	// A246: Server-mode = single-path lead transfer (AS-driven wp_remote_post on lead_added).
+	// Do NOT render the iframe form — otherwise the lead would be delivered twice.
+	// Auto-fallback (ar_fallback_activated=1) switches lead_transfer_mode back to 'iframe'
+	// and we DO render the iframe form again from the next registration onward.
+	$_wi_lead_transfer_mode = isset( $webinar_data->lead_transfer_mode ) ? (string) $webinar_data->lead_transfer_mode : 'iframe';
+	$_wi_is_artest = isset( $_GET['artest'] ) && '1' === (string) wp_unslash( $_GET['artest'] );
+	if ( 'server' === $_wi_lead_transfer_mode && ! $_wi_is_artest ) {
+		return;
+	}
+	?>
+
 <?php if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) : ?>
 
 	<iframe id="ar_submit_iframe" name="ar_submit_iframe"></iframe>
-	<form action="<?php echo isset( $webinar_data->ar_url ) ? esc_url( $webinar_data->ar_url ) : ''; ?>" id="AR-INTEGRATION" method="<?php echo isset( $webinar_data->ar_method ) ? esc_attr( $webinar_data->ar_method ) : 'POST'; ?>"
+	<form action="<?php echo ( 'none' === $_wi_ar_action ) ? '' : esc_url( $_wi_ar_action ); ?>" id="AR-INTEGRATION" method="<?php echo isset( $webinar_data->ar_method ) ? esc_attr( $webinar_data->ar_method ) : 'POST'; ?>"
 			target="ar_submit_iframe">
 
 		<?php

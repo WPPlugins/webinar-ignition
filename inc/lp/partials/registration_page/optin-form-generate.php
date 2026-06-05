@@ -105,21 +105,20 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	?>
 >
 
-<form class="wi-optin-form" action="#" method="post" novalidate>
+<form class="wi-optin-form" action="#" method="post" novalidate="novalidate"<?php echo ! empty( $webinar_data->webinar_lang ) ? ' lang="' . esc_attr( str_replace( '_', '-', (string) $webinar_data->webinar_lang ) ) . '"' : ''; ?>>
 <?php
 // Add hidden fields for webinar ID and type so each form can work independently
 $webinar_type = ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
 
-// Get the thank you page URL - prioritize custom thank you page over legacy page
-if ( ! empty( $webinar_data->custom_thankyou_page ) && get_post( $webinar_data->custom_thankyou_page ) ) {
-	// Use the new thank you page created during webinar creation
-	$thankYouPageUrl = get_permalink( $webinar_data->custom_thankyou_page );
-} else {
-	// Fallback to legacy webinar permalink + confirmed
+// Get the thank you page URL via canonical resolver (custom_thankyou_page + default TY).
+$thankYouPageUrl = class_exists( 'WebinarignitionManager' )
+	? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' )
+	: '';
+if ( '' === (string) $thankYouPageUrl ) {
 	$thankYouPageUrl = $webinar_data->webinar_permalink;
-	$thankYouPageUrl = ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? "$thankYouPageUrl&" : "$thankYouPageUrl?" );
-	$thankYouPageUrl = $thankYouPageUrl . 'confirmed';
 }
+$thankYouPageUrl = ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? "$thankYouPageUrl&" : "$thankYouPageUrl?" );
+$thankYouPageUrl = $thankYouPageUrl . 'confirmed';
 
 $useCustomThankYouUrl = false;
 if ( isset( $webinar_data->custom_ty_url_state ) && $webinar_data->custom_ty_url_state === 'show' && ! empty( $webinar_data->custom_ty_url ) ) {
@@ -197,57 +196,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 		</span>
 		<?php
 	} 
-	if(!property_exists($webinar_data, 'lp_schedule_type') || ($webinar_data->lp_schedule_type === 'fixed')) {
-		?>
-		<div class="wiFormGroup wiFormGroup-lg">
-			<label
-			<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
-				style="<?php echo esc_attr( $wi_shortcode_contrast_color ); ?>"
-			<?php endif; ?>
-			 for="webinar_timezone"
-			class="tz-reg-label wi-label">Timezone</label>
-			<select name="webinar_timezone" id="webinar_timezone" class="wi_webinar_timezone inputField inputFieldDash elem webinar_timezone_a" required>
-				<?php
-				$webinar_tz_string = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : $webinar_data->auto_timezone_fixed;
-				// Get the timezone from WordPress general settings
-				$timezone_string = get_option('timezone_string');
-				$gmt_offset = get_option('gmt_offset');
 
-				// Check if the timezone is a named timezone or a UTC offset
-				if (!empty($webinar_tz_string)) {
-					// If it's a named timezone, select it in the dropdown
-					echo wp_kses(
-						webinarignition_create_tz_select_list($webinar_tz_string, get_user_locale()),
-						array(
-							'option' => array(
-								'value' => array(),
-								'selected' => array(),
-							),
-							'optgroup' => array(
-								'label' => array(),
-							)
-						)
-					);
-				} else {
-					// If it's a UTC offset, display the dropdown without selection
-					echo wp_kses(
-						webinarignition_create_tz_select_list('', get_user_locale()),
-						array(
-							'option' => array(
-								'value' => array(),
-								'selected' => array(),
-							),
-							'optgroup' => array(
-								'label' => array(),
-							)
-						)
-					);
-				}
-				?>
-			</select>
-		</div>
-		<?php
-	}
 	if(class_exists('NextendSocialLogin')) {
 		$webinarignition_registration_shortcode		  	= get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
 	}else{
@@ -991,8 +940,6 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="<?php echo $is_required ? 'required' : ''; ?>" 
 							<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
 							<?php echo ( 'eu_only' === $wi_gdpr_vis ) ? 'data-wi-pp-required="1"' : ''; ?>
-							
-							style="margin:4px 0 -5px;"
 						>
 						<label 
 							for="gdpr-pp"

@@ -68,6 +68,7 @@ if ( ! class_exists( 'WI_Asset_Guard' ) ) {
 			'aiframe',
 			'advanced-iframe',
 			'advanced_iframe',
+			'ai-',
 		);
 
 		public static function init() {

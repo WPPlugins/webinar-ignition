@@ -1,35 +1,30 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-// ══════════════════════════════════════════════════════════════
-// LIVE WEBINAR — Google Calendar redirect
-// Uses WiCalendarExport: UTC-Zulu dates, IANA timezone correct.
-// ══════════════════════════════════════════════════════════════
-
 global $wpdb;
 $table_db_name = $wpdb->prefix . 'webinarignition';
 $webinar_id    = intval( $webinar_id );
 
-$data = $wpdb->get_row(
+$wpdb->get_row(
 	$wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE `id` = %d", $webinar_id ),
 	OBJECT
 );
 
-$webinar_title = sanitize_text_field( $webinar_data->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
-$desc          = wp_strip_all_tags( $webinar_data->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
-
-$lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : null;
-
-if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
-	$url = esc_url_raw( $webinar_data->ty_werbinar_custom_url );
-} else {
-	$url = esc_url_raw( get_permalink( $data->postID ) . '?live&webinar&lid=' . $lid );
+$lid  = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+$lead = $lid ? webinarignition_get_lead_info( $lid, $webinar_data, false ) : (object) [];
+$lid  = WiCalendarExport::resolve_request_lid( $webinar_data, $lead, $webinar_id );
+if ( '' === $lid ) {
+	WiCalendarExport::calendar_export_abort_without_lid();
 }
+$lead = webinarignition_get_lead_info( $lid, $webinar_data, false );
+$_GET['lid'] = $lid;
 
-// Build UTC range — no lead object needed for Google link (uses webinar timezone).
-[ $start_utc, $end_utc ] = WiCalendarExport::live_range_utc( $webinar_data, (object) [] );
+[ $start_utc, $end_utc ] = WiCalendarExport::live_range_utc( $webinar_data, $lead );
+$join_url = WiCalendarExport::resolve_join_url( $webinar_data, $lid );
+$meta     = WiCalendarExport::build_event_meta( $webinar_data, $lead, $start_utc, $end_utc, $join_url );
 
-$build_url = WiCalendarExport::google_url( $webinar_title, $desc, $url, $start_utc, $end_utc );
 
-header( 'Location: ' . $build_url );
+$wi_gcal_tzid = WiCalendarExport::ics_tzid_for_lead( $webinar_data, $lead );
+$_wi_gcal_url = WiCalendarExport::google_url_from_meta( $meta, $start_utc, $end_utc, $wi_gcal_tzid );
+wp_redirect( $_wi_gcal_url, 302, 'WebinarIgnition' );
 exit;

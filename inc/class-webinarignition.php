@@ -70,9 +70,8 @@ final class WebinarIgnition {
             $styles[] = 'display';
             return $styles;
         } );
-        add_action( 'wp_loaded', array($this, 'webinaringition_load_text_domain') );
         add_action( 'admin_init', array($this, 'webinarignition_redirect_after_installation') );
-        add_action( 'plugins_loaded', array($this, 'webinarignition_load_plugin_textdomain') );
+        add_action( 'init', array($this, 'webinarignition_register_textdomain'), 1 );
         add_action( 'init', array($this, 'init') );
         add_action( 'init', array($this, 'webinarignition_sign_in_support_staff') );
         add_filter(
@@ -148,17 +147,11 @@ final class WebinarIgnition {
         return $links;
     }
 
-    public function webinaringition_load_text_domain() {
-        if ( function_exists( 'load_plugin_textdomain' ) ) {
-            load_plugin_textdomain( 'webinar-ignition', false, dirname( plugin_basename( __FILE__ ) ) . '/languages/' );
-        }
-    }
-
     public function webinarignition_add_hourly( $schedules ) {
         if ( !in_array( 'every_minute', array_keys( $schedules ), true ) ) {
             $schedules['every_minute'] = array(
                 'interval' => 60,
-                'display'  => __( 'Every Minute', 'webinar-ignition' ),
+                'display'  => 'Every Minute',
             );
         }
         return $schedules;
@@ -402,6 +395,9 @@ final class WebinarIgnition {
     public static function print_pre( $data ) {
         // @developer time saving function
         // this is function can be used to display array or object easily in a well readable format
+        if ( !defined( 'WI_DEBUG_LOG' ) || !WI_DEBUG_LOG ) {
+            return;
+        }
         echo "<pre>";
         print_r( $data );
         echo "</pre>";
@@ -503,12 +499,19 @@ final class WebinarIgnition {
     public function check_backup( $data ) {
     }
 
-    public function webinarignition_load_plugin_textdomain() {
-        add_filter( 'plugin_locale', array($this, 'webinarignition_check_de_locale') );
-        load_plugin_textdomain( 'webinarignition', false, plugin_basename( dirname( WEBINARIGNITION_PLUGIN_FILE ) . '/languages' ) );
+    public function webinarignition_register_textdomain() {
+        add_filter(
+            'plugin_locale',
+            array($this, 'webinarignition_check_de_locale'),
+            10,
+            2
+        );
     }
 
-    public function webinarignition_check_de_locale( $domain ) {
+    public function webinarignition_check_de_locale( $locale, $domain ) {
+        if ( 'webinar-ignition' !== $domain ) {
+            return $locale;
+        }
         $site_lang = get_user_locale();
         $de_lang_list = array(
             'de_CH_informal',
@@ -517,10 +520,10 @@ final class WebinarIgnition {
             'de_CH',
             'de_DE'
         );
-        if ( in_array( $site_lang, $de_lang_list ) ) {
+        if ( in_array( $site_lang, $de_lang_list, true ) ) {
             return 'de_DE';
         }
-        return $domain;
+        return $locale;
     }
 
     public function webinarignition_redirect_after_installation() {
@@ -615,7 +618,18 @@ final class WebinarIgnition {
      * Include required core files used in admin and on the frontend.
      */
     public function includes() {
-        include_once WEBINARIGNITION_PATH . 'vendor/autoload.php';
+        $wi_autoload = WEBINARIGNITION_PATH . 'vendor/autoload.php';
+        if ( file_exists( $wi_autoload ) ) {
+            include_once $wi_autoload;
+        } elseif ( is_admin() && function_exists( 'add_action' ) ) {
+            // Vendor missing (partial upload / failed update): admin notice, no fatal.
+            add_action( 'admin_notices', function () {
+                if ( !current_user_can( 'manage_options' ) ) {
+                    return;
+                }
+                echo '<div class="notice notice-error"><p><strong>WebinarIgnition:</strong> vendor/autoload.php missing. Composer dependencies are not loaded — re-upload the plugin ZIP.</p></div>';
+            } );
+        }
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php';
@@ -631,6 +645,7 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-license-gate.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-live-watch-limits.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-embed-language-streams.php';
         $wi_hms_streaming_premium = WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming__premium_only.php';
         if ( is_readable( $wi_hms_streaming_premium ) ) {
             require_once $wi_hms_streaming_premium;
@@ -650,6 +665,37 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-meta-registration.php';
         // migrations
         include_once WEBINARIGNITION_PATH . 'inc/migrations.php';
+        $wi_mail_bounce = WEBINARIGNITION_PATH . 'inc/wi-mail-bounce.php';
+        if ( is_readable( $wi_mail_bounce ) ) {
+            include_once $wi_mail_bounce;
+        }
+        $wi_mail_notif_sched = WEBINARIGNITION_PATH . 'inc/wi-mail-notification-schedule.php';
+        if ( is_readable( $wi_mail_notif_sched ) ) {
+            include_once $wi_mail_notif_sched;
+        }
+        $wi_notif_registry = WEBINARIGNITION_PATH . 'inc/wi-notification-registry.php';
+        if ( is_readable( $wi_notif_registry ) ) {
+            include_once $wi_notif_registry;
+        }
+        $wi_mail_send_helper = WEBINARIGNITION_PATH . 'inc/wi-mail-send-helper.php';
+        if ( is_readable( $wi_mail_send_helper ) ) {
+            include_once $wi_mail_send_helper;
+        }
+        $wi_mail_health = WEBINARIGNITION_PATH . 'inc/wi-mail-health.php';
+        if ( is_readable( $wi_mail_health ) ) {
+            include_once $wi_mail_health;
+        }
+        include_once WEBINARIGNITION_PATH . 'inc/wi-mail-batch-scheduler.php';
+        $wi_notif_eg_dispatch = WEBINARIGNITION_PATH . 'inc/wi-notif-eg-dispatch.php';
+        if ( is_readable( $wi_notif_eg_dispatch ) ) {
+            include_once $wi_notif_eg_dispatch;
+        }
+        include_once WEBINARIGNITION_PATH . 'inc/wi-live-notif-retrigger.php';
+        $wi_mail_cron_status = WEBINARIGNITION_PATH . 'inc/wi-mail-cron-status.php';
+        if ( is_readable( $wi_mail_cron_status ) ) {
+            include_once $wi_mail_cron_status;
+        }
+        include_once WEBINARIGNITION_PATH . 'inc/wi-mail-tester-api.php';
         // A046: backfill webinar_event_start_gmt for existing live campaigns
         include_once WEBINARIGNITION_PATH . 'inc/wi-migration-backfill-gmt.php';
         // leads
@@ -673,6 +719,7 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/Helpers/DateHelpers.php';
         include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-event-schedule.php';
         include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-calendar-export.php';
+        include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-plugin-version.php';
         // Short-lived webinar access cookie (opt-in alternative to wp_insert_user auto-login).
         include_once WEBINARIGNITION_PATH . 'inc/wi-webinar-access-cookie.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
@@ -680,7 +727,12 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
         // Preflight check (email rate, server capacity, readiness tacho).
         include_once WEBINARIGNITION_PATH . 'inc/wi-preflight-check.php';
+        $wi_reminder_health = WEBINARIGNITION_PATH . 'inc/wi-reminder-health.php';
+        if ( is_readable( $wi_reminder_health ) ) {
+            include_once $wi_reminder_health;
+        }
         // AJAX Callbacks:
+        require_once WEBINARIGNITION_PATH . 'inc/wi-auto-open-room.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback2.php';
         include_once WEBINARIGNITION_PATH . 'inc/callback3.php';
@@ -699,8 +751,6 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'UI/index.php';
         // Page Link:
         include_once WEBINARIGNITION_PATH . 'inc/page_link.php';
-        // NEW :: Shortcode Widget
-        include_once WEBINARIGNITION_PATH . 'inc/shortcode_widget.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-templates-functions.php';
         // HCR Isolated Module — version resolver, admin toggle UI, router, renderer, assets.
         include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-version-resolver.php';
@@ -718,8 +768,14 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/wi-theme-capability.php';
         // Campaign type migration (HC-by-default policy + admin_init auto-run + dashboard button).
         include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-type-migration.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-lead-identity-migration.php';
         // One-time repair for campaigns whose page was never created (postID=0 bug).
         include_once WEBINARIGNITION_PATH . 'inc/wi-page-repair-migration.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-ty-dedupe-migration.php';
+        // Live-over helpers (closed page detection) — before template manager; admin editor hooks need these.
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php';
+        }
         // FSE page template meta (stylesheet//slug), body class, landing cleanup — must load on every request (not only on activation).
         include_once WEBINARIGNITION_PATH . 'inc/wi-template-manager.php';
         // Include Block Editor / builder override guards early for wp-admin and
@@ -729,6 +785,9 @@ final class WebinarIgnition {
             include_once WEBINARIGNITION_PATH . 'inc/block-editor-theme-override.php';
             if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php' ) ) {
                 require_once WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php';
+            }
+            if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
+                require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
             }
         }
         if ( $this->webinarignition_is_request( 'frontend' ) ) {
@@ -745,8 +804,17 @@ final class WebinarIgnition {
      */
     public function frontend_includes() {
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-functions.php';
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-ty-bootstrap.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-ty-bootstrap.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
+        }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' ) ) {
             require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php';
         }
     }
 

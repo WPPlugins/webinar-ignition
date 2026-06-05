@@ -316,21 +316,11 @@
             });
         }
         function loadSdk() {
-            var url = hmsData.sdkUrl || '';
-            if (!url || sdkOk) {
+            if (sdkOk) {
                 return;
             }
-            var s = document.createElement('script');
-            s.type = 'text/javascript';
-            s.src = url;
-            s.onload = function () {
-                sdkOk = true;
-                showPreflight();
-            };
-            s.onerror = function () {
-                showError('Failed to load video SDK.');
-            };
-            document.body.appendChild(s);
+            sdkOk = true;
+            showPreflight();
         }
         function t(k) {
             return (cfg.translations && cfg.translations[k]) ? cfg.translations[k] : k;
@@ -390,25 +380,46 @@
                 mountRoom();
             });
         }
+        function hcrEmbedUrl() {
+            var subdomain = String(hmsData.subdomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+            if (!subdomain || !hmsData.roomCode) {
+                return '';
+            }
+            if (subdomain.indexOf('.100ms.live') === -1) {
+                subdomain = subdomain + '.app.100ms.live';
+            }
+            var url = new URL('https://' + subdomain + '/meeting/' + encodeURIComponent(hmsData.roomCode));
+            if (hmsData.userName) {
+                url.searchParams.set('name', hmsData.userName);
+            }
+            var wiNeedsPreflight = hmsData.isHost || !!hmsData.participantNeedsMedia;
+            url.searchParams.set('skip_preview_headful', wiNeedsPreflight ? 'false' : 'true');
+            return url.toString();
+        }
         function mountRoom() {
             var el = document.getElementById('wi-hcr-hms-root');
             if (!el) {
                 showError('Room element not found.');
                 return;
             }
-            var HMSPb = window.HMSPrebuilt || window.hmsPrebuilt;
-            if (typeof HMSPb === 'undefined') {
-                showError('HMS Prebuilt not loaded.');
+            var src = hcrEmbedUrl();
+            if (!src) {
+                showError('Video room is not ready yet.');
                 return;
             }
             try {
-                HMSPb.init({
-                    roomCode: hmsData.roomCode || '',
-                    container: el,
-                    options: {
-                        userName: hmsData.userName || 'Guest',
-                        endpoints: { token: 'https://' + (hmsData.subdomain || '') + '.app.100ms.live/hmsvideo/v2' }
-                    }
+                var iframe = document.createElement('iframe');
+                iframe.src = src;
+                iframe.allow = (hmsData.isHost || hmsData.participantNeedsMedia)
+                    ? 'camera; microphone; autoplay; display-capture; clipboard-read; clipboard-write'
+                    : 'autoplay';
+                iframe.allowFullscreen = true;
+                iframe.referrerPolicy = 'no-referrer-when-downgrade';
+                iframe.title = '100ms live room';
+                iframe.style.cssText = 'border:0;width:100%;height:100%;min-height:100%;display:block;';
+                el.replaceChildren(iframe);
+                iframe.addEventListener('load', function () {
+                    iframe.classList.add('wi-hms-ready');
                 });
             } catch (e) {
                 showError('Failed to join: ' + e.message);
@@ -533,5 +544,34 @@
     });
 
     window.WiHcr = { VideoYt: HcrVideoYt, Video100ms: HcrVideo100ms, VideoLayout: HcrVideoLayout, Legacy100ms: HcrLegacy100ms };
+
+    // HCR: attend tracking is handled globally by `wi-participant-attend-once.js` (passive Option A) to avoid player-specific gaps.
+
+    // HCR: webinarignition-frontend is dequeued — still fire purchased webhook when TY sets #user-purchase-cookie (same as webinarignition-frontend.js).
+    (function () {
+        function runOrder() {
+            var c = window.WI_HCR || {};
+            var qs = '';
+            try { qs = window.location.search || ''; } catch (e) { qs = ''; }
+            if (/[?&]console(?:=|&|$)/.test(qs) || /[?&]preview(?:=|&|$)/.test(qs)) {
+                return;
+            }
+            if (typeof jQuery === 'undefined' || !c.ajax_url || !c.nonce || !c.webinar_id || !c.track_order_lead) {
+                return;
+            }
+            if (!document.getElementById('user-purchase-cookie')) {
+                return;
+            }
+            jQuery.post(c.ajax_url, {
+                action: 'webinarignition_track_order',
+                security: c.nonce,
+                id: c.webinar_id,
+                lead: c.track_order_lead
+            });
+        }
+        $(function () {
+            setTimeout(runOrder, 1200);
+        });
+    }());
 
 }(jQuery));

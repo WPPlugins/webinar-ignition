@@ -34,7 +34,7 @@ if ( !empty( $webinar_cta_by_position ) ) {
 <div class="webinarVideo">
 	<?php 
 $is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-if ( !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) && (!isset( $webinar_data->webinar_live_video ) || !strpos( $webinar_data->webinar_live_video, 'zoom' )) ) {
+if ( ( function_exists( 'wi_webinar_live_video_controls_blocked' ) ? wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) : !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) && (!isset( $webinar_data->webinar_live_video ) || !strpos( $webinar_data->webinar_live_video, 'zoom' )) ) ) {
     ?>
 		<!-- disable video controls -->
 		<div id="vidOvl" style="display:none;"></div>
@@ -59,7 +59,7 @@ if ( !empty( $webinar_data->webinar_live_video ) ) {
 ?>
 
 		<div id="vidBox" class="<?php 
-( webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : '' );
+echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get_webinar_vidbox_css_classes( $webinar_data ) : (( webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : '' )) ) );
 ?>">
 			<?php 
 if ( webinarignition_is_auto( $webinar_data ) ) {

@@ -112,10 +112,16 @@ class WI_AI_Generator {
 			);
 		}
 
+		$host_name = sanitize_text_field( isset( $_POST['host_name'] ) ? $_POST['host_name'] : '' );
+		if ( $host_name === '' && is_user_logged_in() ) {
+			$host_name = sanitize_text_field( wp_get_current_user()->display_name );
+		}
+
 		$wizard_session = array(
 			'webinar_title'   => $webinar_title,
 			'target_audience' => $target_audience,
 			'primary_goal'    => $primary_goal,
+			'host_name'       => $host_name,
 		);
 
 		$session_key = 'wi_wizard_' . wp_generate_uuid4();
@@ -176,6 +182,14 @@ class WI_AI_Generator {
 			}
 		}
 
+		$harvested_sources = $this->harvest_host_sources( $website_url, $social_urls, $wizard_session );
+		foreach ( $harvested_sources as $wi_h_src ) {
+			if ( ! empty( $wi_h_src['html'] ) ) {
+				$wi_h_base = ! empty( $website_url ) ? $website_url : home_url( '/' );
+				$images_from_urls = array_merge( $images_from_urls, $this->extract_images_from_html( $wi_h_src['html'], $wi_h_base ) );
+			}
+		}
+
 		// 1) Webinar content: AI detects language from title/audience/goal.
 		$ai_content = $this->generate_webinar_content( $wizard_session, $content_from_urls );
 		if ( isset( $ai_content['error'] ) ) {
@@ -188,8 +202,12 @@ class WI_AI_Generator {
 
 		$detected_language = isset( $ai_content['language'] ) ? $ai_content['language'] : 'en';
 
+		$selected_source_ids = $this->select_host_sources_pass1( $harvested_sources, $wizard_session, $detected_language );
+		$harvested_context   = $this->build_harvested_context_block( $harvested_sources, $selected_source_ids );
+		$host_video          = $this->pick_best_host_video( $harvested_sources, $website_url );
+
 		// 2) Landing page content: Use the SAME detected language from webinar content.
-		$lp_content = $this->generate_landing_page_content( $wizard_session, $detected_language );
+		$lp_content = $this->generate_landing_page_content( $wizard_session, $detected_language, $harvested_context, isset( $wizard_session['host_name'] ) ? $wizard_session['host_name'] : '' );
 		if ( ! isset( $lp_content['error'] ) ) {
 			// Get AI-provided image URLs first (new format)
 			$ai_image_urls = isset( $lp_content['image_urls'] ) && is_array( $lp_content['image_urls'] ) ? $lp_content['image_urls'] : array();
@@ -202,6 +220,9 @@ class WI_AI_Generator {
 			$images = $this->fetch_images_from_urls( $images_from_urls, $ai_image_urls, $image_search_terms );
 
 			// Store structured copy + images for Gutenberg text replacement and also keep HTML templates as fallback.
+			if ( ! empty( $wizard_session['host_name'] ) ) {
+				$lp_content['instructor_name'] = sanitize_text_field( $wizard_session['host_name'] );
+			}
 			$ai_content['landing_pages'] = array(
 				'copy'       => $lp_content,
 				'images'     => $images,
@@ -209,6 +230,19 @@ class WI_AI_Generator {
 				'template_2' => $this->generate_landing_page_html( $lp_content, $images, 2 ),
 				'template_3' => $this->generate_landing_page_html( $lp_content, $images, 3 ),
 			);
+			if ( empty( $host_video ) && ! empty( $lp_content['suggested_youtube_url'] ) ) {
+				$example_embed = $this->build_video_embed_from_url( $lp_content['suggested_youtube_url'] );
+				if ( $example_embed !== '' ) {
+					$host_video = array(
+						'type'  => 'youtube',
+						'url'   => esc_url_raw( $lp_content['suggested_youtube_url'] ),
+						'embed' => $example_embed,
+					);
+				}
+			}
+			if ( ! empty( $host_video ) ) {
+				$ai_content['host_video'] = $host_video;
+			}
 		}
 
 		// Get webinar type from session, default to 'live'
@@ -257,6 +291,610 @@ class WI_AI_Generator {
 		);
 	}
 
+
+	/**
+	 * Collect host content from WP DB, homepage, prior webinars, URL scrape, and social.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function harvest_host_sources( $website_url = '', $social_urls = array(), $wizard_session = array() ) {
+		$sources   = array();
+		$source_id = 0;
+		$add = function( $label, $type, $full, $html = '' ) use ( &$sources, &$source_id ) {
+			$full = is_string( $full ) ? trim( $full ) : '';
+			if ( $full === '' && $html === '' ) {
+				return;
+			}
+			$text = $full !== '' ? $full : wp_strip_all_tags( $html );
+			if ( $text === '' ) {
+				return;
+			}
+			$sources[] = array(
+				'id'      => 'src_' . ( $source_id++ ),
+				'label'   => $label,
+				'type'    => $type,
+				'excerpt' => substr( $text, 0, 300 ),
+				'full'    => substr( $text, 0, 4000 ),
+				'html'    => $html,
+				'videos'  => $html !== '' ? $this->extract_videos_from_html( $html ) : array(),
+			);
+		};
+		$page_keywords = array(
+			'about'       => array( 'about', 'ueber', 'über', 'about-me', 'ueber-mich', 'über-mich', 'team' ),
+			'faq'         => array( 'faq', 'häufig', 'fragen', 'questions' ),
+			'testimonial' => array( 'testimonial', 'review', 'referenz', 'bewertung', 'stimmen' ),
+			'contact'     => array( 'contact', 'kontakt', 'impressum' ),
+			'benefits'    => array( 'benefit', 'vorteil', 'leistung', 'service' ),
+		);
+		$pages = get_posts( array( 'post_type' => array( 'page', 'post' ), 'post_status' => 'publish', 'posts_per_page' => 40, 'orderby' => 'modified', 'order' => 'DESC' ) );
+		foreach ( $pages as $page ) {
+			$slug  = isset( $page->post_name ) ? $page->post_name : '';
+			$title = isset( $page->post_title ) ? $page->post_title : '';
+			$topic = '';
+			foreach ( $page_keywords as $key => $keywords ) {
+				if ( $this->wi_page_matches_topic( $slug, $title, $keywords ) ) {
+					$topic = $key;
+					break;
+				}
+			}
+			if ( $topic === '' ) {
+				continue;
+			}
+			$html = isset( $page->post_content ) ? $page->post_content : '';
+			$add( $title . ' (' . $topic . ')', 'wp_page_' . $topic, wp_strip_all_tags( $html ), $html );
+		}
+		$front_id = (int) get_option( 'page_on_front' );
+		if ( $front_id > 0 ) {
+			$front = get_post( $front_id );
+			if ( $front && ! empty( $front->post_content ) ) {
+				$add( __( 'Homepage', 'webinar-ignition' ), 'wp_homepage', wp_strip_all_tags( $front->post_content ), $front->post_content );
+			}
+		} else {
+			$home_scrape = $this->scrape_url_content( home_url( '/' ) );
+			if ( $home_scrape ) {
+				$add( __( 'Homepage', 'webinar-ignition' ), 'wp_homepage_scrape', $home_scrape, '' );
+			}
+		}
+		$comments = get_comments( array( 'status' => 'approve', 'number' => 15, 'orderby' => 'comment_date_gmt', 'order' => 'DESC' ) );
+		if ( is_array( $comments ) ) {
+			foreach ( $comments as $comment ) {
+				$body = isset( $comment->comment_content ) ? trim( $comment->comment_content ) : '';
+				if ( strlen( $body ) < 40 ) {
+					continue;
+				}
+				$author = isset( $comment->comment_author ) ? $comment->comment_author : '';
+				$add( $author ? $author . ' (review)' : __( 'Site review', 'webinar-ignition' ), 'wp_comment', $body . ( $author ? "\n— " . $author : '' ), '' );
+			}
+		}
+		global $wpdb;
+		if ( isset( $wpdb->options ) ) {
+			$rows = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%' ORDER BY option_id DESC LIMIT 12" );
+			if ( is_array( $rows ) ) {
+				foreach ( $rows as $row ) {
+					$data = maybe_unserialize( $row->option_value );
+					if ( ! is_object( $data ) ) {
+						continue;
+					}
+					$parts = array();
+					if ( ! empty( $data->webinar_host ) ) {
+						$parts[] = 'Host: ' . $data->webinar_host;
+					}
+					if ( ! empty( $data->lp_host_info ) ) {
+						$parts[] = wp_strip_all_tags( $data->lp_host_info );
+					}
+					if ( ! empty( $data->lp_sales_copy ) ) {
+						$parts[] = wp_strip_all_tags( $data->lp_sales_copy );
+					}
+					$blob = trim( implode( "\n\n", $parts ) );
+					if ( $blob !== '' ) {
+						$add( __( 'Previous WebinarIgnition webinar', 'webinar-ignition' ), 'wi_prior_webinar', $blob, '' );
+					}
+				}
+			}
+		}
+		if ( ! empty( $website_url ) ) {
+			$html = $this->scrape_url_html( $website_url );
+			$text = $html ? wp_strip_all_tags( $html ) : $this->scrape_url_content( $website_url );
+			if ( $text ) {
+				$add( $website_url, 'url_website', $text, $html ? $html : '' );
+			}
+		}
+		if ( is_array( $social_urls ) ) {
+			foreach ( $social_urls as $idx => $url ) {
+				if ( empty( $url ) ) {
+					continue;
+				}
+				$text = $this->scrape_url_content( $url );
+				if ( $text ) {
+					$add( $url, 'url_social_' . ( $idx + 1 ), $text, '' );
+				}
+			}
+		}
+		return $sources;
+	}
+
+	private function wi_page_matches_topic( $slug, $title, $keywords ) {
+		$hay = strtolower( $slug . ' ' . $title );
+		foreach ( $keywords as $kw ) {
+			if ( $kw !== '' && strpos( $hay, strtolower( $kw ) ) !== false ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function scrape_url_html( $url ) {
+		$response = wp_remote_get( $url, array( 'timeout' => 12 ) );
+		if ( is_wp_error( $response ) ) {
+			return '';
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code < 200 || $code >= 400 ) {
+			return '';
+		}
+		$body = wp_remote_retrieve_body( $response );
+		return is_string( $body ) ? substr( $body, 0, 8000 ) : '';
+	}
+
+	private function extract_videos_from_html( $html ) {
+		$found = array();
+		if ( ! is_string( $html ) || $html === '' ) {
+			return $found;
+		}
+		if ( preg_match_all( '/<video[^>]+src=["\']([^"\']+)["\']/i', $html, $m ) ) {
+			foreach ( $m[1] as $src ) {
+				if ( preg_match( '/\.mp4/i', $src ) ) {
+					$found[] = array( 'type' => 'mp4', 'url' => esc_url_raw( $src ), 'embed' => '' );
+				}
+			}
+		}
+		if ( preg_match_all( '#(?:youtube\.com/embed/|youtube\.com/watch\?v=|youtu\.be/)([a-zA-Z0-9_-]{6,})#i', $html, $yt ) ) {
+			foreach ( $yt[1] as $vid ) {
+				$embed = '<iframe width="500" height="281" src="https://www.youtube.com/embed/' . esc_attr( $vid ) . '" frameborder="0" allowfullscreen></iframe>';
+				$found[] = array( 'type' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=' . $vid, 'embed' => $embed );
+			}
+		}
+		if ( preg_match_all( '#player\.vimeo\.com/video/(\d+)#i', $html, $vm ) ) {
+			foreach ( $vm[1] as $vid ) {
+				$embed = '<iframe width="500" height="281" src="https://player.vimeo.com/video/' . esc_attr( $vid ) . '" frameborder="0" allowfullscreen></iframe>';
+				$found[] = array( 'type' => 'vimeo', 'url' => 'https://vimeo.com/' . $vid, 'embed' => $embed );
+			}
+		}
+		if ( preg_match_all( '#vimeo\.com/(\d+)#i', $html, $vm2 ) ) {
+			foreach ( $vm2[1] as $vid ) {
+				$embed = '<iframe width="500" height="281" src="https://player.vimeo.com/video/' . esc_attr( $vid ) . '" frameborder="0" allowfullscreen></iframe>';
+				$found[] = array( 'type' => 'vimeo', 'url' => 'https://vimeo.com/' . $vid, 'embed' => $embed );
+			}
+		}
+		if ( preg_match_all( '#"url":"(https?:[^"]*(?:youtube\.com|youtu\.be|vimeo\.com)[^"]*)"#i', $html, $emb ) ) {
+			foreach ( $emb[1] as $embed_url ) {
+				$built = $this->build_video_embed_from_url( $embed_url );
+				if ( $built !== '' ) {
+					$found[] = array( 'type' => 'embed', 'url' => esc_url_raw( $embed_url ), 'embed' => $built );
+				}
+			}
+		}
+		$seen = array();
+		$out  = array();
+		foreach ( $found as $v ) {
+			$key = $v['type'] . '|' . ( isset( $v['url'] ) ? $v['url'] : '' );
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$out[]        = $v;
+		}
+		return $out;
+	}
+
+	private function select_host_sources_pass1( $sources, $wizard_session, $detected_language = 'en_US' ) {
+		if ( empty( $sources ) || ! $this->perplexity_api_key ) {
+			return array_column( $sources, 'id' );
+		}
+		$list = '';
+		foreach ( $sources as $s ) {
+			$list .= '[' . $s['id'] . '] ' . $s['label'] . ' (' . $s['type'] . "): " . $s['excerpt'] . "\n";
+		}
+		$prompt  = "Return ONLY valid JSON.\nWebinar: " . $wizard_session['webinar_title'] . "\nPick IDs with About, testimonials, FAQ, benefits, or contact.\n" . $list . "\n{\"selected_ids\":[\"src_0\"]}";
+		$response = wp_remote_post( 'https://api.perplexity.ai/chat/completions', array(
+			'headers' => array( 'Authorization' => 'Bearer ' . $this->perplexity_api_key, 'Content-Type' => 'application/json' ),
+			'body' => wp_json_encode( array( 'model' => 'sonar-pro', 'messages' => array(
+				array( 'role' => 'system', 'content' => 'Respond with valid JSON only.' ),
+				array( 'role' => 'user', 'content' => $prompt ),
+			), 'temperature' => 0.2, 'max_tokens' => 400 ) ),
+			'timeout' => 60,
+		) );
+		if ( is_wp_error( $response ) ) {
+			return array_column( $sources, 'id' );
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
+			return array_column( $sources, 'id' );
+		}
+		$content = trim( $body['choices'][0]['message']['content'] );
+		$content = preg_replace( '/^```json\s*/', '', $content );
+		$content = preg_replace( '/\s*```$/', '', $content );
+		$data = json_decode( $content, true );
+		if ( is_array( $data ) && ! empty( $data['selected_ids'] ) ) {
+			return array_map( 'sanitize_text_field', $data['selected_ids'] );
+		}
+		return array_column( $sources, 'id' );
+	}
+
+	private function build_harvested_context_block( $sources, $selected_ids ) {
+		$block = '';
+		$total = 0;
+		$cap = 15000;
+		$id_set = array_flip( $selected_ids );
+		foreach ( $sources as $s ) {
+			if ( ! isset( $s['id'], $id_set[ $s['id'] ] ) ) {
+				continue;
+			}
+			$chunk = '[' . $s['id'] . '] ' . $s['label'] . ":\n" . $s['full'] . "\n\n";
+			if ( $total + strlen( $chunk ) > $cap ) {
+				$chunk = substr( $chunk, 0, max( 0, $cap - $total ) );
+			}
+			$block .= $chunk;
+			$total += strlen( $chunk );
+			if ( $total >= $cap ) {
+				break;
+			}
+		}
+		return $block;
+	}
+
+	private function wi_is_default_wi_video_url( $url ) {
+		if ( ! is_string( $url ) || $url === '' ) {
+			return true;
+		}
+		$hay = strtolower( $url );
+		return ( strpos( $hay, 'woocommerce-sales-midwebinar' ) !== false )
+			|| ( strpos( $hay, 'videos.files.wordpress.com/qeeelwu3' ) !== false );
+		}
+
+	private function pick_best_host_video( $sources, $website_url = '' ) {
+		$candidates = array();
+		foreach ( $sources as $s ) {
+			if ( ! empty( $s['videos'] ) && is_array( $s['videos'] ) ) {
+				$candidates = array_merge( $candidates, $s['videos'] );
+			}
+		}
+		if ( $website_url !== '' ) {
+			$html = $this->scrape_url_html( $website_url );
+			if ( $html ) {
+				$candidates = array_merge( $candidates, $this->extract_videos_from_html( $html ) );
+			}
+		}
+		$front_id = (int) get_option( 'page_on_front' );
+		if ( $front_id > 0 ) {
+			$front = get_post( $front_id );
+			if ( $front && ! empty( $front->post_content ) ) {
+				$candidates = array_merge( $candidates, $this->extract_videos_from_html( $front->post_content ) );
+			}
+		}
+		foreach ( $candidates as $v ) {
+			if ( isset( $v['type'] ) && $v['type'] === 'mp4' && ! empty( $v['url'] ) && ! $this->wi_is_default_wi_video_url( $v['url'] ) ) {
+				return $v;
+			}
+		}
+		foreach ( $candidates as $v ) {
+			if ( ! empty( $v['embed'] ) || ( ! empty( $v['url'] ) && ! $this->wi_is_default_wi_video_url( $v['url'] ) ) ) {
+				return $v;
+			}
+		}
+		return null;
+	}
+
+	private function wi_patch_template3_reg_video_shortcode( &$template, $mp4_url = '' ) {
+		if ( ! isset( $template['custom_registration_pages']['template_3']['content'] ) ) {
+			return;
+		}
+		$encoded = $template['custom_registration_pages']['template_3']['content'];
+		$inner   = json_decode( $encoded, true );
+		if ( ! is_string( $inner ) || $inner === '' ) {
+			return;
+		}
+		$replacement = $mp4_url !== '' ? 'custom_video_url="' . esc_attr( $mp4_url ) . '"' : 'custom_video_url=""';
+		$inner       = preg_replace( '/custom_video_url="[^"]*"/', $replacement, $inner, 1 );
+		$template['custom_registration_pages']['template_3']['content'] = wp_json_encode( $inner );
+		}
+
+	private function apply_host_video_to_template( &$template, $video ) {
+		if ( empty( $video ) || ! is_array( $video ) ) {
+			return;
+		}
+		$template['lp_cta_type'] = 'video';
+		if ( isset( $video['type'] ) && $video['type'] === 'mp4' && ! empty( $video['url'] ) ) {
+			$template['lp_cta_video_url']  = esc_url_raw( $video['url'] );
+			$template['lp_cta_video_code'] = '';
+			$this->wi_patch_template3_reg_video_shortcode( $template, $template['lp_cta_video_url'] );
+			return;
+		}
+		$embed = '';
+		if ( ! empty( $video['embed'] ) ) {
+			$embed = $this->sanitize_video_embed_code( $video['embed'] );
+		} elseif ( ! empty( $video['url'] ) ) {
+			$embed = $this->build_video_embed_from_url( $video['url'] );
+		}
+		if ( $embed !== '' ) {
+			$template['lp_cta_video_code'] = $embed;
+			$template['lp_cta_video_url']  = '';
+			$this->wi_patch_template3_reg_video_shortcode( $template, '' );
+		}
+	}
+
+	private function ensure_lp_cta_video_on_template( &$template, $wizard_session, $lp_copy = array() ) {
+		$has_mp4   = ! empty( $template['lp_cta_video_url'] );
+		$has_embed = ! empty( $template['lp_cta_video_code'] );
+		if ( $has_mp4 || $has_embed ) {
+			return;
+		}
+		$website_url = isset( $wizard_session['website_url'] ) ? esc_url_raw( $wizard_session['website_url'] ) : '';
+		$video       = $this->pick_best_host_video( $this->harvest_host_sources( $website_url, array(), $wizard_session ), $website_url );
+		if ( ! $video && is_array( $lp_copy ) && ! empty( $lp_copy['suggested_youtube_url'] ) ) {
+			$embed = $this->build_video_embed_from_url( $lp_copy['suggested_youtube_url'] );
+			if ( $embed !== '' ) {
+				$video = array(
+					'type'  => 'youtube',
+					'url'   => esc_url_raw( $lp_copy['suggested_youtube_url'] ),
+					'embed' => $embed,
+				);
+			}
+		}
+		if ( $video ) {
+			$this->apply_host_video_to_template( $template, $video );
+		}
+	}
+
+	private function sanitize_video_embed_code( $embed ) {
+		if ( ! is_string( $embed ) || $embed === '' ) {
+			return '';
+		}
+		if ( ! preg_match( '#<(iframe|embed)[^>]+src=["\']([^"\']+)#i', $embed, $m ) ) {
+			return '';
+		}
+		if ( ! preg_match( '#(youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com)#i', $m[2] ) ) {
+			return '';
+		}
+		return wp_kses( $embed, array( 'iframe' => array( 'src' => true, 'width' => true, 'height' => true, 'frameborder' => true, 'allow' => true, 'allowfullscreen' => true, 'title' => true ), 'embed' => array( 'src' => true, 'width' => true, 'height' => true ) ) );
+	}
+
+	private function build_video_embed_from_url( $url ) {
+		$url = esc_url_raw( $url );
+		if ( preg_match( '#(?:youtube\.com/watch\?v=|youtu\.be/)([a-zA-Z0-9_-]{6,})#i', $url, $m ) ) {
+			return '<iframe width="500" height="281" src="https://www.youtube.com/embed/' . esc_attr( $m[1] ) . '" frameborder="0" allowfullscreen></iframe>';
+		}
+		if ( preg_match( '#vimeo\.com/(\d+)#i', $url, $m ) ) {
+			return '<iframe width="500" height="281" src="https://player.vimeo.com/video/' . esc_attr( $m[1] ) . '" frameborder="0" allowfullscreen></iframe>';
+		}
+		return '';
+	}
+
+	private function wi_ai_example_suffix() {
+		return ' ' . __( '(Example — please replace)', 'webinar-ignition' );
+	}
+
+
+	private function wi_normalize_name_tokens( $name ) {
+		$name = is_string( $name ) ? $name : '';
+		$name = preg_replace( '/\s*\(Example.*$/i', '', $name );
+		$name = strtolower( remove_accents( trim( $name ) ) );
+		$name = preg_replace( '/[^a-z0-9\s-]/', ' ', $name );
+		$parts = preg_split( '/[\s-]+/', $name, -1, PREG_SPLIT_NO_EMPTY );
+		$out   = array();
+		foreach ( $parts as $part ) {
+			if ( strlen( $part ) >= 2 ) {
+				$out[] = $part;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	private function match_image_by_name( $images, $name, $exclude_urls = array() ) {
+		if ( ! is_array( $images ) || $name === '' ) {
+			return null;
+		}
+		$tokens = $this->wi_normalize_name_tokens( $name );
+		if ( empty( $tokens ) ) {
+			return null;
+		}
+		foreach ( $images as $img ) {
+			$url = '';
+			if ( is_array( $img ) && isset( $img['url'] ) ) {
+				$url = $img['url'];
+			} elseif ( is_string( $img ) ) {
+				$url = $img;
+			}
+			if ( $url === '' || in_array( $url, $exclude_urls, true ) ) {
+				continue;
+			}
+			$alt  = is_array( $img ) && isset( $img['alt'] ) ? strtolower( $img['alt'] ) : '';
+			$base = strtolower( basename( parse_url( $url, PHP_URL_PATH ) ? parse_url( $url, PHP_URL_PATH ) : '' ) );
+			$hay  = $base . ' ' . $alt;
+			$hits = 0;
+			foreach ( $tokens as $token ) {
+				if ( strpos( $hay, $token ) !== false ) {
+					$hits++;
+				}
+			}
+			if ( $hits > 0 ) {
+				return array(
+					'url' => esc_url_raw( $url ),
+					'alt' => is_array( $img ) && isset( $img['alt'] ) ? $img['alt'] : '',
+				);
+			}
+		}
+		return null;
+	}
+
+	private function wi_image_is_person_like( $img ) {
+		if ( ! is_array( $img ) || empty( $img['url'] ) ) {
+			return false;
+		}
+		$url = strtolower( $img['url'] );
+		$alt = isset( $img['alt'] ) ? strtolower( $img['alt'] ) : '';
+		$path = strtolower( basename( parse_url( $url, PHP_URL_PATH ) ? parse_url( $url, PHP_URL_PATH ) : '' ) );
+		$hay = $path . ' ' . $alt;
+		$signals = array( 'passbild', 'portrait', 'headshot', 'profile', 'team', 'author', 'testimonial', 'review' );
+		foreach ( $signals as $sig ) {
+			if ( $sig !== '' && strpos( $hay, $sig ) !== false ) {
+				return true;
+			}
+		}
+		return (bool) preg_match( '/\.(jpe?g|png|webp)(\?|$)/i', $url ) && strpos( $hay, 'star' ) === false && strpos( $hay, 'icon' ) === false;
+	}
+
+	private function assign_lp_role_images( $images, $host_name, $testimonials_list ) {
+		$used = array();
+		$host_profile = '';
+		$host_match   = $host_name !== '' ? $this->match_image_by_name( $images, $host_name ) : null;
+		if ( $host_match ) {
+			$host_profile = $host_match['url'];
+			$used[]       = $host_profile;
+		} elseif ( is_user_logged_in() && function_exists( 'get_avatar_url' ) ) {
+			$avatar = get_avatar_url( get_current_user_id(), array( 'size' => 300 ) );
+			if ( $avatar && filter_var( $avatar, FILTER_VALIDATE_URL ) ) {
+				$host_profile = esc_url_raw( $avatar );
+				$used[]       = $host_profile;
+			}
+		}
+		$content = '';
+		$section = '';
+		$bio     = '';
+		$testimonial_images = array_fill( 0, 6, '' );
+		for ( $ti = 0; $ti < 6; $ti++ ) {
+			$auth = isset( $testimonials_list[ $ti ]['author'] ) ? $testimonials_list[ $ti ]['author'] : '';
+			$auth = preg_replace( '/\s*\(Example.*$/i', '', $auth );
+			$match = $auth !== '' ? $this->match_image_by_name( $images, $auth, $used ) : null;
+			if ( $match ) {
+				$testimonial_images[ $ti ] = $match['url'];
+				$used[] = $match['url'];
+			}
+		}
+		foreach ( $images as $img ) {
+			$url = is_array( $img ) && isset( $img['url'] ) ? $img['url'] : ( is_string( $img ) ? $img : '' );
+			if ( $url === '' || in_array( $url, $used, true ) ) {
+				continue;
+			}
+			if ( $host_name !== '' && $this->match_image_by_name( array( $img ), $host_name ) ) {
+				continue;
+			}
+			if ( ! $this->wi_image_is_person_like( is_array( $img ) ? $img : array( 'url' => $url ) ) ) {
+				if ( $content === '' ) {
+					$content = esc_url_raw( $url );
+					$used[]  = $content;
+				} elseif ( $section === '' ) {
+					$section = esc_url_raw( $url );
+					$used[]  = $section;
+				} elseif ( $bio === '' ) {
+					$bio = esc_url_raw( $url );
+					$used[] = $bio;
+				}
+				continue;
+			}
+		}
+		if ( $content === '' ) {
+			foreach ( $images as $img ) {
+				$url = is_array( $img ) && isset( $img['url'] ) ? $img['url'] : '';
+				if ( $url !== '' && ! in_array( $url, $used, true ) && $url !== $host_profile ) {
+					$content = esc_url_raw( $url );
+					$used[]  = $content;
+					break;
+				}
+			}
+		}
+		return array(
+			'profile'             => $host_profile,
+			'content'             => $content,
+			'instructor_section'  => $section,
+			'instructor_bio'      => $bio,
+			'testimonial_images'  => $testimonial_images,
+		);
+	}
+
+	private function extract_images_from_html( $body, $base_url = '' ) {
+		$images = array();
+		if ( ! is_string( $body ) || $body === '' ) {
+			return $images;
+		}
+		if ( preg_match_all( '/<img\b[^>]*>/i', $body, $tag_matches ) ) {
+			foreach ( $tag_matches[0] as $tag ) {
+				$img_url = '';
+				$alt     = '';
+				if ( preg_match( '/\bsrc\s*=\s*["\']([^"\']+)["\']/i', $tag, $src_m ) ) {
+					$img_url = $src_m[1];
+				}
+				if ( preg_match( '/\balt\s*=\s*["\']([^"\']*)["\']/i', $tag, $alt_m ) ) {
+					$alt = $alt_m[1];
+				}
+				if ( $img_url === '' ) {
+					continue;
+				}
+				if ( strpos( $img_url, 'http' ) !== 0 && $base_url !== '' ) {
+					$parsed_url = parse_url( $base_url );
+					$host_base  = $parsed_url['scheme'] . '://' . $parsed_url['host'];
+					if ( isset( $parsed_url['port'] ) ) {
+						$host_base .= ':' . $parsed_url['port'];
+					}
+					if ( strpos( $img_url, '/' ) === 0 ) {
+						$img_url = $host_base . $img_url;
+					} else {
+						$path    = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
+						$img_url = $host_base . $path . '/' . $img_url;
+					}
+				}
+				$excluded_patterns = array( 'icon', 'logo', 'favicon', 'sprite', 'button', 'badge', 'star.png', 'star-' );
+				$is_excluded       = false;
+				foreach ( $excluded_patterns as $pattern ) {
+					if ( stripos( $img_url, $pattern ) !== false || stripos( $alt, $pattern ) !== false ) {
+						$is_excluded = true;
+						break;
+					}
+				}
+				if ( ! $is_excluded && filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
+					$images[] = array(
+						'url'    => esc_url_raw( $img_url ),
+						'alt'    => sanitize_text_field( $alt ),
+						'source' => 'url',
+					);
+				}
+			}
+		}
+		if ( preg_match_all( '/background-image:\s*url\(["\']?([^"\']+)["\']?\)/i', $body, $bg_matches ) ) {
+			foreach ( $bg_matches[1] as $img_url ) {
+				if ( strpos( $img_url, 'http' ) !== 0 && $base_url !== '' ) {
+					$parsed_url = parse_url( $base_url );
+					$host_base  = $parsed_url['scheme'] . '://' . $parsed_url['host'];
+					if ( isset( $parsed_url['port'] ) ) {
+						$host_base .= ':' . $parsed_url['port'];
+					}
+					if ( strpos( $img_url, '/' ) === 0 ) {
+						$img_url = $host_base . $img_url;
+					} else {
+						$path    = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
+						$img_url = $host_base . $path . '/' . $img_url;
+					}
+				}
+				if ( filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
+					$images[] = array(
+						'url'    => esc_url_raw( $img_url ),
+						'alt'    => '',
+						'source' => 'url',
+					);
+				}
+			}
+		}
+		$unique_images = array();
+		$seen_urls     = array();
+		foreach ( $images as $img ) {
+			if ( ! in_array( $img['url'], $seen_urls, true ) ) {
+				$unique_images[] = $img;
+				$seen_urls[]     = $img['url'];
+			}
+		}
+		return array_slice( $unique_images, 0, 20 );
+	}
+
 	private function scrape_url_content( $url ) {
 		$response = wp_remote_get(
 			$url,
@@ -272,7 +910,7 @@ class WI_AI_Generator {
 		$body = wp_remote_retrieve_body( $response );
 		$text = wp_strip_all_tags( $body );
 
-		return substr( $text, 0, 2000 );
+		return substr( $text, 0, 8000 );
 	}
 
 	/**
@@ -291,83 +929,7 @@ class WI_AI_Generator {
 		}
 
 		$body = wp_remote_retrieve_body( $response );
-		$images = array();
-
-		// Extract img tags
-		if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $body, $matches ) ) {
-			foreach ( $matches[1] as $img_url ) {
-				// Convert relative URLs to absolute
-				if ( strpos( $img_url, 'http' ) !== 0 ) {
-					$parsed_url = parse_url( $url );
-					$base_url = $parsed_url['scheme'] . '://' . $parsed_url['host'];
-					if ( isset( $parsed_url['port'] ) ) {
-						$base_url .= ':' . $parsed_url['port'];
-					}
-					if ( strpos( $img_url, '/' ) === 0 ) {
-						$img_url = $base_url . $img_url;
-					} else {
-						$path = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
-						$img_url = $base_url . $path . '/' . $img_url;
-					}
-				}
-
-				// Filter out common non-content images (icons, logos, etc.)
-				$excluded_patterns = array( 'icon', 'logo', 'avatar', 'favicon', 'sprite', 'button', 'badge' );
-				$is_excluded = false;
-				foreach ( $excluded_patterns as $pattern ) {
-					if ( stripos( $img_url, $pattern ) !== false ) {
-						$is_excluded = true;
-						break;
-					}
-				}
-
-				if ( ! $is_excluded && filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
-					$images[] = array(
-						'url'    => esc_url_raw( $img_url ),
-						'source' => 'url',
-					);
-				}
-			}
-		}
-
-		// Also check for background images in style attributes
-		if ( preg_match_all( '/background-image:\s*url\(["\']?([^"\']+)["\']?\)/i', $body, $bg_matches ) ) {
-			foreach ( $bg_matches[1] as $img_url ) {
-				// Convert relative URLs to absolute
-				if ( strpos( $img_url, 'http' ) !== 0 ) {
-					$parsed_url = parse_url( $url );
-					$base_url = $parsed_url['scheme'] . '://' . $parsed_url['host'];
-					if ( isset( $parsed_url['port'] ) ) {
-						$base_url .= ':' . $parsed_url['port'];
-					}
-					if ( strpos( $img_url, '/' ) === 0 ) {
-						$img_url = $base_url . $img_url;
-					} else {
-						$path = isset( $parsed_url['path'] ) ? dirname( $parsed_url['path'] ) : '';
-						$img_url = $base_url . $path . '/' . $img_url;
-					}
-				}
-
-				if ( filter_var( $img_url, FILTER_VALIDATE_URL ) ) {
-					$images[] = array(
-						'url'    => esc_url_raw( $img_url ),
-						'source' => 'url',
-					);
-				}
-			}
-		}
-
-		// Remove duplicates and limit to reasonable number
-		$unique_images = array();
-		$seen_urls = array();
-		foreach ( $images as $img ) {
-			if ( ! in_array( $img['url'], $seen_urls, true ) ) {
-				$unique_images[] = $img;
-				$seen_urls[] = $img['url'];
-			}
-		}
-
-		return array_slice( $unique_images, 0, 10 ); // Limit to 10 images per URL
+		return $this->extract_images_from_html( $body, $url );
 	}
 
 	/**
@@ -500,7 +1062,7 @@ class WI_AI_Generator {
 
 		$context = '';
 		if ( isset( $content_from_urls['website'] ) ) {
-			$context .= 'WEBSITE CONTENT: ' . substr( $content_from_urls['website'], 0, 500 ) . "\n\n";
+			$context .= 'WEBSITE CONTENT: ' . substr( $content_from_urls['website'], 0, 6000 ) . "\n\n";
 		}
 		if ( isset( $content_from_urls['social'] ) && is_array( $content_from_urls['social'] ) ) {
 			foreach ( $content_from_urls['social'] as $idx => $social_content ) {
@@ -772,7 +1334,7 @@ class WI_AI_Generator {
 		return json_decode( $content, true );
 	}
 
-	private function generate_landing_page_content( $wizard_session, $detected_language = 'en_US' ) {
+	private function generate_landing_page_content( $wizard_session, $detected_language = 'en_US', $harvested_context = '', $host_name = '' ) {
 		if ( ! $this->perplexity_api_key ) {
 			return array(
 				'error' => __( 'API key not configured.', 'webinar-ignition' ),
@@ -791,7 +1353,24 @@ class WI_AI_Generator {
 		$prompt .= 'Title: ' . addslashes( $wizard_session['webinar_title'] ) . "\n";
 		$prompt .= 'Target Audience: ' . addslashes( $wizard_session['target_audience'] ) . "\n";
 		$prompt .= 'Goal: ' . addslashes( $wizard_session['primary_goal'] ) . "\n";
-		$prompt .= 'Language: ' . $lang_name . " (" . $detected_language . ")\n\n";
+		$prompt .= 'Language: ' . $lang_name . " (" . $detected_language . ")\n";
+		if ( $host_name !== '' ) {
+			$prompt .= 'Host name (use verbatim for instructor_name): ' . addslashes( $host_name ) . "\n";
+		}
+		$prompt .= "\n";
+
+		if ( $harvested_context !== '' ) {
+			$prompt .= "EXISTING HOST CONTENT (verbatim source of truth — copy text WORD FOR WORD when present; do NOT invent or paraphrase):\n";
+			$prompt .= $harvested_context . "\n";
+			$prompt .= "BOUNDARIES — what you may replace:\n";
+			$prompt .= "- TEXT (About, FAQ, benefits, contact, testimonials): copy verbatim from the block above when present. Generate ONLY missing slots.\n";
+			$prompt .= "- HOST NAME: use the provided host name verbatim for instructor_name. Do NOT invent a different host name.\n";
+			$prompt .= "- IMAGES: you do NOT choose image URLs. The system maps host/testimonial photos from the site by name and alt text. Return image_search_terms for topic imagery only (not people).\n";
+			$prompt .= "- VIDEO: do NOT invent a host video URL. Only suggest suggested_youtube_url if no host video exists (benchmark example).\n";
+			$prompt .= "- TESTIMONIALS: only real quotes/names from the block above. If you must invent a missing slot, append exactly: (Example — please replace) to the author field.\n\n";
+		} else {
+			$prompt .= "BOUNDARIES: No harvested host content. You may generate copy, but mark every testimonial author with suffix (Example — please replace). Do NOT invent host video URLs.\n\n";
+		}
 
 		$prompt .= "IMPORTANT - TEMPLATE STRUCTURE PRESERVATION:\n";
 		$prompt .= "- The landing page templates (template_1, template_2, template_3) will be generated with a fixed HTML/Gutenberg structure.\n";
@@ -822,13 +1401,14 @@ class WI_AI_Generator {
 		$prompt .= '"faq_items":[{"question":"Question 1","answer":"Answer 1"},{"question":"Question 2","answer":"Answer 2"},{"question":"Question 3","answer":"Question 3"},{"question":"Question 4","answer":"Answer 4"}],';
 		$prompt .= '"testimonials_section_title":"Testimonials section title",';
 		$prompt .= '"testimonials_section_description":"Brief description of testimonials",';
-		$prompt .= '"testimonial_text":"Customer testimonial text",';
-		$prompt .= '"testimonial_author":"Customer Name",';
+		$prompt .= '"testimonials":[{"text":"Testimonial 1","author":"Name 1"},{"text":"Testimonial 2","author":"Name 2"},{"text":"Testimonial 3","author":"Name 3"},{"text":"Testimonial 4","author":"Name 4"},{"text":"Testimonial 5","author":"Name 5"},{"text":"Testimonial 6","author":"Name 6"}],';
+		$prompt .= '"suggested_youtube_url":"REQUIRED if no host MP4/embed found: topic-related YouTube URL as benchmark example",';
 		$prompt .= '"features_section_title":"Features section title",';
 		$prompt .= '"features_section_description":"Brief description of features",';
 		$prompt .= '"features":["Feature 1 description","Feature 2 description","Feature 3 description","Feature 4 description","Feature 5 description","Feature 6 description"],';
 		$prompt .= '"final_cta_headline":"Final call-to-action headline",';
 		$prompt .= '"final_cta_description":"Final call-to-action description",';
+		$prompt .= '"final_cta_button_text":"Bottom CTA button label (jump to registration at top)",';
 		$prompt .= '"template_1_title":"Page title for template 1 (based on webinar content)",';
 		$prompt .= '"template_2_title":"Page title for template 2 (based on webinar content)",';
 		$prompt .= '"template_3_title":"Page title for template 3 (based on webinar content)",';
@@ -839,7 +1419,7 @@ class WI_AI_Generator {
 		$prompt .= "- ALL text content MUST be in " . $lang_name . " (the same language as the webinar: " . $detected_language . ").\n";
 		$prompt .= "- Do NOT use English for text content if the webinar is in another language.\n";
 		$prompt .= "- Return ONLY valid JSON with plain text values (NO HTML tags, NO Gutenberg blocks, NO template code).\n";
-		$prompt .= "- STRICT KEYS: Use EXACTLY these keys: hero_headline, hero_subheadline, about_title, about_description, key_learnings_label, key_learnings, instructor_label, instructor_name, instructor_title, instructor_bio, instructor_achievements, webinar_includes_label, webinar_includes, cta_button_text, faq_section_title, faq_section_description, faq_items, testimonials_section_title, testimonials_section_description, testimonial_text, testimonial_author, features_section_title, features_section_description, features, final_cta_headline, final_cta_description, template_1_title, template_2_title, template_3_title, image_search_terms.\n";
+		$prompt .= "- STRICT KEYS: Use EXACTLY these keys: hero_headline, hero_subheadline, about_title, about_description, key_learnings_label, key_learnings, instructor_label, instructor_name, instructor_title, instructor_bio, instructor_achievements, webinar_includes_label, webinar_includes, cta_button_text, faq_section_title, faq_section_description, faq_items, testimonials_section_title, testimonials_section_description, testimonials, suggested_youtube_url, features_section_title, features_section_description, features, final_cta_headline, final_cta_description, final_cta_button_text, template_1_title, template_2_title, template_3_title, image_search_terms.\n";
 		$prompt .= "- IMAGE_SEARCH_TERMS: Provide 6 short phrases describing images that match the webinar topic '" . addslashes( $wizard_session['webinar_title'] ) . "'.\n";
 		$prompt .= "- Do NOT return image URLs; only return descriptive search terms.\n";
 		$prompt .= "- Do NOT include citations, references, or bracketed numbers like [1] [2] in any text.\n";
@@ -1068,7 +1648,7 @@ class WI_AI_Generator {
 			$html .= '</div>';
 
 			$html .= '<div class="wi-ai-reg-block" style="margin-top:30px;">';
-			$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+			$html .= '[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
 			$html .= '</div>';
 
 			$html .= '</div>';
@@ -1081,7 +1661,7 @@ class WI_AI_Generator {
 			$html .= '<div class="wi-ai-template-2">';
 
 			$html .= '<div class="wi-ai-reg-block" style="margin-bottom:40px;">';
-			$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+			$html .= '[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
 			$html .= '</div>';
 
 			$html .= '<h1>' . wp_kses_post( isset( $lp_content['hero_headline'] ) ? $lp_content['hero_headline'] : '' ) . '</h1>';
@@ -1144,7 +1724,7 @@ class WI_AI_Generator {
 		$html .= '</div>';
 
 		$html .= '<div class="wi-ai-reg-block" style="margin-top:40px;">';
-		$html .= '[wi_webinar_block id="WEBINARID" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
+		$html .= '[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" backgroundcolor="transparent" readonly="false"]';
 		$html .= '</div>';
 
 		$html .= '</div>';
@@ -1384,7 +1964,11 @@ class WI_AI_Generator {
 			// Fallback to form title if AI didn't provide compact title
 			$template['webinarURLName2'] = sanitize_text_field( $wizard_session['webinar_title'] );
 		}
-		$template['webinar_host'] = 'WebinarIgnition';
+		$host_name = isset( $wizard_session['host_name'] ) ? sanitize_text_field( $wizard_session['host_name'] ) : '';
+		if ( $host_name === '' && is_user_logged_in() ) {
+			$host_name = sanitize_text_field( wp_get_current_user()->display_name );
+		}
+		$template['webinar_host'] = $host_name !== '' ? $host_name : 'WebinarIgnition';
 
 		// lp_metashare_title: Use webinar title (from wizard session)
 		$template['lp_metashare_title'] = sanitize_text_field( $wizard_session['webinar_title'] );
@@ -1545,12 +2129,24 @@ class WI_AI_Generator {
 		// Update Gutenberg registration templates: replace only example text with AI copy, keep block structure.
 		if ( isset( $template['custom_registration_pages'] ) && is_array( $template['custom_registration_pages'] ) && isset( $ai_content['landing_pages']['copy'] ) && is_array( $ai_content['landing_pages']['copy'] ) ) {
 			$images = isset( $ai_content['landing_pages']['images'] ) ? $ai_content['landing_pages']['images'] : array();
+			$lp_copy_for_pages = $ai_content['landing_pages']['copy'];
+			if ( ! empty( $wizard_session['host_name'] ) ) {
+				$lp_copy_for_pages['instructor_name'] = sanitize_text_field( $wizard_session['host_name'] );
+			}
+			$wi_host_for_images = isset( $wizard_session['host_name'] ) ? sanitize_text_field( $wizard_session['host_name'] ) : '';
 			$template['custom_registration_pages'] = $this->update_registration_pages_text(
 				$template['custom_registration_pages'],
-				$ai_content['landing_pages']['copy'],
-				$images
+				$lp_copy_for_pages,
+				$images,
+				$wi_host_for_images
 			);
 		}
+
+		if ( isset( $ai_content['host_video'] ) && is_array( $ai_content['host_video'] ) ) {
+			$this->apply_host_video_to_template( $template, $ai_content['host_video'] );
+		}
+		$lp_copy_video = isset( $ai_content['landing_pages']['copy'] ) && is_array( $ai_content['landing_pages']['copy'] ) ? $ai_content['landing_pages']['copy'] : array();
+		$this->ensure_lp_cta_video_on_template( $template, $wizard_session, $lp_copy_video );
 
 		// Update template titles from AI-generated content
 		if ( isset( $ai_content['landing_pages']['copy'] ) && is_array( $ai_content['landing_pages']['copy'] ) ) {
@@ -1639,7 +2235,7 @@ class WI_AI_Generator {
 	 * (e.g. Lorem ipsum paragraphs) and swap them for AI copy.
 	 * Also replaces image placeholders with fetched image URLs.
 	 */
-	private function update_registration_pages_text( $pages, $lp_copy, $images = array() ) {
+	private function update_registration_pages_text( $pages, $lp_copy, $images = array(), $host_name = '' ) {
 		if ( ! is_array( $pages ) || ! is_array( $lp_copy ) ) {
 			return $pages;
 		}
@@ -1688,11 +2284,58 @@ class WI_AI_Generator {
 		$testimonials_section_description = isset( $lp_copy['testimonials_section_description'] ) ? $lp_copy['testimonials_section_description'] : '';
 		$testimonial_text    = isset( $lp_copy['testimonial_text'] ) ? $lp_copy['testimonial_text'] : '';
 		$testimonial_author  = isset( $lp_copy['testimonial_author'] ) ? $lp_copy['testimonial_author'] : '';
+		$testimonials_list   = array();
+		if ( isset( $lp_copy['testimonials'] ) && is_array( $lp_copy['testimonials'] ) ) {
+			$testimonials_list = $lp_copy['testimonials'];
+		} elseif ( $testimonial_text !== '' ) {
+			$testimonials_list[] = array(
+				'text'   => $testimonial_text,
+				'author' => $testimonial_author,
+			);
+		}
 		$features_section_title = isset( $lp_copy['features_section_title'] ) ? $lp_copy['features_section_title'] : '';
 		$features_section_description = isset( $lp_copy['features_section_description'] ) ? $lp_copy['features_section_description'] : '';
 		$features            = isset( $lp_copy['features'] ) && is_array( $lp_copy['features'] ) ? $lp_copy['features'] : array();
 		$final_cta_headline  = isset( $lp_copy['final_cta_headline'] ) ? $lp_copy['final_cta_headline'] : '';
 		$final_cta_description = isset( $lp_copy['final_cta_description'] ) ? $lp_copy['final_cta_description'] : '';
+		$final_cta_button_text = isset( $lp_copy['final_cta_button_text'] ) ? $lp_copy['final_cta_button_text'] : '';
+		if ( $final_cta_button_text === '' && $cta_button_text !== '' ) {
+			$final_cta_button_text = $cta_button_text;
+		}
+		if ( $final_cta_button_text === '' ) {
+			$final_cta_button_text = __( 'Register Now', 'webinar-ignition' );
+		}
+
+		$example_suffix = $this->wi_ai_example_suffix();
+		for ( $ti = 0; $ti < 6; $ti++ ) {
+			if ( ! isset( $testimonials_list[ $ti ] ) || ! is_array( $testimonials_list[ $ti ] ) ) {
+				$testimonials_list[ $ti ] = array( 'text' => '', 'author' => '' );
+			}
+			$auth = isset( $testimonials_list[ $ti ]['author'] ) ? $testimonials_list[ $ti ]['author'] : '';
+			$text_val = isset( $testimonials_list[ $ti ]['text'] ) ? $testimonials_list[ $ti ]['text'] : '';
+			if ( $text_val !== '' && stripos( $auth, 'Example' ) === false && stripos( $auth, 'bitte ersetzen' ) === false && stripos( $auth, 'please replace' ) === false ) {
+				$auth_match = preg_replace( '/\s*\(Example.*$/i', '', $auth );
+				$has_img = $auth_match !== '' && $this->match_image_by_name( $images, $auth_match );
+				if ( ! $has_img ) {
+					$testimonials_list[ $ti ]['author'] = trim( $auth ) . $example_suffix;
+				}
+			}
+		}
+
+		$role_images = $this->assign_lp_role_images( $images, $host_name, $testimonials_list );
+		if ( ! empty( $role_images['profile'] ) ) {
+			$image_instructor_profile = $role_images['profile'];
+		}
+		if ( ! empty( $role_images['content'] ) ) {
+			$image_content = $role_images['content'];
+		}
+		if ( ! empty( $role_images['instructor_section'] ) ) {
+			$image_instructor_section = $role_images['instructor_section'];
+		}
+		if ( ! empty( $role_images['instructor_bio'] ) ) {
+			$image_instructor_bio = $role_images['instructor_bio'];
+		}
+		$testimonial_role_images = isset( $role_images['testimonial_images'] ) ? $role_images['testimonial_images'] : array();
 
 		// Template 1 & 2: replace placeholders unconditionally so no raw tokens leak to the frontend.
 		// Empty AI values become empty strings; the final safety-net (see below) strips any LP token that might remain.
@@ -1738,12 +2381,28 @@ class WI_AI_Generator {
 			$c = str_replace( '{FAQ_SECTION_DESCRIPTION}',    esc_html( $faq_section_description ),  $c );
 			$c = str_replace( '{TESTIMONIALS_SECTION_TITLE}', esc_html( $testimonials_section_title ),       $c );
 			$c = str_replace( '{TESTIMONIALS_SECTION_DESCRIPTION}', esc_html( $testimonials_section_description ), $c );
-			$c = str_replace( '{TESTIMONIAL_TEXT}',           esc_html( $testimonial_text ),         $c );
-			$c = str_replace( '{TESTIMONIAL_AUTHOR}',         esc_html( $testimonial_author ),       $c );
+			for ( $ti = 0; $ti < 6; $ti++ ) {
+				$t_text = isset( $testimonials_list[ $ti ]['text'] ) ? $testimonials_list[ $ti ]['text'] : '';
+				$t_auth = isset( $testimonials_list[ $ti ]['author'] ) ? $testimonials_list[ $ti ]['author'] : '';
+				$c = str_replace( '{TESTIMONIAL_TEXT_' . ( $ti + 1 ) . '}', esc_html( $t_text ), $c );
+				$c = str_replace( '{TESTIMONIAL_AUTHOR_' . ( $ti + 1 ) . '}', esc_html( $t_auth ), $c );
+				$t_img = isset( $testimonial_role_images[ $ti ] ) ? $testimonial_role_images[ $ti ] : '';
+				if ( $t_img !== '' ) {
+					$c = str_replace( '{TESTIMONIAL_IMAGE_' . ( $ti + 1 ) . '}', esc_url( $t_img ), $c );
+				} else {
+					$fb_id = abs( crc32( 'template3_testimonial_' . ( $ti + 1 ) . time() ) ) % 1000;
+					$c = str_replace( '{TESTIMONIAL_IMAGE_' . ( $ti + 1 ) . '}', 'https://picsum.photos/seed/' . $fb_id . '/300/300', $c );
+				}
+			}
+			$t_one_text = isset( $testimonials_list[0]['text'] ) ? $testimonials_list[0]['text'] : '';
+			$t_one_auth = isset( $testimonials_list[0]['author'] ) ? $testimonials_list[0]['author'] : '';
+			$c = str_replace( '{TESTIMONIAL_TEXT}', esc_html( $t_one_text ), $c );
+			$c = str_replace( '{TESTIMONIAL_AUTHOR}', esc_html( $t_one_auth ), $c );
 			$c = str_replace( '{FEATURES_SECTION_TITLE}',     esc_html( $features_section_title ),   $c );
 			$c = str_replace( '{FEATURES_SECTION_DESCRIPTION}', esc_html( $features_section_description ), $c );
 			$c = str_replace( '{FINAL_CTA_HEADLINE}',         esc_html( $final_cta_headline ),       $c );
 			$c = str_replace( '{FINAL_CTA_DESCRIPTION}',      esc_html( $final_cta_description ),    $c );
+			$c = str_replace( '{FINAL_CTA_BUTTON_TEXT}',      esc_html( $final_cta_button_text ),      $c );
 			
 			// Array replacements — always fill all slots so leftover indexes don't leak as raw tokens.
 			for ( $i = 0; $i < 3; $i++ ) {
@@ -1822,9 +2481,12 @@ class WI_AI_Generator {
 			'{FAQ_ANSWER_1}', '{FAQ_ANSWER_2}', '{FAQ_ANSWER_3}', '{FAQ_ANSWER_4}',
 			'{TESTIMONIALS_SECTION_TITLE}', '{TESTIMONIALS_SECTION_DESCRIPTION}',
 			'{TESTIMONIAL_TEXT}', '{TESTIMONIAL_AUTHOR}',
+			'{TESTIMONIAL_TEXT_1}', '{TESTIMONIAL_TEXT_2}', '{TESTIMONIAL_TEXT_3}', '{TESTIMONIAL_TEXT_4}', '{TESTIMONIAL_TEXT_5}', '{TESTIMONIAL_TEXT_6}',
+			'{TESTIMONIAL_AUTHOR_1}', '{TESTIMONIAL_AUTHOR_2}', '{TESTIMONIAL_AUTHOR_3}', '{TESTIMONIAL_AUTHOR_4}', '{TESTIMONIAL_AUTHOR_5}', '{TESTIMONIAL_AUTHOR_6}',
+			'{TESTIMONIAL_IMAGE_1}', '{TESTIMONIAL_IMAGE_2}', '{TESTIMONIAL_IMAGE_3}', '{TESTIMONIAL_IMAGE_4}', '{TESTIMONIAL_IMAGE_5}', '{TESTIMONIAL_IMAGE_6}',
 			'{FEATURES_SECTION_TITLE}', '{FEATURES_SECTION_DESCRIPTION}',
 			'{FEATURE_1}', '{FEATURE_2}', '{FEATURE_3}', '{FEATURE_4}', '{FEATURE_5}', '{FEATURE_6}',
-			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}',
+			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}', '{FINAL_CTA_BUTTON_TEXT}',
 			'{IMAGE_CONTENT}', '{IMAGE_INSTRUCTOR_SECTION}', '{IMAGE_INSTRUCTOR_PROFILE}', '{IMAGE_INSTRUCTOR_BIO}',
 			'{IMAGE_PROFILE_1}', '{IMAGE_PROFILE_2}',
 		);
@@ -2110,7 +2772,7 @@ if ( ! function_exists( 'wi_ai_strip_lp_tokens_from_content' ) ) {
 			'{TESTIMONIAL_TEXT}', '{TESTIMONIAL_AUTHOR}',
 			'{FEATURES_SECTION_TITLE}', '{FEATURES_SECTION_DESCRIPTION}',
 			'{FEATURE_1}', '{FEATURE_2}', '{FEATURE_3}', '{FEATURE_4}', '{FEATURE_5}', '{FEATURE_6}',
-			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}',
+			'{FINAL_CTA_HEADLINE}', '{FINAL_CTA_DESCRIPTION}', '{FINAL_CTA_BUTTON_TEXT}',
 			'{IMAGE_CONTENT}', '{IMAGE_INSTRUCTOR_SECTION}', '{IMAGE_INSTRUCTOR_PROFILE}', '{IMAGE_INSTRUCTOR_BIO}',
 			'{IMAGE_PROFILE_1}', '{IMAGE_PROFILE_2}',
 		);

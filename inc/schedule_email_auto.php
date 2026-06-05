@@ -5,247 +5,194 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 if ( ! isset( $campaignID ) ) {
 	require_once 'schedule_notifications.php';
 } else {
-	// Get ALL Leads
 	global $wpdb;
 	$table_db_name          = $wpdb->prefix . 'webinarignition_leads_evergreen';
-	$results                = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_db_name WHERE app_id = %s", $campaignID ), OBJECT );
 	$timezone_string_option = get_option( 'timezone_string' );
 
-	if ( ! empty( $results ) ) {
-		foreach ( $results as $result ) {
+	// UTC "now" timestamp used for all slot-window comparisons.
+	$utc_now_ts = time();
+	// Lookahead window: 10 minutes into the future (catches cron drift).
+	$window_end = $utc_now_ts + 600;
 
-
-			// LOOP START ##################
-			// GET DATE -------------------
-			// A046: "now" + schedule comparisons in the lead's timezone (IANA-normalized). Removes strtotime(server-TZ) + gmdate(UTC wall) drift.
-
-			$tz_raw = empty( $result->lead_timezone ) ? (string) $timezone_string_option : (string) $result->lead_timezone;
-			if ( class_exists( 'WiEventSchedule' ) ) {
-				$tz_raw = WiEventSchedule::normalize_tz( $tz_raw );
-			}
-			try {
-				$wi_lead_dtz = new DateTimeZone( $tz_raw );
-			} catch ( Exception $e ) {
-				error_log( 'Invalid timezone string: ' . $tz_raw ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-				$wi_lead_dtz = new DateTimeZone( 'UTC' );
-			}
-
-			$wi_now_lead = new DateTimeImmutable( 'now', $wi_lead_dtz );
-			$time        = $wi_now_lead->getTimestamp();
-
-			$wi_parse_lead_schedule_ts = static function ( $s, DateTimeZone $dtz ) {
-				$s = trim( (string) $s );
-				if ( '' === $s ) {
-					return null;
+	/**
+	 * Parse a stored 'Y-m-d H:i' wall-clock string to a Unix timestamp in the
+	 * lead's own timezone. Returns null on empty/invalid input.
+	 *
+	 * @param string      $s   Stored date string.
+	 * @param DateTimeZone $dtz Lead timezone.
+	 * @return int|null
+	 */
+	$wi_parse_lead_schedule_ts = static function ( $s, DateTimeZone $dtz ) {
+		$s = trim( (string) $s );
+		if ( '' === $s ) {
+			return null;
+		}
+		foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $fmt ) {
+			$dt = DateTimeImmutable::createFromFormat( $fmt, $s, $dtz );
+			if ( $dt instanceof DateTimeImmutable ) {
+				$errs = DateTimeImmutable::getLastErrors();
+				if ( false === $errs || ( empty( $errs['warning_count'] ) && empty( $errs['error_count'] ) ) ) {
+					return $dt->getTimestamp();
 				}
+			}
+		}
+		return strtotime( $s );
+	};
+
+	$wi_eg_slot_is_pending = static function ( $check_value ) {
+		return ! in_array( (string) $check_value, array( 'sent', 'skipped' ), true );
+	};
+
+	/**
+	 * Build a DateTimeZone for a lead, falling back through site TZ to UTC.
+	 *
+	 * @param string $tz_raw Raw TZ string from lead row.
+	 * @return DateTimeZone
+	 */
+	$wi_lead_dtz = static function ( $tz_raw ) use ( $timezone_string_option ) {
+		$tz_raw = empty( $tz_raw ) ? (string) $timezone_string_option : (string) $tz_raw;
+		if ( function_exists( 'wi_notif_validate_lead_tz' ) ) {
+			$tz_raw = wi_notif_validate_lead_tz( $tz_raw );
+		} elseif ( class_exists( 'WiEventSchedule' ) ) {
+			$tz_raw = WiEventSchedule::normalize_tz( $tz_raw );
+		}
+		try {
+			return new DateTimeZone( $tz_raw );
+		} catch ( Exception $e ) {
+			error_log( 'Invalid timezone string: ' . $tz_raw ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return new DateTimeZone( 'UTC' );
+		}
+	};
+
+	// ── Registry-aware slot loop ─────────────────────────────────────────────
+	// Load slot definitions from Registry; fall back to hard-coded map so this
+	// file works even if the registry was not loaded (safe degradation).
+	if ( function_exists( 'wi_notif_registry' ) ) {
+		$slot_defs = wi_notif_registry();
+	} else {
+		$slot_defs = array(
+			1 => array( 'num' => 1, 'eg_date_col' => 'date_1_day_before',    'eg_check_col' => 'date_1_day_before_check'    ),
+			2 => array( 'num' => 2, 'eg_date_col' => 'date_1_hour_before',   'eg_check_col' => 'date_1_hour_before_check'   ),
+			3 => array( 'num' => 3, 'eg_date_col' => 'date_picked_and_live', 'eg_check_col' => 'date_picked_and_live_check' ),
+			4 => array( 'num' => 4, 'eg_date_col' => 'date_after_live',      'eg_check_col' => 'date_after_live_check'      ),
+			5 => array( 'num' => 5, 'eg_date_col' => 'date_1_day_after',     'eg_check_col' => 'date_1_day_after_check'     ),
+		);
+	}
+
+	// UTC cutoff used to exclude dates too far in the future (avoids loading
+	// leads that registered today for a webinar 30 days from now on every cron run).
+	$cutoff_future = gmdate( 'Y-m-d H:i', $window_end );
+
+	// Process slots in chronological order (1→5). Each slot query only loads
+	// leads where the scheduled date is due and the check column is still pending.
+	foreach ( $slot_defs as $slot_num => $slot ) {
+		$date_col  = $slot['eg_date_col'];
+		$check_col = $slot['eg_check_col'];
+
+		// Index-efficient: WHERE app_id + check_col = '' + date_col <= now+window.
+		// Slot 3 (live start) uses a 5-minute early window (300s) for timely delivery.
+		$early_s       = ( 3 === (int) $slot_num ) ? 300 : 0;
+		$cutoff_ts     = $utc_now_ts + $early_s;
+		$cutoff_mysql  = gmdate( 'Y-m-d H:i', $cutoff_ts );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$results = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, app_id, name, email, phone, lead_status, lead_timezone,
+				        date_picked_and_live,
+				        date_1_day_before, date_1_day_before_check,
+				        date_1_hour_before, date_1_hour_before_check,
+				        date_picked_and_live_check,
+				        date_after_live, date_after_live_check,
+				        date_1_day_after, date_1_day_after_check
+				FROM {$table_db_name}
+				WHERE app_id          = %s
+				  AND ( {$check_col} = '' OR {$check_col} IS NULL )
+				  AND {$date_col}     <= %s
+				  AND {$date_col}     != ''
+				  AND lead_status NOT IN ('complete','attending','watched')
+				LIMIT 200",
+				$campaignID,
+				$cutoff_mysql
+			),
+			OBJECT
+		);
+
+		if ( empty( $results ) ) {
+			continue;
+		}
+
+		foreach ( $results as $result ) {
+			$dtz  = $wi_lead_dtz( $result->lead_timezone );
+			$now  = ( new DateTimeImmutable( 'now', $dtz ) )->getTimestamp();
+
+			$ts_slot = $wi_parse_lead_schedule_ts( $result->$date_col, $dtz );
+			if ( null === $ts_slot ) {
+				continue;
+			}
+
+			// Gate: slot must be due (with early window for slot 3).
+			if ( $now < $ts_slot - $early_s ) {
+				continue;
+			}
+
+			if ( ! $wi_eg_slot_is_pending( $result->$check_col ) ) {
+				continue;
+			}
+
+			// Slot 1 (1 day before): skip if webinar start is today (same calendar day).
+			if ( 1 === (int) $slot_num ) {
+				if ( ! isset( $result->date_picked_and_live ) ) {
+					continue;
+				}
+				$input_date = trim( $result->date_picked_and_live );
+				$date_picked = null;
 				foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $fmt ) {
-					$dt = DateTimeImmutable::createFromFormat( $fmt, $s, $dtz );
-					if ( $dt instanceof DateTimeImmutable ) {
+					$candidate = DateTimeImmutable::createFromFormat( $fmt, $input_date, $dtz );
+					if ( $candidate instanceof DateTimeImmutable ) {
 						$errs = DateTimeImmutable::getLastErrors();
 						if ( false === $errs || ( empty( $errs['warning_count'] ) && empty( $errs['error_count'] ) ) ) {
-							return $dt->getTimestamp();
+							$date_picked = $candidate;
+							break;
 						}
 					}
 				}
-				return strtotime( $s );
-			};
-
-			// Check If Lead is Complete - Ignore
-			if ( in_array( $result->lead_status, array( 'complete', 'attending', 'watched' ), true ) ) { //phpcs:ignore
-				// IGNORE - done sequence
-			} else {
-				// ####################################
-				//
-				// Check 1 Day After
-				//
-				// ####################################
-				$ts_1_day_after = $wi_parse_lead_schedule_ts( $result->date_1_day_after ?? '', $wi_lead_dtz );
-				if ( 'sent' !== $result->date_1_day_after_check && null !== $ts_1_day_after && ( $time - $ts_1_day_after >= 0 ) ) {
-					// Send Out Email
-					// echo "<br><br><b>EMAIL :: 1 DAY AFTER :: ". $result->email ."</b>";
-					if ( get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
-						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 5 ) . " ({$result->date_1_day_after}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-						webinarignition_cron_email( $campaignID, $result->ID, 5, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-						// Update In DB
-						$wpdb->query(
-							$wpdb->prepare(
-								"UPDATE $table_db_name SET
-								date_1_day_after_check = %s,
-								date_after_live_check = %s,
-								date_picked_and_live_check = %s,
-								date_1_day_before_check = %s,
-								date_1_hour_before_check = %s,
-								lead_status = %s
-								WHERE id = %d",
-								'sent',
-								$result->date_after_live_check,
-								$result->date_picked_and_live_check,
-								$result->date_1_day_before_check,
-								$result->date_1_hour_before_check,
-								'pending',
-								$result->ID
-							)
-						);
-					}
+				if ( ! $date_picked ) {
 					continue;
 				}
-
-				// ####################################
-				//
-				// Check After Live Is Over
-				//
-				// ####################################
-				$ts_after_live = $wi_parse_lead_schedule_ts( $result->date_after_live ?? '', $wi_lead_dtz );
-				if ( 'sent' !== $result->date_after_live_check && null !== $ts_after_live && ( $time - $ts_after_live >= 0 ) ) {
-					// Send Out Email
-					// echo "<br><br><b>EMAIL :: 1 HOUR AFTER :: ". $result->email ."</b>";
-					if ( get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
-						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 4 ) . " ({$result->date_after_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-						webinarignition_cron_email( $campaignID, $result->ID, 4, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-						// Update In DB
-						$wpdb->query(
-							$wpdb->prepare(
-								"UPDATE $table_db_name SET
-								date_after_live_check = %s,
-								date_picked_and_live_check = %s,
-								date_1_day_before_check = %s,
-								date_1_hour_before_check = %s
-								WHERE id = %d",
-								'sent',
-								$result->date_picked_and_live_check,
-								$result->date_1_day_before_check,
-								$result->date_1_hour_before_check,
-								$result->ID
-							)
-						);
-					}
-
+				$now_dt         = new DateTimeImmutable( 'now', $dtz );
+				$today_start    = $now_dt->setTime( 0, 0 );
+				if ( $today_start->format( 'm-d-Y' ) === $date_picked->format( 'm-d-Y' ) ) {
+					$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+						$wpdb->prepare(
+							"UPDATE {$table_db_name} SET date_1_day_before_check = %s WHERE id = %d",
+							'skipped',
+							$result->ID
+						)
+					);
 					continue;
 				}
+			}
 
-				// ####################################
-				//
-				// Check LIVE Webinar
-				//
-				// ####################################
-				$ts_picked_live = $wi_parse_lead_schedule_ts( $result->date_picked_and_live ?? '', $wi_lead_dtz );
-				if ( 'sent' !== $result->date_picked_and_live_check && null !== $ts_picked_live && $time >= $ts_picked_live - 300 ) {
-					// Send Out Email
-					// echo "<br><br><b>EMAIL :: EVENT LIVE :: ". $result->email ."</b>";
-					if ( get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
-						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 3 ) . " ({$result->date_picked_and_live}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-						webinarignition_cron_email( $campaignID, $result->ID, 3, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-						// Update In DB
-						$wpdb->query(
-							$wpdb->prepare(
-								"UPDATE $table_db_name SET
-								date_picked_and_live_check = %s,
-								date_1_day_before_check = %s,
-								date_1_hour_before_check = %s
-								WHERE id = %d",
-								'sent',
-								$result->date_1_day_before_check,
-								$result->date_1_hour_before_check,
-								$result->ID
-							)
-						);
-					}
+			// Only send if lead has confirmed opt-in.
+			if ( ! get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
+				continue;
+			}
 
-					continue;
-				}
+			if ( function_exists( 'wi_lead_mail_async_eg_slot_is_pending' ) && wi_lead_mail_async_eg_slot_is_pending( $slot_num, (int) $result->ID, (int) $campaignID ) ) {
+				continue;
+			}
 
-				// ####################################
-				//
-				// Check 1 Hour Before
-				//
-				// ####################################
-
-				$ts_1_hour_before = $wi_parse_lead_schedule_ts( $result->date_1_hour_before ?? '', $wi_lead_dtz );
-				if ( 'sent' !== $result->date_1_hour_before_check && null !== $ts_1_hour_before && ( $time - $ts_1_hour_before >= 0 ) ) {
-					// Send Out Email
-					// echo "<br><br><b>EMAIL :: 1 HOUR BEFORE :: ". $result->email ."</b>";
-					if ( get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
-						WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 2 ) . " ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-
-						webinarignition_cron_email( $campaignID, $result->ID, 2, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-
-						if ( ! empty( $result->phone ) ) {
-							WebinarIgnition_Logs::add( "TXT notification ({$result->date_1_hour_before}) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->phone}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_SMS );
-							webinarignition_send_txt_auto( $campaignID, $result->phone, $result->ID );
-						}
-
-						// Update In DB
-						$wpdb->query(
-							$wpdb->prepare(
-								"UPDATE $table_db_name SET
-								date_1_hour_before_check = %s,
-								date_1_day_before_check = %s
-								WHERE id = %d",
-								'sent',
-								$result->date_1_day_before_check,
-								$result->ID
-							)
-						);
-
-					}
-
-					continue;
-				}
-
-				// start if loop
-				// ####################################
-				//
-				// Check 1 Day Before
-				//
-				// ####################################
-
-				$ts_1_day_before = $wi_parse_lead_schedule_ts( $result->date_1_day_before ?? '', $wi_lead_dtz );
-				if ( 'sent' !== $result->date_1_day_before_check && null !== $ts_1_day_before && ( $time - $ts_1_day_before >= 0 ) && isset( $result->date_picked_and_live ) ) {
-
-					// Input date string
-					$input_date = trim( $result->date_picked_and_live ); // Trim any extra spaces or newlines
-
-					$date_picked = null;
-					foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $fmt ) {
-						$candidate = DateTimeImmutable::createFromFormat( $fmt, $input_date, $wi_lead_dtz );
-						if ( $candidate instanceof DateTimeImmutable ) {
-							$errs = DateTimeImmutable::getLastErrors();
-							if ( false === $errs || ( empty( $errs['warning_count'] ) && empty( $errs['error_count'] ) ) ) {
-								$date_picked = $candidate;
-								break;
-							}
-						}
-					}
-					if ( ! $date_picked ) {
-						continue;
-					}
-
-					// Format the date as 'm-d-Y'
-					$date_picked_formatted = $date_picked->format( 'm-d-Y' );
-
-					$today_start       = $wi_now_lead->setTime( 0, 0 );
-					$today_formatted   = $today_start->format( 'm-d-Y' );
-
-					if ( $today_formatted !== $date_picked_formatted ) { // don't send tomorrow-reminders on the day.
-						if ( get_option( 'webinarignition_lead_confirmed_' . $result->ID ) ) {
-							WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( 1 ) . " ({$result->date_1_day_before }) " . __( 'triggered for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " . __( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}", $campaignID, WebinarIgnition_Logs::AUTO_EMAIL );
-							webinarignition_cron_email( $campaignID, $result->ID, 1, $result->name, $result->email, $result->date_picked_and_live, $result->lead_timezone );
-							// Update In DB
-							$wpdb->query(
-								$wpdb->prepare(
-									"UPDATE $table_db_name SET date_1_day_before_check = %s WHERE id = %d",
-									'sent',
-									$result->ID
-								)
-							);
-						}
-
-					}
-
-					continue;
-				}
-				// end if loop
-			} //end if
-		} //end foreach
-	} //end if
-}//end if
+			WebinarIgnition_Logs::add(
+				webinarignition_prettifyNotificationTitle( $slot_num ) . " ({$result->$date_col}) " .
+				__( 'queued for', 'webinar-ignition' ) . " {$result->name} ({$result->email}) - " .
+				__( 'chosen starting date:', 'webinar-ignition' ) . " {$result->date_picked_and_live}",
+				$campaignID,
+				WebinarIgnition_Logs::AUTO_EMAIL
+			);
+			if ( function_exists( 'wi_lead_mail_async_dispatch_eg_slot' ) ) {
+				wi_lead_mail_async_dispatch_eg_slot( $slot_num, (int) $result->ID, (int) $campaignID );
+			}
+		} // end foreach results
+	} // end foreach slot_defs
+} // end if campaignID

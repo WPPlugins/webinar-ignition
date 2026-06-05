@@ -3,6 +3,49 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 // ! TODO: Use if function_not_exists for functions of this file.
 
+
+function webinarignition_wi_normalize_slot_time( $time ) {
+	if ( empty( $time ) || 'no' === $time ) {
+		return '';
+	}
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		return WiEventSchedule::normalize_time_string( $time );
+	}
+	return trim( (string) $time );
+}
+
+function webinarignition_wi_flatten_time_slots( $slots ) {
+	$flat = array();
+	foreach ( (array) $slots as $slot ) {
+		if ( is_array( $slot ) ) {
+			foreach ( webinarignition_wi_flatten_time_slots( $slot ) as $inner ) {
+				if ( '' !== $inner ) {
+					$flat[] = $inner;
+				}
+			}
+		} else {
+			$norm = webinarignition_wi_normalize_slot_time( $slot );
+			if ( '' !== $norm ) {
+				$flat[] = $norm;
+			}
+		}
+	}
+	return array_values( array_unique( $flat ) );
+}
+
+function webinarignition_wi_push_weekday_slot( array &$time_slots, $weekday_full, $time_value ) {
+	if ( is_array( $time_value ) ) {
+		foreach ( webinarignition_wi_flatten_time_slots( $time_value ) as $norm ) {
+			$time_slots[ $weekday_full ][] = $norm;
+		}
+		return;
+	}
+	$norm = webinarignition_wi_normalize_slot_time( $time_value );
+	if ( '' !== $norm ) {
+		$time_slots[ $weekday_full ][] = $norm;
+	}
+}
+
 function webinarignition_get_full_weekday( $short ) {
 	$long_array = array(
 		'mon' => 'monday',
@@ -98,11 +141,18 @@ function webinarignition_auto_lp_get_dates_callback() {
 	$weekday_now        = strtolower( $datetime_now->format( 'l' ) );
 
 	if ( ! empty( $weekday_time_slots[ $weekday_now ] ) ) {
-		$today_time_slots_desc_order = $weekday_time_slots[ $weekday_now ];
-		webinar_ignition_sort_datetime_desc( $today_time_slots_desc_order ); // Sort the times in DESC order
+		$today_time_slots_desc_order = webinarignition_wi_flatten_time_slots( $weekday_time_slots[ $weekday_now ] );
+		webinar_ignition_sort_datetime_desc( $today_time_slots_desc_order );
 
-		// Create a new datetime object with today's date for comparison with max time slot, and assign webinar timezone
-		$datetime_compare = new DateTime( $datetime_now->format( 'Y-m-d' ) . ' ' . $today_time_slots_desc_order[0], new DateTimeZone( $webinar_timezone ) );
+		$wi_latest_slot = ! empty( $today_time_slots_desc_order[0] ) ? $today_time_slots_desc_order[0] : '';
+		$datetime_compare = DateTime::createFromFormat(
+			'Y-m-d H:i',
+			$datetime_now->format( 'Y-m-d' ) . ' ' . $wi_latest_slot,
+			new DateTimeZone( $webinar_timezone )
+		);
+		if ( ! $datetime_compare ) {
+			$datetime_compare = new DateTime( $datetime_now->format( 'Y-m-d' ) . ' ' . $wi_latest_slot, new DateTimeZone( $webinar_timezone ) );
+		}
 
 		// Convert current datetime from webinar timezone to UTC for comparison, and to avoid daylight saving differences
 		$datetime_now->setTimezone( new DateTimeZone( 'UTC' ) );
@@ -165,7 +215,7 @@ function webinarignition_auto_lp_get_dates_callback() {
 		$_current_date_weekday_full = strtolower( gmdate( 'l', strtotime( $mysql_date_string ) ) );
 
 		if ( isset( $weekday_time_slots[ $_current_date_weekday_full ] ) && ! empty( $weekday_time_slots[ $_current_date_weekday_full ] ) ) {
-			$times[ $mysql_date_string ] = $weekday_time_slots[ $_current_date_weekday_full ];
+			$times[ $mysql_date_string ] = webinarignition_wi_flatten_time_slots( $weekday_time_slots[ $_current_date_weekday_full ] );
 		} else {
 			unset( $dates[ $mysql_date_string ] );
 		}
@@ -203,7 +253,7 @@ function webinarignition_get_time_slots_by_weekdays( $webinar_data ) {
 						continue;
 					}//end if
 
-					$time_slots[ $weekday_full ][] = $time_weekday_times;
+					webinarignition_wi_push_weekday_slot( $time_slots, $weekday_full, $time_weekday_times );
 				}
 			}
 		}
@@ -222,7 +272,7 @@ function webinarignition_get_time_slots_by_weekdays( $webinar_data ) {
 						continue;
 					}//end if
 
-					$time_slots[ $weekday_full ][] = $time_weekday_times;
+					webinarignition_wi_push_weekday_slot( $time_slots, $weekday_full, $time_weekday_times );
 				}
 			}
 		}
@@ -240,7 +290,7 @@ function webinarignition_get_time_slots_by_weekdays( $webinar_data ) {
 				$weekday_time_attribute = "auto_time_{$number}";
 
 				if ( 'no' !== $webinar_data->{$weekday_time_attribute} ) {
-					$time_slots[ $weekday_full ][] = $webinar_data->{$weekday_time_attribute};
+					webinarignition_wi_push_weekday_slot( $time_slots, $weekday_full, $webinar_data->{$weekday_time_attribute} );
 				}
 			}
 		}
@@ -253,13 +303,14 @@ function webinar_ignition_sort_datetime_desc( array &$datetimes ) {
 	usort(
 		$datetimes,
 		function ( $time1, $time2 ) {
-			if ( strtotime( $time1 ) < strtotime( $time2 ) ) {
+			$t1 = webinarignition_wi_normalize_slot_time( $time1 );
+			$t2 = webinarignition_wi_normalize_slot_time( $time2 );
+			if ( $t1 < $t2 ) {
 				return 1;
-			} elseif ( strtotime( $time1 ) > strtotime( $time2 ) ) {
+			} elseif ( $t1 > $t2 ) {
 				return -1;
-			} else {
-				return 0;
 			}
+			return 0;
 		}
 	);
 }

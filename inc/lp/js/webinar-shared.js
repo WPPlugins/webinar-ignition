@@ -8,8 +8,9 @@
     var chatRefreshInFlight = false;
     var chatRefreshErrorCount = 0;
     var chatNodeHeartbeatMs = 300000;
-    var chatNodeFallbackMinMs = 5000;
+    var chatNodeFallbackMinMs = 3000;
     var chatNodeFallbackMaxMs = 15000;
+    var wiChatInitialLoadDone = false;
 
     $(document).on('click', '#chatQuestion', function (event) {
         if (event) {
@@ -32,8 +33,8 @@
             var video_live_time = btn.data('video_live_time');
                 video_live_time        = new Date(video_live_time).getTime();
             var timeNow                = Date.now();
-            var timeDifference         = timeNow-video_live_time;
-            var webinarTime            = (timeDifference)/60000;
+            var timeDifference         = timeNow - video_live_time;
+            var webinarTime            = ( isFinite(timeDifference) ? (timeDifference) / 60000 : null );
             var is_first_question      = localStorage.getItem('webinar_'+app_id+'_question_submitted') ? false : true;
             var last_message = false;
 
@@ -52,7 +53,7 @@
                 question: question,
                 lead: lead,
                 is_first_question: lead,
-                webinarTime: webinarTime.toFixed()
+                webinarTime: ( webinarTime !== null && isFinite(webinarTime) ? webinarTime.toFixed() : '' )
             };
 
             if (last_message) {
@@ -93,7 +94,11 @@
 
     $(window).on('resize', function () {});
 
-    $(window).on('load', function (event) {});
+    $(window).on('load', function () {
+        if (!wiChatInitialLoadDone && $('#chatQAMessages .wi_msg_container').length === 0) {
+            loadChatMessages();
+        }
+    });
 
     $(window).on('scroll', function (event) {});
 
@@ -107,13 +112,17 @@
 
         var app_id = chatQArea.data('app_id');
         var email = chatQArea.data('email');
+        var hostView = chatQArea.data('host-view') === 1 || chatQArea.data('host-view') === '1';
 
         ajaxRequest({
             action: 'webinarignition_load_chat_messages',
             app_id: app_id,
             email: email,
+            lead: $('#leadID').val() || chatQArea.data('lead') || '',
+            host_view: hostView ? '1' : '0',
             security: wiJsObj.ajax_nonce
         }, function(response) {
+            wiChatInitialLoadDone = true;
             if (response.chat_messages && response.chat_messages.length) {
                 $.each(response.chat_messages, function(i, message) {
                     appendChatMessage(message);
@@ -127,6 +136,7 @@
             scrollChatToBottom();
             scheduleChatRefresh(getNextChatRefreshDelay());
         }, function(response) {
+            wiChatInitialLoadDone = true;
             console.log(response);
         });
     }
@@ -204,10 +214,13 @@
 
     function buildChatRefreshData() {
         var chatQArea = $('#chatQArea');
+        var hostView = chatQArea.data('host-view') === 1 || chatQArea.data('host-view') === '1';
         var data = {
             action: 'webinarignition_refresh_chat_messages',
             app_id: chatQArea.data('app_id'),
             email: chatQArea.data('email'),
+            lead: $('#leadID').val() || chatQArea.data('lead') || '',
+            host_view: hostView ? '1' : '0',
             security: wiJsObj.ajax_nonce
         };
         var last_message = getLastMessageId();
@@ -255,7 +268,8 @@
         if (!chatQArea.length) return true;
 
         if (!chatStarted) {
-            scheduleChatRefresh(getNextChatRefreshDelay());
+            loadChatMessages();
+            return;
         } else if (chatRefreshInFlight) {
             scheduleChatRefresh(getNextChatRefreshDelay());
         } else {
@@ -317,7 +331,10 @@
                         if (decoded.url) {
                             window.location.replace(decoded.url);
                         } else if (decoded.reload) {
-                            window.location.reload();
+                            var _wiOnTy = window.location.search.indexOf('confirmed=') !== -1 || window.location.search.indexOf('thankyou=') !== -1;
+                            if (!_wiOnTy) {
+                                window.location.reload();
+                            }
                         }
 
                         if (typeof cb === 'function') {
@@ -325,13 +342,16 @@
                         }
                     } else {
                         if (decoded.message) {
-                            // alert(decoded.message);
                             // Guard: only strip-URL-redirect when a ?lid= is present.
                             // Without lid the visitor has no valid session; redirecting to the
                             // base URL just reloads the same error → infinite loop (e.g. HCR
                             // room visited during countdown without a lead id).
                             const _hasLidParam = window.location.search.indexOf('lid=') !== -1;
-                            if (_hasLidParam) {
+                            const _wiPreview = window.location.search.indexOf('preview=true') !== -1;
+                            const _wiAdminEl = document.getElementById('is-user-admin');
+                            const _wiIsAdmin = _wiAdminEl && _wiAdminEl.value === '1';
+                            const _wiQaSubmit = data && data.action === 'webinarignition_submit_chat_question';
+                            if (_hasLidParam && !_wiPreview && !_wiIsAdmin && !_wiQaSubmit) {
                                 let currentUrl = window.location.href;
                                 // Remove variables (query string)
                                 let cleanUrl = currentUrl.split('?')[0];
@@ -341,6 +361,21 @@
 
                         if (typeof cbError === 'function') {
                             cbError(decoded);
+                        }
+                        if (decoded.message && data && data.action === 'webinarignition_submit_chat_question') {
+                            var _wiQaErr = document.getElementById('wi-qa-submit-error');
+                            if (!_wiQaErr) {
+                                _wiQaErr = document.createElement('div');
+                                _wiQaErr.id = 'wi-qa-submit-error';
+                                _wiQaErr.setAttribute('role', 'alert');
+                                _wiQaErr.style.marginTop = '8px';
+                                _wiQaErr.style.color = '#b00020';
+                                var _chatSubmit = document.getElementById('chatQASubmit');
+                                if (_chatSubmit && _chatSubmit.parentNode) {
+                                    _chatSubmit.parentNode.appendChild(_wiQaErr);
+                                }
+                            }
+                            _wiQaErr.textContent = decoded.message;
                         }
                     }
                 } else {
@@ -392,6 +427,46 @@
         };
     }
 
+
+    function wiChatDisplayTimezone() {
+        if (window.WiRegistrantTz && typeof WiRegistrantTz.getStoredTimezone === 'function') {
+            return WiRegistrantTz.getStoredTimezone();
+        }
+        if (window.Intl && typeof Intl.DateTimeFormat === 'function') {
+            try {
+                return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            } catch (err) {
+                return '';
+            }
+        }
+        return '';
+    }
+
+    function wiFormatChatCreatedDisplay(message) {
+        var iso = message.created_utc || '';
+        if (iso && window.WiRegistrantTz && typeof WiRegistrantTz.formatInstantForTz === 'function') {
+            var tz = wiChatDisplayTimezone();
+            var locale = (typeof wiJsObj !== 'undefined' && wiJsObj.webinar_lang) ? wiJsObj.webinar_lang : '';
+            if (tz) {
+                var formatted = WiRegistrantTz.formatInstantForTz(iso, tz, locale);
+                if (formatted) {
+                    return formatted;
+                }
+            }
+        }
+        return message.created || '';
+    }
+
+    function wiReformatChatCreatedTimestamps() {
+        $('#chatQAMessages .wi_msg_created').each(function () {
+            var $el = $(this);
+            var iso = $el.data('created-utc');
+            if (iso) {
+                $el.text(wiFormatChatCreatedDisplay({ created_utc: iso }));
+            }
+        });
+    }
+
     function appendChatMessage(message) {
         var messages_container = $('#chatQAMessages');
         var type = 'outgoing';
@@ -418,8 +493,10 @@
                 html += '<div class="wi_msg_clear"></div>';
                 html += '<div class="wi_msg_meta">';
 
-                if (message.created) {
-                    html += '<div class="wi_msg_created">'+message.created+'</div>';
+                if (message.created || message.created_utc) {
+                    var wiCreatedDisplay = wiFormatChatCreatedDisplay(message);
+                    var wiCreatedAttr = message.created_utc ? ' data-created-utc="'+message.created_utc+'"' : '';
+                    html += '<div class="wi_msg_created"'+wiCreatedAttr+'>'+wiCreatedDisplay+'</div>';
                 }
 
                 html += '</div>';
@@ -444,6 +521,10 @@
         });
 
     }
+
+    $(document).on('wi_registrant_tz_changed', function () {
+        wiReformatChatCreatedTimestamps();
+    });
 
     /**
      * Node relay tick: refetch chat deltas via WordPress (no chat text over Node).

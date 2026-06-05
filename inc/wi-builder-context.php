@@ -411,22 +411,214 @@ if ( ! function_exists( 'webinarignition_is_wi_admin_context' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_sc_is_invalid_campaign_id_attr' ) ) {
+	/**
+	 * True when a shortcode id attribute is empty, zero, or an unreplaced wizard placeholder.
+	 *
+	 * @param mixed $id Raw id attribute.
+	 * @return bool
+	 */
+	function wi_sc_is_invalid_campaign_id_attr( $id ) {
+		$s = strtolower( trim( (string) $id ) );
+		if ( '' === $s || '0' === $s ) {
+			return true;
+		}
+		return in_array( $s, array( 'webinarid', '[webinar_id]', 'webinar_id' ), true );
+	}
+}
+
+if ( ! function_exists( 'wi_sc_resolve_campaign_id_from_page' ) ) {
+	/**
+	 * Resolve campaign ID from page meta when shortcode id attr is missing or invalid.
+	 *
+	 * @param int $page_id Post ID (0 = current singular).
+	 * @return int
+	 */
+	function wi_sc_resolve_campaign_id_from_page( $page_id = 0 ) {
+		$page_id = (int) $page_id;
+		if ( $page_id <= 0 && is_singular() ) {
+			$page_id = (int) get_the_ID();
+		}
+		if ( $page_id <= 0 && class_exists( 'WebinarIgnition_Theme_Manager' )
+			&& is_callable( array( 'WebinarIgnition_Theme_Manager', 'resolve_frontend_context_post_id' ) ) ) {
+			$page_id = (int) WebinarIgnition_Theme_Manager::resolve_frontend_context_post_id();
+		}
+		if ( $page_id <= 0 ) {
+			return 0;
+		}
+		$meta_cid = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+		if ( $meta_cid > 0 ) {
+			return $meta_cid;
+		}
+		$select_cid = (int) get_post_meta( $page_id, 'webinarignitionx_meta_box_select', true );
+		if ( $select_cid > 0 ) {
+			return $select_cid;
+		}
+		return 0;
+	}
+}
+
+
+if ( ! function_exists( 'wi_admin_safe_preview_url' ) ) {
+	/**
+	 * Build a frontend preview URL from a page ID; never falls back to the current admin URL.
+	 *
+	 * @param int   $post_id    Page/post ID.
+	 * @param array $query_args Optional query args.
+	 * @return string Empty when the page or permalink is invalid.
+	 */
+	function wi_admin_safe_preview_url( $post_id, $query_args = array() ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 || ! get_post( $post_id ) ) {
+			return '';
+		}
+		return wi_admin_safe_preview_url_from_base( get_permalink( $post_id ), $query_args );
+	}
+}
+
+if ( ! function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
+	/**
+	 * Append query args to a base URL only when the base is a valid http(s) permalink.
+	 *
+	 * @param string $base_url   Permalink.
+	 * @param array  $query_args Optional query args.
+	 * @return string
+	 */
+	function wi_admin_safe_preview_url_from_base( $base_url, $query_args = array() ) {
+		if ( empty( $base_url ) || ! is_string( $base_url ) ) {
+			return '';
+		}
+		if ( 0 !== strpos( $base_url, 'http://' ) && 0 !== strpos( $base_url, 'https://' ) ) {
+			return '';
+		}
+		if ( empty( $query_args ) || ! is_array( $query_args ) ) {
+			return $base_url;
+		}
+		return add_query_arg( $query_args, $base_url );
+	}
+}
+
+if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
+	/**
+	 * Dashboard / console webinar-room preview entry URL (redirects to canonical live room).
+	 *
+	 * @param object|int $webinar_data     Campaign row or campaign ID.
+	 * @param int        $fallback_post_id Optional WP post ID when campaign object lacks postID.
+	 * @return string
+	 */
+	function wi_webinar_admin_dashboard_preview_url( $webinar_data, $fallback_post_id = 0 ) {
+		if ( is_numeric( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $webinar_data );
+		}
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return '';
+		}
+		$base_url = '';
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+		}
+		if ( empty( $base_url ) && class_exists( 'WebinarignitionManager' ) ) {
+			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
+		}
+		if ( empty( $base_url ) ) {
+			$page_id = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
+			if ( $page_id > 0 && get_post( $page_id ) ) {
+				$base_url = get_permalink( $page_id );
+			}
+		}
+		return wi_admin_safe_preview_url_from_base(
+			$base_url,
+			array(
+				'live'       => '1',
+				'webinar'    => '1',
+				'lid'        => '11111',
+				'watch_type' => 'live',
+				'preview'    => 'true',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_replace_wi_webinar_id_placeholders_in_content' ) ) {
+	/**
+	 * Replace unreplaced webinar ID tokens inside page content / shortcodes.
+	 *
+	 * @param string $content     Post content.
+	 * @param int    $campaign_id Campaign ID.
+	 * @return string
+	 */
+	function webinarignition_replace_wi_webinar_id_placeholders_in_content( $content, $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! is_string( $content ) || '' === $content ) {
+			return $content;
+		}
+		$cid = (string) $campaign_id;
+		$content = str_replace( '[WEBINAR_ID]', $cid, $content );
+		$content = str_replace( 'WEBINARID', $cid, $content );
+		$content = str_replace( 'id="0"', 'id="' . $cid . '"', $content );
+		$content = str_replace( "id='0'", "id='" . $cid . "'", $content );
+		$content = str_replace( 'id="WEBINARID"', 'id="' . $cid . '"', $content );
+		$content = str_replace( "id='WEBINARID'", "id='" . $cid . "'", $content );
+		$content = str_replace( 'id="[WEBINAR_ID]"', 'id="' . $cid . '"', $content );
+		$content = str_replace( "id='[WEBINAR_ID]'", "id='" . $cid . "'", $content );
+		return $content;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_is_gutenberg_editor_preview_request' ) ) {
+	/**
+	 * True when WI shortcodes should show a lightweight editor placeholder (Gutenberg / builder).
+	 *
+	 * @return bool
+	 */
+	function webinarignition_is_gutenberg_editor_preview_request() {
+		if ( function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request() ) {
+			return true;
+		}
+		if ( is_admin() && isset( $_GET['action'] ) && in_array( (string) $_GET['action'], array( 'architect', 'elementor' ), true ) ) {
+			return true;
+		}
+		if ( function_exists( 'get_current_screen' ) ) {
+			$screen = get_current_screen();
+			if ( $screen && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() ) {
+				return true;
+			}
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST && isset( $_SERVER['REQUEST_URI'] ) ) {
+			$uri = (string) wp_unslash( $_SERVER['REQUEST_URI'] );
+			if ( false !== strpos( $uri, '/wp-json/wp/v2/block-renderer/' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'webinarignition_builder_shortcode_placeholder_html' ) ) {
 	/**
 	 * Lightweight placeholder when WI shortcodes run inside builder editors (avoid heavy render + enqueues).
 	 *
 	 * @param string $tag     Shortcode tag.
 	 * @param string $id_attr Optional campaign id for data attribute.
+	 * @param string $block   Optional wi_webinar_block block name.
 	 * @return string
 	 */
-	function webinarignition_builder_shortcode_placeholder_html( string $tag, string $id_attr = '' ): string {
+	function webinarignition_builder_shortcode_placeholder_html( string $tag, string $id_attr = '', string $block = '' ): string {
 		$label = ( 'wi_grid' === $tag )
 			? __( 'WebinarIgnition — webinar grid (full layout on the live page)', 'webinar-ignition' )
 			: __( 'WebinarIgnition — registration block (full layout on the live page)', 'webinar-ignition' );
 		$data_id = $id_attr !== '' ? ' data-wi-campaign-id="' . esc_attr( $id_attr ) . '"' : '';
+		$data_block = $block !== '' ? ' data-wi-block="' . esc_attr( $block ) . '"' : '';
+		$detail = $tag;
+		if ( $block !== '' ) {
+			$detail .= ' · ' . $block;
+		}
+		if ( $id_attr !== '' && function_exists( 'wi_sc_is_invalid_campaign_id_attr' ) && ! wi_sc_is_invalid_campaign_id_attr( $id_attr ) ) {
+			$detail .= ' · #' . $id_attr;
+		}
 		return '<div class="wi-shortcode-builder-placeholder" style="box-sizing:border-box;padding:14px 16px;margin:8px 0;border:1px dashed #c4c4c4;border-radius:6px;background:#f9f9f9;color:#333;font:14px/1.45 system-ui,-apple-system,sans-serif;"'
-			. $data_id . '><strong style="display:block;margin-bottom:6px;">' . esc_html( $label ) . '</strong>'
-			. '<span style="font-size:12px;opacity:.85;">' . esc_html( $tag ) . '</span></div>';
+			. $data_id . $data_block . '><strong style="display:block;margin-bottom:6px;">' . esc_html( $label ) . '</strong>'
+			. '<span style="font-size:12px;opacity:.85;">' . esc_html( $detail ) . '</span></div>';
 	}
 }
 
@@ -901,4 +1093,87 @@ if ( ! function_exists( 'webinarignition_sc_page_allows_builder_chrome' ) ) {
 		}
 		return (bool) apply_filters( 'webinarignition_sc_page_allows_builder_chrome', false, $post_id );
 	}
+}
+
+if ( ! function_exists( 'wi_sc_fix_webinar_id_placeholders_on_save' ) ) {
+	/**
+	 * On page save, replace id=0 / WEBINARID tokens when webinarignitionx_webinar_id meta is set.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 * @param bool    $update  Whether this is an existing post being updated.
+	 */
+	function wi_sc_fix_webinar_id_placeholders_on_save( $post_id, $post, $update ) {
+		if ( wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type ) {
+			return;
+		}
+		$cid = absint( get_post_meta( $post_id, 'webinarignitionx_webinar_id', true ) );
+		if ( $cid < 1 ) {
+			return;
+		}
+		$content = (string) $post->post_content;
+		if ( '' === $content || false === stripos( $content, 'wi_webinar_block' ) ) {
+			return;
+		}
+		$needs_fix = false !== strpos( $content, '[WEBINAR_ID]' )
+			|| false !== stripos( $content, 'WEBINARID' )
+			|| false !== strpos( $content, 'id="0"' )
+			|| false !== strpos( $content, "id='0'" );
+		if ( ! $needs_fix ) {
+			return;
+		}
+		$updated = webinarignition_replace_wi_webinar_id_placeholders_in_content( $content, $cid );
+		if ( $updated === $content ) {
+			return;
+		}
+		remove_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20 );
+		wp_update_post( array(
+			'ID'           => $post_id,
+			'post_content' => $updated,
+		) );
+		add_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20, 3 );
+	}
+	add_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20, 3 );
+}
+
+if ( ! function_exists( 'wi_render_wi_shortcode_block_editor_placeholder' ) ) {
+	/**
+	 * Show WI placeholder for core/shortcode blocks in the block editor canvas.
+	 *
+	 * @param string $block_content Block HTML.
+	 * @param array  $block         Block data.
+	 * @return string
+	 */
+	function wi_render_wi_shortcode_block_editor_placeholder( $block_content, $block ) {
+		if ( ! is_admin() || empty( $block['blockName'] ) || 'core/shortcode' !== $block['blockName'] ) {
+			return $block_content;
+		}
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return $block_content;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen || ! method_exists( $screen, 'is_block_editor' ) || ! $screen->is_block_editor() ) {
+			return $block_content;
+		}
+		$shortcode = isset( $block['attrs']['text'] ) ? (string) $block['attrs']['text'] : '';
+		if ( '' === $shortcode || false === stripos( $shortcode, 'wi_webinar_block' ) ) {
+			return $block_content;
+		}
+		$id_attr = '';
+		$block_attr = '';
+		if ( preg_match( '/\[wi_webinar_block\s+(.*)\]/i', $shortcode, $m_sc ) ) {
+			$_parsed = shortcode_parse_atts( $m_sc[1] );
+			if ( is_array( $_parsed ) ) {
+				$id_attr = isset( $_parsed['id'] ) ? (string) $_parsed['id'] : '';
+				$block_attr = isset( $_parsed['block'] ) ? (string) $_parsed['block'] : '';
+			}
+		}
+		return function_exists( 'webinarignition_builder_shortcode_placeholder_html' )
+			? webinarignition_builder_shortcode_placeholder_html( 'wi_webinar_block', $id_attr, $block_attr )
+			: $block_content;
+	}
+	add_filter( 'render_block', 'wi_render_wi_shortcode_block_editor_placeholder', 10, 2 );
 }

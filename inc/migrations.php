@@ -179,51 +179,15 @@ if ( ! $webinarignition_db_version || $webinarignition_db_version < 16 ) {
 	update_option( 'webinarignition_db_version', WEBINARIGNITION_DB_VERSION );
 }
 
-add_action( 'init', 'webinarignition_smtp_migration' );
+add_action( 'init', 'wi_mail_legacy_from_identity_init_migration', 20 );
 
-function webinarignition_smtp_migration() {
-	$option_smtp_host       = get_option( 'webinarignition_smtp_host' );
-	$option_smtp_migrated   = get_option( 'webinarignition_migrated_smtp' );
-
-	if ( empty( $option_smtp_migrated ) && empty( $option_smtp_host ) && current_user_can( 'manage_options' ) ) {
-		global $wpdb;
-
-		$lst = $wpdb->get_results( $wpdb->prepare( 'SELECT id FROM ' . $wpdb->prefix . 'webinarignition WHERE id = %d', 0 ) );
-		if ( ! empty( $lst ) ) {
-			foreach ( $lst as $cmp ) {
-				$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $cmp->id );
-				$option_smtp_host                = get_option( 'webinarignition_smtp_host' );
-				$option_smtp_port                = get_option( 'webinarignition_smtp_port' );
-				$option_smtp_protocol            = get_option( 'webinarignition_smtp_protocol' );
-				$option_smtp_user                = get_option( 'webinarignition_smtp_user' );
-				$option_smtp_pass                = get_option( 'webinarignition_smtp_pass' );
-				$option_smtp_name                = get_option( 'webinarignition_smtp_name' );
-				$option_smtp_email               = get_option( 'webinarignition_smtp_email' );
-				$option_reply_to_email           = get_option( 'webinarignition_reply_to_email' );
-
-				if ( empty( $option_smtp_host ) && empty( $option_smtp_user ) && empty( $option_smtp_pass ) && ! empty( $webinar_data->smtp_user ) && ! empty( $webinar_data->smtp_pass ) && ! empty( $webinar_data->smtp_port ) && ! empty( $webinar_data->smtp_host ) && ! empty( $webinar_data->transfer_protocol ) && ! empty( $webinar_data->smtp_name ) && ! empty( $webinar_data->smtp_email ) ) {
-					$smtp_test_results_array = webinarignition_test_smtp_phpmailer( $webinar_data->smtp_host, $webinar_data->smtp_port, $webinar_data->smtp_user, $webinar_data->smtp_pass );
-					if ( is_array( $smtp_test_results_array ) && isset( $smtp_test_results_array['status'] ) && ( 1 === (int) $smtp_test_results_array['status'] ) ) {
-						update_option( 'webinarignition_smtp_host', $webinar_data->smtp_host );
-						update_option( 'webinarignition_smtp_port', $webinar_data->smtp_port );
-						update_option( 'webinarignition_smtp_protocol', $webinar_data->transfer_protocol );
-						update_option( 'webinarignition_smtp_user', $webinar_data->smtp_user );
-						update_option( 'webinarignition_smtp_pass', $webinar_data->smtp_pass );
-						update_option( 'webinarignition_smtp_email', $webinar_data->smtp_email );
-						update_option( 'webinarignition_smtp_name', $webinar_data->smtp_name );
-						update_option( 'webinarignition_smtp_email', $webinar_data->smtp_email );
-						update_option( 'webinarignition_reply_to_email', $webinar_data->smtp_email );
-						update_option( 'webinarignition_smtp_connect', 1 );
-						update_option( 'webinarignition_migrated_smtp', 1 );
-						update_option( 'webinarignition_upgraded_smtp', 1 );
-						break;
-					}
-				}
-			}//end foreach
-		}//end if
-
-		update_option( 'webinarignition_db_version', WEBINARIGNITION_DB_VERSION );
-	}//end if
+/**
+ * Persist legacy smtp_* sender into email_templates_* (v1 + v2 one-time).
+ */
+function wi_mail_legacy_from_identity_init_migration() {
+	if ( function_exists( 'wi_mail_migrate_legacy_from_identity_once' ) ) {
+		wi_mail_migrate_legacy_from_identity_once();
+	}
 }
 
 // Migration 13: auto-classify existing registration pages as gutenberg (WI-created) or gb_sc_custom (admin-linked).
@@ -345,22 +309,191 @@ if ( ! function_exists( 'wi_migration_15_gdpr_field_visibility_eu_default' ) ) {
 	}
 }
 
-add_action( 'admin_notices', 'webinarignition_smtp_migration_admin_notice' );
+// Migration 17: per-lead mail delivery / bounce columns on live + evergreen lead tables.
+add_action( 'init', 'wi_migration_17_lead_mail_columns', 1 );
 
-function webinarignition_smtp_migration_admin_notice() {
+if ( ! function_exists( 'wi_migration_17_lead_mail_columns' ) ) {
+	/**
+	 * Add email_status / bounce tracking columns to lead tables (Phase 1 mail foundation).
+	 */
+	function wi_migration_17_lead_mail_columns() {
+		global $wpdb;
 
-	$webinarignition_upgraded_smtp                = get_option( 'webinarignition_upgraded_smtp' );
+		if ( ! function_exists( 'wi_migration_17_add_mail_columns_to_table' ) ) {
+			$bounce_file = defined( 'WEBINARIGNITION_PATH' ) ? WEBINARIGNITION_PATH . 'inc/wi-mail-bounce.php' : '';
+			if ( $bounce_file && is_readable( $bounce_file ) ) {
+				require_once $bounce_file;
+			}
+		}
 
-	if ( 1 === (int) $webinarignition_upgraded_smtp ) { ?>
-		<div id="webinarignition-smtp-notice" class="notice notice-success is-dismissible">
-			<p>
-				<?php esc_attr_e( 'Your WebinarIgnition SMTP settings have been migrated. You can find the new settings ', 'webinar-ignition' ); ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition_settings' ) ); ?>">
-					<?php esc_html_e( 'here', 'webinar-ignition' ); ?>
-				</a>
-			</p>
-		</div>
-		<?php
-	}//end if
+		if ( ! function_exists( 'wi_migration_17_add_mail_columns_to_table' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$live_table = $wpdb->prefix . 'webinarignition_leads';
+		if ( function_exists( 'wi_mail_lead_columns_ready' ) && wi_mail_lead_columns_ready( $live_table ) ) {
+			update_option( 'wi_lead_mail_columns_v1', 1, false );
+			return;
+		}
+
+		wi_migration_17_add_mail_columns_to_table( $live_table );
+		wi_migration_17_add_mail_columns_to_table( $wpdb->prefix . 'webinarignition_leads_evergreen' );
+
+		update_option( 'wi_lead_mail_columns_v1', 1, false );
+		if ( (int) get_option( 'webinarignition_db_version' ) < 17 ) {
+			update_option( 'webinarignition_db_version', 17 );
+		}
+	}
 }
 
+
+// Migration 18: lead_timezone on live leads table (staging/legacy DBs created before column existed).
+add_action( 'init', 'wi_migration_18_live_lead_timezone_column', 1 );
+
+if ( ! function_exists( 'wi_leads_live_has_timezone_column' ) ) {
+	/**
+	 * Whether wp_*_webinarignition_leads has lead_timezone (cached per request).
+	 */
+	function wi_leads_live_has_timezone_column() {
+		static $has = null;
+		if ( null !== $has ) {
+			return $has;
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'webinarignition_leads';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$col = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE table_schema = DATABASE() AND table_name = %s AND column_name = 'lead_timezone'",
+				$table
+			)
+		);
+		$has = ! empty( $col );
+		return $has;
+	}
+}
+
+if ( ! function_exists( 'wi_migration_18_live_lead_timezone_column' ) ) {
+	function wi_migration_18_live_lead_timezone_column() {
+		if ( get_option( 'wi_live_lead_timezone_column_v1' ) ) {
+			return;
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'webinarignition_leads';
+		if ( ! wi_leads_live_has_timezone_column() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( "ALTER TABLE `{$table}` ADD COLUMN lead_timezone varchar(50) DEFAULT NULL" );
+		}
+		update_option( 'wi_live_lead_timezone_column_v1', 1, false );
+		if ( (int) get_option( 'webinarignition_db_version' ) < 18 ) {
+			update_option( 'webinarignition_db_version', 18 );
+		}
+	}
+}
+
+
+if ( $webinarignition_db_version < 18 ) {
+	if ( function_exists( 'wi_lead_identity_create_hash_alias_table' ) ) {
+		wi_lead_identity_create_hash_alias_table();
+	} else {
+		$table_name = $wpdb->prefix . 'wi_lead_hash_alias';
+		$charset    = $wpdb->get_charset_collate();
+		$sql        = "CREATE TABLE {$table_name} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			app_id bigint(20) unsigned NOT NULL,
+			lead_id bigint(20) unsigned NOT NULL,
+			hash_alias char(40) NOT NULL,
+			alias_type varchar(32) NOT NULL DEFAULT 'legacy_sha1_app_email',
+			created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY app_hash (app_id,hash_alias),
+			KEY app_lead (app_id,lead_id)
+		) {$charset};";
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( $sql );
+	}
+	update_option( 'webinarignition_db_version', 18 );
+}
+
+// Migration 19: Index on (app_id, date_*_check) columns for indexed slot queries.
+// Allows schedule_email_auto.php to load only due leads instead of SELECT * all leads.
+if ( ! function_exists( 'wi_migration_19_notif_slot_indexes' ) ) {
+	function wi_migration_19_notif_slot_indexes() {
+		if ( get_option( 'wi_notif_slot_indexes_v1' ) ) {
+			return;
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'webinarignition_leads_evergreen';
+
+		// Helper: add index only when it does not already exist.
+		$existing_index_names = $wpdb->get_col( "SHOW INDEX FROM `{$table}`", 2 ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$add_index = function( $index_name, $cols ) use ( $wpdb, $table, $existing_index_names ) {
+			if ( ! in_array( $index_name, $existing_index_names, true ) ) {
+				$wpdb->query( "ALTER TABLE `{$table}` ADD INDEX `{$index_name}` ({$cols})" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
+		};
+
+		$add_index( 'wi_eg_slot1', 'app_id, date_1_day_before_check(20), date_1_day_before(16)' );
+		$add_index( 'wi_eg_slot2', 'app_id, date_1_hour_before_check(20), date_1_hour_before(16)' );
+		$add_index( 'wi_eg_slot3', 'app_id, date_picked_and_live_check(20), date_picked_and_live(16)' );
+		$add_index( 'wi_eg_slot4', 'app_id, date_after_live_check(20), date_after_live(16)' );
+		$add_index( 'wi_eg_slot5', 'app_id, date_1_day_after_check(20), date_1_day_after(16)' );
+
+		update_option( 'wi_notif_slot_indexes_v1', 1, false );
+		if ( (int) get_option( 'webinarignition_db_version' ) < 19 ) {
+			update_option( 'webinarignition_db_version', 19 );
+		}
+	}
+}
+
+if ( $webinarignition_db_version < 19 ) {
+	wi_migration_19_notif_slot_indexes();
+}
+
+// Migration 20: Register AS-cleanup cron for failed EG notification jobs.
+if ( ! function_exists( 'wi_migration_20_notif_eg_cleanup_cron' ) ) {
+	function wi_migration_20_notif_eg_cleanup_cron() {
+		if ( get_option( 'wi_notif_eg_cleanup_cron_v1' ) ) {
+			return;
+		}
+		if ( ! wp_next_scheduled( 'wi_notif_eg_cleanup_failed' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'wi_notif_eg_cleanup_failed' );
+		}
+		update_option( 'wi_notif_eg_cleanup_cron_v1', 1, false );
+		if ( (int) get_option( 'webinarignition_db_version' ) < 20 ) {
+			update_option( 'webinarignition_db_version', 20 );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_notif_eg_cleanup_failed_handler' ) ) {
+	/**
+	 * Daily cleanup: purge AS failed jobs older than 7 days for EG notification group.
+	 */
+	function wi_notif_eg_cleanup_failed_handler() {
+		if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
+			return;
+		}
+		$failed = as_get_scheduled_actions(
+			array(
+				'group'    => 'webinar-ignition-notif',
+				'status'   => \ActionScheduler_Store::STATUS_FAILED,
+				'per_page' => 50,
+				'date'     => gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ),
+				'date_compare' => '<',
+			),
+			'ids'
+		);
+		if ( ! empty( $failed ) && function_exists( 'as_delete_scheduled_action' ) ) {
+			foreach ( $failed as $action_id ) {
+				as_delete_scheduled_action( (int) $action_id );
+			}
+		}
+	}
+}
+add_action( 'wi_notif_eg_cleanup_failed', 'wi_notif_eg_cleanup_failed_handler' );
+
+if ( $webinarignition_db_version < 20 ) {
+	wi_migration_20_notif_eg_cleanup_cron();
+}

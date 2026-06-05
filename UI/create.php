@@ -35,12 +35,21 @@ esc_html_e( 'Create a New LIVE Webinar', 'webinar-ignition' );
 						<i class="icon-share-sign icon-3x"></i>
 					</div>
 					<div class="weCreateTitleCopy">
+						<?php 
+$wi_has_ai = class_exists( 'WI_AI_Generator' );
+?>
 						<span class="weCreateTitleHeadline"><?php 
-esc_html_e( 'Create New Webinar', 'webinar-ignition' );
+echo ( $wi_has_ai ? esc_html__( 'Create your webinar with AI', 'webinar-ignition' ) : esc_html__( 'Create your webinar', 'webinar-ignition' ) );
 ?></span>
+						<?php 
+if ( empty( $wi_has_ai ) ) {
+    ?>
 						<span class="weCreateTitleSubHeadline wi-create-title-sub-headline"><?php 
-esc_html_e( 'Here you can set up a new webinar...', 'webinar-ignition' );
-?></span>
+    esc_html_e( 'Pick a type, add a title and date — we handle the rest.', 'webinar-ignition' );
+    ?></span>
+						<?php 
+}
+?>
 					</div>
 
 
@@ -56,7 +65,58 @@ esc_html_e( 'Here you can set up a new webinar...', 'webinar-ignition' );
 					<!-- <span style="font-weight:normal;"><?php 
 esc_html_e( 'Select the webinar type...', 'webinar-ignition' );
 ?></span> -->
-					<div class="wi-input-wrap">
+
+					<div class="wi-create-type-cards wi-admin-simple wi-create-type-cards--primary" id="wi-create-type-cards" role="group" aria-label="<?php 
+esc_attr_e( 'Webinar type', 'webinar-ignition' );
+?>">
+						<?php 
+if ( !empty( $wi_has_ai ) ) {
+    ?>
+						<button type="button" class="wi-create-type-card is-selected" data-wi-create-type="ailive">
+							<span class="wi-create-type-card__title"><?php 
+    esc_html_e( 'Live webinar', 'webinar-ignition' );
+    ?></span>
+							<span class="wi-create-type-card__desc"><?php 
+    esc_html_e( 'You present on a set date.', 'webinar-ignition' );
+    ?></span>
+						</button>
+						<button type="button" class="wi-create-type-card" data-wi-create-type="aievergreen">
+							<span class="wi-create-type-card__title"><?php 
+    esc_html_e( 'Evergreen webinar', 'webinar-ignition' );
+    ?></span>
+							<span class="wi-create-type-card__desc"><?php 
+    esc_html_e( 'Automated on a schedule.', 'webinar-ignition' );
+    ?></span>
+						</button>
+						<?php 
+} else {
+    ?>
+						<button type="button" class="wi-create-type-card is-selected" data-wi-create-type="new">
+							<span class="wi-create-type-card__title"><?php 
+    esc_html_e( 'Live webinar', 'webinar-ignition' );
+    ?></span>
+							<span class="wi-create-type-card__desc"><?php 
+    esc_html_e( 'You go live on a set date and time.', 'webinar-ignition' );
+    ?></span>
+						</button>
+						<button type="button" class="wi-create-type-card" data-wi-create-type="auto">
+							<span class="wi-create-type-card__title"><?php 
+    esc_html_e( 'Evergreen webinar', 'webinar-ignition' );
+    ?></span>
+							<span class="wi-create-type-card__desc"><?php 
+    esc_html_e( 'Runs on a schedule for new sign-ups — no live hosting needed.', 'webinar-ignition' );
+    ?></span>
+						</button>
+						<?php 
+}
+?>
+					</div>
+					<div class="ai-genrated-area" style="display:none;">
+						<?php 
+echo do_shortcode( '[wi_ai_generator]' );
+?>
+					</div>
+					<div class="wi-input-wrap wi-create-type-wrap">
 						<div class="createTitleCopy1 flex items-center">
 							
 						
@@ -66,34 +126,36 @@ esc_html_e( 'Select the webinar type...', 'webinar-ignition' );
 
 							
 							<span><?php 
-echo esc_attr__( 'Type', 'webinar-ignition' );
+echo esc_html__( 'What kind of webinar?', 'webinar-ignition' );
 ?></span>
 							
 						 </div>
-						<select class="inputField inputFieldDash2" name="cloneapp" id="cloneapp" autocomplete="off">
+						<select class="inputField inputFieldDash2 wi-create-type-select-hidden" name="cloneapp" id="cloneapp" autocomplete="off">
 							<optgroup label="<?php 
 echo esc_attr__( 'Create New', 'webinar-ignition' );
 ?>">
 								<?php 
-if ( class_exists( 'WI_AI_Generator' ) ) {
+if ( !empty( $wi_has_ai ) ) {
     ?>
-								<option value="ailive"><?php 
-    echo esc_html__( 'Live (AI-generated)', 'webinar-ignition' );
+								<option value="ailive" selected="selected"><?php 
+    echo esc_html__( 'Live webinar (AI)', 'webinar-ignition' );
     ?></option>
 								<option value="aievergreen"><?php 
-    echo esc_html__( 'Evergreen (AI-generated)', 'webinar-ignition' );
+    echo esc_html__( 'Evergreen webinar (AI)', 'webinar-ignition' );
     ?></option>
 								<?php 
 }
 ?>
-								<option value="new"><?php 
-echo esc_html__( 'Live', 'webinar-ignition' );
+								<option value="new"<?php 
+echo ( empty( $wi_has_ai ) ? ' selected="selected"' : '' );
+?>><?php 
+echo esc_html__( 'Live webinar (manual)', 'webinar-ignition' );
 ?></option>
 								<option value="auto"><?php 
-echo esc_html__( 'Evergreen', 'webinar-ignition' );
+echo esc_html__( 'Evergreen webinar (manual)', 'webinar-ignition' );
 ?></option>
 								<option value="import"><?php 
-echo esc_html__( 'Import', 'webinar-ignition' );
+echo esc_html__( 'Import from another site', 'webinar-ignition' );
 ?></option>
 							</optgroup>
 							<optgroup label="<?php 
@@ -136,10 +198,62 @@ foreach ( $templates as $template ) {
 ?>
 							</optgroup>
 						</select>
-						<p class="createTitleCopy2"><?php 
-esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a webinar.', 'webinar-ignition' );
+						<p class="createTitleCopy2 wi-create-type-help"><?php 
+esc_html_e( 'Live = you present on a set date. Evergreen = runs on a schedule for new sign-ups.', 'webinar-ignition' );
 ?></p>
 					</div>
+
+					<details class="wi-admin-details wi-create-other-ways">
+						<summary><?php 
+esc_html_e( 'Other ways to create', 'webinar-ignition' );
+?></summary>
+						<div class="wi-admin-details__inner wi-create-other-ways__inner">
+							<?php 
+if ( !empty( $wi_has_ai ) ) {
+    ?>
+							<p class="createTitleCopy2"><?php 
+    esc_html_e( 'Set up without AI:', 'webinar-ignition' );
+    ?></p>
+							<div class="wi-create-other-ways__manual" role="group" aria-label="<?php 
+    esc_attr_e( 'Manual setup', 'webinar-ignition' );
+    ?>">
+								<button type="button" class="button wi-create-other-btn" data-wi-create-type="new"><?php 
+    esc_html_e( 'Live webinar (manual)', 'webinar-ignition' );
+    ?></button>
+								<button type="button" class="button wi-create-other-btn" data-wi-create-type="auto"><?php 
+    esc_html_e( 'Evergreen webinar (manual)', 'webinar-ignition' );
+    ?></button>
+							</div>
+							<?php 
+}
+?>
+							<div class="wi-create-other-ways__duplicate">
+								<label class="createTitleCopy1" for="wi-create-clone-duplicate"><?php 
+esc_html_e( 'Duplicate an existing webinar', 'webinar-ignition' );
+?></label>
+								<select class="inputField inputFieldDash2" id="wi-create-clone-duplicate" autocomplete="off">
+									<option value=""><?php 
+esc_html_e( 'Choose a webinar…', 'webinar-ignition' );
+?></option>
+									<?php 
+if ( !empty( $templates ) ) {
+    foreach ( $templates as $template ) {
+        $id = stripslashes( $template['ID'] );
+        $webinar_data_to_clone = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+        $name = ( is_object( $webinar_data_to_clone ) && !empty( $webinar_data_to_clone->webinarURLName2 ) ? stripslashes( $webinar_data_to_clone->webinarURLName2 ) : stripslashes( $template['appname'] ) );
+        echo '<option value="' . esc_attr( $id ) . '">' . esc_html( $name ) . '</option>';
+    }
+}
+?>
+								</select>
+							</div>
+							<div class="wi-create-other-ways__import">
+								<button type="button" class="button wi-create-other-btn" data-wi-create-type="import"><?php 
+esc_html_e( 'Import from another site', 'webinar-ignition' );
+?></button>
+							</div>
+						</div>
+					</details>
 
 
 					<!-- <span style="font-weight:normal;"><?php 
@@ -153,6 +267,11 @@ esc_html_e( 'You can create a live webinar, an automated webinar or a copy of a 
 
 					<div class="wi-input-wrap">
 
+					<details class="wi-admin-details wi-create-more-options">
+						<summary><?php 
+esc_html_e( 'More options (language & format)', 'webinar-ignition' );
+?></summary>
+						<div class="wi-admin-details__inner">
 						<div id="webinar_language" style="margin-bottom: 16px;">
 
 							<div class="flex justify-between items-center">
@@ -303,9 +422,7 @@ esc_html_e( 'Use webinar language in webinar settings?', 'webinar-ignition' );
 								<option value="no"><?php 
 esc_html_e( 'No', 'webinar-ignition' );
 ?></option>
-								<option value="yes" <?php 
-selected( $selected_language === 'en_US', true, true );
-?>><?php 
+								<option value="yes" selected="selected"><?php 
 esc_html_e( 'Yes', 'webinar-ignition' );
 ?></option>
 							</select>
@@ -319,13 +436,9 @@ echo esc_attr( determine_locale() );
 
 
 
-					</div>
+						</div>
+					</details>
 
-					<div class="ai-genrated-area" style="display:none;">
-						<?php 
-echo do_shortcode( '[wi_ai_generator]' );
-?>
-					</div>
 					<div class="importArea" style="display:none;">
 						<div class="createTitleCopy1 flex items-center">
 							<svg width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M192 64C156.7 64 128 92.7 128 128L128 368L310.1 368L279.1 337C269.7 327.6 269.7 312.4 279.1 303.1C288.5 293.8 303.7 293.7 313 303.1L385 375.1C394.4 384.5 394.4 399.7 385 409L313 481C303.6 490.4 288.4 490.4 279.1 481C269.8 471.6 269.7 456.4 279.1 447.1L310.1 416.1L128 416.1L128 512.1C128 547.4 156.7 576.1 192 576.1L448 576.1C483.3 576.1 512 547.4 512 512.1L512 234.6C512 217.6 505.3 201.3 493.3 189.3L386.7 82.7C374.7 70.7 358.5 64 341.5 64L192 64zM453.5 240L360 240C346.7 240 336 229.3 336 216L336 122.5L453.5 240z"/></svg>
@@ -348,7 +461,11 @@ esc_html_e( 'Add import code here...', 'webinar-ignition' );
 ?>"></textarea>
 					</div>
 					
-					<div class="wi-date-and-time-preview-tab-wrap">
+					<details class="wi-admin-details wi-create-datetime-options wi-admin-advanced">
+						<summary><?php 
+esc_html_e( 'Date and time display format', 'webinar-ignition' );
+?></summary>
+						<div class="wi-admin-details__inner wi-date-and-time-preview-tab-wrap">
 						<p class="createTitleCopy1 flex items-center">
 
 						<svg  width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M224 64C206.3 64 192 78.3 192 96L192 128L160 128C124.7 128 96 156.7 96 192L96 240L544 240L544 192C544 156.7 515.3 128 480 128L448 128L448 96C448 78.3 433.7 64 416 64C398.3 64 384 78.3 384 96L384 128L256 128L256 96C256 78.3 241.7 64 224 64zM96 288L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 288L96 288z"/></svg>
@@ -505,7 +622,10 @@ esc_html_e( 'Long', 'webinar-ignition' );
 										</div>
 									</div>
 									<br />
-									<p><strong><?php 
+									<p class="inputTitleHelp" style="margin:0 0 12px;"><?php 
+echo esc_html__( 'This format is used on your registration page, thank-you page, and emails.', 'webinar-ignition' );
+?></p>
+					<p><strong><?php 
 esc_html_e( 'Preview:', 'webinar-ignition' );
 ?></strong> <span class="formatPreview" id="date_format_preview"><?php 
 echo esc_html( date_i18n( $create_date_format ) );
@@ -555,6 +675,9 @@ echo esc_html__( 'Documentation on date and time formatting', 'webinar-ignition'
 
 
 
+					</div>
+					</details>
+
 				</div>
 
 			</div>
@@ -573,11 +696,11 @@ echo esc_html__( 'Documentation on date and time formatting', 'webinar-ignition'
 
 					<div class="dashWebinarTitleCopy">
 						<h2 style="margin:0px; margin-top: 3px;"><?php 
-esc_html_e( 'Webinar Event Info', 'webinar-ignition' );
+esc_html_e( 'When is your webinar?', 'webinar-ignition' );
 ?></h2>
 
 						<p style="margin:0px; margin-top: 3px;"><?php 
-esc_html_e( 'The core settings for your webinar event...', 'webinar-ignition' );
+esc_html_e( 'Title, host name, and schedule — you can change these anytime.', 'webinar-ignition' );
 ?></p>
 					</div>
 
@@ -631,7 +754,7 @@ esc_attr_e( 'The Name Of The Host(s)', 'webinar-ignition' );
 
 					<div class="weDashSection" id="createToggle1">
 						<span class="weDashSectionTitle"><?php 
-esc_html_e( 'Event Date', 'webinar-ignition' );
+esc_html_e( 'Date', 'webinar-ignition' );
 ?> * <span class="weDashSectionIcon"><i class="icon-calendar"></i></span>
 						</span>
 						<!-- <br clear="right"> -->
@@ -643,7 +766,7 @@ echo esc_attr( wp_date( 'Y-m-d', strtotime( '+3 days' ) ) );
 
 					<div class="weDashSection" id="createToggle2">
 						<span class="weDashSectionTitle"><?php 
-esc_html_e( 'Event Time', 'webinar-ignition' );
+esc_html_e( 'Start time', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 						</span>
@@ -657,7 +780,7 @@ echo esc_attr( wp_date( 'H:i' ) );
 
 					<div class="weDashSection" id="createToggle4">
 						<span class="weDashSectionTitle"><?php 
-esc_html_e( 'Event Duration', 'webinar-ignition' );
+esc_html_e( 'Length (minutes)', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-time"></i></span>
 						</span>
@@ -667,7 +790,7 @@ esc_html_e( 'Event Duration', 'webinar-ignition' );
 
 					<div class="weDashSection" id="createToggle3">
 						<span class="weDashSectionTitle"><?php 
-esc_html_e( 'Event Timezone', 'webinar-ignition' );
+esc_html_e( 'Timezone', 'webinar-ignition' );
 ?> *
 							<span class="weDashSectionIcon"><i class="icon-globe"></i></span>
 						</span>
@@ -714,7 +837,7 @@ echo esc_url( admin_url( '?page=webinarignition-dashboard&create' ) );
 
 						<i class="icon-plus-sign" style="margin-right: 2px;"></i>
 						<?php 
-esc_html_e( 'Create New Webinar', 'webinar-ignition' );
+esc_html_e( 'Create webinar', 'webinar-ignition' );
 ?>
 
 					</div>

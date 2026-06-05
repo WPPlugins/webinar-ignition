@@ -1,14 +1,14 @@
-<?php 
+<?php
 
-if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
- * @var $webinar_data;
- * @var $leadId;
+ * @var $webinar_data
+ * @var $leadId
  */
 
-
-// Check if page is using a Gutenberg theme and show appropriate message
 $show_gb_mesasage = true;
 if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
 	$show_gb_mesasage = false;
@@ -16,185 +16,140 @@ if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
 	$show_gb_mesasage = false;
 }
 
-// Show GB-hint only to admins and only when NOT already on a block theme.
-// On classic CP hardcoded templates this is never useful → hidden there via $show_gb_mesasage logic.
 if ( $show_gb_mesasage && is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 	?>
 	<div class="wi-gutenberg-notice">
 		<p style="margin: 0; color: #2c3e50; font-size: 14px; line-height: 1.4;">
-			<?php echo __( 'Do Styles Look Ugly? (whether its a Font size, Button colors, etc) Use Our Built-in editable Gutenberg Pages', 'webinar-ignition' ); ?>
+			<?php echo esc_html__( 'Do Styles Look Ugly? (whether its a Font size, Button colors, etc) Use Our Built-in editable Gutenberg Pages', 'webinar-ignition' ); ?>
 		</p>
 	</div>
 	<?php
 }
 
-// Validate that this shortcode is being used on the correct thank you page
+$wi_calendar_option = ! empty( $webinar_data->ty_add_to_calendar_option ) ? $webinar_data->ty_add_to_calendar_option : 'enable';
+$thankyou_url       = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+$calendar_disabled  = class_exists( 'WiCalendarExport' ) && WiCalendarExport::is_ty_calendar_disabled();
+$is_auto            = webinarignition_is_auto( $webinar_data );
+$use_smart_ui       = ! $calendar_disabled && class_exists( 'WiCalendarExport' ) && 'smart' === WiCalendarExport::ty_calendar_ui_mode();
 
-$is_preview = get_query_var( 'preview' );
-$thankyou_URL = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+$google_calendar_url = '#';
+$icalendar_url       = '#';
+$calendar_lid        = '';
+$calendar_lid_missing = false;
+if ( class_exists( 'WiCalendarExport' ) ) {
+	$ty_lead              = isset( $lead ) ? $lead : null;
+	$google_link          = WiCalendarExport::build_ty_calendar_button_link( $webinar_data, 'google', $ty_lead );
+	$ics_link             = WiCalendarExport::build_ty_calendar_button_link( $webinar_data, 'ics', $ty_lead );
+	$google_calendar_url  = $google_link['url'];
+	$icalendar_url        = $ics_link['url'];
+	$calendar_lid         = $google_link['lid'];
+	$calendar_lid_missing = $google_link['missing'];
+} elseif ( isset( $leadId ) ) {
+	$calendar_lid         = trim( (string) $leadId );
+	$calendar_lid_missing = ( '' === $calendar_lid && ! $calendar_disabled );
+}
+if ( ! $calendar_disabled && ! $calendar_lid_missing && ! class_exists( 'WiCalendarExport' ) ) {
+	$google_key = $is_auto ? 'googlecalendarA' : 'googlecalendar';
+	$ics_key    = $is_auto ? 'icsA' : 'ics';
+	$google_calendar_url = add_query_arg(
+		array(
+			$google_key => '1',
+			'lid'       => $calendar_lid,
+		),
+		$thankyou_url
+	);
+	$icalendar_url = add_query_arg(
+		array(
+			$ics_key => '1',
+			'lid'    => $calendar_lid,
+		),
+		$thankyou_url
+	);
+}
 
+if ( 'enable' !== trim( $wi_calendar_option ) ) {
+	return;
+}
 ?>
+<div class="ticketSection ticketCalendarArea wiTicketSection" style="text-align: center;">
+	<div class="optinHeadline12 wiOptinHeadline1">
+	<?php
+	webinarignition_display(
+		$webinar_data->ty_calendar_headline,
+		__( 'Add To Your Calendar', 'webinar-ignition' )
+	);
+	?>
+	</div>
+	<?php
+	webinarignition_display(
+		$webinar_data->ty_calendar_html,
+		__( '<p>If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
+	);
 
-<?php $wi_calendarOption = ! empty( $webinar_data->ty_add_to_calendar_option ) ? $webinar_data->ty_add_to_calendar_option : 'enable'; 		
-$thankyou_URL      = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' ); ?>
-
-<?php if ( 'enable' === trim($wi_calendarOption) ) : ?>
-	<div class="ticketSection ticketCalendarArea wiTicketSection" style="text-align: center;">
-		<div class="optinHeadline12 wiOptinHeadline1">
-		<?php
-		webinarignition_display(
-			$webinar_data->ty_calendar_headline,
-			__( 'Add To Your Calendar', 'webinar-ignition' )
-		);
+	if ( $calendar_lid_missing ) :
 		?>
+		<div class="warning-text-container" style="margin-top: 20px;">
+			<p class="warning-text-ty"><?php echo esc_html__( 'Add to calendar is available after registration when your personal link is ready.', 'webinar-ignition' ); ?></p>
 		</div>
 		<?php
-			webinarignition_display(
-				$webinar_data->ty_calendar_html,
-				__( '<p>If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
-			);
+	elseif ( $calendar_disabled ) :
 		?>
-		<!-- AUTO CODE BLOCK AREA -->
-		<?php if ( webinarignition_is_auto( $webinar_data ) ) { ?>
-			<?php
-			if ( $is_preview ) {
-				?>
-				<!-- AUTO DATE -->
-				<div class="wi-btns-wrap">
-					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
-						<i class="icon-google-plus"></i> 
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_google,
-							__( 'Google Calendar', 'webinar-ignition' )
-						);
-						?>
-					</a>
-					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
-						<i class="icon-calendar"></i> <?php webinarignition_display( $webinar_data->ty_calendar_ical, __( 'iCal / Outlook', 'webinar-ignition' ) ); ?>
-					</a>
-				</div>
+		<div class="warning-text-container" style="margin-top: 20px;">
+			<p class="warning-text-ty wi-ty-calendar-preview-hint">
 				<?php
-			} else {
-				$googleCalendarURL = add_query_arg(
-					array(
-						'googlecalendarA' => '1', // This line ensures '=' is included
-						'lid'             => $leadId,
-					),
-					$thankyou_URL
-				);
-				
-				$iCalendarURL = add_query_arg(
-					array(
-						'icsA' => '1',
-						'lid'  => $leadId,
-					),
-					$thankyou_URL
+				echo esc_html(
+					class_exists( 'WiCalendarExport' )
+						? WiCalendarExport::calendar_preview_hint()
+						: __( 'Register in incognito browser window to add to calendar.', 'webinar-ignition' )
 				);
 				?>
-				
-				<!-- AUTO DATE -->
-				<div class="wi-btns-wrap">
-					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
-						<i class="icon-google-plus"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_google,
-							__( 'Google Calendar', 'webinar-ignition' )
-						);
-						?>
-					</a>
-					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
-						<i class="icon-calendar"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_ical,
-							__( 'iCal / Outlook', 'webinar-ignition' )
-						);
-						?>
-					</a>
-				</div>
-				<?php
-			}//end if
-			?>
-		<?php } else { ?>
-			<?php
-			if ( $is_preview ) {
-				?>
-				<div class="wi-btns-wrap">
-					<a href="#" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block">
-						<i class="icon-google-plus"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_google,
-							__( 'Google Calendar', 'webinar-ignition' )
-						);
-						?>
-					</a>
-					<a href="#" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block">
-						<i class="icon-calendar"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_ical,
-							__( 'iCal / Outlook', 'webinar-ignition' )
-						);
-						?>
-					</a>
-				</div>
-				<?php
-			} else {
-				$googleCalendarURL = add_query_arg(
-					array(
-						'googlecalendar' => '1', // Ensure '=' is included
-						'lid'            => $leadId,
-					),
-					$thankyou_URL
-				);
-			
-				$iCalendarURL = add_query_arg(
-					array(
-						'ics' => '1', // Ensure '=' is included
-						'lid' => $leadId,
-					),
-					$thankyou_URL
-				);
-				?>
-				<div class="wi-btns-wrap">
-					<a href="<?php echo esc_url( $googleCalendarURL ); ?>" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
-						<i class="icon-google-plus"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_google,
-							__( 'Google Calendar', 'webinar-ignition' )
-						);
-						?>
-					</a>
-					<a href="<?php echo esc_url( $iCalendarURL ); ?>" class="wp-block-button__link wp-element-button wi-fse-primary-cta wiButton wiButton-block" target="_blank">
-						<i class="icon-calendar"></i>
-						<?php
-						webinarignition_display(
-							$webinar_data->ty_calendar_ical,
-							__( 'iCal / Outlook', 'webinar-ignition' )
-						);
-						?>
-					</a>
-				</div>
-				<?php
-			}
-			?>
-			
-			<?php
-		}//end if
-		?>
-		<!-- END OF AUTO CODE BLOCK -->
+			</p>
+		</div>
 		<?php
-		if( $is_preview ){
-			?>
-			<div class="warning-text-container" style="margin-top: 20px;">
-				<p class="warning-text-ty"><?php echo esc_html__('Register in incognito browser window to experience like the leads do.', 'webinar-ignition'); ?></p>
-			</div>
-			<?php
-		}
+	elseif ( $use_smart_ui ) :
 		?>
-	</div>
-<?php endif; ?>
+		<div class="wi-btns-wrap wi-calendar-smart">
+			<a href="<?php echo esc_url( $google_calendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
+				<i class="icon-google-plus" aria-hidden="true"></i>
+				<?php
+				webinarignition_display(
+					$webinar_data->ty_calendar_google,
+					__( 'Google Calendar', 'webinar-ignition' )
+				);
+				?>
+			</a>
+			<a href="<?php echo esc_url( $icalendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
+				<i class="icon-calendar" aria-hidden="true"></i>
+				<?php echo esc_html__( 'Apple & Outlook (Download)', 'webinar-ignition' ); ?>
+			</a>
+		</div>
+		<p class="wi-calendar-expectation" style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: #555;">
+			<?php echo esc_html( WiCalendarExport::calendar_expectation_line() ); ?>
+		</p>
+		<?php
+	else :
+		?>
+		<div class="wi-btns-wrap">
+			<a href="<?php echo esc_url( $google_calendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
+				<i class="icon-google-plus" aria-hidden="true"></i>
+				<?php
+				webinarignition_display(
+					$webinar_data->ty_calendar_google,
+					__( 'Google Calendar', 'webinar-ignition' )
+				);
+				?>
+			</a>
+			<a href="<?php echo esc_url( $icalendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
+				<i class="icon-calendar" aria-hidden="true"></i>
+				<?php
+				webinarignition_display(
+					$webinar_data->ty_calendar_ical,
+					__( 'iCal / Outlook', 'webinar-ignition' )
+				);
+				?>
+			</a>
+		</div>
+		<?php
+	endif;
+	?>
+</div>

@@ -1,15 +1,15 @@
 /**
  * 100ms Prebuilt embed via iframe (stable, supported).
- * Avoids esm.sh dependency drift (RoomKit dynamic import has been flaky across versions).
+ * Avoids esm.sh dependency drift and multi-MB Roomkit bundles on live pages.
  *
  * Required from window.WI_HMS:
  *  - roomCode  (string, required) e.g. "mzw-yfol-jkw"
  *  - subdomain (string, required) e.g. "your-team.app.100ms.live"
  *  - userName  (string)            display name preselect (?name=)
  *  - previewAutoStart (bool)       hide WI Join wrap and embed immediately
+ *  - isHost, participantNeedsMedia (bool) control prejoin / iframe allow
  *
- * Served as .js (Apache/nginx default sends application/javascript) loaded via
- * admin-ajax.php?action=wi_hms_live_esm to bypass strict-MIME on octet-stream hosts.
+ * Served as .js via admin-ajax.php?action=wi_hms_live_esm
  */
 const mount = document.getElementById('wi-hms-root');
 const btn = document.getElementById('wi-hms-join-btn');
@@ -28,8 +28,16 @@ function buildEmbedUrl() {
 	if (cfg.userName) {
 		url.searchParams.set('name', cfg.userName);
 	}
-	url.searchParams.set('skip_preview_headful', 'false');
+	const wiNeedsPreflight = cfg.isHost || !!cfg.participantNeedsMedia;
+	url.searchParams.set('skip_preview_headful', wiNeedsPreflight ? 'false' : 'true');
 	return url.toString();
+}
+
+function buildIframeAllow() {
+	if (cfg.isHost || cfg.participantNeedsMedia) {
+		return 'camera; microphone; autoplay; display-capture; clipboard-read; clipboard-write';
+	}
+	return 'autoplay';
 }
 
 function showError(messageKey) {
@@ -69,7 +77,7 @@ function start() {
 
 	const iframe = document.createElement('iframe');
 	iframe.src = src;
-	iframe.allow = 'camera; microphone; autoplay; display-capture; clipboard-read; clipboard-write; speaker-selection';
+	iframe.allow = buildIframeAllow();
 	iframe.allowFullscreen = true;
 	iframe.referrerPolicy = 'no-referrer-when-downgrade';
 	iframe.title = '100ms live room';

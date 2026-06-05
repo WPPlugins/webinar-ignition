@@ -25,8 +25,8 @@ if ( empty( $answer_initial ) ) {
 				</div>
 
 				<div class="form-group">
-					<label for="attendee<?php echo esc_attr( $form_id ); ?>Question"><span
-							class="attendeeName"></span><?php esc_html_e( "'s Question", 'webinar-ignition' ); ?>
+					<label for="attendee<?php echo esc_attr( $form_id ); ?>Question"><?php esc_html_e( 'Question from', 'webinar-ignition' ); ?> <span
+							class="attendeeName"></span>
 					</label>
 					<textarea name="attendeeQuestion" class="form-control" id="attendee<?php echo esc_attr( $form_id ); ?>Question" rows="3" disabled></textarea>
 				</div>
@@ -120,7 +120,12 @@ if ( empty( $answer_initial ) ) {
 
 				<input id="attendee<?php echo esc_attr( $form_id ); ?>Email" type="hidden" name="attendeeEmail">
 				<input id="question<?php echo esc_attr( $form_id ); ?>Id" type="hidden" name="questionId">
-				<input type="hidden" name="supportName" value="<?php echo esc_html( $current_user->display_name ); ?>">
+				<?php
+					$wi_support_public_name = function_exists( 'wi_get_wp_user_public_display_name' )
+						? wi_get_wp_user_public_display_name( get_current_user_id() )
+						: ( isset( $current_user->display_name ) ? (string) $current_user->display_name : '' );
+					?>
+				<input type="hidden" name="supportName" value="<?php echo esc_attr( $wi_support_public_name ); ?>">
 				<input type="hidden" name="supportId" value="<?php echo esc_html( $current_user->ID ); ?>">
 				<?php
 				if ( empty( $answer_initial ) ) {

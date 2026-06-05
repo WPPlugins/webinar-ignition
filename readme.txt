@@ -1,10 +1,10 @@
 === WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
-Contributors: Tobias_Conrad, Freemius
+Contributors: Tobias_Conrad, Freemius, freemius
 Tags: conversion, live webinar, marketing automation, webinar, woocommerce
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.10.32
+Stable tag: 4.12.369
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -127,6 +127,22 @@ And trust is the shortest path to yes.
 
 ---
 
+Felix ran a symposium, not a sales pitch.
+
+Seven hours live — 19 May 2026, 10:00–17:00 CET.
+German and English, with live translation and language switching inside the webinar room.
+About 600 people registered. More than 100 questions asked and answered in two-way chat — directly in the room, not in a separate tool.
+
+The stream ran through [3Q Video](https://3q.video/) — GDPR/DSGVO-compliant hosting in Germany and Europe, not a US-only stack.
+Registrations, calendar entries, and reminder emails: all on WebinarIgnition, on [14a.tv](https://14a.tv/).
+
+Same live room you already know — cleaned up and ready for large crowds.
+During the event, our live-update service (hosted in Frankfurt) sends instant signals to every screen — a new CTA, a new question, your answer, a status change — so your WordPress site does not have to reload over and over.
+All registrations, chat, and attendee data stay on **your WordPress site**, where your hosting already is. The helper does not store that data.
+Available on every plan, including free.
+
+---
+
 = New: AI Webinar Content Wizard =
 
 You probably don't wake up in the morning excited to write registration copy and reminder emails.
@@ -140,22 +156,21 @@ From there, the wizard creates three registration page versions and four reminde
 You don't lose control. You can read, adjust and translate every line.
 But you never have to start from a blank page again.
 
-<a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank">Generate your first webinar content here</a>
+[Generate your first webinar content here](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
 
-Step-by-step setup playlist (13 videos, AI in video 3):
-https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb
+Step-by-step setup playlist (13 videos, AI in video 3): [Watch on YouTube](https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb)
 
 = Want the latest Gutenberg + AI features early? =
 
-Test the <a href="https://webinarignition.com/webinarignition-quick-start-videos-links/#ai" target="_blank">4.08.xx beta builds</a> -- close to release candidate quality. Update, check your existing webinars, and if anything feels off, tell us in the live meetings or email <a href="mailto:support@webinarignition.com">support@webinarignition.com</a> -- we fix fast, often within hours.
+Test the [4.08.xx beta builds](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai) -- close to release candidate quality. Update, check your existing webinars, and if anything feels off, open the built-in chat in the plugin, chat with us at [joinwi.com](https://joinwi.com), or join a live meeting — we fix fast, often within hours.
 
 = Join a live demo webinar =
 
-- Webinar Driver School (English): <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">Beginner to pro -- all welcome</a> -- Thu 11:30 a.m. ET
-- WooCommerce Shop Owners: <a href="https://webinarignition.com/triple-your-woocommerce-sales-in-just-30-minutes-2/" target="_blank">Triple Your WooCommerce Sales in 30 Minutes</a>
-- WooCommerce Agencies: <a href="https://webinarignition.com/ever-feel-like-every-client-project-starts-from-zero-%f0%9f%98%a9/" target="_blank">Stop starting every client project from zero</a>
-- German (DE): <a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank">Wednesday 18:30 Berlin time (CET)</a>
-- Demo site: <a href="https://demo.webinarignition.com/" target="_blank">https://demo.webinarignition.com/</a>
+- Webinar Driver School (English): [Beginner to pro -- all welcome](https://webinarignition.com/the-webinar-driving-school/) -- Thu 11:30 a.m. ET
+- WooCommerce Shop Owners: [Triple Your WooCommerce Sales in 30 Minutes](https://webinarignition.com/triple-your-woocommerce-sales-in-just-30-minutes-2/)
+- WooCommerce Agencies: [Stop starting every client project from zero](https://webinarignition.com/ever-feel-like-every-client-project-starts-from-zero-%f0%9f%98%a9/)
+- German (DE): [Wednesday 18:30 Berlin time (CET)](https://webinar.campfiremarketing.de/webinar-fahrschule/)
+- Demo site: [demo.webinarignition.com](https://demo.webinarignition.com/)
 
 == Free Webinar Plugin for WooCommerce ==
 
@@ -204,7 +219,7 @@ Start free, run a few webinars, and upgrade only when your numbers tell you it i
 - Full analytics and funnel exports (Plus plan)
 - Done4U setup service -- we configure SMTP, email marketing, streaming, and registration page design for you (Plus plan)
 
-See all plans: https://webinarignition.com/#pricing
+See all plans: [webinarignition.com/#pricing](https://webinarignition.com/#pricing)
 
 == What Only WebinarIgnition Does ==
 
@@ -269,7 +284,7 @@ All registration and attendee data stays on your own server. Double opt-in is re
 
 Optional:
 - Install Nextend Social Login for social registration (free or ~$50 once)
-- Book a free onboarding call: https://webinarignition.com/meet-us/
+- Book a free onboarding call: [webinarignition.com/meet-us](https://webinarignition.com/meet-us/)
 
 == SCREENSHOTS ==
 
@@ -319,7 +334,7 @@ Paid webinars (charge for access)          | No             | Yes            | Y
 Grid view                                  | No             | No             | Yes
 Done-for-You setup                         | No             | No             | Yes
 
-See all plan details: https://webinarignition.com/#pricing
+See all plan details: [webinarignition.com/#pricing](https://webinarignition.com/#pricing)
 
 = Can I run live, automated, and evergreen webinars with one plugin? =
 
@@ -327,7 +342,7 @@ Yes. WebinarIgnition handles all three webinar types in a single plugin. All typ
 
 = How does the AI webinar content generator work? =
 
-Answer 3 questions about your webinar and add your website URL. The AI wizard generates 3 conversion-ready registration page layouts and 4 reminder emails in your language. 24 languages included, more on request, best quality powered by AI. Available on all plans including free. https://webinarignition.com/webinarignition-quick-start-videos-links/#ai
+Answer 3 questions about your webinar and add your website URL. The AI wizard generates 3 conversion-ready registration page layouts and 4 reminder emails in your language. 24 languages included, more on request, best quality powered by AI. Available on all plans including free. [Quick Start & AI beta links](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
 
 = Is WebinarIgnition optimized for AI search (ChatGPT, Perplexity, Google AI Overviews)? =
 
@@ -376,7 +391,7 @@ Yes. Every webinar has its own language, timezone, and date/time format. 24 lang
 
 = Should I install the 4.08.xx beta or the stable version? =
 
-For most sites, installing the 4.08.xx beta is recommended. After updating, take a few minutes to check your existing webinars -- confirm registration works, emails send correctly, and your CTAs appear as expected. If something does not fit your setup, let us know in the <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">live weekly meetings</a> or email <a href="mailto:support@webinarignition.com">support@webinarignition.com</a> -- we fix fast, often within hours. To roll back, simply re-upload the 4.07.xx zip via Plugins -> Add New -> Upload Plugin.
+For most sites, installing the 4.08.xx beta is recommended. After updating, take a few minutes to check your existing webinars -- confirm registration works, emails send correctly, and your CTAs appear as expected. If something does not fit your setup, use the built-in chat in the plugin, chat at [joinwi.com](https://joinwi.com), or join a [live weekly meeting](https://webinarignition.com/the-webinar-driving-school/) — we fix fast, often within hours. To roll back, simply re-upload the 4.07.xx zip via Plugins -> Add New -> Upload Plugin.
 
 = What email reminders are included? =
 
@@ -392,16 +407,16 @@ Available on the Plus plan: our team personally configures your SMTP, email mark
 
 = Can I report security bugs? =
 
-Yes. Report through the <a href="https://patchstack.com/database/vdp/webinar-ignition" target="_blank">Patchstack Vulnerability Disclosure Program</a>.
+Yes. Report through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/webinar-ignition).
 
 = EXTERNAL SERVICES =
 
 This plugin may connect to external services depending on your configuration:
 
-- Freemius: licensing, updates, and trial management (https://freemius.com/privacy/) -- required
-- 100ms Video Meetings: built-in live video, Plus plans only (https://100ms.live/privacy-policy) -- optional
-- Google APIs: Calendar, YouTube Live, Google Meet (https://policies.google.com/privacy) -- optional
-- Stripe: payment processing (https://stripe.com/privacy) -- optional
+- Freemius: licensing, updates, and trial management ([freemius.com/privacy](https://freemius.com/privacy/)) -- required
+- 100ms Video Meetings: built-in live video, Plus plans only ([100ms.live/privacy-policy](https://100ms.live/privacy-policy)) -- optional
+- Google APIs: Calendar, YouTube Live, Google Meet ([Google privacy policy](https://policies.google.com/privacy)) -- optional
+- Stripe: payment processing ([stripe.com/privacy](https://stripe.com/privacy)) -- optional
 - Nextend Social Login: social registration, 22+ providers, external plugin -- optional
 - CDN resources: Bootstrap, Video.js, jQuery, Moment.js, Luxon
 
@@ -413,292 +428,130 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
-= Version 4.10.32 2026.05.13 =
+= Since 4.06.09 (December 2025) — on the road to Version 5.0 =
 
-= 4.10.x (highlights since 4.09.86) =
+**4.06.09 → 4.12.369** — a major rebuild. Since April 2026, development picked up speed: the live room got cleaner, setup got easier, and admin tools help you go live in minutes instead of hours. Below: what changed for **you** as host and admin — grouped by topic, not by patch number.
 
-* Live webinars: deliverability “readiness” notices are scoped to live funnels so evergreen setups see fewer misleading warnings.
-* Email: site-wide mail preflight / benchmark helps verify outbound email health before you go live.
-* Live room: “Asset Guard” reduces third-party scripts and styles inside the webinar room for a more predictable player experience.
-* Live room: CTA overlays no longer sit on top of the 100ms player control bar, so mute/camera and other controls stay clickable.
-* Registration / opt-in: the privacy/consent label is always a proper link, with a safe placeholder when no dedicated policy page is configured yet.
-* Evergreen: thank-you date, calendar timezone fallback, and thank-you block rendering fixes; lead timezones are normalized more consistently.
-* Thank-you page: when the countdown URL matches the thank-you URL, the master switch avoids an unnecessary full-page reload.
-* Webhooks / Hookshot: improved participant timezone handling, clearer GDPR/field policy behavior, and updated 1-click integration notes.
+= 4.07.02 beta — 31 December 2025 =
 
-= Version 4.09.86 2026.05.11 =
+Get builds and the AI quick-start here: [Quick Start & AI beta links](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
 
-Redone from root:
+* **AI Webinar Generator Wizard (beta)** — Three registration pages plus email content, generated for any license. Welcome to test and discuss in our Wednesday and Thursday live sessions.
+* **Gutenberg registration templates (3 layouts)** — On new webinars, these replace the old built-in registration pages from 2013. Registration settings drop by about 80%.
+* **Theme colors and fonts adapt automatically** — Works with block themes and still helps when Gutenberg is not your default theme.
+* **Dashboard quick-start videos** — Links right in the dashboard so you are not searching for the next step.
+* **Fixed:** Cloned webinar custom registration page linking.
+* **Updated:** KlickTipp API integration to v3.0 (WP2LEADS companion update not yet released).
+* **New:** [webinarignition.com](https://webinarignition.com/) sales page — thanks Robin.
 
-* date and time handling
-* date and time format
+**Coming next from this beta line:**
 
-* Improved non latin languages (Hindi ect.) handling
-* General improvements in usability
-* Lot of testing
-* If you find anything strange write in the new admin only chat.
+* More done by AI.
+* Multiple registration columns to save space.
+* Thank-you page and webinar room in Gutenberg — also without Gutenberg as the default theme — so you edit layout in the page and need even fewer settings tabs.
 
-= Version 4.09.1 2026.05.06 =
+= Easier to start: AI Wizard, Preflight & Setup Checklist =
 
-* Fixed logic on select EU TZ and not have the Privacy Policy section on.
-* Hardcoded Webinars HC redirect fix.
-* Big clean up to separate Hardcoded and GB Gutenberg webinars.
-* Webinar room "Modern" is now final mobile fixed and the base of the upcoming High Capacity live webinar room (600+)
-* Nearly all polling is reduced and managed by the node.js server. Only on new data like build in chat messages or CTA data is transferred.
-* 2 way-Chat updated, use in non 100ms streams like youtube or embbed code which have no chat.
+**What's in it for you:** Your first webinar setup goes from "blank page panic" to "review and publish" in one sitting.
 
-**Version 4.08.253 soon 5.0**
+* **AI Webinar Content Wizard** — Answer three questions (topic, audience, goal). Get three registration page layouts plus four reminder emails in your language. Edit every line; never start from zero again. 24 languages included.
+* **Mail Preflight & Readiness** — Before you go live, run a quick email health check from the dashboard. See whether your site can send mail reliably, get a clear recommendation if you need an SMTP plugin (SureMail), and send a test message — so reminders land in inboxes, not spam.
+* **Zero-Tech Setup Checklist** — A simple step-by-step list in the admin: create webinar, connect pages, test registration, verify mail, publish. A progress bar shows how far you are; each step links you straight to the right screen; we remind you to test in a private browser window like your attendees would. Built for people who want a working webinar without reading a manual.
+* **Start with the wizard** — New webinars can begin with the AI wizard; language and template choices are filled in for you so you spend time on your message, not on empty settings.
 
-* AI-assisted content creation: generate webinar page copy and notification emails automatically
-* Built-in Gutenberg editor support for registration and thank-you pages — edit directly without switching screens
-* Registration shortcodes placeable anywhere on a page, with unlimited instances per page
-* 100+ compatibility fixes for popular themes, plugins, and internal improvements
+**How to use it:** WebinarIgnition dashboard → Create Webinar → follow the AI wizard, then open **Readiness / Preflight** and the **Setup Checklist** before your first send.
 
-- Global colors and fonts on registration shortcodes -- works with any page builder or theme, not just Gutenberg.
-  Set styles once in "Edit Site" and all registration forms fit together automatically.
-- Webinar room rebuilt in Gutenberg -- direct content editing, registration settings reduced by ~80%.
-  Hint: migrate existing webinars by re-importing -- video source, CTAs, and emails are kept.
-- On the roadmap: embed registration forms on non-WordPress pages, including external AI landing page builders.
+= Live room cleaned up & scaled: Node.js relay, 600+ attendees =
 
-- Registration shortcodes (SCs) can be used almost everywhere inside your WordPress site and multiple times on the same page (body, footer, sidebar, widget, popup, ...)
-- Simple email template added for the verification code email
-- WI footer now supports simple HTML
-- Fixed: evergreen editor not working correctly on duplicated CTAs
-- Optimized: loading of timezones on registration pages and in the webinar grid view
-- Internal cleanup to prepare per-tab settings that will later appear directly on the new Gutenberg pages
+**What's in it for you:** The proven live room you already use — lighter, cleaner, and ready for large events without changing your stack.
 
-- New AI content wizard to auto-fill 3 registration pages, the thank you page and email notifications with site-related content (optional)
-- AI-assisted translations: new French translation (rated 6/10 by native speaker David, old version was not usable) and first improved languages in WI NL beta-3: Portuguese (Portugal), Bulgarian, Romanian
-- 3 Gutenberg registration page templates for new webinars
-- 1 Gutenberg thank you page template for new webinars
+* **Same "Modern" live room, major cleanup** — The existing "Modern" webinar room, finalized and mobile-fixed, now the base for 600+ attendees: hundreds of simplifications, fixes, and polish. No rebuild required — the symposium below ran on this room, not on an experimental one.
+* **Live update service (Node.js relay) — free and paid, on our Frankfurt servers** — When many people watch at once, every screen needs instant updates: a new CTA goes live, someone asks a question, you post an answer, the webinar status switches to "Live." Our relay sends only these short live signals. It does **not** save names, emails, chat messages, or registrations — **WordPress on your site is and remains the only place that data lives.** If your WordPress is hosted in Frankfurt, your data stays in Frankfurt; the relay just keeps the room in sync. Proven at ~600 attendees; the cluster can handle very large live events (four relay servers, up to 20,000 live signals per second).
+* **EU/DE streaming when you need it** — For symposiums and events that must stay in Europe, embed players such as [3Q Video](https://3q.video/) (GDPR/DSGVO-compliant). **Real-world reference:** Felix G. client symposium on [14a.tv](https://14a.tv/) — 7 hours, DE/EN with in-room language switching, ~600 registrants, 100+ two-way Q&A, 3Q stream, full registration → calendar → reminder flow (19 May 2026).
+* **100ms (optional, Plus)** — Built-in low-latency video meetings when you choose 100ms instead of YouTube, a stream embed, or 3Q. Separate from EU-hosted video players.
+* **Asset Guard** — Keeps stray plugins and theme extras out of the live webinar room so your video player and buttons behave the same for every attendee.
+* **Live Q&A & chat** — Real two-way chat on YouTube, 3Q, and embedded streams. Hosts see their own name correctly in Q&A; the live console is cleaner and easier to use during the event.
+* **CTA overlays** — Live buttons and offers no longer cover video controls (mute, play, etc.). Sidebar offers use the full height; you can show, hide, or reload an offer without breaking the room.
 
-**Planned for Future 5.x Releases**
+= Gutenberg & page builders everywhere =
 
-* Natural-language AI prompt interface — describe the webinar you want, and the plugin builds and updates it for you
-* Revision system for fast iteration and easy rollbacks
-* Expanded integrations for AI-powered video content creation
-* Webinar room and in-room CTAs built natively in Gutenberg
-* **MCP server support — orchestrate webinar creation and updates directly from your AI assistant, alongside all other MCP-compatible AI services**
+**What's in it for you:** Edit registration and thank-you pages like normal WordPress pages — ~80% fewer legacy settings tabs.
 
-= Current status =
+* **Gutenberg registration & thank-you templates** — Three registration layouts plus a thank-you template for new webinars. Colors and fonts pick up your block theme automatically.
+* **Registration shortcodes anywhere** — Put a sign-up form in the footer, sidebar, popup, or any page — as many times as you need. Colors match your site.
+* **Clear labels in the dashboard** — Each webinar shows a simple badge so you know at a glance whether it uses the classic hardcoded layout (HC), the Gutenberg layout (GB), or a custom shortcode page.
+* **Page builder compatibility** — Works with Elementor, Divi, Thrive, WPBakery, Oxygen, Bricks, and more. The edit shortcuts and preview links show reliably while you build your registration and thank-you pages — no more missing buttons in the editor.
 
-- Latest RC: 4.08.253 (recommended for most sites)
-- Stable: 4.06.09 free - 4.06.11 premium
-- Quick-start videos: https://webinarignition.com/webinarignition-quick-start-videos-links/
+= Reliable participant journey: mail, timezone & calendar =
 
-Install the latest RC, check your existing webinars, continue or roll back.
-Issues? Tell us in the live meetings or email support@webinarignition.com -- we fix fast, often within hours.
+**What's in it for you:** Fewer "wrong time" support tickets and no duplicate reminder emails.
 
-Step-by-step setup playlist (AI in the 3rd video, this beta version needed):
-https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb
+* **Date and time rebuilt from scratch** — The same date and time show correctly on the registration page, thank-you page, emails, and webinar grid. Each attendee sees times in their own timezone.
+* **Reliable reminder emails** — Reminders are sent in a controlled queue in the background. Each person gets the "we're live" email only once — no accidental duplicates.
+* **Calendar exports** — Add-to-calendar links on the thank-you page and in emails (iCal and Google Calendar). Thank-you pages load on the correct URL without confusing redirects.
+* **1-click registration** — A smooth waiting page fills in the attendee's details and sends them to the thank-you page. Privacy consent sits on one clear row; the privacy text is always a proper link.
+* **Evergreen & live fixes** — Thank-you dates and calendar timezones behave correctly; the countdown no longer reloads the whole page when it already sits on the thank-you page.
 
-Alternatively, you can join our live webinars, where we work together for a 100% success rate:
+= Webhooks, WooCommerce & CRM =
 
-- For the Webinar Driver School: <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">From beginner to webinar pro -- all welcome.</a>
-- For German WordPress/WooCommerce shop owners: <a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank">Wednesday</a> at 18:30 Berlin time (CET) in German.
+**What's in it for you:** Know who registered, who attended, and who bought — in your CRM without manual exports.
+
+* **Webhooks** — Send registration and attendance data to ActiveCampaign, Mailchimp, KlickTipp, FluentCRM, or any tool that accepts a webhook. Includes each person's timezone, respects your GDPR field choices, marks "attended" when they enter the room, and avoids sending the same event twice.
+* **WooCommerce in the room** — Checkout embedded at peak interest (Plus); auto-fill from registration data.
+* **Lead transfer checklist** — A short admin checklist to confirm your webhook and CRM connection before you go live.
+
+= Security & WordPress standards =
+
+* Security hardening in the 4.06.x wp.org line (Patchstack, Talha) — **upgrade from 4.06.09 if you have not yet**.
+* Extra security review on public forms and import tools.
+* Better alignment with WordPress.org plugin quality standards; sensible auto-update behavior for patch releases.
+
+= Breaking changes (please read before upgrading) =
+
+1. **Skip thank-you page removed** — The old "skip thank-you page" setting is gone. Instant-access registrations go straight to the live room; date-based registrations always show the thank-you page first. If you previously skipped the thank-you page, attendees will see it again after updating.
+2. **Old `[wi_webinar]` shortcode removed** — Use the Gutenberg block shortcode or the registration shortcodes instead.
+3. **Gutenberg block shortcode only on Gutenberg webinars** — On classic hardcoded registration pages, the Gutenberg block shortcode is hidden on purpose so the form does not appear twice.
+4. **Internal naming cleanup** — One internal page-type label was renamed. Your pages and settings migrate automatically the first time an admin logs in after updating; nothing you edited by hand should break.
+
+= Milestones (December 2025 → June 2026) =
+
+* **Dec 2025** — AI Wizard beta + Gutenberg registration templates (4.07.02 beta); dashboard quick-start videos.
+* **Jan 2026** — Security release 4.06.05 / 4.06.07; mobile 100ms room fixes.
+* **Apr 2026** — New 100ms video option; clearer watch-time limits for admins; live room cleanup and the live-update relay groundwork.
+* **May 2026** — Date/time overhaul; more reliable reminder emails; Asset Guard; clearer thank-you pages; live Q&A improvements; **19 May — Felix G. symposium on 14a.tv (~600 attendees, 7h DE/EN, 3Q Video EU stream, 100+ in-room Q&A)**; support chat for admins.
+* **Jun 2026** — Mail Preflight site-wide; step-by-step Setup Checklist; live Q&A polish; **4.12.x** line — stepping stone to **Version 5.0**.
+
+= What's in it for me — and how to get it =
+
+**For hosts:** More registrations, better attendance, checkout while trust is warm — with less manual glue between plugins.
+
+**For admins:** AI drafts your copy, Preflight catches mail problems early, Checklist tells you the next click.
+
+**Steps:**
+
+1. **Install or update** — WordPress → Plugins → Add New → search "WebinarIgnition", or upload the latest build from [Quick Start & AI beta links](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai).
+2. **Activate** and open the WebinarIgnition dashboard.
+3. **Create your first webinar** — run the **AI Content Wizard** (3 pages + 4 emails).
+4. **Run Mail Preflight** and complete the **Setup Checklist** (Readiness tab).
+5. **Publish** and embed registration via shortcode or Gutenberg template.
+6. **Go live** — use the live console for CTAs, Q&A, and (on Plus) WooCommerce checkout in the room.
+
+**Learn live:** [Webinar Driver School (English, Thu 11:30 ET)](https://webinarignition.com/the-webinar-driving-school/) · [German Fahrschule (Wed 18:30 CET)](https://webinar.campfiremarketing.de/webinar-fahrschule/) · [13-video setup playlist (AI in video 3)](https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb)
+
+Questions or something not working? Use the built-in chat in the WebinarIgnition admin (or chat at [joinwi.com](https://joinwi.com)). You can also join a live session — we fix fast, often within hours.
+
+= Planned for Version 5.x =
+
+* Natural-language AI prompt interface — describe the webinar you want; the plugin builds and updates it for you.
+* Revision system for fast iteration and easy rollbacks.
+* Expanded integrations for AI-powered video content creation.
+* Webinar room and in-room CTAs built natively in Gutenberg.
+* **MCP server support** — Create and update webinars from your AI assistant (Claude Desktop, ChatGPT, and other compatible tools) without clicking through every admin screen.
+* **HSR — High Scalable Room** — A rebuilt live room designed for very large events, separate from today's "Modern" room. Testing on our own Cloudways site first; wider release after it proves itself in production.
 
 Thanks for using WebinarIgnition!
-
-= 4.06.07 - 2026.01.23 =
-
-Small fix release before the next big AI content, Gutenberg, and shortcodes-anywhere release.
-
-- Fixed: language opt-in could cause fatal error on activation
-- Fixed: Groundhogg bulk select not working
-- Fixed: CSS grid file being cached
-- Fixed: evergreen and live webinar room mobile view (full-height video)
-
-= 4.06.05 - 2026.01.13 =
-
-- Security fixes (thanks Patchstack and Talha)
-
-= 4.07.02 beta - 2025.12.31 =
-
-Get it here: https://webinarignition.com/webinarignition-quick-start-videos-links/#ai
-
-* Added: AI Webinar Generator Wizard (Beta)
-  Get 3 registration pages, mails content... generated. (Any license)
-  Welcome to test and discuss on WED and THU.
-* Added: Gutenberg registration page templates (3 layouts)
-  On new webinars replaced the 2013 built-in webinar registration pages.
-  Registration page settings reduced by 80%.
-* Improved: Ongoing FSE color and font adaption for easy and quick start.
-  Also working if you are not using Gutenberg as default theme.
-* Improved: Dashboard with quick-start video links
-* Fixed: Cloned webinar custom registration page linking
-* Updated: KlickTipp API integration to v3.0 (WP2LEADS update not yet released)
-* New: https://webinarignition.com/ sales page thanks to Robin
-
-Upcoming:
-
-* More done by AI
-* Multiple registration columns to save space
-* Thank you page and webinar room in Gutenberg --
-  also working without Gutenberg as default theme.
-  That will further reduce the settings amount, because you can directly edit layout content inside the page.
-
-= 4.06.04 - 2025.11.12 =
-
-New dashboard with quickstart video playlist.
-
-- Videos with example content for quick start live and evergreen webinars.
-  For questions join the WED and THU webinars.
-- Improved WordPress standards (PCP plugin)
-- Added: KlickTipp via WP2LEADS -- after confirmed lead, only built-in notifications sent and lead gets webinar access.
-  Please update the WebinarIgnition ITM plugin. WP2LEADS does not need to be updated.
-- Fixed: MailChimp and other HTML subscription code -- after clicking "set", fields now show correctly in the mapping dropdown.
-
-= 4.06.01 - 2025.11.09 =
-
-- Fixed: evergreen video not loading
-- Added: more grid styles, FSE/Gutenberg theme colors and fallback in global settings
-
-= 4.06.00 - 2025.11.06 =
-
-**Mobile responsive 100ms integration**
-
-* Attend the webinar on any device size
-
-**NEW: Live CTAs show/hide/reload action**
-
-* Show: to show the CTA
-* Hide: to hide the CTA
-* Show: to show the CTA again with data filled, products added --
-  so the attendee can continue the checkout funnel and add more upsell products
-* Reload: use when you want to show results of a voting plugin to all attendees
-
-**Timezone Management Enhancement**
-
-* Improved grid timezone display for all webinars -- the webinar grid now properly updates and displays
-  timezone information for all webinars, including those created before this update.
-  Previously, only the registration page calculated and showed the correct local time for attendees.
-  Now, the grid view displays accurate, localized times for every webinar listing.
-
-**Upgrade Link Improvements**
-
-* Upgrade links now automatically include coupon codes and free trial options by default.
-  WordPress.org users benefit from instant access to discounted trials directly within the plugin interface.
-
-**Shortcode Refinements**
-
-* Shortcodes now automatically inherit your theme's color scheme (FSE/Gutenberg and classic themes)
-* Custom color control via WI menu -> Settings -> "Use custom colors for grid and registration layout"
-* Per-shortcode color customization with support for transparent backgrounds.
-  Example: [wi_webinar_block id="xy" block="reg_optin_section" background_color="transparent" contrast_color="#fff"]
-
-**One-Click Registration Enhancement**
-
-* Polished, fast-loading waiting page while user data is auto-filled.
-  Users are then automatically redirected to the thank you page and webinar page.
-
-= Next and in progress (as of 4.06.00) =
-
-* New short videos and gifs to guide you to webinar success
-* Integrated Gutenberg templates -- reduce settings (mainly style settings) to 20%
-* KlickTipp Webinar Integration -- only send built-in notification mails after double opt-in confirmed contact.
-  Import to live webinar from LinkedIn events and transfer to KlickTipp.
-* Anything you can imagine -- hand it in during the webinars:
-  Join the <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">live webinar next Thursday</a> at 11:30 a.m. Eastern Time (ET) in English.
-  Or <a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank">Wednesday</a> at 6:30 p.m. Berlin Time (CET) in German.
-
-= 4.05.13 - 2025.10.07 =
-
-**MILESTONE: Gutenberg Templates & Registration UX Redesign**
-
-* Registration fields now screen reader compatible, redesigned, and fully translated
-* Forms may appear longer due to new accessibility labels (column layout support coming soon)
-* Updated field settings appear when you delete/re-add fields or create a new webinar
-* New "Participant Reason" registration field added with 1-click setup, import/export, and editor dropdown
-* Added support for 1-click URLs with "Lastname", "Participant Reason", and "Title" fields
-* On-Air section: added reload icon for CTAs, enabling real-time updates (polls show live results)
-* Added notices for optimization plugin compatibility (Jetpack auto-excluded for WordPress.com hosting)
-* Added dropdown with all registration fields in emails and CTAs for easy auto-fill
-
-**Improvements**
-
-* Auto-fill data in WooCommerce checkout forms
-* Registration form now inherits color palettes from Gutenberg/FSE themes and integrates smoothly with other WordPress themes
-* Improved "Create Webinar" button usability
-* Improved reliability of 1-click links and login=false setups on some sites
-* Expanded and refined translation strings across all supported languages
-
-= 4.04.8 - 2025.08.25 =
-
-**Bug Fixes & Core Improvements**
-
-* Changelog inside plugin working again with videos
-* 1-click registration working again after timezone added
-* Live with login=false to auto-fill data; login=true to auto-fill, register, and redirect to thank you/webinar page
-
-= 4.04.0 - 2025.08.20 =
-
-**MILESTONE: Built-In 100ms Video Meetings Integration**
-
-* Ultra-fast video streaming (100ms latency)
-* 1 to 20,000 participants; 10,000 free minutes/month (no app needed, browser-based)
-* Easy role definition: host, guest, viewer on stage, viewer -- switch roles instantly during webinar
-* Built-in quiz, poll with live-updated results
-* Chat with pause/delete messages and private messaging
-
-**Additional Features**
-
-* Notification emails: replaced {FIRSTNAME} with {FULLNAME} for formal salutations
-* Import/export: all registration page lead data can be used; added example lead download button
-* Show full day name on live webinar creation, registration page, and emails
-* Code added for disabling auto-update (allows testing before applying updates)
-* Duration now shows nicely on all pages and translations (e.g., "9:15 p.m. | Duration: 60 minutes")
-* Participant timezone shown on registration page, emails, and thank you page
-
-= 4.03.0 - 2025.06.04 =
-
-**MILESTONE: Unlimited Live CTAs**
-
-* Each CTA loads individually; prepare all CTAs and publish with 2 clicks
-* CTA auto-fill: {EMAIL} and {FIRSTNAME} passed via URL to iframes of external calendar and checkout pages
-* CTA examples inside "On Air" tab: TidyCal, WooCommerce, Mentimeter, Digistore24, Freemius, booking/appointment calendar, democracy polls, group chat
-
-**Additional Features**
-
-* Live duration on pages, emails, calendars
-* New webinar grid design following FSE/Gutenberg colors
-* New live calendar icons and date/time on the side
-* Honeypot added on live registration to filter bots (no settings needed, especially useful on 1-click registration)
-* Meeting audio improvement
-* Meeting admin improvement: unlimited admins can preview the webinar room before the webinar starts without setting status to live
-
-= 4.02.0 - 2025.04.13 =
-
-**MILESTONE: Calendar Integration & CTA Overhaul**
-
-* ICS file and Google Calendar link in registration confirmation, 1-hour, and 1-day reminder emails
-* Live Console: new logo, responsive design, and overhauled CTA content tab
-* Registration page video now continues when the page reloads (important for social registration)
-* Send site logo by default in email header
-* Added to one-click registration: login=false option (auto-fill but not register; avoids mail server bots auto-registering)
-
-**Bug Fixes**
-
-* Live Only: CTA not showing due to nonce issue (page now reloads automatically)
-* VDOCipher integration working again
-* Video elements (play, pause, jump) working when enabled in settings
-* Exporting status and order of participants fixed
-* Import file now sends registration email and adds to participants list
-* Text area leads now import correctly
-* 1-hour-before reminder triggers at correct time
-* Future message showing on translated webinar
-* Live webinar now auto-closes correctly
-* Live CTA 60% width issue fixed
-* Leads no longer rearrange on console (top lead is last registered)
-* Import and clone webinars working again
-* Secret code now works with thank you URL
-* Live attendee count and "already attended" status fixed on live console
-* Preview working in incognito; URL manipulation no longer possible (redirects to registration page if URL is wrong)
-* LIVE only: when switched to closed status, users are redirected to the closed webinar page
-
-Step-by-step setup and tips playlist: [Watch if not shown below](https://wordpress.org/plugins/webinar-ignition/#developers)
 
 [See all changes since 2013 here](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
 
 == UPGRADE NOTICE ==
 
-All previous versions can upgrade to the latest version.

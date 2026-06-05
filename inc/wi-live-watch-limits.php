@@ -43,9 +43,12 @@ function wi_live_watch_limit_seconds() {
 	if ( ! function_exists( 'webinarignition_fs' ) || ! webinarignition_fs()->is__premium_only() ) {
 		return 0;
 	}
+	if ( function_exists( 'wi_license_is_freemius_trial' ) && wi_license_is_freemius_trial() ) {
+		return 0;
+	}
 	$slug = wi_live_watch_plan_slug();
 	// Ultimate Unlimited Plus / Plus VIP: unlimited conferencing (no WI-side cap).
-	if ( in_array( $slug, array( 'ultimate_powerup_tier3a', 'ultimate_powerup_tier4a' ), true ) ) {
+	if ( function_exists( 'wi_license_plan_slugs_unlimited_100ms' ) && in_array( $slug, wi_license_plan_slugs_unlimited_100ms(), true ) ) {
 		return 0;
 	}
 	if ( 'ultimate_powerup_tier1a' === $slug ) {
@@ -69,7 +72,7 @@ function wi_live_watch_limit_seconds() {
 			if ( 'onetimepro' === $legacy || '' === $legacy ) {
 				return 0;
 			}
-			if ( in_array( $legacy, array( 'ultimate_powerup_tier3a', 'ultimate_powerup_tier4a' ), true ) ) {
+			if ( function_exists( 'wi_license_plan_slugs_unlimited_100ms' ) && in_array( $legacy, wi_license_plan_slugs_unlimited_100ms(), true ) ) {
 				return 0;
 			}
 			if ( 'free' !== $legacy ) {
@@ -474,6 +477,179 @@ function wi_live_watch_ajax_finalize() {
 			'cooldown' => wi_live_watch_lead_cooldown_remaining_seconds( $lead_id, $watch_global ),
 		)
 	);
+}
+
+
+/**
+ * Option key: Unix timestamp until reopening from "closed" is allowed (after watch-limit auto-close).
+ *
+ * @param int $campaign_id Webinar campaign id.
+ * @return string
+ */
+function wi_live_watch_limit_min_closed_option_name( $campaign_id ) {
+	return 'wi_live_watch_min_closed_until_' . absint( $campaign_id );
+}
+
+/**
+ * @param int $campaign_id Webinar campaign id.
+ * @return int Unix timestamp (0 if none).
+ */
+function wi_live_watch_limit_get_min_closed_until( $campaign_id ) {
+	return (int) get_option( wi_live_watch_limit_min_closed_option_name( $campaign_id ), 0 );
+}
+
+/**
+ * After auto-close from watch limit, block switching away from "closed" until this time.
+ *
+ * @param int $campaign_id Webinar campaign id.
+ * @return void
+ */
+function wi_live_watch_limit_set_auto_close_lock( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return;
+	}
+	update_option( wi_live_watch_limit_min_closed_option_name( $campaign_id ), time() + 2 * HOUR_IN_SECONDS, false );
+	update_option( 'wi_live_watch_auto_closed_at_' . $campaign_id, time(), false );
+}
+
+/**
+ * Whether the current license applies a live watch cap (Plus / Plus VIP = no cap).
+ *
+ * @return bool
+ */
+function wi_live_watch_limit_site_has_watch_cap() {
+	return (int) wi_live_watch_limit_seconds() > 0;
+}
+
+/**
+ * Remove auto-close reopen lock for a campaign (e.g. after upgrade to unlimited).
+ *
+ * @param int $campaign_id Webinar campaign id.
+ * @return void
+ */
+function wi_live_watch_limit_clear_auto_close_lock( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return;
+	}
+	delete_option( wi_live_watch_limit_min_closed_option_name( $campaign_id ) );
+	delete_option( 'wi_live_watch_auto_closed_at_' . $campaign_id );
+}
+
+/**
+ * True while reopen is blocked (min 2 hours after auto-close).
+ *
+ * @param int $campaign_id Webinar campaign id.
+ * @return bool
+ */
+function wi_live_watch_limit_is_reopen_blocked( $campaign_id ) {
+	if ( ! wi_live_watch_limit_site_has_watch_cap() ) {
+		wi_live_watch_limit_clear_auto_close_lock( $campaign_id );
+		return false;
+	}
+	$until = wi_live_watch_limit_get_min_closed_until( absint( $campaign_id ) );
+	return $until > time();
+}
+
+/**
+ * HTML notice for dashboard when reopen is temporarily blocked.
+ *
+ * @param int      $campaign_id Webinar campaign id.
+ * @param object|null $webinar_data Campaign object.
+ * @return string
+ */
+function wi_live_watch_limit_render_admin_tab_notice_if_needed( $campaign_id, $webinar_data ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 || ! is_object( $webinar_data ) ) {
+		return '';
+	}
+	if ( 'closed' !== (string) ( $webinar_data->webinar_switch ?? '' ) ) {
+		return '';
+	}
+	if ( ! wi_live_watch_limit_site_has_watch_cap() ) {
+		return '';
+	}
+	if ( ! wi_live_watch_limit_is_reopen_blocked( $campaign_id ) ) {
+		return '';
+	}
+	$until = wi_live_watch_limit_get_min_closed_until( $campaign_id );
+	$when  = function_exists( 'wp_date' )
+		? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $until )
+		: gmdate( 'Y-m-d H:i', $until );
+	$msg = sprintf(
+		/* translators: %s: localized date/time when the host may reopen the webinar. */
+		esc_html__( 'This webinar was ended automatically after the live watch limit reached zero. It stays closed for at least two hours. You can change the status again after %s.', 'webinar-ignition' ),
+		esc_html( $when )
+	);
+	return '<div class="notice notice-warning wi-live-watch-reopen-notice" style="margin:12px 0;padding:12px 14px;border-left:4px solid #d63638;"><p style="margin:0;">' . $msg . '</p></div>';
+}
+
+/**
+ * Notify Node CTA service that webinar status changed (shared with master switch AJAX).
+ *
+ * @param string               $webinar_id Campaign id as string.
+ * @param string               $webinar_switch New status slug.
+ * @param object               $webinar_data Campaign object.
+ * @return array{ ok: bool, error: string }
+ */
+function wi_webinar_broadcast_status_to_node( $webinar_id, $webinar_switch, $webinar_data ) {
+	$node_ok  = true;
+	$node_err = '';
+	if ( ! is_object( $webinar_data ) ) {
+		return array( 'ok' => false, 'error' => 'no_webinar' );
+	}
+	$notification_service_url = function_exists( 'wi_node_get_cta_updated_url' ) ? wi_node_get_cta_updated_url() : 'https://nodejs-small-wildflower-8030.fly.dev/cta-updated';
+	$data                       = function_exists( 'wi_node_cta_broadcast_body' )
+		? wi_node_cta_broadcast_body(
+			$webinar_id,
+			array(
+				'action'                => 'webinar_status_updated',
+				'kind'                  => 'webinar_status_updated',
+				'webinar_switch_status' => $webinar_switch,
+				'title'                 => $webinar_data->webinarURLName2,
+			)
+		)
+		: array(
+			'id'                    => 'webinarID-' . $webinar_id,
+			'webinar_id'            => (string) $webinar_id,
+			'site'                  => site_url(),
+			'action'                => 'webinar_status_updated',
+			'kind'                  => 'webinar_status_updated',
+			'webinar_switch_status' => $webinar_switch,
+			'title'                 => $webinar_data->webinarURLName2,
+			'timestamp'             => current_time( 'c' ),
+		);
+	$response = function_exists( 'wi_node_wp_remote_post_json_logged' )
+		? wi_node_wp_remote_post_json_logged(
+			$notification_service_url,
+			array(
+				'method'  => 'POST',
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => wp_json_encode( $data ),
+				'timeout' => 15,
+			)
+		)
+		: wp_remote_post(
+			$notification_service_url,
+			array(
+				'method'  => 'POST',
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => wp_json_encode( $data ),
+				'timeout' => 15,
+			)
+		);
+	if ( is_wp_error( $response ) ) {
+		$node_ok  = false;
+		$node_err = $response->get_error_message();
+	} else {
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code < 200 || $code >= 300 ) {
+			$node_ok  = false;
+			$node_err = 'Notification HTTP ' . $code;
+		}
+	}
+	return array( 'ok' => $node_ok, 'error' => $node_err );
 }
 
 add_action( 'init', 'wi_live_watch_maybe_issue_visitor_cookie', 0 );

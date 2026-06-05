@@ -60,20 +60,20 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 		return '';
 	}
 
-	$append_tz = ! empty( $webinar->display_tz ) && ( 'yes' === $webinar->display_tz );
+	$append_tz = false;
 
 	if ( class_exists( 'WiEventSchedule' ) ) {
+		if ( ! empty( $lead ) ) {
+			return WiEventSchedule::format_time_for_lead( $webinar, $lead );
+		}
 		if ( webinarignition_is_auto( $webinar ) ) {
 			if ( property_exists( $webinar, 'lp_schedule_type' ) && 'fixed' === $webinar->lp_schedule_type ) {
 				return WiEventSchedule::get_fixed_evergreen_time_formatted( $webinar );
 			}
-			if ( empty( $lead ) ) {
-				return '';
-			}
-			return WiEventSchedule::get_evergreen_time_formatted( $webinar, $lead, null, $append_tz );
+			return '';
 		}
 
-		return WiEventSchedule::get_live_time_formatted( $webinar, null, $append_tz );
+		return WiEventSchedule::get_live_time_formatted( $webinar, null, false );
 	}
 
 	// Legacy fallback (no kernel).
@@ -148,6 +148,10 @@ function webinarignition_format_time( $timeString, $time_format, $tz = null, $tz
  */
 function webinarignition_display_date( $webinar, $lead = null ) {
 
+	if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) ) {
+		return WiEventSchedule::format_date_for_lead( $webinar, $lead );
+	}
+
 	$date_format = ! empty( $webinar->date_format ) ? $webinar->date_format : ( ( webinarignition_is_auto( $webinar ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
 
 	if ( webinarignition_is_auto( $webinar ) ) {
@@ -159,10 +163,10 @@ function webinarignition_display_date( $webinar, $lead = null ) {
 		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
 
 	} else {
-		$dateTimeString = '';
+		$dateTimeString = array( '' );
 	}
 
-	$dateString = $dateTimeString[0];
+	$dateString = is_array( $dateTimeString ) && isset( $dateTimeString[0] ) ? $dateTimeString[0] : '';
 	$date = gmdate( $date_format, strtotime( $dateString ) );
 
 	return $date;
@@ -179,10 +183,11 @@ function webinarignition_event_month( $webinar, $lead = null ) {
 		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
 
 	} else {
-		$dateTimeString = '';
+		$dateTimeString = array( '' );
 	}
 
-	return gmdate( 'M', strtotime( $dateTimeString[0] ) );
+	$dt0 = is_array( $dateTimeString ) && isset( $dateTimeString[0] ) ? $dateTimeString[0] : '';
+	return gmdate( 'M', strtotime( $dt0 ) );
 }
 
 function webinarignition_event_day( $webinar, $lead = null ) {
@@ -196,10 +201,11 @@ function webinarignition_event_day( $webinar, $lead = null ) {
 		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
 
 	} else {
-		$dateTimeString = '';
+		$dateTimeString = array( '' );
 	}
 
-	return gmdate( 'd', strtotime( $dateTimeString[0] ) );
+	$dt0 = is_array( $dateTimeString ) && isset( $dateTimeString[0] ) ? $dateTimeString[0] : '';
+	return gmdate( 'd', strtotime( $dt0 ) );
 }
 
 function webinarignition_get_tzOffset( $tzString ) {
@@ -268,35 +274,41 @@ function webinarignition_get_cs_max_time( $webinar_data ) {
 			isset( $webinar_data->multiple__auto_time )
 	) {
 
-		$csDates = array();
-		if ( $webinar_data->auto_time_1 !== 'no' ) {
-			$csDates[] = strtotime( "$webinar_data->auto_time_1" );
-		}
-
-		if ( $webinar_data->auto_time_2 !== 'no' ) {
-			$csDates[] = strtotime( "$webinar_data->auto_time_2" );
-		}
-
-		if ( $webinar_data->auto_time_3 !== 'no' ) {
-			$csDates[] = strtotime( "$webinar_data->auto_time_3" );
+		$cs_times_h24 = array();
+		foreach ( array( 'auto_time_1', 'auto_time_2', 'auto_time_3' ) as $wi_slot_key ) {
+			if ( ! isset( $webinar_data->{$wi_slot_key} ) || 'no' === $webinar_data->{$wi_slot_key} ) {
+				continue;
+			}
+			$wi_norm = class_exists( 'WiEventSchedule' )
+				? WiEventSchedule::normalize_time_string( $webinar_data->{$wi_slot_key} )
+				: trim( (string) $webinar_data->{$wi_slot_key} );
+			if ( '' !== $wi_norm ) {
+				$cs_times_h24[] = $wi_norm;
+			}
 		}
 
 		$is_multiple_auto_time_enabled = WebinarignitionPowerups::webinarignition_is_multiple_auto_time_enabled( $webinar_data );
 
 		if ( $is_multiple_auto_time_enabled && ! empty( $webinar_data->multiple__auto_time ) ) {
 			foreach ( $webinar_data->multiple__auto_time as $index => $item ) {
-				if ( $item !== 'no' ) {
-					$csDates[] = strtotime( "$item" );
+				if ( 'no' === $item || '' === $item ) {
+					continue;
+				}
+				$wi_norm = class_exists( 'WiEventSchedule' )
+					? WiEventSchedule::normalize_time_string( $item )
+					: trim( (string) $item );
+				if ( '' !== $wi_norm ) {
+					$cs_times_h24[] = $wi_norm;
 				}
 			}
 		}
 
-		if ( $getMaxTime = max( $csDates ) ) {
-			$format_string  = $webinar_data->time_format;
-			$csMaxTime      = gmdate( $format_string, $getMaxTime );
+		if ( ! empty( $cs_times_h24 ) ) {
+			rsort( $cs_times_h24 );
+			return $cs_times_h24[0];
 		}
 
-		return ! empty( $csMaxTime ) ? $csMaxTime : 0;
+		return 0;
 	}//end if
 
 	return 0;
@@ -529,9 +541,9 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 		return null;
 	}
 
-	$date_format = ! empty( $webinar_data->date_format )
-		? $webinar_data->date_format
-		: ( ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'l, F j, Y' : get_option( 'date_format' ) );
+	$date_format = class_exists( 'WiEventSchedule' )
+		? WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' )
+		: ( ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' ) );
 
 	if ( class_exists( 'WiEventSchedule' ) ) {
 		if ( webinarignition_is_auto( $webinar_data ) ) {
@@ -546,12 +558,14 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 			return null;
 		}
 
-		if ( $lead && is_array( $lead ) && array_key_exists( 'lead_browser_and_os', $lead ) ) {
+		if ( $lead && ( is_array( $lead ) || is_object( $lead ) ) ) {
 			$dt = WiEventSchedule::from_campaign_live( $webinar_data );
 			if ( ! $dt ) {
 				return null;
 			}
-			$lead_tz = ! empty( $lead['lead_browser_and_os'] ) ? $lead['lead_browser_and_os'] : ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : 'UTC' );
+			$lead_tz = class_exists( 'WiCalendarExport' )
+				? WiCalendarExport::resolve_lead_tz( $lead )
+				: ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : 'UTC' );
 			$iana    = WiEventSchedule::normalize_tz( $lead_tz );
 			$formatted = WiEventSchedule::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
 			return '' !== $formatted ? $formatted : null;
@@ -734,94 +748,64 @@ function webinarignition_convert_utc_to_tzid( $utc ) {
 	switch ( $utc ) {
 		case '-11':
 			return 'US/Samoa';
-			break;
 		case '-10':
 			return 'HST';
-			break;
 		case '-930':
 			return 'Pacific/Marquesas';
-			break;
 		case '-9':
 			return 'America/Adak';
-			break;
 		case '-8':
 			return 'America/Anchorage';
-			break;
 		case '-7':
 			return 'MST';
-			break;
 		case '-6':
 			return 'US/Mountain';
-			break;
 		case '-5':
 			return 'EST';
-			break;
 		case '-430':
 			return 'America/Caracas';
-			break;
 		case '-4':
 			return 'America/New_York';
-			break;
 		case '-3':
 			return 'Canada/Atlantic';
-			break;
 		case '-2':
 			return 'Atlantic/South_Georgia';
-			break;
 		case '-1':
 			return 'Atlantic/Cape_Verde';
-			break;
 		case '0':
 			return 'GMT';
-			break;
 		case '+1':
 			return 'Europe/London';
-			break;
 		case '+2':
 			return 'CET';
-			break;
 		case '+3':
 			return 'EET';
-			break;
 		case '+4':
 			return 'Asia/Dubai';
-			break;
 		case '+5':
 			return 'Indian/Maldives';
-			break;
 		case '+530':
 			return 'Asia/Calcutta';
-			break;
 		case '+545':
 			return 'Asia/Katmandu';
-			break;
 		case '+6':
 			return 'Asia/Dacca';
-			break;
 		case '+630':
 			return 'Indian/Cocos';
-			break;
 		case '+7':
 			return 'Asia/Bangkok';
-			break;
 		case '+8':
 			return 'Hongkong';
-			break;
 		case '+9':
 			return 'Japan';
-			break;
 		case '+930':
 			return 'Australia/Adelaide';
-			break;
 		case '+10':
 			return 'Australia/Melbourne';
-			break;
 		case '+11':
 			return 'Asia/Sakhalin';
-			break;
 		case '+12':
 			return 'NZ';
-			break;
 		default:
 			return $utc;
 	}//end switch

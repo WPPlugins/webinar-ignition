@@ -12,6 +12,7 @@
 		var order_id = window.WEBINARIGNITION.order_id;
 		var watermark = (window.WEBINARIGNITION.assets) ? window.WEBINARIGNITION.assets.watermark : '';
 		var is_support = window.WEBINARIGNITION.is_support;
+		var wiSupportDisplayName = (window.WEBINARIGNITION.support_display_name || '') || (current_user && current_user.data && current_user.data.display_name) || '';
 
 		// Data getting from html custom attributes will goes here
 		let webinarId = $('div[rel="js-webinar-id"]').attr("data-webinar-id");
@@ -202,6 +203,8 @@
 				answerMoreFormContainer = $("#answerMoreFormContainer"),
 				closeAnswerMoreForm = $("#closeAnswerMoreForm");
 
+			let wiConsoleAnsweringQuestionId = null;
+
 			/**
 			 * Keep WordPress editor textarea and TinyMCE in sync on the live console Q&A forms.
 			 * Clearing only TinyMCE leaves the previous answer visible in "Code" / Quicktags mode.
@@ -276,7 +279,9 @@
 
 			$(".qa-lead-search").on("click", function () {
 				var $getEmail = $(this).text();
-				oTable.fnFilter($getEmail);
+				if (oTable && oTable.fnFilter) {
+					oTable.fnFilter($getEmail);
+				}
 				$(".consoleTabs").hide();
 				$("#leadTab").show();
 				$(".dashTopBTN").removeClass("success");
@@ -288,6 +293,182 @@
 				return false;
 			});
 
+
+			function wiConsoleUpdateChatStatusBadge(chatStatus) {
+				var $badge = jQuery("#wi-console-chat-status-badge");
+				if (!$badge.length || !chatStatus) {
+					return;
+				}
+				var state = String(chatStatus.state || "off");
+				$badge
+					.removeClass(
+						"wi-console-chat-status-badge--off wi-console-chat-status-badge--on wi-console-chat-status-badge--onshow"
+					)
+					.addClass("wi-console-chat-status-badge--" + state)
+					.attr("title", String(chatStatus.tip || ""))
+					.css("background", String(chatStatus.bg || ""))
+					.text(String(chatStatus.label || ""));
+			}
+
+			function wiConsoleGetWebinarId() {
+				var $c = jQuery("#webinarignition_console");
+				if ($c.length) {
+					var fromAttr = parseInt($c.attr("data-webinar-id"), 10);
+					if (fromAttr > 0) {
+						return fromAttr;
+					}
+					var fromData = parseInt($c.data("webinar-id"), 10);
+					if (fromData > 0) {
+						return fromData;
+					}
+				}
+				if (typeof webinar !== "undefined" && webinar && webinar.id) {
+					return parseInt(webinar.id, 10) || webinar.id;
+				}
+				if (window.WEBINARIGNITION && WEBINARIGNITION.webinar && WEBINARIGNITION.webinar.id) {
+					return parseInt(WEBINARIGNITION.webinar.id, 10) || WEBINARIGNITION.webinar.id;
+				}
+				return 0;
+			}
+
+			function wiConsoleExpectedSiteKey() {
+				var c = window.WEBINARIGNITION || {};
+				return String(c.siteKey || c.site_key || "");
+			}
+
+			var wiConsoleQuestionsPollTimer = null;
+			var wiConsoleQuestionsSocketAuthenticated = false;
+
+			function wiConsoleIsNodeRelayEnabled() {
+				var wi = window.WEBINARIGNITION || {};
+				if (!wi.node_socket_base_url) {
+					return false;
+				}
+				return wi.enable_third_party_server === 1 ||
+					wi.enable_third_party_server === '1' ||
+					wi.enable_third_party_server === true;
+			}
+
+			function wiConsoleGetQuestionsPollMs() {
+				var wi = window.WEBINARIGNITION || {};
+				var sec = parseInt(wi.qa_chat_refresh, 10);
+				return sec > 0 ? sec * 1000 : 3000;
+			}
+
+			function wiConsoleStopQuestionsPoll() {
+				if (wiConsoleQuestionsPollTimer) {
+					window.clearInterval(wiConsoleQuestionsPollTimer);
+					wiConsoleQuestionsPollTimer = null;
+				}
+			}
+
+			function wiConsoleStartQuestionsPollFallback() {
+				wiConsoleStopQuestionsPoll();
+				wiConsoleQuestionsPollTimer = window.setInterval(function () {
+					wiConsoleRefreshQuestionsFromServer();
+				}, wiConsoleGetQuestionsPollMs());
+			}
+
+			function wiConsoleUpdateQuestionsPollMode() {
+				if (!wiConsoleIsNodeRelayEnabled()) {
+					wiConsoleStartQuestionsPollFallback();
+					return;
+				}
+				if (
+					window.wiConsoleQuestionsSocket &&
+					window.wiConsoleQuestionsSocket.connected &&
+					wiConsoleQuestionsSocketAuthenticated
+				) {
+					wiConsoleStopQuestionsPoll();
+					return;
+				}
+				wiConsoleStartQuestionsPollFallback();
+			}
+
+			function wiConsoleSocketPayloadMatches(payload, webinarId) {
+				if (!payload || typeof payload !== "object") {
+					return false;
+				}
+				var cur = String(webinarId);
+				var wid = payload.webinar_id !== undefined ? String(payload.webinar_id) : "";
+				if (wid && wid !== cur) {
+					return false;
+				}
+				if (!wid && payload.id !== undefined) {
+					var s = String(payload.id);
+					var m = /^webinarID-(\d+)$/i.exec(s);
+					if (m && m[1] !== cur) {
+						return false;
+					}
+					if (!m && s !== cur) {
+						return false;
+					}
+				}
+				var sk = wiConsoleExpectedSiteKey();
+				if (sk && payload.site_key !== undefined && String(payload.site_key) !== sk) {
+					return false;
+				}
+				return true;
+			}
+
+			function wiConsoleInitQuestionsSocket() {
+				if (!jQuery("#webinarignition_console").length) {
+					return;
+				}
+				if (typeof io === "undefined") {
+					return;
+				}
+				if (window.wiConsoleQuestionsSocket && window.wiConsoleQuestionsSocket.connected) {
+					return;
+				}
+				var base = window.WEBINARIGNITION && WEBINARIGNITION.node_socket_base_url;
+				if (!base) {
+					return;
+				}
+				var wid = wiConsoleGetWebinarId();
+				if (!wid) {
+					return;
+				}
+				var url = String(base).replace(/\/$/, "") + "/";
+				var socketToken = (WEBINARIGNITION && WEBINARIGNITION.node_socket_token) || "";
+				var socket = io(url, {
+					transports: ["websocket", "polling"],
+					auth: socketToken ? { token: socketToken } : {},
+				});
+				socket.on("connect", function () {
+					var auth = { webinar_id: wid, nonce: nonce, user_role: "admin" };
+					var sk = wiConsoleExpectedSiteKey();
+					if (sk) {
+						auth.site_key = sk;
+					}
+					socket.emit("authenticate", auth);
+					var join = { webinar_id: wid };
+					if (sk) {
+						join.site_key = sk;
+					}
+					socket.emit("join_webinar", join);
+				});
+				socket.on("authenticated", function () {
+					wiConsoleQuestionsSocketAuthenticated = true;
+					wiConsoleUpdateQuestionsPollMode();
+				});
+				socket.on("disconnect", function () {
+					wiConsoleQuestionsSocketAuthenticated = false;
+					wiConsoleUpdateQuestionsPollMode();
+				});
+				socket.on("questions_refresh", function (data) {
+					var p = data;
+					if (p && p.data && typeof p.data === "object") {
+						p = jQuery.extend({}, p, p.data);
+					}
+					if (!wiConsoleSocketPayloadMatches(p, wid)) {
+						return;
+					}
+					jQuery(document.body).trigger("wi_node_questions_tick", [p]);
+				});
+				window.wiConsoleQuestionsSocket = socket;
+			}
+
 			function wiConsoleRefreshQuestionsFromServer() {
 				if (!jQuery("#active_questions").length) {
 					return;
@@ -295,18 +476,29 @@
 				// Avoid wiping the DOM while the host is composing an answer (TinyMCE / overlay).
 				if (
 					jQuery("#answerFormContainer").is(":visible") ||
-					jQuery("#answerMoreFormContainer").is(":visible")
+					jQuery("#answerMoreFormContainer").is(":visible") ||
+					wiConsoleAnsweringQuestionId
 				) {
 					return;
 				}
+				var wiConsoleWid = wiConsoleGetWebinarId();
+				if (!wiConsoleWid) {
+					return;
+				}
+				var wiConsoleType = webinar_type;
+				var $wiConsoleEl = jQuery("#webinarignition_console");
+				if ($wiConsoleEl.length && $wiConsoleEl.attr("data-webinar-type")) {
+					wiConsoleType = $wiConsoleEl.attr("data-webinar-type");
+					}
 				jQuery.ajax({
 					type: "post",
 					url: ajax_url,
+					dataType: "json",
 					data: {
-						id: typeof webinar !== "undefined" ? webinar.id : 0,
+						id: wiConsoleWid,
 						action: "webinarignition_get_questions",
 						security: nonce,
-						webinar_type: webinar_type,
+						webinar_type: wiConsoleType,
 						limit: 1000,
 						offset: 0,
 						is_support:
@@ -315,19 +507,46 @@
 								: false,
 					},
 					success: function (response) {
-						if (response && response.data && response.data.active_questions) {
-							jQuery("#active_questions").html(
-								response.data.active_questions
-							);
+						if (!response || response.success !== true || !response.data) {
+							return;
+						}
+						var activeCount = parseInt(
+							response.data.total_active_questions,
+							10
+						);
+						var doneCount = parseInt(
+							response.data.total_done_questions,
+							10
+						);
+						if (typeof response.data.active_questions !== "undefined") {
+							if (
+								activeCount > 0 ||
+								(response.data.active_questions &&
+									String(response.data.active_questions).length > 0)
+							) {
+								jQuery("#active_questions").html(
+									response.data.active_questions
+								);
+							} else if (activeCount === 0) {
+								jQuery("#active_questions").html("");
+							}
 						}
 
-						if (response && response.data && response.data.answered_questions) {
-							jQuery("#answered_questions").html(
-								response.data.answered_questions
-							);
+						if (typeof response.data.answered_questions !== "undefined") {
+							if (
+								doneCount > 0 ||
+								(response.data.answered_questions &&
+									String(response.data.answered_questions).length > 0)
+							) {
+								jQuery("#answered_questions").html(
+									response.data.answered_questions
+								);
+							} else if (doneCount === 0) {
+								jQuery("#answered_questions").html("");
+							}
 						}
 
-						if (response && response.data) {
+						if (response.data) {
 							if (typeof response.data.total_questions !== "undefined") {
 								jQuery("#dashTotalQ").text(response.data.total_questions);
 							}
@@ -338,6 +557,9 @@
 									response.data.total_active_questions
 								);
 							}
+							if (response.data.chat_status) {
+								wiConsoleUpdateChatStatusBadge(response.data.chat_status);
+							}
 						}
 					},
 				});
@@ -345,25 +567,33 @@
 
 			wiConsoleRefreshQuestionsFromServer();
 
-			// Live console previously fetched questions only once on load (#active_questions stayed stale).
-			var wiConsoleQuestionsPollMs = 4000;
-			var wiConsoleQuestionsTimer = null;
+			// Poll only when Node relay is off or socket is unavailable; push via questions_refresh otherwise.
 			if (jQuery("#webinarignition_console").length && jQuery("#active_questions").length) {
-				wiConsoleQuestionsTimer = window.setInterval(function () {
-					wiConsoleRefreshQuestionsFromServer();
-				}, wiConsoleQuestionsPollMs);
-				jQuery(window).on("beforeunload", function () {
-					if (wiConsoleQuestionsTimer) {
-						window.clearInterval(wiConsoleQuestionsTimer);
+				function wiConsoleTryInitSocket() {
+					if (typeof io !== "undefined") {
+						wiConsoleInitQuestionsSocket();
+						window.setTimeout(wiConsoleUpdateQuestionsPollMode, 1500);
+						return;
 					}
+					window.setTimeout(wiConsoleTryInitSocket, 400);
+				}
+				wiConsoleTryInitSocket();
+				if (!wiConsoleIsNodeRelayEnabled()) {
+					wiConsoleStartQuestionsPollFallback();
+				} else {
+					window.setTimeout(wiConsoleUpdateQuestionsPollMode, 5000);
+				}
+				jQuery(window).on("beforeunload", function () {
+					wiConsoleStopQuestionsPoll();
 				});
 			}
 
 			jQuery(document.body).on("wi_node_questions_tick", function (e, payload) {
-				if (!payload || typeof webinar === "undefined" || !webinar || !webinar.id) {
+				var wid = wiConsoleGetWebinarId();
+				if (!payload || !wid) {
 					return;
 				}
-				if (String(payload.webinar_id) !== String(webinar.id)) {
+				if (!wiConsoleSocketPayloadMatches(payload, wid)) {
 					return;
 				}
 				if (!jQuery("#webinarignition_console").length || !jQuery("#active_questions").length) {
@@ -411,16 +641,63 @@
 				questionData.security = nonce;
 				questionData.questionId = questionId;
 				questionData.hold = hold;
-				questionData.supportName = current_user.data.display_name;
-				questionData.supportId = current_user.ID;
+				questionData.supportName = wiSupportDisplayName;
+				questionData.supportId = (current_user && current_user.ID) ? current_user.ID : 0;
 
-				$.post(ajax_url, questionData);
+				return $.post(ajax_url, questionData, null, "json");
 			};
+
+			function wiConsoleHideQuestionBlockWhileAnswering(questionId) {
+				if (!questionId) {
+					return;
+				}
+				jQuery("#QA-BLOCK-" + questionId)
+					.addClass("wi-qa-block-hidden-while-answering")
+					.hide();
+				wiConsoleAnsweringQuestionId = questionId;
+			}
+
+			function wiConsoleShowQuestionBlockAfterAnswering(questionId) {
+				var qid = questionId || wiConsoleAnsweringQuestionId;
+				if (!qid) {
+					return;
+				}
+				jQuery("#QA-BLOCK-" + qid)
+					.removeClass("wi-qa-block-hidden-while-answering")
+					.show();
+				if (wiConsoleAnsweringQuestionId === qid) {
+					wiConsoleAnsweringQuestionId = null;
+				}
+			}
+
+
+			function wiConsoleHideOverlay() {
+				overLay.hide();
+			}
+
+			function wiConsolePostAnswer(answerData, onSuccess) {
+				overLay.show();
+				$.post(ajax_url, answerData)
+					.done(function (response) {
+						if (response && response.success) {
+							if (typeof onSuccess === 'function') {
+								onSuccess(response, answerData);
+							}
+						}
+					})
+					.fail(function () {
+						console.log('webinarignition_answer_attendee_question failed');
+					})
+					.always(function () {
+						wiConsoleHideOverlay();
+					});
+			}
 
 			closeAnswerForm.on("click", function () {
 				$(".questionOnHold").remove();
 				answerFormContainer.hide();
 				let questionId = $("#questionId").val();
+				wiConsoleShowQuestionBlockAfterAnswering(questionId);
 				holdOrReleaseConsoleQuestion(questionId, false);
 			});
 
@@ -430,8 +707,6 @@
 
 			answerForm.on("submit", function (event) {
 				event.preventDefault();
-
-				overLay.show();
 
 				let formData = answerForm.serializeArray();
 				let answerData = objectifyForm(formData);
@@ -448,15 +723,15 @@
 				answerData.answerText = answerText;
 				answerData.attendeeQuestion = $("#attendeeQuestion").val();
 
-				if (!answerData.answerText) return;
+				if (!answerData.answerText) {
+					return;
+				}
 
-				$.post(ajax_url, answerData, function (response) {
+				wiConsolePostAnswer(answerData, function () {
+					wiConsoleAnsweringQuestionId = null;
 					markQuestionAsAnswered(answerData.questionId);
 					jQuery("#answerFormContainer").hide("slow", function () {
-						if (response.success && response.success === true) {
-							showInlineAnswerNotice();
-						}
-						overLay.hide();
+						showInlineAnswerNotice();
 						wiConsoleWpEditorSetContent("answerContent", "");
 						wiConsoleWpEditorSetContent("answerText", "");
 					});
@@ -466,8 +741,6 @@
 			if (answerMoreForm.length) {
 				answerMoreForm.on("submit", function (event) {
 					event.preventDefault();
-
-					overLay.show();
 
 					let formData = answerMoreForm.serializeArray();
 					let answerData = objectifyForm(formData);
@@ -485,14 +758,13 @@
 					answerData.attendeeQuestion = $("#attendeeMoreQuestion").val();
 					answerData.isAnswerMore = "on";
 
-					if (!answerData.answerText) return;
+					if (!answerData.answerText) {
+						return;
+					}
 
-					$.post(ajax_url, answerData, function (response) {
+					wiConsolePostAnswer(answerData, function () {
 						jQuery("#answerMoreFormContainer").hide("slow", function () {
-							if (response.success && response.success === true) {
-								showInlineAnswerNotice();
-							}
-							overLay.hide();
+							showInlineAnswerNotice();
 							wiConsoleWpEditorSetContent("answerMoreContent", "");
 							wiConsoleWpEditorSetContent("answerMoreText", "");
 						});
@@ -517,23 +789,23 @@
 					var data = {
 						action: "webinarignition_get_answer_template",
 						webinarId: webinar.id,
+						questionId: questionId,
 						security: nonce,
 					};
 
 					$("#questionMoreId").val(questionId);
 					$("#attendeeMoreEmail").val(attendeeEmail);
 					$("#attendeeMoreQuestion").val(question);
-					$(".attendeeMoreName").text(attendeeName);
-
 					answerMoreFormContainer.show();
 
 					$.post(ajax_url, data, function (response) {
+						var attendeeNameResolved = (response.data && response.data.attendee_display_name) ? response.data.attendee_display_name : attendeeName;
 						var HTMLstring = response["data"]["template"];
-						HTMLstring = HTMLstring.replace("{ATTENDEE}", attendeeName);
+						HTMLstring = HTMLstring.replace("{ATTENDEE}", attendeeNameResolved);
 						(HTMLstring = HTMLstring.replace("{QUESTION}", question)),
 							(HTMLstring = HTMLstring.replace(
 								"{SUPPORTNAME}",
-								current_user.data.display_name
+								wiSupportDisplayName
 							));
 
 						wiConsoleWpEditorSetContent("answerMoreContent", HTMLstring);
@@ -546,64 +818,128 @@
 						$("#answerMoreText").val(questionId);
 						$("#attendeeMoreEmail").val(attendeeEmail);
 
-						$("#attendeeMoreName").text(attendeeName);
+						$(".attendeeName").text(attendeeNameResolved);
 						answerMoreFormContainer.show();
 					});
 				});
 			}
 
-			$("body").on("click", "a.answerAttendee", function () {
-				var attendeeEmail = $(this).data("attendeeEmail"),
-					attendeeName = $(this).data("attendeeName"),
-					questionId = $(this).data("questionid"),
-					question = $(this)
+			$("body").on("click", "a.answerAttendee", function (e) {
+				e.preventDefault();
+				var $link = $(this);
+				var attendeeEmail = $link.data("attendeeEmail"),
+					attendeeName = $link.data("attendeeName"),
+					questionId = $link.data("questionid"),
+					question = $link
 						.parents(".questionBlockWrapper")
 						.find(".questionBlockQuestion")
 						.find(".questionBlockText")
 						.html();
 
+				if (
+					answerFormContainer.is(":visible") &&
+					$("#questionId").val() &&
+					$("#questionId").val() != questionId
+				) {
+					closeAnswerForm.trigger("click");
+				}
+
 				wiConsoleWpEditorSetContent("answerContent", "");
 				wiConsoleWpEditorSetContent("answerText", "");
 				$(".questionOnHold").remove();
 
-				var data = {
-					action: "webinarignition_get_answer_template",
-					webinarId: webinar.id,
-					security: nonce,
-				};
+				wiConsoleHideQuestionBlockWhileAnswering(questionId);
 
-				$("#questionId").val(questionId);
-				$("#attendeeEmail").val(attendeeEmail);
-				$("#attendeeQuestion").val(question);
-				$(".attendeeName").text(attendeeName);
+				holdOrReleaseConsoleQuestion(questionId, true)
+					.done(function (response) {
+						if (!response || !response.success) {
+							wiConsoleShowQuestionBlockAfterAnswering(questionId);
+							var holder =
+								response &&
+								response.data &&
+								response.data.holder
+									? response.data.holder
+									: "";
+							var msg =
+								translations.question_held_by_other ||
+								"This question is already being answered.";
+							if (holder) {
+								msg =
+									holder +
+									" " +
+									(translations.is_answering_question ||
+										"is answering this question...");
+							}
+							alert(msg);
+							return;
+						}
 
-				answerFormContainer.show();
-				holdOrReleaseConsoleQuestion(questionId, true);
+						$("#questionId").val(questionId);
+						$("#attendeeEmail").val(attendeeEmail);
+						$("#attendeeQuestion").val(question);
 
-				$.post(ajax_url, data, function (response) {
-					var HTMLstring = response["data"]["template"];
-					HTMLstring = HTMLstring.replace("{ATTENDEE}", attendeeName);
-					(HTMLstring = HTMLstring.replace("{QUESTION}", question)),
-						(HTMLstring = HTMLstring.replace(
-							"{SUPPORTNAME}",
-							current_user.data.display_name
-						));
+						var data = {
+							action: "webinarignition_get_answer_template",
+							webinarId: webinar.id,
+							questionId: questionId,
+							security: nonce,
+						};
 
-					// Replace Summernote methods with WordPress editor methods
-					wiConsoleWpEditorSetContent("answerContent", HTMLstring);
-					
-					// Focus on the editor - if needed
-					if (tinyMCE.get('answerText')) {
-						tinyMCE.get('answerText').focus();
-					}
+						$.post(ajax_url, data, function (response) {
+							if (!response || !response.data) {
+								wiConsoleShowQuestionBlockAfterAnswering(
+									questionId
+								);
+								holdOrReleaseConsoleQuestion(
+									questionId,
+									false
+								);
+								return;
+							}
+							var attendeeNameResolved =
+								response.data &&
+								response.data.attendee_display_name
+									? response.data.attendee_display_name
+									: attendeeName;
+							var HTMLstring = response["data"]["template"];
+							HTMLstring = HTMLstring.replace(
+								"{ATTENDEE}",
+								attendeeNameResolved
+							);
+							HTMLstring = HTMLstring.replace(
+								"{QUESTION}",
+								question
+							);
+							HTMLstring = HTMLstring.replace(
+								"{SUPPORTNAME}",
+								wiSupportDisplayName
+							);
 
-					$("#questionId").val(questionId);
-					$("#attendeeEmail").val(attendeeEmail);
+							wiConsoleWpEditorSetContent(
+								"answerContent",
+								HTMLstring
+							);
 
-					$("#attendeeName").text(attendeeName);
-					answerFormContainer.show();
-					holdOrReleaseConsoleQuestion(questionId, true);
-				});
+							if (tinyMCE.get("answerText")) {
+								tinyMCE.get("answerText").focus();
+							}
+
+							$(".attendeeName").text(attendeeNameResolved);
+							answerFormContainer.show();
+						}).fail(function () {
+							wiConsoleShowQuestionBlockAfterAnswering(
+								questionId
+							);
+							holdOrReleaseConsoleQuestion(questionId, false);
+						});
+					})
+					.fail(function () {
+						wiConsoleShowQuestionBlockAfterAnswering(questionId);
+						alert(
+							translations.question_hold_failed ||
+								"Could not lock this question. Please try again."
+						);
+					});
 			});
 
 			// Clicking anywhere on the question card (outside the icon actions) opens the answer form.
@@ -619,36 +955,6 @@
 
 			if (webinar_user_role 
 				&& !webinar_user_role.is_support) {
-				function toggleQA(status) {
-					var data = {
-						action: "webinarignition_set_q_a_status",
-						webinarId: webinar.id,
-						security: nonce,
-						status: status ? "show" : "hide",
-					};
-
-					$.post(ajax_url, data);
-				}
-
-				// Toggle Q&A
-				$(".qa-enable").on("click", function () {
-					var parent = $(this).parents(".switch");
-					$(".qa-disable", parent).removeClass("selected");
-					$(this).addClass("selected");
-					$("#QAToggle").val("on");
-
-					toggleQA(true);
-				});
-
-				$(".qa-disable").on("click", function () {
-					var parent = $(this).parents(".switch");
-					$(".qa-enable", parent).removeClass("selected");
-					$(this).addClass("selected");
-					$("#QAToggle").val("off");
-
-					toggleQA(false);
-				});
-
 				// Delete Question
 				$("body").on("click", ".qbi-remove, .qbi-removeDone", function () {
 					var deleteConfirm = confirm(
@@ -708,12 +1014,44 @@
 
 					return false;
 				});
+
+				$("body").on("click", ".wi-delete-all-questions", function (e) {
+					e.preventDefault();
+					var scope = $(this).data("scope") || "active";
+					var confirmMsg =
+						scope === "answered"
+							? (translations.del_all_answered_questions_confirmation || "Delete all answered questions? This cannot be undone.")
+							: (translations.del_all_active_questions_confirmation || "Delete all active questions? This cannot be undone.");
+					if (!confirm(confirmMsg)) {
+						return false;
+					}
+					closeAnswerForm.trigger("click");
+					var webinarId =
+						typeof webinar !== "undefined" && webinar.id
+							? webinar.id
+							: $("#webinarignition_console").data("webinar-id") || 0;
+					$.post(
+						ajax_url,
+						{
+							action: "webinarignition_delete_all_questions",
+							id: webinarId,
+							scope: scope,
+							security: nonce,
+						},
+						function (response) {
+							if (response && response.success) {
+								window.location.reload();
+							}
+						}
+					);
+					return false;
+				});
 			}
 		});
 
 		//custom-dates.php
 		var wi_webinar_id = typeof webinar !== "undefined" && typeof webinar.id !== "undefined" ? webinar.id : 0;
-		var wi_user_id = current_user.ID;
+		var wi_user_id = (current_user && current_user.ID) ? current_user.ID : 0;
 		var wi_cookie_name =
 			"wi_selected_date" + "_" + wi_webinar_id + "_" + wi_user_id;
 		var wi_selected_date = "";
@@ -875,6 +1213,9 @@
 		 */ 
 		jQuery(document).ready(function ($) {
 			$(document).on('click', '.auto_action_header', function (e) {
+				if ($(e.target).closest('.wi-cta-header-actions, .clone-cta, .remove_cta').length) {
+					return;
+				}
 				const $current = $(this);
 			
 				// Close all other opened blocks
@@ -998,41 +1339,39 @@
 			$("#" + $ID).show();
 			wiStorageUtil.set("wiLastOpenTab"+ wi_webinar_id, $ID);
 
-				if ($('#onairTab').is(':visible')) {
+				if ($('#onairTab').is(':visible') && typeof window.tinymce !== 'undefined') {
 					$('.color-field-picker').colorpicker();
 					const storageKey = "airCopy_editor_content";
 
 					// Save editor content to localStorage
 					const saveContentToLocalStorage = () => {
-						const editor = tinymce.get("airCopy_editor"); // Get the TinyMCE editor instance
+						const editor = window.tinymce.get("airCopy_editor");
 						if (editor) {
-							const content = editor.getContent(); // Get the content
-							localStorage.setItem(storageKey, content); // Save to localStorage
+							const content = editor.getContent();
+							localStorage.setItem(storageKey, content);
 						}
 					};
 
 					const loadContentFromLocalStorage = () => {
 						const savedContent = localStorage.getItem(storageKey);
-						const editor = tinymce.get("airCopy_editor");
+						const editor = window.tinymce.get("airCopy_editor");
 						if (editor && savedContent) {
 						  editor.setContent(savedContent);
 						}
 					};
 
-					// Polling mechanism to wait for TinyMCE to initialize
 					const waitForEditor = (callback) => {
 						const interval = setInterval(() => {
-						const editor = tinymce.get("airCopy_editor");
+						const editor = window.tinymce.get("airCopy_editor");
 						if (editor) {
 							clearInterval(interval);
 							callback(editor);
 						}
-						}, 100); // Check every 100ms
+						}, 100);
 					};
 
-					const editor = tinymce.get("airCopy_editor");
+					const editor = window.tinymce.get("airCopy_editor");
 					if (editor) {
-						// Wait for the editor to be ready, then load content
 						waitForEditor((editor) => {
 							loadContentFromLocalStorage();
 						});
@@ -1154,33 +1493,42 @@
 		});
 
 		// LEADS - DASHBOARD
-		if ($("#leads").length) {
-			$("#leads").dataTable({
-				iDisplayLength: 10,
-				"aaSorting": [],
-				language: {
-					emptyTable: WEBINARIGNITION.translations.empty_table,
-					info: WEBINARIGNITION.translations.info,
-					infoEmpty: WEBINARIGNITION.translations.info_empty,
-					lengthMenu: WEBINARIGNITION.translations.length_menu,
-					loadingRecords: WEBINARIGNITION.translations.loading_records,
-					processing: WEBINARIGNITION.translations.text_processing,
-					search: WEBINARIGNITION.translations.search,
-					zeroRecords: WEBINARIGNITION.translations.zero_records,
-					paginate: {
-						first: WEBINARIGNITION.translations.paginate_first,
-						last: WEBINARIGNITION.translations.paginate_last,
-						next: WEBINARIGNITION.translations.paginate_next,
-						previous: WEBINARIGNITION.translations.paginate_previous,
-					},
-				},
-			});
-
-			var oTable = $("#leads").dataTable();
-
-			$("#leads_filter")
-				.find("input")
-				.attr("placeholder", WEBINARIGNITION.translations.search_your_leads);
+		var oTable = null;
+		if ($("#leads").length && $.fn.dataTable) {
+			try {
+				var $leadsTable = $("#leads");
+				if ($.fn.dataTable.isDataTable($leadsTable)) {
+					oTable = $leadsTable.DataTable();
+				} else {
+					oTable = $leadsTable.dataTable({
+						iDisplayLength: 10,
+						aaSorting: [],
+						language: {
+							emptyTable: WEBINARIGNITION.translations.empty_table,
+							info: WEBINARIGNITION.translations.info,
+							infoEmpty: WEBINARIGNITION.translations.info_empty,
+							lengthMenu: WEBINARIGNITION.translations.length_menu,
+							loadingRecords: WEBINARIGNITION.translations.loading_records,
+							processing: WEBINARIGNITION.translations.text_processing,
+							search: WEBINARIGNITION.translations.search,
+							zeroRecords: WEBINARIGNITION.translations.zero_records,
+							paginate: {
+								first: WEBINARIGNITION.translations.paginate_first,
+								last: WEBINARIGNITION.translations.paginate_last,
+								next: WEBINARIGNITION.translations.paginate_next,
+								previous: WEBINARIGNITION.translations.paginate_previous,
+							},
+						},
+					});
+				}
+				$("#leads_filter")
+					.find("input")
+					.attr("placeholder", WEBINARIGNITION.translations.search_your_leads);
+			} catch (wiDataTableErr) {
+				if (window.console && console.warn) {
+					console.warn("WI: leads DataTable init skipped", wiDataTableErr);
+				}
+			}
 		}
 
 		// DELETE LEAD
@@ -1243,37 +1591,89 @@
 		// 	});
 		// }, 5000);
 
-		$("#showtrackingcode").on("click", function (event) {
-			event.preventDefault();
-
-			prompt(
-				WEBINARIGNITION.translations.paste_iframe_code,
-				"<img src='"+window.webinarUrl +
+		function wiGetOrderTrackingCode() {
+			var base = window.webinarUrl || "";
+			var id = window.webinarId || "";
+			return (
+				"<img src='" +
+				base +
 				"?trkorder=" +
-				window.webinarId +
+				id +
 				"' width='1' height='1' style='display:none;'>"
 			);
-		});
+		}
 
-		$("#importLeads").on("click", function () {
-			$(".importCSVArea").toggle();
+		function wiToggleOrderCodeArea() {
+			var $area = $(".orderCodeArea");
+			var code = wiGetOrderTrackingCode();
+			$area.find("#orderTrackingCode").val(code);
+			$(".importCSVArea").not(".orderCodeArea").hide();
+			$area.toggle();
+		}
 
+		$("body").on("click", "#showtrackingcode", function (event) {
+			event.preventDefault();
+			event.stopPropagation();
+			wiToggleOrderCodeArea();
 			return false;
 		});
 
-		$("#addCSV").on("click", function () {
-			var $csv = $("#importCSV").val(),
-				data = {
-					action: "webinarignition_import_csv_leads",
-					id: window.webinarId,
-					csv: "" + $csv + "",
-					security: window.wiRegJS.ajax_nonce,
-				};
+		$("body").on("click", "#copyOrderTrackingCode", function (event) {
+			event.preventDefault();
+			var code = $("#orderTrackingCode").val() || wiGetOrderTrackingCode();
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(code).catch(function () {
+					$("#orderTrackingCode").trigger("focus").trigger("select");
+				});
+			} else {
+				$("#orderTrackingCode").trigger("focus").trigger("select");
+			}
+			return false;
+		});
 
-			$.post(window.ajaxurl, data, function () {
-				location.reload();
-			});
+		$("body").on("click", "#importLeads", function (event) {
+			event.preventDefault();
+			event.stopPropagation();
+			$(".orderCodeArea").hide();
+			$(".importCSVArea").not(".orderCodeArea").toggle();
+			return false;
+		});
 
+		function wiImportCsvLeadsFromConsole() {
+			var $csv = ($("#importCSV").val() || "").trim();
+			if (!$csv) {
+				alert(
+					(WEBINARIGNITION.translations && WEBINARIGNITION.translations.empty_table) ||
+						"Please paste CSV data first."
+				);
+				return;
+			}
+			var webinarId = window.webinarId || $("#webinarignition_console").data("webinar-id");
+			var ajaxUrl = window.ajaxurl || $("#webinarignition_console").data("ajax-url");
+			var nonce =
+				(window.wiRegJS && window.wiRegJS.ajax_nonce) ||
+				$("#webinarignition_console").data("ajax-nonce");
+			$.post(ajaxUrl, {
+				action: "webinarignition_import_csv_leads",
+				id: webinarId,
+				csv: $csv,
+				security: nonce,
+			})
+				.done(function () {
+					location.reload();
+				})
+				.fail(function (xhr) {
+					if (window.console && console.error) {
+						console.error("WI: CSV import failed", xhr);
+					}
+					alert("Import failed. Please try again or check the CSV format.");
+				});
+		}
+
+		$("body").on("click", "#addCSV", function (event) {
+			event.preventDefault();
+			event.stopPropagation();
+			wiImportCsvLeadsFromConsole();
 			return false;
 		});
 	}); //end doc.ready

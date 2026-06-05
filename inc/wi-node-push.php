@@ -19,6 +19,16 @@ function wi_node_service_default_base_url() {
 }
 
 /**
+ * Shared WI Node relay API key (all installs — Free + Premium). Used when no site-specific override is set.
+ *
+ * @return string
+ */
+function wi_node_default_api_key() {
+	$key = '6e49a201c86e11e7c54352ba805204fcb05085250b6569adaec4ea35e943ba5a';
+	return (string) apply_filters( 'wi_node_default_api_key', $key );
+}
+
+/**
  * Base URL for Node relay (no trailing slash).
  *
  * @return string
@@ -67,7 +77,11 @@ function wi_node_get_api_key() {
 		return WI_NODE_API_KEY;
 	}
 	$key = get_option( 'webinarignition_node_api_key', '' );
-	return is_string( $key ) ? trim( $key ) : '';
+	$key = is_string( $key ) ? trim( $key ) : '';
+	if ( '' === $key ) {
+		$key = wi_node_default_api_key();
+	}
+	return $key;
 }
 
 /**
@@ -95,6 +109,20 @@ function wi_node_get_socket_token() {
 		return WI_NODE_SOCKET_TOKEN;
 	}
 	return wi_node_get_api_key();
+}
+
+/**
+ * Stable per-WP-install key for Node relay room isolation (cloned sites / same webinar id).
+ *
+ * @return string Alphanumeric site key (max 32 chars).
+ */
+function wi_node_get_site_key() {
+	$home = untrailingslashit( strtolower( (string) home_url() ) );
+	if ( is_multisite() ) {
+		$home .= ':' . (int) get_current_blog_id();
+	}
+	$key = substr( hash( 'sha256', $home ), 0, 16 );
+	return (string) apply_filters( 'wi_node_site_key', $key );
 }
 
 
@@ -137,6 +165,7 @@ function wi_node_cta_broadcast_body( $webinar_id, $extra = array() ) {
 			'id'         => 'webinarID-' . $wid,
 			'webinar_id' => (string) $wid,
 			'site'       => site_url(),
+			'site_key'   => wi_node_get_site_key(),
 			'timestamp'  => current_time( 'c' ),
 			'hash'       => wi_compute_global_hash( $wid ),
 		),
@@ -195,23 +224,25 @@ function wi_node_push_questions_signal( $webinar_id, $extra = array() ) {
 		array(
 			'kind'       => 'questions_refresh',
 			'webinar_id' => (string) $wid,
+			'site_key'   => wi_node_get_site_key(),
 			'ts'         => time(),
 		),
 		is_array( $extra ) ? $extra : array()
 	);
 	$body = wp_json_encode( $payload );
 
-	wp_remote_post(
-		wi_node_get_wi_signal_url(),
-		array(
-			'method'      => 'POST',
-			'headers'     => wi_node_json_headers(),
-			'body'        => $body,
-			'timeout'     => 3,
-			'blocking'    => false,
-			'data_format' => 'body',
-		)
+	$request_args = array(
+		'method'      => 'POST',
+		'headers'     => wi_node_json_headers(),
+		'body'        => $body,
+		'timeout'     => 3,
+		'blocking'    => false,
+		'data_format' => 'body',
 	);
+	$response = wp_remote_post( wi_node_get_wi_signal_url(), $request_args );
+	if ( is_wp_error( $response ) ) {
+		wp_remote_post( wi_node_get_wi_signal_url(), $request_args );
+	}
 	wi_node_record_questions_outbound_tick();
 }
 
@@ -243,6 +274,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
 				array(
 					'kind'            => 'questions_refresh',
 					'webinar_id'      => (string) $wid,
+					'site_key'        => wi_node_get_site_key(),
 					'live_qa_visible' => (bool) $visible,
 					'ts'              => time(),
 				)
@@ -643,15 +675,8 @@ function wi_node_push_questions_refresh_on_question( $data ) {
 	if ( empty( $data['app_id'] ) ) {
 		return;
 	}
-	$extra = array();
-	if ( ! empty( $data['email'] ) ) {
-		$lead_hash = wi_node_get_lead_hash( $data['email'] );
-		if ( '' !== $lead_hash ) {
-			$extra['scope']     = 'lead';
-			$extra['lead_hash'] = $lead_hash;
-		}
-	}
-	wi_node_push_questions_signal( (int) $data['app_id'], $extra );
+	// Webinar-wide refresh: live console + all room clients. Private Q&A filtering stays client-side (lead_hash on answers).
+	wi_node_push_questions_signal( (int) $data['app_id'], array() );
 }
 add_action( 'webinarignition_question_asked', 'wi_node_push_questions_refresh_on_question', 5 );
 
@@ -896,6 +921,36 @@ function wi_rest_heartbeat_batch_callback( $request ) {
 	return new WP_REST_Response( array( 'ok' => true, 'updated' => $updated ), 200 );
 }
 
+
+/**
+ * Live attendees in DB presence table (polling track_presence), last 60s.
+ *
+ * @param int $webinar_id Campaign id.
+ * @return int Distinct lead rows.
+ */
+function wi_get_webinar_users_online_count( $webinar_id ) {
+	global $wpdb;
+	$webinar_id = absint( $webinar_id );
+	if ( $webinar_id < 1 ) {
+		return 0;
+	}
+	$table_db_name = $wpdb->prefix . 'webinarignition_users_online';
+	$cutoff        = gmdate( 'Y-m-d H:i:s', time() - 60 );
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM `{$table_db_name}` WHERE dt < %s",
+			$cutoff
+		)
+	);
+	$count = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(DISTINCT lead_id) FROM `{$table_db_name}` WHERE app_id = %d AND lead_id IS NOT NULL AND lead_id != 0 AND lead_id != '0'",
+			$webinar_id
+		)
+	);
+	return max( 0, (int) $count );
+}
+
 /**
  * REST endpoint: proxy presence count from Node relay.
  * GET /wp-json/wi/v1/presence?webinar_id=X
@@ -916,7 +971,8 @@ function wi_rest_presence_callback( $request ) {
 		return new WP_REST_Response( array( 'count' => 0, 'error' => 'webinar_id required' ), 400 );
 	}
 
-	$transient_key = 'wi_presence_' . $wid;
+	$site_key = wi_node_get_site_key();
+	$transient_key = 'wi_presence_' . $site_key . '_' . $wid;
 	$cached = get_transient( $transient_key );
 	if ( false !== $cached ) {
 		return new WP_REST_Response( array(
@@ -926,8 +982,14 @@ function wi_rest_presence_callback( $request ) {
 		), 200 );
 	}
 
-	$node_url = wi_node_get_base_url() . '/presence?webinar_id=' . $wid;
-	$response = wp_remote_get( $node_url, array( 'timeout' => 3 ) );
+	$node_url = wi_node_get_base_url() . '/presence?webinar_id=' . $wid . '&site_key=' . rawurlencode( $site_key );
+	$response = wp_remote_get(
+		$node_url,
+		array(
+			'timeout' => 3,
+			'headers' => wi_node_json_headers(),
+		)
+	);
 
 	if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
@@ -940,9 +1002,13 @@ function wi_rest_presence_callback( $request ) {
 		), 200 );
 	}
 
+	$db_attendees = wi_get_webinar_users_online_count( $wid );
+	$count        = $db_attendees > 0 ? ( $db_attendees + 1 ) : 0;
+	set_transient( $transient_key, $count, 15 );
 	return new WP_REST_Response( array(
-		'count'      => 0,
-		'source'     => 'fallback',
+		'count'      => $count,
+		'viewers'    => $db_attendees,
+		'source'     => 'db',
 		'webinar_id' => $wid,
 		'note'       => 'Node unreachable',
 	), 200 );
@@ -967,7 +1033,9 @@ function wi_ty_prefetch_room_link() {
 	if ( $webinar_id < 1 ) {
 		$post_id = get_the_ID();
 		if ( $post_id > 0 ) {
-			$webinar_id = absint( get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true ) );
+			$webinar_id = function_exists( 'wi_ty_resolve_campaign_id_for_post' )
+				? wi_ty_resolve_campaign_id_for_post( (int) $post_id )
+				: absint( get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true ) );
 		}
 	}
 	if ( $webinar_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
@@ -976,6 +1044,29 @@ function wi_ty_prefetch_room_link() {
 
 	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 	if ( ! is_object( $webinar_data ) ) {
+		return;
+	}
+
+	$lead = null;
+	if ( function_exists( 'webinarignition_get_lead_info' ) ) {
+		$lead = webinarignition_get_lead_info( $lead_id, $webinar_data, true );
+	}
+
+	$anchor = null;
+	if ( class_exists( 'WiEventSchedule' ) && method_exists( 'WiEventSchedule', 'ty_countdown_anchor_unix' ) ) {
+		$anchor = WiEventSchedule::ty_countdown_anchor_unix( $webinar_data, $lead );
+	}
+	if ( ! is_array( $anchor ) || ! isset( $anchor['target'] ) ) {
+		return;
+	}
+
+	$lead_seconds = (int) apply_filters( 'wi_ty_prefetch_lead_seconds', 30 * MINUTE_IN_SECONDS, $webinar_data, (string) $lead_id );
+	if ( $lead_seconds < 60 ) {
+		$lead_seconds = 60;
+	}
+
+	$seconds_until_start = (int) $anchor['target'] - time();
+	if ( $seconds_until_start <= 0 || $seconds_until_start > $lead_seconds ) {
 		return;
 	}
 

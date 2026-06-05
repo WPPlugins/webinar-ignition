@@ -139,6 +139,7 @@
 
             this.$container.on('click', '.remove_cta', (e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 // if (this.deleteCTA(e)) {
                 //     this.reindexCTAs(); // Only reindex after deletion
                 // }
@@ -150,6 +151,7 @@
 
             this.$container.on('click', '.clone-cta', (e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 // this.cloneCTA(e);
                 if (this.isPremium == true) {
                     this.cloneCTA(e);
@@ -417,7 +419,7 @@
 
                 // Check if content contains any shortcode using a generic regex
                 var show_alert = true;
-                let editor = tinymce.get('aircodyEditor' + ctaId);
+                let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
                 // let content = $block.find(`#aircodyEditor${ctaId}`).val();
                 let contenta_lower = editor ? editor.getContent() : '';
 
@@ -590,6 +592,14 @@
             return isValid;
         }
 
+
+        wiNormalizeBtnColor(color) {
+            if (color && /^#[0-9A-Fa-f]{6}$/.test(color)) {
+                return color;
+            }
+            return '#205392';
+        }
+
         addCTA(settings = {}) {
             // this.ctaCounter++;
             let ctaId;
@@ -622,6 +632,8 @@
                 $block.find('#TabPos' + ctaId).prop('checked', true);
             }
 
+            const wiColorInput = $block.find('#air_btn_color' + ctaId);
+            wiColorInput.val(this.wiNormalizeBtnColor(wiColorInput.val()));
             this.$container.append($block);
             this.handlePositionChange($block);
             this.handleAlignmentChange($block);
@@ -726,8 +738,10 @@
             if (settings.button_url) {
                 $block.find('#air_btn_url' + $block.data('cta-id')).val(settings.button_url);
             }
-            if (settings.button_color) {
-                $block.find('#air_btn_color' + $block.data('cta-id')).val(settings.button_color);
+            {
+                const wiCtaColorId = $block.data('cta-id');
+                const wiColor = this.wiNormalizeBtnColor(settings.button_color || $block.find('#air_btn_color' + wiCtaColorId).val());
+                $block.find('#air_btn_color' + wiCtaColorId).val(wiColor);
             }
 
             // Broadcast settings
@@ -755,7 +769,7 @@
         getBlockData($block) {
             const ctaId = $block.data('cta-id');
             this.initWpEditor($block);
-            let editor = tinymce.get('aircodyEditor' + ctaId);
+            let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
 
             // Try to get air_toggle from multiple sources in priority order:
             // 1. Data attribute (most reliable)
@@ -803,7 +817,7 @@
                 const $block = $(blockEl);
                 let ctaId = $block.data('cta-id');
 
-                let editor = tinymce.get('aircodyEditor' + ctaId);
+                let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
 
                 // Try to get air_toggle from multiple sources in priority order:
                 // 1. Data attribute (most reliable)

@@ -451,6 +451,18 @@ if ( is_array( $wi_node_capacity ) ) :
 </div>
 <?php endif; ?>
 </div>
+
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Advanced technical options', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<label>
+			<input type="checkbox" name="wi_admin_advanced_mode" value="1" <?php checked( function_exists( 'wi_admin_advanced_mode_enabled' ) && wi_admin_advanced_mode_enabled() ); ?>>
+			<?php esc_attr_e( 'Show advanced technical options in the webinar dashboard (webhooks, import, date formats, etc.)', 'webinar-ignition' ); ?>
+		</label>
+		<span class="help-block"><?php esc_attr_e( 'Leave off for a simpler setup experience. Power users can turn this on anytime.', 'webinar-ignition' ); ?></span>
+	</div>
+</div>
+
 	<input type="hidden" name="submit-webinarignition-general-settings" value="1">
 	<p>
 		<?php submit_button( esc_attr__( 'Save', 'webinar-ignition' ), 'primary', 'submit-webinarignition-general-settings', false ); ?>

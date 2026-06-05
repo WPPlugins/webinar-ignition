@@ -325,6 +325,7 @@ class PK_HELPER {
 
 		if ( $post['evergreen_start_date'] == 'instant-access' ) {
 			$dateTime = new DateTime( 'now', $lead_timezone );
+			$instant = 'yes';
 		} elseif ( ! empty( $post['evergreen_start_date'] ) && ! empty( $post['evergreen_start_time'] ) ) {
 			$dateTime = DateTime::createFromFormat( 'm-d-Y H:i', $post['evergreen_start_date'] . ' ' . $post['evergreen_start_time'] );
 		} else {
@@ -340,11 +341,39 @@ class PK_HELPER {
 
 		// Get & Set Dates For Emails...
 		$format = 'Y-m-d H:i';
-				$date_picked_and_live = gmdate( $format, strtotime( $webinar_start_datetime ) );
-		$date_1_day_before = gmdate( $format, strtotime( $webinar_start_datetime . ' -1 days' ) );
-		$date_1_hour_before = gmdate( $format, strtotime( $webinar_start_datetime . ' -1 hours' ) );
-		$date_after_live = gmdate( $format, strtotime( $webinar_start_datetime . " +$webinarLength minutes" ) );
-		$date_1_day_after = gmdate( $format, strtotime( $webinar_start_datetime . ' +1 days' ) );
+		$_pk_tz = $lead_timezone instanceof DateTimeZone ? $lead_timezone : new DateTimeZone( 'UTC' );
+		$_pk_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $webinar_start_datetime, $_pk_tz );
+		if ( ! $_pk_dt ) {
+			$_pk_dt = new DateTimeImmutable( $webinar_start_datetime, $_pk_tz );
+		}
+		$wi_eg_lead_dates = function_exists( 'wi_mail_notif_eg_build_lead_date_columns' )
+			? wi_mail_notif_eg_build_lead_date_columns( $_pk_dt, $results, $format )
+			: array(
+				'date_picked_and_live' => $_pk_dt->format( $format ),
+				'date_1_day_before'    => gmdate( $format, strtotime( $webinar_start_datetime . ' -1 days' ) ),
+				'date_1_hour_before'   => gmdate( $format, strtotime( $webinar_start_datetime . ' -1 hours' ) ),
+				'date_after_live'      => gmdate( $format, strtotime( $webinar_start_datetime . " +$webinarLength minutes" ) ),
+				'date_1_day_after'     => gmdate( $format, strtotime( $webinar_start_datetime . ' +1 days' ) ),
+			);
+		$date_picked_and_live = isset( $wi_eg_lead_dates['date_picked_and_live'] ) ? $wi_eg_lead_dates['date_picked_and_live'] : $_pk_dt->format( $format );
+		$date_1_day_before = isset( $wi_eg_lead_dates['date_1_day_before'] ) ? $wi_eg_lead_dates['date_1_day_before'] : $date_picked_and_live;
+		$date_1_hour_before = isset( $wi_eg_lead_dates['date_1_hour_before'] ) ? $wi_eg_lead_dates['date_1_hour_before'] : $date_picked_and_live;
+		$date_after_live = isset( $wi_eg_lead_dates['date_after_live'] ) ? $wi_eg_lead_dates['date_after_live'] : $date_picked_and_live;
+		$date_1_day_after = isset( $wi_eg_lead_dates['date_1_day_after'] ) ? $wi_eg_lead_dates['date_1_day_after'] : $date_picked_and_live;
+
+		$wi_eg_check_picked  = $setCheckInstant;
+		$wi_eg_check_day_bef = $setCheckInstant;
+		$wi_eg_check_hour_bef = $setCheckInstant;
+		$wi_eg_check_after   = $setCheckInstant;
+		$wi_eg_check_day_aft = $setCheckInstant;
+		if ( function_exists( 'wi_mail_notif_eg_lead_check_columns_at_registration' ) ) {
+			$wi_eg_reg_checks = wi_mail_notif_eg_lead_check_columns_at_registration( $_pk_dt, $results );
+			$wi_eg_check_day_bef  = $wi_eg_reg_checks['date_1_day_before_check'];
+			$wi_eg_check_hour_bef = $wi_eg_reg_checks['date_1_hour_before_check'];
+			$wi_eg_check_picked   = $wi_eg_reg_checks['date_picked_and_live_check'];
+			$wi_eg_check_after    = $wi_eg_reg_checks['date_after_live_check'];
+			$wi_eg_check_day_aft  = $wi_eg_reg_checks['date_1_day_after_check'];
+		}
 
 		$user_data = array(
 			'app_id' => $post['id'],
@@ -363,10 +392,11 @@ class PK_HELPER {
 			'date_1_hour_before' => $date_1_hour_before,
 			'date_after_live' => $date_after_live,
 			'date_1_day_after' => $date_1_day_after,
-			'date_picked_and_live_check' => $setCheckInstant,
-			'date_1_day_before_check' => $setCheckInstant,
-			'date_1_hour_before_check' => $setCheckInstant,
-			'date_after_live_check' => $setCheckInstant,
+			'date_picked_and_live_check' => $wi_eg_check_picked,
+			'date_1_day_before_check' => $wi_eg_check_day_bef,
+			'date_1_hour_before_check' => $wi_eg_check_hour_bef,
+			'date_after_live_check' => $wi_eg_check_after,
+			'date_1_day_after_check' => $wi_eg_check_day_aft,
 		);
 
 		$wpdb->insert( 
@@ -374,7 +404,7 @@ class PK_HELPER {
 			$user_data,
 			array(
 				'%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s',
-				'%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s'
+				'%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s'
 			)
 		);
 
@@ -406,65 +436,11 @@ class PK_HELPER {
 	}
 
 	private function webinarignition_send_registration_email($emailBody, $results, $post) {
-		require_once $this->plugin_dir . 'inc/PHPMailerAutoload.php';
-		$mail = new PHPMailer();
-		$mail->CharSet = 'UTF-8';
-	
-		// Use WordPress HTTP API to check SMTP availability
-		$args = array(
-			'timeout'     => 15,
-			'redirection' => 5,
-			'httpversion' => '1.0',
-			'user-agent'  => 'WordPress/' . $GLOBALS['wp_version'] . '; ' . home_url(),
-			'blocking'    => true,
-			'headers'     => array(),
-			'cookies'     => array(),
-			'body'        => null,
-			'compress'    => false,
-			'decompress'  => true,
-			'sslverify'   => true,
-			'stream'      => false,
-			'filename'    => null
-		);
-	
-		$response = wp_remote_get("http://{$results->smtp_host}:{$results->smtp_port}", $args);
-		$smtp_avail = !is_wp_error($response);
-	
-		if ($smtp_avail) {
-			$mail->isSMTP();
-			$mail->Host = $results->smtp_host;
-			$mail->SMTPAuth = true;
-			$mail->Username = $results->smtp_user;
-			$mail->Password = $results->smtp_pass;
-			$mail->SMTPSecure = $results->transfer_protocol ? $results->transfer_protocol : 'tls';
-			$mail->From = $results->smtp_email;
-			$mail->FromName = $results->smtp_name;
-			$mail->Port = !empty($results->smtp_port) ? $results->smtp_port : 25;
+		$headers = function_exists( 'wi_mail_default_headers' ) ? wi_mail_default_headers() : array( 'Content-Type: text/html; charset=UTF-8' );
+		if (!wp_mail($post['email'], $results->email_signup_sbj, $emailBody, $headers)) {
+			WebinarIgnition_Logs::add("Registration email could not be sent to {$post['email']}", WebinarIgnition_Logs::LIVE_EMAIL);
 		} else {
-			$mail->isSendmail();
-			$mail->setFrom($results->smtp_email, $results->smtp_name);
-		}
-	
-		$mail->WordWrap = 50;
-		$mail->IsHTML(true);
-		$mail->Subject = $results->email_signup_sbj;
-		$mail->Body = $emailBody;
-		$mail->AddAddress($post['email'], $post['name']);
-	
-		if (!$mail->send()) {
-			$headers = array(
-				'MIME-Version' => '1.0',
-				'Content-type' => 'text/html; charset=UTF-8',
-				'From' => $results->smtp_email,
-				'Reply-To' => $results->smtp_email,
-				'X-Mailer' => 'PHP/' . phpversion()
-			);
-	
-			if (!wp_mail($post['email'], $results->email_signup_sbj, $emailBody, $headers)) {
-				WebinarIgnition_Logs::add("Registration email could not be sent to {$post['email']}", WebinarIgnition_Logs::LIVE_EMAIL);
-			} else {
-				WebinarIgnition_Logs::add('Registration email has been sent.', $post['id'], WebinarIgnition_Logs::LIVE_EMAIL);
-			}
+			WebinarIgnition_Logs::add('Registration email has been sent.', $post['id'], WebinarIgnition_Logs::LIVE_EMAIL);
 		}
 	}
 	

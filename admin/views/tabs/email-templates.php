@@ -23,10 +23,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 					<p><?php esc_attr_e( 'This section lets you customize the WebinarIgnition emails. ', 'webinar-ignition' ); ?> <a target="_blank" href="<?php echo esc_attr( wp_nonce_url( admin_url( '?preview-webinarignition-template=true' ), 'preview-mail' ) ); ?>"><?php esc_attr_e( 'Click here to preview your email template', 'webinar-ignition' ); ?></a>. </p>
 					<p>
-					<strong>Note: </strong><?php esc_attr_e( 'If you like to change the from email address and name for webinar notifications, you can change below. To change site wide, get better delivery, get bounces then install any', 'webinar-ignition' ); ?>
-					<a href="/wp-admin/plugin-install.php?tab=plugin-information&plugin=fluent-smtp&TB_iframe=true&width=772&height=665" target="_blank"><b><?php esc_attr_e( 'SMTP plugin', 'webinar-ignition' ); ?></b></a>.
-					<?php esc_attr_e( 'That will overwrite the settings below. Details', 'webinar-ignition' ); ?>
-					<a href="https://webinarignition.tawk.help/article/smtp-setup" target="_blank"><b><?php esc_attr_e( 'here', 'webinar-ignition' ); ?></b></a>.
+					<strong><?php esc_html_e( 'Note:', 'webinar-ignition' ); ?></strong> <?php esc_attr_e( 'Set the sender name, from email, and reply-to below. For delivery and bounces use a mail plugin such as', 'webinar-ignition' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'plugin-install.php?tab=plugin-information&plugin=suremails&TB_iframe=true&width=772&height=665' ) ); ?>" target="_blank"><b><?php esc_html_e( 'SureMail', 'webinar-ignition' ); ?></b></a>
+					<?php esc_attr_e( '(recommended). WebinarIgnition sends via wp_mail() only.', 'webinar-ignition' ); ?>
 					</p>
 
 					<p><strong><?php esc_attr_e( 'NB: Placeholders will not be replaced in the preview.', 'webinar-ignition' ); ?></strong></p>
@@ -188,14 +187,27 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'From Name', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control" name="webinarignition_email_templates_from_name" value="<?php echo esc_html( $webinarignition_email_templates_from_name ); ?>">
+							<input type="text" class="form-control" name="webinarignition_email_templates_from_name" value="<?php echo esc_attr( $webinarignition_email_templates_from_name ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name', 'display' ) ); ?>">
+							<span class="help-block"><?php echo esc_html( sprintf( __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_bloginfo( 'name', 'display' ) ) ); ?></span>
 						</div>
 					</div>
 
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'From Email', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control" name="webinarignition_email_templates_from_email" value="<?php echo esc_html( $webinarignition_email_templates_from_email ); ?>">
+							<input type="email" class="form-control" name="webinarignition_email_templates_from_email" value="<?php echo esc_attr( $webinarignition_email_templates_from_email ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>">
+							<span class="help-block"><?php echo esc_html( sprintf( __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_option( 'admin_email' ) ) ); ?></span>
+<?php if ( function_exists( 'wi_mail_resolve_effective_from' ) ) : $wi_effective_from = wi_mail_resolve_effective_from(); ?>
+							<p class="description" style="margin-top:8px;"><?php echo esc_html( sprintf( __( 'Currently sending as: %1$s <%2$s>', 'webinar-ignition' ), $wi_effective_from['name'], $wi_effective_from['email'] ) ); ?></p>
+<?php endif; ?>
+						</div>
+					</div>
+
+					<div class="form-group">
+						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Reply-To Email', 'webinar-ignition' ); ?> <span class="description"><?php esc_html_e( '(optional)', 'webinar-ignition' ); ?></span></label>
+						<div class="col-sm-9">
+							<input type="email" class="form-control" name="webinarignition_email_templates_reply_to" value="<?php echo esc_attr( isset( $webinarignition_email_templates_reply_to ) ? $webinarignition_email_templates_reply_to : '' ); ?>">
+							<span class="help-block"><?php esc_html_e( 'Replies go here when set. Leave empty to omit Reply-To.', 'webinar-ignition' ); ?></span>
 						</div>
 					</div>
 

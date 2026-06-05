@@ -66,24 +66,38 @@ class WebinarignitionEmailManager {
 		}
 		$default_webinar_link  = $base_permalink . ( strstr( $base_permalink, '?' ) ? '&' : '?' );
 		$default_webinar_link .= "live=1&webinar&lid={$lead_id_url}";
-		$webinar_landing_page = $default_webinar_link;
+		$webinar_landing_page  = $default_webinar_link;
 
-		$webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
-
-		if ( isset( $webinar_data->custom_webinar_page ) && ! empty( $webinar_data->custom_webinar_page ) ) { // Check if custom webinar page is set
-			$webinar_post_id = absint( $webinar_data->custom_webinar_page );
-		}
-
-		if ( ! empty( $webinar_post_id ) ) {
-			$webinar_post_status = get_post_status( $webinar_post_id );
-			if ( wp_validate_boolean( $webinar_post_status ) ) {
-				$webinar_landing_page = WebinarignitionManager::wi_ensure_absolute_email_url( get_the_permalink( $webinar_post_id ) );
+		// Thank-you / {SUBLINK}: custom_thankyou_page (GB TY), not registration/custom webinar slug.
+		if ( ! empty( $lead_id_url ) && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
+			$ty_confirmed_url = webinarignition_get_thankyou_confirmed_url( $webinar_data, $lead_id_url );
+			if ( '' !== (string) $ty_confirmed_url ) {
+				$webinar_landing_page = $ty_confirmed_url;
 			}
-		}
-
-		if ( ! empty( $lead_id_url ) ) {
+		} elseif ( ! empty( $lead_id_url ) ) {
+			$webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
+			if ( isset( $webinar_data->custom_webinar_page ) && ! empty( $webinar_data->custom_webinar_page ) ) {
+				$webinar_post_id = absint( $webinar_data->custom_webinar_page );
+			}
+			if ( ! empty( $webinar_post_id ) ) {
+				$webinar_post_status = get_post_status( $webinar_post_id );
+				if ( wp_validate_boolean( $webinar_post_status ) ) {
+					$webinar_landing_page = WebinarignitionManager::wi_ensure_absolute_email_url( get_the_permalink( $webinar_post_id ) );
+				}
+			}
 			$webinar_landing_page = add_query_arg( 'confirmed', '', $webinar_landing_page );
 			$webinar_landing_page = add_query_arg( 'lid', $lead_id_url, $webinar_landing_page );
+		} else {
+			$webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
+			if ( isset( $webinar_data->custom_webinar_page ) && ! empty( $webinar_data->custom_webinar_page ) ) {
+				$webinar_post_id = absint( $webinar_data->custom_webinar_page );
+			}
+			if ( ! empty( $webinar_post_id ) ) {
+				$webinar_post_status = get_post_status( $webinar_post_id );
+				if ( wp_validate_boolean( $webinar_post_status ) ) {
+					$webinar_landing_page = WebinarignitionManager::wi_ensure_absolute_email_url( get_the_permalink( $webinar_post_id ) );
+				}
+			}
 		}
 
 		if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) ) {
@@ -93,8 +107,10 @@ class WebinarignitionEmailManager {
 		if ( ! empty( $additional_params ) ) {
 			$webinar_landing_page = add_query_arg( $additional_params, '', $webinar_landing_page );
 		}
-		$webinar_landing_page = $webinar_landing_page.'&webinar';
-		$webinar_landing_link = $webinar_landing_page.'&webinar';
+		if ( false === strpos( (string) $webinar_landing_page, 'webinar' ) ) {
+			$webinar_landing_page .= '&webinar';
+		}
+		$webinar_landing_link = $webinar_landing_page;
 		$email_body = str_replace( '{WEBINARURL}', $webinar_landing_page, $email_body );
 		$email_body = str_replace( '{WEBINARDESC}', $webinar_data->webinar_desc, $email_body );
 
@@ -282,25 +298,17 @@ function generate_ics_file( $event_data ) {
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
         $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
 
-        if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url ) {
-            $url = esc_url_raw( $results->ty_werbinar_custom_url );
-        } else {
-            $live_base = WebinarignitionManager::webinarignition_get_permalink( $results, 'webinar' );
-            if ( empty( $live_base ) && ! empty( $data->postID ) ) {
-                $live_base = get_permalink( $data->postID );
-            }
-            $url = ! empty( $live_base )
-                ? esc_url_raw( $live_base . '?live&webinar&lid=' . $lead_id )
-                : '#';
-        }
+        $url = class_exists( 'WiCalendarExport' )
+            ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )
+            : '#';
 
-        // Build UTC range via WiCalendarExport (uses WiEventSchedule kernel + lead_timezone).
         [ $start_utc, $end_utc ] = WiCalendarExport::live_range_utc( $results, $lead );
-        $uid = $start_utc->getTimestamp() . '@' . $webinar_id . '.wi';
+        $meta = WiCalendarExport::build_event_meta( $results, $lead, $start_utc, $end_utc, $url );
+        $wi_ics_tzid = WiCalendarExport::ics_tzid_for_lead( $results, $lead );
 
         $upload_dir = wp_upload_dir();
         $file_path  = $upload_dir['path'] . '/event.ics';
-        file_put_contents( $file_path, WiCalendarExport::ics_string( $webinar_title, $desc, $url, $start_utc, $end_utc, $uid ) );
+        file_put_contents( $file_path, WiCalendarExport::ics_string_from_meta( $meta, $start_utc, $end_utc, $wi_ics_tzid ) );
         return $file_path;
     }
 
@@ -324,17 +332,9 @@ function generate_ics_file( $event_data ) {
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
         $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
 
-        if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url ) {
-            $url = esc_url_raw( $results->ty_werbinar_custom_url );
-        } else {
-            $live_base = WebinarignitionManager::webinarignition_get_permalink( $results, 'webinar' );
-            if ( empty( $live_base ) && ! empty( $data->postID ) ) {
-                $live_base = get_permalink( $data->postID );
-            }
-            $url = ! empty( $live_base )
-                ? esc_url_raw( $live_base . '?live&webinar&lid=' . $lead_id )
-                : '#';
-        }
+        $url = class_exists( 'WiCalendarExport' )
+            ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )
+            : '#';
 
         // Renotification: webdate/webtime provided in event_data — parse in webinar timezone.
         $duration  = ( property_exists( $results, 'webinar_start_duration' ) && isset( $results->webinar_start_duration ) )
@@ -358,12 +358,14 @@ function generate_ics_file( $event_data ) {
             }
             $start_utc = DateTimeImmutable::createFromMutable( $date )->setTimezone( new DateTimeZone( 'UTC' ) );
         }
-        $end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
-        $uid       = $start_utc->getTimestamp() . '@' . $webinar_id . '.wi';
+        $end_utc = $start_utc->modify( '+' . $duration . ' minutes' );
+        $lead_tz_obj = (object) [ 'id' => $lead_id, 'lead_id' => $lead_id ];
+        $meta    = WiCalendarExport::build_event_meta( $results, $lead_tz_obj, $start_utc, $end_utc, $url );
+        $wi_ics_tzid = WiCalendarExport::ics_tzid_for_lead( $results, $lead_tz_obj );
 
         $upload_dir = wp_upload_dir();
         $file_path  = $upload_dir['path'] . '/event.ics';
-        file_put_contents( $file_path, WiCalendarExport::ics_string( $webinar_title, $desc, $url, $start_utc, $end_utc, $uid ) );
+        file_put_contents( $file_path, WiCalendarExport::ics_string_from_meta( $meta, $start_utc, $end_utc, $wi_ics_tzid ) );
         return $file_path;
     }
 
@@ -384,17 +386,9 @@ function generate_ics_file( $event_data ) {
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
         $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
 
-        if ( isset( $results->ty_webinar_url ) && 'custom' === $results->ty_webinar_url ) {
-            $url = esc_url_raw( $results->ty_werbinar_custom_url );
-        } else {
-            $live_base = WebinarignitionManager::webinarignition_get_permalink( $results, 'webinar' );
-            if ( empty( $live_base ) && isset( $results->webinar_permalink ) ) {
-                $live_base = $results->webinar_permalink;
-            }
-            $url = ! empty( $live_base )
-                ? esc_url_raw( $live_base . '?live&webinar&lid=' . $lead_id )
-                : '#';
-        }
+        $url = class_exists( 'WiCalendarExport' )
+            ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )
+            : '#';
 
         // Build UTC range via WiCalendarExport (lead_timezone from lead row).
         $range = WiCalendarExport::evergreen_slot_range_utc( $results, $lead_row );
@@ -402,11 +396,12 @@ function generate_ics_file( $event_data ) {
             return false;
         }
         [ $start_utc, $end_utc ] = $range;
-        $uid = $start_utc->getTimestamp() . '@' . $lead_id . '.wi';
+        $meta = WiCalendarExport::build_event_meta( $results, $lead_row, $start_utc, $end_utc, $url );
+        $wi_ics_tzid = WiCalendarExport::ics_tzid_for_lead( $results, $lead_row );
 
         $upload_dir = wp_upload_dir();
         $file_path  = $upload_dir['path'] . '/event.ics';
-        file_put_contents( $file_path, WiCalendarExport::ics_string( $webinar_title, $desc, $url, $start_utc, $end_utc, $uid ) );
+        file_put_contents( $file_path, WiCalendarExport::ics_string_from_meta( $meta, $start_utc, $end_utc, $wi_ics_tzid ) );
         return $file_path;
     }
 

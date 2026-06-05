@@ -636,7 +636,25 @@ function webinarignition_is_email_verification_enabled( $webinarData ) {
 }
 
 
+if ( ! function_exists( 'wi_normalize_autoresponder_url' ) ) {
+	function wi_normalize_autoresponder_url( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url || 0 === strcasecmp( $url, 'none' ) ) {
+			return 'none';
+		}
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return 'none';
+		}
+		$validated = esc_url_raw( $url );
+		return $validated ? $validated : 'none';
+	}
+}
+
 function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarData ) {
+	$webinarId = absint( $webinarId );
+	if ( ! $webinarId && ! empty( $rawWebinarData->id ) ) {
+		$webinarId = absint( $rawWebinarData->id );
+	}
 	$w = $rawWebinarData;
 
 	if ( ! empty( $w->paid_status ) ) :
@@ -653,15 +671,21 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		$webinarUrl = webinarignition_fixPerma( $w->webinar_id );
 	}
 
-	$thankYouPageUrl = webinarignition_fixPerma();
-
-	if ( ! empty( $w->ty_url ) ) {
-		$thankYouPageUrl = webinarignition_fixPerma( false, $w->ty_url );
-	} elseif ( ! empty( $w->ty_id ) ) {
-		$thankYouPageUrl = webinarignition_fixPerma( $w->ty_id );
+	$thankYouPageUrl = '';
+	if ( class_exists( 'WebinarignitionManager' ) ) {
+		$thankYouPageUrl = WebinarignitionManager::webinarignition_get_permalink( $w, 'thank_you' );
+	}
+	if ( '' === (string) $thankYouPageUrl ) {
+		if ( ! empty( $w->ty_url ) ) {
+			$thankYouPageUrl = webinarignition_fixPerma( false, $w->ty_url );
+		} elseif ( ! empty( $w->webinar_permalink ) ) {
+			$thankYouPageUrl = webinarignition_fixPerma( false, $w->webinar_permalink );
+		} else {
+			$thankYouPageUrl = webinarignition_fixPerma();
+		}
 	}
 
-	$thankYouPageUrl = $thankYouPageUrl . 'confirmed' . $paidCode; // lead id (lid) will be appended after registration form has been submitted.
+	$thankYouPageUrl = $thankYouPageUrl . ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? '&' : '?' ) . 'confirmed' . $paidCode; // lead id (lid) will be appended after registration form has been submitted.
 
 	$useCustomThankYouUrl = false;
 	if ( isset( $w->custom_ty_url_state ) && $w->custom_ty_url_state === 'show' && ! empty( $w->custom_ty_url ) ) {
@@ -683,12 +707,8 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 	$is_webinar_protected = function_exists( 'wi_is_webinar_id_protected' ) && wi_is_webinar_id_protected();
 	$webinarIdUrl = $is_webinar_protected ? (isset($rawWebinarData->hash_id) ? $rawWebinarData->hash_id : '') : $webinarId;
 
-	if ( ! empty( $rawWebinarData->custom_thankyou_page ) ) {
-		$custom_thankyou_page = get_post( $rawWebinarData->custom_thankyou_page );
-
-		if ( ! empty( $custom_thankyou_page ) ) {
-			$custom_thankyou_page_url = get_permalink( $custom_thankyou_page );
-		}
+	if ( class_exists( 'WebinarignitionManager' ) ) {
+		$custom_thankyou_page_url = WebinarignitionManager::webinarignition_get_permalink( $rawWebinarData, 'thank_you' );
 	}
 
 	if ( ! empty( $rawWebinarData->custom_webinar_page ) ) {
@@ -714,7 +734,7 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		'thankYouPageUrl'           => $thankYouPageUrl,
 		'skipThankYouPage'          => false, // skip_ty_page setting removed in 4.09.0
 		'useCustomThankYouUrl'      => $useCustomThankYouUrl,
-		'arUrl'                     => ! empty( $w->ar_url ) ? $w->ar_url : 'none',
+		'arUrl'                     => function_exists( 'wi_normalize_autoresponder_url' ) ? wi_normalize_autoresponder_url( $w->ar_url ?? '' ) : ( ! empty( $w->ar_url ) ? $w->ar_url : 'none' ),
 		'paidCode'                  => ! empty( $rawWebinarData->paid_code ) ? $rawWebinarData->paid_code : '',
 		'isPaidWebinar'             => isset( $w->paid_status ) && $w->paid_status === 'paid',
 		'isSigningUpWithFB'         => false,
@@ -860,7 +880,6 @@ function webinarignition_utc_to_abrc( $utc ) {
 			return 'WST';
 		case '+14':
 			return 'LINT';
-			break;
 	}//end switch
 }
 
@@ -876,10 +895,17 @@ function webinarignition_cron_add_five_minutes( $schedules ) {
 	return $schedules;
 }
 
+
 add_action( 'webinarignition_cron_hook', 'webinarignition_cron_exec' );
 
 function webinarignition_cron_exec() {
+	if ( function_exists( 'wi_cron_record_last_run' ) ) {
+		wi_cron_record_last_run();
+	}
 	include WEBINARIGNITION_PATH . 'inc/schedule_notifications.php';
+	if ( function_exists( 'wi_mail_batch_run_due_in_request' ) ) {
+		wi_mail_batch_run_due_in_request();
+	}
 }
 add_action( 'webinarignition_daily_hook', 'run_on_date_change' );
 
@@ -1562,4 +1588,1206 @@ function webinarignition_validate_thankyou_page_context_by_data( $webinar_data )
     }
     
     return webinarignition_validate_thankyou_page_context( $webinar_data->id );
+}
+
+/**
+ * Language-aware duration string (no label, no emoji).
+ * Latin: "60 min", "2 h 30 min". CJK ja/zh/ko: native units without spaces.
+ *
+ * @param int $minutes
+ * @return string Plain text, not HTML-escaped.
+ */
+function wi_format_duration( $minutes ) {
+	$minutes = max( 1, (int) $minutes );
+	$locale  = get_locale();
+	$prefix  = substr( $locale, 0, 2 );
+
+	$cjk_min = array(
+		'ja'    => "å",
+		'ja_JP' => "å",
+		'zh_CN' => "åé",
+		'zh_TW' => "åé",
+		'zh_HK' => "åé",
+		'ko'    => "ë¶",
+		'ko_KR' => "ë¶",
+	);
+	$cjk_h = array(
+		'ja'    => "æé",
+		'ja_JP' => "æé",
+		'zh_CN' => "å°æ¶",
+		'zh_TW' => "å°æ",
+		'zh_HK' => "å°æ",
+		'ko'    => "ìê°",
+		'ko_KR' => "ìê°",
+	);
+	$pfx_min = array(
+		'ja' => "å",
+		'zh' => "åé",
+		'ko' => "ë¶",
+	);
+	$pfx_h = array(
+		'ja' => "æé",
+		'zh' => "å°æ¶",
+		'ko' => "ìê°",
+	);
+
+	$min_unit = isset( $cjk_min[ $locale ] ) ? $cjk_min[ $locale ] : ( isset( $pfx_min[ $prefix ] ) ? $pfx_min[ $prefix ] : null );
+	$h_unit   = isset( $cjk_h[ $locale ] )   ? $cjk_h[ $locale ]   : ( isset( $pfx_h[ $prefix ] )   ? $pfx_h[ $prefix ]   : null );
+
+	if ( null !== $min_unit ) {
+		if ( $minutes <= 90 ) {
+			return $minutes . $min_unit;
+		}
+		$h = intdiv( $minutes, 60 );
+		$m = $minutes % 60;
+		return $m > 0 ? $h . $h_unit . $m . $min_unit : $h . $h_unit;
+	}
+
+	$min_abbr = _x( 'min', 'duration minute abbreviation', 'webinar-ignition' );
+	$hour_abbr = _x( 'h', 'duration hour abbreviation', 'webinar-ignition' );
+	if ( $minutes <= 90 ) {
+		return $minutes . ' ' . $min_abbr;
+	}
+	$h = intdiv( $minutes, 60 );
+	$m = $minutes % 60;
+	return $m > 0 ? $h . ' ' . $hour_abbr . ' ' . $m . ' ' . $min_abbr : $h . ' ' . $hour_abbr;
+}
+
+/**
+ * Stopwatch icon (U+23F1) for participant duration labels — UTF-8 via entity decode.
+ *
+ * @return string Single character, not HTML-escaped.
+ */
+function wi_duration_icon_char() {
+	static $icon = null;
+	if ( null === $icon ) {
+		$icon = html_entity_decode( '&#x23F1;&#xFE0E;', ENT_QUOTES, 'UTF-8' );
+	}
+	return $icon;
+}
+
+/**
+ * Participant-facing duration with stopwatch prefix: "⏱ 47 min".
+ * Uses wi_format_duration() — no Loco label, not HTML-escaped (caller: esc_html).
+ *
+ * @param int $minutes Duration in minutes.
+ * @return string Plain text, not HTML-escaped.
+ */
+function webinarignition_format_participant_duration_display( $minutes ) {
+	$minutes = (int) $minutes;
+	if ( $minutes < 1 ) {
+		return '';
+	}
+	return wi_duration_icon_char() . ' ' . wi_format_duration( $minutes );
+}
+
+/**
+ * Mail-only duration: stopwatch glued to the value (no Variation Selector, no extra space).
+ * Email clients render U+FE0E + the trailing space as a visible double-gap before the number;
+ * mails want "⏱60 min". Web/TY keep webinarignition_format_participant_duration_display().
+ *
+ * @param int $minutes Duration in minutes.
+ * @return string Plain text, not HTML-escaped (caller: esc_html).
+ */
+function wi_mail_duration_display( $minutes ) {
+	$minutes = (int) $minutes;
+	if ( $minutes < 1 ) {
+		return '';
+	}
+	$icon = html_entity_decode( '&#x23F1;', ENT_QUOTES, 'UTF-8' );
+	return $icon . wi_format_duration( $minutes );
+}
+
+/**
+ * Canonical duration in minutes for participant display.
+ * Prefers auto_video_length (EG MP4) over webinar_start_duration; falls back to 60.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @return int Always >= 1.
+ */
+
+/**
+ * Participant-facing timezone label (mirrors assets/wi-registrant-tz.js formatTzLabel).
+ *
+ * @param string $iana IANA timezone id.
+ * @return string e.g. "Berlin, Europe (UTC+1)".
+ */
+function wi_participant_timezone_display_label( $iana ) {
+	$iana = trim( (string) $iana );
+	if ( '' === $iana ) {
+		return '';
+	}
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		$iana = WiEventSchedule::normalize_tz( $iana );
+	}
+	$parts  = explode( '/', $iana );
+	$city   = $parts ? str_replace( '_', ' ', (string) end( $parts ) ) : $iana;
+	$region = count( $parts ) > 1 ? str_replace( '_', ' ', (string) $parts[0] ) : '';
+	$offset = '';
+	try {
+		$tz     = new DateTimeZone( $iana );
+		$dt     = new DateTime( 'now', $tz );
+		$secs   = (int) $tz->getOffset( $dt );
+		$sign   = $secs >= 0 ? '+' : '-';
+		$secs   = abs( $secs );
+		$hours  = (int) floor( $secs / 3600 );
+		$mins   = (int) floor( ( $secs % 3600 ) / 60 );
+		$offset = 0 === $mins ? 'UTC' . $sign . $hours : sprintf( 'UTC%s%d:%02d', $sign, $hours, $mins );
+	} catch ( Exception $e ) {
+		$offset = '';
+	}
+	$label = $city;
+	if ( '' !== $region && $region !== $city ) {
+		$label = $city . ', ' . $region;
+	}
+	if ( '' !== $offset ) {
+		$label .= ' (' . $offset . ')';
+	}
+	return $label;
+}
+
+/**
+ * Normalize a lead TZ field to IANA when valid.
+ *
+ * @param string $raw Raw DB/post value.
+ * @return string Empty or normalized IANA.
+ */
+function wi_lead_participant_tz_iana_from_field( $raw ) {
+	$raw = trim( (string) $raw );
+	if ( '' === $raw ) {
+		return '';
+	}
+	if ( class_exists( 'WiCalendarExport' ) && ! WiCalendarExport::is_valid_timezone_candidate( $raw ) ) {
+		return '';
+	}
+	return class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( $raw ) : $raw;
+}
+
+/**
+ * Whether the participant chose a TZ different from browser-detected at registration.
+ *
+ * @param object|array|null $lead Lead row.
+ * @return bool
+ */
+function wi_lead_tz_differs_discovered_from_chosen( $lead ) {
+	if ( is_array( $lead ) ) {
+		$lead = (object) $lead;
+	}
+	if ( empty( $lead ) || ! is_object( $lead ) ) {
+		return false;
+	}
+	$chosen = wi_lead_participant_tz_iana_from_field( isset( $lead->lead_timezone ) ? $lead->lead_timezone : '' );
+	if ( '' === $chosen ) {
+		return false;
+	}
+	$discovered = wi_lead_participant_tz_iana_from_field( isset( $lead->lead_browser_and_os ) ? $lead->lead_browser_and_os : '' );
+	if ( '' === $discovered ) {
+		return false;
+	}
+	return $chosen !== $discovered;
+}
+
+/**
+ * Participant TZ label for mail (chosen/lead_timezone).
+ *
+ * @param object|array|null $lead Lead row.
+ * @return string Empty or "City, Region (UTC±N)".
+ */
+function wi_mail_participant_tz_label_for_lead( $lead ) {
+	if ( is_array( $lead ) ) {
+		$lead = (object) $lead;
+	}
+	if ( empty( $lead ) || ! is_object( $lead ) ) {
+		return '';
+	}
+	$iana = wi_lead_participant_tz_iana_from_field( isset( $lead->lead_timezone ) ? $lead->lead_timezone : '' );
+	if ( '' === $iana ) {
+		return '';
+	}
+	$label = wi_participant_timezone_display_label( $iana );
+	return is_string( $label ) ? $label : '';
+}
+
+/**
+ * HTML block for mail {DATE}: duration line, optional " · TZ" when chosen ≠ discovered.
+ *
+ * @param object|array|null $lead Lead row.
+ * @param object|null       $webinar_data Campaign row (unused; signature parity).
+ * @param string            $duration_txt Escaped duration text (e.g. "⏱︎ 46 Min.").
+ * @return string Empty or "<br>46 Min." or "<br>46 Min. · Berlin, Europe (UTC+2)".
+ */
+function wi_mail_date_duration_tz_block( $lead, $webinar_data, $duration_txt ) {
+	unset( $webinar_data );
+	$duration_txt = trim( (string) $duration_txt );
+	if ( '' === $duration_txt ) {
+		return '';
+	}
+	// Inline suffix — no leading <br> (callers put <br> before the calendar link).
+	$suffix = ' · ' . $duration_txt;
+	if ( ! wi_lead_tz_differs_discovered_from_chosen( $lead ) ) {
+		return $suffix;
+	}
+	$label = wi_mail_participant_tz_label_for_lead( $lead );
+	if ( '' === $label ) {
+		return $suffix;
+	}
+	return $suffix . ' · ' . esc_html( $label );
+}
+
+/**
+ * HTML suffix for mail {DATE} blocks (legacy): use wi_mail_date_duration_tz_block().
+ *
+ * @param object|array|null $lead Lead row.
+ * @param object|null     $webinar_data Campaign row (unused; signature parity).
+ * @return string Empty (duration+TZ via wi_mail_date_duration_tz_block).
+ */
+function wi_mail_date_tz_suffix( $lead, $webinar_data ) {
+	unset( $webinar_data, $lead );
+	return '';
+}
+
+function wi_participant_campaign_duration_minutes( $webinar_data ) {
+	if ( function_exists( 'wi_mail_notif_campaign_duration_minutes' ) ) {
+		return wi_mail_notif_campaign_duration_minutes( $webinar_data );
+	}
+	$d = is_object( $webinar_data ) && isset( $webinar_data->webinar_start_duration )
+		? (int) $webinar_data->webinar_start_duration : 0;
+	return max( 1, $d > 0 ? $d : 60 );
+}
+
+/**
+ * Sanitize minutes-after-start stored on a question row (reject NaN / non-numeric).
+ *
+ * @param mixed $raw Value from DB or POST.
+ * @return string|null Integer minutes as string, or null if invalid.
+ */
+function wi_sanitize_question_webinar_time_minutes( $raw ) {
+	if ( null === $raw || '' === $raw ) {
+		return null;
+	}
+	if ( is_string( $raw ) && ( stripos( $raw, 'nan' ) !== false || stripos( $raw, 'inf' ) !== false ) ) {
+		return null;
+	}
+	if ( ! is_numeric( $raw ) ) {
+		return null;
+	}
+	$minutes = (float) $raw;
+	if ( ! is_finite( $minutes ) ) {
+		return null;
+	}
+	return (string) (int) round( $minutes );
+}
+
+/**
+ * Minutes after webinar start for console display (never NaN).
+ *
+ * @param object      $question     Question row.
+ * @param object|null $webinar_data Webinar campaign.
+ * @return string Empty or integer minutes as string.
+ */
+function wi_question_minutes_into_webinar_display( $question, $webinar_data = null ) {
+	$stored = wi_sanitize_question_webinar_time_minutes( isset( $question->webinarTime ) ? $question->webinarTime : null );
+	if ( null !== $stored ) {
+		if ( (int) $stored < 0 ) {
+			return '';
+		}
+		return $stored;
+	}
+	if ( ! is_object( $webinar_data ) || empty( $question->created ) ) {
+		return '';
+	}
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+		return '';
+	}
+	if ( empty( $webinar_data->webinar_date ) || empty( $webinar_data->webinar_start_time ) ) {
+		return '';
+	}
+	$tz_name = ! empty( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : wp_timezone_string();
+	try {
+		$tz      = new DateTimeZone( $tz_name );
+		$start   = new DateTimeImmutable( $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, $tz );
+		$created = new DateTimeImmutable( (string) $question->created, $tz );
+	} catch ( Exception $e ) {
+		return '';
+	}
+	$minutes = (string) (int) floor( ( $created->getTimestamp() - $start->getTimestamp() ) / 60 );
+	if ( (int) $minutes < 0 ) {
+		return '';
+	}
+	return $minutes;
+}
+
+/**
+ * Read a single wiRegForm field value (array with value key or scalar).
+ *
+ * @param array  $lead_meta_data Unserialized wiRegForm.
+ * @param string $field_name     Meta key.
+ * @return string
+ */
+function wi_lead_regform_field_value( $lead_meta_data, $field_name ) {
+	if ( ! is_array( $lead_meta_data ) || ! isset( $lead_meta_data[ $field_name ] ) ) {
+		return '';
+	}
+	$field = $lead_meta_data[ $field_name ];
+	if ( is_array( $field ) && isset( $field['value'] ) ) {
+		return trim( sanitize_text_field( (string) $field['value'] ) );
+	}
+	return trim( sanitize_text_field( (string) $field ) );
+}
+
+/**
+ * Full registrant display name from lead row + wiRegForm (salutation, first, last).
+ *
+ * @param object      $lead_row     Lead DB row (needs numeric ID).
+ * @param object|null $webinar_data Webinar campaign.
+ * @return string
+ */
+function wi_lead_regform_display_name( $lead_row, $webinar_data = null ) {
+	if ( ! is_object( $lead_row ) ) {
+		return '';
+	}
+	$fallback = ! empty( $lead_row->name ) ? trim( sanitize_text_field( (string) $lead_row->name ) ) : '';
+	$lead_id  = isset( $lead_row->ID ) ? absint( $lead_row->ID ) : ( isset( $lead_row->id ) ? absint( $lead_row->id ) : 0 );
+	if ( $lead_id < 1 || empty( $webinar_data ) || ! class_exists( 'WebinarignitionLeadsManager' ) ) {
+		return $fallback;
+	}
+	$webinar_type = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live';
+	$lead_meta    = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm', $webinar_type );
+	if ( empty( $lead_meta['meta_value'] ) && ! empty( $webinar_data->id ) ) {
+		$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm_' . absint( $webinar_data->id ), $webinar_type );
+	}
+	if ( empty( $lead_meta['meta_value'] ) ) {
+		return $fallback;
+	}
+	$lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
+	if ( ! is_array( $lead_meta_data ) ) {
+		return $fallback;
+	}
+	WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta_data );
+	$full_name = wi_lead_regform_field_value( $lead_meta_data, 'full_name' );
+	if ( '' !== $full_name ) {
+		return $full_name;
+	}
+	$salutation = wi_lead_regform_field_value( $lead_meta_data, 'optSalutation' );
+	$first_name = wi_lead_regform_field_value( $lead_meta_data, 'optFName' );
+	if ( '' === $first_name ) {
+		$first_name = wi_lead_regform_field_value( $lead_meta_data, 'optName' );
+	}
+	$last_name = wi_lead_regform_field_value( $lead_meta_data, 'optLName' );
+	$composed  = trim( implode( ' ', array_filter( array( $salutation, $first_name, $last_name ) ) ) );
+	if ( '' !== $composed ) {
+		return $composed;
+	}
+	return $fallback;
+}
+
+/**
+ * Load wiRegForm meta for CTA placeholder replacement (skip host preview / ID 0).
+ *
+ * @param object      $lead         Lead row.
+ * @param object|null $webinar_data Webinar campaign.
+ * @return array
+ */
+function wi_cta_load_lead_regform_meta( $lead, $webinar_data = null ) {
+	if ( ! is_object( $lead ) || empty( $webinar_data ) || ! class_exists( 'WebinarignitionLeadsManager' ) ) {
+		return array();
+	}
+	if ( ! empty( $lead->wi_host_preview ) ) {
+		return array();
+	}
+	$lead_id = isset( $lead->ID ) ? absint( $lead->ID ) : 0;
+	if ( $lead_id < 1 ) {
+		return array();
+	}
+	$webinar_type = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live';
+	$lead_meta    = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm', $webinar_type );
+	if ( empty( $lead_meta['meta_value'] ) && ! empty( $webinar_data->id ) ) {
+		$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm_' . absint( $webinar_data->id ), $webinar_type );
+	}
+	if ( empty( $lead_meta['meta_value'] ) ) {
+		return array();
+	}
+	$lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
+	if ( ! is_array( $lead_meta_data ) ) {
+		return array();
+	}
+	WebinarignitionLeadsManager::webinarignition_fix_opt_name( $lead_meta_data );
+	return $lead_meta_data;
+}
+
+/**
+ * {FULLNAME} for live-room CTAs — wiRegForm full_name, display name, or host WP profile.
+ *
+ * @param object|null $lead           Lead row.
+ * @param array       $lead_meta_data Unserialized wiRegForm.
+ * @param object|null $webinar_data   Webinar campaign.
+ * @return string
+ */
+function wi_cta_placeholder_fullname( $lead, $lead_meta_data = array(), $webinar_data = null ) {
+	$full_name = wi_lead_regform_field_value( $lead_meta_data, 'full_name' );
+	if ( '' === $full_name && is_object( $lead ) && function_exists( 'wi_lead_regform_display_name' ) && ! empty( $webinar_data ) ) {
+		$full_name = wi_lead_regform_display_name( $lead, $webinar_data );
+	}
+	if ( '' === $full_name && is_object( $lead ) && ! empty( $lead->name ) ) {
+		$full_name = trim( sanitize_text_field( (string) $lead->name ) );
+	}
+	if ( '' === $full_name && ( ( is_object( $lead ) && ! empty( $lead->wi_host_preview ) ) || ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) ) ) ) {
+		$user_id = get_current_user_id();
+		if ( $user_id > 0 && function_exists( 'wi_get_wp_user_public_display_name' ) ) {
+			$full_name = wi_get_wp_user_public_display_name( $user_id, '' );
+		}
+		if ( '' === $full_name && $user_id > 0 ) {
+			$user = wp_get_current_user();
+			if ( $user && ! empty( $user->ID ) ) {
+				$first = isset( $user->first_name ) ? trim( (string) $user->first_name ) : '';
+				$last  = isset( $user->last_name ) ? trim( (string) $user->last_name ) : '';
+				$full_name = trim( $first . ' ' . $last );
+			}
+		}
+	}
+	return sanitize_text_field( $full_name );
+}
+
+/**
+ * Registrant email from lead row + wiRegForm meta (optEmail).
+ *
+ * @param object      $lead_row     Lead DB row.
+ * @param object|null $webinar_data Webinar campaign.
+ * @return string Sanitized email or empty.
+ */
+function wi_lead_resolve_email( $lead_row, $webinar_data = null ) {
+	if ( ! is_object( $lead_row ) ) {
+		return '';
+	}
+	$email = ! empty( $lead_row->email ) ? sanitize_email( (string) $lead_row->email ) : '';
+	if ( '' !== $email ) {
+		return $email;
+	}
+	$lead_id = isset( $lead_row->ID ) ? absint( $lead_row->ID ) : ( isset( $lead_row->id ) ? absint( $lead_row->id ) : 0 );
+	if ( $lead_id < 1 || empty( $webinar_data ) || ! class_exists( 'WebinarignitionLeadsManager' ) ) {
+		return '';
+	}
+	$webinar_type = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live';
+	$lead_meta    = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm', $webinar_type );
+	if ( empty( $lead_meta['meta_value'] ) && ! empty( $webinar_data->id ) ) {
+		$lead_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm_' . absint( $webinar_data->id ), $webinar_type );
+	}
+	if ( empty( $lead_meta['meta_value'] ) ) {
+		return '';
+	}
+	$lead_meta_data = maybe_unserialize( $lead_meta['meta_value'] );
+	if ( ! is_array( $lead_meta_data ) ) {
+		return '';
+	}
+	$from_meta = wi_lead_regform_field_value( $lead_meta_data, 'optEmail' );
+	if ( '' !== $from_meta ) {
+		return sanitize_email( $from_meta );
+	}
+	$from_meta = wi_lead_regform_field_value( $lead_meta_data, 'email' );
+	if ( '' !== $from_meta ) {
+		return sanitize_email( $from_meta );
+	}
+	foreach ( $lead_meta_data as $wi_field_key => $wi_field_val ) {
+		$wi_candidate = wi_lead_regform_field_value( $lead_meta_data, $wi_field_key );
+		if ( '' !== $wi_candidate && is_email( $wi_candidate ) ) {
+			return sanitize_email( $wi_candidate );
+		}
+	}
+	return '';
+}
+
+/**
+ * Valid WI lead hash in URL (?lid=).
+ *
+ * @param string $lid Lead hash from URL or POST.
+ * @return bool
+ */
+function wi_qa_lid_hash_is_valid( $lid ) {
+	$lid = trim( (string) $lid );
+	return 40 === strlen( $lid ) && (bool) preg_match( '/^[a-f0-9]{40}$/i', $lid );
+}
+
+/**
+ * Stable synthetic email for orphan / legacy URL lids (private Q&A identity).
+ *
+ * @param string $lid Lead hash.
+ * @return string
+ */
+function wi_qa_synthetic_email_for_lid_hash( $lid ) {
+	$lid = strtolower( trim( (string) $lid ) );
+	return $lid . '@wi-qa.link';
+}
+
+/**
+ * @param string $email Attendee email.
+ * @return bool
+ */
+function wi_qa_is_synthetic_attendee_email( $email ) {
+	return (bool) preg_match( '/^[a-f0-9]{40}@wi-qa\.link$/i', (string) $email );
+}
+
+/**
+ * Chat/Q&A storage key: one thread per personal lid (avoids shared-email collisions).
+ *
+ * @param string      $lid          Lead hash from URL or POST.
+ * @param object|null $leadinfo     Optional resolved lead row.
+ * @param object|null $webinar_data Campaign.
+ * @return string Synthetic or resolved real email for DB chat filter.
+ */
+function wi_qa_chat_storage_email_for_lead( $lid, $leadinfo = null, $webinar_data = null ) {
+	$lid = strtolower( trim( (string) $lid ) );
+	if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lid ) ) {
+		return wi_qa_synthetic_email_for_lid_hash( $lid );
+	}
+	if ( is_object( $leadinfo ) && function_exists( 'wi_lead_resolve_email' ) && is_object( $webinar_data ) ) {
+		$resolved = wi_lead_resolve_email( $leadinfo, $webinar_data );
+		if ( '' !== $resolved ) {
+			return $resolved;
+		}
+	}
+	if ( is_object( $leadinfo ) && ! empty( $leadinfo->email ) ) {
+		return sanitize_email( (string) $leadinfo->email );
+	}
+	return '';
+}
+
+/**
+ * @param string $lid Lead hash.
+ * @return string
+ */
+function wi_qa_participant_lid_from_request( $lid = '' ) {
+	if ( '' === $lid && isset( $_GET['lid'] ) ) {
+		$lid = sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) );
+	}
+	if ( '' === $lid && isset( $_POST['lead'] ) ) {
+		$lid = sanitize_text_field( wp_unslash( (string) $_POST['lead'] ) );
+	}
+	$lid = strtolower( trim( (string) $lid ) );
+	if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lid ) ) {
+		return $lid;
+	}
+	return '';
+}
+
+/**
+ * SQL fragment + values to load chat rows for one personal lid (new + legacy).
+ *
+ * @param string      $lead_hash    Lead hash from URL.
+ * @param object|null $webinar_data Campaign.
+ * @return array{sql:string,values:array}
+ */
+function wi_qa_chat_identity_where_sql( $lead_hash, $webinar_data = null ) {
+	$lead_hash = strtolower( trim( (string) $lead_hash ) );
+	if ( ! function_exists( 'wi_qa_lid_hash_is_valid' ) || ! wi_qa_lid_hash_is_valid( $lead_hash ) ) {
+		return array(
+			'sql'    => '',
+			'values' => array(),
+		);
+	}
+	$synthetic = wi_qa_synthetic_email_for_lid_hash( $lead_hash );
+	$values    = array( $lead_hash, $synthetic );
+	$sql       = ' AND ((attr1 = %s AND email = %s)';
+	$real      = '';
+	if ( is_object( $webinar_data ) && function_exists( 'wi_resolve_participant_lead' ) ) {
+		$lead_row = wi_resolve_participant_lead( $lead_hash, $webinar_data, false );
+		if ( is_object( $lead_row ) && function_exists( 'wi_lead_resolve_email' ) ) {
+			$real = wi_lead_resolve_email( $lead_row, $webinar_data );
+		}
+	}
+	if ( '' !== $real && is_email( $real ) && strtolower( $real ) !== strtolower( $synthetic ) ) {
+		$sql     .= " OR ((attr1 = '' OR attr1 IS NULL) AND email = %s)";
+		$values[] = $real;
+	}
+	$sql .= ')';
+	return array(
+		'sql'    => $sql,
+		'values' => $values,
+	);
+}
+
+/**
+ * Fill empty lead name/email from regform meta for templates, CTA, overlay.
+ *
+ * @param object      $lead_row     Lead row.
+ * @param object|null $webinar_data Campaign.
+ * @return object
+ */
+function wi_hydrate_lead_row_for_display( $lead_row, $webinar_data = null ) {
+	if ( ! is_object( $lead_row ) ) {
+		return $lead_row;
+	}
+	if ( function_exists( 'wi_lead_resolve_email' ) ) {
+		$resolved_email = wi_lead_resolve_email( $lead_row, $webinar_data );
+		if ( '' !== $resolved_email ) {
+			$lead_row->email = $resolved_email;
+		}
+	}
+	$name_snap = ! empty( $lead_row->name ) ? trim( (string) $lead_row->name ) : '';
+	if ( '' === $name_snap && function_exists( 'wi_lead_regform_display_name' ) && ! empty( $webinar_data ) ) {
+		$name_snap = wi_lead_regform_display_name( $lead_row, $webinar_data );
+		if ( '' !== $name_snap ) {
+			$lead_row->name = $name_snap;
+		}
+	}
+	return $lead_row;
+}
+
+/**
+ * Canonical participant lead for live room, CTA, Q&A (DB, legacy hash, optional synthetic stub).
+ *
+ * @param string      $lid              Lead hash or numeric id.
+ * @param object|null $webinar_data     Campaign.
+ * @param bool        $allow_synthetic  Allow orphan valid hash stub.
+ * @return object|null
+ */
+function wi_resolve_participant_lead( $lid, $webinar_data = null, $allow_synthetic = true ) {
+	$lid = trim( (string) $lid );
+	if ( '' === $lid ) {
+		return null;
+	}
+	$row = null;
+	if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lid ) ) {
+		if ( $allow_synthetic && function_exists( 'wi_qa_resolve_attendee_from_lid' ) ) {
+			$row = wi_qa_resolve_attendee_from_lid( $lid, $webinar_data );
+		} elseif ( function_exists( 'webinarignition_get_lead_info' ) && ! empty( $webinar_data ) ) {
+			$row = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		}
+	} elseif ( function_exists( 'webinarignition_get_lead_info' ) && ! empty( $webinar_data ) ) {
+		$row = webinarignition_get_lead_info( $lid, $webinar_data, false );
+	}
+	if ( is_object( $row ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+		$row = wi_hydrate_lead_row_for_display( $row, $webinar_data );
+	}
+	return is_object( $row ) ? $row : null;
+}
+
+function wi_qa_resolve_attendee_from_lid( $lid, $webinar_data = null ) {
+	$lid = trim( (string) $lid );
+	if ( ! wi_qa_lid_hash_is_valid( $lid ) ) {
+		return null;
+	}
+	if ( ! empty( $webinar_data ) && function_exists( 'webinarignition_get_lead_info' ) ) {
+		$row = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		if ( is_object( $row ) ) {
+			if ( empty( $row->email ) && function_exists( 'wi_lead_resolve_email' ) ) {
+				$resolved = wi_lead_resolve_email( $row, $webinar_data );
+				if ( '' !== $resolved ) {
+					$row->email = $resolved;
+				}
+			}
+			if ( ! empty( $row->email ) || ! empty( $row->hash_ID ) ) {
+				if ( function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+					$row = wi_hydrate_lead_row_for_display( $row, $webinar_data );
+				}
+				return $row;
+			}
+		}
+	}
+	$stub              = new stdClass();
+	$stub->ID          = 0;
+	$stub->hash_ID     = strtolower( $lid );
+	$stub->app_id      = ( is_object( $webinar_data ) && ! empty( $webinar_data->id ) ) ? absint( $webinar_data->id ) : 0;
+	$stub->email       = wi_qa_synthetic_email_for_lid_hash( $lid );
+	$stub->name        = '';
+	$stub->wi_qa_synthetic = true;
+	if ( function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+		$stub = wi_hydrate_lead_row_for_display( $stub, $webinar_data );
+	}
+	return $stub;
+}
+
+
+/**
+ * Lead row by email for console question name resolution.
+ *
+ * @param int    $webinar_id   Campaign id.
+ * @param string $email        Lead email.
+ * @param object $webinar_data Webinar campaign.
+ * @return object|null
+ */
+function wi_console_get_lead_row_by_email( $webinar_id, $email, $webinar_data ) {
+	$webinar_id = absint( $webinar_id );
+	$email      = sanitize_email( $email );
+	if ( $webinar_id < 1 || '' === $email || ! is_object( $webinar_data ) ) {
+		return null;
+	}
+	global $wpdb;
+	$is_auto = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
+	$table   = $wpdb->prefix . ( $is_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+	if ( $is_auto ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM `{$table}` WHERE `email` = %s AND `app_id` = %d ORDER BY `date_picked_and_live` DESC LIMIT 1",
+				$email,
+				$webinar_id
+			),
+			OBJECT
+		);
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	return $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT * FROM `{$table}` WHERE `email` = %s AND `app_id` = %d LIMIT 1",
+			$email,
+			$webinar_id
+		),
+		OBJECT
+	);
+}
+
+
+/**
+ * Lead hash stored on a Q&A row (attr1 or hash_ID only — never the viewer request lid).
+ *
+ * @param object $question_row Question row.
+ * @return string
+ */
+function wi_console_question_row_lead_hash( $question_row ) {
+	if ( ! is_object( $question_row ) ) {
+		return '';
+	}
+	$candidates = array();
+	if ( ! empty( $question_row->attr1 ) ) {
+		$candidates[] = (string) $question_row->attr1;
+	}
+	if ( ! empty( $question_row->hash_ID ) ) {
+		$candidates[] = (string) $question_row->hash_ID;
+	}
+	foreach ( $candidates as $candidate ) {
+		$candidate = strtolower( trim( (string) $candidate ) );
+		if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $candidate ) ) {
+			return $candidate;
+		}
+	}
+	return '';
+}
+
+/**
+ * Lead row by hash_ID for console / chat name resolution.
+ *
+ * @param int    $webinar_id   Campaign id.
+ * @param string $hash         Lead hash (40 hex).
+ * @param object $webinar_data Webinar campaign.
+ * @return object|null
+ */
+function wi_console_get_lead_row_by_hash( $webinar_id, $hash, $webinar_data ) {
+	$webinar_id = absint( $webinar_id );
+	$hash       = strtolower( trim( (string) $hash ) );
+	if ( $webinar_id < 1 || ! is_object( $webinar_data ) || ! function_exists( 'wi_qa_lid_hash_is_valid' ) || ! wi_qa_lid_hash_is_valid( $hash ) ) {
+		return null;
+	}
+	if ( function_exists( 'webinarignition_get_lead_info' ) ) {
+		$row = webinarignition_get_lead_info( $hash, $webinar_data, false );
+		if ( is_object( $row ) ) {
+			return $row;
+		}
+	}
+	global $wpdb;
+	$is_auto = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
+	$table   = $wpdb->prefix . ( $is_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	return $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT * FROM `{$table}` WHERE `hash_ID` = %s AND `app_id` = %d LIMIT 1",
+			$hash,
+			$webinar_id
+		),
+		OBJECT
+	);
+}
+
+/**
+ * Console Q&A: attendee display name from lead meta (full_name / salutation + names).
+ *
+ * @param object      $question_row Question row (name, email, app_id).
+ * @param object|null $webinar_data Webinar campaign.
+ * @return string
+ */
+function wi_console_question_attendee_display_name( $question_row, $webinar_data = null ) {
+	if ( ! is_object( $question_row ) ) {
+		return '';
+	}
+	$snapshot = ! empty( $question_row->name ) ? trim( sanitize_text_field( (string) $question_row->name ) ) : '';
+	$webinar_id = 0;
+	if ( is_object( $webinar_data ) && isset( $webinar_data->id ) ) {
+		$webinar_id = absint( $webinar_data->id );
+	}
+	if ( $webinar_id < 1 && isset( $question_row->app_id ) ) {
+		$webinar_id = absint( $question_row->app_id );
+	}
+	if ( $webinar_id < 1 || empty( $webinar_data ) ) {
+		return $snapshot;
+	}
+	static $cache = array();
+	$lead_hash = wi_console_question_row_lead_hash( $question_row );
+	if ( '' !== $lead_hash ) {
+		$cache_key = $webinar_id . '|h|' . $lead_hash;
+		if ( isset( $cache[ $cache_key ] ) ) {
+			return $cache[ $cache_key ];
+		}
+		$lead_row = wi_console_get_lead_row_by_hash( $webinar_id, $lead_hash, $webinar_data );
+		if ( is_object( $lead_row ) && function_exists( 'wi_lead_regform_display_name' ) ) {
+			$display = wi_lead_regform_display_name( $lead_row, $webinar_data );
+			if ( '' !== $display ) {
+				$cache[ $cache_key ] = $display;
+				return $display;
+			}
+		}
+	}
+	$email = ! empty( $question_row->email ) ? sanitize_email( (string) $question_row->email ) : '';
+	if ( '' !== $email && ( ! function_exists( 'wi_qa_is_synthetic_attendee_email' ) || ! wi_qa_is_synthetic_attendee_email( $email ) ) ) {
+		$cache_key = $webinar_id . '|e|' . strtolower( $email );
+		if ( isset( $cache[ $cache_key ] ) ) {
+			return $cache[ $cache_key ];
+		}
+		$lead_row = wi_console_get_lead_row_by_email( $webinar_id, $email, $webinar_data );
+		if ( is_object( $lead_row ) && function_exists( 'wi_lead_regform_display_name' ) ) {
+			$display = wi_lead_regform_display_name( $lead_row, $webinar_data );
+			if ( '' !== $display ) {
+				$cache[ $cache_key ] = $display;
+				return $display;
+			}
+		}
+	}
+	if ( '' !== $snapshot ) {
+		return $snapshot;
+	}
+	return $snapshot;
+}
+
+
+
+/**
+ * Console Q&A: resolve attendee display name from question row id.
+ *
+ * @param int         $question_id  Question row ID.
+ * @param object|null $webinar_data Webinar campaign.
+ * @return string
+ */
+function wi_console_question_attendee_display_name_by_id( $question_id, $webinar_data = null ) {
+	$question_id = absint( $question_id );
+	if ( $question_id < 1 || ! class_exists( 'WebinarignitionQA' ) ) {
+		return '';
+	}
+	global $wpdb;
+	$table = WebinarignitionQA::webinarignition_get_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$question_row = $wpdb->get_row(
+		$wpdb->prepare( "SELECT * FROM `{$table}` WHERE `ID` = %d LIMIT 1", $question_id ),
+		OBJECT
+	);
+	if ( ! is_object( $question_row ) ) {
+		return '';
+	}
+	if ( empty( $webinar_data ) && ! empty( $question_row->app_id ) && class_exists( 'WebinarignitionManager' ) ) {
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $question_row->app_id );
+	}
+	if ( ! function_exists( 'wi_console_question_attendee_display_name' ) ) {
+		return ! empty( $question_row->name ) ? trim( (string) $question_row->name ) : '';
+	}
+	return wi_console_question_attendee_display_name( $question_row, $webinar_data );
+}
+
+/**
+ * Host live-room preview: WP profile replaces TN lead/cookie for display identity.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @return bool
+ */
+function wi_store_host_preview_lead_for_poll( $webinar_data, $leadinfo = null ) {
+	if ( ! is_object( $webinar_data ) || empty( $webinar_data->id ) ) {
+		return '';
+	}
+	if ( ! function_exists( 'wi_live_room_host_preview_identity_active' ) || ! wi_live_room_host_preview_identity_active( $webinar_data ) ) {
+		return '';
+	}
+	if ( ( ! is_object( $leadinfo ) || empty( $leadinfo->wi_host_preview ) ) && function_exists( 'wi_live_room_host_identity' ) ) {
+		$leadinfo = wi_live_room_host_identity( $webinar_data );
+	}
+	if ( ! is_object( $leadinfo ) ) {
+		return '';
+	}
+	$key = wp_generate_password( 20, false, false );
+	set_transient( 'wi_hp_' . $key, $leadinfo, 15 * MINUTE_IN_SECONDS );
+	return $key;
+}
+
+/**
+ * Host preview poll: resolve lead row stored at page render (admin-ajax may not carry auth cookie).
+ *
+ * @param string      $key          Key from WEBINARIGNITION.host_preview_key.
+ * @param object|null $webinar_data Campaign row.
+ * @return object|null
+ */
+function wi_resolve_host_preview_lead_from_poll_key( $key, $webinar_data = null ) {
+	$key = sanitize_text_field( (string) $key );
+	if ( '' === $key || ! preg_match( '/^[A-Za-z0-9]{10,32}$/', $key ) ) {
+		return null;
+	}
+	$lead = get_transient( 'wi_hp_' . $key );
+	return is_object( $lead ) ? $lead : null;
+}
+
+function wi_live_room_host_preview_identity_active( $webinar_data = null ) {
+	if ( ! function_exists( 'wi_current_user_can_live_host_controls' ) || ! wi_current_user_can_live_host_controls() ) {
+		return false;
+	}
+	if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		return true;
+	}
+	if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) ) {
+		return true;
+	}
+	if ( ! empty( $_POST['host_view'] ) && '1' === (string) wp_unslash( $_POST['host_view'] ) ) {
+		return true;
+	}
+	$wi_preview_lid = '';
+	if ( isset( $_GET['lid'] ) ) {
+		$wi_preview_lid = trim( (string) wp_unslash( $_GET['lid'] ) );
+	} elseif ( isset( $_GET['lead_id'] ) ) {
+		$wi_preview_lid = trim( (string) wp_unslash( $_GET['lead_id'] ) );
+	}
+	if ( '11111' === $wi_preview_lid ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Synthetic lead row from logged-in host WP profile (preview / host_view).
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @return object|null Lead-shaped stdClass or null.
+ */
+function wi_live_room_host_identity( $webinar_data = null ) {
+	if ( ! wi_live_room_host_preview_identity_active( $webinar_data ) ) {
+		return null;
+	}
+	$user = wp_get_current_user();
+	if ( ! $user || empty( $user->ID ) || empty( $user->user_email ) || ! is_email( $user->user_email ) ) {
+		return null;
+	}
+	$display_name = function_exists( 'wi_get_wp_user_public_display_name' )
+		? wi_get_wp_user_public_display_name( (int) $user->ID, '' )
+		: trim( (string) $user->display_name );
+	$first = isset( $user->first_name ) ? trim( (string) $user->first_name ) : '';
+	$last  = isset( $user->last_name ) ? trim( (string) $user->last_name ) : '';
+	if ( '' === $first && '' !== $display_name ) {
+		$parts = preg_split( '/\s+/', $display_name, 2 );
+		$first = isset( $parts[0] ) ? $parts[0] : '';
+		$last  = isset( $parts[1] ) ? $parts[1] : '';
+	}
+	if ( '' === $display_name && '' !== $first ) {
+		$display_name = trim( $first . ' ' . $last );
+	}
+	$lead               = new stdClass();
+	$lead->ID           = 0;
+	$lead->hash_ID      = '11111';
+	$lead->name         = $display_name;
+	$lead->email        = sanitize_email( (string) $user->user_email );
+	$lead->wi_host_preview = true;
+	return $lead;
+}
+
+/**
+ * Synthetic host-preview lead hash (never a real TN row).
+ *
+ * @return string
+ */
+function wi_host_preview_lid() {
+	return '11111';
+}
+
+/**
+ * Skip lead_status DB writes during admin/host preview AJAX.
+ *
+ * @param mixed $lead_id POST lead_id (numeric id or hash).
+ * @return bool
+ */
+function wi_ajax_skip_lead_status_write( $lead_id = null ) {
+	if ( isset( $_POST['is_preview_page'] ) && wp_validate_boolean( wp_unslash( $_POST['is_preview_page'] ) ) ) {
+		return true;
+	}
+	if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) ) {
+		return true;
+	}
+	if ( isset( $_POST['preview'] ) && wp_validate_boolean( wp_unslash( $_POST['preview'] ) ) ) {
+		return true;
+	}
+	if ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active() ) {
+		return true;
+	}
+	if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		return true;
+	}
+	$host_lid = wi_host_preview_lid();
+	if ( null !== $lead_id ) {
+		$lid_raw = trim( (string) $lead_id );
+		if ( '' === $lid_raw || '0' === $lid_raw || $host_lid === $lid_raw ) {
+			return true;
+		}
+	}
+	if ( isset( $_GET['lid'] ) ) {
+		$get_lid = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
+		if ( $host_lid === $get_lid ) {
+			return true;
+		}
+	}
+	if ( isset( $_POST['lid'] ) ) {
+		$post_lid = trim( sanitize_text_field( wp_unslash( (string) $_POST['lid'] ) ) );
+		if ( $host_lid === $post_lid ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Live room / preview: host WP display name first, else lead regform name.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @param object|null $leadinfo     Lead row.
+ * @return string
+ */
+function wi_get_live_room_actor_display_name( $webinar_data = null, $leadinfo = null ) {
+	if ( function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls() ) {
+		$host_name = wi_get_wp_user_public_display_name( get_current_user_id(), '' );
+		if ( '' !== $host_name ) {
+			return $host_name;
+		}
+	}
+	if ( is_object( $leadinfo ) ) {
+		$snap = ! empty( $leadinfo->name ) ? trim( sanitize_text_field( (string) $leadinfo->name ) ) : '';
+		if ( '' === $snap && function_exists( 'wi_lead_regform_display_name' ) && ! empty( $webinar_data ) ) {
+			$snap = wi_lead_regform_display_name( $leadinfo, $webinar_data );
+		}
+		if ( '' !== $snap ) {
+			return $snap;
+		}
+	}
+	return __( 'Guest', 'webinar-ignition' );
+}
+
+/**
+ * Host/admin chat Q&A: load all campaign messages (preview / host_view), not one lead email.
+ *
+ * @return bool
+ */
+function wi_chat_qa_host_should_load_all_messages() {
+	if ( ! function_exists( 'wi_current_user_can_live_host_controls' ) || ! wi_current_user_can_live_host_controls() ) {
+		return false;
+	}
+	if ( ! empty( $_POST['host_view'] ) && '1' === (string) wp_unslash( $_POST['host_view'] ) ) {
+		return true;
+	}
+	if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		return true;
+	}
+	return ! empty( $_GET['preview'] );
+}
+
+/**
+ * Live chat status for console badge (read-only): off | on | onshow.
+ *
+ * @param object|null $webinar_data WI webinar row.
+ * @return array{state:string,label:string,tip:string,bg:string}
+ */
+function wi_get_live_chat_status_display( $webinar_data ) {
+	$qa_type = '';
+	if ( is_object( $webinar_data ) && isset( $webinar_data->webinar_qa ) ) {
+		$qa_type = trim( (string) $webinar_data->webinar_qa );
+	}
+	if ( 'chat' !== $qa_type ) {
+		return array(
+			'state' => 'off',
+			'label' => __( 'Chat: Off', 'webinar-ignition' ),
+			'tip'   => __( 'Chat Q&A not selected in webinar settings.', 'webinar-ignition' ),
+			'bg'    => 'rgba(158,158,158,0.55)',
+		);
+	}
+	$webinar_id = ( is_object( $webinar_data ) && isset( $webinar_data->id ) ) ? (int) $webinar_data->id : 0;
+	$visible    = $webinar_id > 0 && ( 1 === (int) get_option( 'webinarignition_live_qa_visible_' . $webinar_id, 0 ) );
+	if ( $visible ) {
+		return array(
+			'state' => 'onshow',
+			'label' => __( 'Chat: ON&Show', 'webinar-ignition' ),
+			'tip'   => __( 'Chat is enabled and visible to attendees in the live room.', 'webinar-ignition' ),
+			'bg'    => 'rgba(76,175,80,0.5)',
+		);
+	}
+	return array(
+		'state' => 'on',
+		'label' => __( 'Chat: ON', 'webinar-ignition' ),
+		'tip'   => __( 'Chat Q&A is selected; sidebar may be hidden in the live room.', 'webinar-ignition' ),
+		'bg'    => 'rgba(255,193,7,0.55)',
+	);
+}
+
+/**
+ * WordPress profile "Öffentlicher Name" (display_name) for a user ID.
+ *
+ * @param int    $user_id  WP user ID.
+ * @param string $fallback Used when user or display_name is missing.
+ * @return string
+ */
+function wi_get_wp_user_public_display_name( $user_id, $fallback = '' ) {
+	$user_id = absint( $user_id );
+	if ( $user_id > 0 ) {
+		$user = get_userdata( $user_id );
+		if ( $user ) {
+			$display = isset( $user->display_name ) ? trim( (string) $user->display_name ) : '';
+			if ( '' !== $display ) {
+				return $display;
+			}
+			$first = isset( $user->first_name ) ? trim( (string) $user->first_name ) : '';
+			$last  = isset( $user->last_name ) ? trim( (string) $user->last_name ) : '';
+			$composed = trim( $first . ' ' . $last );
+			if ( '' !== $composed ) {
+				return $composed;
+			}
+			$nick = isset( $user->nickname ) ? trim( (string) $user->nickname ) : '';
+			if ( '' !== $nick ) {
+				return $nick;
+			}
+			$login = isset( $user->user_login ) ? trim( (string) $user->user_login ) : '';
+			if ( '' !== $login ) {
+				return $login;
+			}
+		}
+	}
+	$fallback = is_string( $fallback ) ? trim( $fallback ) : '';
+	return $fallback;
+}
+
+/**
+ * Q&A answer author: resolve from support user ID (attr2), else legacy attr3 snapshot.
+ *
+ * @param array|object $row Question or answer row with attr2 and attr3.
+ * @return string
+ */
+function wi_resolve_qa_answer_author( $row ) {
+	if ( empty( $row ) ) {
+		return '';
+	}
+	$user_id  = 0;
+	$fallback = '';
+	$snapshot = '';
+	if ( is_array( $row ) ) {
+		$user_id  = isset( $row['attr2'] ) ? $row['attr2'] : 0;
+		$fallback = isset( $row['attr3'] ) ? $row['attr3'] : '';
+		$snapshot = isset( $row['attr5'] ) ? $row['attr5'] : '';
+	} elseif ( is_object( $row ) ) {
+		$user_id  = isset( $row->attr2 ) ? $row->attr2 : 0;
+		$fallback = isset( $row->attr3 ) ? $row->attr3 : '';
+		$snapshot = isset( $row->attr5 ) ? $row->attr5 : '';
+	}
+	$name = wi_get_wp_user_public_display_name( $user_id, $fallback );
+	if ( '' === $name ) {
+		$snapshot = is_string( $snapshot ) ? trim( $snapshot ) : '';
+		if ( '' !== $snapshot ) {
+			$name = $snapshot;
+		}
+	}
+	return $name;
 }

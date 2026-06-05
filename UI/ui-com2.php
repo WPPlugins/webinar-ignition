@@ -109,7 +109,7 @@ function webinarignition_display_date_picker($num, $data, $format, $title, $id, 
 		</div>
 
 		<div class="inputSection">
-			<input class="inputField elem wi-html5-datepicker"
+			<input class="inputField inputFieldDash elem wi-html5-datepicker"
 				type="date" name="<?php echo esc_attr( $id ); ?>" id="<?php echo esc_attr( $id ); ?>"
 				value="<?php echo esc_attr( $html5_value ); ?>">
 		</div>
@@ -128,8 +128,22 @@ function webinarignition_display_time_picker($num, $data, $title, $id, $help, $p
 	$time_24h = $data;
 	if ( preg_match( '/\d{1,2}:\d{2}\s*(AM|PM)/i', $data ) ) {
 		$dt = DateTime::createFromFormat( 'h:i A', trim( $data ) );
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'h:i a', trim( $data ) );
+		}
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'g:i A', trim( $data ) );
+		}
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'g:i a', trim( $data ) );
+		}
 		if ( $dt ) {
 			$time_24h = $dt->format( 'H:i' );
+		}
+	} elseif ( class_exists( 'WiEventSchedule' ) ) {
+		$wi_norm = WiEventSchedule::normalize_time_string( $data );
+		if ( '' !== $wi_norm ) {
+			$time_24h = $wi_norm;
 		}
 	}
 ?>
@@ -158,10 +172,10 @@ function webinarignition_display_time_picker($num, $data, $title, $id, $help, $p
 
 <?php
 }
-function webinarignition_display_edit_toggle($icon, $title, $ID, $exta)
+function webinarignition_display_edit_toggle($icon, $title, $ID, $exta, $disabled = false)
 {
 ?>
-	<div class="editableSectionHeading" editSection="<?php echo esc_html($ID); ?>">
+	<div class="editableSectionHeading<?php echo $disabled ? ' wi-edit-toggle--disabled' : ''; ?>" editSection="<?php echo esc_html($ID); ?>">
 		<div class="wi-icon-title-wrap">
 			<div class="editableSectionIcon">
 				<i class="icon-<?php echo esc_attr($icon); ?> icon-2x"></i>
@@ -513,16 +527,43 @@ function webinarignition_get_select_weekdays_options($id, $weekdays, $template)
 	return $html;
 }
 
-// DISPLAY A TIME PICKER - 24hr
+// DISPLAY A TIME PICKER - HTML5 H:i (evergreen custom schedule)
 function webinarignition_display_time_auto($num, $data, $weekdays, $title, $id, $weekdays_id, $help, $template = false, $webinar_data = false)
 {
-	// Output HTML
 	if (empty($data)) {
 		$data = '16:00';
 	}
 	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data($num);
-
 	$is_multiple_auto_time_enabled = WebinarignitionPowerups::webinarignition_is_multiple_auto_time_enabled($webinar_data);
+
+	$time_24h = $data;
+	if ( preg_match( '/\d{1,2}:\d{2}\s*(AM|PM)/i', $data ) ) {
+		$dt = DateTime::createFromFormat( 'h:i A', trim( $data ) );
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'h:i a', trim( $data ) );
+		}
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'g:i A', trim( $data ) );
+		}
+		if ( ! $dt ) {
+			$dt = DateTime::createFromFormat( 'g:i a', trim( $data ) );
+		}
+		if ( $dt ) {
+			$time_24h = $dt->format( 'H:i' );
+		}
+	} elseif ( class_exists( 'WiEventSchedule' ) ) {
+		$wi_norm = WiEventSchedule::normalize_time_string( $data );
+		if ( '' !== $wi_norm ) {
+			$time_24h = $wi_norm;
+		}
+	}
+
+	$id_array = explode('__', $id);
+	if (1 < count($id_array) && 'multiple' === $id_array[0]) {
+		$name = $id_array[0] . '__' . $id_array[1] . '[]';
+	} else {
+		$name = $id;
+	}
 ?>
 	<div class="editSection">
 		<div class="inputTitle">
@@ -531,25 +572,16 @@ function webinarignition_display_time_auto($num, $data, $weekdays, $title, $id, 
 		</div>
 
 		<div class="inputSection ">
-			<?php
-			// Start Time Options
-			$starttimeTZ = $data;
-			$start_time_options = webinarignition_get_select_start_time_options($id, $starttimeTZ, $template, $webinar_data);
-			echo wp_kses($start_time_options, array(
-				'select' => array(
-					'name' => array(),
-					'id' => array(),
-					'class' => array(),
-				),
-				'option' => array(
-					'value' => array(),
-					'selected' => array(),
-				),
-			));
-			?>
+			<input type="time"
+				class="wi-html5-timepicker inputField inputFieldDash elem select_auto_time"
+				name="<?php echo esc_attr( $name ); ?>"
+				id="<?php echo esc_attr( $id ); ?>"
+				step="60"
+				value="<?php echo esc_attr( $time_24h ); ?>"
+				data-wi-nopickatime="1"
+				<?php echo $template ? ' disabled' : ''; ?> />
 			<div<?php echo $is_multiple_auto_time_enabled ? '' : ' style="display:none;"'; ?>>
 				<?php
-				// Weekday Options
 				$weekday_options = webinarignition_get_select_weekdays_options($weekdays_id, $weekdays, $template);
 				echo wp_kses($weekday_options, array(
 					'select' => array(
@@ -616,7 +648,15 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 	$multiple = '';
 	$class    = '';
 	$data = (array) $data;
+	if ( 'custom_thankyou_page' === $id && ! is_array( $data ) && is_scalar( $data ) && '' !== trim( (string) $data ) ) {
+		$data = array( absint( $data ) );
+	}
 	$data = array_unique(array_filter($data));
+	if ( 'custom_thankyou_page' === $id && function_exists( 'wi_ty_admin_is_auto_mode' ) && wi_ty_admin_is_auto_mode( $webinar_data ) ) {
+		$data = array( '' );
+	} elseif ( 'custom_thankyou_page' === $id && is_object( $webinar_data ) && ! empty( $webinar_data->custom_thankyou_page ) ) {
+		$data = array( absint( $webinar_data->custom_thankyou_page ) );
+	}
 	if ('custom_registration_page' === $id) {
 		$icon = 'icon-calendar';
 		$view_label = __('Preview Registration Page', 'webinar-ignition');
@@ -629,9 +669,6 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 	} elseif ('custom_webinar_page' === $id) {
 		$icon = 'icon-microphone';
 		$view_label = __('Preview Webinar Page', 'webinar-ignition');
-	} elseif ('custom_countdown_page' === $id) {
-		$icon = 'icon-time';
-		$view_label = __('Preview Countdown Page', 'webinar-ignition');
 	} elseif ('custom_replay_page' === $id) {
 		$icon = 'icon-film';
 		$view_label = __('Preview Replay Page', 'webinar-ignition');
@@ -655,11 +692,6 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 			__('Webinar Page Shortcodes', 'webinar-ignition'),
 			__('Select your desired webinar page shortcodes.', 'webinar-ignition'),
 			" icon-desktop"
-		],
-		"custom_countdown_page" => [
-			__('Webinar Countdown page Shortcodes and templates', 'webinar-ignition'),
-			__('Select your desired webinar countdown page shortcodes.', 'webinar-ignition'),
-			" icon-time"
 		],
 		"custom_replay_page" => [
 			__('Webinar Replay Page Templates and Shortcodes', 'webinar-ignition'),
@@ -826,34 +858,109 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					
 				<?php endif; ?>
 
-				<?php if ( 'custom_registration_page' === $id ) : ?>
-				<div class="wi-reg-sc-select-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+				<?php if ( 'custom_registration_page' === $id || 'custom_thankyou_page' === $id ) : ?>
+				<div class="wi-reg-sc-select-row<?php echo 'custom_thankyou_page' === $id ? ' wi-ty-admin-toolbar' : ''; ?>" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
 				<?php endif; ?>
 				<select
 					name="<?php echo esc_html($name); ?>"
 					id="<?php echo esc_attr($id); ?>"
 					class="inputField inputFieldTemplateSelect elem <?php echo esc_html($class); ?>"
-					style="width: 100%; max-width: 100%; <?php echo 'custom_registration_page' === $id ? 'flex:1 1 280px;min-width:200px;margin-bottom:0 !important;' : 'margin-bottom: 15px;'; ?>"
+					style="<?php echo ( 'custom_registration_page' === $id || 'custom_thankyou_page' === $id ) ? ( 'custom_thankyou_page' === $id ? 'flex:1 1 280px;min-width:200px;margin-bottom:0 !important;' : 'width: 100%; max-width: 100%;flex:1 1 280px;min-width:200px;margin-bottom:0 !important;' ) : 'margin-bottom: 15px;'; ?>"
 					data-webinar-access="<?php echo $is_webinar_public ? 'public' : 'protected'; ?>"
 					<?php echo esc_html($multiple); ?>>
 					<?php
 					$selected_url = '';
 					$selected_url_params = '';
-
-					if (! empty($placeholder)) {
+					$_wi_def_ty_id = 0;
+					$_wi_def_ty_preview_url = '';
+					if ( 'custom_thankyou_page' === $id && ! function_exists( 'wi_get_campaign_default_thankyou_page_id' ) && file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
+						require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
+					}
+					$_wi_ty_linked_preview_url = '';
+					if ( 'custom_thankyou_page' === $id ) {
+						$_wi_ty_linked_id = 0;
+						if ( ! empty( $data ) ) {
+							if ( is_array( $data ) ) {
+								$_wi_ty_linked_id = absint( reset( $data ) );
+							} else {
+								$_wi_ty_linked_id = absint( $data );
+							}
+						}
+						if ( $_wi_ty_linked_id > 0 && 'yes' !== (string) get_post_meta( $_wi_ty_linked_id, 'webinarignition_live_over_closed_page', true ) ) {
+							if ( function_exists( 'wi_ty_admin_dashboard_preview_url' ) ) {
+								$_wi_ty_linked_preview_url = wi_ty_admin_dashboard_preview_url( $_wi_ty_linked_id );
+							} else {
+								$_wi_ty_linked_preview_url = add_query_arg(
+									array(
+										'preview' => 'true',
+										'lid'     => '[lead_id]',
+									),
+									get_permalink( $_wi_ty_linked_id )
+								);
+							}
+						}
+					}
+					if ( 'custom_thankyou_page' === $id && function_exists( 'wi_get_campaign_default_thankyou_page_id' ) ) {
+						$_wi_def_ty_id = (int) wi_get_campaign_default_thankyou_page_id( (int) $num );
+						if ( $_wi_def_ty_id > 0 && function_exists( 'wi_ty_admin_dashboard_preview_url' ) ) {
+							$_wi_def_ty_preview_url = wi_ty_admin_dashboard_preview_url( $_wi_def_ty_id );
+						} elseif ( $_wi_def_ty_id > 0 ) {
+							$_wi_def_ty_preview_url = add_query_arg(
+								array(
+									'preview' => 'true',
+									'lid'     => '[lead_id]',
+								),
+								get_permalink( $_wi_def_ty_id )
+							);
+						}
+					}
+					if ( 'custom_thankyou_page' === $id && '' === (string) $_wi_def_ty_preview_url && '' !== (string) $_wi_ty_linked_preview_url ) {
+						$_wi_def_ty_preview_url = $_wi_ty_linked_preview_url;
+					}
+					if ( ! empty( $placeholder ) && 'custom_thankyou_page' !== $id ) {
 					?>
 						<option value="" data-url="<?php echo esc_html__('select page to see preview URL', 'webinar-ignition'); ?>">
-							<?php echo esc_html($placeholder); ?>
+							<?php echo esc_html( $placeholder ); ?>
 						</option>
 						<?php
 					}
+					if ( 'custom_thankyou_page' === $id ) {
+						$_wi_ty_auto_selected = function_exists( 'wi_ty_admin_is_auto_mode' )
+							? wi_ty_admin_is_auto_mode( $webinar_data )
+							: ( empty( $data ) || in_array( '', $data, true ) );
+						$_wi_ty_auto_public = (string) $_wi_def_ty_preview_url;
+						$_wi_ty_auto_protected = (string) $_wi_def_ty_preview_url;
+						if ( $_wi_ty_auto_selected ) {
+							$selected_url = (string) $_wi_def_ty_preview_url;
+						}
+						$_wi_ty_auto_label = esc_html__( 'Default thank-you page (auto)', 'webinar-ignition' );
+						if ( $_wi_def_ty_id > 0 ) {
+							$_wi_ty_auto_title = get_the_title( $_wi_def_ty_id );
+							if ( $_wi_ty_auto_title ) {
+								$_wi_ty_auto_label .= ' — ' . (int) $_wi_def_ty_id . ' - ' . $_wi_ty_auto_title;
+							}
+						}
+					?>
+						<option
+							value=""
+							data-public-url="<?php echo esc_url( $_wi_ty_auto_public ); ?>"
+							data-protected-url="<?php echo esc_url( $_wi_ty_auto_protected ); ?>"
+							<?php if ( $_wi_ty_auto_selected ) { echo 'selected'; } ?>
+						><?php echo esc_html( $_wi_ty_auto_label ); ?></option>
+						<?php
+					}
 
+					$selected_url_params = '';
+					$selected_protected_url_params = '';
 
 					krsort($options);
 
 					foreach ($options as $val => $item) {
 						if (! empty(trim($val)) && ! empty(trim($item['label']))) {
-							$is_selected = in_array($val, $data);
+							if ( 'custom_thankyou_page' === $id && $_wi_def_ty_id > 0 && (int) $val === $_wi_def_ty_id ) {
+								continue;
+							}
+							$is_selected = in_array($val, $data) || in_array( (string) $val, $data, true );
 
 							if (false !== strpos($item['url'], '?')) {
 								$url_params = '&' . $public_params;
@@ -898,13 +1005,23 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 									$wi_opt_edit = $wi_edit_raw ? esc_url( $wi_edit_raw ) : '';
 								}
 							}
+							elseif ( 'custom_thankyou_page' === $id && $wi_opt_pid > 0 && function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) ) {
+								$wi_has_sc = wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $wi_opt_pid, (int) $num ) ? '1' : '0';
+								if ( '0' === $wi_has_sc ) {
+									$wi_opt_msg = esc_attr(
+										__( 'This thank-you page must include [wi_webinar_block id="WEBINAR_ID" block="ty_countdown"] with this webinar ID. Open the editor, insert the countdown shortcode, then save.', 'webinar-ignition' )
+									);
+									$wi_edit_raw = get_edit_post_link( $wi_opt_pid, 'raw' );
+									$wi_opt_edit = $wi_edit_raw ? esc_url( $wi_edit_raw ) : '';
+								}
+							}
 						?>
 							<option
 								data-url="<?php echo esc_url($item['url'] . esc_url($url_params)); ?>"
 								data-public-url="<?php echo esc_url($public_url); ?>"
 								data-protected-url="<?php echo esc_url($protected_url); ?>"
 								data-paid-thank-you-url="<?php echo esc_url($paid_thank_you_url); ?>"
-								<?php if ( 'custom_registration_page' === $id && $wi_opt_pid > 0 ) : ?>
+								<?php if ( ( 'custom_registration_page' === $id || 'custom_thankyou_page' === $id ) && $wi_opt_pid > 0 ) : ?>
 								data-wi-has-sc="<?php echo esc_attr( $wi_has_sc ); ?>"
 								data-wi-msg="<?php echo esc_attr( $wi_opt_msg ); ?>"
 								data-edit-url="<?php echo esc_attr( $wi_opt_edit ); ?>"
@@ -919,7 +1036,14 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					}
 					?>
 				</select>
-				<?php if ( 'custom_registration_page' === $id ) : ?>
+				<?php if ( 'custom_registration_page' === $id || 'custom_thankyou_page' === $id ) : ?>
+					<?php if ( 'custom_thankyou_page' === $id ) : ?>
+					<button
+						type="button"
+						class="button wi-ty-reset-default-btn"
+						style="display:none;flex-shrink:0;"
+					><?php esc_html_e( 'Use default thank-you page', 'webinar-ignition' ); ?></button>
+					<?php endif; ?>
 					<button
 						type="button"
 						class="button-link wi-reg-default-sc-warn wi-reg-sc-select-warn"
@@ -927,62 +1051,80 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 						data-wi-msg=""
 						data-edit-url=""
 						data-view-url=""
-						title="<?php esc_attr_e( 'A selected page is missing the registration shortcode — click for details', 'webinar-ignition' ); ?>"
+						title="<?php esc_attr_e( 'A selected page is missing a required WebinarIgnition shortcode — click for details', 'webinar-ignition' ); ?>"
 					>
 						<i class="icon-warning-sign icon-large"></i>
 					</button>
-				</div>
-				<?php endif; ?>
-			</div>
+				<?php
+				if (true) {
+					if ($is_webinar_public) {
+						$selected_url .= $selected_url_params;
+					} else {
+						$selected_url .= $selected_protected_url_params;
+					}
 
-
-		</div>
-
-		<?php
-		if (true) {
-			if ($is_webinar_public) {
-				$selected_url .= $selected_url_params;
-			} else {
-				$selected_url .= $selected_protected_url_params;
-			}
-
-			if ($selected_url) {
-				$selected_url = add_query_arg('preview', 'true', $selected_url);
-			} else if ($id === 'custom_thankyou_page') {
-				$selected_url = add_query_arg(array(
-					'thankyou' => '',
-					'lid' => '[lead_id]',
-					'preview' => 'true',
-				), $default_paid_thank_you_url);
-			} else if ($id === 'custom_webinar_page') {
-				$selected_url = add_query_arg(array(
-					'live'    => '1',
-					'webinar' => '1',
-					'lid'     => '11111',
-					'preview' => 'true',
-				), get_permalink($default_webinar_page_id));
+					if ($selected_url) {
+						$selected_url = add_query_arg('preview', 'true', $selected_url);
+					} else if ($id === 'custom_thankyou_page') {
+						if ( '' !== (string) $_wi_ty_linked_preview_url ) {
+							$selected_url = $_wi_ty_linked_preview_url;
+						} elseif ( '' !== (string) $_wi_def_ty_preview_url ) {
+							$selected_url = $_wi_def_ty_preview_url;
+						}
+					} else if ($id === 'custom_webinar_page') {
+				$selected_url = function_exists( 'wi_webinar_admin_dashboard_preview_url' )
+					? wi_webinar_admin_dashboard_preview_url( $webinar_data )
+					: '';
 			} else if ($id === 'custom_replay_page') {
 				$selected_url = add_query_arg(array(
 					'replay' => '',
 					'lid' => '[lead_id]',
 					'preview' => 'true',
 				), get_permalink($default_webinar_page_id));
-			} else if ($id === 'custom_countdown_page') {
-				if (! webinarignition_is_auto( $webinar_data )) {
-					$selected_url = add_query_arg(array(
-						'countdown' => '',
-						'lid' => '[lead_id]',
-						'preview' => 'true',
-					), get_permalink($default_webinar_page_id));
+					}
+				} else {
+					$selected_url = '';
 				}
-			}
-		} else {
-			$selected_url = '';
-		}
-		?>
+				if ( 'custom_thankyou_page' === $id ) {
+					if ( '' === (string) $selected_url && '' !== (string) $_wi_def_ty_preview_url ) {
+						$selected_url = $_wi_def_ty_preview_url;
+					}
+					$_wi_ty_inline_href = (string) $selected_url;
+					?>
+					<span
+						id="wi_ty_default_gb_page_id"
+						data-page-id="<?php echo esc_attr( (string) $_wi_def_ty_id ); ?>"
+						data-default-page-id="<?php echo esc_attr( (string) $_wi_def_ty_id ); ?>"
+						data-url="<?php echo esc_url( (string) $_wi_def_ty_preview_url ); ?>"
+						data-default-preview-url="<?php echo esc_url( (string) $_wi_def_ty_preview_url ); ?>"
+						data-is-auto-mode="<?php echo function_exists( 'wi_ty_admin_is_auto_mode' ) && wi_ty_admin_is_auto_mode( $webinar_data ) ? '1' : '0'; ?>"
+						data-missing-msg="<?php echo esc_attr( __( 'No default thank-you page was found for this webinar. Create or restore the auto thank-you page first, then try again.', 'webinar-ignition' ) ); ?>"
+						style="display:none"
+					></span>
+					<?php
+					$_wi_ty_btn_href = (string) ( $_wi_ty_inline_href ? $_wi_ty_inline_href : ( '' !== (string) $_wi_ty_linked_preview_url ? $_wi_ty_linked_preview_url : $_wi_def_ty_preview_url ) );
+					?>
+					<div class="webinarPreviewItem wi-ty-preview-item" style="margin:0;flex-shrink:0;">
+						<div class="webinarPreviewTitle">
+							<a class="wi-ty-preview-btn" href="<?php echo esc_url( $_wi_ty_btn_href ); ?>" target="_blank" rel="noopener noreferrer"<?php echo '' !== $_wi_ty_btn_href ? '' : ' aria-disabled="true"'; ?>><?php echo esc_html( $view_label ); ?></a>
+						</div>
+					</div>
+					<?php
+				}
+				?>
+				</div>
+				<?php if ( 'custom_thankyou_page' === $id ) : ?>
+				<p class="wi-ty-admin-status" style="margin:0 0 12px;font-size:13px;color:#50575e;"></p>
+				<?php endif; ?>
+				<?php endif; ?>
+			</div>
+
+
+		</div>
 
 		<input class="webinarPreviewLinkInput" type="hidden" value="<?php echo esc_html($selected_url); ?>" data-page="<?php echo esc_html($id); ?>">
 
+		<?php if ( 'custom_thankyou_page' !== $id ) : ?>
 		<div class="webinarPreviewItem">
 			<!-- <div class="webinarPreviewIcon"><i class="<?php // echo esc_html($icon); ?> icon-2x"></i></div> -->
 			<div class="webinarPreviewTitle">
@@ -996,6 +1138,7 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 						<!-- <i class="icon-external-link"></i> -->
 						<?php echo esc_html($view_label); ?>
 					</a>
+
 					<a class="webinarPreviewLinkEmptyHolder <?php echo esc_html($id); ?>-webinarPreviewLinkEmptyHolder" style="display: none;">
 						<?php echo esc_html__('select page to see preview URL', 'webinar-ignition'); ?>
 					</a>
@@ -1012,12 +1155,14 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					<a class="webinarPreviewLinkEmptyHolder <?php echo esc_html($id); ?>-webinarPreviewLinkEmptyHolder">
 						<?php echo esc_html__('select page to see preview URL', 'webinar-ignition'); ?>
 					</a>
+
 				<?php
 				} //end if
 				?>
 			</div>
 			<br clear="both">
 		</div>
+		<?php endif; ?>
 
 		<?php
 		if (! empty($shortcodes)) {
@@ -1034,9 +1179,32 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 
 				<div class="inputSection shortcodesList <?php echo esc_html($sec_identifier); ?>">
 					<?php
-					foreach ($shortcodes as $shortcode => $shortcode_data) {
-						
-						WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description($shortcode, $webinar_data);
+					if (
+						'custom_thankyou_page' === $id
+						&& isset( $shortcodes['ty_countdown'] )
+						&& WebinarignitionPowerupsShortcodes::webinarignition_is_enabled( $webinar_data )
+					) {
+						global $wi_ty_countdown_in_required_callout;
+						$wi_ty_countdown_in_required_callout = true;
+						?>
+						<div class="wi-ty-sc-required-callout wi-ty-sc-required-row">
+							<p class="wi-ty-sc-required-callout-heading">
+								<span class="wi-ty-sc-required-badge"><?php esc_html_e( 'Required', 'webinar-ignition' ); ?></span>
+								<?php esc_html_e( 'This shortcode must be on your custom thank-you page with this webinar ID.', 'webinar-ignition' ); ?>
+							</p>
+							<?php
+						WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description( 'ty_countdown', $webinar_data );
+						?>
+						</div>
+						<?php
+						unset( $wi_ty_countdown_in_required_callout );
+					}
+
+					foreach ( $shortcodes as $shortcode => $shortcode_data ) {
+						if ( 'custom_thankyou_page' === $id && 'ty_countdown' === $shortcode ) {
+							continue;
+						}
+						WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description( $shortcode, $webinar_data );
 					}
 					?>
 				</div>
@@ -1241,6 +1409,7 @@ function webinarignition_display_webinar_tabs_section($webinar_data)
 
 function webinarignition_display_time_tags_section($webinar_data)
 {
+	$wi_tracking_pixel_readonly = ( function_exists( 'wi_user_can_edit_campaign_admin_code' ) && ! wi_user_can_edit_campaign_admin_code() ) ? ' readonly="readonly"' : '';
 	if (WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled($webinar_data)) {
 	?>
 		<div class="additional_auto_action_control editSection">
@@ -1318,7 +1487,7 @@ function webinarignition_display_time_tags_section($webinar_data)
 						</div>
 
 						<div class="inputSection">
-							<textarea name="" class="inputTextarea elem tracking_tags_pixel"></textarea>
+							<textarea name="" class="inputTextarea elem tracking_tags_pixel"<?php echo wp_kses_post( $wi_tracking_pixel_readonly ); ?>></textarea>
 						</div>
 						<br clear="left">
 
@@ -1346,6 +1515,15 @@ function webinarignition_display_time_tags_section($webinar_data)
 								$default_tracking_tags_settings = array();
 								$tracking_tags_settings = isset($webinar_data->tracking_tags) ? $webinar_data->tracking_tags : $default_tracking_tags_settings;
 									?>
+		<?php
+		if (
+			function_exists( 'wi_user_can_edit_campaign_admin_code' )
+			&& ! wi_user_can_edit_campaign_admin_code()
+			&& function_exists( 'wi_campaign_admin_code_capability_notice_html' )
+		) {
+			echo wp_kses_post( wi_campaign_admin_code_capability_notice_html() );
+		}
+		?>
 		<div id="tracking_tags_container" class="tracking_tags_container">
 			<?php
 			if (! empty($tracking_tags_settings) && is_array($tracking_tags_settings)) {
@@ -1444,9 +1622,9 @@ function webinarignition_display_time_tags_section($webinar_data)
 									<textarea
 										name="tracking_tags[<?php echo esc_attr($tti); ?>][pixel]"
 										id="tracking_tags_pixel_<?php echo esc_attr($tti); ?>"
-										class="inputTextarea elem tracking_tags_pixel"><?php
-																						$tracking_pixel = ! empty($tracking_tag['pixel']) ? $tracking_tag['pixel'] : '';
-																						echo esc_html(htmlspecialchars(stripcslashes($tracking_pixel)));
+										class="inputTextarea elem tracking_tags_pixel"<?php echo wp_kses_post( $wi_tracking_pixel_readonly ); ?>><?php
+																		$tracking_pixel = ! empty( $tracking_tag['pixel'] ) ? $tracking_tag['pixel'] : '';
+																			echo esc_textarea( is_string( $tracking_pixel ) ? wp_unslash( $tracking_pixel ) : '' );
 																						?></textarea>
 								</div>
 								<br clear="left">

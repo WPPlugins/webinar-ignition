@@ -16,7 +16,7 @@
 <div class="wp-block-group alignwide"><!-- wp:columns {"align":"wide","style":{"border":{"radius":"15px"},"spacing":{"padding":{"top":"0","bottom":"0","left":"var:preset|spacing|60","right":"var:preset|spacing|60"},"blockGap":{"left":"var:preset|spacing|60"}}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide has-accent-5-background-color has-background" style="border-radius:15px;padding-top:0;padding-right:var(--wp--preset--spacing--60);padding-bottom:0;padding-left:var(--wp--preset--spacing--60)"><!-- wp:column {"verticalAlignment":"top","width":"60%","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"0","right":"0"}}}} -->
 <div class="wp-block-column is-vertically-aligned-top" style="padding-top:var(--wp--preset--spacing--50);padding-right:0;padding-bottom:var(--wp--preset--spacing--50);padding-left:0;flex-basis:60%"><!-- wp:shortcode -->
-[wi_webinar_block id="[WEBINAR_ID]" block="reg_video_area" custom_video_url="https://videos.files.wordpress.com/QeeElWu3/woocommerce-sales-midwebinar-live-in-the-webinar-conversion-masterclass-optimized.mp4" border="false"]
+[wi_webinar_block id="[WEBINAR_ID]" block="reg_video_area" custom_video_url="" border="false"]
 <!-- /wp:shortcode --></div>
 <!-- /wp:column -->
 
@@ -556,5 +556,11 @@
 
 <!-- wp:paragraph {"align":"center"} -->
 <p class="has-text-align-center"><?php echo esc_html__('Reserve your spot today and start growing your email list like a pro in 2025! Let me know if you want a more formal, urgent, or friendly variation.', 'webinar-ignition'); ?></p>
-<!-- /wp:paragraph --></div>
+<!-- /wp:paragraph -->
+
+<!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"}} -->
+<div class="wp-block-buttons"><!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html__('Register now', 'webinar-ignition'); ?></a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons --></div>
 <!-- /wp:group -->

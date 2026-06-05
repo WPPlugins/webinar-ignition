@@ -22,7 +22,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 }
 ?>
  
-<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap"
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap" data-wi-type="live" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
@@ -49,31 +49,6 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 
 	<?php
 	if ( ! $is_compact ) {
-		if (preg_match('/UTC([+-]\d+(\.\d+)?)/', $webinar_data->webinar_timezone, $matches)) {
-			// Convert offset to valid "+HH:MM" format
-			$offset = floatval($matches[1]);
-			$hours = floor($offset);
-			$minutes = ($offset - $hours) * 60;
-			$timezone_offset = sprintf('%+03d:%02d', $hours, abs($minutes));
-		} else {
-	
-			// Assume the input is already a valid timezone identifier
-			$timezone_offset = $webinar_data->webinar_timezone;
-		}
-		if (!in_array($timezone_offset, timezone_identifiers_list())) {
-			// error_log("Invalid timezone: " . $timezone_offset);
-			$timezone_offset = 'UTC'; // Fallback to UTC
-		}
-		$dateTimeZone = new DateTimeZone($timezone_offset);		$dateTime = new DateTime();
-		$dateTime->setTimeZone($dateTimeZone);
-		$tz_abbr     = $dateTime->format( 'T' );
-		$tz_name     = $dateTime->getTimezone()->getName();
-		if ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) {
-			$tz_abbr     = $tz_name.' ('.$tz_abbr.') ';
-		}else{
-			$tz_abbr     = '';
-		}
-		
 		?>
 		<div class="dateInfo wi_date_time_wrap">
 			<div class="dateHeadline"
@@ -88,7 +63,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			<?php endif; ?>
 			>
 				<?php
-				if($webinar_data){
+				if ( $webinar_data ) {
 					// Kernel-first: use WiEventSchedule for DST-correct time formatting.
 					$webinarTime = '';
 					if ( class_exists( 'WiEventSchedule' ) ) {
@@ -106,12 +81,32 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 						$webinarTime = ( $webinarDateObject !== false ) ? $webinarDateObject->format( $webinar_data->time_format ) : '';
 					}
 
-					$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-					/* translators: %s: Webinar duration in minutes. */	
-					echo esc_html($webinarTime) . " | " . esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), $webinar_duration ) );
+					$_wi_tz_duration_text = '';
+					if ( function_exists( 'wi_participant_campaign_duration_minutes' ) && function_exists( 'webinarignition_format_participant_duration_display' ) ) {
+						$_wi_tz_duration_m = wi_participant_campaign_duration_minutes( $webinar_data );
+						if ( $_wi_tz_duration_m > 0 ) {
+							$_wi_tz_duration_text = webinarignition_format_participant_duration_display( $_wi_tz_duration_m );
+						}
+					}
+
+					echo esc_html( $webinarTime );
+					if ( '' !== $_wi_tz_duration_text ) {
+						echo '<span class="wi-registrant-duration-sep" aria-hidden="true"> · </span><span class="wi-registrant-duration">';
+						echo esc_html( $_wi_tz_duration_text );
+						echo '</span>';
+					}
 				}
 				?>
-			</div></div>
+			</div>
+			<?php
+			$_wi_tz_live_reg_layout = true;
+			$wi_tz_line_path = WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/wi-registrant-tz-line.php';
+			if ( file_exists( $wi_tz_line_path ) ) {
+				include $wi_tz_line_path;
+			}
+			unset( $_wi_tz_live_reg_layout );
+			?>
+		</div>
 		<?php
 	}
 	?>

@@ -209,44 +209,6 @@ class WI_Emails {
 		}
 	}
 
-	public function webinarignition_set_wp_mail_from( $phpmailer ) {
-		$name                = get_option( 'webinarignition_smtp_name' );
-		$email               = get_option( 'webinarignition_smtp_email' );
-		$reply_to_email      = get_option( 'webinarignition_reply_to_email' );
-
-		if ( ! empty( $email ) && ! empty( $name ) && filter_var( $email, FILTER_VALIDATE_EMAIL ) ) {
-			$phpmailer->setFrom( $email, $name );
-		} else {
-			$phpmailer->setFrom( get_bloginfo( 'admin_email' ), get_bloginfo( 'name' ) );
-		}
-
-		if ( ! empty( $reply_to_email ) ) {
-			$phpmailer->addReplyTo( $reply_to_email, $name );
-		}
-	}
-
-	public function webinarignition_phpmailer_smtp_config( $phpmailer ) {
-		$host                = get_option( 'webinarignition_smtp_host' );
-		$port                = get_option( 'webinarignition_smtp_port' );
-		$protocol            = get_option( 'webinarignition_smtp_protocol' );
-		$user                = get_option( 'webinarignition_smtp_user' );
-		$pass                = get_option( 'webinarignition_smtp_pass' );
-		$can_use_smtp        = (int) get_option( 'webinarignition_smtp_connect' );
-
-		if ( ! empty( $can_use_smtp ) && ! empty( $host ) && ! empty( $port ) && ! empty( $protocol ) && ! empty( $user ) && ! empty( $pass ) ) {
-
-			$phpmailer->IsSMTP();
-			//phpcs:disable
-			$phpmailer->Host = $host;
-			$phpmailer->Port = $port;
-
-			$phpmailer->SMTPAuth   = true;
-			$phpmailer->Username   = $user;
-			$phpmailer->Password   = $pass;
-			$phpmailer->SMTPSecure = $protocol;
-			//phpcs:enable
-		}
-	}
 }
 
 return new WI_Emails();

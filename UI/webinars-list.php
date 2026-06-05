@@ -90,7 +90,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 	<?php if ( $show_tabs ) : ?>
 	<ul class="subsubsub wi-webinars-admin-toolbar__tabs">
 		<li class="all">
-			<a href="<?php echo $wi_webinar_tab_url( 'all' ); ?>" class="<?php echo 'all' === $wi_view ? 'current' : ''; ?>">
+			<a href="<?php echo esc_url( $wi_webinar_tab_url( 'all' ) ); ?>" class="<?php echo esc_attr( 'all' === $wi_view ? 'current' : '' ); ?>">
 				<?php esc_html_e( 'All', 'webinar-ignition' ); ?>
 				<span class="count">(<?php echo esc_html( (string) $count_all ); ?>)</span>
 			</a>
@@ -100,7 +100,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 		</li>
 		<?php if ( $count_active > 0 ) : ?>
 		<li class="wi-view-active">
-			<a href="<?php echo $wi_webinar_tab_url( 'active' ); ?>" class="<?php echo 'active' === $wi_view ? 'current' : ''; ?>">
+			<a href="<?php echo esc_url( $wi_webinar_tab_url( 'active' ) ); ?>" class="<?php echo esc_attr( 'active' === $wi_view ? 'current' : '' ); ?>">
 				<?php esc_html_e( 'Active', 'webinar-ignition' ); ?>
 				<span class="count">(<?php echo esc_html( (string) $count_active ); ?>)</span>
 			</a>
@@ -109,7 +109,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 		<?php endif; ?>
 		<?php if ( $count_draft > 0 ) : ?>
 		<li class="wi-view-draft">
-			<a href="<?php echo $wi_webinar_tab_url( 'draft' ); ?>" class="<?php echo 'draft' === $wi_view ? 'current' : ''; ?>">
+			<a href="<?php echo esc_url( $wi_webinar_tab_url( 'draft' ) ); ?>" class="<?php echo esc_attr( 'draft' === $wi_view ? 'current' : '' ); ?>">
 				<?php esc_html_e( 'Draft', 'webinar-ignition' ); ?>
 				<span class="count">(<?php echo esc_html( (string) $count_draft ); ?>)</span>
 			</a>
@@ -118,7 +118,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 		<?php endif; ?>
 		<?php if ( $count_unlinked > 0 ) : ?>
 		<li class="wi-view-unlinked">
-			<a href="<?php echo $wi_webinar_tab_url( 'unlinked' ); ?>" class="<?php echo 'unlinked' === $wi_view ? 'current' : ''; ?>">
+			<a href="<?php echo esc_url( $wi_webinar_tab_url( 'unlinked' ) ); ?>" class="<?php echo esc_attr( 'unlinked' === $wi_view ? 'current' : '' ); ?>">
 				<?php esc_html_e( 'Unlinked SC', 'webinar-ignition' ); ?>
 				<span class="count">(<?php echo esc_html( (string) $count_unlinked ); ?>)</span>
 			</a>
@@ -127,7 +127,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 		<?php endif; ?>
 		<?php if ( $count_no_sc > 0 ) : ?>
 		<li class="wi-view-no-sc">
-			<a href="<?php echo $wi_webinar_tab_url( 'no_sc' ); ?>" class="<?php echo 'no_sc' === $wi_view ? 'current' : ''; ?>">
+			<a href="<?php echo esc_url( $wi_webinar_tab_url( 'no_sc' ) ); ?>" class="<?php echo esc_attr( 'no_sc' === $wi_view ? 'current' : '' ); ?>">
 				<?php esc_html_e( 'No shortcode', 'webinar-ignition' ); ?>
 				<span class="count">(<?php echo esc_html( (string) $count_no_sc ); ?>)</span>
 			</a>

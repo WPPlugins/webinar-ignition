@@ -33,20 +33,19 @@ $lead_timezone   = isset( $webinar_data->webinar_timezone ) && class_exists( 'Wi
 
 $webinar_type = ( webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
 
-$webinar_duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
-if ( $webinar_duration <= 0 ) {
-	$webinar_duration = 60;
-}
+$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
 
 if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead ) ) {
 	if ( 'live' === $webinar_type ) {
 		$dt = WiEventSchedule::from_campaign_live( $webinar_data );
 		if ( $dt ) {
-			$lead_tz_raw = ! empty( $lead->lead_browser_and_os ) ? (string) $lead->lead_browser_and_os : (string) $webinar_data->webinar_timezone;
+			$lead_tz_raw = class_exists( 'WiCalendarExport' )
+				? WiCalendarExport::resolve_lead_tz( $lead )
+				: ( ! empty( $lead->lead_timezone ) ? (string) $lead->lead_timezone : ( ! empty( $lead->lead_browser_and_os ) ? (string) $lead->lead_browser_and_os : (string) $webinar_data->webinar_timezone ) );
 			$iana        = WiEventSchedule::normalize_tz( $lead_tz_raw );
 			$lead_dtz    = new DateTimeZone( $iana );
 
-			$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
+			$date_format = WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' );
 			$time_format = ! empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' );
 			if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
 				$time_format = get_option( 'time_format', 'H:i' );
@@ -73,11 +72,10 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 			$iana     = WiEventSchedule::normalize_tz( $tz_pick );
 			$lead_dtz = WiEventSchedule::make_dtz( $iana );
 
-			$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
+			$date_format = WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' );
 			$time_format = ! empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' );
-			if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
-				$time_format = get_option( 'time_format', 'H:i' );
-			}
+			$date_format = WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' );
+			$time_format = WiEventSchedule::wi_resolve_display_format( $webinar_data, 'time' );
 
 			$ts              = $dt_fixed->getTimestamp();
 			$date            = WiEventSchedule::format_for_display( $ts, $date_format, $lead_dtz );
@@ -85,7 +83,7 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 			$lead_timezone   = $iana;
 		}
 	} else {
-		$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
+		$date_format = WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' );
 		$date        = WiEventSchedule::get_evergreen_slot_formatted( $webinar_data, $lead, $date_format );
 		$webinarTime = WiEventSchedule::get_evergreen_time_formatted( $webinar_data, $lead, null, false );
 		if ( ! empty( $lead->lead_timezone ) ) {
@@ -94,10 +92,18 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 	}
 }
 
+$wi_ty_data_lead_tz = '';
+if ( ! empty( $lead ) && is_object( $lead ) && ! empty( $lead->lead_timezone ) ) {
+	$wi_ty_data_lead_tz = class_exists( 'WiEventSchedule' )
+		? WiEventSchedule::normalize_tz( (string) $lead->lead_timezone )
+		: trim( (string) $lead->lead_timezone );
+}
+
 ?>
 
 <div class="eventDate ticketSectionNew ts" <?php echo esc_attr( $instantTest ); ?>>
 	<div class="dateIcon">
+		<img class="wi-ty-date-icon-img" src="<?php echo esc_url( $assets . 'images/datebgnew.png' ); ?>" alt="" decoding="async" />
 		<div class="dateMonth">
 		<?php // echo esc_html( webinarignition_get_localized_week_day( $webinar_data, $lead ) ); ?> 
 		</div>
@@ -122,20 +128,21 @@ if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) && is_object( $lead )
 		</div>
 		<div class="dateSubHeadline">
 <?php
-$wi_ty_show_tz = ! empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz;
 $sub = ! empty( $webinar_data->lp_webinar_subheadline )
 	? (string) $webinar_data->lp_webinar_subheadline
-	: trim( $webinarTime . ( $wi_ty_show_tz ? ' ' . $lead_timezone : '' ) );
+	: trim( $webinarTime . '' );
 echo esc_html( $sub );
 ?>
 			·
 			<?php if ( $webinar_duration > 0 ) { ?>
-				<?php
-				/* translators: %s: Webinar duration in minutes. */
-				echo esc_html( sprintf( __( 'Duration: %s minutes', 'webinar-ignition' ), (string) $webinar_duration ) );
-				?>
+				<?php echo esc_html( webinarignition_format_participant_duration_display( $webinar_duration ) ); ?>
 			<?php } ?>
 		</div>
+		<?php if ( '' !== $wi_ty_data_lead_tz ) : ?>
+		<div class="wi-registrant-tz-line" style="display:none" aria-live="polite" data-lead-tz="<?php echo esc_attr( $wi_ty_data_lead_tz ); ?>">
+			<span class="wi-registrant-tz-label" aria-label="<?php echo esc_attr__( 'Timezone', 'webinar-ignition' ); ?>"><span class="wi-registrant-tz-name"></span></span>
+		</div>
+		<?php endif; ?>
 		
 	</div>
 </div>

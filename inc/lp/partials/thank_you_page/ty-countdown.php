@@ -25,6 +25,17 @@ if ( empty( $watch_type ) ) {
 	$watch_type = 'live';
 }
 
+$wi_ty_anchor_attr = '';
+if ( class_exists( 'WiEventSchedule' ) ) {
+	$wi_ty_anchor = WiEventSchedule::ty_countdown_anchor_unix(
+		$webinar_data,
+		( isset( $lead ) && is_object( $lead ) ) ? $lead : null
+	);
+	if ( is_array( $wi_ty_anchor ) && isset( $wi_ty_anchor['target'], $wi_ty_anchor['server'] ) ) {
+		$wi_ty_anchor_attr = ' data-wi-ty-target-unix="' . esc_attr( (string) (int) $wi_ty_anchor['target'] ) . '" data-wi-ty-server-unix="' . esc_attr( (string) (int) $wi_ty_anchor['server'] ) . '"';
+	}
+}
+
 if ( ! $is_public ) {
 	$webinarIdUrl = $webinar_data->hash_id;
 } else {
@@ -32,7 +43,7 @@ if ( ! $is_public ) {
 }
 ?>
 
-<div id="<?php echo esc_attr( $uid ); ?>" data_webinar_id="<?php echo esc_attr( $webinarId ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew ts">
+<div id="<?php echo esc_attr( $uid ); ?>" data_webinar_id="<?php echo esc_attr( $webinarId ); ?>" class="wi-ty-countdown-host tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew ts"<?php echo $wi_ty_anchor_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_attr above. ?>>
 	<?php
 	if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
 		$liveWebinarUrl = $webinar_data->ty_werbinar_custom_url;

@@ -209,7 +209,7 @@ if ( isset( $webinar_data->social_share_links ) && 'disabled' !== $webinar_data-
 			<!-- WEBINAR VIDEO -->
 			<div class="webinarVideo wi_position_relative">
 				<?php 
-if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() ) {
+if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() && function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
     require WEBINARIGNITION_PATH . 'inc/lp/partials/timeout_page/timeout-countdown-five-minutes.php';
 }
 ?>

@@ -12,6 +12,7 @@ jQuery(document).ready(function($) {
         const audience = $('#target_audience').val().trim();
         const goal = $('#primary_goal').val().trim();
         const title = $('#webinar_title').val().trim();
+        const hostName = $('#host_name').val().trim();
 
         // Validation
         if (!title || !audience || !goal) {
@@ -32,6 +33,7 @@ jQuery(document).ready(function($) {
                 target_audience: audience,
                 primary_goal: goal,
 				webinar_title: title,
+                host_name: hostName,
                 nonce: wiAiGen.nonce
             },
             success: function(response) {

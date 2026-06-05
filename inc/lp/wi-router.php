@@ -82,6 +82,7 @@ if ( ! function_exists( 'wi_get_page_mode_for_post' ) ) {
 						'legacy' === $meta
 						&& function_exists( 'wi_post_suggests_gutenberg_registration' )
 						&& wi_post_suggests_gutenberg_registration( $post_id )
+						&& ( ! function_exists( 'wi_campaign_is_hc' ) || ! wi_campaign_is_hc( (int) $campaign_id ) )
 					) {
 						return 'gutenberg';
 					}
@@ -246,6 +247,39 @@ if ( ! function_exists( 'wi_campaign_has_registration_pages' ) ) {
 	}
 }
 
+
+if ( ! function_exists( 'wi_pick_last_campaign_registration_page_id' ) ) {
+	/**
+	 * Prefer highest webinarignition_registration_page_number (Template 3 / big landing), else last list item.
+	 *
+	 * @param int[] $page_ids     Candidate page IDs.
+	 * @param int   $campaign_id  Optional campaign id (unused, reserved).
+	 * @return int Post ID or 0.
+	 */
+	function wi_pick_last_campaign_registration_page_id( $page_ids, $campaign_id = 0 ) {
+		$page_ids = array_values( array_filter( array_map( 'absint', (array) $page_ids ) ) );
+		if ( empty( $page_ids ) ) {
+			return 0;
+		}
+		if ( count( $page_ids ) === 1 ) {
+			return (int) $page_ids[0];
+		}
+		$best_id  = 0;
+		$best_num = -1;
+		foreach ( $page_ids as $pid ) {
+			$num = (int) get_post_meta( $pid, 'webinarignition_registration_page_number', true );
+			if ( $num > $best_num ) {
+				$best_num = $num;
+				$best_id  = (int) $pid;
+			}
+		}
+		if ( $best_id > 0 ) {
+			return $best_id;
+		}
+		return (int) end( $page_ids );
+	}
+}
+
 if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 	/**
 	 * Default registration Page ID from campaign options (fallback: first selected custom_registration_page).
@@ -284,8 +318,10 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 		if ( empty( $cr ) ) {
 			return 0;
 		}
-		$first = (int) reset( $cr );
-		return ( $first > 0 && get_post( $first ) instanceof WP_Post ) ? $first : 0;
+		$last_pick = function_exists( 'wi_pick_last_campaign_registration_page_id' )
+			? wi_pick_last_campaign_registration_page_id( $cr, $campaign_id )
+			: (int) end( $cr );
+		return ( $last_pick > 0 && get_post( $last_pick ) instanceof WP_Post ) ? $last_pick : 0;
 	}
 }
 
@@ -1185,6 +1221,10 @@ if ( ! function_exists( 'wi_get_thankyou_shell_page_mode' ) ) {
 			return 'legacy';
 		}
 
+		if ( function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $webinar_id ) ) {
+			return wi_get_page_mode( $webinar_id );
+		}
+
 		if ( function_exists( 'wi_campaign_has_explicit_gb_configuration' ) && wi_campaign_has_explicit_gb_configuration( $webinar_id ) ) {
 			return 'gutenberg';
 		}
@@ -1243,13 +1283,37 @@ if ( ! function_exists( 'wi_render_thankyou' ) ) {
 			return;
 		}
 
+		if ( is_singular( 'page' ) && function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) {
+			wi_ty_redirect_to_admin_custom_thankyou_if_needed( $webinar_data, $webinar_id );
+			$_wi_custom_ty = ! empty( $webinar_data->custom_thankyou_page ) ? (int) $webinar_data->custom_thankyou_page : 0;
+			if ( $_wi_custom_ty > 0 && (int) get_queried_object_id() !== $_wi_custom_ty ) {
+				return;
+			}
+		}
+		$_wi_dbg_gb_native = function_exists( 'wi_ty_should_render_native_gb_page' ) ? (bool) wi_ty_should_render_native_gb_page( $webinar_id, $webinar_data ) : false;
+		if ( $_wi_dbg_gb_native ) {
+			return;
+		}
+		$_wi_ty_page_id = function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ? (int) wi_resolve_campaign_thankyou_page_id( $webinar_data ) : 0;
+		if ( $_wi_ty_page_id > 0 && function_exists( 'wi_ty_is_native_render_mode' ) && function_exists( 'wi_get_page_mode_for_post' ) ) {
+			$_wi_ty_mode = wi_get_page_mode_for_post( $_wi_ty_page_id, $webinar_id );
+			$_wi_dbg_is_native = (bool) wi_ty_is_native_render_mode( $_wi_ty_mode );
+			$_wi_dbg_qid       = is_singular( 'page' ) ? (int) get_queried_object_id() : 0;
+			$_wi_dbg_queried_is_ty = ( $_wi_dbg_qid > 0 && $_wi_dbg_qid === $_wi_ty_page_id );
+			// Only bail when the queried page IS the resolved native TY page.
+			// Otherwise (e.g. alternate registration slug for the same campaign)
+			// the active theme has no TY blocks for this URL, so render the WI shell.
+			if ( $_wi_dbg_is_native && $_wi_dbg_queried_is_ty ) {
+				return;
+			}
+		}
+
 		$shell_mode = function_exists( 'wi_get_thankyou_shell_page_mode' )
 			? wi_get_thankyou_shell_page_mode( $webinar_id )
 			: wi_get_page_mode( $webinar_id );
 
 		$use_gutenberg_ty = ( 'gutenberg' === $shell_mode )
 			|| ( function_exists( 'wi_is_gb_sc_mode' ) && wi_is_gb_sc_mode( $shell_mode ) );
-
 		if ( $use_gutenberg_ty ) {
 			if ( $preview ) {
 				include WEBINARIGNITION_PATH . 'inc/lp/blocks/thankyou-gutenberg-preview.php';

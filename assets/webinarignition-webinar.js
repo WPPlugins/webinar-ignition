@@ -290,51 +290,237 @@
 				}	
 		}
 
-		$('#wi_test_ar').on('click', function (e) {
-			e.preventDefault();
-			$trigger = $(this);
-			var bkpHtm = $trigger.html();
-			$trigger.html(translations.saving);
-			
-			var ar_test_url = $(this).data('test-url');
-
-			webinarignition_saveIt(
-				function() {
-					$trigger.html(bkpHtm);
-
-					modal({
-						name: $trigger.id + '_modal',
-						head: translations.ar_integration_test,
-						body: '<div style="width:100%; height:100%; padding:16px; overflow:auto">'+
-							'<b>' + translations.in_order_to_test_ar + "<br><br>"+
-							'</b>'+
-							"<li>" + translations.click_the_button + "</li>"+
-							"<li>" + translations.in_the_new_window + "</li>"+
-							"<li>" + translations.if_all_went_well + "</li>"+
-							'</div>',
-						foot: [
-							{
-								'name': translations.test,
-								'callback': function() {
-									window.open(ar_test_url);
-								}
-							},
-							{
-								'name': translations.integration_tutorial,
-								'callback': function() {
-									window.open('https://webinarignition.tawk.help/category/e-mail-marketing-services');
-								}
-							},
-							{
-								'name': translations.done,
-								'callback': function() {
-									modal.exit();
-								}
-							}
-						]
-					});
+		function wiEnsureArFailHelp($card, kind, msg) {
+			var $help = $card.find('.wi-ar-fail-help');
+			if (!$help.length) {
+				$help = $('<div class="wi-ar-fail-help"></div>');
+				$card.append($help);
+			}
+			var html = '';
+			if (kind === 'iframe') {
+				html = '<strong>What to try next</strong><ol>' +
+					'<li>Check Raw HTML — is the AR URL and method correct?</li>' +
+					'<li>Missing hidden fields? Paste your form code again — honeypot and tags fields are auto-imported.</li>' +
+					'<li>Try Server mode — use the server-side test card instead.</li>' +
+					'<li><a href="https://webinarignition.tawk.help/article/mailchimp-integration" target="_blank" rel="noopener">MailChimp integration tutorial</a></li>' +
+					'</ol>';
+			} else {
+				var arUrl = ($('#ar_url').val() || '').toString().trim();
+				var arUrlLi = 'Is the AR URL reachable? Check https, domain, and typos.';
+				if (/^https?:\/\//i.test(arUrl)) {
+					var arUrlEsc = $('<div>').text(arUrl).html();
+					arUrlLi = 'Is the AR URL reachable? <a href="' + arUrlEsc + '" target="_blank" rel="noopener">' + arUrlEsc + '</a> — check https, domain, and typos.';
 				}
-			);
+				html = '<strong>What to try next</strong><ol>' +
+					'<li>' + arUrlLi + '</li>' +
+					'<li>Security or firewall plugin blocking outgoing POST from WordPress?</li>' +
+					'<li>Switch Lead Transfer Mode to Iframe as a fallback.</li>' +
+					'</ol>';
+			}
+			if (msg) {
+				html += '<p>Response: ' + $('<div>').text(msg).html() + '</p>';
+			}
+			$help.html(html).stop(true, true).slideDown(180);
+			return $help;
+		}
+
+		function wiRecommendIframeFallbackTest() {
+			var $iframeCard = $('#wi_ar_card_iframe');
+			if (!$iframeCard.length) {
+				return;
+			}
+			var iframeStatus = ($('#wi_test_iframe_status').text() || '').toLowerCase();
+			if (iframeStatus.indexOf('confirmed') >= 0 && iframeStatus.indexOf('failed') < 0) {
+				return;
+			}
+			var $nudge = $('#wi_ar_iframe_fallback_nudge');
+			if ($nudge.length) {
+				$nudge.stop(true, true).slideDown(180);
+			}
+			$iframeCard.addClass('wi-ar-iframe-nudged');
+			var iframeTop = $iframeCard.offset().top - 100;
+			var viewBottom = $(window).scrollTop() + $(window).height();
+			if ($iframeCard.offset().top > viewBottom - 80) {
+				$('html, body').stop().animate({ scrollTop: Math.max(0, iframeTop) }, 700, 'swing');
+			}
+		}
+
+		function wiHideIframeFallbackNudge() {
+			$('#wi_ar_iframe_fallback_nudge').stop(true, true).slideUp(120);
+			$('#wi_ar_card_iframe').removeClass('wi-ar-iframe-nudged');
+		}
+
+		function wiHideArFailHelp($card) {
+			$card.find('.wi-ar-fail-help').stop(true, true).slideUp(120);
+		}
+
+		function wiArConfirmBtnMeta($b) {
+			var wid = parseInt($b.attr('data-webinar-id') || $b.data('webinarId') || 0, 10);
+			var nonce = ($b.attr('data-nonce') || $b.data('nonce') || '').toString();
+			var result = ($b.attr('data-result') || $b.data('result') || '').toString();
+			return { wid: wid, nonce: nonce, result: result };
+		}
+
+		function wiArResetConfirmBtns($card) {
+			$card.find('.wi-ar-confirm-btn').prop('disabled', false);
+		}
+
+		function wiArCloseConfirmRow($card, kind) {
+			if ('iframe' === kind) {
+				$card.removeClass('iframe-running');
+			} else {
+				$card.removeClass('server-running');
+			}
+			wiArResetConfirmBtns($card);
+		}
+
+		// A254 — Server-side AR test: direct AJAX, no modal, instant status update.
+		$(document).on('click', '#wi_test_ar[data-test-mode="server"]', function (e) {
+			e.preventDefault();
+			var $btn = $(this);
+			var orig = $btn.html();
+			$btn.html(translations.saving || 'Saving…').prop('disabled', true);
+
+			webinarignition_saveIt(function () {
+				var cfg = window.wiArTestCfg || {};
+				if (!cfg.ajaxUrl || !cfg.nonce || !cfg.webinarId) {
+					$btn.html(orig).prop('disabled', false);
+					$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
+					$('#wi_test_server_status').html('<span style="color:#b32d2e;">config missing</span>');
+					return;
+				}
+				var fd = new FormData();
+				fd.append('action', 'wi_test_ar_connection');
+				fd.append('_wpnonce', cfg.nonce);
+				fd.append('webinar_id', cfg.webinarId);
+				fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd })
+					.then(function (r) { return r.json(); })
+					.then(function (res) {
+						$btn.html(orig).prop('disabled', false);
+						var $card = $('#wi_ar_card_server');
+						var data = (res && res.data) ? res.data : {};
+						var probeRan = res && res.success;
+						wiHideArFailHelp($card);
+						if (probeRan && data.needs_confirm) {
+							$('#wi_test_server_icon').html('<span style="color:#dba617; font-size:20px; line-height:1;">\u25CB</span>');
+							var statusHtml = '<span style="color:#856404;">' + (data.message || 'Probe complete') + '</span>';
+							if (data.recommend === 'iframe') {
+								statusHtml += ' <strong>(iframe recommended)</strong>';
+							}
+							if (data.site_pref && data.site_pref.mode && data.esp_host) {
+								statusHtml += '<br><span style="color:#666;">This site previously used ' + data.site_pref.mode + ' for ' + data.esp_host + '</span>';
+							}
+							$('#wi_test_server_status').html(statusHtml);
+							$card.data('wiArProbeSnippet', data.body_snippet || '');
+							$card.addClass('server-running');
+							wiArResetConfirmBtns($card);
+						} else if (probeRan && data.ok) {
+							$('#wi_test_server_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
+							$('#wi_test_server_status').html('<span style="color:#138a36;">' + (data.message || 'success') + '</span>');
+						} else {
+							var msg = data.message ? data.message : 'failed';
+							$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
+							$('#wi_test_server_status').html('<span style="color:#b32d2e;">' + msg + '</span>');
+							wiEnsureArFailHelp($card, 'server', data.body_snippet || msg);
+						}
+					})
+					.catch(function () {
+						$btn.html(orig).prop('disabled', false);
+						$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
+						$('#wi_test_server_status').html('<span style="color:#b32d2e;">network error</span>');
+						wiEnsureArFailHelp($('#wi_ar_card_server'), 'server', 'network error');
+					});
+			});
+		});
+
+		// A254 — Iframe-mode test: legacy flow. Save webinar, open ?artest=1 in new tab,
+		// then show Yes/No confirm row so the admin can record what they saw.
+		$(document).on('click', '#wi_test_ar_iframe', function (e) {
+			e.preventDefault();
+			var $btn = $(this);
+			var orig = $btn.html();
+			$btn.html(translations.saving || 'Saving…').prop('disabled', true);
+			var $card = $btn.closest('.wi-ar-test-card');
+			var testUrl = $card.attr('data-test-url') || $card.data('testUrl') || '';
+
+			webinarignition_saveIt(function () {
+				$btn.html(orig).prop('disabled', false);
+				if (testUrl) { window.open(testUrl, '_blank'); }
+				$card.addClass('iframe-running');
+				wiArResetConfirmBtns($card);
+			});
+		});
+
+		// A254/A263 — Iframe confirm Yes/No → persist via wi_save_lead_transfer_mode endpoint.
+		$(document).on('click', '.wi-ar-confirm-btn[data-confirm-type="iframe"]', function () {
+			var $b = $(this);
+			var $card = $b.closest('.wi-ar-test-card');
+			var meta = wiArConfirmBtnMeta($b);
+			if (!meta.wid || !meta.nonce) return;
+			$card.find('.wi-ar-confirm-btn').prop('disabled', true);
+			var fd = new FormData();
+			fd.append('action', 'wi_save_lead_transfer_mode');
+			fd.append('_wpnonce', meta.nonce);
+			fd.append('webinar_id', meta.wid);
+			fd.append('iframe_test_result', meta.result);
+			fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: fd })
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					if (!res || !res.success) {
+						wiArResetConfirmBtns($card);
+						return;
+					}
+					if ('success' === meta.result) {
+						wiHideArFailHelp($card);
+						wiHideIframeFallbackNudge();
+						$('#wi_test_iframe_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
+						$('#wi_test_iframe_status').html('<span style="color:#138a36;">Confirmed by you just now</span>');
+					} else {
+						$('#wi_test_iframe_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
+						$('#wi_test_iframe_status').html('<span style="color:#b32d2e;">Marked failed by you</span>');
+						wiEnsureArFailHelp($card, 'iframe', '');
+					}
+					wiArCloseConfirmRow($card, 'iframe');
+				})
+				.catch(function () { wiArResetConfirmBtns($card); });
+		});
+
+		// A263 — Server confirm Yes/No → mode + site ESP host memory.
+		$(document).on('click', '.wi-ar-confirm-btn[data-confirm-type="server"]', function () {
+			var $b = $(this);
+			var $card = $b.closest('.wi-ar-test-card');
+			var meta = wiArConfirmBtnMeta($b);
+			if (!meta.wid || !meta.nonce) return;
+			$card.find('.wi-ar-confirm-btn').prop('disabled', true);
+			var fd = new FormData();
+			fd.append('action', 'wi_save_lead_transfer_mode');
+			fd.append('_wpnonce', meta.nonce);
+			fd.append('webinar_id', meta.wid);
+			fd.append('server_test_result', meta.result);
+			fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: fd })
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					if (!res || !res.success) {
+						wiArResetConfirmBtns($card);
+						return;
+					}
+					if ('success' === meta.result) {
+						wiHideArFailHelp($card);
+						$card.removeData('wiArProbeSnippet');
+						$('#wi_test_server_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
+						$('#wi_test_server_status').html('<span style="color:#138a36;">Confirmed — server mode.</span> <span style="color:#1d4f7a;">Recommended: run iframe test as fallback.</span>');
+						$('#wi_lead_transfer_mode_select').val('server');
+						wiRecommendIframeFallbackTest();
+					} else {
+						$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
+						$('#wi_test_server_status').html('<span style="color:#b32d2e;">Use iframe mode — confirmed by you</span>');
+						$('#wi_lead_transfer_mode_select').val('iframe');
+						wiEnsureArFailHelp($card, 'server', $card.data('wiArProbeSnippet') || '');
+						$card.removeData('wiArProbeSnippet');
+					}
+					wiArCloseConfirmRow($card, 'server');
+				})
+				.catch(function () { wiArResetConfirmBtns($card); });
 		});
 		
 		var $thank_you_url = $('input[name="paid_thank_you_url"]'),

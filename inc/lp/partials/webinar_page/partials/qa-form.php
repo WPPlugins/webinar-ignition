@@ -50,7 +50,15 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 	}//end if
 	?>
 
-	<input type="hidden" id="leadID" value="<?php echo !empty($_GET['lid']) ? esc_attr(sanitize_text_field($_GET['lid'])) : ''; ?>">
+	<?php
+	$wi_qa_lead_hash = '';
+	if ( ! empty( $_GET['lid'] ) ) {
+		$wi_qa_lead_hash = sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) );
+	} elseif ( isset( $leadinfo ) && is_object( $leadinfo ) && ! empty( $leadinfo->hash_ID ) ) {
+		$wi_qa_lead_hash = (string) $leadinfo->hash_ID;
+	}
+	?>
+	<input type="hidden" id="leadID" value="<?php echo esc_attr( $wi_qa_lead_hash ); ?>">
 
 	<?php
 	if ( 'chat' === trim($webinar_data->webinar_qa) ) {

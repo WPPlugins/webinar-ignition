@@ -51,7 +51,7 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration hola" style="<?php echo esc_attr( $inline_style ); ?>">
+<div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration hola" data-wi-type="evergreen" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" style="<?php echo esc_attr( $inline_style ); ?>">
 
 	<div class="wiFormGroup wiFormGroup-lg">
 		<?php
@@ -133,9 +133,15 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 				);
 
 				foreach ( $webinar_times as $index => $item ) {
+					$wi_time_value = class_exists( 'WiEventSchedule' )
+						? WiEventSchedule::normalize_time_string( $item )
+						: $item;
+					if ( '' === $wi_time_value ) {
+						continue;
+					}
 					printf(
 						'<option value="%s">%s</option>',
-						esc_html( $item ),
+						esc_attr( $wi_time_value ),
 						esc_html( webinarignition_auto_custom_time( $webinar_data, $item ) )
 					);
 				}
@@ -143,6 +149,12 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 			</select>
 		</div>
 	</div>
+	<?php
+	$wi_tz_line_path = WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/wi-registrant-tz-line.php';
+	if ( file_exists( $wi_tz_line_path ) ) {
+		include $wi_tz_line_path;
+	}
+	?>
 	<input
 		type="hidden"
 		id="timezone_user"

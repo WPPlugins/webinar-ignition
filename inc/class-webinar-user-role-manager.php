@@ -60,6 +60,13 @@ if ( ! class_exists( 'Webinar_User_Role_Manager' ) ) {
 				$capabilities['is_admin'] = true;
 			}
 
+			if ( function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls() ) {
+				$capabilities['is_host'] = true;
+				if ( current_user_can( 'manage_options' ) ) {
+					$capabilities['is_admin'] = true;
+				}
+			}
+
 			return $capabilities;
 		}
 
@@ -74,21 +81,21 @@ if ( ! class_exists( 'Webinar_User_Role_Manager' ) ) {
 		}
 
 		private function webinarignition_validate_support_role() {
+			if ( function_exists( 'wi_console_resolve_access_flags' ) ) {
+				$flags = wi_console_resolve_access_flags( $this->webinar_data, $this->user );
+				return ! empty( $flags['is_support'] );
+			}
 			if ( ! WebinarignitionManager::webinarignition_is_support_enabled( $this->webinar_data ) ) {
 				return false;
 			}
-
-			for ( $x = 1; $x <= $this->webinar_data->support_staff_count; $x++ ) {
-				$member_email_str = 'member_email_' . $x;
-				if ( ! empty( $this->webinar_data->{$member_email_str} ) && $this->user_email === $this->webinar_data->{$member_email_str} ) {
-					return true;
-				}
-			}
-
-			return false;
+			$roles = (array) $this->user->roles;
+			return in_array( 'webinarignition_support', $roles, true );
 		}
 
 		private function webinarignition_validate_host_role() {
+			if ( function_exists( 'wi_user_is_listed_console_host' ) ) {
+				return wi_user_is_listed_console_host( $this->webinar_data, $this->user_email );
+			}
 			if ( ! WebinarignitionManager::webinarignition_is_support_enabled( $this->webinar_data, 'host' ) ) {
 				return false;
 			}

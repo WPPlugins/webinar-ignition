@@ -295,7 +295,8 @@ padding: 0 !important;
 
     background-image: url(../images/link.png);
     background-repeat: no-repeat;
-    background-position: 453px;
+    background-position: 0.75rem center;
+    padding-left: 2.5rem;
 
     font-weight: bold;
 

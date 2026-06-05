@@ -673,3 +673,19 @@
 	font-size: 2rem !important;
 	line-height: 1 !important;
 }
+
+/* HC TY (page-thankyou_cp): webinar / date / host rows — no grey tile fill from theme --base. */
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .ticketSection.ticketSectionNew.ts,
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .eventDate.ticketSectionNew.ts {
+	background: transparent !important;
+	background-color: transparent !important;
+}
+.dateSubHeadline {
+	font-family: inherit, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.eventDate .dateInfo .wi-registrant-tz-line {
+	font-size: 13px;
+	line-height: 1.35;
+	margin-top: 0.25rem;
+}

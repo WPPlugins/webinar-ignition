@@ -376,10 +376,6 @@ class WebinarignitionPowerupsShortcodes {
 				'title' => __( 'Select Webinar page template', 'webinar-ignition' ),
 				'params' => 'webinar&lid=[lead_id]',
 			),
-			'custom_countdown_page' => array(
-				'title' => __( 'Select Webinar Countdown page template', 'webinar-ignition' ),
-				'params' => 'countdown&lid=[lead_id]',
-			),
 			'custom_replay_page' => array(
 				'title' => __( 'Select Webinar Replay page template', 'webinar-ignition' ),
 				'params' => 'replay&lid=[lead_id]',
@@ -394,6 +390,7 @@ class WebinarignitionPowerupsShortcodes {
 	public static function init() {
 		add_shortcode( 'wi_webinar_block', array( 'WebinarignitionPowerupsShortcodes', 'webinarignition_shortcode' ) );
 		add_shortcode( 'webinarignition_footer', array( 'WebinarignitionPowerupsShortcodes', 'webinar_ignition_footer_sc' ) );
+		add_filter( 'widget_text', 'do_shortcode' );
 	}
 
 	public static function webinarignition_show_shortcode_description( $block, $webinar_data, $display = true, $two_col = false ) {
@@ -519,10 +516,11 @@ class WebinarignitionPowerupsShortcodes {
 		if ( ! is_array( $atts ) ) {
 			$atts = array();
 		}
-		if ( is_admin() && isset( $_GET['action'] ) && in_array( (string) $_GET['action'], array( 'architect', 'elementor' ), true ) ) {
-			$_pid = isset( $atts['id'] ) ? (string) $atts['id'] : '';
+		$_wi_sc_block_early = isset( $atts['block'] ) ? (string) $atts['block'] : '';
+		$_wi_sc_id_early    = isset( $atts['id'] ) ? (string) $atts['id'] : '';
+		if ( function_exists( 'webinarignition_is_gutenberg_editor_preview_request' ) && webinarignition_is_gutenberg_editor_preview_request() ) {
 			return function_exists( 'webinarignition_builder_shortcode_placeholder_html' )
-				? webinarignition_builder_shortcode_placeholder_html( 'wi_webinar_block', $_pid )
+				? webinarignition_builder_shortcode_placeholder_html( 'wi_webinar_block', $_wi_sc_id_early, $_wi_sc_block_early )
 				: '';
 		}
 
@@ -586,6 +584,14 @@ class WebinarignitionPowerupsShortcodes {
 		}
 		if ( empty( $id ) ) {
 			$id = isset($atts['id']) ? $atts['id'] : '';
+		}
+
+		if ( function_exists( 'wi_sc_is_invalid_campaign_id_attr' ) && wi_sc_is_invalid_campaign_id_attr( $id ) ) {
+			$_resolved_cid = function_exists( 'wi_sc_resolve_campaign_id_from_page' ) ? wi_sc_resolve_campaign_id_from_page( 0 ) : 0;
+			if ( $_resolved_cid > 0 ) {
+				$id = (string) $_resolved_cid;
+				$params['id'] = $id;
+			}
 		}
 
 		if ( ! empty( $id ) ) {
@@ -720,6 +726,11 @@ class WebinarignitionPowerupsShortcodes {
 				|| in_array( $_wi_sc_pt, array( 'tcb_lightbox', 'tcb_symbol' ), true ) ) {
 				$_wi_sc_wrap_class .= ' wi-sc-form-wrap--flat';
 			}
+			// SC-Custom card rail: ~560px readable column for registration stacks only (not TY/replay/webinar).
+			if ( isset( $shortcode_settings['page'] ) && 'registration' === $shortcode_settings['page']
+				&& false === strpos( $_wi_sc_wrap_class, 'wi-sc-form-wrap--flat' ) ) {
+				$_wi_sc_wrap_class .= ' wi-sc-form-wrap--reg-rail';
+			}
 			$buffer = '<div class="' . esc_attr( $_wi_sc_wrap_class ) . '">' . $buffer . '</div>';
 		}
 
@@ -746,12 +757,18 @@ class WebinarignitionPowerupsShortcodes {
 
 		} catch ( \Throwable $e ) {
 			$_pid = '';
-			if ( is_array( $atts ) && isset( $atts['id'] ) ) {
-				$_pid = (string) $atts['id'];
+			$_pblock = '';
+			if ( is_array( $atts ) ) {
+				if ( isset( $atts['id'] ) ) {
+					$_pid = (string) $atts['id'];
+				}
+				if ( isset( $atts['block'] ) ) {
+					$_pblock = (string) $atts['block'];
+				}
 			}
-			if ( is_admin() && isset( $_GET['action'] ) && in_array( (string) $_GET['action'], array( 'architect', 'elementor' ), true ) ) {
+			if ( function_exists( 'webinarignition_is_gutenberg_editor_preview_request' ) && webinarignition_is_gutenberg_editor_preview_request() ) {
 				return function_exists( 'webinarignition_builder_shortcode_placeholder_html' )
-					? webinarignition_builder_shortcode_placeholder_html( 'wi_webinar_block', $_pid )
+					? webinarignition_builder_shortcode_placeholder_html( 'wi_webinar_block', $_pid, $_pblock )
 					: '';
 			}
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG && function_exists( 'error_log' ) ) {
@@ -879,35 +896,55 @@ class WebinarignitionPowerupsShortcodes {
 			. '">';
 		$hint .= '<a id="wi-sc-anchor-' . $cid_esc . '" style="display:block;height:0;visibility:hidden;" aria-hidden="true"></a>';
 		$hint .= '<strong style="display:block;color:#0f172a;font-size:15px;">' . esc_html__( 'WebinarIgnition — Link this page to your webinar', 'webinar-ignition' ) . '</strong>';
-		/* translators: 1: campaign label e.g. "Webinar #2 (Name)", 2: "Registration" or "Thank You" */
-		$hint .= '<p style="margin:8px 0 10px;color:#0f172a;">' . sprintf(
-			esc_html__( 'This page is showing the %2$s for %1$s, but the page is not yet connected to that webinar in WebinarIgnition. Use the buttons below, or in WordPress open WebinarIgnition, select this webinar, and add the page under the shortcode registration list.', 'webinar-ignition' ),
-			esc_html( $webinar_title_display ),
-			$type_label
-		) . '</p>';
+		if ( 'thankyou' === $page_type ) {
+			/* translators: 1: campaign label e.g. "Webinar #2 (Name)" */
+			$hint .= '<p style="margin:8px 0 10px;color:#0f172a;">' . sprintf(
+				esc_html__( 'This page is showing the Thank You page for %1$s, but it is not yet set as the thank-you page for that webinar. Use the button below to attach it — it will become the only thank-you page for this webinar.', 'webinar-ignition' ),
+				esc_html( $webinar_title_display )
+			) . '</p>';
+		} else {
+			/* translators: 1: campaign label e.g. "Webinar #2 (Name)", 2: "Registration" or "Thank You" */
+			$hint .= '<p style="margin:8px 0 10px;color:#0f172a;">' . sprintf(
+				esc_html__( 'This page is showing the %2$s for %1$s, but the page is not yet connected to that webinar in WebinarIgnition. Use the buttons below, or in WordPress open WebinarIgnition, select this webinar, and add the page under the shortcode registration list.', 'webinar-ignition' ),
+				esc_html( $webinar_title_display ),
+				$type_label
+			) . '</p>';
+		}
 		$hint .= '<p style="margin:0 0 10px;font-size:13px;">'
 			. '<a href="' . esc_url( $campaign_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0b5ed7;font-weight:600;">'
 			. esc_html__( 'Open this webinar in WordPress admin', 'webinar-ignition' )
 			. '</a></p>';
 		$hint .= '<div class="wi-sc-hint-actions">';
-		$hint .= '<button type="button" class="wi-sc-hint-btn wi-sc-do-link"'
-			. ' data-ajax="' . $ajax_url . '"'
-			. ' data-nonce="' . esc_attr( $nonce ) . '"'
-			. ' data-page-id="' . $page_id_esc . '"'
-			. ' data-campaign-id="' . $cid_esc . '"'
-			. ' data-page-type="' . $pt_esc . '"'
-			. ' data-set-default="0">'
-			. esc_html__( 'Link to campaign', 'webinar-ignition' )
-			. '</button>';
-		$hint .= '<button type="button" class="wi-sc-hint-btn wi-sc-do-link"'
-			. ' data-ajax="' . $ajax_url . '"'
-			. ' data-nonce="' . esc_attr( $nonce ) . '"'
-			. ' data-page-id="' . $page_id_esc . '"'
-			. ' data-campaign-id="' . $cid_esc . '"'
-			. ' data-page-type="' . $pt_esc . '"'
-			. ' data-set-default="1">'
-			. esc_html__( 'Link &amp; set as default', 'webinar-ignition' )
-			. '</button>';
+		if ( 'thankyou' === $page_type ) {
+			$hint .= '<button type="button" class="wi-sc-hint-btn wi-sc-do-link"'
+				. ' data-ajax="' . $ajax_url . '"'
+				. ' data-nonce="' . esc_attr( $nonce ) . '"'
+				. ' data-page-id="' . $page_id_esc . '"'
+				. ' data-campaign-id="' . $cid_esc . '"'
+				. ' data-page-type="' . $pt_esc . '"'
+				. ' data-set-default="1">'
+				. esc_html__( 'Attach to webinar and make default', 'webinar-ignition' )
+				. '</button>';
+		} else {
+			$hint .= '<button type="button" class="wi-sc-hint-btn wi-sc-do-link"'
+				. ' data-ajax="' . $ajax_url . '"'
+				. ' data-nonce="' . esc_attr( $nonce ) . '"'
+				. ' data-page-id="' . $page_id_esc . '"'
+				. ' data-campaign-id="' . $cid_esc . '"'
+				. ' data-page-type="' . $pt_esc . '"'
+				. ' data-set-default="0">'
+				. esc_html__( 'Link to campaign', 'webinar-ignition' )
+				. '</button>';
+			$hint .= '<button type="button" class="wi-sc-hint-btn wi-sc-do-link"'
+				. ' data-ajax="' . $ajax_url . '"'
+				. ' data-nonce="' . esc_attr( $nonce ) . '"'
+				. ' data-page-id="' . $page_id_esc . '"'
+				. ' data-campaign-id="' . $cid_esc . '"'
+				. ' data-page-type="' . $pt_esc . '"'
+				. ' data-set-default="1">'
+				. esc_html__( 'Link &amp; set as default', 'webinar-ignition' )
+				. '</button>';
+		}
 		$hint .= '</div>';
 		$hint .= '<p class="wi-sc-hint-msg"></p>';
 		$hint .= '</div>';
@@ -1057,7 +1094,6 @@ document.addEventListener('click',function(e){
 
 		if ( ! empty( $webinar_post_id ) ) {
 			$webinar_data->webinar_id = $webinar_post_id;
-			$webinar_data->ty_id      = $webinar_post_id;
 		}
 
 		$wi_parsed = webinarignition_parse_registration_page_data( $webinarId, $webinar_data );
@@ -1188,7 +1224,6 @@ document.addEventListener('click',function(e){
 
 		if ( ! empty( $webinar_post_id ) ) {
 			$webinar_data->webinar_id = $webinar_post_id;
-			$webinar_data->ty_id = $webinar_post_id;
 		}
 
 		$wi_parsed = webinarignition_parse_registration_page_data( $webinarId, $webinar_data );
@@ -1218,6 +1253,8 @@ document.addEventListener('click',function(e){
 		$window_webinarignition        .= 'window.webinarignition = ' . $wi_json . ';';
 		$window_security                = "window.wiRegJS.ajax_nonce = '" . wp_create_nonce( 'webinarignition_ajax_nonce' ) . "'";
 
+		wp_enqueue_script( 'wi_registrant_tz_js', WEBINARIGNITION_URL . 'assets/wi-registrant-tz.js', array( 'jquery', 'webinarignition_tz_js' ), wi_asset_version( 'assets/wi-registrant-tz.js' ), true );
+
 		wp_enqueue_script( 'webinarignition_registration_js', WEBINARIGNITION_URL . 'inc/lp/js/registration-page.js', array(
 			'jquery',
 			'webinarignition_cookie_js',
@@ -1226,6 +1263,7 @@ document.addEventListener('click',function(e){
 			'webinarignition_frontend_js',
 			'webinarignition_tz_js',
 			'webinarignition_luxon_js',
+			'wi_registrant_tz_js',
 		), wi_asset_version( 'inc/lp/js/registration-page.js' ), true );
 
 		wp_localize_script('webinarignition_registration_js', 'wiRegJS', array(
@@ -1315,6 +1353,29 @@ document.addEventListener('click',function(e){
 		wp_enqueue_style( 'webinarignition_countdown_ty' );
 		wp_enqueue_style( 'webinarignition_webinar_modern' );
 
+		// Thank-you layout (countdown grid + widen .wi-sc-hosted vs webinar-modern 26rem cap). Must load after webinar-modern.
+		if ( ! wp_style_is( 'webinarignition_ty_gutenberg', 'registered' ) && defined( 'WEBINARIGNITION_URL' ) ) {
+			wp_register_style(
+				'webinarignition_ty_gutenberg',
+				WEBINARIGNITION_URL . 'inc/lp/css/ty-gutenberg.css',
+				array(),
+				defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
+			);
+		}
+		if ( ! wp_style_is( 'webinarignition_ty_countdown_grid', 'registered' ) && defined( 'WEBINARIGNITION_URL' ) ) {
+			wp_register_style(
+				'webinarignition_ty_countdown_grid',
+				WEBINARIGNITION_URL . 'inc/lp/css/ty-countdown-grid.css',
+				array( 'webinarignition_ty_gutenberg', 'webinarignition_countdown_ty' ),
+				defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
+			);
+		}
+		wp_enqueue_style( 'webinarignition_ty_gutenberg' );
+		wp_enqueue_style( 'webinarignition_ty_countdown_grid' );
+		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'mark_gb_sc_custom_needs_footer_compact' ) ) ) {
+			WebinarIgnition_Theme_Manager::mark_gb_sc_custom_needs_footer_compact();
+		}
+
 		if ( empty( $webinar_data->custom_templates_styles ) || 'off' !== $webinar_data->custom_templates_styles ) {
 			wp_enqueue_style( 'webinarignition_main_template' );
 		}
@@ -1344,6 +1405,10 @@ document.addEventListener('click',function(e){
 
 		if ( ! empty( $webinar_data->custom_ty_css ) ) {
 			wp_add_inline_style( 'webinarignition_head_style', esc_html( $webinar_data->custom_ty_css ) );
+		}
+
+		if ( function_exists( 'wi_ty_should_use_light_bundle_only' ) && wi_ty_should_use_light_bundle_only() ) {
+			return;
 		}
 
 		// <head> js
@@ -1823,6 +1888,15 @@ document.addEventListener('click',function(e){
 		$webinar_type           = webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live';
 		$tracking_tags_settings = isset( $webinar_data->tracking_tags ) ? $webinar_data->tracking_tags : array();
 		$lead_id                = ! empty( $leadinfo->ID ) ? $leadinfo->ID : '';
+
+		if ( function_exists( 'wi_enqueue_live_host_cta_frontend_assets' ) && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() ) {
+			wi_enqueue_live_host_cta_frontend_assets( $webinar_data, $lead_id, 'webinar', ! empty( $leadinfo ) ? $leadinfo : null );
+			if ( ! wp_script_is( 'webinarignition_webinar_modern_js', 'enqueued' ) ) {
+				wp_enqueue_style( 'webinarignition_webinar_modern' );
+				wp_enqueue_script( 'webinarignition_webinar_modern_js' );
+				wp_enqueue_script( 'webinarignition_backup_js' );
+			}
+		}
 
 		$is_replay_page = 'replay_custom' === $webinarignition_page || 'preview-replay' === $webinarignition_page || 'replay_page' === $webinarignition_page;
 

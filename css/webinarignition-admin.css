@@ -10657,6 +10657,29 @@ a .icon-flip-vertical:before {
 	margin-bottom: 16px;
 }
 
+/* Embedded language streams (tab2): stack intro text above fields on all breakpoints. */
+#wi-embed-language-panel.wi-embed-language-stacked {
+	display: block !important;
+	padding-top: 20px;
+}
+#wi-embed-language-panel.wi-embed-language-stacked::after {
+	content: "";
+	display: table;
+	clear: both;
+}
+#wi-embed-language-panel.wi-embed-language-stacked > .wi-embed-language-intro,
+#wi-embed-language-panel.wi-embed-language-stacked > .wi-embed-language-body,
+#wi_integration_embeded_video #wi-embed-language-panel .wi-embed-language-rows,
+#wi_integration_embeded_video #wi-embed-language-panel .wi-embed-language-body {
+	float: none;
+	width: 100% !important;
+	max-width: 100% !important;
+	border-right: none;
+	padding-right: 0;
+	margin-right: 0;
+	box-sizing: border-box;
+}
+
 /* GDPR + Privacy Policy combined slot (tab3): global .editSection uses flex + .inputTitle/.inputSection use floats — stack vertically here. */
 .section--ar_fields .wi-form-fieldblock-gdpr-combined .editSection {
 	display: block;
@@ -11836,11 +11859,51 @@ table.free_license_table.license_registration_table.free a {
 	font-size: 0.875rem;
 }
 
-/* HTML5 native time input: override centered flex alignment to left-align value */
+/* HTML5 native date/time: left-align like live dashboard (Tab1); overrides .inputField flex center */
+input[type="date"].wi-html5-datepicker,
 input[type="time"].wi-html5-timepicker {
 	justify-content: flex-start;
 	text-align: left;
+	text-align: start;
+	direction: ltr;
+	padding-left: 10px !important;
+	-webkit-padding-start: 10px;
 }
+input[type="date"].wi-html5-datepicker::-webkit-date-and-time-value {
+	text-align: left;
+}
+
+/* Notification schedule: date/time + delivery align with editSection input column */
+.wi-notifications-tab .inputSection input.wi-html5-datepicker,
+.wi-notifications-tab .inputSection input.wi-html5-timepicker,
+.editSection .inputSection input.wi-html5-datepicker,
+.editSection .inputSection input.wi-html5-timepicker {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+	display: block;
+}
+.wi-notifications-tab .wi-mail-notif-delivery-row {
+	padding-top: 12px;
+	border-bottom: none;
+}
+.wi-mail-notif-meta-panel {
+	padding: 12px 14px;
+	background: #f8f9fa;
+	border: 1px solid #e9ecef;
+	border-radius: 6px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: #495057;
+}
+.wi-mail-notif-meta-hint {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: #6c757d;
+}
+.wi-mail-notif-warn { color: #b45309; }
+.wi-mail-notif-err { color: #c92a2a; }
+
 
 .weDashWebinarInner span {
 	display: block;
@@ -12358,6 +12421,12 @@ input[type="time"].wi-html5-timepicker {
 	width: 400px;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.editableSectionHeading.wi-edit-toggle--disabled .wi-heading,
+.editableSectionHeading.wi-edit-toggle--disabled .editableSectionTitleSmall {
+	text-decoration: line-through;
+	opacity: 0.72;
 }
 
 .editableSectionHeading {
@@ -14705,6 +14774,15 @@ a.wi-dashboard-link:hover {
 	cursor: pointer;
 }
 
+.wi_selected_pages_links .wi_webinar_preview_box {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+	width: 100%;
+	box-sizing: border-box;
+}
+
 .wi_webinar_preview_box.checked {
 	background-color: #3a383c;
 	color: white;
@@ -14739,8 +14817,18 @@ a.wi-dashboard-link:hover {
 	opacity: 1 !important;
 }
 
-.wi_selected_pages_links a {
-	float: right;
+.wi_selected_pages_links .wi_webinar_preview_box .wi-reg-page-type-badge,
+.wi_selected_pages_links .wi_webinar_preview_box .wi-reg-page-structure-icons,
+.wi_selected_pages_links .wi_webinar_preview_box > i.icon,
+.wi_selected_pages_links .wi_webinar_preview_box .wi-reg-default-sc-warn {
+	flex-shrink: 0;
+}
+
+.wi_selected_pages_links .wi_webinar_preview_box .wi_page_link {
+	float: none;
+	margin-left: auto;
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .wi_selected_pages_links a:hover {
@@ -14798,6 +14886,22 @@ body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .editabl
 body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .ctrl,
 body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .ctrl {
 	color: rgba(255, 250, 245, 0.95) !important;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .ctrl.wi-list-setup-progress,
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .ctrl.wi-list-setup-progress {
+	color: #1d2327 !important;
+	background: #fff !important;
+	border: 1px solid #c3c4c7 !important;
+	text-shadow: none !important;
+	box-shadow: none;
+}
+
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .ctrl.wi-list-setup-progress.is-complete,
+body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH a .ctrl.wi-list-setup-progress.is-complete {
+	color: #1e4620 !important;
+	background: #edfaef !important;
+	border-color: #46b450 !important;
 }
 
 body.wi-admin-webinars-list .wi-list-apps .editableSectionHeadingDASH .editableSectionWebinarTitle {
@@ -15530,6 +15634,21 @@ body.wi-admin-webinars-list .wi-list-apps .wi-editable-section-icon-wrap {
 }
 .wi-design .wi_design_custom_thankyou_page hr{
 	display: none;
+}
+.wi-ty-admin-toolbar #custom_thankyou_page {
+	width: auto;
+	flex: 1 1 280px;
+	min-width: 200px;
+	max-width: min(100%, 520px);
+	margin-bottom: 0 !important;
+}
+.wi-ty-admin-toolbar .wi-ty-preview-item {
+	flex-shrink: 0;
+}
+.wi-design .wi-ty-admin-toolbar .wi-ty-preview-item a.wi-ty-preview-btn {
+	color: #fff;
+	font-size: 14px;
+	font-weight: 600;
 }
 .wi-gift-bg{
 	border: 1px solid #ddd;
@@ -16842,6 +16961,90 @@ body.wi-admin-webinars-list .wi-list-apps .wi-editable-section-icon-wrap {
 /* A072: HTML5 date/time inputs — left-align value like live Tab1 (Safari/WebKit centers type=date by default). */
 .wp-admin input.wi-html5-datepicker[type="date"],
 .wp-admin input.wi-html5-timepicker[type="time"] {
+	justify-content: flex-start;
+	text-align: left;
 	text-align: start;
 	direction: ltr;
+	padding-left: 10px !important;
+	-webkit-padding-start: 10px;
 }
+.wp-admin input.wi-html5-datepicker[type="date"]::-webkit-date-and-time-value {
+	text-align: left;
+}
+
+/* Tab9 — custom thank-you: ty_countdown is mandatory */
+.wi-ty-sc-required-callout {
+	margin: 0 0 12px;
+	padding: 8px 12px;
+	background: #fcf0f1;
+	border-left: 4px solid #d63638;
+	font-size: 13px;
+	line-height: 1.45;
+}
+.wi-ty-sc-required-badge {
+	display: inline-block;
+	margin-right: 8px;
+	padding: 2px 8px;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #fff;
+	background: #d63638;
+	border-radius: 3px;
+	vertical-align: middle;
+}
+.wi-ty-sc-required-row {
+	grid-column: 1 / -1;
+}
+.wi-ty-sc-required-callout-heading {
+	margin: 0;
+}
+.wi-ty-sc-required-callout .wi-code-example-wrap {
+	margin-top: 10px;
+}
+.wi-ty-sc-required-callout .wi-desc-bottom {
+	display: block;
+}
+
+
+#wi-dashboard-page-previews .wi-page-created-badge {
+	float: right;
+	margin-left: 10px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #46a546;
+	opacity: 0;
+	visibility: hidden;
+	transform: translateX(8px);
+	transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+	white-space: nowrap;
+}
+#wi-dashboard-page-previews .wi-page-created-badge .icon-check {
+	margin-right: 4px;
+}
+#wi-dashboard-page-previews .wi-page-created-badge.is-visible {
+	opacity: 1;
+	visibility: visible;
+	transform: translateX(0);
+}
+
+.wi-form-fieldblock.wi-ar-needs-mapping { outline: 2px solid #d63638; outline-offset: 2px; }
+.wi-form-fieldblock.wi-ar-needs-mapping .field__ar-mapping { border-color: #d63638; }
+.wi-ar-auto-setup-status { margin-top: 8px; padding: 8px 10px; background: #fff8e1; border: 1px solid #ffd76b; border-radius: 3px; font-size: 12px; color: #5c4a00; }
+.wi-ar-fail-help { display: none; margin-top: 10px; margin-left: 28px; padding: 8px 10px; background: #fff8e1; border: 1px solid #ffd76b; border-radius: 3px; font-size: 12px; color: #333; }
+.wi-ar-fail-help ol { margin: 6px 0 0 18px; padding: 0; }
+.wi-ar-fail-help li { margin: 4px 0; }
+.wi-ar-setup-summary { margin: 12px 0; padding: 12px 14px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 5px; font-size: 13px; color: #14532d; opacity: 0; transform: translateY(8px); transition: opacity .4s ease, transform .4s ease; }
+.wi-ar-setup-summary.is-visible { opacity: 1; transform: translateY(0); }
+.wi-ar-setup-summary__loading { color: #5c4a00; font-style: italic; }
+.wi-ar-setup-summary__list { margin: 8px 0 0 0; padding: 0; list-style: none; }
+.wi-ar-setup-summary__line { margin: 6px 0; opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .35s ease; }
+.wi-ar-setup-summary__line.is-visible { opacity: 1; transform: translateY(0); }
+.wi-ar-setup-summary__warn { color: #b45309; }
+.wi-ar-setup-summary__next { margin: 10px 0 0; font-size: 12px; color: #166534; }
+.wi-form-fieldblock.wi-ar-map-pulse .field__ar-mapping { box-shadow: 0 0 0 2px #86efac; transition: box-shadow .3s ease; }
+.wi-auto-video-length-probe-hint { display: block; margin: 10px 0 0; padding: 10px 12px; background: #f0f6fc; border-left: 4px solid #2271b1; font-size: 13px; color: #1d2327; }
+.wi-auto-video-length-probe-hint__title { display: block; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.wi-auto-video-length-probe-hint__apply { font-weight: 600; margin-left: 4px; }
+.editSection.wi-video-length-detected-glow { box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.45); transition: box-shadow 0.35s ease; border-radius: 4px; }

@@ -165,6 +165,16 @@
 	height: 100%;
 }
 
+/* Registration/TY embed (YouTube/Vimeo iframe) — same box as MP4 #wi_ctaVideo. */
+#wi_ctaVideo.wi-cta-video-embed iframe {
+	display: block;
+	width: 100% !important;
+	max-width: 100%;
+	height: 100% !important;
+	min-height: 100%;
+	border: 0;
+}
+
 /* Match thank-you CTA unmute: comfortable tap target; avoid vh height squeezing label */
 #wi_ctaVideo > .wi_videoPlayerUnmute {
 	position: absolute;
@@ -4925,25 +4935,28 @@
     }
     /* #A002/#A004/#A005 — Cap video on mobile; 100ms room needs more vertical room than 16:9 embeds.
        :has() picks integration before JS debounce; overflow + relative CTA avoid sidebar "behind video". */
-    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) {
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) {
       max-height: min(50vh, 50dvh) !important;
       overflow: hidden !important;
     }
     /* #A006: JS is single-source of height for 100ms — CSS cap caused clipping of Join Now
        on participant mobile (admin-bar shrinks effective cap differently than participants). */
     #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout),
-    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) {
+    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox),
+    #webinarContent #webinarVideo:has(#vidBox.wi-embedded-vidbox) {
       max-height: none !important;
-      overflow: hidden !important;
+      overflow: visible !important;
     }
-    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) #vidBox,
-    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)) .webinarVideoCtaCombined {
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) #vidBox,
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) .webinarVideoCtaCombined {
       max-height: min(50vh, 50dvh) !important;
     }
     #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout) #vidBox,
     #webinarContent #webinarVideo:has(.webinarVideoCtaCombined.wi-100ms-layout) .webinarVideoCtaCombined,
     #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) #vidBox,
-    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) .webinarVideoCtaCombined {
+    #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox) .webinarVideoCtaCombined,
+    #webinarContent #webinarVideo:has(#vidBox.wi-embedded-vidbox) #vidBox,
+    #webinarContent #webinarVideo:has(#vidBox.wi-embedded-vidbox) .webinarVideoCtaCombined {
       max-height: none !important;
     }
     #webinarContent #webinarVideo .webinarVideoCtaCombined {
@@ -5005,6 +5018,33 @@
 #vidBox.wi-100ms-vidbox iframe.wi-hms-ready {
   opacity: 1;
 }
+/* Plain iframe embed (auto/live) must not inherit 100ms fade-in (no .wi-hms-ready). */
+#vidBox.wi-100ms-vidbox:not(:has(#wi-hms-root)):not(:has(.wi-hms-root)) > iframe {
+  opacity: 1;
+}
+#vidBox.wi-embedded-vidbox {
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  padding: 0;
+  background: #000;
+}
+#vidBox.wi-embedded-vidbox > iframe {
+  display: block;
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: 100%;
+  height: 100% !important;
+  min-height: 100%;
+  border: 0;
+  opacity: 1;
+}
 /* #A006 splash: dark background fills the gap between DOM-ready and iframe paint */
 #vidBox.wi-100ms-vidbox .wi-hms-root,
 #wi-hms-root {
@@ -5022,7 +5062,7 @@
   pointer-events: none;
 }
 /* Hide overlay as soon as iframe exists (CSS-only, no JS race) */
-#wi-hms-root:has(> iframe) .wi-hms-loading {
+#wi-hms-root:has(> iframe) .wi-hms-loading,
   display: none;
 }
 @keyframes wi-hms-spin {
@@ -5118,6 +5158,24 @@
   display: none !important;
   pointer-events: none !important;
 }
+/* Embedded iframe: pass pointer events through CTA shell when Video Controls = enabled. */
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA {
+  pointer-events: none;
+}
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .cta-overlay-show-icon,
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .cta-overlay-hide-icon,
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .timedUnderArea.hippopotemus > * {
+  pointer-events: auto;
+}
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .timedUnderArea.hippopotemus {
+  pointer-events: none;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 50% !important;
+  bottom: 70px;
+  top: auto !important;
+}
+
 @media (min-width: 992px) {
   /* Match setVideoRatio (100ms): do not vertically center in a full-height #webinarVideo. */
   #webinarVideo .webinarVideoCtaCombined.wi-100ms-layout {
@@ -6700,7 +6758,7 @@ body.wi-wb-registration-landing .wi-sc-hosted .eventDate.wi-live-dates-wrap,
 	box-sizing: border-box;
 }
 
-.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
+.wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
 	padding-left: 1rem !important;
 	padding-right: 1rem !important;
 	box-sizing: border-box !important;
@@ -6712,7 +6770,7 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted .eventDa
 	padding-right: 0;
 }
 
-body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
+body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.wi-live-dates-wrap {
 	padding-left: 0 !important;
 	padding-right: 0 !important;
 }
@@ -6722,6 +6780,21 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted:has(.wi-
 	flex: 1 1 auto;
 	min-width: 0;
 	align-self: center;
+}
+
+/* Live registration (GB + HC): time + duration on one row; TZ + link on the next. */
+.eventDate.wi-live-dates-wrap .dateSubHeadline .wi-registrant-duration {
+	font-family: inherit, sans-serif;
+	font-size: inherit;
+	line-height: inherit;
+}
+.eventDate.wi-live-dates-wrap .wi-registrant-tz-line--live-reg {
+	display: block;
+	line-height: 1.35;
+	margin-top: 0.15rem;
+}
+.eventDate.wi-live-dates-wrap .wi-registrant-tz-line--live-reg .wi-registrant-tz-correct {
+	margin-left: 0.25em;
 }
 
 .eventDate.wi-live-dates-wrap .dateIcon {
@@ -7467,6 +7540,9 @@ height: 43px;
   }
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active.timedUnderArea,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active.additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active[id^=wi-cta-],
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTN] {
     flex: 1 1 0 !important;
     min-height: 0 !important;
@@ -7476,7 +7552,10 @@ height: 43px;
   /* .orderBTNCopy is the inner CTA wrapper between .timedUnderArea and the iframe.
      Without flex on this layer height:100% on the iframe resolves against content-size only. */
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
-  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill {
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy],
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active.additional_autoaction_item > .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active.additional_autoaction_item > [id^=orderBTNCopy] {
     flex: 1 1 0 !important;
     min-height: 0 !important;
     display: flex !important;
@@ -7486,13 +7565,31 @@ height: 43px;
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNArea] {
     flex: 0 0 auto !important;
   }
-  /* wpautop wraps shortcode iframes in <p> — make it flex-transparent */
-  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active p {
+  /* wpautop wraps shortcode iframes in <p> — flex only iframe wrappers, not plain text */
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy] > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy] > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy] > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy] > div:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill > div:has(> [id^="advanced_iframe"]) {
     flex: 1 1 0 !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
     margin: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:not(:has(iframe)):not(:has([id^="advanced_iframe"])),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=orderBTNCopy] > p:not(:has(iframe)):not(:has([id^="advanced_iframe"])),
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active .wi-cta-fill > p:not(:has(iframe)):not(:has([id^="advanced_iframe"])) {
+    display: block !important;
+    flex: none !important;
+    margin: 0 0 1em !important;
   }
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
   body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^=advanced_iframe],
@@ -8333,7 +8430,12 @@ body.wi-wb-registration-landing .wi_registration select.wiFormControl {
   box-sizing: border-box;
 }
 .wi-sc-hosted .eventDate.evergreen-Registration select.wiFormControl,
-.wi-sc-hosted .optinFormArea.optin-form-area select.wiFormControl {
+.wi-sc-hosted #webinarTime select.wi-tz-picker-select.wiFormControl,
+.wi-sc-hosted .eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+.wi-sc-hosted .optinFormArea.optin-form-area select.wiFormControl,
+body.wi-wb-registration-landing .eventDate.evergreen-Registration #webinarTime select.wi-tz-picker-select.wiFormControl,
+body.wi-wb-registration-landing .eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+.eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl {
   display: block !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -8364,7 +8466,7 @@ body.wi-wb-registration-landing .wi-sc-hosted .optinFormArea.optin-form-area {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
-body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+body.wi-wb-registration-landing .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) {
   max-width: min(100%, 26rem);
   margin-left: auto;
   margin-right: auto;
@@ -8391,7 +8493,7 @@ body.wi-wb-registration-landing .wi_registration textarea.wiFormControl {
   overflow-x: auto;
 }
 /* Shortcode-hosted in entry-content: do NOT margin-auto each sibling (date block drifts right vs form). */
-.entry-content .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+.entry-content .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) {
   max-width: min(100%, 26rem);
   margin-left: auto;
   margin-right: auto;
@@ -8478,7 +8580,7 @@ body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergree
  * #A081d Shortcode admin icons column: date block + form share one max-width column so left/right edges align.
  * (Works with or without body.wi-wb-registration-landing.) Stack is out-of-flow when .wi-sc-hosted--admin-fabs (#A100).
  */
-.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) {
+.wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -8488,6 +8590,45 @@ body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergree
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Thank-you / countdown stacks: admin FAB inner wrapper uses full host width (no 26rem “reg card” rail). */
+.wi-sc-hosted--wi-stack-thankyou:has(.wi-sc-design-stack) > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * #A203 — TY stack: fill parent (WPBakery column / theme container), never wider than parent.
+ * Replaces max-width:none (Felix) which ignored VC column width (e.g. HSC 1/6).
+ */
+body.wi-ty-gb-page .wi-sc-hosted--wi-stack-thankyou:has(.wi-ty-countdown-host),
+body.wi-ty-gb-page .wi-sc-hosted--wi-stack-thankyou:has(.wi-ty-countdown-host) > .wi-sc-form-wrap,
+body.wi-ty-gb-page .wi-sc-hosted--wi-stack-thankyou:has(.wi-ty-countdown-host) > div:nth-child(2),
+.entry-content .wi-sc-hosted--wi-stack-thankyou:not(:has(.wi-sc-design-stack)):has(.wi-ty-countdown-host),
+body.wi-ty-gb-page .entry-content .wi-sc-hosted--wi-stack-thankyou:not(:has(.wi-sc-design-stack)):has(.wi-ty-countdown-host) {
+  max-width: 100% !important;
+  min-width: 0;
+  width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+
+body.wi-ty-gb-page .vc_column_container .wi-sc-hosted--wi-stack-thankyou,
+body.wi-ty-gb-page .vc_column-inner .wi-sc-hosted--wi-stack-thankyou,
+body.wi-ty-gb-page .wpb_column .wi-sc-hosted--wi-stack-thankyou {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 
 /*
  * #A294 [wi_grid] + admin FABs: nth-child(2) wraps the shortcode output; the 26rem cap above is for
@@ -8501,8 +8642,8 @@ body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergree
   margin-right: 0 !important;
   box-sizing: border-box;
 }
-.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.evergreen-Registration,
-.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2) > .optinFormArea.optin-form-area {
+.wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2) > .eventDate.evergreen-Registration,
+.wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2) > .optinFormArea.optin-form-area {
   max-width: none !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
@@ -8511,7 +8652,7 @@ body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergree
   padding-right: 1rem !important;
   box-sizing: border-box !important;
 }
-.wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+.wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -8526,16 +8667,16 @@ body.wi-wb-registration-landing .entry-content .wi-sc-hosted .eventDate.evergree
  * Split block layout (e.g. two wp-block-columns): video shortcode lives alone in the left column.
  * The 26rem cap is for a single-column date+form stack — do not shrink the video column vs. the form column.
  */
-.wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
-body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
-.entry-content .wi-sc-hosted:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
+.wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
+body.wi-wb-registration-landing .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)),
+.entry-content .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
   max-width: none !important;
   width: 100% !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
 
-.wi-sc-hosted:has(.wi-sc-design-stack) > div:nth-child(2):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
+.wi-sc-hosted--wi-stack-registration:has(.wi-sc-design-stack) > div:nth-child(2):has(.ctaArea.video):not(:has(.optinFormArea.optin-form-area)) {
   max-width: none !important;
   width: 100% !important;
   margin-left: 0 !important;
@@ -8563,6 +8704,13 @@ body.wi-wb-registration-landing .entry-content .wp-block-columns.wi_no_stack_col
  * #A115 — FSE GB hero (mint row): match width + horizontal inset to the next row (often inner columns are
  * alignfull while hero is alignwide; editor may use spacing--20 on the row vs spacing--60 on cards below).
  */
+body.wi-wb-registration-landing .entry-content .wp-block-group.is-layout-constrained:has(> .wp-block-columns.alignwide.has-accent-5-background-color:has(.ctaArea.video)),
+.entry-content .wp-block-group.is-layout-constrained:has(> .wp-block-columns.alignwide.has-accent-5-background-color:has(.ctaArea.video)) {
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box;
+}
+
 body.wi-wb-registration-landing .entry-content .wp-block-group.is-layout-constrained > .wp-block-columns.alignwide.has-accent-5-background-color:has(.ctaArea.video) {
   /* alignwide can be wider than the next row’s alignfull columns — snap to parent width */
   max-width: 100% !important;
@@ -8661,6 +8809,51 @@ body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.vi
   aspect-ratio: 16 / 9;
   width: 100%;
   box-sizing: border-box;
+}
+
+/*
+ * #A121 — Mint accent-5 hero (reg_video_area | #signup): constrained alignwide group shrinks to opt-in
+ * min-width; video column flex-shrinks to ~58px. Full entry width + non-shrinking video share + taller player.
+ */
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup),
+.entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) {
+  flex-basis: 60% !important;
+  flex-grow: 1 !important;
+  flex-shrink: 0 !important;
+  min-width: min(60%, 20rem) !important;
+  max-width: none !important;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .wi-sc-hosted,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .wi-sc-form-wrap--flat,
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .ctaArea.video,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .wi-sc-hosted,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .wi-sc-form-wrap--flat,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(> .wp-block-column#signup):has(.ctaArea.video) > .wp-block-column:has(.ctaArea.video):not(#signup) .ctaArea.video {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) #wi_ctaVideo,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) #wi_ctaVideo {
+  min-height: clamp(12.5rem, 30vw, 42vh) !important;
+  max-height: min(72vh, 56vw);
+  aspect-ratio: 16 / 9;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+body.wi-wb-registration-landing .entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) #wi_ctaVideoPlayer,
+.entry-content .wp-block-columns.has-accent-5-background-color:has(.ctaArea.video) #wi_ctaVideoPlayer {
+  min-height: clamp(12.5rem, 28vw, 40vh) !important;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 body.wi-wb-registration-landing .entry-content .wp-block-columns:has(.ctaArea.video) #wi_ctaVideoPlayer,
@@ -8771,8 +8964,8 @@ body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block
   }
 }
 
-.wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
-.wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+.wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+.wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
   max-width: none !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
@@ -8784,8 +8977,8 @@ body.wi-wb-registration-landing .entry-content .wp-block-columns:has(> .wp-block
 }
 
 /* Registration landing: restore 1rem inset after the rule above (comes later in cascade). */
-body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
-body.wi-wb-registration-landing .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+body.wi-wb-registration-landing .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+body.wi-wb-registration-landing .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
   padding-left: 1rem !important;
   padding-right: 1rem !important;
   box-sizing: border-box !important;
@@ -8945,8 +9138,41 @@ color: var(--wi-brand-contrast-color);
 .wi-default-reg-page .gdprConsentField label{
   padding-left: 0 !important;
 }
+.gdprConsentField.gdpr-pp.wiFormCheckbox,
+.gdprConsentField.gdpr-tc.wiFormCheckbox,
+.gdprConsentField.gdpr-ml.wiFormCheckbox {
+  display: grid !important;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 8px;
+  margin: 18px 0;
+}
+.gdprConsentField.gdpr-pp input[type="checkbox"],
+.gdprConsentField.gdpr-tc input[type="checkbox"],
+.gdprConsentField.gdpr-ml input[type="checkbox"] {
+  position: static !important;
+  right: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  justify-self: start;
+}
+.gdprConsentField.gdpr-pp label,
+.gdprConsentField.gdpr-tc label,
+.gdprConsentField.gdpr-ml label {
+  padding-left: 0;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.gdprConsentField.gdpr-pp .wi-error-message,
+.gdprConsentField.gdpr-tc .wi-error-message,
+.gdprConsentField.gdpr-ml .wi-error-message {
+  grid-column: 1 / -1;
+}
 .wi-default-reg-page .gdprHeading{
-  padding: 10px 0 !important;
+  padding: 0 !important;
+  margin: 0 0 0.15rem 0 !important;
+  line-height: 1.35 !important;
   color: #434343;
 }
 .wi-default-reg-page .wiSpamMessage{
@@ -8970,7 +9196,49 @@ color: var(--wi-brand-contrast-color);
 .wi-default-reg-page .gdprSectionWrapper a{
   text-decoration: underline !important;
   color: black;
-} 
+}
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-pp.wiFormCheckbox,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-tc.wiFormCheckbox,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-ml.wiFormCheckbox {
+  display: grid !important;
+  grid-template-columns: 1fr minmax(22px, auto) !important;
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 4px;
+  margin: 0 0 0.75rem 0 !important;
+}
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-pp > label,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-tc > label,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-ml > label {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  margin: 0 !important;
+  padding-left: 0 !important;
+  min-width: 0;
+}
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-pp > input[type="checkbox"],
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-tc > input[type="checkbox"],
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-ml > input[type="checkbox"] {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  justify-self: end !important;
+  align-self: start !important;
+  position: static !important;
+  right: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+}
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-pp > .wi-error-message,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-tc > .wi-error-message,
+.wi-default-reg-page .gdprSectionWrapper .gdprConsentField.gdpr-ml > .wi-error-message {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+}
+ 
 .wi-default-reg-page .eventDate{
   background-color: #fff !important;
   padding: 0;
@@ -9768,7 +10036,8 @@ body.wi-wb-registration-landing .tyCountdown .countdown_row {
   gap: 0.35rem;
   width: 100%;
   box-sizing: border-box;
-  overflow-x: auto;
+  /* #A163: grid uses minmax(0,1fr); auto overflow draws a horizontal scrollbar track on TY/WPBakery. */
+  overflow-x: hidden;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   align-items: stretch;
@@ -9902,9 +10171,11 @@ body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon2 {
 }
 
 body.wi-wb-registration-landing .thankyou-page-container .dateIcon {
-  overflow: hidden;
-  background-size: 82% auto !important;
+  overflow: visible;
+  background-size: contain !important;
   background-position: center center !important;
+  background-repeat: no-repeat !important;
+  padding: 3px;
 }
 
 body.wi-wb-registration-landing .thankyou-page-container .ticketInfoIcon,
@@ -10023,7 +10294,8 @@ body.wi-ty-gb-page .wi-ty-gb__col--left .webinarURLArea #webbyURL {
   -webkit-text-fill-color: #000000 !important;
   caret-color: #000000 !important;
   border: 1px solid rgba(15, 23, 42, 0.28) !important;
-  background-position: right 0.75rem center;
+  background-position: left 0.75rem center;
+  padding-left: 2.5rem !important;
   font-weight: 600 !important;
   font-size: clamp(13px, 1.05vw, 15px) !important;
 }
@@ -10399,6 +10671,53 @@ body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineText
   white-space: nowrap;
 }
 
+@media (max-width: 767.98px) {
+  .tyHeadlineLeadRow {
+    overflow-x: visible;
+    overflow-y: visible;
+  }
+  .tyHeadlineLeadRow .tyHeadlineTextStack {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tyHeadlineLeadRow .optinHeadline1,
+  .tyHeadlineLeadRow .wiOptinHeadline1,
+  .tyHeadlineLeadRow .optinHeadline2,
+  .tyHeadlineLeadRow .wiOptinHeadline2 {
+    white-space: normal !important;
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) {
+    overflow-x: visible;
+    overflow-y: visible;
+  }
+  body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineTextStack .optinHeadline2,
+  body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineTextStack .wiOptinHeadline2 {
+    white-space: normal;
+    width: 100%;
+    max-width: 100%;
+  }
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineContainer,
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy {
+    overflow-x: visible;
+  }
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .optinHeadline1,
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .wiOptinHeadline1,
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .optinHeadline2,
+  .page-thankyou_cp .headlineArea.wi-ty-hero .tyHeadlineCopy .wiOptinHeadline2 {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+}
+
 .page-thankyou_cp .mainWrapper {
   background-color: #eceff1;
 }
@@ -10534,6 +10853,13 @@ body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineText
 .page-thankyou_cp .cpTyTwoCol .cpLeftSide {
   border-right: 1px solid rgba(15, 23, 42, 0.08);
   background: linear-gradient(180deg, #fafcfb 0%, #fff 28%);
+}
+
+/* HC TY: webinar / date / host rows — no grey tile fill (theme --wp--preset--color--base). */
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .ticketSection.ticketSectionNew.ts,
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .eventDate.ticketSectionNew.ts {
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 @media (max-width: 768px) {
@@ -10686,18 +11012,18 @@ body.wi-ty-native.page-thankyou_cp[class*="webinar-registration"] .entry-content
  * so it wins over `.wi-sc-hosted > .optinFormArea` padding rules above).
  */
 @media only screen and (max-width: 767px) {
-	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)),
-	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) {
+	body.wi-wb-registration-landing #signup .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)),
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) {
 		padding-left: 1rem !important;
 		padding-right: 1rem !important;
 		box-sizing: border-box !important;
 	}
-	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
-	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
-	body.wi-wb-registration-landing #signup .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area,
-	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
-	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
-	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
+	body.wi-wb-registration-landing #signup .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
+	body.wi-wb-registration-landing #signup .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+	body.wi-wb-registration-landing #signup .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.wi-live-dates-wrap,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .eventDate.evergreen-Registration,
+	body.wi-wb-registration-landing .wi_col_reg_optin_section .wi-sc-hosted--wi-stack-registration:not(:has(.wi-sc-design-stack)) > .optinFormArea.optin-form-area {
 		padding-left: 0 !important;
 		padding-right: 0 !important;
 		margin-left: 0 !important;
@@ -11323,7 +11649,8 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
    Make the <p> wrapper transparent in the flex column so iframe expands
    to the available pane height. Scope: HCR shortcode shell only.
    ===================================================================== */
-.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p,
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> iframe),
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> [id^="advanced_iframe"]),
 .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> iframe),
 .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > div:has(> [id^="advanced_iframe"]) {
   flex: 1 1 0 !important;
@@ -11331,6 +11658,12 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
   flex-direction: column !important;
   min-height: 0 !important;
   margin: 0 !important;
+  padding: 0 !important;
+}
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:not(:has(iframe)):not(:has([id^="advanced_iframe"])) {
+  display: block !important;
+  flex: none !important;
+  margin: 0 0 1em !important;
   padding: 0 !important;
 }
 
@@ -11345,7 +11678,8 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
 }
 
 @media (max-width: 991.98px) {
-  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p {
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> iframe),
+  .wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> [id^="advanced_iframe"]) {
     display: block !important;
     flex: 0 0 auto !important;
   }
@@ -11469,4 +11803,209 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
  */
 body#webinarignition .jetpack-instant-search__overlay {
   display: none !important;
+}
+
+/* Multilingual embedded iframe — language buttons overlay on video */
+#vidBox .wi-embed-lang-wrap,
+#vidBox .wi-embed-lang-wrap.wi-embed-lang-has-overlay {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+#vidBox .wi-embed-lang-player {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+}
+#vidBox .wi-embed-lang-player iframe,
+#vidBox.wi-embedded-vidbox .wi-embed-lang-player iframe {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  height: 100% !important;
+  border: 0;
+}
+#vidBox .wi-embed-lang-switch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 28px 12px 14px;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(26, 30, 46, 0.92) 0%, rgba(26, 30, 46, 0.4) 50%, transparent 100%);
+}
+
+#vidBox .wi-embed-lang-switch.wi-embed-lang-switch--many {
+  max-height: 38%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  align-content: flex-end;
+}
+#vidBox .wi-embed-lang-switch.wi-embed-lang-switch--many .wi-embed-lang-btn {
+  min-width: 72px;
+  padding: 6px 12px !important;
+  font-size: 13px;
+}
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn {
+  pointer-events: auto;
+}
+/* Inactive = dark; active = light (Felix HSC reference) */
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn {
+  min-height: 36px;
+  min-width: 88px;
+  padding: 8px 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 6px !important;
+  background: #1e2433 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-weight: 700;
+}
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn:hover,
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn:focus,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn:hover,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn:focus {
+  background: #252b3d !important;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn.is-active,
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn[aria-pressed="true"],
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn.is-active,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn[aria-pressed="true"] {
+  background: #fff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #1a1e2e !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn.is-active:hover,
+#vidBox .wi-embed-lang-switch .wiButton.wi-embed-lang-btn.is-active:focus,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn.is-active:hover,
+#vidBox .wi-embed-lang-switch .wi-embed-lang-btn.is-active:focus {
+  background: #fff !important;
+  color: #1a1e2e !important;
+}
+body.wp-theme-oxygen-zero #vidBox .wi-embed-lang-player iframe {
+  height: 100% !important;
+}
+
+
+body.wi-wb-registration-landing .wi-registrant-duration,
+body.wi-wb-registration-landing .wi-instant-duration {
+	font-family: inherit, sans-serif;
+	font-size: inherit;
+	line-height: inherit;
+}
+body.wi-wb-registration-landing .wi-registrant-tz-correct {
+	margin-left: 0.35em;
+}
+/* WI participant timezone line (registration + grid) */
+.eventDate .dateInfo .wi-registrant-tz-line,
+#webinarTime .wi-registrant-tz-line,
+body.wi-wb-registration-landing .wi-registrant-tz-line,
+.wi_grid_container .wi-grid-tz-bar {
+	font-size: 13px;
+	font-family: inherit;
+	font-weight: inherit;
+	line-height: 33px;
+	margin-top: 0;
+}
+/* GB/FSE evergreen: TZ line sits directly after last dropdown — tight, no extra row height. */
+body.wi-wb-registration-landing .eventDate.evergreen-Registration .wi-registrant-tz-line {
+	line-height: 1.4;
+	margin-top: 0.2rem;
+	margin-bottom: 0.75rem;
+	padding-top: 0;
+}
+/* The dropdown group right before the tz-line needs no big bottom gap (tz-line carries margin-top).
+   :last-of-type fails (tz-line is also a DIV). Target the group via :has on the parent + the
+   group that is followed by the tz-line stack. Instant Access: the Select-date group precedes it. */
+body.wi-wb-registration-landing .eventDate.evergreen-Registration > .wiFormGroup {
+	padding-bottom: 0;
+	margin-bottom: 0.2rem;
+}
+body.wi-wb-registration-landing .eventDate.evergreen-Registration > .autoSep {
+	display: none;
+	margin: 0;
+}
+body.wi-wb-registration-landing .eventDate.evergreen-Registration #webinarTime > .wiFormGroup {
+	padding-bottom: 0;
+	margin-bottom: 0;
+}
+.eventDate .dateInfo .wi-registrant-tz-line {
+	opacity: 1;
+}
+body.wi-wb-registration-landing .eventDate .dateInfo .wi-registrant-tz-line {
+	font-size: 1.1rem;
+}
+/* HC classic (#webinarignition.wi_registration): TZ trust line — sub-headline; evergreen TZ is outside .dateInfo. */
+body#webinarignition.wi_registration .eventDate.evergreen-Registration {
+	align-items: stretch;
+}
+body#webinarignition.wi_registration .eventDate.evergreen-Registration > .wiFormGroup,
+body#webinarignition.wi_registration .eventDate.evergreen-Registration #webinarTime .wiFormGroup {
+	padding-bottom: 0.35rem;
+}
+body#webinarignition.wi_registration .eventDate .wi-registrant-tz-line,
+body#webinarignition.wi_registration .eventDate .dateInfo .wi-registrant-tz-line {
+	font-size: 13px;
+	line-height: 1.35;
+	margin-top: 0;
+	align-self: stretch;
+	text-align: left;
+	width: 100%;
+	box-sizing: border-box;
+}
+body#webinarignition.wi_registration .eventDate .wi-registrant-duration {
+	font-size: 13px;
+	line-height: 1.35;
+}
+.wi-registrant-tz-correct {
+	text-decoration: underline;
+	cursor: pointer;
+}
+.wi-registrant-tz-picker {
+	display: none !important;
+	margin-top: 0.35rem;
+}
+.wi-registrant-tz-picker.wi-registrant-tz-picker--open {
+	display: block !important;
+}
+.wi-registrant-tz-picker[hidden]:not(.wi-registrant-tz-picker--open) {
+	display: none !important;
+}
+.eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+.wi-sc-form-wrap .eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+body.wi-wb-registration-landing .eventDate .dateInfo .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+.eventDate #webinarTime .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl,
+.wi-sc-form-wrap #webinarTime .wi-registrant-tz-picker select.wi-tz-picker-select.wiFormControl {
+	width: 100% !important;
+	max-width: 100% !important;
+	box-sizing: border-box !important;
+	margin-top: 0.35rem;
+	font-size: 1rem !important;
+	line-height: 1.5 !important;
+	color: var(--wi-fse-neutral-text, var(--wp--preset--color--foreground, #555555)) !important;
+	-webkit-text-fill-color: var(--wi-fse-neutral-text, var(--wp--preset--color--foreground, #555555)) !important;
+	background: var(--wp--preset--color--base, #ffffff) !important;
+	background-color: var(--wp--preset--color--base, #ffffff) !important;
+	border: 1px solid color-mix(in srgb, var(--wi-fse-neutral-text, currentColor) 18%, transparent) !important;
+	border-radius: var(--wi-input-radius, 8px) !important;
+	padding: max(0.55em, 10px) 1em !important;
+	min-height: 2.85em;
+	height: auto !important;
 }

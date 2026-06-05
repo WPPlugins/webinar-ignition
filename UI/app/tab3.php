@@ -16,6 +16,12 @@ if ( !empty( $settings_language ) ) {
 ?>
 <div class="tabber wi-tab-register" id="tab3" style="display: none;">
 
+	<?php 
+if ( function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
+    wi_ar_webhook_test_notice_html( $webinar_data );
+}
+?>
+
 	<div class="titleBar">
 
 		<div class="titleBarText">
@@ -756,15 +762,16 @@ if ( class_exists( 'WI_GRID' ) ) {
 			</div>
 		</div>
 		<?php 
-    webinarignition_display_textarea(
-        $input_get['id'],
-        ( isset( $webinar_data->webinar_desc ) ? $webinar_data->webinar_desc : '' ),
-        esc_html__( 'Webinar Description', 'webinar-ignition' ),
-        'webinar_desc',
-        esc_html__( 'Webinar Description.', 'webinar-ignition' ),
-        ''
-    );
 }
+// Webinar description: registration LP, meta, emails, etc. Shown for all licenses; Grid image stays Plus-only.
+webinarignition_display_textarea(
+    $input_get['id'],
+    ( isset( $webinar_data->webinar_desc ) ? $webinar_data->webinar_desc : '' ),
+    esc_html__( 'Webinar Description', 'webinar-ignition' ),
+    'webinar_desc',
+    esc_html__( 'Webinar Description.', 'webinar-ignition' ),
+    ''
+);
 webinarignition_display_option(
     $input_get['id'],
     $webinar_data->lp_cta_type,
@@ -2208,18 +2215,291 @@ webinarignition_display_option(
     esc_html__( 'By default the AR form will submit date values in MM-DD-YYYY format and in most cases you can leave this at the default setting. But if your AR service requires you to use a different format, you can change it here.', 'webinar-ignition' ),
     'MM-DD-YYYY [MM-DD-YYYY], DD-MM-YYYY [DD-MM-YYYY], YYYY-MM-DD [YYYY-MM-DD]'
 );
-// fix :: ar integration test
+// A254 — 2-step AR test checklist (server + iframe). Replaces single button.
 // --------------------------------------------------------------------------------------
-$ar_save_button = sprintf( '<div style="margin-top:6px; display: inline-block; padding: 10px 20px; background-color: #e64f1d; color: white; text-align: center; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: normal; border: none; width: fit-content;" id="wi_test_ar" data-test-url="%s">%s</div>', add_query_arg( 'artest', 1, WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' ) ), esc_html__( 'Save & Test AR Integration', 'webinar-ignition' ) );
+$wi_ar_test_url = add_query_arg( 'artest', 1, WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' ) );
+$wi_server_ok = ( isset( $webinar_data->server_test_ok ) ? (string) $webinar_data->server_test_ok : '' );
+$wi_iframe_ok = ( isset( $webinar_data->iframe_test_ok ) ? (string) $webinar_data->iframe_test_ok : '' );
+$wi_server_msg = ( isset( $webinar_data->server_test_message ) ? (string) $webinar_data->server_test_message : '' );
+$wi_iframe_at = ( isset( $webinar_data->iframe_test_confirmed_at ) ? (int) $webinar_data->iframe_test_confirmed_at : 0 );
+// A258 — Both cards show "Last tested: X ago" via human_time_diff(); ar_test_last_run is set in wi_ajax_test_ar_connection on success AND failure.
+$wi_server_at = ( isset( $webinar_data->ar_test_last_run ) ? (int) $webinar_data->ar_test_last_run : 0 );
+$wi_server_confirmed_at = ( isset( $webinar_data->server_test_confirmed_at ) ? (int) $webinar_data->server_test_confirmed_at : 0 );
+$wi_esp_site_pref = ( !empty( $webinar_data->ar_url ) && function_exists( 'wi_ar_get_esp_site_pref' ) ? wi_ar_get_esp_site_pref( (string) $webinar_data->ar_url ) : null );
+$wi_esp_host = ( !empty( $webinar_data->ar_url ) && function_exists( 'wi_ar_get_esp_host_from_url' ) ? wi_ar_get_esp_host_from_url( (string) $webinar_data->ar_url ) : '' );
+$wi_icon = function ( $state ) {
+    if ( '1' === (string) $state ) {
+        return '<span style="color:#138a36; font-size:20px; line-height:1;">&#10003;</span>';
+    }
+    if ( 'fail' === (string) $state ) {
+        return '<span style="color:#b32d2e; font-size:20px; line-height:1;">&#10007;</span>';
+    }
+    return '<span style="color:#bbb; font-size:20px; line-height:1;">&#9675;</span>';
+};
 ?>
+<style>
+.wi-ar-test-card{border:1px solid #e0e0e0;border-radius:5px;padding:12px 14px;margin:6px 0;background:#fafafa}
+.wi-ar-test-card .wi-ar-test-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.wi-ar-test-card .wi-ar-test-head strong{font-size:14px}
+.wi-ar-test-card .wi-ar-test-desc{margin-left:28px;color:#666;font-size:12px;margin-bottom:8px}
+.wi-ar-test-btn{padding:10px 20px;background:#e64f1d;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:14px;font-weight:600;line-height:1.4;text-shadow:none !important;margin-left:28px}
+.wi-ar-test-btn:disabled{opacity:0.6;cursor:wait}
+.wi-ar-test-card .wi-ar-test-status{margin-left:10px;font-size:12px;color:#666}
+.wi-ar-iframe-confirm-row{margin-top:10px;margin-left:28px;display:none;padding:8px 10px;background:#fff8e1;border:1px solid #ffd76b;border-radius:3px;font-size:12px}
+.wi-ar-test-card.iframe-running .wi-ar-iframe-confirm-row{display:block}
+.wi-ar-server-confirm-row{margin-top:10px;margin-left:28px;display:none;padding:8px 10px;background:#fff8e1;border:1px solid #ffd76b;border-radius:3px;font-size:12px}
+.wi-ar-test-card.server-running .wi-ar-server-confirm-row{display:block}
+.wi-ar-esp-site-hint{margin:8px 0 10px 0;padding:8px 10px;background:#eef6ff;border:1px solid #b8d4f0;border-radius:3px;font-size:12px;color:#1d4f7a}
+.wi-ar-confirm-btn{padding:6px 12px;background:#138a36;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:12px;font-weight:600;margin-left:6px;text-shadow:none !important}
+.wi-ar-confirm-btn.no{background:#b32d2e}
+.wi-ar-confirm-btn:disabled{opacity:0.45;cursor:not-allowed}
+.wi-ar-fail-help{display:none;margin-top:10px;margin-left:28px;padding:8px 10px;background:#fff8e1;border:1px solid #ffd76b;border-radius:3px;font-size:12px;color:#333}
+.wi-ar-iframe-fallback-nudge{display:none;margin:8px 0 8px 28px;padding:8px 10px;background:#eef6ff;border:1px solid #b8d4f0;border-radius:3px;font-size:12px;color:#1d4f7a}
+.wi-ar-test-card.wi-ar-iframe-nudged{border-color:#0074A2;box-shadow:0 0 0 1px #0074A2}
+</style>
 <div class="wi-banner-wrap">
 		<?php 
-webinarignition_display_info( 
-    esc_html__( 'AR Integration Help', 'webinar-ignition' ),
-    /* translators: %s: HTML button for testing AR integration */
-    sprintf( esc_html__( 'Use the button below to test your AR Integration setup. %s', 'webinar-ignition' ), $ar_save_button )
+webinarignition_display_info( esc_html__( 'AR Integration Help', 'webinar-ignition' ), esc_html__( 'Run both tests to verify your AR integration setup. The server test confirms direct POST works (fast register → thank-you redirect). The iframe test confirms browser-side submission (legacy fallback).', 'webinar-ignition' ) );
+?>
+		<div id="wi-ar-setup-summary" class="wi-ar-setup-summary" hidden aria-live="polite"></div>
+		<div class="wi-ar-test-checklist" id="wi-ar-test-checklist" style="margin:8px 0;">
+
+			<div class="wi-ar-test-card<?php 
+echo ( 'pending' === $wi_server_ok ? ' server-running' : '' );
+?>" id="wi_ar_card_server">
+				<div class="wi-ar-test-head">
+					<span class="wi-ar-test-icon" id="wi_test_server_icon"><?php 
+echo wp_kses_post( $wi_icon( $wi_server_ok ) );
+?></span>
+					<strong><?php 
+esc_html_e( 'Server-side test', 'webinar-ignition' );
+?></strong>
+				</div>
+				<div class="wi-ar-test-desc"><?php 
+esc_html_e( 'Direct POST from this WordPress server to your AR URL. Required for fast (server-mode) lead transfer.', 'webinar-ignition' );
+?></div>
+				<button type="button" id="wi_test_ar" data-test-mode="server" class="wi-ar-test-btn"><?php 
+esc_html_e( 'Save & Test AR Integration', 'webinar-ignition' );
+?></button>
+				<span class="wi-ar-test-status" id="wi_test_server_status">
+					<?php 
+// A258 — show relative time ("3 mins ago") instead of UTC stamp.
+$wi_server_ago = ( $wi_server_at > 0 ? human_time_diff( $wi_server_at, time() ) : '' );
+if ( '1' === $wi_server_ok && $wi_server_at > 0 ) {
+    /* translators: 1: human-readable time difference, 2: HTTP status snippet */
+    printf( esc_html__( 'Last tested: %1$s ago — %2$s', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+} elseif ( 'pending' === $wi_server_ok && $wi_server_at > 0 ) {
+    /* translators: 1: human-readable time difference, 2: HTTP status snippet */
+    printf( esc_html__( 'Last tested: %1$s ago — awaiting your confirmation (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+} elseif ( 'fail' === $wi_server_ok && $wi_server_at > 0 ) {
+    /* translators: 1: human-readable time difference, 2: failure reason */
+    printf( esc_html__( 'Last tested: %1$s ago — failed (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+} else {
+    esc_html_e( 'Last tested: never', 'webinar-ignition' );
+}
+?>
+				</span>
+				<div class="wi-ar-server-confirm-row">
+					<?php 
+esc_html_e( 'Check your ESP list for the test contact (email starts with srv-). Did it arrive?', 'webinar-ignition' );
+?>
+					<button type="button" class="wi-ar-confirm-btn" data-confirm-type="server" data-result="success" data-webinar-id="<?php 
+echo esc_attr( (string) (( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 )) );
+?>" data-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'wi_save_lead_transfer_mode' ) );
+?>"><?php 
+esc_html_e( 'Yes &#10003;', 'webinar-ignition' );
+?></button>
+					<button type="button" class="wi-ar-confirm-btn no" data-confirm-type="server" data-result="fail" data-webinar-id="<?php 
+echo esc_attr( (string) (( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 )) );
+?>" data-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'wi_save_lead_transfer_mode' ) );
+?>"><?php 
+esc_html_e( 'No &#10007;', 'webinar-ignition' );
+?></button>
+				</div>
+			</div>
+
+			<div class="wi-ar-test-card" id="wi_ar_card_iframe" data-test-url="<?php 
+echo esc_attr( $wi_ar_test_url );
+?>">
+				<div class="wi-ar-test-head">
+					<span class="wi-ar-test-icon" id="wi_test_iframe_icon"><?php 
+echo wp_kses_post( $wi_icon( $wi_iframe_ok ) );
+?></span>
+					<strong><?php 
+esc_html_e( 'Iframe-mode test', 'webinar-ignition' );
+?></strong>
+				</div>
+				<div class="wi-ar-test-desc"><?php 
+esc_html_e( 'Opens a test registration in a new tab. Visually confirms the legacy browser-side iframe submission works (compatibility fallback).', 'webinar-ignition' );
+?></div>
+				<div class="wi-ar-iframe-fallback-nudge" id="wi_ar_iframe_fallback_nudge" aria-live="polite"><?php 
+esc_html_e( 'Server mode looks good. Recommended: run the iframe test below as a fallback if server delivery ever fails.', 'webinar-ignition' );
+?></div>
+				<button type="button" id="wi_test_ar_iframe" data-test-mode="iframe" class="wi-ar-test-btn"><?php 
+esc_html_e( 'Save & Test AR Integration', 'webinar-ignition' );
+?></button>
+				<span class="wi-ar-test-status" id="wi_test_iframe_status">
+					<?php 
+// A258 — same relative format as server card.
+$wi_iframe_ago = ( $wi_iframe_at > 0 ? human_time_diff( $wi_iframe_at, time() ) : '' );
+if ( '1' === $wi_iframe_ok && $wi_iframe_at > 0 ) {
+    /* translators: %s: human-readable time difference */
+    printf( esc_html__( 'Last tested: %s ago', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
+} elseif ( 'fail' === $wi_iframe_ok && $wi_iframe_at > 0 ) {
+    /* translators: %s: human-readable time difference */
+    printf( esc_html__( 'Last tested: %s ago — marked failed', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
+} else {
+    esc_html_e( 'Last tested: never', 'webinar-ignition' );
+}
+?>
+				</span>
+				<div class="wi-ar-iframe-confirm-row">
+					<?php 
+esc_html_e( 'In the new tab, click Register and watch for the "AR data submitted!" modal. Did the lead reach its goal?', 'webinar-ignition' );
+?>
+					<button type="button" class="wi-ar-confirm-btn" data-confirm-type="iframe" data-result="success" data-webinar-id="<?php 
+echo esc_attr( (string) (( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 )) );
+?>" data-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'wi_save_lead_transfer_mode' ) );
+?>"><?php 
+esc_html_e( 'Yes &#10003;', 'webinar-ignition' );
+?></button>
+					<button type="button" class="wi-ar-confirm-btn no" data-confirm-type="iframe" data-result="fail" data-webinar-id="<?php 
+echo esc_attr( (string) (( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 )) );
+?>" data-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'wi_save_lead_transfer_mode' ) );
+?>"><?php 
+esc_html_e( 'No &#10007;', 'webinar-ignition' );
+?></button>
+				</div>
+			</div>
+
+		</div>
+		<?php 
+// A263 — Site-level ESP host hint (provider memory, not per form URL).
+if ( $wi_esp_site_pref && !empty( $wi_esp_host ) && !empty( $wi_esp_site_pref['mode'] ) ) {
+    $wi_pref_mode_label = ( 'server' === $wi_esp_site_pref['mode'] ? esc_html__( 'Server (fast)', 'webinar-ignition' ) : esc_html__( 'Iframe (browser)', 'webinar-ignition' ) );
+    $wi_pref_ago = ( !empty( $wi_esp_site_pref['verified_at'] ) ? human_time_diff( (int) $wi_esp_site_pref['verified_at'], time() ) : '' );
+    ?>
+			<div class="wi-ar-esp-site-hint" id="wi_ar_esp_site_hint">
+				<?php 
+    if ( $wi_pref_ago ) {
+        /* translators: 1: ESP host, 2: mode label, 3: time ago */
+        printf(
+            esc_html__( 'On this site, provider %1$s worked best with %2$s mode (confirmed %3$s ago). You can still run both tests.', 'webinar-ignition' ),
+            esc_html( $wi_esp_host ),
+            esc_html( $wi_pref_mode_label ),
+            esc_html( $wi_pref_ago )
+        );
+    } else {
+        /* translators: 1: ESP host, 2: mode label */
+        printf( esc_html__( 'On this site, provider %1$s worked best with %2$s mode. You can still run both tests.', 'webinar-ignition' ), esc_html( $wi_esp_host ), esc_html( $wi_pref_mode_label ) );
+    }
+    ?>
+			</div>
+			<?php 
+}
+// A246 — Lead Transfer Mode UI (Mode dropdown, status, nudge, fallback notice).
+$wi_lead_mode = ( isset( $webinar_data->lead_transfer_mode ) ? (string) $webinar_data->lead_transfer_mode : 'iframe' );
+$wi_test_last_run = ( isset( $webinar_data->ar_test_last_run ) ? (int) $webinar_data->ar_test_last_run : 0 );
+$wi_test_last_res = ( isset( $webinar_data->ar_test_last_result ) ? (string) $webinar_data->ar_test_last_result : '' );
+$wi_fallback_on = !empty( $webinar_data->ar_fallback_activated );
+$wi_ar_updated_at = ( isset( $webinar_data->ar_url_updated_at ) ? (int) $webinar_data->ar_url_updated_at : 0 );
+$wi_show_nudge = !empty( $webinar_data->ar_url ) && (0 === $wi_test_last_run || $wi_ar_updated_at > $wi_test_last_run);
+$wi_webinar_id = ( isset( $webinar_data->id ) ? (int) $webinar_data->id : (( isset( $input_get['id'] ) ? (int) $input_get['id'] : 0 )) );
+?>
+
+		<?php 
+if ( $wi_fallback_on ) {
+    // P6.8 Auto-Fallback notice
+    ?>
+			<div class="notice notice-warning" style="margin: 10px 0; padding: 10px 14px; border-left: 4px solid #d63638;">
+				<p style="margin: 0 0 4px 0;"><strong><?php 
+    esc_html_e( 'Auto-fallback to iframe mode is active for this webinar.', 'webinar-ignition' );
+    ?></strong></p>
+				<p style="margin: 0; font-size: 13px;">
+					<?php 
+    esc_html_e( 'WebinarIgnition switched this webinar to iframe-mode because the AR server was unreachable for 5 consecutive lead deliveries. No leads were lost — iframe is active. Test the connection again to switch back to server-mode.', 'webinar-ignition' );
+    ?>
+					<a href="#wi_test_ar" class="wi-jump-test-btn" style="margin-left:6px; font-weight:600;"><?php 
+    esc_html_e( 'Jump to test button', 'webinar-ignition' );
+    ?> &darr;</a>
+				</p>
+			</div>
+		<?php 
+}
+?>
+
+		<?php 
+if ( $wi_show_nudge ) {
+    // P6.5 Nudge
+    ?>
+			<div class="notice notice-info" style="margin: 10px 0; padding: 10px 14px; border-left: 4px solid #0073aa;">
+				<p style="margin: 0; font-size: 13px;">
+					<strong><?php 
+    esc_html_e( 'AR connection not yet tested for current URL.', 'webinar-ignition' );
+    ?></strong>
+					<?php 
+    esc_html_e( 'Click the test button below to verify delivery and get a Server vs. iframe recommendation.', 'webinar-ignition' );
+    ?>
+					<a href="#wi_test_ar" class="wi-jump-test-btn" style="margin-left:6px; font-weight:600;"><?php 
+    esc_html_e( 'Test now', 'webinar-ignition' );
+    ?> &darr;</a>
+				</p>
+			</div>
+		<?php 
+}
+?>
+
+		<div class="wi-lead-transfer-mode-row" style="margin: 10px 0; padding: 10px 14px; background:#fafafa; border: 1px solid #e5e5e5; border-radius: 4px;">
+			<label for="wi_lead_transfer_mode_select" style="font-weight:600; display:block; margin-bottom:6px;">
+				<?php 
+esc_html_e( 'Lead Transfer Mode:', 'webinar-ignition' );
+?>
+			</label>
+			<select id="wi_lead_transfer_mode_select" name="lead_transfer_mode" data-webinar-id="<?php 
+echo esc_attr( (string) $wi_webinar_id );
+?>" data-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'wi_save_lead_transfer_mode' ) );
+?>" style="min-width:280px;">
+				<option value="iframe" <?php 
+selected( 'iframe', $wi_lead_mode );
+?>><?php 
+esc_html_e( 'iframe (classic, max compatibility)', 'webinar-ignition' );
+?></option>
+				<option value="server" <?php 
+selected( 'server', $wi_lead_mode );
+?>><?php 
+esc_html_e( 'server (fast, AS retry queue, iframe fallback)', 'webinar-ignition' );
+?></option>
+			</select>
+			<span id="wi_lead_transfer_mode_status" style="margin-left:10px; font-size:12px; color:#666;">
+				<?php 
+// A256 — show last actual lead-transfer event (server or iframe mode),
+// stamped on webinarignition_lead_added in inc/wi-lead-async.php.
+$wi_last_send = ( isset( $webinar_data->ar_last_lead_sent_at ) ? (int) $webinar_data->ar_last_lead_sent_at : 0 );
+if ( $wi_last_send > 0 ) {
+    /* translators: %s: human-readable time difference, e.g. "3 hours" */
+    printf( esc_html__( 'Last send: %s ago', 'webinar-ignition' ), esc_html( human_time_diff( $wi_last_send, time() ) ) );
+} else {
+    esc_html_e( 'Last send: never', 'webinar-ignition' );
+}
+?>
+			</span>
+
+			<div style="margin-top:8px; padding:8px 10px; background:#fff8e1; border:1px solid #ffd76b; border-radius:3px; font-size:12px;">
+				<?php 
+printf( 
+    /* translators: %s: opening anchor tag to webhook settings; closes with </a> */
+    esc_html__( 'Webhooks do NOT delay the reg → thank-you redirect. Webhook deliveries run asynchronously after the redirect. %1$sSet them up here.%2$s', 'webinar-ignition' ),
+    '<a href="' . esc_url( admin_url( 'admin.php?page=webinarignition_settings&tab=webhooks' ) ) . '" target="_blank" rel="noopener">',
+    '</a>'
  );
 ?>
+			</div>
+		</div>
 		</div>
 
 		<?php 

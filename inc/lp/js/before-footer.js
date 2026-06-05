@@ -73,7 +73,7 @@
 								lead: "" + $ID + "",
 								webinar_type: bFwebinarData.webinar_type,
 								is_first_question: is_first_question,
-								webinarTime: webinarTime.toFixed()
+								webinarTime: ( webinarTime !== null && isFinite(webinarTime) ? webinarTime.toFixed() : '' )
 						};
 	
 						$("#askQArea").hide();

@@ -88,3 +88,19 @@ function wi_user_can_100ms_autostart_live_preview( $webinar_data = null ) {
 	}
 	return false;
 }
+
+
+/**
+ * @return string
+ */
+function wi_premium_live_admin_watch_upgrade_url() {
+	return '';
+}
+
+/**
+ * @return bool
+ */
+function wi_premium_live_admin_watch_countdown_needs_upgrade_style() {
+	return false;
+}
+

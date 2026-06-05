@@ -97,7 +97,12 @@ if ( ! function_exists( 'wi_ty_native_try_handoff_to_theme' ) ) {
 			return false;
 		}
 		$post_id = (int) get_queried_object_id();
-		if ( $post_id <= 0 || ! function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) || ! wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
+		$is_ty_page = $post_id > 0 && function_exists( 'wi_post_is_thankyou_surface' ) && wi_post_is_thankyou_surface( $post_id, $webinar_data );
+		$_wi_ty_prev = isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! $is_ty_page && $_wi_ty_prev && $post_id > 0 && function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_id ) && wi_ty_native_should_use_gutenberg_shell( (int) $webinar_id ) && wi_ty_native_post_has_content( $post_id ) ) {
+			$is_ty_page = true;
+		}
+		if ( $post_id <= 0 || ! $is_ty_page ) {
 			return false;
 		}
 		if ( ! wi_ty_native_should_use_gutenberg_shell( $webinar_id ) ) {
@@ -139,6 +144,12 @@ if ( ! function_exists( 'wi_mark_lead_confirmed_once' ) ) {
 			return;
 		}
 		if ( get_option( 'webinarignition_lead_confirmed_' . $lead_info->ID ) ) {
+			return;
+		}
+		$webinar_to_map   = get_option( 'wp2leads_itm_webinarignition_webinar_to_map', array() );
+		$wi_ty_wb_key     = absint( $webinar_data->id );
+		$wi_ty_wp2_mapped = is_array( $webinar_to_map ) && ( ! empty( $webinar_to_map[ $wi_ty_wb_key ] ) || ! empty( $webinar_to_map[ (string) $wi_ty_wb_key ] ) );
+		if ( ! $wi_ty_wp2_mapped ) {
 			return;
 		}
 		do_action( 'webinarignition_wp2leads_lead_confirmed', $lead_info->ID, $webinar_data->id );
@@ -211,12 +222,24 @@ if ( ! function_exists( 'wi_ty_native_enqueue_assets' ) ) {
 			return;
 		}
 		$post_id = (int) get_queried_object_id();
-		if ( $post_id <= 0 || ! function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) || ! wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
+		if ( $post_id <= 0 ) {
 			return;
 		}
+		$dedicated_ty = function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $post_id );
 		$cid = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
 		if ( ! $cid ) {
 			$cid = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
+		}
+		if ( ! $cid && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
+			$cid = wi_ty_resolve_campaign_id_for_post( $post_id );
+		}
+		$custom_ty_slot = false;
+		if ( ! $dedicated_ty && $cid > 0 && class_exists( 'WebinarignitionManager' ) ) {
+			$_wi_ty_wd = WebinarignitionManager::webinarignition_get_webinar_data( $cid );
+			$custom_ty_slot = is_object( $_wi_ty_wd ) && ! empty( $_wi_ty_wd->custom_thankyou_page ) && (int) $_wi_ty_wd->custom_thankyou_page === $post_id;
+		}
+		if ( ! $dedicated_ty && ! $custom_ty_slot ) {
+			return;
 		}
 		$wi_ty_public = function_exists( 'wi_ty_native_is_confirmed_ty_request' ) && wi_ty_native_is_confirmed_ty_request();
 		$wi_ty_shell  = $cid && wi_ty_native_should_use_gutenberg_shell( $cid ) && wi_ty_native_post_has_content( $post_id );
@@ -235,7 +258,9 @@ if ( ! function_exists( 'wi_ty_native_enqueue_assets' ) ) {
 			set_query_var( 'webinarignition_page', 'preview_auto_thankyou' );
 		}
 		if ( class_exists( 'WebinarignitionPowerupsShortcodes' ) && method_exists( 'WebinarignitionPowerupsShortcodes', 'webinarignition_enqueue_thankyou_page_script' ) ) {
-			WebinarignitionPowerupsShortcodes::webinarignition_enqueue_thankyou_page_script( $wd );
+			if ( ! function_exists( 'wi_ty_should_use_light_bundle_only' ) || ! wi_ty_should_use_light_bundle_only() ) {
+				WebinarignitionPowerupsShortcodes::webinarignition_enqueue_thankyou_page_script( $wd );
+			}
 		}
 		$assets = WEBINARIGNITION_URL . 'inc/lp/';
 		if ( ! wp_style_is( 'webinarignition_ty_gutenberg', 'registered' ) ) {
@@ -246,7 +271,20 @@ if ( ! function_exists( 'wi_ty_native_enqueue_assets' ) ) {
 				defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
 			);
 		}
+		if ( ! wp_style_is( 'webinarignition_ty_countdown_grid', 'registered' ) ) {
+			$wi_ty_cd_grid_deps = array( 'webinarignition_ty_gutenberg' );
+			if ( wp_style_is( 'webinarignition_countdown_ty', 'registered' ) ) {
+				$wi_ty_cd_grid_deps[] = 'webinarignition_countdown_ty';
+			}
+			wp_register_style(
+				'webinarignition_ty_countdown_grid',
+				$assets . 'css/ty-countdown-grid.css',
+				$wi_ty_cd_grid_deps,
+				defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
+			);
+		}
 		wp_enqueue_style( 'webinarignition_ty_gutenberg' );
+		wp_enqueue_style( 'webinarignition_ty_countdown_grid' );
 	}
 }
 add_action( 'wp_enqueue_scripts', 'wi_ty_native_enqueue_assets', 25 );
@@ -263,16 +301,52 @@ if ( ! function_exists( 'wi_ty_native_body_class' ) ) {
 			return $classes;
 		}
 		$post_id = (int) get_queried_object_id();
-		if ( $post_id <= 0 || ! function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) || ! wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
+		if ( $post_id <= 0 ) {
 			return $classes;
 		}
+
 		$cid = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
 		if ( ! $cid ) {
 			$cid = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
 		}
+		if ( ! $cid && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
+			$cid = (int) wi_ty_resolve_campaign_id_for_post( $post_id );
+		}
+
 		$wi_ty_public = function_exists( 'wi_ty_native_is_confirmed_ty_request' ) && wi_ty_native_is_confirmed_ty_request();
-		$wi_ty_shell  = $cid && wi_ty_native_should_use_gutenberg_shell( $cid ) && wi_ty_native_post_has_content( $post_id );
-		if ( ! $cid || ( ! $wi_ty_public && ! $wi_ty_shell ) ) {
+		$wi_ty_shell  = $cid
+			&& function_exists( 'wi_ty_native_should_use_gutenberg_shell' )
+			&& wi_ty_native_should_use_gutenberg_shell( $cid )
+			&& function_exists( 'wi_ty_native_post_has_content' )
+			&& wi_ty_native_post_has_content( $post_id );
+
+		$dedicated_ty = function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $post_id );
+		$native_ty    = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
+
+		$apply_ty_gb_classes = false;
+		if ( $dedicated_ty ) {
+			// Dedicated thank-you WP page: unchanged — require deep-link or GB shell with content.
+			if ( $cid && ( $wi_ty_public || $wi_ty_shell ) ) {
+				$apply_ty_gb_classes = true;
+			}
+		} elseif ( $cid && class_exists( 'WebinarignitionManager' ) ) {
+			// Custom thank-you page (no webinarignition_thank_you_page meta): classic themes are not FSE,
+			// so $native_ty is false — still mirror TY asset load / body classes for WPBakery + ty-gutenberg.css.
+			// in webinarignition_thank_you_page_scripts so ty-gutenberg.css selectors apply.
+			$wd = WebinarignitionManager::webinarignition_get_webinar_data( $cid );
+			if ( is_object( $wd ) && ! empty( $wd->custom_thankyou_page ) && (int) $wd->custom_thankyou_page === $post_id ) {
+				$apply_ty_gb_classes = true;
+			}
+		}
+		if ( ! $apply_ty_gb_classes && $wi_ty_public && wi_ty_native_post_has_content( $post_id ) ) {
+			$post = get_post( $post_id );
+			$raw  = ( $post instanceof WP_Post ) ? (string) $post->post_content : '';
+			if ( false !== strpos( $raw, '[webinarignition_ty_' ) ) {
+				$apply_ty_gb_classes = true;
+			}
+		}
+
+		if ( ! $apply_ty_gb_classes ) {
 			return $classes;
 		}
 

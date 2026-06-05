@@ -80,6 +80,13 @@
                 this.applyLiveQaDefaultVisibility();
                 this.mountLiveQaAdminToggle();
                 if (mountHostChrome) {
+                    const selfHost = this;
+                    setTimeout(function () {
+                        selfHost.mountLiveQaAdminToggle();
+                    }, 120);
+                    setTimeout(function () {
+                        selfHost.mountLiveQaAdminToggle();
+                    }, 500);
                     setTimeout(() => {
                         const $bar = $('#cta-controls-bar');
                         if ($bar.length && $bar.hasClass('bar-closed')) {
@@ -163,7 +170,6 @@
             $(document).off('click', '.toggle-btn');
             $(document).off('click', '.cta-reload-btn');
             $(document).off('click', '.wi-advanced-iframe-refresh-btn');
-            $(document).off('click', '#wi-live-qa-toggle-btn');
             $(document).off('change', '#wi-live-master-switch-select');
             $(document).off('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]');
         }
@@ -172,11 +178,6 @@
             $(document).on('click', '.wi-advanced-iframe-refresh-btn', (e) => {
                 e.preventDefault();
                 window.location.reload();
-            });
-
-            $(document).on('click', '#wi-live-qa-toggle-btn', (e) => {
-                e.preventDefault();
-                this.toggleLiveQaSidebarVisibility();
             });
 
             $(document).on('change', '#wi-live-master-switch-select', (e) => {
@@ -305,7 +306,7 @@
         setupToggleButtonHandler() {
             $(document).on('click', '.toggle-btn', (e) => {
                 const button = $(e.target).closest('.toggle-btn');
-                if (button.is('#wi-live-qa-toggle-btn') || button.closest('[data-wi-qa-toggle-wrap="1"]').length) {
+                if (button.is('#wi-live-qa-status-badge') || button.closest('[data-wi-qa-status-wrap="1"]').length) {
                     return;
                 }
                 const ctaId = button.closest('.cta-toggle').data('cta-id');
@@ -336,7 +337,7 @@
                 const ctaToggle = button.closest('.cta-toggle');
                 const toggleBtn = ctaToggle.find('.toggle-btn');
                 const ctaId = ctaToggle.data('cta-id');
-                if (ctaToggle.closest('[data-wi-qa-toggle-wrap="1"]').length || ctaId === undefined || ctaId === null || ctaId === '') {
+                if (ctaToggle.closest('[data-wi-qa-status-wrap="1"]').length || ctaId === undefined || ctaId === null || ctaId === '') {
                     return;
                 }
                 // Check if user is premium and this is not the first CTA
@@ -908,7 +909,27 @@
             };
         }
 
+        ensureLiveQaAdminToggleSlot() {
+            if ($('#wi-live-qa-admin-toggle-slot').length) {
+                return;
+            }
+            const $parent = $('#cta-toggle-parent-container');
+            if (!$parent.length || $('#is-user-admin').val() !== '1') {
+                return;
+            }
+            if (!$('#cta-controls-bar').length) {
+                $parent.append(
+                    '<div id="cta-controls-bar" class="bar-closed" aria-hidden="true">' +
+                        '<div id="wi-live-qa-admin-toggle-slot"></div>' +
+                    '</div>'
+                );
+            } else {
+                $('#cta-controls-bar').prepend('<div id="wi-live-qa-admin-toggle-slot"></div>');
+            }
+        }
+
         mountLiveQaAdminToggle() {
+            this.ensureLiveQaAdminToggleSlot();
             const $slot = $('#wi-live-qa-admin-toggle-slot');
             if (!$slot.length) {
                 return;
@@ -920,16 +941,12 @@
             this.ensureWiNodeRelayTooltipBaseCss();
             this.ensureWiNodeRelayTipParsed();
             const t = window.WEBINARIGNITION?.translations || {};
-            const label = t.live_room_chat_toggle || 'Room chat';
-            const onTxt = t.live_room_chat_on || 'Chat: on';
-            const offTxt = t.live_room_chat_off || 'Chat: off';
-            const $qaLis = $('#webinarTabs li.wi-live-qa-sidebar');
-            const $wrap = $('<div class="cta-toggle wi-live-qa-chat-toggle-wrap" data-wi-qa-toggle-wrap="1"></div>');
+            const $wrap = $('<div class="cta-toggle wi-live-qa-chat-toggle-wrap" data-wi-qa-status-wrap="1"></div>');
             const tipPayload = window.WEBINARIGNITION && window.WEBINARIGNITION.wi_node_relay_tip;
             const st = (tipPayload && tipPayload.strings)
                 ? tipPayload.strings
                 : this.relayTipStringsFallback();
-            // Master status + relay "i" always for admins; WI Q&A tab toggle only when a Q&A sidebar tab exists.
+            // Master status + relay "i" always for admins; chat status badge is read-only.
             this.mountMasterSwitchAdminDropdown($wrap);
             this.mount100msLanguageSwitchAdminToggle($wrap);
             {
@@ -972,23 +989,19 @@
                     $ibtn.attr('aria-expanded', 'false');
                 });
             }
-            if ($qaLis.length) {
-                const hidden = $qaLis.first().hasClass('wi-qa-tab-hidden');
-                const statusText = hidden ? offTxt : onTxt;
-                const activeClass = hidden ? '' : ' active';
-                const bg = hidden ? 'rgba(244,67,54,0.45)' : 'rgba(76,175,80,0.5)';
-                const $btn = $(
-                    '<button type="button" id="wi-live-qa-toggle-btn" class="wi-live-qa-toggle-btn tooltip-btn' +
-                        activeClass +
-                        '" style="height: 32px; min-height: 32px; padding: 0 10px; background: ' +
-                        bg +
-                        '; color: #fff; border: none; border-radius: 8px; cursor: pointer;"></button>'
+            {
+                const status = this.getLiveChatStatus();
+                const $badge = $(
+                    '<span id="wi-live-qa-status-badge" class="wi-live-qa-status-badge wi-live-qa-status-badge--' +
+                        status.state +
+                        '" style="display: inline-flex; align-items: center; height: 32px; min-height: 32px; padding: 0 10px; color: #fff; border-radius: 8px; cursor: default; user-select: none;"></span>'
                 );
-                $btn.attr('aria-label', label).attr('aria-pressed', hidden ? 'false' : 'true').removeAttr('title');
-                $btn.append($('<span></span>').text(statusText));
-                $wrap.append($btn);
+                $badge.attr('title', status.tip).css('background', status.bg);
+                $badge.append($('<span></span>').text(this.wiDecodeChatStatusLabel(status.label)));
+                $wrap.append($badge);
             }
             $slot.empty().append($wrap);
+            this.syncLiveQaStatusBadge();
             this.refreshNodeRelayAdminHud();
         }
 
@@ -1045,7 +1058,7 @@
                 this.connectionState = 'failed';
                 this.refreshNodeRelayAdminHud();
                 this.pendingLiveQaToggle = false;
-                $('#wi-live-qa-toggle-btn').prop('disabled', false).removeAttr('aria-busy');
+                this.syncLiveQaStatusBadge();
                 return;
             }
             $.post(ajax, {
@@ -1293,26 +1306,77 @@
             $tip.html(lines.join(''));
         }
 
-        syncLiveQaToggleButtonState(visible) {
-            const $btn = $('#wi-live-qa-toggle-btn');
-            if (!$btn.length) {
+        wiDecodeChatStatusLabel(label) {
+            return String(label || '').replace(/&amp;/g, '&');
+        }
+
+        getLiveChatStatus() {
+            const t = window.WEBINARIGNITION?.translations || {};
+            const hcr = window.WI_HCR || {};
+            const w = window.WEBINARIGNITION?.webinar || this.settings?.webinar || {};
+            const qaType = String(w.webinar_qa || hcr.webinar_qa || '').trim();
+            if (qaType !== 'chat') {
+                return {
+                    state: 'off',
+                    label: t.live_room_chat_status_off || 'Chat: Off',
+                    tip: t.live_room_chat_tip_off || 'Chat Q&A not selected',
+                    bg: 'rgba(158,158,158,0.55)'
+                };
+            }
+            if (this.liveQaSidebarIsVisible()) {
+                return {
+                    state: 'onshow',
+                    label: t.live_room_chat_status_on_show || 'Chat: ON&Show',
+                    tip: t.live_room_chat_tip_on_show || 'Chat enabled in room',
+                    bg: 'rgba(76,175,80,0.5)'
+                };
+            }
+            return {
+                state: 'on',
+                label: t.live_room_chat_status_on || 'Chat: ON',
+                tip: t.live_room_chat_tip_on || 'Chat Q&A selected',
+                bg: 'rgba(255,193,7,0.55)'
+            };
+        }
+
+        syncLiveQaStatusBadge() {
+            const $badge = $('#wi-live-qa-status-badge');
+            if (!$badge.length) {
                 return;
             }
-            const t = window.WEBINARIGNITION?.translations || {};
-            const onTxt = t.live_room_chat_on || 'Chat: on';
-            const offTxt = t.live_room_chat_off || 'Chat: off';
-            $btn.toggleClass('active', !!visible)
-                .attr('aria-pressed', visible ? 'true' : 'false')
-                .css('background', visible ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.45)')
-                .find('span').text(visible ? onTxt : offTxt);
+            const status = this.getLiveChatStatus();
+            $badge
+                .removeClass('wi-live-qa-status-badge--off wi-live-qa-status-badge--on wi-live-qa-status-badge--onshow')
+                .addClass('wi-live-qa-status-badge--' + status.state)
+                .attr('title', status.tip)
+                .css('background', status.bg)
+                .find('span').first().text(this.wiDecodeChatStatusLabel(status.label));
+        }
+
+        syncLiveQaToggleButtonState(visible) {
+            this.syncLiveQaStatusBadge();
         }
 
         liveQaSidebarIsVisible() {
             const $qaLis = $('#webinarTabs li.wi-live-qa-sidebar');
-            if (!$qaLis.length) {
-                return false;
+            if ($qaLis.length) {
+                return !$qaLis.first().hasClass('wi-qa-tab-hidden');
             }
-            return !$qaLis.first().hasClass('wi-qa-tab-hidden');
+            const $hcrSidebar = $('.wi-hcr__sidebar');
+            if ($hcrSidebar.length) {
+                if ($hcrSidebar.hasClass('wi-hcr__sidebar--qa-hidden')) {
+                    return false;
+                }
+                const hcr = window.WI_HCR || {};
+                if (hcr.qa_visible !== undefined && String(hcr.qa_visible) !== '') {
+                    return String(hcr.qa_visible) === '1';
+                }
+            }
+            const w = window.WEBINARIGNITION || {};
+            if (w.wi_live_qa_visibility_set === '1') {
+                return w.wi_live_qa_visible === '1';
+            }
+            return false;
         }
 
         toggleLiveQaSidebarVisibility() {
@@ -1324,8 +1388,6 @@
                 return;
             }
             this.pendingLiveQaToggle = true;
-            const $btn = $('#wi-live-qa-toggle-btn');
-            $btn.prop('disabled', true).attr('aria-busy', 'true');
             const nowHidden = $qaLis.first().hasClass('wi-qa-tab-hidden');
             this.applyLiveQaSidebarVisibility(nowHidden, true);
             this.persistLiveQaSidebarVisibility(nowHidden);
@@ -1419,7 +1481,7 @@
                 }
             }).always(() => {
                 this.pendingLiveQaToggle = false;
-                $('#wi-live-qa-toggle-btn').prop('disabled', false).removeAttr('aria-busy');
+                this.syncLiveQaStatusBadge();
             });
         }
 
@@ -1538,9 +1600,7 @@
                     const positionIcon = this.getCtaPositionIconHtml(positionText);
                     const ctaIds = Object.keys(liveCtas);
                     const isLastCTA = ctaId === ctaIds[ctaIds.length - 1];
-                    // const hasIframe = /<iframe[\s>]/i.test(cta.showHTML || '');
-                    // const hasIframe = this.detectIframeInCTA(cta);
-                    const hasIframe = true;
+                    const hasIframe = this.detectIframeInCTA(cta);
                     // console.log("CTA ID: ", ctaIds);
 
                     // console.log("hasIframe: ", hasIframe);
@@ -1664,6 +1724,11 @@
         /**
          * Socket payloads may use webinar_id and/or id (e.g. webinarID-12).
          */
+        expectedSiteKey() {
+            const c = window.WEBINARIGNITION || {};
+            return String(c.siteKey || c.site_key || '');
+        }
+
         socketPayloadMatchesThisWebinar(data) {
             if (!data || typeof data !== 'object') {
                 return false;
@@ -1672,6 +1737,10 @@
                 ? this.settings.webinar.id
                 : '');
             if (!cur || cur === 'undefined') {
+                return false;
+            }
+            const expectedSk = this.expectedSiteKey();
+            if (expectedSk && data.site_key !== undefined && String(data.site_key) !== expectedSk) {
                 return false;
             }
             if (data.webinar_id !== undefined && String(data.webinar_id) === cur) {
@@ -1799,6 +1868,10 @@
         applyLiveQaVisibilityFromPayload(data) {
             if (data && data.live_qa_visible !== undefined) {
                 const visible = data.live_qa_visible === true || data.live_qa_visible === 1 || data.live_qa_visible === '1';
+                if (window.WEBINARIGNITION) {
+                    window.WEBINARIGNITION.wi_live_qa_visibility_set = '1';
+                    window.WEBINARIGNITION.wi_live_qa_visible = visible ? '1' : '0';
+                }
                 // When the host turns room chat/Q&A on, participants must land on the Q&A tab too
                 // (admin toggle uses forceActivate). Only force-activate on false→true transitions so
                 // routine polling with chat already on does not steal focus from CTAs.
@@ -1818,16 +1891,33 @@
             return !!(el && el.value === '1');
         }
 
+        joinWebinarRoom() {
+            if (!this.socket || !this.settings.webinar || !this.settings.webinar.id) {
+                return;
+            }
+            const payload = { webinar_id: this.settings.webinar.id };
+            const sk = this.expectedSiteKey();
+            if (sk) {
+                payload.site_key = sk;
+            }
+            this.socket.emit('join_webinar', payload);
+        }
+
         emitSocketAuthenticate() {
             if (!this.socket) {
                 return;
             }
             const isAdmin = this.shouldShowSocketAdminToast();
-            this.socket.emit('authenticate', {
+            const auth = {
                 webinar_id: this.settings.webinar.id,
                 nonce: this.settings.nonce,
                 user_role: isAdmin ? 'admin' : 'viewer',
-            });
+            };
+            const sk = this.expectedSiteKey();
+            if (sk) {
+                auth.site_key = sk;
+            }
+            this.socket.emit('authenticate', auth);
         }
 
 
@@ -1840,7 +1930,9 @@
                 : '';
             if (!baseUrl) return;
             const update = () => {
-                fetch(baseUrl + '/presence?webinar_id=' + encodeURIComponent(webinarId), { mode: 'cors' })
+                const sk = this.expectedSiteKey();
+                const presenceQs = 'webinar_id=' + encodeURIComponent(webinarId) + (sk ? '&site_key=' + encodeURIComponent(sk) : '');
+                fetch(baseUrl + '/presence?' + presenceQs, { mode: 'cors' })
                     .then(r => r.ok ? r.json() : null)
                     .then(data => {
                         if (data && typeof data.count === 'number') {
@@ -1921,7 +2013,7 @@
                     this.emitSocketAuthenticate();
                     // Some relay builds do not emit an authenticated ack; join now as a
                     // compatibility fallback and join again on authenticated below.
-                    this.socket.emit('join_webinar', this.settings.webinar.id);
+                    this.joinWebinarRoom();
                     this.refreshNodeRelayAdminHud();
                 });
 
@@ -1930,7 +2022,7 @@
                     this.connectionState = 'authenticated';
                     this.stopPolling();
                     // Join the specific webinar room
-                    this.socket.emit('join_webinar', this.settings.webinar.id);
+                    this.joinWebinarRoom();
                     this.recordInboundFromNode();
                 });
 
@@ -2040,7 +2132,11 @@
                     this.recordInboundFromNode();
                 });
 
-                this.socket.on('webinar_closed', () => {
+                this.socket.on('webinar_closed', (data) => {
+                    const payload = this.normalizeSocketPayload(data);
+                    if (this.socketPayloadHasWebinarScope(payload) && !this.socketPayloadMatchesThisWebinar(payload)) {
+                        return;
+                    }
                     console.log('Webinar closed via Socket.io');
                     window.location.reload();
                 });
@@ -3677,29 +3773,12 @@
         },
 
         /**
-         * Request highest available quality (embed often starts low then ramps; wrong origin also hurts).
+         * Intentional no-op: let YouTube adaptive bitrate choose quality (forced HD caused rebuffering).
          */
         applyPreferredQuality: function (player) {
-            if (!player || typeof player.getAvailableQualityLevels !== 'function') {
-                return;
-            }
-            var levels = player.getAvailableQualityLevels();
-            if (!levels || !levels.length) {
-                return;
-            }
-            var order = ['highres', 'hd1080', 'hd720', 'large', 'medium', 'small'];
-            var chosen = null;
-            for (var i = 0; i < order.length; i++) {
-                if (levels.indexOf(order[i]) !== -1) {
-                    chosen = order[i];
-                    break;
-                }
-            }
-            if (chosen && typeof player.setPlaybackQuality === 'function') {
-                try {
-                    player.setPlaybackQuality(chosen);
-                } catch (e) { /* YouTube may ignore on some streams/devices */ }
-            }
+            /* eslint-disable no-unused-vars */
+            player;
+            /* eslint-enable no-unused-vars */
         },
         
         init: function(videoId, containerId, gdprEnabled) {
@@ -3733,11 +3812,14 @@
             var domain = 'www.youtube-nocookie.com'; // Always use privacy-enhanced mode (Firefox ETP + GDPR)
             var embedUrl = 'https://' + domain + '/embed/' + videoId;
             var pageOrigin = (window.location && window.location.origin) ? window.location.origin : '';
+            var $ytContainer = $('#' + containerId).closest('.youtube-video-container');
+            var controlsBlocked = ($ytContainer.data('wi-video-controls-blocked') == '1');  // eslint-disable-line eqeqeq
+
             var playerVars = {
                     autoplay: 1,
-                    controls: 0,
-                    disablekb: 1,
-                    fs: 0,
+                    controls: controlsBlocked ? 0 : 1,
+                    disablekb: controlsBlocked ? 1 : 0,
+                    fs: controlsBlocked ? 0 : 1,
                     modestbranding: 1,
                     rel: 0,
                     showinfo: 0,
@@ -3753,7 +3835,6 @@
             }
 
             // Read resume settings from the container element (data-wi-* attrs set by PHP).
-            var $ytContainer = $('#' + containerId).closest('.youtube-video-container');
             var wiResumeEnabled = ($ytContainer.data('wi-resume-on-reload') == '1');  // eslint-disable-line eqeqeq
             var wiPhpHardReload = ($ytContainer.data('wi-hard-reload') == '1');       // eslint-disable-line eqeqeq
             var wiWebinarId    = String($ytContainer.data('wi-webinar-id') || '0');
@@ -3774,10 +3855,13 @@
                         iframe.style.width = '100%';
                         // iframe.style.height = 'max(100%, calc(100% / (16.0 / 9.0))) !important';
                         iframe.style.border = 'none';
-                        // Block all pointer events on the iframe — prevents YouTube controls
-                        // from receiving hover/click in all browsers including Safari.
-                        // Mute/unmute is handled via the overlay buttons using the YT API.
-                        iframe.style.pointerEvents = 'none';
+                        if (controlsBlocked) {
+                            iframe.style.pointerEvents = 'none';
+                            self.blockerFor(containerId).show();
+                        } else {
+                            iframe.style.pointerEvents = 'auto';
+                            self.blockerFor(containerId).hide();
+                        }
                         iframe.style.webkitUserSelect = 'none';
                         
                         event.target.setVolume(0);
@@ -3814,21 +3898,12 @@
                         }
                         // ──────────────────────────────────────────────────────────────────
 
-                        self.applyPreferredQuality(event.target);
-                        setTimeout(function () {
-                            self.applyPreferredQuality(event.target);
-                        }, 1200);
-                        setTimeout(function () {
-                            self.applyPreferredQuality(event.target);
-                        }, 3500);
-                        
                         // Show loading indicator initially
                         self.muteUiFor(containerId).find('.loading-indicator').show();
                         
                         // Hide loading and show mute button after video actually starts playing
                         var checkPlaying = setInterval(function() {
                             if (event.target.getPlayerState() === YT.PlayerState.PLAYING) {
-                                self.applyPreferredQuality(event.target);
                                 self.muteUiFor(containerId).find('.loading-indicator').hide();
                                 self.muteUiFor(containerId).find('.mute-unmute-btn').css('display', 'inline-flex');
                                 hasStarted = true;
@@ -3845,9 +3920,6 @@
                         }, 3000);
                     },
                     onStateChange: function(event) {
-                        if (event.data === YT.PlayerState.PLAYING) {
-                            self.applyPreferredQuality(event.target);
-                        }
                         if (event.data === YT.PlayerState.ENDED && window.WiYTResume) {
                             window.WiYTResume.clear(wiWebinarId, videoId);
                             if (wiSaveInterval) { clearInterval(wiSaveInterval); wiSaveInterval = null; }
@@ -3910,7 +3982,6 @@
                     // Unmute the video
                     playerData.player.unMute();
                     playerData.player.setVolume(100);
-                    self.applyPreferredQuality(playerData.player);
                     playerData.isMuted = false;
                     
                     // Hide mute button and show unmute button

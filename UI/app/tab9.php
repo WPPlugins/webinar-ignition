@@ -410,7 +410,7 @@ if ( ! empty( $settings_language ) ) {
 								<?php if ( $wi_hc_view_url ) : ?><a class="button" href="<?php echo esc_url( $wi_hc_view_url ); ?>" target="_blank"><?php esc_html_e( 'View room page', 'webinar-ignition' ); ?></a><?php endif; ?>
 							</p>
 						</div>
-					<?php else : ?>
+					<?php elseif ( defined( 'WI_SHOW_HCR_ROOMS' ) && WI_SHOW_HCR_ROOMS ) : ?>
 						<p class="description wi-high-capacity-gb-room-pending" style="margin-top:10px;"><?php esc_html_e( 'Select HCR GB Room and save once to create the editable Gutenberg room page.', 'webinar-ignition' ); ?></p>
 					<?php endif; ?>
 				</div>
@@ -488,17 +488,30 @@ if ( ! empty( $settings_language ) ) {
 		));
 
 		$pages_options = array();
+		$pages_options_ty = array();
 
 		if (! empty($pages)) {
 			
 			foreach ($pages as $page) {
+				if ( function_exists( 'wi_registration_page_is_selectable_in_admin' ) && ! wi_registration_page_is_selectable_in_admin( $page->ID ) ) {
+					continue;
+				}
 				$url = get_permalink($page->ID);
 				$pages_options[$page->ID] = array(
 					'label' => $page->post_title,
 					'url' 	=> $url,
 				);
 			}
-			
+			$_wi_tab9_cid = ! empty( $input_get['id'] ) ? absint( $input_get['id'] ) : 0;
+			if ( $_wi_tab9_cid > 0 && function_exists( 'wi_get_admin_thankyou_dropdown_pages' ) ) {
+				$_wi_ty_dropdown = wi_get_admin_thankyou_dropdown_pages( $_wi_tab9_cid, $webinar_data, $pages_options );
+				foreach ( $_wi_ty_dropdown['pages'] as $_wi_ty_pid => $_wi_ty_item ) {
+					$pages_options_ty[ (int) $_wi_ty_pid ] = array(
+						'label' => $_wi_ty_item['label'],
+						'url'   => $_wi_ty_item['url'],
+					);
+				}
+			}
 
 			$custom_templates = WebinarignitionPowerupsShortcodes::webinarignition_get_available_templates();
 			
@@ -518,8 +531,6 @@ if ( ! empty( $settings_language ) ) {
 					$available_shortcodes_by_tpl['custom_thankyou_page'][$sh_key] = $sh_data;
 				} elseif ('webinar' 	=== $sh_data['page']) {
 					$available_shortcodes_by_tpl['custom_webinar_page'][$sh_key] = $sh_data;
-				} elseif ('countdown' 	=== $sh_data['page']) {
-					$available_shortcodes_by_tpl['custom_countdown_page'][$sh_key] = $sh_data;
 				} elseif ('replay' 	=== $sh_data['page']) {
 					$available_shortcodes_by_tpl['custom_replay_page'][$sh_key] = $sh_data;
 				} elseif ('closed' 	=== $sh_data['page']) {
@@ -535,9 +546,16 @@ if ( ! empty( $settings_language ) ) {
 
 
 			foreach ($custom_templates as $tpl_id => $tpl_data) {
+				if ( 'custom_thankyou_page' === $tpl_id && $_wi_tab9_cid > 0 && function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $_wi_tab9_cid ) ) {
+					continue;
+				}
 				$tpl_selected_data = ! empty($webinar_data->{$tpl_id}) ? $webinar_data->{$tpl_id} : '';
 				$shortcodes = ! empty($available_shortcodes_by_tpl[$tpl_id]) ? $available_shortcodes_by_tpl[$tpl_id] : array();
 				$tpl_data_help = isset($tpl_data['help']) ? $tpl_data['help'] : '';
+				$tpl_placeholder = ( 'custom_thankyou_page' === $tpl_id )
+					? esc_html__( 'Default thank-you page (auto)', 'webinar-ignition' )
+					: esc_html__( '-- select page --', 'webinar-ignition' );
+				$_wi_tpl_pages_options = ( 'custom_thankyou_page' === $tpl_id ) ? $pages_options_ty : $pages_options;
 				webinarignition_display_template_dropdown_options(
 					$webinar_data,
 					$input_get['id'],
@@ -545,10 +563,10 @@ if ( ! empty( $settings_language ) ) {
 					$tpl_data['title'],
 					$tpl_id,
 					$tpl_data_help,
-					$pages_options,
+					$_wi_tpl_pages_options,
 					$tpl_data['params'],
 					$shortcodes,
-					esc_html__('-- select page --', 'webinar-ignition')
+					$tpl_placeholder
 				);
 			}
 

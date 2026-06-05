@@ -71,16 +71,24 @@ if ( ! class_exists( 'WI_HCR_Router' ) ) {
 				$cp = wi_webinar_cookie_get_participant( $webinar_id );
 				$has_cookie = ! empty( $cp ) && ! empty( $cp->ID );
 			}
-			$has_lid = false;
+			$has_lid  = false;
+			$lid_raw  = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+			$lid_norm = trim( rawurldecode( $lid_raw ) );
 			if ( ! $is_admin && ! $has_cookie ) {
-				$lid_raw  = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
-				$lid_norm = trim( rawurldecode( $lid_raw ) );
 				if ( '' !== $lid_norm && 0 !== strcasecmp( $lid_norm, '[lead_id]' ) ) {
-					$lead    = function_exists( 'webinarignition_get_lead_info' )
-						? webinarignition_get_lead_info( $lid_raw, $webinar_data, false )
-						: null;
+					if ( function_exists( 'wi_resolve_participant_lead' ) ) {
+						$lead = wi_resolve_participant_lead( $lid_raw, $webinar_data, true );
+					} elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
+						$lead = webinarignition_get_lead_info( $lid_raw, $webinar_data, false );
+					} else {
+						$lead = null;
+					}
 					$has_lid = ! empty( $lead ) && is_object( $lead );
 				}
+			}
+			if ( ! $has_lid && '' !== $lid_norm && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lid_norm ) && function_exists( 'wi_resolve_participant_lead' ) ) {
+				$wi_stub_lead = wi_resolve_participant_lead( $lid_norm, $webinar_data, true );
+				$has_lid      = is_object( $wi_stub_lead );
 			}
 			if ( ! $is_admin && ! $has_cookie && ! $has_lid ) {
 				$reg_url = '';
@@ -102,10 +110,8 @@ if ( ! class_exists( 'WI_HCR_Router' ) ) {
 
 			// Preview lid injection.
 			if ( isset( $_GET['preview'] ) && ! isset( $_GET['lid'] ) && current_user_can( 'edit_pages' ) ) {
-				$preview_lid = function_exists( 'wi_get_preview_fallback_lead_hash_for_campaign' )
-					? wi_get_preview_fallback_lead_hash_for_campaign( $webinar_id, $webinar_data )
-					: '11111';
-				$_GET['lid']        = sanitize_text_field( $preview_lid ?: '11111' );
+				$preview_lid = function_exists( 'wi_host_preview_lid' ) ? wi_host_preview_lid() : '11111';
+				$_GET['lid']        = sanitize_text_field( $preview_lid );
 				$_GET['live']       = '1';
 				$_GET['webinar']    = '1';
 				$_GET['watch_type'] = 'live';

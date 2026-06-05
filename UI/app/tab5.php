@@ -245,14 +245,22 @@ webinarignition_display_edit_toggle(
 </div>
 
 <?php
+$_wi_t5_campaign_id = 0;
+if ( is_object( $webinar_data ) && ! empty( $webinar_data->id ) ) {
+	$_wi_t5_campaign_id = (int) $webinar_data->id;
+} elseif ( ! empty( $ID ) ) {
+	$_wi_t5_campaign_id = (int) $ID;
+}
+?>
+<?php if ( ! function_exists( 'wi_is_gb' ) || ! wi_is_gb( $_wi_t5_campaign_id ) ) : ?>
 
+<?php
 webinarignition_display_edit_toggle(
 	'remove-sign',
 	esc_html__( 'Webinar Closed Copy', 'webinar-ignition' ),
 	'we_edit_replay_closed',
 	esc_html__( 'Copy / Settings for the closed page - when the replay has expired...', 'webinar-ignition' )
 );
-
 ?>
 
 <div id="we_edit_replay_closed" class="we_edit_area">
@@ -266,6 +274,8 @@ webinarignition_display_edit_toggle(
 	);
 	?>
 </div>
+
+<?php endif; ?>
 
 <div class="bottomSaveArea">
 	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e( 'Save & Update', 'webinar-ignition' ); ?></a>

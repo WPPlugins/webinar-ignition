@@ -78,6 +78,13 @@ if ( ! class_exists( 'WI_HCR_Renderer' ) ) {
 			$video_kind  = $is_100ms ? '100ms' : 'youtube';
 			$video_class = 'wi-hcr__video wi-hcr__video--' . $video_kind;
 
+			global $leadinfo;
+			$leadinfo = null;
+			$wi_hcr_lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '';
+			if ( '' !== $wi_hcr_lid && function_exists( 'wi_resolve_participant_lead' ) ) {
+				$leadinfo = wi_resolve_participant_lead( $wi_hcr_lid, $webinar_data, true );
+			}
+
 			ob_start();
 			if ( '' !== $btn_css_vars ) {
 				echo '<style id="wi-hcr-btn-vars">' . $btn_css_vars . '</style>'; // phpcs:ignore

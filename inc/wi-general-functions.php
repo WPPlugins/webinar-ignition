@@ -105,6 +105,152 @@ if ( ! function_exists( 'wi_get_imprint_page' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_normalize_cta_smart_quotes' ) ) {
+	/**
+	 * Replace curly/smart quotes in CTA HTML so [advanced_iframe] attrs parse correctly.
+	 *
+	 * @param string $html CTA HTML or shortcode string.
+	 * @return string
+	 */
+	function wi_normalize_cta_smart_quotes( $html ) {
+		if ( ! is_string( $html ) || '' === $html ) {
+			return $html;
+		}
+		return str_replace(
+			array( "\xe2\x80\x9c", "\xe2\x80\x9d", "\xe2\x80\x98", "\xe2\x80\x99" ),
+			array( '"', '"', "'", "'" ),
+			$html
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_cta_content_should_skip_wpautop' ) ) {
+	/**
+	 * wpautop breaks [advanced_iframe] shortcodes and Freemius checkout embeds in CTA tabs.
+	 *
+	 * @param string $html CTA HTML before autop.
+	 * @return bool
+	 */
+	function wi_cta_content_should_skip_wpautop( $html ) {
+		if ( ! is_string( $html ) || '' === $html ) {
+			return false;
+		}
+		if ( preg_match( '/\[advanced_iframe\b/i', $html ) ) {
+			return true;
+		}
+		if ( preg_match( '/<iframe[^>]*src\s*=\s*[\'"]https:\/\/checkout\.freemius\.com\//i', $html ) ) {
+			return true;
+		}
+		if ( preg_match( '/\[advanced_iframe[^>]*src=[\'"]https:\/\/checkout\.freemius\.com\//i', $html ) ) {
+			return true;
+		}
+		return (bool) preg_match( '/<(p|div|h[1-6]|ul|ol|li|table|blockquote|figure|span|br)[\s>\/]/i', $html );
+	}
+}
+
+
+if ( ! function_exists( 'wi_cta_normalize_tawk_embed_markup' ) ) {
+	/**
+	 * TN sidebar CTAs: raw Tawk <script> does not run via jQuery .html(); use Advanced iFrame shortcode.
+	 *
+	 * @param string $html CTA HTML from console.
+	 * @return string
+	 */
+	function wi_cta_normalize_tawk_embed_markup( $html ) {
+		if ( ! is_string( $html ) || '' === $html ) {
+			return $html;
+		}
+		if ( false === stripos( $html, 'tawk' ) ) {
+			return $html;
+		}
+		$html = preg_replace( '/\.setAttribute\s*\(\s*[\'\"]crossorigin[\'\"]\s*,\s*[\'\"]\*[\'\"]\s*\)\s*;?/i', '', $html );
+		$prop = '';
+		$wid  = '';
+		if ( preg_match( '/embed\.tawk\.to\/([a-f0-9]+)\/([a-z0-9]+)/i', $html, $m ) ) {
+			$prop = $m[1];
+			$wid  = $m[2];
+		} elseif ( preg_match( '/tawk\.to\/chat\/([a-f0-9]+)\/([a-z0-9]+)/i', $html, $m ) ) {
+			$prop = $m[1];
+			$wid  = $m[2];
+		}
+		if ( '' === $prop || '' === $wid ) {
+			return $html;
+		}
+		$canonical = '[advanced_iframe src="https://tawk.to/chat/' . $prop . '/' . $wid . '" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]';
+		if ( preg_match( '/<script|createElement\s*\(\s*[\'\"]script|\[advanced_iframe/i', $html ) ) {
+			return $canonical;
+		}
+		return $html;
+	}
+}
+
+if ( ! function_exists( 'wi_cta_needs_advanced_iframe_wrapper' ) ) {
+	/**
+	 * Auto-wrap only when embed/iframe content needs Advanced iFrame isolation — not plain TinyMCE text.
+	 *
+	 * @param string $html CTA HTML.
+	 * @return bool
+	 */
+	function wi_cta_needs_advanced_iframe_wrapper( $html ) {
+		if ( ! is_string( $html ) || '' === trim( $html ) ) {
+			return false;
+		}
+		if ( preg_match( '/\[advanced_iframe\b/i', $html ) ) {
+			return false;
+		}
+		if ( preg_match( '/<iframe\b/i', $html ) ) {
+			return true;
+		}
+		if ( preg_match( '/\[amelia/i', $html ) ) {
+			return true;
+		}
+		if ( preg_match( '/<(embed|object)\b/i', $html ) ) {
+			return true;
+		}
+		return (bool) preg_match( '/(youtube\.com|youtu\.be|vimeo\.com|wistia\.|calendly\.com|checkout\.freemius\.com|tawk\.to|embed\.tawk\.to)/i', $html );
+	}
+}
+
+if ( ! function_exists( 'wi_enqueue_advanced_iframe_parent_assets' ) ) {
+	/**
+	 * Ensure Advanced iFrame parent JS (aiProcessMessage) loads on live CTA pages.
+	 * Poll/AJAX-expanded CTAs do not trigger the plugin's post-content shortcode enqueue.
+	 *
+	 * @return void
+	 */
+	function wi_enqueue_advanced_iframe_parent_assets() {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$ai_main = 'advanced-iframe/advanced-iframe.php';
+		$ai_pro  = 'advanced-iframe-pro/advanced-iframe-pro.php';
+		if ( ! is_plugin_active( $ai_main ) && ! is_plugin_active( $ai_pro ) ) {
+			return;
+		}
+		$plugin_rel = is_plugin_active( $ai_main ) ? $ai_main : $ai_pro;
+		$options    = get_option( 'advancediFrameAdminOptions', array() );
+		$version    = ! empty( $options['version_counter'] ) ? $options['version_counter'] : '1';
+		$dep        = ( ! empty( $options['load_jquery'] ) && 'true' === $options['load_jquery'] ) ? array( 'jquery' ) : array();
+		$footer     = ( ! empty( $options['include_scripts_in_footer'] ) && 'true' === $options['include_scripts_in_footer'] );
+		if ( ! wp_script_is( 'ai-js', 'registered' ) ) {
+			wp_register_script( 'ai-js', plugins_url( 'js/ai.min.js', $plugin_rel ), $dep, $version, $footer );
+			wp_localize_script(
+				'ai-js',
+				'MyAjax',
+				array(
+					'ajaxurl'  => admin_url( 'admin-ajax.php' ),
+					'security' => wp_create_nonce( 'aip-parameter-nonce' ),
+				)
+			);
+		}
+		wp_enqueue_script( 'ai-js' );
+		if ( ! wp_script_is( 'ai-external-js', 'registered' ) ) {
+			wp_register_script( 'ai-external-js', plugins_url( 'js/ai_external.js', $plugin_rel ), array_merge( $dep, array( 'ai-js' ) ), $version, false );
+		}
+		wp_enqueue_script( 'ai-external-js' );
+	}
+}
+
 if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 	function webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc = '' ) {
 

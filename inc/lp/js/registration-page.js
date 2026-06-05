@@ -411,13 +411,14 @@
             $.each(gdprFields, function(index, gdpr_field) {
                 var $gdprField = $scope.find('.gdpr-' + gdpr_field + ' input[type="checkbox"]');
                 if( $gdprField.length > 0 ) {
-                    if( $gdprField.attr('required') && $gdprField.is(':checked') === false ) {
-                        $gdprField.addClass("errorField");
-                        $gdprField.removeClass("successField");
+                    var $consentWrap = $gdprField.closest('.wi-pp-visibility-wrap, .gdprConsentField');
+                    var ppVisible = !$consentWrap.length || $consentWrap.is(':visible');
+                    var needsConsent = $gdprField.prop('required') || ($gdprField.attr('data-wi-pp-required') === '1' && ppVisible);
+                    if( needsConsent && !$gdprField.is(':checked') ) {
+                        wi.fieldError($gdprField);
                         gdprFields_valid = false;
                     } else {
-                        $gdprField.removeClass("errorField");
-                        $gdprField.addClass("successField");
+                        wi.fieldClear($gdprField);
                     }
                 }
             });
@@ -554,6 +555,12 @@
                         wi.emailVerificationEnabled = true;
                     }
                     wi.verifyEmail(e);
+                },
+                error: function (xhr) {
+                    // 429 / 403 / 500 / timeout (WAF, rate-limit, page cache nonce):
+                    // do not block registration; continue without server email check.
+                    wi.emailVerificationEnabled = false;
+                    wi.verifyEmail(e);
                 }
             });
         },
@@ -658,6 +665,15 @@
 
         // Handle registration form submission.
         handleSubmit: function(e) {
+            // #A237 — multi-click guard: ignore additional clicks while a submit is in flight.
+            // 30s failsafe re-enables in case of network errors so user can retry.
+            if (wi.isSubmittingLead) {
+                if (e) { e.preventDefault(); e.stopImmediatePropagation && e.stopImmediatePropagation(); }
+                return;
+            }
+            wi.isSubmittingLead = true;
+            if (wi.submittingLeadTimer) { clearTimeout(wi.submittingLeadTimer); }
+            wi.submittingLeadTimer = setTimeout(function(){ wi.isSubmittingLead = false; }, 30000);
             window.webinarignition_add_lead_auto = true;
             if (e && e.currentTarget) {
                 var $tSubmit = $(e.currentTarget);
@@ -703,9 +719,10 @@
                 $eventContainer = $('.eventDate').first();
             }
             
-            var currentTimezone = $eventContainer.find('#webinar_timezone').val() || 
-                                  $formScope.find('#webinar_timezone').val() || 
-                                  $("#webinar_timezone").first().val() || '';
+            var currentTimezone = $formScope.find('.wi-registrant-timezone-input').val() ||
+                                  $eventContainer.find('.wi-registrant-timezone-input').val() ||
+                                  (window.WiRegistrantTz ? WiRegistrantTz.getStoredTimezone() : '') ||
+                                  wi.userTimezone || '';
 
             // Lead data to be saved to database.
             var currentWebinarId = wi.getWebinarId();
@@ -724,6 +741,8 @@
                 ip: wi.userIp,
                 source: 'Optin',
 				timezone : currentTimezone,
+				wi_registrant_timezone : currentTimezone,
+				wi_registrant_timezone_discovered : wi.detectedTimezone || (window.WiRegistrantTz ? WiRegistrantTz.detectTimezone() : '') || '',
 				optGDPR_PP : gdprPPValue
 
             };
@@ -811,6 +830,8 @@
                             data['date']     = selectedDate;
                             data['time']     = selectedTime;
                             data['timezone'] = selectedTz;
+                            data['wi_registrant_timezone'] = selectedTz;
+                            data['wi_registrant_timezone_discovered'] = wi.detectedTimezone || (window.WiRegistrantTz ? WiRegistrantTz.detectTimezone() : '') || '';
 
                             eve_webinar_data['action']   = 'webinarignition_add_lead_auto';
                             eve_webinar_data['date']     = selectedDate;
@@ -882,6 +903,26 @@
                                 security: window.WEBINARIGNITION.nonce,
                                 email: data['email'],
                                 id: data['id']
+                            },
+                            error: function (xhr) {
+                                // WAF / rate-limit / page-cache nonce failure: surface a readable message
+                                // instead of leaving the form frozen forever.
+                                try {
+                                    var $btnReset = wi.currentForm && wi.currentForm.length
+                                        ? wi.currentForm.find('#optinBTN, .wi-optin-submit').first()
+                                        : $('#optinBTN, .wi-optin-submit').first();
+                                    if ($btnReset && $btnReset.length) {
+                                        $btnReset.find('#optinBTNLoading, .optinBTNLoading').css('display', 'none');
+                                        $btnReset.find('#optinBTNText, .optinBTNText').css('display', 'inline');
+                                    }
+                                } catch (eReset) {}
+                                var msg = (wi.translations && wi.translations.generic_error)
+                                    ? wi.translations.generic_error
+                                    : 'Sorry, the server is temporarily unavailable. Please try again in a moment.';
+                                if (xhr && xhr.status === 429) {
+                                    msg = 'The server is busy — please try again in a few seconds.';
+                                }
+                                alert(msg);
                             },
                             success: function (response) {
                                 var decoded;
@@ -994,6 +1035,30 @@
                                                     });
                                             }
 
+                                        }).fail(function (xhr) {
+                                            // Main lead-store AJAX failed (429 / 403 / 500 / timeout): surface error
+                                            // instead of leaving the form frozen. Optional 1× retry on 429.
+                                            try {
+                                                var $btnReset = wi.currentForm && wi.currentForm.length
+                                                    ? wi.currentForm.find('#optinBTN, .wi-optin-submit').first()
+                                                    : $('#optinBTN, .wi-optin-submit').first();
+                                                if ($btnReset && $btnReset.length) {
+                                                    $btnReset.find('#optinBTNLoading, .optinBTNLoading').css('display', 'none');
+                                                    $btnReset.find('#optinBTNText, .optinBTNText').css('display', 'inline');
+                                                }
+                                            } catch (eReset) {}
+                                            var status = xhr ? xhr.status : 0;
+                                            var msg;
+                                            if (status === 429) {
+                                                msg = 'The server is busy — please try again in a few seconds.';
+                                            } else if (status === 403) {
+                                                msg = 'Your session expired. Please reload the page and try again.';
+                                            } else {
+                                                msg = (wi.translations && wi.translations.generic_error)
+                                                    ? wi.translations.generic_error
+                                                    : 'Sorry, registration is temporarily unavailable. Please try again in a moment.';
+                                            }
+                                            alert(msg);
                                         });
                                     } else {
                                         setTimeout(function() {
@@ -1120,17 +1185,6 @@
 
             var dates = decoded && decoded.dates ? decoded.dates : {};
             var times_by_date = decoded && decoded.hasOwnProperty('times_by_date') ? decoded.times_by_date : false;
-            var todaysDate = moment().format("YYYY-MM-DD");
-            var maxTime = wi.evergreen.schedules.custom.maxTime;
-
-            var dontShowTodaysDate = false;
-            if (maxTime) {
-                var dateAndTimeFormat = "YYYY-MM-DD HH:mm";
-                var mlatest = moment(todaysDate + " " + maxTime, dateAndTimeFormat);
-                if (mlatest.isBefore(moment())) {
-                    dontShowTodaysDate = true;
-                }
-            }
 
             // Update timezone_user only in this container
             if (decoded && decoded.tz) {
@@ -1153,24 +1207,31 @@
             }
 
             if (dates_count === 1 && dates.hasOwnProperty('instant_access')) {
-                // Hide the date/time container and show headline for this container only
-                $container.hide();
-                $( "<div class='optinHeadline1 wiOptinHeadline1' style='margin-bottom: 18px;text-align: center;'>"+dates.instant_access+"</div>" ).insertAfter( $container );
+                $.each(dates, function (key, value) {
+                    var option = $("<option></option>").val(key).text(value);
+                    $dateSelect.append(option);
+                });
+                $dateSelect.val('instant_access');
+                $container.find('.wi-instant-duration').hide();
+                $container.find("#webinarTime, .webinarTime, .autoSep").hide();
                 $dateSelect.trigger('change');
+                if (window.WiRegistrantTz && wi.userTimezone) {
+                    WiRegistrantTz.showTzLine($container.find('.wi-registrant-tz-line'), wi.userTimezone);
+                }
                 return;
             }
 
             // Populate this dropdown only
             $.each(dates, function (key, value) {
-                if (dontShowTodaysDate && todaysDate === key) {
-                    return;
-                }
                 var option = $("<option></option>").val(key).text(value);
                 $dateSelect.append(option);
             });
 
             // Trigger change on this dropdown only (updates its matching time box)
             $dateSelect.trigger('change');
+            if (window.WiRegistrantTz && wi.userTimezone) {
+                WiRegistrantTz.showTzLine($container.find('.wi-registrant-tz-line'), wi.userTimezone);
+            }
         },
 
         showAvailableTimes: function () {
@@ -1197,7 +1258,13 @@
 		
 			if (!times_item || currentDateVal == 'instant_access') {
 				$container.find("#webinarTime, .webinarTime, .autoSep").hide();
+				if (currentDateVal == 'instant_access') {
+					$container.find('.wi-instant-duration').hide();
+				} else {
+					$container.find('.wi-instant-duration').hide();
+				}
 			} else {
+				$container.find('.wi-instant-duration').hide();
 				var webinar_start_time = $container.find('#webinar_start_time');
 				var defaultSelected = false; // Has a default value already been selected?
 		
@@ -1226,26 +1293,34 @@
 					var selectedDate = currentDateVal; // e.g., '2024-10-08'
 					var selectedTime = $(this).val(); // e.g., '02:00 AM' or '14:00'
 					
-					// Convert selected time to 24-hour format
 					function to24HourFormat(time) {
-						const [timePart, modifier] = time.split(' ');
-						let [hours, minutes] = timePart.split(':');
-						if (modifier === 'PM' && hours !== '12') {
-							hours = parseInt(hours, 10) + 12; // Convert PM to 24-hour format
-						} else if (modifier === 'AM' && hours === '12') {
-							hours = '00'; // Midnight case
+						if (!time || typeof time !== 'string') {
+							return time;
 						}
-						return `${hours}:${minutes}`;
+						var parts = time.trim().split(/\s+/);
+						if (parts.length < 2) {
+							return time;
+						}
+						var timePart = parts[0];
+						var modifier = parts[1].toUpperCase();
+						var hm = timePart.split(':');
+						var hours = parseInt(hm[0], 10);
+						var minutes = hm[1] || '00';
+						if (modifier === 'PM' && hours !== 12) {
+							hours = hours + 12;
+						} else if (modifier === 'AM' && hours === 12) {
+							hours = 0;
+						}
+						return String(hours).padStart(2, '0') + ':' + minutes;
 					}
-		
-					var time24 = to24HourFormat(selectedTime); // Convert selected time to 24-hour format
-					var datetime_compare = DateTime.fromISO(selectedDate + 'T' + time24, { zone: webinar_tz }); // Selected date and time in webinar timezone
-					
-					console.log('Selected Date:', selectedDate);
-					console.log('Selected Time:', selectedTime);
-					console.log('Datetime Compare:', datetime_compare.toString());
-					console.log('Datetime Now:', datetime_now.toString());
-		
+
+					var time24 = to24HourFormat(selectedTime);
+					if (time24.indexOf(' ') === -1 && time24.indexOf(':') !== -1) {
+						var hm24 = time24.split(':');
+						time24 = String(parseInt(hm24[0], 10)).padStart(2, '0') + ':' + (hm24[1] || '00');
+					}
+					var datetime_compare = DateTime.fromISO(selectedDate + 'T' + time24, { zone: webinar_tz });
+
 					// Check if the selected datetime value is less than the current datetime value, then disable and hide the time
 					if (datetime_compare.valueOf() < datetime_now.valueOf() || !is_available) {
 						$(this).prop('disabled', 'disabled').css({ 'display': 'none' });
@@ -1427,22 +1502,46 @@
                 .off('submit.wiOptinFp', '.wi-optin-form')
                 .on('submit.wiOptinFp', '.wi-optin-form', function (e) {
                     e.preventDefault();
+                    wi.currentForm = $(e.currentTarget).closest('.wi-optin-form, .optinFormArea').first();
                     wi.verifyemailsub(e);
                 });
 
-            // USER TIMEZONE
-            try {
-                if (typeof jstz !== 'undefined' && jstz && typeof jstz.determine_timezone === 'function') {
-                    var _wiJstz = jstz.determine_timezone();
-                    wi.userTimezone = (_wiJstz && _wiJstz.timezone && _wiJstz.timezone.olson_tz) ? _wiJstz.timezone.olson_tz : '';
-                } else {
+            $('.wi-optin-form').each(function () {
+                var $form = $(this);
+                $form.attr('novalidate', 'novalidate');
+                var wiLang = $form.closest('[data-wi-webinar-lang]').attr('data-wi-webinar-lang');
+                if (!wiLang) {
+                    wiLang = $form.closest('.eventDate[data-wi-webinar-lang]').attr('data-wi-webinar-lang');
+                }
+                if (wiLang) {
+                    $form.attr('lang', String(wiLang).replace(/_/g, '-'));
+                }
+            });
+
+            // USER TIMEZONE — Intl detect; localStorage only after manual picker (WiRegistrantTz).
+            wi.detectedTimezone = '';
+            if (window.WiRegistrantTz) {
+                wi.detectedTimezone = WiRegistrantTz.detectTimezone() || '';
+            } else if (window.Intl && Intl.DateTimeFormat) {
+                try {
+                    wi.detectedTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                } catch (eIntl) {
+                    wi.detectedTimezone = '';
+                }
+            }
+            wi.userTimezone = '';
+            if (window.WiRegistrantTz) {
+                wi.userTimezone = WiRegistrantTz.getStoredTimezone() || '';
+            }
+            if (!wi.userTimezone && window.Intl && Intl.DateTimeFormat) {
+                try {
+                    wi.userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                } catch (eIntl) {
                     wi.userTimezone = '';
                 }
-            } catch (eJstz) {
-                wi.userTimezone = '';
             }
-            if (!wi.userTimezone) {
-                wi.userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (!wi.detectedTimezone) {
+                wi.detectedTimezone = wi.userTimezone || '';
             }
             wi.applyGdprFieldVisibility = function () {
                 try {
@@ -1511,27 +1610,9 @@
 				return now.getTimezoneOffset(); // fallback
 			}
 
-			// Get offsets
-			$('.wi_webinar_timezone').each(function () {
-				const $tz = $(this);
-
-				if ($tz.val()) {
-					const siteOffset = getTimezoneOffsetMinutes($tz.val());
-					const userOffset = getTimezoneOffsetMinutes(wi.userTimezone);
-
-					// Compare
-					console.log(
-						'Site Offset: ' + siteOffset + ', User Offset: ' + userOffset
-					);
-
-					if (siteOffset === userOffset) {
-						$tz.hide();
-						$tz.prev().hide();
-					} else {
-						$tz.val(wi.userTimezone).trigger('change'); // Set detected TZ
-					}
-				}
-			});
+			if (window.WiRegistrantTz && wi.userTimezone) {
+				WiRegistrantTz.syncHiddenFields($(document), wi.userTimezone);
+			}
 			
 		// Get webinar type from the first form or global fallback
 		var initWebinarType = $('.wi-optin-form').first().find('input[name="wi_webinar_type"]').val() || wi.webinarType || 'live';
@@ -1584,6 +1665,91 @@
 		// 	}
 		// });
 		
+            wi.convertRegDatesForTz = function (userTz, $scope) {
+                userTz = userTz || wi.userTimezone;
+                if (!userTz) {
+                    return;
+                }
+                var security = (window.WEBINARIGNITION && window.WEBINARIGNITION.nonce) ? window.WEBINARIGNITION.nonce : (typeof wiRegJS !== 'undefined' ? wiRegJS.ajax_nonce : '');
+                var $containers = ($scope && $scope.length) ? $scope.find('.eventDate') : $('.eventDate');
+                $containers.each(function () {
+                    var $eventContainer = $(this);
+                    if ($eventContainer.hasClass('wi-live-dates-compact-wrap')) {
+                        return;
+                    }
+                    var wiType = $eventContainer.data('wi-type') || '';
+                    var webinarId = $eventContainer.data('wi-webinar-id') || wi.getWebinarId();
+                    var $form = $eventContainer.nextAll('.optinFormArea').first().find('.wi-optin-form').first();
+                    if (!$form.length) {
+                        $form = $eventContainer.prevAll('.optinFormArea').first().find('.wi-optin-form').first();
+                    }
+                    if (!wiType && $form.length) {
+                        wiType = $form.find('input[name="wi_webinar_type"]').val() || '';
+                    }
+                    var applyResp = function (resp) {
+                        if (!resp || !resp.date) {
+                            return;
+                        }
+                        if ($eventContainer.find('.dateHeadline').length) {
+                            $eventContainer.find('.dateHeadline').html(resp.date);
+                            var timeHtml = resp.time;
+                            if (resp.duration && ($eventContainer.data('wi-type') === 'live' || $eventContainer.hasClass('wi-live-dates-wrap'))) {
+                                timeHtml += '<span class="wi-registrant-duration-sep" aria-hidden="true"> · </span><span class="wi-registrant-duration">' + resp.duration + '</span>';
+                            }
+                            $eventContainer.find('.dateSubHeadline').html(timeHtml);
+                        }
+                        if ($eventContainer.find('.fixed-web-date').length) {
+                            $eventContainer.find('.fixed-web-date').text(resp.date);
+                            $eventContainer.find('.fixed-web-time').text(resp.time);
+                        }
+                        if ($eventContainer.find('.wi-date').length) {
+                            $eventContainer.find('.wi-date').text(resp.date);
+                            $eventContainer.find('.wi-time').text(resp.time);
+                        }
+                        if (window.WiRegistrantTz) {
+                            WiRegistrantTz.showTzLine($eventContainer.find('.wi-registrant-tz-line'), userTz);
+                        }
+                    };
+                    if (wiType === 'live' || (!$eventContainer.hasClass('fixed-type') && !$eventContainer.hasClass('delayed-type') && wiType !== 'evergreen')) {
+                        $.post(wi.ajaxUrl, {
+                            action: 'webinarignition_get_tz_time_date',
+                            security: security,
+                            id: webinarId,
+                            userTimezone: userTz
+                        }, applyResp);
+                    } else if ($eventContainer.hasClass('fixed-type') || wiType === 'fixed') {
+                        $.post(wi.ajaxUrl, {
+                            action: 'webinarignition_get_tz_time_date_fixed',
+                            security: security,
+                            id: webinarId,
+                            userTimezone: userTz
+                        }, applyResp);
+                    } else if ($eventContainer.hasClass('delayed-type') || wiType === 'delayed') {
+                        var delayedTs = $eventContainer.data('wi-delayed-ts') || '';
+                        $.post(wi.ajaxUrl, {
+                            action: 'webinarignition_get_tz_time_date_delayed',
+                            security: security,
+                            id: webinarId,
+                            userTimezone: userTz,
+                            delayed_ts: delayedTs
+                        }, applyResp);
+                    }
+                });
+            };
+
+            $(document).on('wi_registrant_tz_changed', function (_ev, iana) {
+                wi.userTimezone = iana;
+                wi.convertRegDatesForTz(iana);
+                if (typeof wi.applyGdprFieldVisibility === 'function') {
+                    wi.applyGdprFieldVisibility();
+                }
+            });
+
+            if (wi.userTimezone) {
+                wi.convertRegDatesForTz(wi.userTimezone);
+            }
+
+
             wi.videoFixes();
 
             // Set Cookie and increment visited status in db.
@@ -1663,6 +1829,9 @@
 
         doARSubmit: function(leadId) {
             var target_form = $("#AR-INTEGRATION");
+            if (!target_form.length || !target_form[0]) {
+                return;
+            }
             HTMLFormElement.prototype.submit.call(target_form[0]);
         },
 
@@ -1677,8 +1846,12 @@
             if (this.arUrl == null || this.arUrl === '') {
                 return false;
             }
-            var u = String(this.arUrl).trim().toLowerCase();
-            return u !== '' && u !== 'none';
+            var u = String(this.arUrl).trim();
+            var lower = u.toLowerCase();
+            if (lower === '' || lower === 'none') {
+                return false;
+            }
+            return /^https?:\/\//i.test(u);
         },
 
         /**
@@ -1824,7 +1997,7 @@ if (myPlayer) {
 			$.post(wi.ajaxUrl, data, function (resp) {
 				$container.find('.dateHeadline').html(resp.date);
 				$container.find('.dateSubHeadline')
-					.html(resp.time + ' | ' + resp.duration);	
+					.html(resp.time);
 
 			})
 		}else{

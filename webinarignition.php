@@ -3,10 +3,10 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.10.32
+ * Version:           4.12.369
  * Requires at least: 5.0
- * Tested up to: 6.9
- * Requires PHP: 7.2.5
+ * Tested up to: 7.0
+ * Requires PHP: 7.4
  * Author: Saleswonder Team
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -165,7 +165,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.10.32' );
+        define( 'WEBINARIGNITION_VERSION', '4.12.369' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
         define( 'WEBINARIGNITION_BRANCH', '4.07.71 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release%2Fmain-gb-registration-pages' );
@@ -174,11 +174,23 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     if ( !defined( 'WEBINARIGNITION_PATH' ) ) {
         define( 'WEBINARIGNITION_PATH', plugin_dir_path( __FILE__ ) );
     }
+    // Action Scheduler — load bundled lib early using AS native version-negotiation guard.
+    // AS itself uses function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) to skip
+    // re-registration when another plugin (FluentCRM, Uncanny Automator, WooCommerce…)
+    // has already loaded an equal-or-newer copy. Top-level load is required so
+    // ActionScheduler_Versions::register() can collect us before plugins_loaded priority 1.
+    if ( !function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) ) {
+        $wi_as_bootstrap = WEBINARIGNITION_PATH . 'inc/lib/action-scheduler/action-scheduler.php';
+        if ( is_readable( $wi_as_bootstrap ) ) {
+            require_once $wi_as_bootstrap;
+        }
+        unset($wi_as_bootstrap);
+    }
     if ( !defined( 'WEBINARIGNITION_PLUGIN_FILE' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_FILE', __FILE__ );
     }
     if ( !defined( 'WEBINARIGNITION_DB_VERSION' ) ) {
-        define( 'WEBINARIGNITION_DB_VERSION', 15 );
+        define( 'WEBINARIGNITION_DB_VERSION', 20 );
     }
     if ( !defined( 'WEBINARIGNITION_PLUGIN_NAME' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_NAME', "webinarignition" );
@@ -190,6 +202,28 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) );
     }
     define( 'WEBINARIGNITION_DEV_MODE', false );
+    // Bot defense -- blocks known AI/SEO crawlers on WI pages with a fast 410.
+    // Runs before any DB query to avoid wasting render budget on bots.
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-bot-defense.php';
+    }
+    // Admin notice for known performance-heavy external plugins (one-time, dismissible).
+    if ( defined( 'WEBINARIGNITION_PATH' ) && is_admin() ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-perf-admin-notice.php';
+    }
+    // Admin notice when AR-URL and webhook URL match — test setup warning.
+    if ( defined( 'WEBINARIGNITION_PATH' ) && is_admin() ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-ar-webhook-test-notice.php';
+    }
+    // AR connection test AJAX endpoints + lead transfer mode save (A246).
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-ar-connection-test.php';
+    }
+    // Async lead processing — AR server-post + auto-fallback to iframe (A246).
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-lead-async.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-lead-mail-async.php';
+    }
     // Stable asset versions + one-time cache purge on version bump.
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
         require_once WEBINARIGNITION_PATH . 'inc/wi-asset-version.php';
@@ -203,6 +237,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_get_engine_group' ) ) {
         require_once WEBINARIGNITION_PATH . 'inc/wi-engine-group.php';
     }
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        require_once WEBINARIGNITION_PATH . 'inc/wi-admin-zero-tech.php';
+    }
     // ✅ FIX #2: Register the custom 'five_minutes' cron interval BEFORE it is used
     // in wp_schedule_event(). The filter must be added prior to the scheduling call.
     // If 'five_minutes' is already registered elsewhere (e.g. class-webinarignition.php),
@@ -211,7 +248,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         if ( !isset( $schedules['five_minutes'] ) ) {
             $schedules['five_minutes'] = array(
                 'interval' => 5 * MINUTE_IN_SECONDS,
-                'display'  => __( 'Every 5 Minutes', 'webinar-ignition' ),
+                'display'  => 'Every 5 Minutes',
             );
         }
         return $schedules;
@@ -299,8 +336,13 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             return $webinarignition_fs;
         }
 
-        webinarignition_fs();
-        do_action( 'webinarignition_fs_loaded' );
+        add_action( 'init', function () {
+            webinarignition_fs();
+            do_action( 'webinarignition_fs_loaded' );
+        }, 0 );
+        if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-pricing-guard.php';
+        }
     }
     // end if ! function_exists webinarignition_fs
     // ✅ Shared message body
@@ -390,16 +432,12 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             }
             if ( empty( intval( get_option( 'wi_first_install' ) ) ) ) {
                 add_option( 'wi_redirect_after_installation', wp_get_current_user()->ID );
-                update_option( 'webinarignition_smtp_name', get_bloginfo( 'name' ) );
-                $protocols = array(
-                    'http://',
-                    'https://',
-                    'http://www.',
-                    'https://www.',
-                    'www.'
-                );
-                $site_domain = str_replace( $protocols, '', site_url() );
-                update_option( 'webinarignition_smtp_email', 'webinar@' . $site_domain );
+                $wi_install_from_name = get_bloginfo( 'name' );
+                $wi_install_from_email = sanitize_email( get_option( 'admin_email' ) );
+                update_option( 'webinarignition_email_templates_from_name', $wi_install_from_name );
+                update_option( 'webinarignition_email_templates_from_email', $wi_install_from_email );
+                update_option( 'webinarignition_smtp_name', $wi_install_from_name );
+                update_option( 'webinarignition_smtp_email', $wi_install_from_email );
             }
             update_option( 'webinarignition_activated', 1 );
             update_option( 'webinarignition_branding_copy', 'Webinar powered by WebinarIgnition' );
@@ -450,17 +488,35 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             return WebinarIgnition::instance();
         }
 
-        add_action( 'plugins_loaded', 'webinar_ignition' );
+        add_action( 'init', 'webinar_ignition', 1 );
+    }
+    if ( !function_exists( 'wi_console_boot_on_plugins_loaded' ) ) {
+        function wi_console_route_after_wi_boot() {
+            if ( !function_exists( 'webinar_ignition' ) || !function_exists( 'wi_console_template_redirect_early' ) ) {
+                return;
+            }
+            webinar_ignition();
+            wi_console_template_redirect_early();
+        }
+
+        function wi_console_boot_on_plugins_loaded() {
+            if ( is_admin() || !isset( $_GET['console'] ) ) {
+                return;
+            }
+            add_action( 'wp_loaded', 'wi_console_route_after_wi_boot', 0 );
+        }
+
+        add_action( 'plugins_loaded', 'wi_console_boot_on_plugins_loaded', 99999 );
     }
     // ✅ FIX #6 (Redundancy): The third parameter (path) of load_plugin_textdomain()
     // is deprecated since WP 2.7 and ignored. wi_force_plugin_mofile() already
     // handles all three path variants (Loco global, Loco local, plugin default).
     // Removed the dirname() path argument — it was dead code.
     function webinarignition_my_plugin_load_textdomain() {
-        load_plugin_textdomain( 'webinar-ignition' );
+        load_plugin_textdomain( 'webinar-ignition', false, dirname( plugin_basename( WEBINARIGNITION_PLUGIN_FILE ) ) . '/languages' );
     }
 
-    add_action( 'init', 'webinarignition_my_plugin_load_textdomain' );
+    add_action( 'init', 'webinarignition_my_plugin_load_textdomain', 0 );
     function wi_force_plugin_mofile(  $mofile, $domain  ) {
         if ( 'webinar-ignition' !== $domain ) {
             return $mofile;

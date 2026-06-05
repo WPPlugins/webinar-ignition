@@ -3,6 +3,30 @@ use Twilio\Rest\Client;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+if ( ! function_exists( 'wi_mail_wave_begin_live' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+	$wi_mail_wave_path = WEBINARIGNITION_PATH . 'inc/wi-mail-wave-stats.php';
+	if ( is_readable( $wi_mail_wave_path ) ) {
+		require_once $wi_mail_wave_path;
+	}
+}
+
+/**
+ * Webinar live start instant (UTC unix) for abort checks. Returns 0 if unknown — do not abort.
+ *
+ * @param object $webinar_data Campaign data object.
+ * @return int Unix timestamp (UTC), or 0.
+ */
+function wi_live_webinar_start_unix_for_notification_abort( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
+		return 0;
+	}
+	$dt = WiEventSchedule::from_campaign_live( $webinar_data );
+	if ( ! ( $dt instanceof DateTimeImmutable ) ) {
+		return 0;
+	}
+	return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->getTimestamp();
+}
+
 // ####################################
 //
 // Check If Current Is Within Range Of Email Date
@@ -30,7 +54,7 @@ function webinarignition_dt_check( $start_date, $end_date, $date_from_db ) {
 //
 // ####################################
 // --------------------------------------------------------------------------------------
-function webinarignition_send_email( $ID, $num, $webinar_data ) {
+function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id = 0, $wi_batch_mode = false, $wi_only_lead_id = 0 ) {
 	if ( $webinar_data->{'email_notiff_' . $num} == 'off' ) {
 		return;
 	}
@@ -42,9 +66,92 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 
 		global $wpdb;
 		$table_db_name = $wpdb->prefix . 'webinarignition_leads';
-		$queery = $wpdb->prepare("SELECT * FROM {$table_db_name} WHERE app_id = %s", $ID );
+		$wi_batch_last_id = absint( $wi_batch_last_id );
+		$wi_batch_mode    = (bool) $wi_batch_mode;
+		$wi_only_lead_id  = absint( $wi_only_lead_id );
+		$wi_send_claimed  = false;
 
-		$list = $wpdb->get_results($wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE app_id = %s", $ID ), OBJECT);
+		if ( ( ! $wi_batch_mode || 0 === $wi_batch_last_id ) && $wi_only_lead_id < 1 ) {
+			if ( function_exists( 'wi_mail_try_claim_live_notif' ) && ! wi_mail_try_claim_live_notif( (int) $ID, (int) $num ) ) {
+				if ( function_exists( 'wi_mail_log_send_claim_skip' ) ) {
+					wi_mail_log_send_claim_skip( (int) $ID, 'live', (int) $num, 0, WebinarIgnition_Logs::LIVE_EMAIL );
+				}
+				return $wi_batch_mode ? 0 : false;
+			}
+			$wi_send_claimed = true;
+		}
+
+		if ( $wi_batch_mode && 0 === $wi_batch_last_id && $wi_only_lead_id < 1 && function_exists( 'wi_mail_notif_tally_reset' ) ) {
+			wi_mail_notif_tally_reset( (int) $ID, (int) $num );
+		}
+
+		if ( $wi_only_lead_id > 0 ) {
+			$list = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table_db_name} WHERE app_id = %d AND ID = %d",
+					(int) $ID,
+					(int) $wi_only_lead_id
+				),
+				OBJECT
+			);
+		} elseif ( $wi_batch_mode && function_exists( 'wi_mail_batch_size' ) ) {
+			$list = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table_db_name} WHERE app_id = %d AND ID > %d ORDER BY ID ASC LIMIT %d",
+					(int) $ID,
+					$wi_batch_last_id,
+					wi_mail_batch_size()
+				),
+				OBJECT
+			);
+		} else {
+			$list = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE app_id = %d", (int) $ID ), OBJECT );
+			$wi_list_count = is_array( $list ) ? count( $list ) : 0;
+			if ( $wi_list_count > 0 && function_exists( 'wi_mail_batch_start_live' ) && function_exists( 'wi_mail_batch_should_queue_live' ) && wi_mail_batch_should_queue_live( (int) $ID, (int) $num, $wi_list_count ) ) {
+				if ( wi_mail_batch_start_live( (int) $ID, (int) $num ) ) {
+					if ( $wi_send_claimed && function_exists( 'wi_mail_release_live_notif_claim' ) ) {
+						wi_mail_release_live_notif_claim( (int) $ID, (int) $num );
+						$wi_send_claimed = false;
+					}
+					return true;
+				}
+				if ( $wi_send_claimed && function_exists( 'wi_mail_release_live_notif_claim' ) ) {
+					wi_mail_release_live_notif_claim( (int) $ID, (int) $num );
+					$wi_send_claimed = false;
+				}
+				return true;
+			}
+		}
+
+		$wi_bulk_threshold = (int) apply_filters( 'wi_live_bulk_mail_stagger_threshold', 80, (int) $ID, (int) $num );
+		$wi_should_stagger  = ( is_array( $list ) ? count( $list ) : 0 ) >= $wi_bulk_threshold;
+		$wi_burst_current    = max( 10, (int) apply_filters( 'wi_live_bulk_mail_burst_start', 40, (int) $ID, (int) $num ) );
+		$wi_send_in_burst    = 0;
+
+		$wi_stagger_before_send = function () use ( &$wi_burst_current, &$wi_send_in_burst, $wi_should_stagger, $ID, $num ) {
+			if ( ! $wi_should_stagger ) {
+				return;
+			}
+			if ( $wi_send_in_burst > 0 && 0 === ( $wi_send_in_burst % $wi_burst_current ) ) {
+				usleep( (int) apply_filters( 'wi_live_bulk_mail_chunk_gap_us', 200000, (int) $ID, (int) $num ) );
+			}
+		};
+
+		$wi_note_send_attempt = function () use ( &$wi_send_in_burst ) {
+			$wi_send_in_burst++;
+		};
+
+		$wi_on_send_fail = function () use ( &$wi_burst_current, &$wi_send_in_burst, $wi_should_stagger, $ID, $num ) {
+			if ( ! $wi_should_stagger ) {
+				return;
+			}
+			$wi_burst_current = max( 10, (int) floor( $wi_burst_current / 2 ) );
+			$sleep_sec        = min( 5, max( 0, (int) apply_filters( 'wi_live_bulk_mail_error_sleep_sec', 2, (int) $ID, (int) $num ) ) );
+			if ( $sleep_sec > 0 ) {
+				sleep( $sleep_sec );
+			}
+			$wi_send_in_burst = 0;
+		};
 
 		$body = '';
 
@@ -77,14 +184,53 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 	$translated_date      = webinarignition_get_localized_date( $webinar_data );
 		// Normalize to IANA via kernel so legacy offsets and DST are handled correctly.
 		$webinarTZ			  = isset( $webinar_data->webinar_timezone ) ? WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone ) : wp_timezone_string();
-		$timeonly             = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
+		$timeonly = true;
 		$body 				  = $getBodyEmail;
 		$errs                 = 0;
 		$mesg                 = '';
 
-		webinarignition_test_smtp_options();
+if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
+			wi_mail_notif_tally_reset( (int) $ID, (int) $num );
+		}
+
+		$wi_track_live_wave = false;
+		if ( ! $wi_batch_mode && function_exists( 'wi_mail_wave_begin_live' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+			$wi_track_live_wave = true;
+			$wi_wave_key = ( 1 === (int) $num ) ? 'day_before' : 'hour_before';
+			wi_mail_wave_begin_live( (int) $ID, $wi_wave_key, (int) $num );
+		}
+
+		$wi_live_num3_abort_utc = 0;
+		if ( 3 === (int) $num && apply_filters( 'wi_live_abort_num3_after_webinar_start', true, $webinar_data, (int) $ID ) ) {
+			$wi_live_num3_abort_utc = (int) wi_live_webinar_start_unix_for_notification_abort( $webinar_data );
+		}
+		$wi_live_num3_abort_logged = false;
+
+		$wi_notif_fp = function_exists( 'wi_mail_live_notif_fingerprint' ) ? wi_mail_live_notif_fingerprint( $webinar_data, (int) $num ) : '';
+
+		try {
 
 	foreach ( $list as $lead ) {
+		if ( function_exists( 'wi_mail_should_send_to_lead' ) && ! wi_mail_should_send_to_lead( $lead ) ) {
+			continue;
+		}
+		if ( '' !== $wi_notif_fp && function_exists( 'wi_mail_lead_live_was_sent' ) && wi_mail_lead_live_was_sent( (int) $ID, (int) $lead->ID, 'notif_' . (int) $num, $wi_notif_fp ) ) {
+			if ( class_exists( 'WebinarIgnition_Logs' ) ) {
+				WebinarIgnition_Logs::add( 'Skipped live notification — already sent for schedule.', $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+			}
+			continue;
+		}
+		if ( $wi_live_num3_abort_utc > 0 && time() >= $wi_live_num3_abort_utc ) {
+			if ( ! $wi_live_num3_abort_logged && class_exists( 'WebinarIgnition_Logs' ) ) {
+				WebinarIgnition_Logs::add(
+					__( 'Live notification #3 stopped: webinar start reached — remaining recipients not emailed (avoid late sends during/after the event).', 'webinar-ignition' ),
+					$ID,
+					WebinarIgnition_Logs::LIVE_EMAIL
+				);
+				$wi_live_num3_abort_logged = true;
+			}
+			break;
+		}
 		$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails'.$lead->email, false );
 		$webinar_restricted_emails = get_option( 'webinar_data_restricted_mails'.$ID, array() );
 		
@@ -158,20 +304,14 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 		$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $unsubscribe_next_header_url );
 		$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $unsubscribe_all_header_url );
 	
-		$headers = array(
-		'Content-Type: text/html; charset=UTF-8',
-		'From: ' . get_option('webinarignition_email_templates_from_name', get_option('blogname')) . ' <' . get_option('webinarignition_email_templates_from_email', get_option('admin_email')) . '>',
-		'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-		'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
-		);
-		$webinar_duration =  isset( $webinar_data->webinar_start_duration ) ? sanitize_text_field($webinar_data->webinar_start_duration ) : 60;
-		$duration_txt = esc_html(
-		sprintf(
-				/* translators: %s: Webinar duration in minutes. */
-				__( 'Duration: %s minutes', 'webinar-ignition' ),
-				esc_html( $webinar_duration )
+		$headers = wi_mail_default_headers(
+			array(
+				'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+				'List-Unsubscribe'      => '<' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
 			)
 		);
+		$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
+		$duration_txt     = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
 
 		$attachments = [$ics_file];
 		if($num == 2 || $num == 1){
@@ -180,14 +320,42 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 			$wi_email_datetime = class_exists( 'WiEventSchedule' )
 				? WiEventSchedule::format_for_lead_tz( $webinar_data, $webinar_email_timezone )
 				: ( $translated_date . ' ' . $webinar_data->webinar_start_time );
-			$bdy = str_replace( '{DATE}', $wi_email_datetime . ' ' . $wi_calendar_url . '<br>' . $duration_txt, $bdy );
+			$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $lead, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
+			$bdy = str_replace( '{DATE}', $wi_email_datetime . $wi_date_duration_tz . '<br>' . $wi_calendar_url, $bdy );
+			$wi_stagger_before_send();
 			try {
-				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers, $attachments ) ) {
+				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $Subject, $bdy, $headers, $attachments, $lead ) ) {
+					if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
+						wi_mail_wave_live_fail();
+					}
+					$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, false, 'wp_mail returned false' );
+					}
+					$wi_on_send_fail();
 					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 				} else {
-					WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+					if ( function_exists( 'wi_mail_wave_live_ok' ) ) {
+						wi_mail_wave_live_ok();
+					}
+					$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, true );
+					}
+					if ( function_exists( 'wi_mail_lead_live_mark_sent' ) && '' !== $wi_notif_fp ) {
+					wi_mail_lead_live_mark_sent( (int) $ID, (int) $lead->ID, 'notif_' . (int) $num, $wi_notif_fp );
+				}
+				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 				}
 			} catch ( Exception $e ) {
+				if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
+					wi_mail_wave_live_fail();
+				}
+				$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, false, 'wp_mail returned false' );
+					}
+				$wi_on_send_fail();
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
 		}else{
@@ -201,18 +369,70 @@ function webinarignition_send_email( $ID, $num, $webinar_data ) {
 			}else{
 				$bdy = str_replace( '{DATE}', $wi_email_datetime, $bdy );
 			}
+			$wi_stagger_before_send();
 			try {
-				if ( ! wp_mail( $lead->email, $Subject, $bdy, $headers) ) {
+				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $Subject, $bdy, $headers, array(), $lead ) ) {
+					if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
+						wi_mail_wave_live_fail();
+					}
+					$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, false, 'wp_mail returned false' );
+					}
+					$wi_on_send_fail();
 					WebinarIgnition_Logs::add( "ERROR:: Email could not be sent to {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 				} else {
-					WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+					if ( function_exists( 'wi_mail_wave_live_ok' ) ) {
+						wi_mail_wave_live_ok();
+					}
+					$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, true );
+					}
+					if ( function_exists( 'wi_mail_lead_live_mark_sent' ) && '' !== $wi_notif_fp ) {
+					wi_mail_lead_live_mark_sent( (int) $ID, (int) $lead->ID, 'notif_' . (int) $num, $wi_notif_fp );
+				}
+				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 				}
 			} catch ( Exception $e ) {
+				if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
+					wi_mail_wave_live_fail();
+				}
+				$wi_note_send_attempt();
+					if ( function_exists( 'wi_mail_notif_tally_add' ) ) {
+						wi_mail_notif_tally_add( (int) $ID, (int) $num, false, 'wp_mail returned false' );
+					}
+				$wi_on_send_fail();
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$lead->email}.", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
 		}
 		
 	}//end foreach
+
+		} finally {
+			if ( ! $wi_batch_mode && ! empty( $wi_track_live_wave ) && function_exists( 'wi_mail_wave_end_live' ) ) {
+				wi_mail_wave_end_live();
+			}
+			if ( $wi_send_claimed && ! $wi_batch_mode && function_exists( 'wi_mail_release_live_notif_claim' ) ) {
+				wi_mail_release_live_notif_claim( (int) $ID, (int) $num );
+			}
+		}
+
+		if ( ! $wi_batch_mode && function_exists( 'wi_mail_finalize_notification_slot' ) ) {
+			wi_mail_finalize_notification_slot( (int) $ID, (int) $num, $webinar_data );
+		}
+
+		if ( $wi_batch_mode ) {
+			if ( empty( $list ) ) {
+				return 0;
+			}
+			$wi_last_lead = end( $list );
+			$wi_last_id   = ( is_object( $wi_last_lead ) && ! empty( $wi_last_lead->ID ) ) ? (int) $wi_last_lead->ID : 0;
+			if ( is_array( $list ) && count( $list ) >= ( function_exists( 'wi_mail_batch_size' ) ? wi_mail_batch_size() : 200 ) ) {
+				return $wi_last_id;
+			}
+			return 0;
+		}
 
 		return true;
 }
@@ -314,8 +534,11 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 		}
 	}
 
-	if ( $is_instant_lead || $is_watched_lead ) {
-		return; // Disable email notifications for instant/watched leads
+	if ( $is_instant_lead && ! in_array( (int) $num, array( 3, 4, 5 ), true ) ) {
+		return;
+	}
+	if ( $is_watched_lead && ! in_array( (int) $num, array( 4, 5 ), true ) ) {
+		return;
 	}
 
 	if ( ! empty( $webinar_data->time_format ) && ( '12hour' === $webinar_data->time_format || $webinar_data->time_format == '24hour' ) ) { // old formats
@@ -330,6 +553,17 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 		// return true so that it can be marked as sent (else the logs table ends up with millions of useless entries)
 		return true;
 	}
+	$wi_eg_send_claimed = false;
+	if ( function_exists( 'wi_mail_try_claim_evergreen_notif' ) ) {
+		if ( ! wi_mail_try_claim_evergreen_notif( (int) $ID, (int) $LEADID, (int) $num ) ) {
+			if ( function_exists( 'wi_mail_log_send_claim_skip' ) ) {
+				wi_mail_log_send_claim_skip( (int) $ID, 'eg', (int) $num, (int) $LEADID, WebinarIgnition_Logs::AUTO_EMAIL );
+			}
+			return false;
+		}
+		$wi_eg_send_claimed = true;
+	}
+	try {
 	// Preprocess Email w/ Shortcodes
 	$getBody = 'email_notiff_body_' . $num;
 
@@ -363,7 +597,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	$translated_date    = webinarignition_get_translated_date( $autoDate_info[0], 'Y-m-d', $date_format );
 
 	// Replace
-	$timeonly     = ( empty( $webinar_data->display_tz ) || ( ! empty( $webinar_data->display_tz ) && ( $webinar_data->display_tz == 'yes' ) ) ) ? false : true;
+	$timeonly = true;
 	$wi_calendar_base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
 	$googleCalendarURL = add_query_arg(
 				array(
@@ -402,12 +636,12 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_next_header_url );
 	$unsubscribe_all_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_all_header_url );
 
-	$headers = array(
-	'Content-Type: text/html; charset=UTF-8',
-	'From: ' . get_option('webinarignition_email_templates_from_name', get_option('blogname')) . ' <' . get_option('webinarignition_email_templates_from_email', get_option('admin_email')) . '>',
-	'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-	'List-Unsubscribe: <' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
-	);
+		$headers = wi_mail_default_headers(
+			array(
+				'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+				'List-Unsubscribe'      => '<' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
+			)
+		);
 	$additional_params = 'event=OI3shBXlqsw';
 	$watch_type = 'live';
 	if ( $num === 3 || $num === 5 ) {
@@ -455,16 +689,25 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers, $attachments ) ) {
 				// echo 'Mailer Error: ' . $mail->ErrorInfo;
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+					wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, false, '' );
+				}
 				return false;
 
 			} else {
 				// echo 'Email Sent :: ' . $EMAIL;
 				// echo "<br>";
 				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+					wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, true, '' );
+				}
 				return true;
 			}
 		} catch ( Exception $e ) {
 			WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+			if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+				wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, false, $e->getMessage() );
+			}
 			return false;
 		}
 	}else{
@@ -476,17 +719,31 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers ) ) {
 				// echo 'Mailer Error: ' . $mail->ErrorInfo;
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+					wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, false, '' );
+				}
 				return false;
 
 			} else {
 				// echo 'Email Sent :: ' . $EMAIL;
 				// echo "<br>";
 				WebinarIgnition_Logs::add( __( 'Mail Sent.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+					wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, true, '' );
+				}
 				return true;
 			}
 		} catch ( Exception $e ) {
 			WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+			if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
+				wi_mail_wave_record_evergreen_attempt( (int) $ID, (int) $num, false, $e->getMessage() );
+			}
 			return false;
+		}
+	}
+	} finally {
+		if ( ! empty( $wi_eg_send_claimed ) && function_exists( 'wi_mail_release_evergreen_notif_claim' ) ) {
+			wi_mail_release_evergreen_notif_claim( (int) $ID, (int) $LEADID, (int) $num );
 		}
 	}
 }

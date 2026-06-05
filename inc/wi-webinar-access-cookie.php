@@ -249,8 +249,8 @@ if ( ! function_exists( 'wi_webinar_cookie_get_participant' ) ) {
 			return null;
 		}
 
-		$lead = function_exists( 'webinarignition_get_lead_info' )
-			? webinarignition_get_lead_info( (string) $payload['lead_id'], $webinar_data, false )
+		$lead = function_exists( 'wi_lead_lookup_canonical' )
+			? wi_lead_lookup_canonical( (string) $payload['lead_id'], $webinar_data, true )
 			: null;
 
 		if ( empty( $lead ) ) {
@@ -258,6 +258,18 @@ if ( ! function_exists( 'wi_webinar_cookie_get_participant' ) ) {
 		}
 
 		$full_name = isset( $lead->name ) ? trim( (string) $lead->name ) : '';
+		if ( function_exists( 'wi_lead_regform_display_name' ) ) {
+			$wi_cookie_regform_name = wi_lead_regform_display_name( $lead, $webinar_data );
+			if ( '' !== $wi_cookie_regform_name ) {
+				$full_name = $wi_cookie_regform_name;
+			}
+		}
+		if ( function_exists( 'wi_lead_resolve_email' ) ) {
+			$wi_cookie_email = wi_lead_resolve_email( $lead, $webinar_data );
+			if ( '' !== $wi_cookie_email ) {
+				$lead->email = $wi_cookie_email;
+			}
+		}
 		$parts     = preg_split( '/\s+/', $full_name, 2 );
 		$first     = isset( $parts[0] ) ? $parts[0] : '';
 		$last      = isset( $parts[1] ) ? $parts[1] : '';
@@ -293,31 +305,96 @@ if ( ! function_exists( 'wi_get_display_participant' ) ) {
 	 * @return object A stdClass with display_name, user_email, first_name, last_name, ID.
 	 */
 	function wi_get_display_participant( $lead = null, $webinar_id = 0 ) {
-		$wp_user = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
-		if ( $wp_user && ! empty( $wp_user->ID ) && ! empty( $wp_user->user_email ) ) {
-			return $wp_user;
+		$wi_wd = null;
+		if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+			$wi_wd = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		}
+		if ( function_exists( 'wi_live_room_host_identity' ) ) {
+			$wi_host_lead = wi_live_room_host_identity( $wi_wd );
+			if ( is_object( $wi_host_lead ) ) {
+				$wi_host_name  = isset( $wi_host_lead->name ) ? trim( (string) $wi_host_lead->name ) : '';
+				$wi_host_email = isset( $wi_host_lead->email ) ? sanitize_email( (string) $wi_host_lead->email ) : '';
+				$wi_host_parts = preg_split( '/\s+/', $wi_host_name, 2 );
+				$p               = new stdClass();
+				$p->ID           = 0;
+				$p->display_name = $wi_host_name;
+				$p->user_login   = $wi_host_email;
+				$p->user_email   = $wi_host_email;
+				$p->first_name   = isset( $wi_host_parts[0] ) ? $wi_host_parts[0] : '';
+				$p->last_name    = isset( $wi_host_parts[1] ) ? $wi_host_parts[1] : '';
+				$p->is_wi_host_preview = true;
+				return $p;
+			}
+		}
+		$wi_lid_get = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '';
+		$wi_has_lid = function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $wi_lid_get );
+		if ( ( ! $lead || ( empty( $lead->name ) && empty( $lead->email ) ) ) && $wi_has_lid && is_object( $wi_wd ) && function_exists( 'wi_resolve_participant_lead' ) ) {
+			$wi_resolved = wi_resolve_participant_lead( $wi_lid_get, $wi_wd, true );
+			if ( is_object( $wi_resolved ) ) {
+				$lead = $wi_resolved;
+			}
 		}
 
-		$cookie_participant = wi_webinar_cookie_get_participant( $webinar_id );
-		if ( $cookie_participant ) {
-			return $cookie_participant;
-		}
-
-		if ( $lead && ( ! empty( $lead->name ) || ! empty( $lead->email ) ) ) {
-			$full_name = isset( $lead->name ) ? trim( (string) $lead->name ) : '';
-			$parts     = preg_split( '/\s+/', $full_name, 2 );
-			$first     = isset( $parts[0] ) ? $parts[0] : '';
-			$last      = isset( $parts[1] ) ? $parts[1] : '';
-
+		$wi_build_lead_participant = static function ( $lead_row, $webinar_data ) {
+			if ( ! is_object( $lead_row ) || ( empty( $lead_row->name ) && empty( $lead_row->email ) ) ) {
+				return null;
+			}
+			$full_name = isset( $lead_row->name ) ? trim( (string) $lead_row->name ) : '';
+			if ( '' === $full_name && is_object( $webinar_data ) && function_exists( 'wi_lead_regform_display_name' ) ) {
+				$full_name = wi_lead_regform_display_name( $lead_row, $webinar_data );
+			}
+			$wi_email = isset( $lead_row->email ) ? (string) $lead_row->email : '';
+			if ( function_exists( 'wi_lead_resolve_email' ) && is_object( $webinar_data ) ) {
+				$resolved_email = wi_lead_resolve_email( $lead_row, $webinar_data );
+				if ( '' !== $resolved_email ) {
+					$wi_email = $resolved_email;
+				}
+			}
+			if ( function_exists( 'wi_qa_is_synthetic_attendee_email' ) && wi_qa_is_synthetic_attendee_email( $wi_email ) ) {
+				$wi_email = '';
+			}
+			$parts = preg_split( '/\s+/', $full_name, 2 );
+			$first = isset( $parts[0] ) ? $parts[0] : '';
+			$last  = isset( $parts[1] ) ? $parts[1] : '';
 			$p               = new stdClass();
-			$p->ID           = isset( $lead->ID ) ? (int) $lead->ID : 0;
+			$p->ID           = isset( $lead_row->ID ) ? (int) $lead_row->ID : 0;
 			$p->display_name = $full_name;
-			$p->user_login   = isset( $lead->email ) ? (string) $lead->email : '';
-			$p->user_email   = isset( $lead->email ) ? (string) $lead->email : '';
+			$p->user_login   = $wi_email;
+			$p->user_email   = $wi_email;
 			$p->first_name   = $first;
 			$p->last_name    = $last;
 			$p->is_wi_lead   = true;
 			return $p;
+		};
+
+		if ( $wi_has_lid && ! ( function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls() ) ) {
+			if ( is_object( $wi_wd ) && function_exists( 'wi_resolve_participant_lead' ) ) {
+				$wi_session_lead = wi_resolve_participant_lead( $wi_lid_get, $wi_wd, true );
+				if ( is_object( $wi_session_lead ) ) {
+					$lead = $wi_session_lead;
+				}
+			}
+			$wi_from_lid = $wi_build_lead_participant( $lead, $wi_wd );
+			if ( is_object( $wi_from_lid ) && ( ! empty( $wi_from_lid->display_name ) || ! empty( $wi_from_lid->user_email ) ) ) {
+				return $wi_from_lid;
+			}
+		}
+
+		if ( ! ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $wi_wd ) ) ) {
+			$cookie_participant = wi_webinar_cookie_get_participant( $webinar_id );
+			if ( $cookie_participant ) {
+				return $cookie_participant;
+			}
+		}
+
+		$wi_from_lead = $wi_build_lead_participant( $lead, $wi_wd );
+		if ( is_object( $wi_from_lead ) ) {
+			return $wi_from_lead;
+		}
+
+		$wp_user = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
+		if ( $wp_user && ! empty( $wp_user->ID ) && ! empty( $wp_user->user_email ) ) {
+			return $wp_user;
 		}
 
 		// No data at all — return empty stdClass with expected keys so templates don't

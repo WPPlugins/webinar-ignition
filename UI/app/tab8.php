@@ -1,10 +1,7 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-if ( ! empty( $settings_language ) ) {
-	switch_to_locale( $settings_language );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+if ( ! empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+	WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 }
 ?>
 <div class="tabber wi-notifications-tab" id="tab8" style="display: none;">
@@ -44,12 +41,22 @@ global $current_user;
 		<p><?php esc_html_e( 'Here you can manage the notification emails & txt for the webinar...', 'webinar-ignition' ); ?></p>
 	</div>
 
+	<?php if ( ! webinarignition_is_auto( $webinar_data ) ) : ?>
+	<div id="wi-mail-notif-tab8-config" class="wi-mail-notif-tab8-config" hidden
+		data-live-date="<?php echo esc_attr( isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' ); ?>"
+		data-live-time="<?php echo esc_attr( isset( $webinar_data->webinar_start_time ) ? (string) $webinar_data->webinar_start_time : '' ); ?>"
+		data-live-duration="<?php echo esc_attr( isset( $webinar_data->webinar_start_duration ) ? (string) (int) $webinar_data->webinar_start_duration : '60' ); ?>"
+		data-live-gmt="<?php echo esc_attr( isset( $webinar_data->webinar_event_start_gmt ) ? (string) $webinar_data->webinar_event_start_gmt : '' ); ?>"
+		data-live-tz="<?php echo esc_attr( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : '' ); ?>"></div>
+	<?php endif; ?>
+
 	<?php
 	webinarignition_display_edit_toggle(
 		'envelope',
 		esc_html__( 'Confirmation e-mail', 'webinar-ignition' ),
 		'we_edit_email_signup',
-		esc_html__( 'This is the email copy that is sent out when they first sign up...', 'webinar-ignition' )
+		esc_html__( 'This is the email copy that is sent out when they first sign up...', 'webinar-ignition' ),
+		isset( $webinar_data->email_signup ) && 'off' === $webinar_data->email_signup
 	);
 	?>
 
@@ -221,11 +228,34 @@ global $current_user;
 
 
 	<?php
+	// EG schedule-mode badge: shown only for evergreen webinars with the runtime flag.
+	if ( webinarignition_is_auto( $webinar_data ) && ( defined( 'WI_EG_NOTIF_RUNTIME' ) || apply_filters( 'wi_eg_notif_runtime_enabled', false ) ) ) {
+		$_wi_eg_schedule_type = isset( $webinar_data->lp_schedule_type ) ? (string) $webinar_data->lp_schedule_type : 'customized';
+		if ( 'fixed' === $_wi_eg_schedule_type ) {
+			$_wi_eg_badge_label = esc_html__( 'Campaign fixed — all leads share the same reminder date/time', 'webinar-ignition' );
+			$_wi_eg_badge_class = 'wi-eg-notif-badge wi-eg-notif-badge--fixed';
+		} else {
+			$_wi_eg_badge_label = esc_html__( 'Per lead — reminder times are calculated individually per registration', 'webinar-ignition' );
+			$_wi_eg_badge_class = 'wi-eg-notif-badge wi-eg-notif-badge--per-lead';
+		}
+		echo '<div class="' . esc_attr( $_wi_eg_badge_class ) . '" style="margin:0 0 16px;padding:8px 12px;border-radius:4px;font-size:13px;background:' . ( 'fixed' === $_wi_eg_schedule_type ? '#e8f4fd' : '#f0f8ee' ) . ';border-left:4px solid ' . ( 'fixed' === $_wi_eg_schedule_type ? '#2196F3' : '#4CAF50' ) . ';">';
+		echo '<strong>' . esc_html__( 'Reminder Timing:', 'webinar-ignition' ) . '</strong> ' . $_wi_eg_badge_label;
+		echo '</div>';
+	}
+	?>
+	<?php
+	$wi_slot_1_meta = function_exists( 'wi_mail_notif_accordion_meta' ) ? wi_mail_notif_accordion_meta( $webinar_data, 1 ) : array(
+		'title'    => esc_html__( 'Email Notification #1 - Day Before Webinar', 'webinar-ignition' ),
+		'subtitle' => esc_html__( 'This email should be sent out 1 day before the webinar...', 'webinar-ignition' ),
+
+		'disabled' => isset( $webinar_data->email_notiff_1 ) && 'off' === $webinar_data->email_notiff_1,
+	);
 	webinarignition_display_edit_toggle(
 		'envelope-alt',
-		esc_html__( 'Email Notification #1 - Day Before Webinar', 'webinar-ignition' ),
+		$wi_slot_1_meta['title'],
 		'we_edit_email_signup_1',
-		esc_html__( 'This email should be sent out 1 day before the webinar...', 'webinar-ignition' )
+		$wi_slot_1_meta['subtitle'],
+		! empty( $wi_slot_1_meta['disabled'] )
 	);
 	?>
 
@@ -387,39 +417,8 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( ! webinarignition_is_auto( $webinar_data ) ) {
-
-				webinarignition_display_date_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_date_1,
-					'm-d-Y',
-					esc_html__( 'Scheduled Date', 'webinar-ignition' ),
-					'email_notiff_date_1',
-					esc_html__( 'This is the date on which this email is out sent out...', 'webinar-ignition' ),
-					esc_html__( 'Scheduled Date...', 'webinar-ignition' ),
-					$webinar_date_format
-				);
-
-				webinarignition_display_time_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_time_1,
-					esc_html__( 'Scheduled Time', 'webinar-ignition' ),
-					'email_notiff_time_1',
-					esc_html__( 'This is the time that the will be sent out on the date (above)...', 'webinar-ignition' ),
-					'',
-					$webinar_data
-				);
-
-				webinarignition_display_live_notification_option(
-					$input_get['id'],
-					isset($webinar_data->email_notiff_status_1) ? $webinar_data->email_notiff_status_1 : '',
-					$webinar_data->email_notiff_date_1,
-					$webinar_data->email_notiff_time_1,
-					esc_html__( 'Status Of Email', 'webinar-ignition' ),
-					'email_notiff_status_1',
-					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
-					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
-				);
+			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
+				wi_mail_notif_render_tab8_slot_schedule_section( $input_get['id'], 1, $webinar_data, $webinar_date_format );
 			}//end if
 
 			?>
@@ -427,11 +426,18 @@ global $current_user;
 	</div>
 
 	<?php
+	$wi_slot_2_meta = function_exists( 'wi_mail_notif_accordion_meta' ) ? wi_mail_notif_accordion_meta( $webinar_data, 2 ) : array(
+		'title'    => esc_html__( 'Email Notification #2 - 1 Hour Before Webinar', 'webinar-ignition' ),
+		'subtitle' => esc_html__( 'This email should be sent out 1 hour before the webinar...', 'webinar-ignition' ),
+
+		'disabled' => isset( $webinar_data->email_notiff_2 ) && 'off' === $webinar_data->email_notiff_2,
+	);
 	webinarignition_display_edit_toggle(
 		'envelope-alt',
-		esc_html__( 'Email Notification #2 - 1 Hour Before Webinar', 'webinar-ignition' ),
+		$wi_slot_2_meta['title'],
 		'we_edit_email_signup_2',
-		esc_html__( 'This email should be sent out 1 hour before the webinar...', 'webinar-ignition' )
+		$wi_slot_2_meta['subtitle'],
+		! empty( $wi_slot_2_meta['disabled'] )
 	);
 	?>
 
@@ -592,39 +598,8 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( ! webinarignition_is_auto( $webinar_data ) ) {
-
-				webinarignition_display_date_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_date_2,
-					'm-d-Y',
-					esc_html__( 'Scheduled Date', 'webinar-ignition' ),
-					'email_notiff_date_2',
-					esc_html__( 'This is the date on which this email is out sent out...', 'webinar-ignition' ),
-					esc_html__( 'Scheduled Date...', 'webinar-ignition' ),
-					$webinar_date_format
-				);
-
-				webinarignition_display_time_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_time_2,
-					esc_html__( 'Scheduled Time', 'webinar-ignition' ),
-					'email_notiff_time_2',
-					esc_html__( 'This is the time that the will be sent out on the date (above)...', 'webinar-ignition' ),
-					'',
-					$webinar_data
-				);
-
-				webinarignition_display_live_notification_option(
-					$input_get['id'],
-					isset($webinar_data->email_notiff_status_2) ? $webinar_data->email_notiff_status_2 : '',
-					$webinar_data->email_notiff_date_2,
-					$webinar_data->email_notiff_time_2,
-					esc_html__( 'Status Of Email', 'webinar-ignition' ),
-					'email_notiff_status_2',
-					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
-					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
-				);
+			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
+				wi_mail_notif_render_tab8_slot_schedule_section( $input_get['id'], 2, $webinar_data, $webinar_date_format );
 			}//end if
 
 			?>
@@ -632,12 +607,18 @@ global $current_user;
 	</div>
 
 	<?php
-			webinarignition_display_edit_toggle(
-				'envelope-alt',
-				esc_html__( 'Email Notification #3 - Live Webinar', 'webinar-ignition' ),
-				'we_edit_email_signup_3',
-				esc_html__( 'This email should be sent out when the webinar is live...', 'webinar-ignition' )
+			
+			$wi_slot_3_meta = function_exists( 'wi_mail_notif_accordion_meta' ) ? wi_mail_notif_accordion_meta( $webinar_data, 3 ) : array(
+				'title'    => esc_html__( 'Email Notification #3 - Live Webinar', 'webinar-ignition' ),
+				'subtitle' => esc_html__( 'This email should be sent out when the webinar is live...', 'webinar-ignition' ),
 			);
+			webinarignition_display_edit_toggle(
+		'envelope-alt',
+		$wi_slot_3_meta['title'],
+		'we_edit_email_signup_3',
+		$wi_slot_3_meta['subtitle'],
+		! empty( $wi_slot_3_meta['disabled'] )
+	);
 			?>
 
 	<div id="we_edit_email_signup_3" class="we_edit_area">
@@ -866,56 +847,10 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( ! webinarignition_is_auto( $webinar_data ) ) {
+			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
+				wi_mail_notif_render_tab8_slot_schedule_section( $input_get['id'], 3, $webinar_data, $webinar_date_format );
+			}
 
-				webinarignition_display_date_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_date_3,
-					'm-d-Y',
-					esc_html__( 'Scheduled Date', 'webinar-ignition' ),
-					'email_notiff_date_3',
-					esc_html__( 'This is the date on which this email is out sent out...', 'webinar-ignition' ),
-					esc_html__( 'Scheduled Date...', 'webinar-ignition' ),
-					$webinar_date_format
-				);
-
-				webinarignition_display_time_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_time_3,
-					esc_html__( 'Scheduled Time', 'webinar-ignition' ),
-					'email_notiff_time_3',
-					esc_html__( 'This is the time that the will be sent out on the date (above)...', 'webinar-ignition' ),
-					'',
-					$webinar_data
-				);
-
-				$_wi_email3_date = $webinar_data->email_notiff_date_3;
-				$_wi_email3_time = $webinar_data->email_notiff_time_3;
-				if ( function_exists( 'wi_preflight_adaptive_email_timing' ) && ! empty( $_wi_email3_date ) && ! empty( $_wi_email3_time ) ) {
-					$_wi_adap        = wi_preflight_adaptive_email_timing( $webinar_data->id );
-					$_wi_offset_sec  = $_wi_adap['minutes_before'] * 60;
-					$_wi_sched_raw   = webinarignition_build_time( $_wi_email3_date, $_wi_email3_time );
-					$_wi_tz_str      = isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : 'UTC';
-					if ( class_exists( 'WiEventSchedule' ) ) { $_wi_tz_str = WiEventSchedule::normalize_tz( $_wi_tz_str ); }
-					try { $_wi_tz_obj = new DateTimeZone( $_wi_tz_str ); } catch ( Exception $e ) { $_wi_tz_obj = new DateTimeZone( 'UTC' ); }
-					$_wi_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $_wi_sched_raw, $_wi_tz_obj );
-					if ( $_wi_dt ) {
-						$_wi_send_dt     = $_wi_dt->modify( '-' . $_wi_offset_sec . ' seconds' );
-						$_wi_email3_date = $_wi_send_dt->format( 'm-d-Y' );
-						$_wi_email3_time = $_wi_send_dt->format( 'H:i' );
-					}
-				}
-
-				webinarignition_display_live_notification_option(
-					$input_get['id'],
-					isset($webinar_data->email_notiff_status_3) ? $webinar_data->email_notiff_status_3 : '',
-					$_wi_email3_date,
-					$_wi_email3_time,
-					esc_html__( 'Status Of Email', 'webinar-ignition' ),
-					'email_notiff_status_3',
-					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
-					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
-				);
 
 				if ( function_exists( 'wi_preflight_adaptive_email_timing' ) && ! empty( $webinar_data->email_notiff_date_3 ) && ! empty( $webinar_data->email_notiff_time_3 ) ) {
 					$_wi_timing = wi_preflight_adaptive_email_timing( $webinar_data->id );
@@ -942,22 +877,28 @@ global $current_user;
 						echo '<div class="editSection" style="margin-top:-8px;">'
 							. '<div class="inputTitle"><div class="inputTitleCopy">' . esc_html__( 'Adaptive Send Time', 'webinar-ignition' ) . '</div></div>'
 							. '<div class="inputSection" style="font-size:13px;">'
-							. '<span style="color:' . esc_attr( $_wi_color ) . ';">' . $_wi_icon . ' ' . $_wi_msg . '</span>'
+							. '<span style="color:' . esc_attr( $_wi_color ) . ';">' . esc_html( $_wi_icon . ' ' . $_wi_msg ) . '</span>'
 							. '</div><br clear="left"></div>';
 					}
 				}
-			}//end if
 
 			?>
 		</div>
 	</div>
 
 	<?php
+	$wi_slot_4_meta = function_exists( 'wi_mail_notif_accordion_meta' ) ? wi_mail_notif_accordion_meta( $webinar_data, 4 ) : array(
+		'title'    => esc_html__( 'Email Notification #4 - 1 Hour After Webinar', 'webinar-ignition' ),
+		'subtitle' => esc_html__( 'This email should be sent out 1 hour after the webinar...', 'webinar-ignition' ),
+
+		'disabled' => isset( $webinar_data->email_notiff_4 ) && 'off' === $webinar_data->email_notiff_4,
+	);
 	webinarignition_display_edit_toggle(
 		'envelope-alt',
-		esc_html__( 'Email Notification #4 - 1 Hour After Webinar', 'webinar-ignition' ),
+		$wi_slot_4_meta['title'],
 		'we_edit_email_signup_4',
-		esc_html__( 'This email should be sent out 1 hour after the webinar...', 'webinar-ignition' )
+		$wi_slot_4_meta['subtitle'],
+		! empty( $wi_slot_4_meta['disabled'] )
 	);
 	?>
 
@@ -1117,39 +1058,8 @@ global $current_user;
 			);
 
 
-			if ( ! webinarignition_is_auto( $webinar_data ) ) {
-
-				webinarignition_display_date_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_date_4,
-					'm-d-Y',
-					esc_html__( 'Scheduled Date', 'webinar-ignition' ),
-					'email_notiff_date_4',
-					esc_html__( 'This is the date on which this email is out sent out...', 'webinar-ignition' ),
-					esc_html__( 'Scheduled Date...', 'webinar-ignition' ),
-					$webinar_date_format
-				);
-
-				webinarignition_display_time_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_time_4,
-					esc_html__( 'Scheduled Time', 'webinar-ignition' ),
-					'email_notiff_time_4',
-					esc_html__( 'This is the time that the will be sent out on the date (above)...', 'webinar-ignition' ),
-					'',
-					$webinar_data
-				);
-
-				webinarignition_display_live_notification_option(
-					$input_get['id'],
-					isset($webinar_data->email_notiff_status_4) ? $webinar_data->email_notiff_status_4 : '',
-					$webinar_data->email_notiff_date_4,
-					$webinar_data->email_notiff_time_4,
-					esc_html__( 'Status Of Email', 'webinar-ignition' ),
-					'email_notiff_status_4',
-					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
-					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
-				);
+			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
+				wi_mail_notif_render_tab8_slot_schedule_section( $input_get['id'], 4, $webinar_data, $webinar_date_format );
 			}//end if
 
 			?>
@@ -1157,11 +1067,18 @@ global $current_user;
 	</div>
 
 	<?php
+	$wi_slot_5_meta = function_exists( 'wi_mail_notif_accordion_meta' ) ? wi_mail_notif_accordion_meta( $webinar_data, 5 ) : array(
+		'title'    => esc_html__( 'Email Notification #5 - 1 Day After Webinar', 'webinar-ignition' ),
+		'subtitle' => esc_html__( 'This email should be sent out 1 day after the webinar...', 'webinar-ignition' ),
+
+		'disabled' => isset( $webinar_data->email_notiff_5 ) && 'off' === $webinar_data->email_notiff_5,
+	);
 	webinarignition_display_edit_toggle(
 		'envelope-alt',
-		esc_html__( 'Email Notification #5 - 1 Day After Webinar', 'webinar-ignition' ),
+		$wi_slot_5_meta['title'],
 		'we_edit_email_signup_5',
-		esc_html__( 'This email should be sent out 1 day after the webinar...', 'webinar-ignition' )
+		$wi_slot_5_meta['subtitle'],
+		! empty( $wi_slot_5_meta['disabled'] )
 	);
 	?>
 
@@ -1320,39 +1237,8 @@ global $current_user;
 				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
 			);
 
-			if ( ! webinarignition_is_auto( $webinar_data ) ) {
-
-				webinarignition_display_date_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_date_5,
-					'm-d-Y',
-					esc_html__( 'Scheduled Date', 'webinar-ignition' ),
-					'email_notiff_date_5',
-					esc_html__( 'This is the date on which this email is out sent out...', 'webinar-ignition' ),
-					esc_html__( 'Scheduled Date...', 'webinar-ignition' ),
-					$webinar_date_format
-				);
-
-				webinarignition_display_time_picker(
-					$input_get['id'],
-					$webinar_data->email_notiff_time_5,
-					esc_html__( 'Scheduled Time', 'webinar-ignition' ),
-					'email_notiff_time_5',
-					esc_html__( 'This is the time that the will be sent out on the date (above)...', 'webinar-ignition' ),
-					'',
-					$webinar_data
-				);
-
-				webinarignition_display_live_notification_option(
-					$input_get['id'],
-					isset($webinar_data->email_notiff_status_5) ? $webinar_data->email_notiff_status_5 : '',
-					$webinar_data->email_notiff_date_5,
-					$webinar_data->email_notiff_time_5,
-					esc_html__( 'Status Of Email', 'webinar-ignition' ),
-					'email_notiff_status_5',
-					esc_html__( 'This will tell if this email was sent out or not. If it was sent, and you want to change the date, remember to change this back to not sent...', 'webinar-ignition' ),
-					esc_html__( 'Email Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Email Has Been Sent', 'webinar-ignition' ) . ' [sent]'
-				);
+			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
+				wi_mail_notif_render_tab8_slot_schedule_section( $input_get['id'], 5, $webinar_data, $webinar_date_format );
 			}//end if
 
 			?>

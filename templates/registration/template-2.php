@@ -1,3 +1,8 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
 <!-- wp:group {"align":"full","style":{"border":{"radius":"0px","width":"0px","style":"none"},"dimensions":{"minHeight":"100vh"},"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
 <div class="wp-block-group alignfull" style="border-style:none;border-width:0px;border-radius:0px;min-height:100vh;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:paragraph {"align":"center","className":"is-style-text-display","style":{"typography":{"fontSize":"3.5rem"}}} -->
 <p class="has-text-align-center is-style-text-display" style="font-size:3.5rem"><strong><?php echo esc_html__('Marketing & Sales with Webinars:', 'webinar-ignition'); ?><br><?php echo esc_html__('Simple & effective with AI &; Psychology', 'webinar-ignition'); ?></strong></p>

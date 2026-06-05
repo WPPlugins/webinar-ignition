@@ -201,7 +201,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 								<?php
 								$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-								if ( ! $is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) && ( ! isset( $webinar_data->webinar_live_video ) || ! strpos( $webinar_data->webinar_live_video, 'zoom' ) ) ) :
+								if ( function_exists( 'wi_webinar_live_video_controls_blocked' ) ? wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) : ( ! $is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) ) && ( ! isset( $webinar_data->webinar_live_video ) || ! strpos( $webinar_data->webinar_live_video, 'zoom' ) ) ) :
 									?>
 									<!-- disable video controls -->
 									<div id="vidOvl" style="display:none;"></div>

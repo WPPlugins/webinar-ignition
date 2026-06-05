@@ -1,0 +1,1859 @@
+<?php
+/**
+ * Flexible notification offsets + admin UI helpers (Stage 2).
+ *
+ * @package WebinarIgnition
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+function wi_mail_notif_slot_key( $num ) {
+	$map = array( 1 => 'daybefore', 2 => 'hourbefore', 3 => 'live', 4 => 'hourafter', 5 => 'dayafter' );
+	return isset( $map[ (int) $num ] ) ? $map[ (int) $num ] : '';
+}
+
+function wi_mail_notif_offset_defaults() {
+	return array(
+		1 => array( 'value' => 1, 'unit' => 'day', 'dir' => 'before', 'enabled' => 'on' ),
+		2 => array( 'value' => 1, 'unit' => 'hour', 'dir' => 'before', 'enabled' => 'on' ),
+		3 => array( 'value' => 0, 'unit' => 'hour', 'dir' => 'before', 'enabled' => 'on' ),
+		4 => array( 'value' => 1, 'unit' => 'hour', 'dir' => 'after', 'enabled' => 'off' ),
+		5 => array( 'value' => 1, 'unit' => 'day', 'dir' => 'after', 'enabled' => 'off' ),
+	);
+}
+
+/**
+ * Whether a campaign has any streaming source that makes a post-live replay possible.
+ *
+ * Counts all streaming types: Embedded/iFrame/MP4, YouTube-URL, 100ms room/template.
+ * Used by wi_mail_notif_apply_after_live_toggle_rules() to decide if Reminder #4/#5
+ * should be automatically enabled or disabled.
+ *
+ * @param object|null $webinar_data Campaign option object.
+ * @return bool
+ */
+function wi_mail_notif_campaign_has_replay_video( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return false;
+	}
+
+	$integration = isset( $webinar_data->video_integration ) ? (string) $webinar_data->video_integration : '';
+	$embed       = isset( $webinar_data->webinar_live_video ) ? trim( (string) $webinar_data->webinar_live_video ) : '';
+	$youtube     = isset( $webinar_data->webinar_youtube_url ) ? trim( (string) $webinar_data->webinar_youtube_url ) : '';
+	$auto_url    = isset( $webinar_data->auto_video_url ) ? trim( (string) $webinar_data->auto_video_url ) : '';
+	$auto_url2   = isset( $webinar_data->auto_video_url2 ) ? trim( (string) $webinar_data->auto_video_url2 ) : '';
+	$hms_tmpl    = isset( $webinar_data->hunderedms_template ) ? trim( (string) $webinar_data->hunderedms_template ) : '';
+	$hms_sub     = isset( $webinar_data->hundered_ms_template_subdomain ) ? trim( (string) $webinar_data->hundered_ms_template_subdomain ) : '';
+	$hms_room    = isset( $webinar_data->hunderedms_template_room_id ) ? trim( (string) $webinar_data->hunderedms_template_room_id ) : '';
+
+	if ( '' !== $embed || '' !== $youtube || '' !== $auto_url || '' !== $auto_url2 ) {
+		return true;
+	}
+
+	if ( '100_ms_integration' === $integration || '' !== $hms_tmpl || '' !== $hms_sub || '' !== $hms_room ) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Apply after-live reminder toggle rules when saving a campaign (edit path only).
+ *
+ * Rules (from plan after-live_reminder_toggles):
+ * - Create:                  4/5 stay 'off' (set in create dataArray, not here).
+ * - Video removed:           4/5 forced 'off'.
+ * - Video added first time:  4/5 auto 'on'.
+ * - Date / other changes:    no touch — keep admin's choice from POST / old data.
+ *
+ * @param object      $object        New campaign object being saved.
+ * @param object|null $old_data      Previous campaign data (before save).
+ * @return object
+ */
+function wi_mail_notif_apply_after_live_toggle_rules( $object, $old_data ) {
+	if ( ! is_object( $object ) ) {
+		return $object;
+	}
+
+	$had_replay = is_object( $old_data ) && wi_mail_notif_campaign_has_replay_video( $old_data );
+	$has_replay = wi_mail_notif_campaign_has_replay_video( $object );
+
+	if ( $had_replay && ! $has_replay ) {
+		$object->email_notiff_4 = 'off';
+		$object->email_notiff_5 = 'off';
+	} elseif ( ! $had_replay && $has_replay ) {
+		$object->email_notiff_4 = 'on';
+		$object->email_notiff_5 = 'on';
+	}
+	// Transition unchanged (both true or both false): preserve POST/old toggle.
+
+	return $object;
+}
+
+function wi_mail_notif_get_offset( $webinar_data, $num ) {
+	$defaults = wi_mail_notif_offset_defaults();
+	$num      = (int) $num;
+	$base     = isset( $defaults[ $num ] ) ? $defaults[ $num ] : $defaults[2];
+	$value = isset( $webinar_data->{"email_notiff_offset_value_{$num}"} ) ? (int) $webinar_data->{"email_notiff_offset_value_{$num}"} : (int) $base['value'];
+	$unit  = isset( $webinar_data->{"email_notiff_offset_unit_{$num}"} ) ? sanitize_key( (string) $webinar_data->{"email_notiff_offset_unit_{$num}"} ) : $base['unit'];
+	$dir   = isset( $webinar_data->{"email_notiff_offset_dir_{$num}"} ) ? sanitize_key( (string) $webinar_data->{"email_notiff_offset_dir_{$num}"} ) : $base['dir'];
+	$enabled = isset( $webinar_data->{"email_notiff_enabled_{$num}"} ) ? sanitize_key( (string) $webinar_data->{"email_notiff_enabled_{$num}"} ) : $base['enabled'];
+	if ( ! in_array( $unit, array( 'min', 'hour', 'day' ), true ) ) { $unit = $base['unit']; }
+	if ( ! in_array( $dir, array( 'before', 'after', 'at' ), true ) ) { $dir = $base['dir']; }
+	if ( ! in_array( $enabled, array( 'on', 'off' ), true ) ) { $enabled = $base['enabled']; }
+	return array( 'value' => max( 0, $value ), 'unit' => $unit, 'dir' => $dir, 'enabled' => $enabled );
+}
+
+function wi_mail_notif_get_offset_for_ui( $webinar_data, $num ) {
+	$off = wi_mail_notif_get_offset( $webinar_data, $num );
+	$num = (int) $num;
+	if ( 3 === $num && 'at' === $off['dir'] ) {
+		return array( 'value' => 0, 'unit' => 'min', 'dir' => 'before', 'enabled' => $off['enabled'] );
+	}
+	if ( 'at' === $off['dir'] ) {
+		$off['dir'] = 'before'; $off['value'] = 0; $off['unit'] = 'min';
+	}
+	return $off;
+}
+
+function wi_mail_notif_get_schedule_mode( $webinar_data, $num ) {
+	$num = (int) $num;
+	if ( ! is_object( $webinar_data ) || $num < 1 || $num > 5 ) { return 'offset'; }
+	$key = "email_notiff_schedule_mode_{$num}";
+	if ( isset( $webinar_data->$key ) ) {
+		$mode = sanitize_key( (string) $webinar_data->$key );
+		if ( in_array( $mode, array( 'offset', 'manual' ), true ) ) { return $mode; }
+	}
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) { return 'offset'; }
+	if ( ! class_exists( 'WiEventSchedule' ) || empty( $webinar_data->webinar_date ) || empty( $webinar_data->webinar_start_time ) ) { return 'offset'; }
+	$duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
+	$iana = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+	$dt_live = WiEventSchedule::parse_local( $webinar_data->webinar_date, $webinar_data->webinar_start_time, $iana );
+	if ( ! $dt_live instanceof DateTimeImmutable ) { return 'offset'; }
+	$dtz = WiEventSchedule::make_dtz( $iana );
+	return wi_mail_notif_slot_is_manual( $webinar_data, $num, $dt_live, $duration, $dtz ) ? 'manual' : 'offset';
+}
+
+function wi_mail_notif_is_manual_mode( $webinar_data, $num ) {
+	return 'manual' === wi_mail_notif_get_schedule_mode( $webinar_data, $num );
+}
+
+function wi_mail_notif_accordion_meta( $webinar_data, $num ) {
+	$num = (int) $num;
+	$suffix = wi_mail_notif_accordion_title_suffix( $webinar_data, $num );
+	$title  = sprintf( __( 'Reminder #%1$d — %2$s', 'webinar-ignition' ), $num, $suffix );
+	if ( wi_mail_notif_is_manual_mode( $webinar_data, $num ) ) {
+		$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+		$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+		$subtitle = ( $date && $time ) ? trim( $date . ' ' . $time ) : __( 'Custom date and time', 'webinar-ignition' );
+	} else {
+		$subtitle = sprintf( __( 'Relative to live start: %s', 'webinar-ignition' ), wi_mail_notif_trigger_label( $webinar_data, $num ) );
+	}
+	$disabled = isset( $webinar_data->{"email_notiff_{$num}"} ) && 'off' === $webinar_data->{"email_notiff_{$num}"};
+	return array( 'title' => $title, 'subtitle' => $subtitle, 'disabled' => $disabled );
+}
+
+function wi_mail_notif_sync_offset_mode_dates( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) ) { return $webinar_data; }
+	if ( ! class_exists( 'WiEventSchedule' ) || empty( $webinar_data->webinar_date ) || empty( $webinar_data->webinar_start_time ) ) { return $webinar_data; }
+	$duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
+	$iana = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+	$dt_live = WiEventSchedule::parse_local( $webinar_data->webinar_date, $webinar_data->webinar_start_time, $iana );
+	if ( ! $dt_live instanceof DateTimeImmutable ) { return $webinar_data; }
+	$dtz = WiEventSchedule::make_dtz( $iana );
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( 'offset' !== wi_mail_notif_get_schedule_mode( $webinar_data, $num ) ) { continue; }
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'off' === $webinar_data->{"email_notiff_{$num}"} ) { continue; }
+		$dt = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data )->setTimezone( $dtz );
+		$webinar_data->{"email_notiff_date_{$num}"} = $dt->format( 'm-d-Y' );
+		$webinar_data->{"email_notiff_time_{$num}"} = $dt->format( 'H:i' );
+	}
+	return $webinar_data;
+}
+
+function wi_mail_notif_sanitize_offset_post( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) { return $webinar_data; }
+	for ( $num = 1; $num <= 5; $num++ ) {
+		$vk = "email_notiff_offset_value_{$num}"; $uk = "email_notiff_offset_unit_{$num}";
+		$dk = "email_notiff_offset_dir_{$num}"; $mk = "email_notiff_schedule_mode_{$num}";
+		if ( isset( $webinar_data->$vk ) ) { $webinar_data->$vk = max( 0, (int) $webinar_data->$vk ); }
+		if ( isset( $webinar_data->$uk ) ) {
+			$u = sanitize_key( (string) $webinar_data->$uk );
+			$webinar_data->$uk = in_array( $u, array( 'min', 'hour', 'day' ), true ) ? $u : 'hour';
+		}
+		if ( isset( $webinar_data->$dk ) ) {
+			$d = sanitize_key( (string) $webinar_data->$dk );
+			$webinar_data->$dk = in_array( $d, array( 'before', 'after' ), true ) ? $d : 'before';
+		}
+		if ( isset( $webinar_data->$mk ) ) {
+			$m = sanitize_key( (string) $webinar_data->$mk );
+			$webinar_data->$mk = in_array( $m, array( 'offset', 'manual' ), true ) ? $m : 'offset';
+		}
+	}
+	return $webinar_data;
+}
+
+function wi_mail_notif_render_eg_offset_controls( $app_id, $num, $webinar_data ) {
+	$num = (int) $num;
+	$off = wi_mail_notif_get_offset_for_ui( $webinar_data, $num );
+	?>
+	<div class="wi-mail-notif-offset-block wi-mail-notif-offset-block-<?php echo esc_attr( (string) $num ); ?>" data-wi-slot="<?php echo esc_attr( (string) $num ); ?>">
+		<?php
+		webinarignition_display_field( $app_id, (string) $off['value'], esc_html__( 'Offset amount', 'webinar-ignition' ), 'email_notiff_offset_value_' . $num, esc_html__( 'How long before or after the participant\'s chosen start time this reminder should go out.', 'webinar-ignition' ), '0' );
+		webinarignition_display_option( $app_id, $off['unit'], esc_html__( 'Offset unit', 'webinar-ignition' ), 'email_notiff_offset_unit_' . $num, '', esc_html__( 'Minutes', 'webinar-ignition' ) . ' [min], ' . esc_html__( 'Hours', 'webinar-ignition' ) . ' [hour], ' . esc_html__( 'Days', 'webinar-ignition' ) . ' [day]' );
+		webinarignition_display_option( $app_id, $off['dir'], esc_html__( 'Offset direction', 'webinar-ignition' ), 'email_notiff_offset_dir_' . $num, '', esc_html__( 'Before live', 'webinar-ignition' ) . ' [before], ' . esc_html__( 'After live', 'webinar-ignition' ) . ' [after]' );
+		?>
+	</div>
+	<?php
+}
+
+function wi_mail_notif_render_schedule_controls( $app_id, $num, $webinar_data ) {
+	$num = (int) $num;
+	$mode = wi_mail_notif_get_schedule_mode( $webinar_data, $num );
+	$off = wi_mail_notif_get_offset_for_ui( $webinar_data, $num );
+	$offset_style = ( 'manual' === $mode ) ? 'display:none;' : '';
+	?>
+	<div class="editSection wi-mail-notif-schedule-mode" data-wi-slot="<?php echo esc_attr( (string) $num ); ?>">
+		<?php webinarignition_display_option( $app_id, $mode, esc_html__( 'Schedule by', 'webinar-ignition' ), 'email_notiff_schedule_mode_' . $num, esc_html__( 'Relative to the live webinar start, or a fixed date and time.', 'webinar-ignition' ), esc_html__( 'Offset from live start', 'webinar-ignition' ) . ' [offset], ' . esc_html__( 'Custom date & time', 'webinar-ignition' ) . ' [manual]' ); ?>
+	</div>
+	<div class="wi-mail-notif-offset-block wi-mail-notif-offset-block-<?php echo esc_attr( (string) $num ); ?>" data-wi-slot="<?php echo esc_attr( (string) $num ); ?>" style="<?php echo esc_attr( $offset_style ); ?>">
+		<?php
+		webinarignition_display_field( $app_id, (string) $off['value'], esc_html__( 'Offset amount', 'webinar-ignition' ), 'email_notiff_offset_value_' . $num, esc_html__( 'How long before or after the live start this reminder should go out.', 'webinar-ignition' ), '0' );
+		webinarignition_display_option( $app_id, $off['unit'], esc_html__( 'Offset unit', 'webinar-ignition' ), 'email_notiff_offset_unit_' . $num, '', esc_html__( 'Minutes', 'webinar-ignition' ) . ' [min], ' . esc_html__( 'Hours', 'webinar-ignition' ) . ' [hour], ' . esc_html__( 'Days', 'webinar-ignition' ) . ' [day]' );
+		webinarignition_display_option( $app_id, $off['dir'], esc_html__( 'Offset direction', 'webinar-ignition' ), 'email_notiff_offset_dir_' . $num, '', esc_html__( 'Before live', 'webinar-ignition' ) . ' [before], ' . esc_html__( 'After live', 'webinar-ignition' ) . ' [after]' );
+		?>
+	</div>
+	<?php
+}
+
+function wi_mail_notif_render_tab8_slot_schedule_section( $app_id, $num, $webinar_data, $webinar_date_format ) {
+	$num = (int) $num;
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+		wi_mail_notif_render_eg_offset_controls( $app_id, $num, $webinar_data );
+		return;
+	}
+	$mode = wi_mail_notif_get_schedule_mode( $webinar_data, $num );
+	$manual_style = ( 'manual' === $mode ) ? '' : 'display:none;';
+	wi_mail_notif_render_schedule_controls( $app_id, $num, $webinar_data );
+	?>
+	<div class="wi-mail-notif-manual-block wi-mail-notif-manual-block-<?php echo esc_attr( (string) $num ); ?>" data-wi-slot="<?php echo esc_attr( (string) $num ); ?>" style="<?php echo esc_attr( $manual_style ); ?>">
+		<?php
+		webinarignition_display_date_picker( $app_id, $webinar_data->{"email_notiff_date_{$num}"}, 'm-d-Y', esc_html__( 'Scheduled Date', 'webinar-ignition' ), 'email_notiff_date_' . $num, esc_html__( 'This is the date on which this email is sent out.', 'webinar-ignition' ), esc_html__( 'Scheduled Date...', 'webinar-ignition' ), $webinar_date_format );
+		webinarignition_display_time_picker( $app_id, $webinar_data->{"email_notiff_time_{$num}"}, esc_html__( 'Scheduled Time', 'webinar-ignition' ), 'email_notiff_time_' . $num, esc_html__( 'Time this email is sent on the date above.', 'webinar-ignition' ), '', $webinar_data );
+		webinarignition_display_option( $app_id, isset( $webinar_data->{"email_notiff_status_{$num}"} ) && '' !== $webinar_data->{"email_notiff_status_{$num}"} ? $webinar_data->{"email_notiff_status_{$num}"} : 'queued', esc_html__( 'Status Of Email', 'webinar-ignition' ), 'email_notiff_status_' . $num, esc_html__( 'Set to Queued and save to send or resend when the scheduled reminder time is reached (including after the webinar, e.g. replay).', 'webinar-ignition' ), esc_html__( 'Queued', 'webinar-ignition' ) . ' [queued], ' . esc_html__( 'Sent', 'webinar-ignition' ) . ' [sent], ' . esc_html__( 'Skipped', 'webinar-ignition' ) . ' [skipped]' );
+		?>
+	</div>
+	<?php
+	wi_mail_notif_render_slot_admin_meta( $app_id, $num, $webinar_data );
+}
+
+/**
+ * Campaign webinar duration in minutes (evergreen MP4 length or live duration).
+ *
+ * @param object|null $webinar_data Campaign data.
+ * @return int
+ */
+function wi_mail_notif_campaign_duration_minutes( $webinar_data ) {
+	$duration = 60;
+	if ( is_object( $webinar_data ) ) {
+		if ( isset( $webinar_data->auto_video_length ) && (int) $webinar_data->auto_video_length > 0 ) {
+			$duration = (int) $webinar_data->auto_video_length;
+		} elseif ( isset( $webinar_data->webinar_start_duration ) && (int) $webinar_data->webinar_start_duration > 0 ) {
+			$duration = (int) $webinar_data->webinar_start_duration;
+		}
+	}
+	return max( 1, $duration );
+}
+
+/**
+ * Whether an evergreen lead's live start is immediate (within grace window).
+ *
+ * @param DateTimeImmutable $dt_live   Live start in lead TZ.
+ * @param int               $grace_min Minutes into the future treated as immediate.
+ * @param string|null       $tz_name   Optional IANA TZ override.
+ * @return bool
+ */
+function wi_mail_notif_is_immediate_start( DateTimeImmutable $dt_live, $grace_min = 5, $tz_name = null ) {
+	$grace_min = max( 0, (int) $grace_min );
+	try {
+		if ( null !== $tz_name && '' !== trim( (string) $tz_name ) ) {
+			$tz_raw = function_exists( 'wi_notif_validate_lead_tz' ) ? wi_notif_validate_lead_tz( $tz_name ) : trim( (string) $tz_name );
+			$tz     = new DateTimeZone( $tz_raw );
+		} else {
+			$tz = $dt_live->getTimezone();
+		}
+	} catch ( Exception $e ) {
+		$tz = new DateTimeZone( 'UTC' );
+	}
+	$now       = new DateTimeImmutable( 'now', $tz );
+	$threshold = $now->modify( '+' . $grace_min . ' minutes' );
+	return $dt_live <= $threshold;
+}
+
+/**
+ * Evergreen lead check columns at registration (skip impossible / disabled slots).
+ *
+ * @param DateTimeImmutable $dt_live      Live start anchor in lead TZ.
+ * @param object|null       $webinar_data Campaign data.
+ * @param int|null          $now_ts       Unix now (default: now in lead TZ).
+ * @return array<string,string>
+ */
+function wi_mail_notif_eg_lead_check_columns_at_registration( DateTimeImmutable $dt_live, $webinar_data = null, $now_ts = null ) {
+	$cols = array(
+		'date_1_day_before_check'    => '',
+		'date_1_hour_before_check'   => '',
+		'date_picked_and_live_check' => '',
+		'date_after_live_check'      => '',
+		'date_1_day_after_check'     => '',
+	);
+	if ( ! is_object( $webinar_data ) ) {
+		return $cols;
+	}
+	$duration = wi_mail_notif_campaign_duration_minutes( $webinar_data );
+	$live_ts  = $dt_live->getTimestamp();
+	if ( null === $now_ts ) {
+		$now_ts = ( new DateTimeImmutable( 'now', $dt_live->getTimezone() ) )->getTimestamp();
+	} else {
+		$now_ts = (int) $now_ts;
+	}
+	for ( $num = 1; $num <= 5; $num++ ) {
+		$check_col = function_exists( 'wi_notif_registry_eg_check_col' ) ? wi_notif_registry_eg_check_col( $num ) : '';
+		if ( '' === $check_col || ! isset( $cols[ $check_col ] ) ) {
+			continue;
+		}
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'on' !== $webinar_data->{"email_notiff_{$num}"} ) {
+			$cols[ $check_col ] = 'skipped';
+			continue;
+		}
+		$slot_dt  = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data );
+		$slot_ts  = $slot_dt->getTimestamp();
+		$lead_sec = abs( $live_ts - $slot_ts );
+		$tier     = wi_mail_notif_grace_for_lead( $lead_sec );
+		$grace    = max( 60, (int) $tier['grace_sec'] );
+		if ( $now_ts > ( $slot_ts + $grace ) ) {
+			$cols[ $check_col ] = 'skipped';
+		}
+	}
+	return $cols;
+}
+
+/**
+ * Evergreen check-column values for immediate-start leads (delegates to registration skip helper).
+ *
+ * @param DateTimeImmutable $dt_live      Live start anchor.
+ * @param object|null       $webinar_data Campaign data.
+ * @return array<string,string>|null Null when not immediate.
+ */
+function wi_mail_notif_eg_immediate_check_columns( DateTimeImmutable $dt_live, $webinar_data = null ) {
+	$tz_name = $dt_live->getTimezone()->getName();
+	if ( ! wi_mail_notif_is_immediate_start( $dt_live, 5, $tz_name ) ) {
+		return null;
+	}
+	return wi_mail_notif_eg_lead_check_columns_at_registration( $dt_live, $webinar_data );
+}
+
+/**
+ * Evergreen slot to send synchronously on immediate registration (dir=at, else slot 3, else first on).
+ *
+ * @param object|null $webinar_data Campaign data.
+ * @return int Slot 1-5, or 0 when none enabled.
+ */
+function wi_mail_notif_eg_immediate_sync_slot( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return 0;
+	}
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'on' !== $webinar_data->{"email_notiff_{$num}"} ) {
+			continue;
+		}
+		$off = wi_mail_notif_get_offset( $webinar_data, $num );
+		if ( 'at' === $off['dir'] || ( 3 === $num && 0 === (int) $off['value'] ) ) {
+			return $num;
+		}
+	}
+	if ( isset( $webinar_data->email_notiff_3 ) && 'on' === $webinar_data->email_notiff_3 ) {
+		return 3;
+	}
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( isset( $webinar_data->{"email_notiff_{$num}"} ) && 'on' === $webinar_data->{"email_notiff_{$num}"} ) {
+			return $num;
+		}
+	}
+	return 0;
+}
+
+/**
+ * Send one evergreen notification slot and mark its check column sent.
+ *
+ * @param int $slot_num   Slot 1-5.
+ * @param int $lead_id    Evergreen lead ID.
+ * @param int $webinar_id Campaign ID.
+ * @return bool
+ */
+function wi_mail_notif_send_eg_slot( $slot_num, $lead_id, $webinar_id ) {
+	$slot_num   = (int) $slot_num;
+	$lead_id    = (int) $lead_id;
+	$webinar_id = (int) $webinar_id;
+	if ( $slot_num < 1 || $slot_num > 5 || $lead_id < 1 || $webinar_id < 1 ) {
+		return false;
+	}
+	global $wpdb;
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	$lead         = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+	if ( empty( $lead ) ) {
+		return false;
+	}
+	$check_col = function_exists( 'wi_notif_registry_eg_check_col' ) ? wi_notif_registry_eg_check_col( $slot_num ) : '';
+	if ( '' === $check_col ) {
+		return false;
+	}
+	$chk = isset( $lead->$check_col ) ? (string) $lead->$check_col : '';
+	if ( in_array( $chk, array( 'sent', 'skipped' ), true ) ) {
+		return true;
+	}
+	$date_col = function_exists( 'wi_notif_registry_eg_date_col' ) ? wi_notif_registry_eg_date_col( $slot_num ) : '';
+	$date_val = ( $date_col && isset( $lead->$date_col ) ) ? (string) $lead->$date_col : (string) $lead->date_picked_and_live;
+	if ( function_exists( 'wi_lead_mail_ensure_send_stack_loaded' ) ) {
+		wi_lead_mail_ensure_send_stack_loaded();
+	} elseif ( ! function_exists( 'webinarignition_cron_email' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+		$wi_cron_fn = WEBINARIGNITION_PATH . 'inc/schedule_email_live_fn.php';
+		if ( is_readable( $wi_cron_fn ) ) {
+			require_once $wi_cron_fn;
+		}
+	}
+	if ( ! function_exists( 'webinarignition_cron_email' ) ) {
+		return false;
+	}
+	webinarignition_cron_email(
+		$webinar_id,
+		$lead_id,
+		$slot_num,
+		$lead->name,
+		$lead->email,
+		$date_val,
+		$lead->lead_timezone
+	);
+	if ( 2 === $slot_num && ! empty( $lead->phone ) && function_exists( 'webinarignition_send_txt_auto' ) ) {
+		webinarignition_send_txt_auto( $webinar_id, $lead->phone, $lead_id );
+	}
+	$table = $wpdb->prefix . 'webinarignition_leads_evergreen';
+	$update_data = array( $check_col => 'sent' );
+	if ( 5 === $slot_num ) {
+		$update_data['lead_status'] = 'pending';
+	}
+	$wpdb->update(
+		$table,
+		$update_data,
+		array( 'ID' => $lead_id ),
+		5 === $slot_num ? array( '%s', '%s' ) : array( '%s' ),
+		array( '%d' )
+	);
+	return true;
+}
+
+/**
+ * Send one live notification slot mail to a single lead (AS per-lead path).
+ *
+ * @param int $num        Notification number 1-5.
+ * @param int $lead_id    Lead ID.
+ * @param int $webinar_id Campaign ID.
+ * @return bool
+ */
+function wi_mail_send_live_notif_single( $num, $lead_id, $webinar_id ) {
+	$num        = (int) $num;
+	$lead_id    = (int) $lead_id;
+	$webinar_id = (int) $webinar_id;
+	if ( $num < 1 || $num > 5 || $lead_id < 1 || $webinar_id < 1 ) {
+		return false;
+	}
+	if ( function_exists( 'wi_lead_mail_ensure_send_stack_loaded' ) ) {
+		wi_lead_mail_ensure_send_stack_loaded();
+	} elseif ( ! function_exists( 'webinarignition_send_email' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+		$wi_live_fn = WEBINARIGNITION_PATH . 'inc/schedule_email_live_fn.php';
+		if ( is_readable( $wi_live_fn ) ) {
+			require_once $wi_live_fn;
+		}
+	}
+	if ( ! function_exists( 'webinarignition_send_email' ) ) {
+		return false;
+	}
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! is_object( $webinar_data ) ) {
+		return false;
+	}
+	if ( isset( $webinar_data->{"email_notiff_{$num}"} ) && 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+		return false;
+	}
+	$wi_single_fp = function_exists( 'wi_mail_live_notif_fingerprint' ) ? wi_mail_live_notif_fingerprint( $webinar_data, $num ) : '';
+	if ( '' !== $wi_single_fp && function_exists( 'wi_mail_lead_live_was_sent' ) && wi_mail_lead_live_was_sent( $webinar_id, $lead_id, 'notif_' . $num, $wi_single_fp ) ) {
+		return false;
+	}
+	webinarignition_send_email( $webinar_id, $num, $webinar_data, 0, true, $lead_id );
+	return true;
+}
+
+function wi_mail_notif_slot_datetime
+( $dt_live, $num, $duration = 60, $webinar_data = null ) {
+	$num = (int) $num;
+	$duration = max( 1, (int) $duration );
+	$off = $webinar_data ? wi_mail_notif_get_offset( $webinar_data, $num ) : wi_mail_notif_offset_defaults()[ $num ];
+	if ( 'at' === $off['dir'] || ( 3 === $num && 0 === (int) $off['value'] ) ) {
+		return $dt_live;
+	}
+	$anchor = $dt_live;
+	if ( 'after' === $off['dir'] ) {
+		$anchor = $dt_live->modify( '+' . $duration . ' minutes' );
+	}
+	if ( 0 === (int) $off['value'] ) {
+		return $anchor;
+	}
+	$sign = ( 'after' === $off['dir'] ) ? '+' : '-';
+	if ( 4 === $num && null === $webinar_data ) {
+		return $anchor->modify( '+' . 60 . ' minutes' );
+	}
+	switch ( $off['unit'] ) {
+		case 'min': $modify = "{$sign}{$off['value']} minutes"; break;
+		case 'day': $modify = "{$sign}{$off['value']} days"; break;
+		default: $modify = "{$sign}{$off['value']} hours"; break;
+	}
+	return $anchor->modify( $modify );
+}
+
+
+/**
+ * Build evergreen lead date_* column values from a live-start anchor and campaign offsets.
+ *
+ * @param DateTimeImmutable $dt_live      Participant live start in lead TZ.
+ * @param object            $webinar_data Campaign data.
+ * @param string            $fmt          MySQL-style format.
+ * @return array<string,string>
+ */
+function wi_mail_notif_eg_build_lead_date_columns( DateTimeImmutable $dt_live, $webinar_data, $fmt = 'Y-m-d H:i' ) {
+	$duration = wi_mail_notif_campaign_duration_minutes( $webinar_data );
+	$out = array( 'date_picked_and_live' => $dt_live->format( $fmt ) );
+	if ( function_exists( 'wi_notif_registry_build_reminder_dts' ) ) {
+		$dts = wi_notif_registry_build_reminder_dts( $dt_live, $duration, $webinar_data );
+	} else {
+		$dts = array(
+			1 => $dt_live->modify( '-1 day' ),
+			2 => $dt_live->modify( '-1 hour' ),
+			3 => $dt_live,
+			4 => $dt_live->modify( '+' . ( $duration + 60 ) . ' minutes' ),
+			5 => $dt_live->modify( '+1 day' ),
+		);
+	}
+	for ( $num = 1; $num <= 5; $num++ ) {
+		$col = function_exists( 'wi_notif_registry_eg_date_col' ) ? wi_notif_registry_eg_date_col( $num ) : '';
+		if ( '' === $col || ! isset( $dts[ $num ] ) || ! ( $dts[ $num ] instanceof DateTimeImmutable ) ) {
+			continue;
+		}
+		$out[ $col ] = $dts[ $num ]->format( $fmt );
+	}
+	return $out;
+}
+
+/**
+ * Recalculate pending evergreen lead reminder dates after offset changes (B2).
+ *
+ * @param int    $campaign_id  Campaign ID.
+ * @param object $webinar_data Campaign data object.
+ * @return int Number of leads updated.
+ */
+function wi_mail_notif_eg_recalc_pending_leads( $campaign_id, $webinar_data ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 || ! is_object( $webinar_data ) ) {
+		return 0;
+	}
+	if ( ! function_exists( 'webinarignition_is_auto' ) || ! webinarignition_is_auto( $webinar_data ) ) {
+		return 0;
+	}
+	global $wpdb;
+	$table = $wpdb->prefix . 'webinarignition_leads_evergreen';
+	$fmt   = 'Y-m-d H:i';
+	$updated = 0;
+	$last_id = 0;
+	while ( true ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, lead_timezone, date_picked_and_live,
+				        date_1_day_before_check, date_1_hour_before_check, date_picked_and_live_check,
+				        date_after_live_check, date_1_day_after_check
+				 FROM {$table}
+				 WHERE app_id = %d AND ID > %d
+				 ORDER BY ID ASC
+				 LIMIT 200",
+				$campaign_id,
+				$last_id
+			),
+			OBJECT
+		);
+		if ( empty( $rows ) ) {
+			break;
+		}
+		foreach ( $rows as $row ) {
+			$last_id = (int) $row->ID;
+			$anchor  = trim( (string) $row->date_picked_and_live );
+			if ( '' === $anchor ) {
+				continue;
+			}
+			$tz_raw = ! empty( $row->lead_timezone ) ? (string) $row->lead_timezone : wp_timezone_string();
+			if ( function_exists( 'wi_notif_validate_lead_tz' ) ) {
+				$tz_raw = wi_notif_validate_lead_tz( $tz_raw );
+			} elseif ( class_exists( 'WiEventSchedule' ) ) {
+				$tz_raw = WiEventSchedule::normalize_tz( $tz_raw );
+			}
+			try {
+				$dtz = new DateTimeZone( $tz_raw );
+			} catch ( Exception $e ) {
+				$dtz = new DateTimeZone( 'UTC' );
+			}
+			$dt_live = null;
+			if ( function_exists( 'wi_notif_dst_safe_create' ) ) {
+				$dt_live = wi_notif_dst_safe_create( $anchor, $dtz->getName() );
+			}
+			if ( ! ( $dt_live instanceof DateTimeImmutable ) ) {
+				foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $dfmt ) {
+					$candidate = DateTimeImmutable::createFromFormat( $dfmt, $anchor, $dtz );
+					if ( $candidate instanceof DateTimeImmutable ) {
+						$dt_live = $candidate;
+						break;
+					}
+				}
+			}
+			if ( ! ( $dt_live instanceof DateTimeImmutable ) ) {
+				continue;
+			}
+			$cols = wi_mail_notif_eg_build_lead_date_columns( $dt_live, $webinar_data, $fmt );
+			$set_parts  = array();
+			$set_values = array();
+			$check_map  = array(
+				'date_1_day_before'    => 'date_1_day_before_check',
+				'date_1_hour_before'   => 'date_1_hour_before_check',
+				'date_picked_and_live' => 'date_picked_and_live_check',
+				'date_after_live'      => 'date_after_live_check',
+				'date_1_day_after'     => 'date_1_day_after_check',
+			);
+			foreach ( $check_map as $date_col => $check_col ) {
+				if ( ! isset( $cols[ $date_col ] ) ) {
+					continue;
+				}
+				$chk = isset( $row->$check_col ) ? (string) $row->$check_col : '';
+				if ( in_array( $chk, array( 'sent', 'skipped' ), true ) ) {
+					continue;
+				}
+				$set_parts[]  = "`{$date_col}` = %s";
+				$set_values[] = $cols[ $date_col ];
+			}
+			if ( empty( $set_parts ) ) {
+				continue;
+			}
+			$set_values[] = $last_id;
+			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					"UPDATE {$table} SET " . implode( ', ', $set_parts ) . ' WHERE ID = %d',
+					...$set_values
+				)
+			);
+			$updated++;
+		}
+	}
+	return $updated;
+}
+
+/**
+ * Count evergreen leads due for a reminder slot within the next N hours.
+ *
+ * @param int         $webinar_id   Campaign ID.
+ * @param object|null $webinar_data Campaign data.
+ * @param int         $slot_num     Slot 1-5.
+ * @param int         $hours        Lookahead window.
+ * @return int
+ */
+function wi_mail_notif_eg_count_due_leads( $webinar_id, $webinar_data, $slot_num, $hours = 72 ) {
+	$wid = absint( $webinar_id );
+	$slot_num = (int) $slot_num;
+	if ( $wid < 1 || $slot_num < 1 || $slot_num > 5 ) {
+		return 0;
+	}
+	if ( ! is_object( $webinar_data ) || ! function_exists( 'webinarignition_is_auto' ) || ! webinarignition_is_auto( $webinar_data ) ) {
+		return 0;
+	}
+	if ( isset( $webinar_data->{"email_notiff_{$slot_num}"} ) && 'off' === $webinar_data->{"email_notiff_{$slot_num}"} ) {
+		return 0;
+	}
+	$date_col = function_exists( 'wi_notif_registry_eg_date_col' ) ? wi_notif_registry_eg_date_col( $slot_num ) : '';
+	$check_col = function_exists( 'wi_notif_registry_eg_check_col' ) ? wi_notif_registry_eg_check_col( $slot_num ) : '';
+	if ( '' === $date_col || '' === $check_col ) {
+		return 0;
+	}
+	global $wpdb;
+	$eg_table  = $wpdb->prefix . 'webinarignition_leads_evergreen';
+	$early_s   = ( 3 === $slot_num ) ? 300 : 0;
+	$cutoff_ts = time() + ( max( 1, (int) $hours ) * HOUR_IN_SECONDS ) + $early_s;
+	$cutoff_dt = gmdate( 'Y-m-d H:i', $cutoff_ts );
+	return (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM `{$eg_table}`
+			 WHERE app_id = %d
+			   AND `{$date_col}` != ''
+			   AND `{$date_col}` <= %s
+			   AND ( `{$check_col}` = '' OR `{$check_col}` IS NULL )
+			   AND ( lead_status IS NULL OR lead_status = '' OR lead_status NOT IN ('complete','attending','watched') )",
+			$wid,
+			$cutoff_dt
+		)
+	);
+}
+
+/**
+ * Whether a live reminder slot intersects the preflight lookahead window.
+ *
+ * @param object|null $webinar_data Campaign data.
+ * @param int         $slot_num     Slot 1-5.
+ * @param int         $hours        Lookahead window.
+ * @return bool
+ */
+function wi_mail_notif_live_slot_in_lookahead( $webinar_data, $slot_num, $hours = 72 ) {
+	$slot_num = (int) $slot_num;
+	if ( ! is_object( $webinar_data ) || $slot_num < 1 || $slot_num > 5 ) {
+		return false;
+	}
+	if ( ! function_exists( 'wi_mail_notif_dispatch_params' ) ) {
+		return false;
+	}
+	$params = wi_mail_notif_dispatch_params( $webinar_data, $slot_num );
+	if ( null === $params ) {
+		return false;
+	}
+	$now_ts     = time();
+	$horizon_ts = $now_ts + ( max( 1, (int) $hours ) * HOUR_IN_SECONDS );
+	return ( (int) $params['send_from_ts'] <= $horizon_ts ) && ( (int) $params['window_until_ts'] >= $now_ts );
+}
+
+/**
+ * Count live-webinar leads due for a reminder slot within the next N hours.
+ *
+ * Live campaigns send the same slot to all registrants when the campaign-level
+ * send window is active — unlike evergreen per-lead date columns.
+ *
+ * @param int         $webinar_id   Campaign ID.
+ * @param object|null $webinar_data Campaign data.
+ * @param int         $slot_num     Slot 1-5.
+ * @param int         $hours        Lookahead window.
+ * @return int
+ */
+function wi_mail_notif_live_count_due_leads( $webinar_id, $webinar_data, $slot_num, $hours = 72 ) {
+	$wid = absint( $webinar_id );
+	$slot_num = (int) $slot_num;
+	if ( $wid < 1 || $slot_num < 1 || $slot_num > 5 ) {
+		return 0;
+	}
+	if ( ! is_object( $webinar_data ) || ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) ) {
+		return 0;
+	}
+	if ( isset( $webinar_data->{"email_notiff_{$slot_num}"} ) && 'off' === $webinar_data->{"email_notiff_{$slot_num}"} ) {
+		return 0;
+	}
+	$status = isset( $webinar_data->{"email_notiff_status_{$slot_num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$slot_num}"} : 'queued';
+	if ( in_array( $status, array( 'sent', 'skipped' ), true ) ) {
+		return 0;
+	}
+	if ( ! wi_mail_notif_live_slot_in_lookahead( $webinar_data, $slot_num, $hours ) ) {
+		return 0;
+	}
+	global $wpdb;
+	$table = $wpdb->prefix . 'webinarignition_leads';
+	return (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM {$table} WHERE app_id = %d",
+			$wid
+		)
+	);
+}
+
+function wi_mail_notif_seed_defaults( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) { return $webinar_data; }
+	foreach ( wi_mail_notif_offset_defaults() as $num => $def ) {
+		if ( ! isset( $webinar_data->{"email_notiff_offset_value_{$num}"} ) ) { $webinar_data->{"email_notiff_offset_value_{$num}"} = (int) $def['value']; }
+		if ( ! isset( $webinar_data->{"email_notiff_offset_unit_{$num}"} ) ) { $webinar_data->{"email_notiff_offset_unit_{$num}"} = $def['unit']; }
+		if ( ! isset( $webinar_data->{"email_notiff_offset_dir_{$num}"} ) ) { $webinar_data->{"email_notiff_offset_dir_{$num}"} = $def['dir']; }
+		if ( ! isset( $webinar_data->{"email_notiff_enabled_{$num}"} ) ) { $webinar_data->{"email_notiff_enabled_{$num}"} = $def['enabled']; }
+		if ( in_array( (int) $num, array( 4, 5 ), true ) && 'off' === $def['enabled'] && ! isset( $webinar_data->{"email_notiff_{$num}"} ) ) { $webinar_data->{"email_notiff_{$num}"} = 'off'; }
+	}
+	return $webinar_data;
+}
+
+function wi_mail_notif_trigger_is_future( $webinar_data, $num ) {
+	if ( ! is_object( $webinar_data ) ) { return false; }
+	$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	if ( '' === $date || '' === $time ) { return false; }
+	$tz = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : wp_timezone_string();
+	$dt = WiEventSchedule::parse_local( $date, $time, $tz );
+	return ( $dt instanceof DateTimeImmutable ) && $dt->getTimestamp() > time();
+}
+
+function wi_mail_notif_sync_dates_from_offsets( $webinar_data, DateTimeImmutable $dt_live, $duration, DateTimeZone $dtz ) {
+	if ( ! is_object( $webinar_data ) ) { return $webinar_data; }
+	for ( $num = 1; $num <= 5; $num++ ) {
+		$dt = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data )->setTimezone( $dtz );
+		$webinar_data->{"email_notiff_date_{$num}"} = $dt->format( 'm-d-Y' );
+		$webinar_data->{"email_notiff_time_{$num}"} = $dt->format( 'H:i' );
+	}
+	return $webinar_data;
+}
+
+function wi_mail_notif_trigger_label( $webinar_data, $num ) {
+	$off = wi_mail_notif_get_offset( $webinar_data, $num );
+	if ( 'at' === $off['dir'] || 0 === (int) $off['value'] ) { return __( 'at live start', 'webinar-ignition' ); }
+	$unit_l = array( 'min' => _n( 'minute', 'minutes', $off['value'], 'webinar-ignition' ), 'hour' => _n( 'hour', 'hours', $off['value'], 'webinar-ignition' ), 'day' => _n( 'day', 'days', $off['value'], 'webinar-ignition' ) );
+	$unit = isset( $unit_l[ $off['unit'] ] ) ? $unit_l[ $off['unit'] ] : $unit_l['hour'];
+	$dir  = ( 'before' === $off['dir'] ) ? __( 'before', 'webinar-ignition' ) : __( 'after', 'webinar-ignition' );
+	return sprintf( __( '%1$d %2$s %3$s live', 'webinar-ignition' ), $off['value'], $unit, $dir );
+}
+
+
+/**
+ * Grace window (seconds after scheduled send time) from distance between reminder and live start.
+ *
+ * @param int $lead_sec abs(live_ts - notif_ts) — works for before-live and after-live slots.
+ * @return array{ grace_sec: int, tier: string }
+ */
+function wi_mail_notif_grace_for_lead( $lead_sec ) {
+	$lead_sec = max( 0, (int) $lead_sec );
+	if ( $lead_sec >= DAY_IN_SECONDS ) {
+		return array( 'grace_sec' => 45 * MINUTE_IN_SECONDS, 'tier' => '45m' );
+	}
+	if ( $lead_sec >= HOUR_IN_SECONDS ) {
+		return array( 'grace_sec' => 45 * MINUTE_IN_SECONDS, 'tier' => '45m' );
+	}
+	if ( $lead_sec >= 30 * MINUTE_IN_SECONDS ) {
+		return array( 'grace_sec' => 10 * MINUTE_IN_SECONDS, 'tier' => '10m' );
+	}
+	return array( 'grace_sec' => 5 * MINUTE_IN_SECONDS, 'tier' => '5m' );
+}
+
+/**
+ * Canonical dispatch parameters for a reminder slot (cron, skip, admin UI).
+ *
+ * Filters: wi_mail_notif_dispatch_grace_sec, wi_mail_notif_early_start_sec.
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot 1-5.
+ * @return array<string,mixed>|null null when slot has no schedule.
+ */
+function wi_mail_notif_dispatch_params( $webinar_data, $num ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return null;
+	}
+	$num      = (int) $num;
+	$notif_ts = wi_mail_notif_slot_notif_ts( $webinar_data, $num );
+	if ( null === $notif_ts ) {
+		return null;
+	}
+	$live_ts  = wi_mail_notif_live_start_ts( $webinar_data );
+	$lead_sec = ( null !== $live_ts && null !== $notif_ts ) ? abs( (int) $live_ts - (int) $notif_ts ) : 0;
+	$tier     = wi_mail_notif_grace_for_lead( $lead_sec );
+	$grace_sec = (int) $tier['grace_sec'];
+	$early_sec = 5 * MINUTE_IN_SECONDS;
+	$campaign_id = isset( $webinar_data->id ) ? absint( $webinar_data->id ) : 0;
+	$grace_sec = (int) apply_filters( 'wi_mail_notif_dispatch_grace_sec', $grace_sec, $campaign_id, $num, $webinar_data, $lead_sec );
+	$early_sec = (int) apply_filters( 'wi_mail_notif_early_start_sec', $early_sec, $campaign_id, $num, $webinar_data, $lead_sec );
+	return array(
+		'notif_ts'   => (int) $notif_ts,
+		'live_ts'    => $live_ts,
+		'lead_sec'   => (int) $lead_sec,
+		'grace_sec'  => max( 60, $grace_sec ),
+		'early_sec'  => max( 0, $early_sec ),
+		'tier'       => (string) $tier['tier'],
+		'send_from_ts' => (int) $notif_ts - max( 0, $early_sec ),
+		'window_until_ts' => (int) $notif_ts + max( 60, $grace_sec ),
+	);
+}
+
+/**
+ * @param object   $webinar_data Campaign.
+ * @param int      $num          Slot.
+ * @param int|null $now_ts       Unix now (default time()).
+ * @return bool
+ */
+function wi_mail_notif_slot_is_past_grace( $webinar_data, $num, $now_ts = null ) {
+	$params = wi_mail_notif_dispatch_params( $webinar_data, $num );
+	if ( null === $params ) {
+		return false;
+	}
+	$now_ts = null !== $now_ts ? (int) $now_ts : time();
+	return $now_ts > (int) $params['window_until_ts'];
+}
+
+/**
+ * Whether cron may send now (slots 1,2,4,5 — slot 3 uses live adaptive offset in caller).
+ *
+ * @param object   $webinar_data Campaign.
+ * @param int      $num          Slot.
+ * @param int|null $now_ts       Unix now.
+ * @return bool
+ */
+function wi_mail_notif_should_dispatch_now( $webinar_data, $num, $now_ts = null ) {
+	$params = wi_mail_notif_dispatch_params( $webinar_data, $num );
+	if ( null === $params ) {
+		return false;
+	}
+	$now_ts = null !== $now_ts ? (int) $now_ts : time();
+	return $now_ts >= (int) $params['send_from_ts'] && $now_ts <= (int) $params['window_until_ts'];
+}
+
+/**
+ * Default accordion suffix labels when offset matches factory defaults.
+ *
+ * @param int $num Slot 1-5.
+ * @return string
+ */
+function wi_mail_notif_accordion_default_suffix( $num ) {
+	$map = array(
+		1 => __( 'Day Before', 'webinar-ignition' ),
+		2 => __( 'Hour Before', 'webinar-ignition' ),
+		3 => __( 'Live Event', 'webinar-ignition' ),
+		4 => __( 'Hour After', 'webinar-ignition' ),
+		5 => __( 'Day After', 'webinar-ignition' ),
+	);
+	return isset( $map[ (int) $num ] ) ? $map[ (int) $num ] : '';
+}
+
+/**
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return bool
+ */
+function wi_mail_notif_offset_matches_default( $webinar_data, $num ) {
+	$defaults = wi_mail_notif_offset_defaults();
+	$num      = (int) $num;
+	if ( ! isset( $defaults[ $num ] ) ) {
+		return false;
+	}
+	$def = $defaults[ $num ];
+	$off = wi_mail_notif_get_offset( $webinar_data, $num );
+	return (int) $off['value'] === (int) $def['value']
+		&& (string) $off['unit'] === (string) $def['unit']
+		&& (string) $off['dir'] === (string) $def['dir'];
+}
+
+/**
+ * Human label for custom schedule relative to live start.
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return string
+ */
+function wi_mail_notif_duration_parts_label( $sec ) {
+	$sec   = max( 0, (int) $sec );
+	$days  = (int) floor( $sec / DAY_IN_SECONDS );
+	$sec  -= $days * DAY_IN_SECONDS;
+	$hours = (int) floor( $sec / HOUR_IN_SECONDS );
+	$sec  -= $hours * HOUR_IN_SECONDS;
+	$mins  = (int) floor( $sec / MINUTE_IN_SECONDS );
+	if ( 0 === $days && 0 === $hours && 0 === $mins && $sec > 0 ) {
+		$mins = 1;
+	}
+	$parts = array();
+	if ( $days > 0 ) {
+		$parts[] = sprintf( '%d %s', $days, _n( 'day', 'days', $days, 'webinar-ignition' ) );
+	}
+	if ( $hours > 0 ) {
+		$parts[] = sprintf( '%d %s', $hours, _n( 'hour', 'hours', $hours, 'webinar-ignition' ) );
+	}
+	if ( $mins > 0 ) {
+		$parts[] = sprintf( '%d %s', $mins, _n( 'minute', 'minutes', $mins, 'webinar-ignition' ) );
+	}
+	return implode( ' ', $parts );
+}
+
+function wi_mail_notif_relative_live_label_from_delta( $notif_ts, $live_ts ) {
+	$notif_ts = (int) $notif_ts;
+	$live_ts  = (int) $live_ts;
+	$delta    = $live_ts - $notif_ts;
+	if ( abs( $delta ) <= 60 ) {
+		return __( 'at live start', 'webinar-ignition' );
+	}
+	if ( $delta > 0 ) {
+		$sec = $delta;
+		$dir = __( 'before', 'webinar-ignition' );
+	} else {
+		$sec = abs( $delta );
+		$dir = __( 'after', 'webinar-ignition' );
+	}
+	$parts = wi_mail_notif_duration_parts_label( $sec );
+	if ( '' === $parts ) {
+		return __( 'at live start', 'webinar-ignition' );
+	}
+	return sprintf( __( '%1$s %2$s live', 'webinar-ignition' ), $parts, $dir );
+}
+
+function wi_mail_notif_custom_before_webinar_label( $webinar_data, $num ) {
+	$notif_ts = wi_mail_notif_slot_notif_ts( $webinar_data, $num );
+	$live_ts  = wi_mail_notif_live_start_ts( $webinar_data );
+	if ( null === $notif_ts || null === $live_ts ) {
+		return __( 'custom date and time', 'webinar-ignition' );
+	}
+	return wi_mail_notif_relative_live_label_from_delta( $notif_ts, $live_ts );
+}
+
+/**
+ * Accordion title suffix (dynamic or default).
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return string
+ */
+function wi_mail_notif_accordion_title_suffix( $webinar_data, $num ) {
+	if ( wi_mail_notif_is_manual_mode( $webinar_data, $num ) ) {
+		return wi_mail_notif_custom_before_webinar_label( $webinar_data, $num );
+	}
+	return wi_mail_notif_trigger_label( $webinar_data, $num );
+}
+
+/**
+ * Admin delivery status lines (Tab 8 + Readiness) from dispatch_params.
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return array<string,mixed>
+ */
+function wi_mail_notif_admin_delivery_status( $webinar_data, $num ) {
+	$num    = (int) $num;
+	$status = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+	$sent_cnt = isset( $webinar_data->{"email_notiff_sent_count_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_count_{$num}"} : 0;
+	$sent_at  = isset( $webinar_data->{"email_notiff_sent_at_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_at_{$num}"} : 0;
+	$last_err = isset( $webinar_data->{"email_notiff_last_error_{$num}"} ) ? (string) $webinar_data->{"email_notiff_last_error_{$num}"} : '';
+	$params   = wi_mail_notif_dispatch_params( $webinar_data, $num );
+	$iana     = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : wp_timezone_string();
+	try {
+		$dtz = new DateTimeZone( $iana );
+	} catch ( Exception $e ) {
+		$dtz = new DateTimeZone( 'UTC' );
+	}
+	$mode_label = wi_mail_notif_is_manual_mode( $webinar_data, $num )
+		? __( 'custom date', 'webinar-ignition' )
+		: __( 'offset', 'webinar-ignition' );
+	$lines = array();
+	$phase = 'waiting';
+	$now_ts = time();
+	if ( null === $params ) {
+		return array(
+			'phase'      => 'unknown',
+			'status'     => $status,
+			'mode_label' => $mode_label,
+			'lines'      => array( sprintf( __( 'Status: %s', 'webinar-ignition' ), ucfirst( $status ) ) ),
+		);
+	}
+	$fmt_sched = wp_date( 'M j, Y H:i', (int) $params['notif_ts'], $dtz );
+	$fmt_from  = wp_date( 'M j, Y H:i', (int) $params['send_from_ts'], $dtz );
+	$fmt_until = wp_date( 'M j, Y H:i', (int) $params['window_until_ts'], $dtz );
+	if ( 'sent' === $status && $sent_cnt > 0 ) {
+		$phase = 'sent';
+		$lines[] = sprintf( __( 'Status: Sent — %1$s to %2$d recipients', 'webinar-ignition' ), $fmt_sched, $sent_cnt );
+		if ( $sent_at > 0 ) {
+			$lines[] = sprintf( __( 'Delivered %s ago', 'webinar-ignition' ), human_time_diff( $sent_at, $now_ts ) );
+		}
+	} elseif ( 'sent' === $status && 0 === $sent_cnt ) {
+		$phase = 'warn';
+		$lines[] = __( 'Status: Sent (0) — no delivery recorded; set to Queued to retry', 'webinar-ignition' );
+	} elseif ( 'skipped' === $status ) {
+		$phase = 'skipped';
+		$lines[] = sprintf( __( 'Status: Skipped — window ended %s', 'webinar-ignition' ), $fmt_until );
+		if ( '' !== $last_err ) {
+			$lines[] = $last_err;
+		}
+	} elseif ( wi_mail_notif_slot_is_past_grace( $webinar_data, $num, $now_ts ) ) {
+		$phase = 'skipped';
+		$lines[] = sprintf( __( 'Status: Skipped — window ended %s', 'webinar-ignition' ), $fmt_until );
+	} elseif ( $now_ts < (int) $params['send_from_ts'] ) {
+		$phase = 'waiting';
+		$lines[] = sprintf( __( 'Status: Queued — sends from %s', 'webinar-ignition' ), $fmt_from );
+	} else {
+		$phase = 'ready';
+		$lines[] = __( 'Status: Queued — sending on next cron run (about every 5 minutes)', 'webinar-ignition' );
+	}
+	$lines[] = sprintf( __( 'Scheduled: %s', 'webinar-ignition' ), $fmt_sched );
+	$lines[] = sprintf( __( 'Sends from: %s (5 min early)', 'webinar-ignition' ), $fmt_from );
+	$lines[] = sprintf(
+		/* translators: 1: datetime, 2: tier label e.g. 5m. */
+		__( 'Window until: %1$s (%2$s tier)', 'webinar-ignition' ),
+		$fmt_until,
+		$params['tier']
+	);
+	return array(
+		'phase'      => $phase,
+		'status'     => $status,
+		'mode_label' => $mode_label,
+		'tier'       => $params['tier'],
+		'lines'      => $lines,
+	);
+}
+
+function wi_mail_notif_requeue_for_resend( $webinar_data, $num ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return $webinar_data;
+	}
+	$num = (int) $num;
+	if ( $num < 1 || $num > 5 ) {
+		return $webinar_data;
+	}
+	$webinar_data->{"email_notiff_status_{$num}"}       = 'queued';
+	$webinar_data->{"email_notiff_sent_at_{$num}"}      = 0;
+	$webinar_data->{"email_notiff_sent_count_{$num}"}   = 0;
+	$webinar_data->{"email_notiff_last_error_{$num}"}   = '';
+	$webinar_data->{"email_notiff_sent_fingerprint_{$num}"} = '';
+	return $webinar_data;
+}
+
+
+/**
+ * Mark slots skipped only when send window expired (tiered grace). Slots 1-5.
+ *
+ * @param object $webinar_data Campaign data.
+ * @return object
+ */
+function wi_mail_notif_apply_impossible_skips( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) ) {
+		return $webinar_data;
+	}
+	$now_ts = time();
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+			continue;
+		}
+		$status   = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+		$sent_cnt = isset( $webinar_data->{"email_notiff_sent_count_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_count_{$num}"} : 0;
+		if ( 'sent' === $status && 0 === $sent_cnt ) {
+			$webinar_data->{"email_notiff_status_{$num}"}     = 'queued';
+			$webinar_data->{"email_notiff_last_error_{$num}"} = '';
+			$status = 'queued';
+		}
+		if ( in_array( $status, array( 'sent', 'skipped' ), true ) ) {
+			continue;
+		}
+		if ( ! wi_mail_notif_slot_is_past_grace( $webinar_data, $num, $now_ts ) ) {
+			continue;
+		}
+		$params = wi_mail_notif_dispatch_params( $webinar_data, $num );
+		$iana   = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : 'UTC';
+		try {
+			$dtz = new DateTimeZone( $iana );
+		} catch ( Exception $e ) {
+			$dtz = new DateTimeZone( 'UTC' );
+		}
+		$until = null !== $params ? wp_date( 'M j, Y H:i', (int) $params['window_until_ts'], $dtz ) : '';
+		$tier  = null !== $params ? $params['tier'] : '';
+		$webinar_data->{"email_notiff_status_{$num}"}     = 'skipped';
+		$webinar_data->{"email_notiff_sent_count_{$num}"} = 0;
+		$webinar_data->{"email_notiff_last_error_{$num}"}   = sprintf(
+			/* translators: 1: window end datetime, 2: tier e.g. 5m. */
+			__( 'Skipped: send window expired (until %1$s, %2$s tier).', 'webinar-ignition' ),
+			$until,
+			$tier
+		);
+	}
+	return $webinar_data;
+}
+
+function wi_mail_notif_render_slot_admin_meta( $app_id, $num, $webinar_data ) {
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+		return;
+	}
+	$num = (int) $num;
+	$status   = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+	$sent_at  = isset( $webinar_data->{"email_notiff_sent_at_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_at_{$num}"} : 0;
+	$sent_cnt = isset( $webinar_data->{"email_notiff_sent_count_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_count_{$num}"} : 0;
+	$last_err = isset( $webinar_data->{"email_notiff_last_error_{$num}"} ) ? (string) $webinar_data->{"email_notiff_last_error_{$num}"} : '';
+	$sched_date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	$sched_time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	?>
+	<div class="editSection wi-mail-notif-delivery-row">
+		<div class="inputTitle">
+			<div class="inputTitleCopy"><?php esc_html_e( 'Delivery', 'webinar-ignition' ); ?></div>
+			<div class="inputTitleHelp"><?php esc_html_e( 'Last send status for this reminder.', 'webinar-ignition' ); ?></div>
+		</div>
+		<div class="inputSection">
+			<div class="wi-mail-notif-meta-panel">
+				<p class="wi-mail-notif-send-preview" data-wi-slot-preview="<?php echo esc_attr( (string) $num ); ?>">
+					<strong><?php esc_html_e( 'Sends around', 'webinar-ignition' ); ?>:</strong>
+					<span class="wi-mail-notif-send-preview-value"><?php
+					if ( $sched_date && $sched_time ) { echo esc_html( $sched_date . ' ' . $sched_time ); }
+					else { echo esc_html( wi_mail_notif_trigger_label( $webinar_data, $num ) ); }
+					?></span>
+				</p>
+				<div class="wi-mail-notif-meta-body wi-mail-notif-delivery-status" data-wi-slot-delivery="<?php echo esc_attr( (string) $num ); ?>">
+					<?php
+					$wi_delivery = wi_mail_notif_admin_delivery_status( $webinar_data, $num );
+					foreach ( $wi_delivery['lines'] as $wi_line ) {
+						echo '<p class="wi-mail-notif-delivery-line">' . esc_html( $wi_line ) . '</p>';
+					}
+					?>
+				</div>
+				<p class="wi-mail-notif-meta-hint">
+					<?php
+					esc_html_e( 'Sends from 5 minutes before the scheduled time. Send window after scheduled time: 45 minutes if the reminder is 1+ day from live (before or after), 10 minutes if 30–60 minutes from live, 5 minutes if 30 minutes or less from live. WP cron runs about every 5 minutes.', 'webinar-ignition' );
+					if ( ! empty( $wi_delivery['tier'] ) ) {
+						echo ' ';
+						printf(
+							/* translators: %s: tier label e.g. 5m. */
+							esc_html__( 'This reminder: %s window.', 'webinar-ignition' ),
+							esc_html( $wi_delivery['tier'] )
+						);
+					}
+					?>
+				</p>
+			</div>
+		</div>
+		<br clear="left">
+	</div>
+	<?php
+}
+
+/**
+ * Transient key: event was rescheduled; admin may send re-notification (Tab 1 banner).
+ *
+ * @param int $campaign_id Campaign ID.
+ * @return string
+ */
+function wi_mail_notif_renotify_pending_transient_key( $campaign_id ) {
+	return 'wi_mail_notif_renotify_pending_' . absint( $campaign_id );
+}
+
+/**
+ * Admin notices after schedule sync / re-notification (shown once).
+ *
+ * @param int $campaign_id Campaign ID.
+ * @return array<int,string>
+ */
+function wi_mail_notif_pop_admin_notices( $campaign_id ) {
+	$key = 'wi_mail_notif_admin_notices_' . absint( $campaign_id );
+	$notes = get_transient( $key );
+	delete_transient( $key );
+	return is_array( $notes ) ? $notes : array();
+}
+
+/**
+ * @param int    $campaign_id Campaign ID.
+ * @param string $message     Notice (already translated).
+ */
+function wi_mail_notif_push_admin_notice( $campaign_id, $message ) {
+	$message = trim( (string) $message );
+	if ( '' === $message ) {
+		return;
+	}
+	$key   = 'wi_mail_notif_admin_notices_' . absint( $campaign_id );
+	$notes = get_transient( $key );
+	if ( ! is_array( $notes ) ) {
+		$notes = array();
+	}
+	$notes[] = $message;
+	set_transient( $key, $notes, DAY_IN_SECONDS );
+}
+
+/**
+ * Unix timestamp for a slot scheduled date/time in webinar TZ.
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot 1–5.
+ * @return int|null
+ */
+/**
+ * DateTimeImmutable for a slot's stored date/time in webinar TZ (canonical kernel).
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot 1–5.
+ * @return DateTimeImmutable|null
+ */
+function wi_mail_notif_slot_notif_dt( $webinar_data, $num ) {
+	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
+		return null;
+	}
+	$num  = (int) $num;
+	$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	if ( '' === $date || '' === $time ) {
+		return null;
+	}
+	$tz = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+	return WiEventSchedule::parse_local( $date, $time, $tz );
+}
+
+function wi_mail_notif_slot_notif_ts( $webinar_data, $num ) {
+	$dt = wi_mail_notif_slot_notif_dt( $webinar_data, $num );
+	if ( $dt instanceof DateTimeImmutable ) {
+		return $dt->getTimestamp();
+	}
+	// Fallback for sites without WiEventSchedule (should not occur in premium builds).
+	if ( ! is_object( $webinar_data ) ) {
+		return null;
+	}
+	$num  = (int) $num;
+	$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	if ( '' === $date || '' === $time ) {
+		return null;
+	}
+	$built = function_exists( 'webinarignition_build_time' ) ? webinarignition_build_time( $date, $time ) : '';
+	if ( '' === $built ) {
+		return null;
+	}
+	$ts = strtotime( $built );
+	return false === $ts ? null : (int) $ts;
+}
+
+/**
+ * Slot scheduled time differs from offset expectation → treat as manual.
+ *
+ * @param object              $webinar_data Campaign.
+ * @param int                 $num          Slot.
+ * @param DateTimeImmutable   $dt_live      Live start local.
+ * @param int                 $duration     Minutes.
+ * @param DateTimeZone        $dtz          Webinar TZ.
+ * @return bool
+ */
+function wi_mail_notif_slot_is_manual( $webinar_data, $num, DateTimeImmutable $dt_live, $duration, DateTimeZone $dtz ) {
+	$expected_ts = wi_mail_notif_slot_notif_ts_from_offset( $webinar_data, $num, $dt_live, $duration, $dtz );
+	$actual_ts   = wi_mail_notif_slot_notif_ts( $webinar_data, $num );
+	if ( null === $expected_ts || null === $actual_ts ) {
+		return false;
+	}
+	return abs( $actual_ts - $expected_ts ) > 60;
+}
+
+/**
+ * @param object            $webinar_data Campaign.
+ * @param int               $num          Slot.
+ * @param DateTimeImmutable $dt_live      Live start.
+ * @param int               $duration     Duration.
+ * @param DateTimeZone      $dtz          TZ.
+ * @return int|null
+ */
+function wi_mail_notif_slot_notif_ts_from_offset( $webinar_data, $num, DateTimeImmutable $dt_live, $duration, DateTimeZone $dtz ) {
+	$dt = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data )->setTimezone( $dtz );
+	return $dt->getTimestamp();
+}
+
+/**
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return int|null Live start unix (UTC).
+ */
+function wi_mail_notif_live_start_ts( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || empty( $webinar_data->webinar_event_start_gmt ) ) {
+		return null;
+	}
+	try {
+		return ( new DateTimeImmutable( $webinar_data->webinar_event_start_gmt, new DateTimeZone( 'UTC' ) ) )->getTimestamp();
+	} catch ( Exception $e ) {
+		return null;
+	}
+}
+
+/**
+ * Whether lead may receive re-notification (confirmed + not unsubscribed + not bounced).
+ *
+ * @param object|array $lead        Lead row.
+ * @param int          $campaign_id Campaign ID.
+ * @return bool
+ */
+function wi_mail_notif_lead_eligible_for_renotify( $lead, $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$row         = is_object( $lead ) ? $lead : (object) $lead;
+	$lead_id     = isset( $row->ID ) ? (int) $row->ID : 0;
+	$email       = isset( $row->email ) ? (string) $row->email : '';
+
+	if ( $lead_id < 1 || '' === $email ) {
+		return false;
+	}
+
+	if ( ! get_option( 'webinarignition_lead_confirmed_' . $lead_id, false ) ) {
+		return false;
+	}
+
+	if ( function_exists( 'wi_mail_should_send_to_lead' ) && ! wi_mail_should_send_to_lead( $row ) ) {
+		return false;
+	}
+
+	$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails' . $email, false );
+	$webinar_restricted     = get_option( 'webinar_data_restricted_mails' . $campaign_id, array() );
+	if ( ! is_array( $webinar_restricted ) ) {
+		$webinar_restricted = array();
+	}
+	if ( $is_unsubscribed_to_all || in_array( $email, $webinar_restricted, true ) ) {
+		return false;
+	}
+
+	return (bool) apply_filters( 'wi_mail_notif_lead_eligible_for_renotify', true, $row, $campaign_id );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @return int
+ */
+function wi_mail_notif_count_renotify_leads( $campaign_id ) {
+	return count( wi_mail_notif_get_renotify_leads( $campaign_id ) );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @return array<int,object>
+ */
+function wi_mail_notif_get_renotify_leads( $campaign_id ) {
+	global $wpdb;
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return array();
+	}
+	$table = $wpdb->prefix . 'webinarignition_leads';
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare( "SELECT * FROM {$table} WHERE app_id = %d ORDER BY ID ASC", $campaign_id ),
+		OBJECT
+	);
+	if ( ! is_array( $rows ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( $rows as $row ) {
+		if ( wi_mail_notif_lead_eligible_for_renotify( $row, $campaign_id ) ) {
+			$out[] = $row;
+		}
+	}
+	return $out;
+}
+
+/**
+ * A1: Reschedule notification date/time fields when event or TZ changes (no mail, no re-queue).
+ *
+ * @param object      $object    Campaign object being saved.
+ * @param object|null $old_data  Previous campaign data.
+ * @return object
+ */
+function wi_mail_notif_on_event_schedule_sync( $object, $old_data = null ) {
+	if ( ! is_object( $object ) || ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $object ) ) ) {
+		return $object;
+	}
+
+	$duration = isset( $object->webinar_start_duration ) ? (int) $object->webinar_start_duration : 60;
+	$iana     = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $object->webinar_timezone ) ? $object->webinar_timezone : '' ) : wp_timezone_string();
+	$dtz      = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::make_dtz( $iana ) : new DateTimeZone( 'UTC' );
+	$dt_live  = null;
+	if ( class_exists( 'WiEventSchedule' ) && ! empty( $object->webinar_date ) && ! empty( $object->webinar_start_time ) ) {
+		$dt_live = WiEventSchedule::parse_local( $object->webinar_date, $object->webinar_start_time, $iana );
+	}
+	if ( ! $dt_live instanceof DateTimeImmutable ) {
+		return $object;
+	}
+
+	$live_start_ts = wi_mail_notif_live_start_ts( $object );
+	$now_ts        = time();
+
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( ! isset( $object->{"email_notiff_{$num}"} ) || 'off' === $object->{"email_notiff_{$num}"} ) {
+			continue;
+		}
+
+		$is_manual = ( 'manual' === wi_mail_notif_get_schedule_mode( $object, $num ) );
+		$notif_ts  = wi_mail_notif_slot_notif_ts( $object, $num );
+
+		if ( $is_manual && null !== $notif_ts && $notif_ts >= $now_ts ) {
+			if ( null !== $live_start_ts && $notif_ts > $live_start_ts ) {
+				wi_mail_notif_push_admin_notice(
+					isset( $object->id ) ? (int) $object->id : 0,
+					sprintf(
+						/* translators: %d: reminder slot number (1–5). */
+						__( 'Reminder slot %d is scheduled after the live start.', 'webinar-ignition' ),
+						$num
+					)
+				);
+			}
+			continue;
+		}
+
+		$dt_slot = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $object )->setTimezone( $dtz );
+		$object->{"email_notiff_date_{$num}"} = $dt_slot->format( 'm-d-Y' );
+		$object->{"email_notiff_time_{$num}"} = $dt_slot->format( 'H:i' );
+	}
+
+	if ( function_exists( 'wi_mail_notif_apply_impossible_skips' ) ) {
+		$object = wi_mail_notif_apply_impossible_skips( $object );
+	}
+
+	$campaign_id = isset( $object->id ) ? absint( $object->id ) : 0;
+	if ( $campaign_id > 0 ) {
+		set_transient( wi_mail_notif_renotify_pending_transient_key( $campaign_id ), 1, 7 * DAY_IN_SECONDS );
+		wi_mail_notif_push_admin_notice(
+			$campaign_id,
+			__( 'Reminder schedule updated for the new event time.', 'webinar-ignition' )
+		);
+	}
+
+	return $object;
+}
+
+/**
+ * Mark past slot skipped for re-notification wave.
+ *
+ * @param object $webinar_data Campaign.
+ * @param int    $num          Slot.
+ * @return object
+ */
+function wi_mail_notif_mark_slot_skipped_past( $webinar_data, $num ) {
+	$num = (int) $num;
+	if ( ! is_object( $webinar_data ) || $num < 1 || $num > 5 ) {
+		return $webinar_data;
+	}
+	$webinar_data->{"email_notiff_status_{$num}"}     = 'skipped';
+	$webinar_data->{"email_notiff_sent_count_{$num}"} = 0;
+	$params = wi_mail_notif_dispatch_params( $webinar_data, $num );
+	$iana   = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : 'UTC';
+	try {
+		$dtz = new DateTimeZone( $iana );
+	} catch ( Exception $e ) {
+		$dtz = new DateTimeZone( 'UTC' );
+	}
+	$until = ( null !== $params && isset( $params['window_until_ts'] ) ) ? wp_date( 'M j, Y H:i', (int) $params['window_until_ts'], $dtz ) : '';
+	$tier  = ( null !== $params && isset( $params['tier'] ) ) ? $params['tier'] : '';
+	$webinar_data->{"email_notiff_last_error_{$num}"} = sprintf(
+		__( 'Skipped: send window expired (until %1$s, %2$s tier).', 'webinar-ignition' ),
+		$until,
+		$tier
+	);
+	return $webinar_data;
+}
+
+
+/**
+ * Whether slot 1 is skipped because live starts today (day-before N/A).
+ *
+ * @param object $webinar_data Campaign.
+ * @return bool
+ */
+function wi_mail_notif_is_same_day_day_before_skip( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return false;
+	}
+	$expected = __( 'Skipped: live starts today — day-before reminder does not apply.', 'webinar-ignition' );
+	return isset( $webinar_data->email_notiff_status_1 )
+		&& 'skipped' === (string) $webinar_data->email_notiff_status_1
+		&& isset( $webinar_data->email_notiff_last_error_1 )
+		&& (string) $webinar_data->email_notiff_last_error_1 === $expected;
+}
+
+/**
+ * Store Readiness hint after re-notification (same-day day-before skip).
+ *
+ * @param int                  $campaign_id Campaign ID.
+ * @param array<string, mixed> $result      wi_mail_notif_on_event_renotification result.
+ */
+function wi_mail_notif_store_renotify_readiness_note( $campaign_id, $result ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 || ! is_array( $result ) ) {
+		return;
+	}
+	$queued   = (int) ( $result['confirmations_queued'] ?? 0 ) > 0
+		|| (int) ( $result['slots_requeued'] ?? 0 ) > 0
+		|| (int) ( $result['slots_skipped_past'] ?? 0 ) > 0;
+	if ( ! $queued ) {
+		return;
+	}
+	update_option(
+		'wi_mail_renotify_readiness_note_' . $campaign_id,
+		array(
+			'ts'                      => time(),
+			'confirmations_queued'    => (int) ( $result['confirmations_queued'] ?? 0 ),
+			'slots_requeued'          => (int) ( $result['slots_requeued'] ?? 0 ),
+		),
+		false
+	);
+}
+
+/**
+ * A2: Re-queue future reminder slots + batch confirmation resend.
+ *
+ * @param int $campaign_id Campaign ID.
+ * @return array<string,int|string>
+ */
+function wi_mail_notif_on_event_renotification( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$result      = array(
+		'confirmations_queued'        => 0,
+		'slots_requeued'                => 0,
+		'slots_skipped_past'            => 0,
+		'day_before_skipped_same_day' => false,
+		'confirmation_skipped'          => false,
+	);
+
+	if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+		return $result;
+	}
+
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+	if ( ! is_object( $webinar_data ) || ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) ) {
+		return $result;
+	}
+
+	// A060-P0: sync offset dates first so requeue sees current schedule, not stale 2025 dates.
+	if ( function_exists( 'wi_mail_notif_on_event_schedule_sync' ) ) {
+		$webinar_data = wi_mail_notif_on_event_schedule_sync( $webinar_data, null );
+	}
+	if ( function_exists( 'wi_mail_notif_apply_impossible_skips' ) ) {
+		$webinar_data = wi_mail_notif_apply_impossible_skips( $webinar_data );
+	}
+	$now_ts = time();
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+			continue;
+		}
+		$status = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+		$sent_cnt = isset( $webinar_data->{"email_notiff_sent_count_{$num}"} ) ? (int) $webinar_data->{"email_notiff_sent_count_{$num}"} : 0;
+		$current_fp = function_exists( 'wi_mail_live_notif_fingerprint' ) ? wi_mail_live_notif_fingerprint( $webinar_data, $num ) : '';
+		$sent_fp = isset( $webinar_data->{"email_notiff_sent_fingerprint_{$num}"} ) ? (string) $webinar_data->{"email_notiff_sent_fingerprint_{$num}"} : '';
+		if ( $sent_cnt > 0 && '' !== $current_fp && $current_fp === $sent_fp ) {
+			continue;
+		}
+		if ( in_array( $status, array( 'sent', 'skipped' ), true ) ) {
+			if ( 'sent' !== $status || ( '' !== $sent_fp && $current_fp === $sent_fp ) ) {
+				continue;
+			}
+		}
+		if ( function_exists( 'wi_mail_send_claim_option_key' ) && get_option( wi_mail_send_claim_option_key( 'live', $campaign_id, 0, $num ) ) ) {
+			if ( function_exists( 'wi_mail_notif_push_admin_notice' ) ) {
+				wi_mail_notif_push_admin_notice(
+					$campaign_id,
+					__( 'Reminder requeue skipped: send wave still in progress.', 'webinar-ignition' )
+				);
+			}
+			continue;
+		}
+		if ( wi_mail_notif_slot_is_past_grace( $webinar_data, $num, $now_ts ) ) {
+			$webinar_data = wi_mail_notif_mark_slot_skipped_past( $webinar_data, $num );
+			$result['slots_skipped_past']++;
+			continue;
+		}
+		if ( function_exists( 'wi_mail_notif_requeue_for_resend' ) ) {
+			$webinar_data = wi_mail_notif_requeue_for_resend( $webinar_data, $num );
+			$result['slots_requeued']++;
+		}
+	}
+
+	update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );
+
+	$send_confirmation = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
+	if ( ! $send_confirmation ) {
+		$result['confirmation_skipped'] = true;
+		wi_mail_notif_push_admin_notice(
+			$campaign_id,
+			__( 'Confirmation email is disabled in Tab 6 — only reminders requeued.', 'webinar-ignition' )
+		);
+	} else {
+		$leads = wi_mail_notif_get_renotify_leads( $campaign_id );
+		$limit = 50;
+		$batch = array_slice( $leads, 0, $limit );
+		$wi_reg_fp = function_exists( 'wi_mail_live_schedule_fingerprint' ) ? wi_mail_live_schedule_fingerprint( $webinar_data ) : '';
+		foreach ( $batch as $lead ) {
+			$lead_id = isset( $lead->ID ) ? (int) $lead->ID : 0;
+			if ( $lead_id < 1 || ! has_action( 'webinarignition_live_lead_added_email' ) ) {
+				continue;
+			}
+			if ( '' !== $wi_reg_fp && function_exists( 'wi_mail_lead_live_was_sent' ) && wi_mail_lead_live_was_sent( $campaign_id, $lead_id, 'registration', $wi_reg_fp ) ) {
+				continue;
+			}
+			do_action( 'webinarignition_live_lead_added_email', $lead_id, $campaign_id );
+			$result['confirmations_queued']++;
+		}
+		$remaining = array_slice( $leads, $limit );
+		if ( ! empty( $remaining ) && function_exists( 'wi_mail_batch_schedule' ) ) {
+			$lead_ids = array_map(
+				static function ( $row ) {
+					return isset( $row->ID ) ? (int) $row->ID : 0;
+				},
+				$remaining
+			);
+			$lead_ids = array_values( array_filter( $lead_ids ) );
+			update_option( 'wi_renotify_confirm_queue_' . $campaign_id, $lead_ids, false );
+			wi_mail_batch_schedule(
+				'wi_mail_renotify_confirmation_batch',
+				array( 'app_id' => $campaign_id, 'last_id' => 0 ),
+				time() + 5
+			);
+			$result['confirmations_queued'] += count( $lead_ids );
+		}
+	}
+
+	if ( $result['slots_skipped_past'] > 0 ) {
+		wi_mail_notif_push_admin_notice(
+			$campaign_id,
+			sprintf(
+				/* translators: %d: number of reminder slots. */
+				_n(
+					'%d reminder slot skipped (scheduled time already in the past).',
+					'%d reminder slots skipped (scheduled time already in the past).',
+					(int) $result['slots_skipped_past'],
+					'webinar-ignition'
+				),
+				(int) $result['slots_skipped_past']
+			)
+		);
+	}
+
+	if ( function_exists( 'wi_mail_notif_store_renotify_readiness_note' ) ) {
+		wi_mail_notif_store_renotify_readiness_note( $campaign_id, $result );
+	}
+
+	delete_transient( wi_mail_notif_renotify_pending_transient_key( $campaign_id ) );
+
+	return $result;
+}
+
+/**
+ * Cron self-heal: fix drift on offset + queued slots only.
+ *
+ * @param object       $webinar_data Campaign.
+ * @param int          $campaign_id  ID.
+ * @param int          $num          Slot.
+ * @param int|null     $notif_ts     Current ts.
+ * @param DateTimeZone $wi_dtz       TZ.
+ * @return array{0:object,1:int|null,2:bool} Updated data, ts, changed flag.
+ */
+function wi_mail_notif_cron_self_heal_slot( $webinar_data, $campaign_id, $num, $notif_ts, DateTimeZone $wi_dtz ) {
+	$changed = false;
+	if ( ! is_object( $webinar_data ) ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+	$num = (int) $num;
+	if ( $num < 1 || $num > 5 ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+	if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+	$status = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : '';
+	if ( 'queued' !== $status ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+
+	$iana    = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) : 'UTC';
+	$dt_live = class_exists( 'WiEventSchedule' ) && ! empty( $webinar_data->webinar_date ) && ! empty( $webinar_data->webinar_start_time )
+		? WiEventSchedule::parse_local( $webinar_data->webinar_date, $webinar_data->webinar_start_time, $iana )
+		: null;
+	if ( ! $dt_live instanceof DateTimeImmutable ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+
+	$duration = isset( $webinar_data->webinar_start_duration ) ? (int) $webinar_data->webinar_start_duration : 60;
+	if ( wi_mail_notif_slot_is_manual( $webinar_data, $num, $dt_live, $duration, $wi_dtz ) ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+
+	$expected_ts = wi_mail_notif_slot_notif_ts_from_offset( $webinar_data, $num, $dt_live, $duration, $wi_dtz );
+	if ( null === $expected_ts || null === $notif_ts ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+	if ( abs( $expected_ts - (int) $notif_ts ) <= 60 ) {
+		return array( $webinar_data, $notif_ts, false );
+	}
+
+	$dt_slot = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data )->setTimezone( $wi_dtz );
+	$webinar_data->{"email_notiff_date_{$num}"} = $dt_slot->format( 'm-d-Y' );
+	$webinar_data->{"email_notiff_time_{$num}"} = $dt_slot->format( 'H:i' );
+	$changed = true;
+	return array( $webinar_data, $expected_ts, $changed );
+}
+
+/**
+ * AJAX: send re-notification after event reschedule (Tab 1 two-step button).
+ */
+function wi_mail_ajax_event_renotification() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Forbidden.', 'webinar-ignition' ) ), 403 );
+	}
+	if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'webinar-ignition' ) ), 403 );
+	}
+	$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+	if ( $campaign_id < 1 ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid campaign.', 'webinar-ignition' ) ), 400 );
+	}
+
+	$count  = wi_mail_notif_count_renotify_leads( $campaign_id );
+	$result = wi_mail_notif_on_event_renotification( $campaign_id );
+
+	$message = sprintf(
+		/* translators: 1: confirmations count, 2: requeued slots, 3: skipped slots. */
+		__( 'Re-notification started: %1$d confirmations queued, %2$d reminder slots requeued, %3$d slots skipped (past).', 'webinar-ignition' ),
+		(int) $result['confirmations_queued'],
+		(int) $result['slots_requeued'],
+		(int) $result['slots_skipped_past']
+	);
+
+	wi_mail_notif_push_admin_notice( $campaign_id, $message );
+
+	wp_send_json_success(
+		array(
+			'message' => $message,
+			'count'   => $count,
+			'result'  => $result,
+		)
+	);
+}
+add_action( 'wp_ajax_wi_mail_event_renotification', 'wi_mail_ajax_event_renotification' );
+
+/**
+ * Batch handler: remaining confirmation emails after first 50.
+ *
+ * @param array<string,mixed>|int $args Args.
+ */
+function wi_mail_renotify_confirmation_batch_handler( $args ) {
+	if ( ! is_array( $args ) ) {
+		return;
+	}
+	$app_id  = isset( $args['app_id'] ) ? absint( $args['app_id'] ) : 0;
+	$last_id = isset( $args['last_id'] ) ? absint( $args['last_id'] ) : 0;
+	if ( $app_id < 1 ) {
+		return;
+	}
+	$queue = get_option( 'wi_renotify_confirm_queue_' . $app_id, array() );
+	if ( ! is_array( $queue ) || empty( $queue ) ) {
+		if ( function_exists( 'wi_mail_batch_release_lock' ) ) {
+			wi_mail_batch_release_lock( $app_id, 'renotify_confirm' );
+		}
+		return;
+	}
+	$sent   = 0;
+	$max    = 50;
+	$remain = array();
+	foreach ( $queue as $lead_id ) {
+		$lead_id = (int) $lead_id;
+		if ( $lead_id <= $last_id ) {
+			continue;
+		}
+		if ( $sent >= $max ) {
+			$remain[] = $lead_id;
+			continue;
+		}
+		do_action( 'webinarignition_live_lead_added_email', $lead_id, $app_id );
+		$last_id = $lead_id;
+		$sent++;
+	}
+	if ( ! empty( $remain ) ) {
+		update_option( 'wi_renotify_confirm_queue_' . $app_id, $remain, false );
+		if ( function_exists( 'wi_mail_batch_schedule' ) ) {
+			wi_mail_batch_schedule(
+				'wi_mail_renotify_confirmation_batch',
+				array( 'app_id' => $app_id, 'last_id' => $last_id ),
+				time() + ( function_exists( 'wi_mail_batch_gap_seconds' ) ? wi_mail_batch_gap_seconds() : 30 )
+			);
+		}
+	} else {
+		delete_option( 'wi_renotify_confirm_queue_' . $app_id );
+		if ( function_exists( 'wi_mail_batch_release_lock' ) ) {
+			wi_mail_batch_release_lock( $app_id, 'renotify_confirm' );
+		}
+	}
+}
+add_action( 'wi_mail_renotify_confirmation_batch', 'wi_mail_renotify_confirmation_batch_handler', 10, 1 );

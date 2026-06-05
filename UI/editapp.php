@@ -17,6 +17,14 @@ if ( $ID && isset( $_GET['wi_dismiss_default_reg_sc'], $_GET['_wpnonce'] )
 	exit;
 }
 
+// #A230 — Dismiss custom TY missing countdown shortcode notice.
+if ( $ID && isset( $_GET['wi_dismiss_custom_ty_no_cd_sc'], $_GET['_wpnonce'] )
+	&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'wi_dismiss_custom_ty_' . (int) $ID ) ) {
+	delete_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_current_user_id() . '_' . (int) $ID );
+	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID ) );
+	exit;
+}
+
 $sql           = "SELECT * FROM $table_db_name WHERE ID = %d";
 // Check if ID is valid before proceeding
 if ( $ID ) {
@@ -30,6 +38,11 @@ if ( $ID ) {
     );
 } else {
     $data = null; // Handle the case where ID is not valid
+}
+
+if ( $ID && ! $data ) {
+	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+	exit;
 }
 
 // Return Option Object:
@@ -90,6 +103,7 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 }
 
 $wi_default_reg_no_sc = get_transient( 'wi_notice_default_reg_no_sc_' . get_current_user_id() . '_' . (int) $ID );
+$wi_custom_ty_no_cd_sc = get_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_current_user_id() . '_' . (int) $ID );
 
 ?>
 <?php if ( ! empty( $wi_default_reg_no_sc['invalid_page_id'] ) ) : ?>
@@ -123,6 +137,40 @@ $wi_default_reg_no_sc = get_transient( 'wi_notice_default_reg_no_sc_' . get_curr
 			<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID . '&wi_dismiss_default_reg_sc=1' ), 'wi_dismiss_default_reg_' . (int) $ID ) ); ?>">
 				<?php esc_html_e( 'Dismiss', 'webinar-ignition' ); ?>
 			</a>
+		</p>
+	</div>
+<?php endif; ?>
+
+<?php if ( ! empty( $wi_custom_ty_no_cd_sc['invalid_page_id'] ) ) : ?>
+	<?php
+	$wi_ty_notice_invalid_id = (int) $wi_custom_ty_no_cd_sc['invalid_page_id'];
+	$wi_ty_notice_page_title = get_the_title( $wi_ty_notice_invalid_id );
+	$wi_ty_notice_sc         = '[wi_webinar_block id="' . (int) $ID . '" block="ty_countdown"]';
+	$wi_ty_notice_edit       = get_edit_post_link( $wi_ty_notice_invalid_id, 'raw' );
+	$wi_ty_notice_design     = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID . '#wi_design_custom_thankyou_page' );
+	$wi_ty_notice_dismiss    = wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $ID . '&wi_dismiss_custom_ty_no_cd_sc=1' ), 'wi_dismiss_custom_ty_' . (int) $ID );
+	?>
+	<div class="notice notice-warning wi-ty-no-cd-sc-notice" style="margin:12px 0;">
+		<p>
+			<strong><?php esc_html_e( 'WebinarIgnition', 'webinar-ignition' ); ?>:</strong>
+			<?php
+			echo esc_html(
+				sprintf(
+					__( 'We switched this webinar back to the default thank-you page. Page "%1$s" (ID %2$d) cannot be used yet — it is missing the countdown shortcode for this webinar.', 'webinar-ignition' ),
+					$wi_ty_notice_page_title ? $wi_ty_notice_page_title : __( 'Untitled', 'webinar-ignition' ),
+					$wi_ty_notice_invalid_id
+				)
+			);
+			?>
+		</p>
+		<p><?php esc_html_e( 'Next: edit that page, paste the shortcode, save the page, then select it again under Design → Thank You.', 'webinar-ignition' ); ?></p>
+		<p style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+			<?php if ( $wi_ty_notice_edit ) : ?>
+			<a class="button button-small" href="<?php echo esc_url( $wi_ty_notice_edit ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Edit page', 'webinar-ignition' ); ?></a>
+			<?php endif; ?>
+			<a class="button button-small" href="<?php echo esc_url( $wi_ty_notice_design ); ?>"><?php esc_html_e( 'Open Thank You settings', 'webinar-ignition' ); ?></a>
+			<button type="button" class="button button-small wi-ty-notice-copy-sc" data-copy="<?php echo esc_attr( $wi_ty_notice_sc ); ?>"><?php esc_html_e( 'Copy shortcode', 'webinar-ignition' ); ?></button>
+			<a class="button button-small" href="<?php echo esc_url( $wi_ty_notice_dismiss ); ?>"><?php esc_html_e( 'Dismiss', 'webinar-ignition' ); ?></a>
 		</p>
 	</div>
 <?php endif; ?>
@@ -200,48 +248,50 @@ echo esc_html( $wi_header_title );
 
 	<div class="editItem editItemFirst" tab="tab1">
 		<i class="icon-home icon-3x"></i>
-		<?php esc_html_e( 'Dashboard', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Overview', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Status & links', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab9">
 		<i class="icon-beaker icon-3x"></i>
-		<?php esc_html_e( 'Design / Shortcodes', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Look & pages', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Design & shortcodes', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab3">
 		<i class="icon-calendar icon-3x"></i>
-		<?php esc_html_e( 'Registration Page', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Registration', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Sign-up page', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab4">
 		<i class="icon-copy icon-3x"></i>
-		<?php esc_html_e( 'Thank You', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Thank you', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'After signup', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab2">
 		<i class="icon-microphone icon-3x"></i>
 		<?php
 		if ( $webinar_data && webinarignition_is_auto( $webinar_data ) ) {
-			esc_html_e( 'Auto Webinar', 'webinar-ignition' );
+			esc_html_e( 'Video', 'webinar-ignition' );
+			?><span class="wi-tab-label-sub"><?php esc_html_e( 'Automated replay', 'webinar-ignition' ); ?></span><?php
 		} else {
-			esc_html_e( 'Live Webinar', 'webinar-ignition' );
+			esc_html_e( 'Video', 'webinar-ignition' );
+			?><span class="wi-tab-label-sub"><?php esc_html_e( 'Live room', 'webinar-ignition' ); ?></span><?php
 		}
 		?>
 	</div>
 
 	<div class="editItem" tab="tab5">
 		<i class="icon-film icon-3x"></i>
-		<?php esc_html_e( 'Webinar Replay', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Replay', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Recording', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab8">
 		<i class="icon-envelope icon-3x"></i>
-		<?php esc_html_e( 'Notifications', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Emails', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Reminders', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem editItemEnd" tab="tab6">
 		<i class="icon-cogs icon-3x"></i>
-		<?php esc_html_e( 'Extra Settings', 'webinar-ignition' ); ?>
+		<?php esc_html_e( 'Advanced', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Extra options', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<br clear="all">

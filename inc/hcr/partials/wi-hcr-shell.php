@@ -18,14 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 <header class="wi-hcr__header" data-wi-hcr-header="1">
 	<div class="wi-hcr__header-inner">
 		<div class="wi-hcr__title">
-			<span><?php echo esc_html( __( 'Webinar:', 'webinar-ignition' ) . ' ' . $webinar_title ); ?></span>
+			<span><?php echo esc_html( $webinar_title ); ?></span>
 		</div>
 		<?php if ( $can_control ) : ?>
 			<?php // Legacy CTA JS looks for #cta-toggle-parent-container to mount the admin bar. ?>
 			<div class="wi-hcr__admin-bar" id="cta-toggle-parent-container" data-wi-hcr-admin-bar="1"></div>
 		<?php endif; ?>
 		<div class="wi-hcr__host">
-			<span><?php echo esc_html( __( 'Host:', 'webinar-ignition' ) . ' ' . $host_name ); ?></span>
+			<span><?php echo esc_html( $host_name ); ?></span>
 		</div>
 	</div>
 	<?php // Hidden inputs read by webinarignition-cta-live-frontend.js ?>

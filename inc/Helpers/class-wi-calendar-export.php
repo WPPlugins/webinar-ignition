@@ -1,18 +1,6 @@
 <?php
 /**
  * WiCalendarExport — builds RFC 5545-compliant ICS and Google Calendar URLs.
- *
- * Strategy: all DTSTART/DTEND are emitted as UTC "Zulu" strings (e.g. 20260528T170000Z).
- * This is the most Outlook-compatible form: no VTIMEZONE block needed, no DST ambiguity.
- * The correct UTC instant is derived from the webinar/lead timezone via WiEventSchedule.
- *
- * Public API (all static):
- *   resolve_lead_tz( $lead )                                 -> string  (IANA/offset)
- *   live_range_utc( $webinar, $lead )                        -> [DateTimeImmutable $start, DateTimeImmutable $end]
- *   evergreen_slot_range_utc( $webinar, $lead_row )          -> [DateTimeImmutable, DateTimeImmutable] | null
- *   evergreen_fixed_range_utc( $webinar )                    -> [DateTimeImmutable, DateTimeImmutable] | null
- *   google_url( $title, $desc, $location, $start, $end )     -> string
- *   ics_string( $title, $desc, $url, $start, $end, $uid )    -> string  (full VCALENDAR)
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -21,59 +9,350 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class WiCalendarExport {
 
-	// ──────────────────────────────────────────────
-	// Lead timezone resolution
-	// ──────────────────────────────────────────────
+
+	public static function resolve_request_lid( $webinar, $lead = null, $webinar_id = 0 ): string {
+		$lid = '';
+		if ( isset( $_GET['lid'] ) ) {
+			$_wi_raw = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
+			if ( '' !== $_wi_raw && 0 !== strcasecmp( $_wi_raw, '[lead_id]' ) ) {
+				$lid = $_wi_raw;
+			}
+		}
+		if ( '' === $lid && is_object( $lead ) && ! empty( $lead->hash_ID ) ) {
+			$lid = (string) $lead->hash_ID;
+		}
+		$webinar_id = (int) $webinar_id;
+		if ( $webinar_id < 1 ) {
+			$webinar_id = self::campaign_id_from_webinar( $webinar );
+		}
+		if ( '' === $lid && $webinar_id > 0 && ! empty( $_COOKIE[ 'we-trk-' . $webinar_id ] ) ) {
+			$lid = sanitize_text_field( wp_unslash( (string) $_COOKIE[ 'we-trk-' . $webinar_id ] ) );
+		}
+		if ( '' === $lid && $webinar_id > 0 && function_exists( 'wi_webinar_cookie_get_participant' ) ) {
+			$_wi_part = wi_webinar_cookie_get_participant( $webinar_id );
+			if ( is_object( $_wi_part ) && ! empty( $_wi_part->ID ) ) {
+				$lid = (string) $_wi_part->ID;
+			}
+		}
+		return $lid;
+	}
+
+	public static function calendar_export_abort_without_lid(): void {
+		status_header( 403 );
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo esc_html__( 'Please complete registration first, then use Add to calendar from your confirmation page.', 'webinar-ignition' );
+		exit;
+	}
 
 	/**
-	 * Returns a valid IANA identifier or UTC-offset string for the lead's timezone.
-	 * Prefers lead_timezone; falls back to lead_browser_and_os only when it is a
-	 * syntactically valid timezone string (not a User-Agent / empty string).
+	 * TY calendar button URL (Google / ICS handler on webinar base URL).
 	 *
-	 * @param object|array $lead
-	 * @return string
+	 * @param object      $webinar Webinar/campaign object.
+	 * @param string      $service 'google' or 'ics'.
+	 * @param object|null $lead    Lead row when available.
+	 * @return array{url:string,lid:string,missing:bool}
 	 */
+	public static function build_ty_calendar_button_link( $webinar, $service, $lead = null ): array {
+		$campaign_id = self::campaign_id_from_webinar( $webinar );
+		$lid         = self::resolve_request_lid( $webinar, $lead, $campaign_id );
+		$missing     = ( '' === $lid );
+
+		if ( $missing || ! class_exists( 'WebinarignitionManager' ) ) {
+			return array(
+				'url'     => '#',
+				'lid'     => $lid,
+				'missing' => $missing,
+			);
+		}
+
+		$service = ( 'ics' === $service ) ? 'ics' : 'google';
+		$is_auto = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar );
+		if ( 'google' === $service ) {
+			$key = $is_auto ? 'googlecalendarA' : 'googlecalendar';
+		} else {
+			$key = $is_auto ? 'icsA' : 'ics';
+		}
+
+		$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar, 'webinar' );
+		$url      = add_query_arg(
+			array(
+				$key => '1',
+				'lid' => $lid,
+			),
+			$base_url
+		);
+
+		return array(
+			'url'     => $url,
+			'lid'     => $lid,
+			'missing' => false,
+		);
+	}
+
+	public static function build_uid( DateTimeImmutable $start_utc, $lead_id, $campaign_id ): string {
+		$lead_part = '0';
+		if ( is_numeric( $lead_id ) && (int) $lead_id > 0 ) {
+			$lead_part = (string) (int) $lead_id;
+		} elseif ( null !== $lead_id && '' !== trim( (string) $lead_id ) ) {
+			$lead_part = preg_replace( '/[^a-zA-Z0-9]/', '', (string) $lead_id );
+			if ( '' === $lead_part ) {
+				$lead_part = '0';
+			}
+		}
+		$campaign_id = is_numeric( $campaign_id ) ? (int) $campaign_id : 0;
+		return $start_utc->getTimestamp() . '-' . $lead_part . '-' . $campaign_id . '@wi';
+	}
+
+	public static function campaign_id_from_webinar( $webinar ): int {
+		if ( ! is_object( $webinar ) ) {
+			return 0;
+		}
+		if ( ! empty( $webinar->id ) ) {
+			return (int) $webinar->id;
+		}
+		if ( ! empty( $webinar->wi_webinar_id ) ) {
+			return (int) $webinar->wi_webinar_id;
+		}
+		if ( ! empty( $webinar->wi_webinar_id_resend_mail ) ) {
+			return (int) $webinar->wi_webinar_id_resend_mail;
+		}
+		return 0;
+	}
+
 	public static function resolve_lead_tz( $lead ): string {
 		if ( is_array( $lead ) ) {
 			$lead = (object) $lead;
 		}
-		$candidates = [
-			isset( $lead->lead_timezone )       ? (string) $lead->lead_timezone       : '',
-			isset( $lead->lead_browser_and_os ) ? (string) $lead->lead_browser_and_os : '',
-		];
-		foreach ( $candidates as $raw ) {
-			$raw = trim( $raw );
-			if ( '' === $raw ) {
-				continue;
-			}
-			$normalised = WiEventSchedule::normalize_tz( $raw );
-			if ( 'UTC' !== $normalised || 'UTC' === strtoupper( $raw ) ) {
-				return $normalised;
-			}
+		$lead_tz = isset( $lead->lead_timezone ) ? trim( (string) $lead->lead_timezone ) : '';
+		if ( '' !== $lead_tz && self::is_valid_timezone_candidate( $lead_tz ) ) {
+			return WiEventSchedule::normalize_tz( $lead_tz );
+		}
+		$browser_field = isset( $lead->lead_browser_and_os ) ? trim( (string) $lead->lead_browser_and_os ) : '';
+		if ( '' !== $browser_field && self::is_valid_timezone_candidate( $browser_field ) ) {
+			return WiEventSchedule::normalize_tz( $browser_field );
 		}
 		return 'UTC';
 	}
 
-	// ──────────────────────────────────────────────
-	// UTC range helpers
-	// ──────────────────────────────────────────────
+	public static function is_valid_timezone_candidate( string $raw ): bool {
+		$raw = trim( $raw );
+		if ( '' === $raw || strlen( $raw ) > 64 ) {
+			return false;
+		}
+		if ( preg_match( '/\b(mozilla|windows nt|linux|macintosh|chrome|safari|applewebkit|android)\b/i', $raw ) ) {
+			return false;
+		}
+		if ( in_array( $raw, timezone_identifiers_list(), true ) ) {
+			return true;
+		}
+		if ( preg_match( '/^[+-]?\d+(\.\d+)?$/', $raw ) ) {
+			return true;
+		}
+		if ( preg_match( '/^UTC[+-]\d/', $raw ) ) {
+			return true;
+		}
+		if ( preg_match( '/^([+-])(\d{2}):(\d{2})$/', $raw ) ) {
+			return true;
+		}
+		if ( null !== WiEventSchedule::timezone_alias( $raw ) ) {
+			return true;
+		}
+		try {
+			new DateTimeZone( $raw );
+			return true;
+		} catch ( Exception $e ) {
+			return false;
+		}
+	}
 
-	/**
-	 * Returns [start_utc, end_utc] for a live webinar campaign.
-	 *
-	 * @param object $webinar   Campaign option object.
-	 * @param object|array $lead Lead row (needs lead_timezone).
-	 * @return DateTimeImmutable[]  [start, end] both in UTC.
-	 */
+	public static function resolve_host_name( $webinar ): string {
+		if ( ! is_object( $webinar ) ) {
+			return '';
+		}
+		$host = isset( $webinar->webinar_host ) ? trim( (string) $webinar->webinar_host ) : '';
+		if ( '' !== $host ) {
+			return $host;
+		}
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$fn_key = 'host_member_first_name_' . $i;
+			$ln_key = 'host_member_last_name_' . $i;
+			if ( ! empty( $webinar->$fn_key ) ) {
+				$fn = trim( (string) $webinar->$fn_key );
+				$ln = isset( $webinar->$ln_key ) ? trim( (string) $webinar->$ln_key ) : '';
+				return trim( $fn . ' ' . $ln );
+			}
+		}
+		return '';
+	}
+
+	public static function format_description( $webinar, string $title, string $desc_plain ): string {
+		$parts = array();
+
+		$title = trim( $title );
+		if ( '' !== $title ) {
+			$parts[] = $title;
+		}
+
+		$host_name = self::resolve_host_name( $webinar );
+		if ( '' !== $host_name ) {
+			$parts[] = sprintf(
+				__( 'Hosted by %s', 'webinar-ignition' ),
+				$host_name
+			);
+		}
+
+		$desc_plain = trim( wp_strip_all_tags( $desc_plain ) );
+		if ( '' !== $desc_plain ) {
+			$parts[] = wp_trim_words( $desc_plain, 50, '…' );
+		}
+
+		return implode( "\n", $parts );
+	}
+
+
+	public static function resolve_join_url( $webinar, $lead_id = '' ): string {
+		if ( ! is_object( $webinar ) ) {
+			return '#';
+		}
+		$lead_id = is_string( $lead_id ) ? trim( $lead_id ) : trim( (string) $lead_id );
+		if ( '' !== $lead_id && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
+			$resolved = webinarignition_get_thankyou_confirmed_url( $webinar, $lead_id );
+			if ( '' !== $resolved ) {
+				$resolved = esc_url_raw( $resolved );
+				return $resolved;
+			}
+		}
+		if ( isset( $webinar->ty_webinar_url ) && 'custom' === $webinar->ty_webinar_url && ! empty( $webinar->ty_werbinar_custom_url ) ) {
+			$custom_base = esc_url_raw( (string) $webinar->ty_werbinar_custom_url );
+			if ( '' === $lead_id ) {
+				return $custom_base;
+			}
+			$sep      = ( false !== strpos( $custom_base, '?' ) ) ? '&' : '?';
+			$resolved = $custom_base . $sep . 'confirmed&lid=' . rawurlencode( $lead_id ) . '&webinar=1';
+			return esc_url_raw( $resolved );
+		}
+		$live_base = '';
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			$live_base = WebinarignitionManager::webinarignition_get_permalink( $webinar, 'webinar' );
+		}
+		if ( empty( $live_base ) && ! empty( $webinar->webinar_permalink ) ) {
+			$live_base = (string) $webinar->webinar_permalink;
+		}
+		if ( empty( $live_base ) ) {
+			return '#';
+		}
+		if ( '' === $lead_id ) {
+			return esc_url_raw( $live_base );
+		}
+		$sep      = ( false !== strpos( $live_base, '?' ) ) ? '&' : '?';
+		$resolved = esc_url_raw( $live_base . $sep . 'confirmed&lid=' . rawurlencode( $lead_id ) . '&webinar=1' );
+		return $resolved;
+	}
+
+	public static function build_event_meta( $webinar, $lead, DateTimeImmutable $start_utc, DateTimeImmutable $end_utc, string $join_url = '' ): array {
+		$lead_obj = null;
+		if ( is_array( $lead ) ) {
+			$lead_obj = (object) $lead;
+		} elseif ( is_object( $lead ) ) {
+			$lead_obj = $lead;
+		}
+		$lead_id = '';
+		if ( $lead_obj && ! empty( $lead_obj->lead_id ) ) {
+			$lead_id = (string) $lead_obj->lead_id;
+		} elseif ( $lead_obj && ! empty( $lead_obj->hash_ID ) ) {
+			$lead_id = (string) $lead_obj->hash_ID;
+		} elseif ( $lead_obj && isset( $lead_obj->id ) ) {
+			$lead_id = (string) $lead_obj->id;
+		}
+		if ( '' === $lead_id && isset( $_GET['lid'] ) ) {
+			$_wi_lid = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
+			if ( '' !== $_wi_lid && 0 !== strcasecmp( $_wi_lid, '[lead_id]' ) ) {
+				$lead_id = $_wi_lid;
+				}
+		}
+		$campaign_id = self::campaign_id_from_webinar( $webinar );
+		$title       = sanitize_text_field(
+			is_object( $webinar ) && ! empty( $webinar->webinarURLName2 )
+				? $webinar->webinarURLName2
+				: __( 'Webinar Title', 'webinar-ignition' )
+		);
+		$desc_plain = wp_strip_all_tags(
+			is_object( $webinar ) && ! empty( $webinar->webinar_desc )
+				? $webinar->webinar_desc
+				: __( 'What will be covered...', 'webinar-ignition' )
+		);
+		$description  = self::format_description( $webinar, $title, $desc_plain );
+		if ( class_exists( 'WiEventSchedule' ) && $lead_obj ) {
+			$wi_sched = WiEventSchedule::format_datetime_parts_for_lead( $webinar, $lead_obj );
+			if ( ! empty( $wi_sched['date'] ) && ! empty( $wi_sched['time'] ) ) {
+				$description .= "\n" . sprintf(
+					__( 'Scheduled: %1$s at %2$s (%3$s)', 'webinar-ignition' ),
+					$wi_sched['date'],
+					$wi_sched['time'],
+					$wi_sched['iana']
+				);
+			}
+		}
+		$location_url = '' !== $join_url ? esc_url_raw( $join_url ) : self::resolve_join_url( $webinar, $lead_id );
+		$uid          = self::build_uid( $start_utc, $lead_id, $campaign_id );
+		$organizer_cn = self::resolve_host_name( $webinar );
+		$organizer_mailto = function_exists( 'wi_mail_get_from_email' )
+			? sanitize_email( wi_mail_get_from_email() )
+			: sanitize_email( (string) get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) );
+		return [
+			'title'            => $title,
+			'description'      => $description,
+			'location_url'     => $location_url,
+			'uid'              => $uid,
+			'organizer_cn'     => $organizer_cn,
+			'organizer_mailto' => $organizer_mailto,
+		];
+	}
+
+	public static function is_ty_calendar_disabled(): bool {
+		if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+			return true;
+		}
+		$lid_raw = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+		if ( '[lead_id]' === $lid_raw ) {
+			return true;
+		}
+		if (
+			isset( $_GET['preview'] )
+			&& wp_validate_boolean( wp_unslash( $_GET['preview'] ) )
+			&& current_user_can( 'edit_posts' )
+		) {
+			return true;
+		}
+		return false;
+	}
+
+	public static function ty_calendar_ui_mode(): string {
+		$mode = apply_filters( 'wi_ty_calendar_ui_mode', 'smart' );
+		return ( 'legacy' === $mode ) ? 'legacy' : 'smart';
+	}
+
+	public static function calendar_expectation_line(): string {
+		return __( 'For calendar reminders, use the download option — Google only adds the event time.', 'webinar-ignition' );
+	}
+
+	public static function calendar_preview_hint(): string {
+		return __( 'Register in incognito browser window to add to calendar.', 'webinar-ignition' );
+	}
+
 	public static function live_range_utc( $webinar, $lead ): array {
-		$duration = ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 )
-			? (int) $webinar->webinar_start_duration
-			: 60;
-
-		// Parse the canonical start from campaign (uses webinar_event_start_gmt or legacy fields).
+		$duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar ) : ( ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 ) ? (int) $webinar->webinar_start_duration : 60 );
+		if ( class_exists( 'WiEventSchedule' ) && ! empty( $lead ) ) {
+			$wi_ts = WiEventSchedule::participant_event_ts( $webinar, $lead );
+			if ( $wi_ts ) {
+				$start_utc = ( new DateTimeImmutable( '@' . (int) $wi_ts ) )->setTimezone( new DateTimeZone( 'UTC' ) );
+				$end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
+				return [ $start_utc, $end_utc ];
+			}
+		}
 		$start_dt = WiEventSchedule::from_campaign_live( $webinar );
 		if ( ! $start_dt instanceof DateTimeImmutable ) {
-			// Fallback: try webinar_date + webinar_start_time in webinar_timezone.
 			$tz_raw  = isset( $webinar->webinar_timezone ) ? (string) $webinar->webinar_timezone : 'UTC';
 			$tz_norm = WiEventSchedule::normalize_tz( $tz_raw );
 			$start_dt = WiEventSchedule::parse_local(
@@ -85,19 +364,11 @@ class WiCalendarExport {
 		if ( ! $start_dt instanceof DateTimeImmutable ) {
 			$start_dt = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 		}
-
 		$start_utc = $start_dt->setTimezone( new DateTimeZone( 'UTC' ) );
 		$end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
 		return [ $start_utc, $end_utc ];
 	}
 
-	/**
-	 * Returns [start_utc, end_utc] for an evergreen slot (date_picked_and_live in lead_timezone).
-	 *
-	 * @param object $webinar
-	 * @param object|array $lead_row
-	 * @return DateTimeImmutable[]|null  null on parse failure.
-	 */
 	public static function evergreen_slot_range_utc( $webinar, $lead_row ): ?array {
 		if ( is_array( $lead_row ) ) {
 			$lead_row = (object) $lead_row;
@@ -111,20 +382,12 @@ class WiCalendarExport {
 		if ( ! $date instanceof DateTime ) {
 			return null;
 		}
-		$duration  = ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 )
-			? (int) $webinar->webinar_start_duration : 60;
+		$duration  = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar ) : ( ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 ) ? (int) $webinar->webinar_start_duration : 60 );
 		$start_utc = DateTimeImmutable::createFromMutable( $date )->setTimezone( new DateTimeZone( 'UTC' ) );
 		$end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
 		return [ $start_utc, $end_utc ];
 	}
 
-	/**
-	 * Returns [start_utc, end_utc] for an evergreen fixed-schedule webinar
-	 * (host-wall: keeps the configured wall-clock time in auto_timezone_fixed).
-	 *
-	 * @param object $webinar
-	 * @return DateTimeImmutable[]|null
-	 */
 	public static function evergreen_fixed_range_utc( $webinar ): ?array {
 		if ( ! class_exists( 'WiEventSchedule' ) ) {
 			return null;
@@ -133,78 +396,123 @@ class WiCalendarExport {
 		if ( ! $dt instanceof DateTimeImmutable ) {
 			return null;
 		}
-		$duration  = ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 )
-			? (int) $webinar->webinar_start_duration : 60;
+		$duration  = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar ) : ( ( isset( $webinar->webinar_start_duration ) && (int) $webinar->webinar_start_duration > 0 ) ? (int) $webinar->webinar_start_duration : 60 );
 		$start_utc = $dt->setTimezone( new DateTimeZone( 'UTC' ) );
 		$end_utc   = $start_utc->modify( '+' . $duration . ' minutes' );
 		return [ $start_utc, $end_utc ];
 	}
 
-	// ──────────────────────────────────────────────
-	// Google Calendar URL
-	// ──────────────────────────────────────────────
-
-	/**
-	 * Builds a Google Calendar "add event" URL with UTC Zulu timestamps.
-	 *
-	 * @param string           $title
-	 * @param string           $desc
-	 * @param string           $location  Webinar URL.
-	 * @param DateTimeImmutable $start_utc
-	 * @param DateTimeImmutable $end_utc
-	 * @return string
-	 */
 	public static function google_url(
 		string $title,
 		string $desc,
 		string $location,
 		DateTimeImmutable $start_utc,
-		DateTimeImmutable $end_utc
+		DateTimeImmutable $end_utc,
+		string $tzid = ''
 	): string {
-		$fmt   = 'Ymd\THis\Z';
-		$dates = $start_utc->format( $fmt ) . '/' . $end_utc->format( $fmt );
-		return add_query_arg(
-			[
-				'action'   => 'TEMPLATE',
-				'text'     => rawurlencode( $title ),
-				'dates'    => rawurlencode( $dates ),
-				'details'  => rawurlencode( $desc ),
-				'location' => rawurlencode( $location ),
-				'trp'      => 'true',
-			],
-			'https://calendar.google.com/calendar/render'
+		$args = array(
+			'action'  => 'TEMPLATE',
+			'text'    => $title,
+			'details' => $desc,
+			'trp'     => 'false',
+		);
+		$tz_param = self::ics_tzid_param( $tzid );
+		if ( '' !== $tz_param ) {
+			$tz_obj      = new DateTimeZone( $tz_param );
+			$start_local = $start_utc->setTimezone( $tz_obj );
+			$end_local   = $end_utc->setTimezone( $tz_obj );
+			$local_fmt   = 'Ymd\THis';
+			$args['dates'] = $start_local->format( $local_fmt ) . '/' . $end_local->format( $local_fmt );
+			$args['ctz']   = $tz_param;
+		} else {
+			$fmt           = 'Ymd\THis\Z';
+			$args['dates'] = $start_utc->format( $fmt ) . '/' . $end_utc->format( $fmt );
+		}
+		$base = add_query_arg( $args, 'https://calendar.google.com/calendar/render' );
+		// Nested query string in location must be fully encoded or Google parses &webinar/&lid as its own params.
+		return $base . '&location=' . rawurlencode( $location );
+	}
+
+	public static function google_url_from_meta( array $meta, DateTimeImmutable $start_utc, DateTimeImmutable $end_utc, string $tzid = '' ): string {
+		if ( '' === $tzid && ! empty( $meta['tzid'] ) ) {
+			$tzid = (string) $meta['tzid'];
+		}
+		return self::google_url(
+			$meta['title'],
+			$meta['description'],
+			$meta['location_url'],
+			$start_utc,
+			$end_utc,
+			$tzid
 		);
 	}
 
-	// ──────────────────────────────────────────────
-	// ICS string builder
-	// ──────────────────────────────────────────────
 
-	/**
-	 * Builds a full VCALENDAR string using UTC Zulu timestamps.
-	 * No VTIMEZONE block — maximally compatible with Outlook 2007+, Apple Calendar, Google.
-	 *
-	 * @param string           $title
-	 * @param string           $desc      Plain text.
-	 * @param string           $url       Webinar join URL.
-	 * @param DateTimeImmutable $start_utc
-	 * @param DateTimeImmutable $end_utc
-	 * @param string           $uid       Stable event UID.
-	 * @return string
-	 */
+	public static function ics_tzid_for_lead( $webinar, $lead = null ): string {
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			return WiEventSchedule::display_tz_for_lead( $webinar, $lead )->getName();
+		}
+		if ( ! empty( $lead ) ) {
+			$resolved = self::resolve_lead_tz( $lead );
+			if ( '' !== $resolved ) {
+				return class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( $resolved ) : $resolved;
+			}
+		}
+		if ( is_object( $webinar ) && ! empty( $webinar->webinar_timezone ) ) {
+			$raw = (string) $webinar->webinar_timezone;
+			return class_exists( 'WiEventSchedule' ) ? WiEventSchedule::normalize_tz( $raw ) : $raw;
+		}
+		return 'UTC';
+	}
+
+	private static function ics_tzid_param( string $tzid ): string {
+		$tzid = trim( $tzid );
+		if ( '' === $tzid || ! self::is_valid_timezone_candidate( $tzid ) ) {
+			return '';
+		}
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			$tzid = WiEventSchedule::normalize_tz( $tzid );
+		}
+		try {
+			return ( new DateTimeZone( $tzid ) )->getName();
+		} catch ( Exception $e ) {
+			return '';
+		}
+	}
+
 	public static function ics_string(
 		string $title,
 		string $desc,
 		string $url,
 		DateTimeImmutable $start_utc,
 		DateTimeImmutable $end_utc,
-		string $uid
+		string $uid,
+		string $organizer_cn = '',
+		string $organizer_mailto = '',
+		string $tzid = ''
 	): string {
-		$fmt       = 'Ymd\THis\Z';
-		$dtstamp   = gmdate( 'Ymd\THis\Z' );
-		$esc_title = self::ics_escape( $title );
-		$esc_desc  = self::ics_escape( $desc . '\n\nVisit: ' . $url );
-		$esc_url   = esc_url_raw( $url );
+		$fmt        = 'Ymd\THis\Z';
+		$dtstamp    = gmdate( 'Ymd\THis\Z' );
+		$tz_param   = self::ics_tzid_param( $tzid );
+		$dtstart_line = 'DTSTART:' . $start_utc->format( $fmt );
+		$dtend_line   = 'DTEND:' . $end_utc->format( $fmt );
+		$tz_block     = '';
+		if ( '' !== $tz_param ) {
+			$tz_obj      = new DateTimeZone( $tz_param );
+			$start_local = $start_utc->setTimezone( $tz_obj );
+			$end_local   = $end_utc->setTimezone( $tz_obj );
+			$local_fmt   = 'Ymd\THis';
+			$dtstart_line = 'DTSTART;TZID=' . $tz_param . ':' . $start_local->format( $local_fmt );
+			$dtend_line   = 'DTEND;TZID=' . $tz_param . ':' . $end_local->format( $local_fmt );
+			if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'wi_ics_vtimezone' ) ) {
+				$tz_block = WebinarignitionManager::wi_ics_vtimezone( $tz_param, DateTime::createFromImmutable( $start_local ) );
+			}
+		}
+		$esc_title  = self::ics_escape( $title );
+		$esc_desc   = self::ics_escape( $desc );
+		$esc_loc    = self::ics_escape( $url );
+		$esc_url    = esc_url_raw( $url );
+		$alarm_desc = self::ics_escape( $title );
 
 		$lines = [
 			'BEGIN:VCALENDAR',
@@ -212,31 +520,73 @@ class WiCalendarExport {
 			'PRODID:-//WebinarIgnition//NONSGML v1.0//EN',
 			'CALSCALE:GREGORIAN',
 			'METHOD:PUBLISH',
-			'BEGIN:VEVENT',
-			'DTSTART:' . $start_utc->format( $fmt ),
-			'DTEND:'   . $end_utc->format( $fmt ),
-			'UID:'     . $uid,
-			'DTSTAMP:' . $dtstamp,
-			'SEQUENCE:0',
-			'STATUS:CONFIRMED',
-			'TRANSP:OPAQUE',
-			'SUMMARY:' . $esc_title,
 		];
+		if ( '' !== $tz_param ) {
+			$lines[] = 'X-WR-TIMEZONE:' . $tz_param;
+		}
+		if ( '' !== $tz_block ) {
+			$tz_lines = array_filter( preg_split( '/\r\n|\n/', trim( $tz_block ) ) );
+			$lines    = array_merge( $lines, $tz_lines );
+		}
+		$lines[] = 'BEGIN:VEVENT';
+		$lines[] = $dtstart_line;
+		$lines[] = $dtend_line;
+		$lines[] = 'UID:' . self::ics_escape_uid( $uid );
+		$lines[] = 'DTSTAMP:' . $dtstamp;
+		$lines[] = 'SEQUENCE:0';
+		$lines[] = 'STATUS:CONFIRMED';
+		$lines[] = 'TRANSP:OPAQUE';
+		$lines[] = 'SUMMARY:' . $esc_title;
 
-		// RFC 5545 line-folding for DESCRIPTION (max 75 octets per line).
+		if ( '' !== $organizer_cn && '' !== $organizer_mailto && is_email( $organizer_mailto ) ) {
+			$lines[] = 'ORGANIZER;CN=' . self::ics_escape( $organizer_cn ) . ':mailto:' . $organizer_mailto;
+		}
+
 		foreach ( self::ics_fold( 'DESCRIPTION:' . $esc_desc ) as $folded_line ) {
 			$lines[] = $folded_line;
 		}
+		foreach ( self::ics_fold( 'LOCATION:' . $esc_loc ) as $folded_line ) {
+			$lines[] = $folded_line;
+		}
 		$lines[] = 'URL;VALUE=URI:' . $esc_url;
+		$lines   = array_merge( $lines, self::valarm_lines( '-PT1H', $alarm_desc ) );
+		$lines   = array_merge( $lines, self::valarm_lines( '-PT15M', $alarm_desc ) );
 		$lines[] = 'END:VEVENT';
 		$lines[] = 'END:VCALENDAR';
 
 		return implode( "\r\n", $lines ) . "\r\n";
 	}
 
-	// ──────────────────────────────────────────────
-	// Internal helpers
-	// ──────────────────────────────────────────────
+	public static function ics_string_from_meta( array $meta, DateTimeImmutable $start_utc, DateTimeImmutable $end_utc, string $tzid = '' ): string {
+		if ( '' === $tzid && ! empty( $meta['tzid'] ) ) {
+			$tzid = (string) $meta['tzid'];
+		}
+		return self::ics_string(
+			$meta['title'],
+			$meta['description'],
+			$meta['location_url'],
+			$start_utc,
+			$end_utc,
+			$meta['uid'],
+			isset( $meta['organizer_cn'] ) ? (string) $meta['organizer_cn'] : '',
+			isset( $meta['organizer_mailto'] ) ? (string) $meta['organizer_mailto'] : '',
+			$tzid
+		);
+	}
+
+	private static function valarm_lines( string $trigger, string $description ): array {
+		return [
+			'BEGIN:VALARM',
+			'TRIGGER:' . $trigger,
+			'ACTION:DISPLAY',
+			'DESCRIPTION:' . $description,
+			'END:VALARM',
+		];
+	}
+
+	private static function ics_escape_uid( string $uid ): string {
+		return preg_replace( '/[^a-zA-Z0-9@._\-]/', '', $uid );
+	}
 
 	private static function ics_escape( string $str ): string {
 		$str = str_replace( '\\', '\\\\', $str );
@@ -246,12 +596,6 @@ class WiCalendarExport {
 		return $str;
 	}
 
-	/**
-	 * RFC 5545 §3.1 line folding: lines longer than 75 octets are broken.
-	 * Uses mb_strcut() to respect UTF-8 character boundaries when folding.
-	 *
-	 * @return string[]
-	 */
 	private static function ics_fold( string $line ): array {
 		if ( strlen( $line ) <= 75 ) {
 			return [ $line ];
@@ -261,7 +605,7 @@ class WiCalendarExport {
 		$len    = strlen( $line );
 		$first  = true;
 		while ( $offset < $len ) {
-			$max_bytes = $first ? 75 : 74; // continuation lines: SPACE prefix eats 1 octet
+			$max_bytes = $first ? 75 : 74;
 			$chunk     = mb_strcut( $line, $offset, $max_bytes, 'UTF-8' );
 			if ( '' === $chunk ) {
 				break;

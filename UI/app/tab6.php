@@ -6,7 +6,7 @@
  * Canonical display inputs (A046):
  *  - date_format      : resolved by WiEventSchedule::resolve_admin_format() on save
  *  - time_format      : same — single source of truth for all display helpers
- *  - display_tz       : 'yes'/'no' toggle; when 'yes', TZ abbreviation appended in display
+ *  - display_tz       : deprecated hidden field (participant local TZ is automatic)
  *
  * All downstream formatters (TY page, Email {DATE}, Countdown, Tab1 caption) read
  * these values via WiEventSchedule::format_display_datetime() / format_for_lead_tz().
@@ -227,7 +227,7 @@ $day_long_label = esc_html( date_i18n( 'l' ) );
 printf( 
     /* translators: %s = localized day abbreviation e.g. "Sa." */
     esc_html__( '+ Add day (%s)', 'webinar-ignition' ),
-    '<span id="wi_day_string">' . $day_short_label . '</span>'
+    '<span id="wi_day_string">' . esc_html( $day_short_label ) . '</span>'
  );
 ?>
 				</button>
@@ -293,22 +293,19 @@ foreach ( $time_formats as $format ) {
 }
 echo '<label><input type="radio" name="time_format" id="time_format_custom_radio" value="' . esc_attr( $time_format ) . '"';
 checked( $custom );
-echo '/> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span><input type="text" name="time_format_custom" id="time_format_custom" value="' . esc_attr( $time_format ) . '" class="float-right small-text" /></label>' . '<br/><br/>' . '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="time_format_preview" class="formatPreview">' . esc_html( date_i18n( $time_format ) ) . '</span>' . "<span class='spinner'></span>\n" . '</p>';
+echo '/> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span><input type="text" name="time_format_custom" id="time_format_custom" value="' . esc_attr( $time_format ) . '" class="float-right small-text" /></label>' . '<br/><br/>' . '<p class="inputTitleHelp" style="padding:0 0 10px;">' . esc_html__( 'Participants will see dates and times in this format on registration, thank-you, and emails.', 'webinar-ignition' ) . '</p>' . '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="time_format_preview" class="formatPreview">' . esc_html( date_i18n( $time_format ) ) . '</span>' . "<span class='spinner'></span>\n" . '</p>';
 ?>
 		</div>
 		<br clear="left">
 	</div>
 
 <?php 
-webinarignition_display_option(
-    $input_get['id'],
-    ( !empty( $webinar_data->display_tz ) ? $webinar_data->display_tz : 'no' ),
-    esc_html__( 'Display Time Zone', 'webinar-ignition' ),
-    'display_tz',
-    esc_html__( 'Show timezone with start time', 'webinar-ignition' ),
-    esc_html__( 'Yes', 'webinar-ignition' ) . ' [yes], ' . esc_html__( 'No', 'webinar-ignition' ) . ' [no]'
-);
 ?>
+	<p class="inputTitleHelp" style="padding:10px 0 20px;"><?php 
+echo esc_html__( 'Participant times use each visitor\'s local timezone on registration and thank-you pages. The legacy Display Time Zone setting was removed.', 'webinar-ignition' );
+?></p>
+	<input type="hidden" name="display_tz" value="no" />
+
 		
 </div>
 
@@ -610,21 +607,21 @@ foreach ( $active_plugins as $plugin_file ) {
     $btn_label = ( $is_allowed ? '✓' : '+' );
     ?>
 				<div class="wi-ag-row" data-slug="<?php 
-    echo $prefix;
+    echo esc_attr( $prefix );
     ?>" data-name="<?php 
     echo esc_attr( strtolower( $name ) );
     ?>" style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:1px solid #eee;">
 					<span style="flex:1;font-size:13px;"><?php 
-    echo $name;
+    echo esc_html( $name );
     ?> <code style="font-size:11px;color:#888;"><?php 
-    echo $prefix;
+    echo esc_html( $prefix );
     ?></code></span>
 					<button type="button" class="button <?php 
-    echo $btn_class;
+    echo esc_attr( $btn_class );
     ?> wi-ag-toggle" data-prefix="<?php 
-    echo $prefix;
+    echo esc_attr( $prefix );
     ?>" style="min-width:32px;padding:0 8px;line-height:24px;height:26px;"><?php 
-    echo $btn_label;
+    echo esc_html( $btn_label );
     ?></button>
 				</div>
 				<?php 

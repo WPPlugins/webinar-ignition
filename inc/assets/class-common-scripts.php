@@ -16,6 +16,29 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
      *
      * @since 3.08.1
      */
+    if ( !function_exists( 'wi_get_js_localized_current_user' ) ) {
+        /**
+         * Scalar array for wp_localize_script (WP_User objects are dropped).
+         *
+         * @return array|null
+         */
+        function wi_get_js_localized_current_user() {
+            if ( !is_user_logged_in() ) {
+                return null;
+            }
+            $user = wp_get_current_user();
+            if ( !$user instanceof WP_User || !$user->ID ) {
+                return null;
+            }
+            return array(
+                'ID'   => (int) $user->ID,
+                'data' => array(
+                    'display_name' => (string) $user->display_name,
+                ),
+            );
+        }
+
+    }
     class Webinar_Ignition_Common_Scripts {
         public function webinarignition_get_default_localizeable() {
             $localizeable_data = array(
@@ -27,13 +50,15 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'is_preview'                => isset( $_GET['preview'] ),
                 'wi_use_fse_primary_cta'    => function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets(),
                 'current_webinar_page'      => get_query_var( 'webinarignition_page' ),
-                'current_user'              => wp_get_current_user(),
+                'current_user'              => wi_get_js_localized_current_user(),
+                'support_display_name'      => ( is_user_logged_in() ? (string) wp_get_current_user()->display_name : '' ),
                 'current_user_can'          => array(
                     'edit_posts' => current_user_can( 'edit_posts' ),
                 ),
                 'branding'                  => wp_validate_boolean( get_option( 'webinarignition_show_footer_branding', false ) ),
                 'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
                 'node_push_questions'       => absint( get_option( 'webinarignition_node_push_questions', 1 ) ),
+                'site_key'                  => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
                 'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
                 'node_socket_token'         => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
                 'node_relay_health'         => ( function_exists( 'wi_node_get_cached_health_status' ) ? wi_node_get_cached_health_status() : array(
@@ -225,6 +250,13 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'all'
             );
             wp_register_style(
+                'webinarignition_ty_countdown_grid',
+                $assets . 'css/ty-countdown-grid.css',
+                array('webinarignition_ty_gutenberg', 'webinarignition_countdown_ty'),
+                WEBINARIGNITION_VERSION,
+                'all'
+            );
+            wp_register_style(
                 'webinarignition_countdown_ty_inline',
                 false,
                 array('webinarignition_countdown_ty'),
@@ -394,6 +426,13 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 true
             );
             wp_register_script(
+                'wi_registrant_tz_js',
+                WEBINARIGNITION_URL . 'assets/wi-registrant-tz.js',
+                array('jquery', 'webinarignition_tz_js'),
+                wi_asset_version( 'assets/wi-registrant-tz.js' ),
+                true
+            );
+            wp_register_script(
                 'webinarignition_registration_js',
                 $assets . 'js/registration-page.js',
                 array(
@@ -402,7 +441,8 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                     'webinarignition_intlTelInput_js',
                     'webinarignition_frontend_js',
                     'webinarignition_tz_js',
-                    'webinarignition_luxon_js'
+                    'webinarignition_luxon_js',
+                    'wi_registrant_tz_js'
                 ),
                 wi_asset_version( 'inc/lp/js/registration-page.js' ),
                 true
@@ -438,14 +478,14 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             wp_register_script(
                 'webinarignition_webinar_shared_js',
                 $assets . 'js/webinar-shared.js',
-                array('jquery'),
+                array('jquery', 'wi_registrant_tz_js'),
                 wi_asset_version( 'inc/lp/js/webinar-shared.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_after_footer_js',
                 $assets . 'js/after-footer.js',
-                array('jquery'),
+                array('jquery', 'webinarignition_countdown_js'),
                 WEBINARIGNITION_VERSION,
                 true
             );
@@ -535,3 +575,48 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
 
 }
 //end if
+if ( !function_exists( 'wi_script_loader_src_use_plugin_header_version' ) ) {
+    /**
+     * OPcache may keep an old WEBINARIGNITION_VERSION; read Version from plugin header on disk for ?ver=.
+     *
+     * @param string $src    Script or style URL.
+     * @param string $handle Handle.
+     * @return string
+     */
+    function wi_script_loader_src_use_plugin_header_version(  $src, $handle  ) {
+        unset($handle);
+        if ( !is_string( $src ) || false === strpos( $src, 'webinarignition-premium' ) ) {
+            return $src;
+        }
+        static $ver = null;
+        if ( null === $ver ) {
+            $main = ( defined( 'WEBINARIGNITION_PLUGIN_FILE' ) ? WEBINARIGNITION_PLUGIN_FILE : '' );
+            if ( $main && is_readable( $main ) ) {
+                $data = get_file_data( $main, array(
+                    'Version' => 'Version',
+                ) );
+                $ver = ( !empty( $data['Version'] ) ? $data['Version'] : '' );
+            }
+            if ( '' === $ver && defined( 'WEBINARIGNITION_VERSION' ) ) {
+                $ver = WEBINARIGNITION_VERSION;
+            }
+        }
+        if ( '' === $ver ) {
+            return $src;
+        }
+        return add_query_arg( 'ver', $ver, remove_query_arg( 'ver', $src ) );
+    }
+
+}
+add_filter(
+    'script_loader_src',
+    'wi_script_loader_src_use_plugin_header_version',
+    999,
+    2
+);
+add_filter(
+    'style_loader_src',
+    'wi_script_loader_src_use_plugin_header_version',
+    999,
+    2
+);

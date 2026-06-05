@@ -92,6 +92,16 @@ $webinar_url  = add_query_arg(
 								}
 								?>
 								<span class="ctrl" style="margin-right: 6px;"><span style="font-weight:normal;"><?php esc_html_e( 'Total Registrants', 'webinar-ignition' ); ?>:</span> <?php echo esc_html( $totalLeads ); ?></span>
+								<?php
+								if ( function_exists( 'wi_setup_checklist_list_badge' ) ) {
+									$wi_setup_list_badge = wi_setup_checklist_list_badge( $campaign_id, $results2, $row );
+									if ( is_array( $wi_setup_list_badge ) && ! empty( $wi_setup_list_badge['label'] ) ) {
+										?>
+										<span class="ctrl wi-list-setup-progress<?php echo ! empty( $wi_setup_list_badge['complete'] ) ? ' is-complete' : ''; ?>" style="margin-right: 6px;"><?php echo esc_html( $wi_setup_list_badge['label'] ); ?></span>
+										<?php
+									}
+								}
+								?>
 							</span>
 						</span>
 					</div>

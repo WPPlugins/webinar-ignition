@@ -43,7 +43,7 @@ echo esc_url( admin_url( 'admin-ajax.php' ) );
 echo esc_url( admin_url( 'admin-post.php' ) );
 ?>"
     data-webinar-url="<?php 
-echo esc_url( get_permalink( $post->ID ) );
+echo esc_url( ( $post instanceof WP_Post ? get_permalink( $post->ID ) : '' ) );
 ?>"
     data-webinarignition-url="<?php 
 echo esc_url( WEBINARIGNITION_URL );
@@ -58,7 +58,7 @@ echo esc_attr( ( empty( $is_support ) ? 'false' : 'true' ) );
 
 	
 	<?php 
-if ( !$is_support && !current_user_can( 'manage_options' ) ) {
+if ( !$is_support && !$is_host && !current_user_can( 'manage_options' ) ) {
     ?>
 			<center>
 				<h2 style="margin-top: 30px;"><?php 
@@ -97,103 +97,82 @@ echo esc_url( $logo );
 
 
 
+			<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
+				<i class="icon-cogs"></i>
+				<?php 
+esc_html_e( 'Console Dashboard', 'webinar-ignition' );
+?>
+			</a>
 			<?php 
-if ( !$is_support ) {
+if ( !$is_support && !$is_host ) {
     ?>
-				<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
-					<i class="icon-cogs"></i>
-					<?php 
-    esc_html_e( 'Console Dashboard', 'webinar-ignition' );
+				<a
+
+					href="<?php 
+    echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id );
+    ?>" class="button small secondary lc-btn"
+					target="_blank">
+					<i class="icon-cog"></i><?php 
+    esc_html_e( 'Settings', 'webinar-ignition' );
     ?>
 				</a>
 				<?php 
-    if ( !$is_host ) {
+    $webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $webinar_data ) : '' );
+    ?>
+
+				<?php 
+    if ( !empty( $webinar_preview_url ) ) {
         ?>
 					<a
 
 						href="<?php 
-        echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id );
+        echo esc_url( $webinar_preview_url );
         ?>" class="button small secondary lc-btn"
 						target="_blank">
-						<i class="icon-cog"></i><?php 
-        esc_html_e( 'Settings', 'webinar-ignition' );
-        ?>
-					</a>
-					<?php 
-        global $wpdb;
-        $tbl_webinarignition = $wpdb->prefix . 'webinarignition';
-        // Check if post_id is found
-        $webinar_id = $wpdb->get_var( $wpdb->prepare( "SELECT postID FROM {$tbl_webinarignition}  WHERE ID = %d LIMIT 1", $webinar_data->id ) );
-        ?>
-
-					<?php 
-        if ( !is_null( $webinar_id ) ) {
-            ?>
-						<?php 
-            $webinar_preview_url = add_query_arg( array(
-                'webinar' => '',
-                'lid'     => '[lead_id]',
-                'preview' => 'true',
-            ), get_the_permalink( $webinar_id ) );
-            ?>
-						<a
-
-							href="<?php 
-            echo esc_url( $webinar_preview_url );
-            ?>" class="button small secondary lc-btn"
-							target="_blank">
-							<i class="icon-desktop"></i><?php 
-            esc_html_e( 'Webinar', 'webinar-ignition' );
-            ?>
-						</a>
-					<?php 
-        }
-        ?>
-				<?php 
-    }
-    ?>
-
-
-				<?php 
-    if ( !$is_host ) {
-        ?>
-					<a
-						href="#"
-						<?php 
-        echo ( webinarignition_is_auto( $webinar_data ) ? ' style="display:none;"' : '' );
-        ?>
-						class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
-						<i class="icon-microphone"></i> <?php 
-        esc_html_e( 'Live CTAs', 'webinar-ignition' );
+						<i class="icon-desktop"></i><?php 
+        esc_html_e( 'Webinar', 'webinar-ignition' );
         ?>
 					</a>
 				<?php 
     }
     ?>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><i class="icon-question-sign"></i> <?php 
-    esc_html_e( 'Manage Questions', 'webinar-ignition' );
-    ?></a>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><i class="icon-group"></i> <?php 
-    esc_html_e( 'Manage Registrants', 'webinar-ignition' );
-    ?> </a>
 			<?php 
 }
 ?>
+
+
+			<?php 
+if ( !$is_host ) {
+    ?>
+				<a
+					href="#"
+					<?php 
+    echo ( webinarignition_is_auto( $webinar_data ) ? ' style="display:none;"' : '' );
+    ?>
+					class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
+					<i class="icon-microphone"></i> <?php 
+    esc_html_e( 'Live CTAs', 'webinar-ignition' );
+    ?>
+				</a>
+			<?php 
+}
+?>
+			<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><i class="icon-question-sign"></i> <?php 
+esc_html_e( 'Manage Questions', 'webinar-ignition' );
+?></a>
+			<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><i class="icon-group"></i> <?php 
+esc_html_e( 'Manage Registrants', 'webinar-ignition' );
+?> </a>
 		</div>
 
 
 		<?php 
-if ( !$is_support ) {
-    include 'dash.php';
-    if ( !$is_host ) {
-        include 'air.php';
-    }
+include 'dash.php';
+if ( !$is_host ) {
+    include 'air.php';
 }
-// Questions
 require 'question.php';
-if ( !$is_support ) {
-    require 'lead.php';
-}
+require 'lead.php';
 ?>
 	</div>
 
@@ -312,18 +291,25 @@ $wi_console_can_use_multi_cta = false;
 $_wi_console_extra = array(
     'ajax_url'              => admin_url( 'admin-ajax.php' ),
     'ajax_nonce'            => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+    'node_socket_base_url'  => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : '' ),
+    'node_socket_token'     => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
+    'site_key'              => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
+    'siteKey'               => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
+    'qa_chat_refresh'       => ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? (int) $webinar_data->webinar_qa_chat_refresh : 2 ),
     'nonce'                 => wp_create_nonce( 'webinarignition_ajax_nonce' ),
     'webinar_page'          => 'console',
     'can_use_multi_cta'     => (bool) $wi_console_can_use_multi_cta,
     'custom_dropdown_items' => $wi_console_placeholder_items,
     'translations'          => array(
-        'text_saving'                    => esc_html__( 'Save', 'webinar-ignition' ),
-        'save_broadcast'                 => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
-        'save_on_air'                    => esc_html__( 'Save', 'webinar-ignition' ),
-        'tabName_required'               => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
-        'free_plan_limit'                => esc_html__( 'Plan Limit', 'webinar-ignition' ),
-        'multiple_ctas_require_ultimate' => esc_html__( 'Multiple CTAs require Higher plan', 'webinar-ignition' ),
-        'upgrade_now'                    => esc_html__( 'Upgrade Now', 'webinar-ignition' ),
+        'text_saving'                             => esc_html__( 'Save', 'webinar-ignition' ),
+        'save_broadcast'                          => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
+        'save_on_air'                             => esc_html__( 'Save', 'webinar-ignition' ),
+        'tabName_required'                        => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
+        'free_plan_limit'                         => esc_html__( 'Plan Limit', 'webinar-ignition' ),
+        'multiple_ctas_require_ultimate'          => esc_html__( 'Multiple CTAs require Higher plan', 'webinar-ignition' ),
+        'upgrade_now'                             => esc_html__( 'Upgrade Now', 'webinar-ignition' ),
+        'del_all_active_questions_confirmation'   => esc_html__( 'Delete all active questions? This cannot be undone.', 'webinar-ignition' ),
+        'del_all_answered_questions_confirmation' => esc_html__( 'Delete all answered questions? This cannot be undone.', 'webinar-ignition' ),
     ),
 );
 // Deep-merge so that nested keys like `translations` are preserved from
@@ -366,6 +352,59 @@ wp_footer();
 			initialTab = window.localStorage.getItem(storageKey) || initialTab;
 		} catch (e) {}
 		showConsoleTab(initialTab);
+		$(document).off('click.wiImportLeads').on('click.wiImportLeads', '#importLeads', function (event) {
+			event.preventDefault();
+			$('.orderCodeArea').hide();
+			$('.importCSVArea').not('.orderCodeArea').toggle();
+			return false;
+		});
+		function wiConsoleOrderTrackingCode() {
+			var $console = $('#webinarignition_console');
+			var url = $console.data('webinar-url') || window.webinarUrl || '';
+			var id = $console.data('webinar-id') || window.webinarId || '';
+			return "<img src='" + url + "?trkorder=" + id + "' width='1' height='1' style='display:none;'>";
+		}
+		$(document).off('click.wiOrderCode').on('click.wiOrderCode', '#showtrackingcode', function (event) {
+			event.preventDefault();
+			var code = wiConsoleOrderTrackingCode();
+			var $area = $('.orderCodeArea');
+			$area.find('#orderTrackingCode').val(code);
+			$('.importCSVArea').not('.orderCodeArea').hide();
+			$area.toggle();
+			return false;
+		});
+		$(document).off('click.wiCopyOrderCode').on('click.wiCopyOrderCode', '#copyOrderTrackingCode', function (event) {
+			event.preventDefault();
+			var code = $('#orderTrackingCode').val() || wiConsoleOrderTrackingCode();
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(code).catch(function () {
+					$('#orderTrackingCode').trigger('focus').trigger('select');
+				});
+			} else {
+				$('#orderTrackingCode').trigger('focus').trigger('select');
+			}
+			return false;
+		});
+		$(document).off('click.wiAddCsv').on('click.wiAddCsv', '#addCSV', function (event) {
+			event.preventDefault();
+			var csv = ($('#importCSV').val() || '').trim();
+			if (!csv) {
+				alert('Please paste CSV data first.');
+				return false;
+			}
+			var $console = $('#webinarignition_console');
+			$.post($console.data('ajax-url') || window.ajaxurl, {
+				action: 'webinarignition_import_csv_leads',
+				id: $console.data('webinar-id') || window.webinarId,
+				csv: csv,
+				security: $console.data('ajax-nonce') || (window.wiRegJS && window.wiRegJS.ajax_nonce),
+			}).done(function () {
+				location.reload();
+			}).fail(function () {
+				alert('Import failed. Please try again or check the CSV format.');
+			});
+			return false;
+		});
 	});
 	</script>
 	<?php 

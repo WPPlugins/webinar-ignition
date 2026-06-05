@@ -319,6 +319,114 @@ function wi_auto_classify_registration_pages( $campaign_id ) {
 	}
 }
 
+if ( ! function_exists( 'wi_migrate_custom_ty_attached_to_default_slot' ) ) {
+	/**
+	 * One-time: custom TY pages with ty_countdown SC become custom_thankyou_page when slot still points at WI auto-TY.
+	 *
+	 * @return int Number of campaigns updated.
+	 */
+	function wi_migrate_custom_ty_attached_to_default_slot() {
+		if ( ! function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) ) {
+			return 0;
+		}
+		global $wpdb;
+		$updated = 0;
+		$rows    = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+		);
+		foreach ( (array) $rows as $option_name ) {
+			$data = get_option( $option_name );
+			if ( is_array( $data ) ) {
+				$data = json_decode( wp_json_encode( $data ), false );
+			}
+			if ( ! is_object( $data ) || empty( $data->id ) ) {
+				continue;
+			}
+			$cid     = (int) $data->id;
+			$current = ! empty( $data->custom_thankyou_page ) ? (int) $data->custom_thankyou_page : 0;
+			if ( $current > 0 ) {
+				$_wi_current_is_auto_ty = function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $current );
+				if ( ! $_wi_current_is_auto_ty && function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) && wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $current, $cid, $data ) ) {
+					continue;
+				}
+				if ( ! $_wi_current_is_auto_ty && ( ! function_exists( 'wi_page_is_truly_wi_created' ) || ! wi_page_is_truly_wi_created( $current ) ) ) {
+					continue;
+				}
+			}
+			$candidate = 0;
+			$query     = new WP_Query(
+				array(
+					'post_type'              => 'page',
+					'post_status'            => array( 'publish', 'draft', 'private' ),
+					'posts_per_page'         => 50,
+					'fields'                 => 'ids',
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'meta_query'             => array(
+						array(
+							'key'   => 'webinarignitionx_webinar_id',
+							'value' => (string) $cid,
+						),
+					),
+				)
+			);
+			foreach ( (array) $query->posts as $pid ) {
+				$pid = (int) $pid;
+				if ( $pid <= 0 || $pid === $current ) {
+					continue;
+				}
+				if ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid ) && ! wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $pid, $cid, $data ) ) {
+					continue;
+				}
+				if ( ! wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $pid, $cid, $data ) ) {
+					continue;
+				}
+				if ( function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $pid ) && function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid ) ) {
+					continue;
+				}
+				if ( $candidate > 0 && $candidate !== $pid ) {
+					$candidate = -1;
+					break;
+				}
+				$candidate = $pid;
+			}
+			if ( $candidate <= 0 ) {
+				continue;
+			}
+			$data->custom_thankyou_page = (string) $candidate;
+			update_option( 'webinarignition_campaign_' . $cid, $data );
+			if ( function_exists( 'wp_cache_delete' ) ) {
+				wp_cache_delete( 'webinarignition_campaign_' . $cid, 'options' );
+			}
+			update_post_meta( $candidate, 'webinarignitionx_webinar_id', $cid );
+			update_post_meta( $candidate, '_wi_page_mode', 'gb_sc_custom' );
+			++$updated;
+		}
+		return $updated;
+	}
+}
+
+if ( ! function_exists( 'wi_maybe_run_custom_ty_attached_default_migration' ) ) {
+	/**
+	 * Run wi_migrate_custom_ty_attached_to_default_slot once per plugin version.
+	 *
+	 * @return void
+	 */
+	function wi_maybe_run_custom_ty_attached_default_migration() {
+		if ( ! defined( 'WEBINARIGNITION_VERSION' ) || ! is_admin() ) {
+			return;
+		}
+		if ( get_option( 'wi_ty_attached_default_migrated_v1' ) ) {
+			return;
+		}
+		if ( function_exists( 'wi_migrate_custom_ty_attached_to_default_slot' ) ) {
+			wi_migrate_custom_ty_attached_to_default_slot();
+		}
+		update_option( 'wi_ty_attached_default_migrated_v1', time(), false );
+	}
+}
+add_action( 'admin_init', 'wi_maybe_run_custom_ty_attached_default_migration', 5 );
+
 /**
  * Auto-classify the campaign's dedicated thank-you page as gb_sc_custom when appropriate (TY SC pattern / A088).
  *
@@ -547,8 +655,12 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaign_id );
 	} elseif ( 'thankyou' === $page_type ) {
 		$webinar_data->custom_thankyou_page = $page_id;
-		update_post_meta( $page_id, 'webinarignition_thank_you_page', 1 );
 		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaign_id );
+		if ( function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $page_id ) ) {
+			update_post_meta( $page_id, 'webinarignition_thank_you_page', 1 );
+		} elseif ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $page_id ) ) {
+			update_post_meta( $page_id, 'webinarignition_thank_you_page', 1 );
+		}
 	}
 
 	update_post_meta( $page_id, '_wi_page_mode', 'gb_sc_custom' );
@@ -566,7 +678,10 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 
 	// Run after campaign is persisted so save_post / get_option paths see the TY link (wi_ty_ensure may wp_update_post).
 	if ( 'thankyou' === $page_type && function_exists( 'wi_ty_ensure_default_gutenberg_thankyou_content' ) ) {
-		wi_ty_ensure_default_gutenberg_thankyou_content( $page_id, $campaign_id );
+		$_wi_skip_ty_ensure = function_exists( 'wi_ty_native_post_has_content' ) && wi_ty_native_post_has_content( $page_id );
+		if ( ! $_wi_skip_ty_ensure ) {
+			wi_ty_ensure_default_gutenberg_thankyou_content( $page_id, $campaign_id );
+		}
 	}
 
 	if ( function_exists( 'wi_auto_classify_registration_pages' ) ) {
@@ -663,6 +778,142 @@ function wi_campaign_post_id_should_strip_from_campaign_links( $post_id ) {
 		return true;
 	}
 	return 'trash' === $st;
+}
+
+/**
+ * True when a page may appear in admin registration page pickers (publish/future only).
+ *
+ * @param int $post_id Page ID.
+ * @return bool
+ */
+function wi_registration_page_is_selectable_in_admin( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id <= 0 || 'page' !== get_post_type( $post_id ) ) {
+		return false;
+	}
+	$st = get_post_status( $post_id );
+	return in_array( (string) $st, array( 'publish', 'future' ), true );
+}
+
+/**
+ * @param array|mixed $page_ids Page IDs.
+ * @return int[]
+ */
+function wi_campaign_filter_registration_selection_page_ids( $page_ids ) {
+	$page_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $page_ids ) ) ) );
+	if ( empty( $page_ids ) ) {
+		return array();
+	}
+	return array_values( array_filter( $page_ids, 'wi_registration_page_is_selectable_in_admin' ) );
+}
+
+/**
+ * Remove a page from registration selection fields only (keeps wizard template slots).
+ *
+ * @param object $data    Campaign option object (mutated).
+ * @param int    $page_id Page ID.
+ * @return bool True if modified.
+ */
+function wi_campaign_data_remove_page_from_registration_selection_only( &$data, $page_id ) {
+	$page_id = (int) $page_id;
+	if ( $page_id <= 0 || ! is_object( $data ) ) {
+		return false;
+	}
+	$changed = false;
+	$linked  = isset( $data->custom_registration_page )
+		? array_values( array_filter( array_map( 'intval', (array) $data->custom_registration_page ) ) )
+		: array();
+	if ( in_array( $page_id, $linked, true ) ) {
+		$data->custom_registration_page = array_values( array_diff( $linked, array( $page_id ) ) );
+		$changed                        = true;
+		$linked                         = (array) $data->custom_registration_page;
+	}
+	$default_reg = isset( $data->default_registration_page ) ? (int) $data->default_registration_page : 0;
+	if ( $default_reg === $page_id ) {
+		$data->default_registration_page = ! empty( $linked ) ? (int) $linked[0] : 0;
+		$changed                          = true;
+	}
+	return $changed;
+}
+
+/**
+ * Drop draft/trash/non-public pages from registration selection fields (not wizard slots).
+ *
+ * @param object $data Campaign option object (mutated).
+ * @return bool True if modified.
+ */
+function wi_campaign_data_sanitize_inactive_registration_selections( &$data ) {
+	if ( ! is_object( $data ) ) {
+		return false;
+	}
+	$changed = false;
+	if ( isset( $data->custom_registration_page ) ) {
+		$linked   = array_values( array_filter( array_map( 'intval', (array) $data->custom_registration_page ) ) );
+		$filtered = wi_campaign_filter_registration_selection_page_ids( $linked );
+		if ( $filtered !== $linked ) {
+			$data->custom_registration_page = $filtered;
+			$changed                        = true;
+		}
+	}
+	$default_reg = isset( $data->default_registration_page ) ? (int) $data->default_registration_page : 0;
+	if ( $default_reg > 0 && ! wi_registration_page_is_selectable_in_admin( $default_reg ) ) {
+		$linked = isset( $data->custom_registration_page )
+			? wi_campaign_filter_registration_selection_page_ids( (array) $data->custom_registration_page )
+			: array();
+		$data->default_registration_page = ! empty( $linked ) ? (int) $linked[0] : 0;
+		$changed                         = true;
+	}
+	return $changed;
+}
+
+/**
+ * Remove a page from registration selection fields on all campaigns.
+ *
+ * @param int $page_id Page ID.
+ * @return void
+ */
+function wi_campaign_unlink_page_from_registration_selection_all_campaigns( $page_id ) {
+	$page_id = (int) $page_id;
+	if ( $page_id <= 0 || 'page' !== get_post_type( $page_id ) ) {
+		return;
+	}
+	if ( function_exists( 'wi_sc_bust_campaign_objects_map' ) ) {
+		wi_sc_bust_campaign_objects_map();
+	}
+	global $wpdb;
+	$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+	);
+	if ( empty( $rows ) ) {
+		return;
+	}
+	foreach ( $rows as $option_name ) {
+		if ( ! preg_match( '/^webinarignition_campaign_(\d+)$/', (string) $option_name, $m ) ) {
+			continue;
+		}
+		$cid = (int) $m[1];
+		if ( $cid <= 0 ) {
+			continue;
+		}
+		if ( function_exists( 'wp_cache_delete' ) ) {
+			wp_cache_delete( $option_name, 'options' );
+		}
+		$cdata = get_option( $option_name );
+		if ( ! is_object( $cdata ) ) {
+			continue;
+		}
+		if ( ! wi_campaign_data_remove_page_from_registration_selection_only( $cdata, $page_id ) ) {
+			continue;
+		}
+		update_option( $option_name, $cdata, false );
+		if ( function_exists( 'wp_cache_delete' ) ) {
+			wp_cache_delete( $option_name, 'options' );
+		}
+		if ( function_exists( 'wi_sc_seed_campaign_objects_map' ) ) {
+			wi_sc_seed_campaign_objects_map( $cid, $cdata );
+		}
+	}
+	delete_transient( 'wi_fallback_pages_no_sc' );
 }
 
 /**
@@ -845,6 +1096,30 @@ function wi_campaign_handle_wp_trash_post_unlink_pages( $post_id ) {
 	wi_campaign_unlink_page_from_all_campaigns( $post_id );
 }
 add_action( 'wp_trash_post', 'wi_campaign_handle_wp_trash_post_unlink_pages', 20 );
+/**
+ * When a page becomes draft or trash, remove it from registration selection lists.
+ *
+ * @param string  $new_status New post status.
+ * @param string  $old_status Old post status.
+ * @param WP_Post $post       Post object.
+ */
+function wi_campaign_handle_page_became_unselectable_for_registration( $new_status, $old_status, $post ) {
+	if ( ! ( $post instanceof WP_Post ) || 'page' !== $post->post_type ) {
+		return;
+	}
+	if ( $new_status === $old_status ) {
+		return;
+	}
+	if ( ! in_array( (string) $new_status, array( 'draft', 'trash' ), true ) ) {
+		return;
+	}
+	if ( 'trash' === $new_status ) {
+		return;
+	}
+	wi_campaign_unlink_page_from_registration_selection_all_campaigns( (int) $post->ID );
+}
+add_action( 'transition_post_status', 'wi_campaign_handle_page_became_unselectable_for_registration', 20, 3 );
+
 
 /**
  * Before permanent delete, remove the page from campaign options while the row still exists.
@@ -891,7 +1166,13 @@ function wi_campaign_handle_option_updated_sanitize_dead_pages( $option, $old_va
 	if ( ! is_object( $fresh ) ) {
 		return;
 	}
-	if ( ! wi_campaign_data_sanitize_invalid_page_links( $fresh ) ) {
+	$wi_sanitize_changed = wi_campaign_data_sanitize_invalid_page_links( $fresh );
+	if ( function_exists( 'wi_campaign_data_sanitize_inactive_registration_selections' ) ) {
+		if ( wi_campaign_data_sanitize_inactive_registration_selections( $fresh ) ) {
+			$wi_sanitize_changed = true;
+		}
+	}
+	if ( ! $wi_sanitize_changed ) {
 		return;
 	}
 	$wi_campaign_sanitize_dead_links_recursing = true;
@@ -1217,8 +1498,9 @@ function wi_sc_filter_still_unlinked_live_entries( array $entries, ?array $campa
 			continue;
 		}
 		$pid = (int) $entry['page_id'];
-		// Permanently deleted posts only — keep draft/trash/private in the list so admins can fix links / restore.
-		if ( false === get_post_status( $pid ) ) {
+		// Trashed pages (and permanently deleted posts) are dropped entirely; restoring fires save_post and re-adds the row.
+		$_wi_pid_status = get_post_status( $pid );
+		if ( false === $_wi_pid_status || 'trash' === $_wi_pid_status ) {
 			$stale_pids[] = $pid;
 			continue;
 		}
@@ -1669,6 +1951,17 @@ function wi_update_unlinked_sc_pages_for_post( $post_id ) {
 		return isset( $e['page_id'] ) && (int) $e['page_id'] !== $post_id;
 	} ) );
 
+	// Trashed pages must not be tracked in the unlinked SC index — purge entry and stop here.
+	if ( 'trash' === get_post_status( $post_id ) ) {
+		$stored['entries']   = $entries;
+		$stored['timestamp'] = time();
+		update_option( 'wi_unlinked_sc_pages', $stored, false );
+		if ( function_exists( 'wi_unlinked_sc_invalidate_live_fresh' ) ) {
+			wi_unlinked_sc_invalidate_live_fresh();
+		}
+		return;
+	}
+
 	// Re-scan this page and add fresh entry if needed.
 	$sc_cids = wi_scan_page_for_wi_sc_ids( $post_id );
 	if ( ! empty( $sc_cids ) ) {
@@ -1904,6 +2197,69 @@ function wi_asset_full_rescan_done_admin_notice() {
 }
 add_action( 'admin_notices', 'wi_asset_full_rescan_done_admin_notice', 21 );
 
+
+/**
+ * One-time notice: legacy display_tz webinars now use automatic participant timezone.
+ *
+ * @return void
+ */
+function wi_display_tz_deprecated_admin_notice() {
+	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( get_user_meta( get_current_user_id(), 'wi_dismiss_display_tz_notice', true ) ) {
+		return;
+	}
+	if ( empty( $_GET['page'] ) || false === strpos( (string) $_GET['page'], 'webinarignition' ) ) {
+		return;
+	}
+	global $wpdb;
+	$table = $wpdb->prefix . 'webinarignition';
+	// Guard: skip the deprecation notice entirely when the legacy column has already been dropped by migrations.
+	$column_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM `' . esc_sql( $table ) . '` LIKE %s', 'display_tz' ) );
+	if ( ! $column_exists ) {
+		return;
+	}
+	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- column-name pre-validated, value is a constant literal.
+	$count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE display_tz = 'yes'" );
+	if ( $count < 1 ) {
+		return;
+	}
+	$dismiss_url = wp_nonce_url(
+		admin_url( 'admin-post.php?action=wi_dismiss_display_tz_notice' ),
+		'wi_dismiss_display_tz_notice'
+	);
+	printf(
+		'<div class="notice notice-info is-dismissible"><p>%s</p><p><a href="%s">%s</a></p></div>',
+		esc_html(
+			sprintf(
+				/* translators: %d: webinar count */
+				__( '%d webinar(s) had "Display Time Zone" enabled. Times now show in each participant\'s local timezone automatically (no timezone label on thank-you pages or emails).', 'webinar-ignition' ),
+				$count
+			)
+		),
+		esc_url( $dismiss_url ),
+		esc_html__( 'Dismiss this notice', 'webinar-ignition' )
+	);
+}
+add_action( 'admin_notices', 'wi_display_tz_deprecated_admin_notice', 22 );
+
+/**
+ * Dismiss display_tz migration notice.
+ *
+ * @return void
+ */
+function wi_dismiss_display_tz_notice_handler() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'Unauthorized', 'webinar-ignition' ) );
+	}
+	check_admin_referer( 'wi_dismiss_display_tz_notice' );
+	update_user_meta( get_current_user_id(), 'wi_dismiss_display_tz_notice', 1 );
+	wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url() );
+	exit;
+}
+add_action( 'admin_post_wi_dismiss_display_tz_notice', 'wi_dismiss_display_tz_notice_handler' );
+
 // =============================================================================
 // ADMIN NOTICE: UNLINKED SC PAGES
 // =============================================================================
@@ -1959,7 +2315,11 @@ function wi_sc_sync_and_get_unlinked_live_entries( $force_refresh = false ) {
 				$merged,
 				static function ( $e ) {
 					$p = isset( $e['page_id'] ) ? (int) $e['page_id'] : 0;
-					return $p > 0 && false !== get_post_status( $p );
+					if ( $p <= 0 ) {
+						return false;
+					}
+					$st = get_post_status( $p );
+					return false !== $st && 'trash' !== $st;
 				}
 			)
 		);
@@ -2139,6 +2499,15 @@ function wi_campaign_asset_gate_has_issues( $webinar_data ) {
 			}
 		}
 	}
+	if ( ! empty( $webinar_data->custom_thankyou_page ) && function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) ) {
+		$_wi_ty_pid = (int) $webinar_data->custom_thankyou_page;
+		if ( $_wi_ty_pid > 0
+			&& function_exists( 'wi_custom_thankyou_page_needs_countdown_validation' )
+			&& wi_custom_thankyou_page_needs_countdown_validation( $_wi_ty_pid, $cid, $webinar_data )
+			&& ! wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $_wi_ty_pid, $cid, $webinar_data ) ) {
+			return true;
+		}
+	}
 	return false;
 }
 
@@ -2246,7 +2615,7 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 		<p class="description wi-sc-unlinked-intro">
 			<?php
 			esc_html_e(
-				'These WordPress pages contain a WI shortcode but are not linked on the campaign yet (or are draft/trash while still referenced). Use Connect on published pages to open the live page and link from the blue box; for drafts or trashed pages use Edit page. Broken campaigns are hidden here — fix them under the Broken tab first.',
+				'These WordPress pages contain a WI shortcode but are not linked on the campaign yet (or are still in draft). Use Connect on published pages to open the live page and link from the blue box; for drafts use Edit page. Trashed pages are ignored here — restore the page first if you want to link it. Broken campaigns are hidden here — fix them under the Broken tab first.',
 				'webinar-ignition'
 			);
 			?>
@@ -2343,7 +2712,7 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 				<?php esc_html_e( 'Attach all (single-campaign pages only)', 'webinar-ignition' ); ?>
 			</button>
 			<p class="description wi-sc-unlinked-actions__hint">
-				<?php esc_html_e( 'Adds the page to that campaign’s shortcode registration list when exactly one campaign is still missing. If multiple campaigns appear for one page, use Connect (published) or Edit page (draft/trash) for each row.', 'webinar-ignition' ); ?>
+				<?php esc_html_e( 'Adds the page to that campaign’s shortcode registration list when exactly one campaign is still missing. If multiple campaigns appear for one page, use Connect (published) or Edit page (draft) for each row.', 'webinar-ignition' ); ?>
 			</p>
 		</div>
 		<p class="description wi-sc-unlinked-footer-links" style="margin-top:10px;">
@@ -2629,6 +2998,44 @@ function wi_registration_fallback_page_has_working_shortcode( $post_id, $campaig
 		$has_meta = true;
 	}
 	return $has_meta || $has_raw;
+}
+
+if ( ! function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) ) {
+	/**
+	 * True when a custom thank-you page embeds [wi_webinar_block id="N" block="ty_countdown"] for campaign N.
+	 *
+	 * @param int         $post_id       Page post ID.
+	 * @param int         $campaign_id   WebinarIgnition campaign id.
+	 * @param object|null $campaign_data Optional in-flight campaign object during save.
+	 * @return bool
+	 */
+	function wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $post_id, $campaign_id = 0, $campaign_data = null ) {
+		$post_id     = (int) $post_id;
+		$campaign_id = (int) $campaign_id;
+		if ( $post_id <= 0 || get_post_type( $post_id ) !== 'page' || $campaign_id <= 0 ) {
+			return false;
+		}
+		$chunks = array();
+		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'collect_markup_source_strings' ) ) ) {
+			$chunks = WebinarIgnition_Theme_Manager::collect_markup_source_strings( $post_id );
+		}
+		if ( empty( $chunks ) ) {
+			$chunks = array( (string) get_post_field( 'post_content', $post_id ) );
+		}
+		$idq = preg_quote( (string) $campaign_id, '/' );
+		foreach ( $chunks as $blob ) {
+			if ( ! is_string( $blob ) || '' === $blob ) {
+				continue;
+			}
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=["\']' . $idq . '["\'][^\]]*\bblock=["\']ty_countdown["\']/i', $blob ) ) {
+				return true;
+			}
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']ty_countdown["\'][^\]]*\bid=["\']' . $idq . '["\']/i', $blob ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 /**

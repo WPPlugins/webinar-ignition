@@ -4,11 +4,8 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
-if ( !empty( $settings_language ) ) {
-    switch_to_locale( $settings_language );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+if ( !empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+    WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 }
 /**
  * @var $webinar_data
@@ -17,24 +14,8 @@ $is_too_late_lockout_enabled = WebinarignitionPowerups::webinarignition_is_too_l
 $webinar_template = ( !empty( $webinar_data->webinar_template ) ? esc_html( $webinar_data->webinar_template ) : 'modern' );
 $wi_use_modern_webinar_admin_ui = in_array( $webinar_template, array('modern', 'gb_high_capacity'), true );
 $print_cta_cast = wp_kses_post( __( 'This is the copy that is shown above the main CTA button... <br> WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license.', 'webinar-ignition' ) . '<a href="' . esc_url( WEBINARIGNITION_UPGRADE_LINK ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
-// Use HCR/custom_webinar_page URL when set; ?live=1&webinar=1&lid=11111 enables preview-room CTAs.
 $_wi_t2_preview_obj = ( !empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data );
-$_wi_t2_preview_base_url = '';
-if ( class_exists( 'WebinarignitionManager' ) ) {
-    $_wi_t2_preview_pid = WebinarignitionManager::webinarignition_get_webinar_page_id( $_wi_t2_preview_obj, 'webinar' );
-    if ( !empty( $_wi_t2_preview_pid ) ) {
-        $_wi_t2_preview_base_url = get_permalink( (int) $_wi_t2_preview_pid );
-    }
-}
-if ( empty( $_wi_t2_preview_base_url ) ) {
-    $_wi_t2_preview_base_url = get_the_permalink( $data->postID );
-}
-$webinar_preview_url = add_query_arg( array(
-    'live'    => '1',
-    'webinar' => '1',
-    'lid'     => '11111',
-    'preview' => 'true',
-), $_wi_t2_preview_base_url );
+$webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $_wi_t2_preview_obj, ( !empty( $data->postID ) ? (int) $data->postID : 0 ) ) : '' );
 ?>
 <div class="tabber" id="tab2" style="display: none;">
 <div class="titleBar">
@@ -57,7 +38,7 @@ if ( isset( $_SERVER['HTTPS'] ) && 'on' === $_SERVER['HTTPS'] ) {
 echo esc_url( trailingslashit( $console_link ) );
 ?>?console#/dashboard" target="_blank"><i
 					class="icon-external-link-sign"></i> <?php 
-esc_html_e( 'Show Live Console', 'webinar-ignition' );
+esc_html_e( 'Live Console', 'webinar-ignition' );
 ?>
 		</a>
 		<a  href="<?php 
@@ -71,9 +52,40 @@ echo esc_url( $webinar_preview_url );
 		>
 			<i class="icon-external-link-sign"></i>
 			<?php 
-esc_html_e( 'Preview Webinar Page', 'webinar-ignition' );
+esc_html_e( 'Webinar Page', 'webinar-ignition' );
 ?>
 		</a>
+		<?php 
+$_wi_t2_closed_preview_url = '';
+$_wi_t2_campaign_id = 0;
+if ( is_object( $webinar_data ) && !empty( $webinar_data->id ) ) {
+    $_wi_t2_campaign_id = (int) $webinar_data->id;
+} elseif ( !empty( $ID ) ) {
+    $_wi_t2_campaign_id = (int) $ID;
+}
+if ( $_wi_t2_campaign_id > 0 && function_exists( 'wi_is_gb' ) && wi_is_gb( $_wi_t2_campaign_id ) && is_object( $webinar_data ) && !webinarignition_is_auto( $webinar_data ) && function_exists( 'wi_live_over_ensure_closed_wp_page' ) ) {
+    wi_live_over_ensure_closed_wp_page( $_wi_t2_campaign_id, $webinar_data );
+    $_wi_t2_wd = WebinarignitionManager::webinarignition_get_webinar_data( $_wi_t2_campaign_id );
+    if ( is_object( $_wi_t2_wd ) && !empty( $_wi_t2_wd->custom_closed_page ) ) {
+        $_wi_t2_closed_preview_url = add_query_arg( array(
+            'lid'     => '11111',
+            'preview' => 'true',
+        ), get_permalink( (int) $_wi_t2_wd->custom_closed_page ) );
+    }
+}
+if ( '' !== $_wi_t2_closed_preview_url ) {
+    ?>
+		<a href="<?php 
+    echo esc_url( $_wi_t2_closed_preview_url );
+    ?>" target="_blank" rel="noopener noreferrer">
+			<i class="icon-external-link-sign"></i>
+			<?php 
+    esc_html_e( 'Webinar closed page', 'webinar-ignition' );
+    ?>
+		</a>
+		<?php 
+}
+?>
 	</div>
 
 	<br clear="all"/>
@@ -235,6 +247,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         esc_html__( 'This is how long your webinar video is... NB:Must be in minutes ie:  60', 'webinar-ignition' ),
         esc_html__( 'Ex. 60', 'webinar-ignition' )
     );
+    ?><div id="wi_auto_video_length_probe_hint" class="wi-auto-video-length-probe-hint" style="display:none;"></div><?php 
     webinarignition_display_field(
         $input_get['id'],
         $webinar_data->auto_video_load,
@@ -384,11 +397,8 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 </div>
 
 <?php 
-$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
-if ( !empty( $settings_language ) ) {
-    switch_to_locale( $settings_language );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
+if ( !empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+    WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 }
 // switch_to_locale( $webinar_data->webinar_lang );
 // unload_textdomain( 'webinar-ignition' );
@@ -1514,7 +1524,7 @@ webinarignition_display_number_field(
     ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? $webinar_data->webinar_qa_chat_refresh : 2 ),
     esc_html__( 'QA Chat Refresh Period (seconds)', 'webinar-ignition' ),
     'webinar_qa_chat_refresh',
-    esc_html__( 'Setup period for checking new answers in seconds.', 'webinar-ignition' ),
+    esc_html__( 'Fallback poll interval (seconds) when Node relay is off or the socket is unavailable. With Node connected, new answers arrive via realtime push.', 'webinar-ignition' ),
     esc_html__( 'Ex. 30', 'webinar-ignition' ),
     1,
     '',

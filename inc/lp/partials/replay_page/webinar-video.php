@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 ?>
 <div class="webinarVideo">
 	<div class="ctaArea">
-		<div id="vidBox" class="<?php webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : ''; ?>">
+		<div id="vidBox" class="<?php echo esc_attr( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get_webinar_vidbox_css_classes( $webinar_data ) : ( webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : '' ) ); ?>">
 			<?php if ( webinarignition_is_auto( $webinar_data ) ) { ?>
 				<?php if ( webinarignition_should_use_videojs( $webinar_data ) ) { ?>
 					<div id="video-loading-block">

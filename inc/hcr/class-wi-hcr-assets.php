@@ -103,9 +103,31 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 			wp_enqueue_script( 'webinarignition_hcr_setup' ); // inline setup, loads first
 			wp_enqueue_script( 'socket-io' );
 			wp_enqueue_script( 'webinarignition_hcr_js' );
+			if ( isset( $webinar_data->webinar_qa ) && 'chat' === trim( (string) $webinar_data->webinar_qa ) ) {
+				wp_enqueue_script( 'webinarignition_webinar_shared_js' );
+				wp_enqueue_style( 'webinarignition_webinar_shared' );
+			}
 
 			// Inline localization — slimmer than the legacy WEBINARIGNITION object.
 			$lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+
+			// Public lead id/hash for admin-ajax attend tracking (matches legacy webinar-inline + protected lid).
+			$hcr_lead_id_for_tracking = $lid;
+			if ( '' === $hcr_lead_id_for_tracking && function_exists( 'wi_webinar_cookie_get_participant' ) && ! empty( $webinar_data ) ) {
+				$cp = wi_webinar_cookie_get_participant( $webinar_id );
+				if ( $cp && ! empty( $cp->ID ) && function_exists( 'webinarignition_get_lead_info' ) ) {
+					$li = webinarignition_get_lead_info( (string) $cp->ID, $webinar_data, false );
+					if ( $li && ! empty( $li->hash_ID ) ) {
+						$hcr_lead_id_for_tracking = (string) $li->hash_ID;
+					}
+				}
+			}
+			if ( '' !== $hcr_lead_id_for_tracking && ctype_digit( $hcr_lead_id_for_tracking ) && ! empty( $webinar_data ) && function_exists( 'webinarignition_get_lead_info' ) ) {
+				$li2 = webinarignition_get_lead_info( $hcr_lead_id_for_tracking, $webinar_data, false );
+				if ( $li2 && ! empty( $li2->hash_ID ) ) {
+					$hcr_lead_id_for_tracking = (string) $li2->hash_ID;
+				}
+			}
 
 			$wi_live_qa_visible = (int) get_option( 'webinarignition_live_qa_visible_' . $webinar_id, 0 );
 			$wi_can_use_multi_cta = false;
@@ -114,7 +136,7 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 					$status_check = WebinarignitionLicense::webinarignition_get_license_level();
 					$wi_can_use_multi_cta = (
 						$status_check
-						&& in_array( $status_check->name, array( 'ultimate_powerup_tier3a', 'ultimate_powerup_tier2a', 'ultimate_powerup' ), true )
+						&& wi_license_has_multi_cta( $status_check->name ?? '' )
 						&& webinarignition_fs()->can_use_premium_code()
 					) || webinarignition_fs()->is_trial();
 				}
@@ -133,11 +155,14 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 				array(
 					'webinar_id'         => $webinar_id,
 					'lid'                => $lid,
+					'lead_id'            => (string) $hcr_lead_id_for_tracking,
+					'track_order_lead'    => isset( $_COOKIE[ 'we-trk-' . $webinar_id ] ) ? sanitize_text_field( wp_unslash( (string) $_COOKIE[ 'we-trk-' . $webinar_id ] ) ) : '',
 					'nonce'              => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 					'ajax_url'           => admin_url( 'admin-ajax.php' ),
 					'can_control'        => WI_HCR_Router::$can_control ? '1' : '0',
 					'video_integration'  => WI_HCR_Router::$video_mode,
 					'qa_visible'         => (string) $wi_live_qa_visible,
+					'webinar_qa'         => isset( $webinar_data->webinar_qa ) ? (string) $webinar_data->webinar_qa : '',
 					'can_use_multi_cta'  => $wi_can_use_multi_cta,
 					'socket_base'        => $socket_base,
 					'socket_token'       => function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '',
@@ -148,6 +173,13 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 						'live_room_chat_toggle' => esc_html__( 'Room chat', 'webinar-ignition' ),
 						'live_room_chat_on'     => esc_html__( 'Chat: on', 'webinar-ignition' ),
 						'live_room_chat_off'    => esc_html__( 'Chat: off', 'webinar-ignition' ),
+						'live_room_chat_status_off'     => esc_html__( 'Chat: Off', 'webinar-ignition' ),
+						'live_room_chat_status_on'      => esc_html__( 'Chat: ON', 'webinar-ignition' ),
+						'live_room_chat_status_on_show' => esc_html__( 'Chat: ON&Show', 'webinar-ignition' ),
+						'live_room_chat_tip_off'        => esc_html__( 'Chat Q&A not selected', 'webinar-ignition' ),
+						'live_room_chat_tip_on'         => esc_html__( 'Chat Q&A selected', 'webinar-ignition' ),
+						'live_room_chat_tip_on_show'    => esc_html__( 'Chat enabled in room', 'webinar-ignition' ),
+
 						'loading'               => esc_html__( 'Loading…', 'webinar-ignition' ),
 						'join'                  => esc_html__( 'Join', 'webinar-ignition' ),
 						'retry'                 => esc_html__( 'Retry', 'webinar-ignition' ),
@@ -158,6 +190,10 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 			);
 
 			wp_localize_script( 'webinarignition_hcr_js', 'WI_HCR', $hcr_config );
+
+			if ( WI_HCR_Router::$active && ! empty( $webinar_data ) && function_exists( 'wi_enqueue_live_host_cta_frontend_assets' ) ) {
+				wi_enqueue_live_host_cta_frontend_assets( $webinar_data, $lid, 'webinar' );
+			}
 
 			// Minimal shared translation object so existing AJAX callbacks still work.
 			if ( function_exists( 'webinarignition_fs' ) ) {
@@ -203,7 +239,6 @@ if ( ! class_exists( 'WI_HCR_Assets' ) ) {
 			$legacy_scripts = array(
 				'webinarignition_webinar_modern_js',   // replaced by webinar-hcr.js video init
 				'webinarignition_backup_js',           // legacy Video.js — not needed in HCR
-				'webinarignition_webinar_shared_js',
 				'webinarignition_countdown_js',
 				'webinarignition_polling_js',
 				'webinarignition_updater_js',

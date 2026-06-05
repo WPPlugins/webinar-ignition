@@ -20,7 +20,4 @@
 	<span class="eventTime">
 		<?php webinarignition_get_time_inline( $webinar_data, true ); ?>
 	</span>
-	<span class="eventTimezone">
-		(<?php webinarignition_get_timezone_inline( $webinar_data, true ); ?>)
-	</span>
 </div>

@@ -26,6 +26,10 @@ function check_freemius_update_available() {
 }
 
 function is_webinarignition_wporg_update_available() {
+    if ( class_exists( 'WiPluginVersion' ) && function_exists( 'webinarignition_fs' ) && !webinarignition_fs()->is__premium_only() ) {
+        $info = WiPluginVersion::resolve( false );
+        return !empty( $info['update_available'] );
+    }
     if ( !function_exists( 'get_plugin_updates' ) ) {
         require_once ABSPATH . 'wp-admin/includes/update.php';
     }
@@ -116,6 +120,27 @@ function webinarignition_get_pending_notifications_count(  $menu_item = "all"  )
     return $notif_count;
 }
 
+function wi_redirect_missing_campaign_dashboard() {
+    if ( !current_user_can( 'edit_posts' ) ) {
+        return;
+    }
+    if ( isset( $_GET['webinars'] ) || isset( $_GET['create'] ) ) {
+        return;
+    }
+    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
+    if ( $id <= 0 ) {
+        return;
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . 'webinarignition';
+    $exists = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$table} WHERE ID = %d LIMIT 1", $id ) );
+    if ( !$exists ) {
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+        exit;
+    }
+}
+
+add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_redirect_missing_campaign_dashboard' );
 add_action( 'admin_menu', 'webinarignition_admin_menu' );
 // 2. Add the notification bubble using the 'admin_menu' filter
 add_filter( 'admin_menu', function () {
@@ -389,11 +414,9 @@ function webinarignition_modify_submenu_link() {
 function webinarignition_settings_submenu_page() {
     $tab = ( isset( $_GET['tab'] ) ? sanitize_text_field( filter_input( INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS ) ) : '' );
     $active_tab = ( isset( $_GET['tab'] ) ? sanitize_text_field( filter_input( INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS ) ) : 'general' );
-    if ( 'smtp-settings' === $active_tab ) {
-        return webinarignition_display_smtp_settings_tab();
-    }
-    if ( 'spam-test' === $active_tab ) {
-        return webinarignition_display_spam_test_tab();
+    if ( in_array( $active_tab, array('smtp-settings', 'spam-test'), true ) ) {
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition_settings&tab=email-templates' ) );
+        exit;
     }
     if ( 'email-templates' === $active_tab ) {
         return webinarignition_display_email_templates_tab();
@@ -425,69 +448,6 @@ function webinarignition_display_webhooks_tab() {
     include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/webhooks.php';
 }
 
-function webinarignition_display_smtp_settings_tab() {
-    $protocols = array(
-        'http://',
-        'https://',
-        'http://www.',
-        'https://www.',
-        'www.'
-    );
-    $site_domain = str_replace( $protocols, '', site_url() );
-    if ( isset( $_POST['submit-webinarignition-settings'] ) && check_admin_referer( 'webinarignition-settings-submenu-save', 'webinarignition-settings-submenu-save-nonce' ) ) {
-        $webinarignition_smtp_host = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_host' ) );
-        $webinarignition_smtp_port = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_port' ) );
-        $webinarignition_smtp_protocol = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_protocol' ) );
-        $webinarignition_smtp_user = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_user' ) );
-        $webinarignition_smtp_pass = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_pass' ) );
-        $webinarignition_smtp_name = sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_smtp_name' ) );
-        $webinarignition_smtp_name = ( empty( $webinarignition_smtp_name ) ? get_option( 'webinarignition_smtp_name', get_bloginfo( 'name' ) ) : $webinarignition_smtp_name );
-        $webinarignition_smtp_email = sanitize_email( filter_input( INPUT_POST, 'webinarignition_smtp_email' ) );
-        $webinarignition_smtp_email = ( empty( $webinarignition_smtp_email ) ? 'webinar@' . $site_domain : $webinarignition_smtp_email );
-        $webinarignition_reply_to_email = sanitize_email( filter_input( INPUT_POST, 'webinarignition_reply_to_email' ) );
-        $webinarignition_smtp_connect = absint( filter_input( INPUT_POST, 'webinarignition_smtp_connect', FILTER_SANITIZE_NUMBER_INT ) );
-        $webinarignition_smtp_settings_global = absint( filter_input( INPUT_POST, 'webinarignition_smtp_settings_global' . FILTER_SANITIZE_NUMBER_INT ) );
-        update_option( 'webinarignition_smtp_host', $webinarignition_smtp_host );
-        update_option( 'webinarignition_smtp_port', $webinarignition_smtp_port );
-        update_option( 'webinarignition_smtp_protocol', $webinarignition_smtp_protocol );
-        update_option( 'webinarignition_smtp_user', $webinarignition_smtp_user );
-        update_option( 'webinarignition_smtp_pass', $webinarignition_smtp_pass );
-        update_option( 'webinarignition_smtp_name', $webinarignition_smtp_name );
-        update_option( 'webinarignition_smtp_email', $webinarignition_smtp_email );
-        update_option( 'webinarignition_reply_to_email', $webinarignition_reply_to_email );
-        update_option( 'webinarignition_smtp_connect', $webinarignition_smtp_connect );
-        update_option( 'webinarignition_smtp_settings_global', $webinarignition_smtp_settings_global );
-        if ( !empty( $webinarignition_smtp_connect ) ) {
-            $smtp_test_results_array = webinarignition_test_smtp_phpmailer(
-                $webinarignition_smtp_host,
-                $webinarignition_smtp_port,
-                $webinarignition_smtp_user,
-                $webinarignition_smtp_pass
-            );
-            if ( 0 === (int) $smtp_test_results_array['status'] || empty( $webinarignition_smtp_connect ) ) {
-                update_option( 'webinarignition_smtp_connect', 0 );
-            } else {
-                update_option( 'webinarignition_smtp_connect', 1 );
-            }
-        }
-    }
-    //end if
-    $webinarignition_smtp_host = get_option( 'webinarignition_smtp_host' );
-    $webinarignition_smtp_port = get_option( 'webinarignition_smtp_port' );
-    $webinarignition_smtp_protocol = get_option( 'webinarignition_smtp_protocol' );
-    $webinarignition_smtp_user = get_option( 'webinarignition_smtp_user' );
-    $webinarignition_smtp_pass = get_option( 'webinarignition_smtp_pass' );
-    $webinarignition_smtp_name = get_option( 'webinarignition_smtp_name' );
-    $webinarignition_smtp_name = ( empty( get_option( 'webinarignition_smtp_name' ) ) ? get_bloginfo( 'name' ) : $webinarignition_smtp_name );
-    $webinarignition_smtp_email = get_option( 'webinarignition_smtp_email' );
-    $webinarignition_smtp_email = ( empty( $webinarignition_smtp_email ) ? 'webinar@' . $site_domain : $webinarignition_smtp_email );
-    $webinarignition_reply_to_email = get_option( 'webinarignition_reply_to_email', 'webinar@' . $site_domain );
-    $webinarignition_smtp_connect = get_option( 'webinarignition_smtp_connect', 0 );
-    $webinarignition_smtp_settings_global = get_option( 'webinarignition_smtp_settings_global', 0 );
-    $is_from_email_disabled = ( !empty( $webinarignition_smtp_connect ) ? 'disabled' : '' );
-    include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/smtp.php';
-}
-
 function webinarignition_display_spam_test_tab() {
     if ( isset( $_POST['webinarignition_spam_test_email'] ) ) {
         check_admin_referer( 'webinarignition-spam-test-save', 'webinarignition-spam-test-save-nonce' );
@@ -502,7 +462,7 @@ function webinarignition_display_spam_test_tab() {
         $email = new WI_Emails();
         $email_data->bodyContent = $email->webinarignition_build_email( $email_data );
         $email_data->bodyContent = str_replace( '{YEAR}', gmdate( 'Y' ), $email_data->bodyContent );
-        $headers = array('Content-Type: text/html; charset=UTF-8', 'From: ' . get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) ) . ' <' . get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) ) . '>');
+        $headers = wi_mail_default_headers();
         $emailSent = wp_mail(
             $spam_test_email_address,
             $email_data->email_subject,
@@ -528,6 +488,10 @@ function webinarignition_display_email_templates_tab() {
         update_option( 'webinarignition_body_text_line_height', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_body_text_line_height' ) ) );
         update_option( 'webinarignition_email_templates_from_name', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_templates_from_name' ) ) );
         update_option( 'webinarignition_email_templates_from_email', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_templates_from_email' ) ) );
+        update_option( 'webinarignition_email_templates_reply_to', sanitize_email( (string) filter_input( INPUT_POST, 'webinarignition_email_templates_reply_to' ) ) );
+        if ( function_exists( 'wi_mail_tester_reset_burst_all' ) ) {
+            wi_mail_tester_reset_burst_all();
+        }
         update_option( 'webinarignition_headings_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_headings_color' ) ) );
         update_option( 'webinarignition_headings_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_headings_color' ) ) );
         update_option( 'webinarignition_email_font_size', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_font_size' ) ) );
@@ -550,8 +514,9 @@ function webinarignition_display_email_templates_tab() {
     $webinarignition_email_text_color = get_option( 'webinarignition_email_text_color', '#3f3f3f' );
     $webinarignition_email_font_size = get_option( 'webinarignition_email_font_size' );
     $webinarignition_body_text_line_height = get_option( 'webinarignition_body_text_line_height', 'normal' );
-    $webinarignition_email_templates_from_name = get_option( 'webinarignition_email_templates_from_name', get_option( 'blogname' ) );
-    $webinarignition_email_templates_from_email = get_option( 'webinarignition_email_templates_from_email', get_option( 'admin_email' ) );
+    $webinarignition_email_templates_from_name = (string) get_option( 'webinarignition_email_templates_from_name', '' );
+    $webinarignition_email_templates_from_email = (string) get_option( 'webinarignition_email_templates_from_email', '' );
+    $webinarignition_email_templates_reply_to = get_option( 'webinarignition_email_templates_reply_to', '' );
     $webinarignition_headings_color = get_option( 'webinarignition_headings_color', '#ffffff' );
     $webinarignition_heading_background_color = get_option( 'webinarignition_heading_background_color', '#000' );
     $webinarignition_heading_text_color = get_option( 'webinarignition_heading_text_color', '#fff' );

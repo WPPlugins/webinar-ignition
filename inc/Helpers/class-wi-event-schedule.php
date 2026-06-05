@@ -69,6 +69,11 @@ class WiEventSchedule {
 			return 'UTC' . $matches[1] . (int) $matches[2] . ( (int) $matches[3] ? ':' . $matches[3] : '' );
 		}
 
+		$alias = self::timezone_alias( $tz );
+		if ( null !== $alias ) {
+			return $alias;
+		}
+
 		return wp_timezone_string();
 	}
 
@@ -78,6 +83,33 @@ class WiEventSchedule {
 	 * @param string $tz Raw timezone.
 	 * @return DateTimeZone
 	 */
+
+	/**
+	 * Legacy city / label → IANA before falling back to site timezone.
+	 *
+	 * @param string $tz Raw stored value.
+	 * @return string|null IANA id or null.
+	 */
+	public static function timezone_alias( string $tz ): ?string {
+		$key = strtolower( trim( $tz ) );
+		$aliases = [
+			'berlin'             => 'Europe/Berlin',
+			'london'             => 'Europe/London',
+			'paris'              => 'Europe/Paris',
+			'amsterdam'          => 'Europe/Amsterdam',
+			'new york'           => 'America/New_York',
+			'los angeles'        => 'America/Los_Angeles',
+			'chicago'            => 'America/Chicago',
+			'sydney'             => 'Australia/Sydney',
+			'tokyo'              => 'Asia/Tokyo',
+			'dubai'              => 'Asia/Dubai',
+			'india'              => 'Asia/Kolkata',
+			'mumbai'             => 'Asia/Kolkata',
+			'central european'   => 'Europe/Berlin',
+		];
+		return isset( $aliases[ $key ] ) ? $aliases[ $key ] : null;
+	}
+
 	public static function make_dtz( $tz ) {
 		$normalized = self::normalize_tz( $tz );
 		try {
@@ -296,8 +328,23 @@ class WiEventSchedule {
 	 * @return array Keyed: 'live','daybefore','hourbefore','hourafter','dayafter'.
 	 *               Each: ['date'=>'m-d-Y', 'time'=>'H:i', 'gmt'=>'Y-m-d H:i:s'].
 	 */
-	public static function build_notification_times( DateTimeImmutable $dt_live, $duration, DateTimeZone $dtz ) {
+	public static function build_notification_times( DateTimeImmutable $dt_live, $duration, DateTimeZone $dtz, $webinar_data = null ) {
 		$local = $dt_live->setTimezone( $dtz );
+		$duration = max( 1, (int) $duration );
+
+		if ( $webinar_data && function_exists( 'wi_mail_notif_slot_datetime' ) ) {
+			$keys = array( 1 => 'daybefore', 2 => 'hourbefore', 3 => 'live', 4 => 'hourafter', 5 => 'dayafter' );
+			$result = array();
+			foreach ( $keys as $num => $key ) {
+				$dt = wi_mail_notif_slot_datetime( $dt_live, (int) $num, $duration, $webinar_data )->setTimezone( $dtz );
+				$result[ $key ] = array(
+					'date' => $dt->format( 'm-d-Y' ),
+					'time' => $dt->format( 'H:i' ),
+					'gmt'  => self::to_mysql_utc( $dt ),
+				);
+			}
+			return $result;
+		}
 
 		$slots = array(
 			'live'       => $local,
@@ -355,9 +402,7 @@ class WiEventSchedule {
 			return '';
 		}
 		if ( empty( $date_format ) ) {
-			$date_format = ! empty( $webinar->date_format )
-				? $webinar->date_format
-				: get_option( 'date_format', 'l, F j, Y' );
+			$date_format = self::wi_resolve_display_format( $webinar, 'date' );
 		}
 
 		$dt = self::from_campaign_live( $webinar );
@@ -382,12 +427,7 @@ class WiEventSchedule {
 			return '';
 		}
 		if ( empty( $time_format ) ) {
-			$time_format = ! empty( $webinar->time_format )
-				? $webinar->time_format
-				: get_option( 'time_format', 'H:i' );
-		}
-		if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
-			$time_format = get_option( 'time_format', 'H:i' );
+			$time_format = self::wi_resolve_display_format( $webinar, 'time' );
 		}
 
 		$dt = self::from_campaign_live( $webinar );
@@ -464,9 +504,7 @@ class WiEventSchedule {
 			return '';
 		}
 		if ( empty( $format ) ) {
-			$format = ! empty( $webinar->date_format )
-				? $webinar->date_format
-				: get_option( 'date_format', 'l, F j, Y' );
+			$format = self::wi_resolve_display_format( $webinar, 'date' );
 		}
 		$tz = self::evergreen_effective_tz( $webinar, null, $lead );
 		$dt = self::parse_evergreen_slot( $lead->date_picked_and_live, $tz );
@@ -490,12 +528,7 @@ class WiEventSchedule {
 			return '';
 		}
 		if ( empty( $time_format ) ) {
-			$time_format = ! empty( $webinar->time_format )
-				? $webinar->time_format
-				: get_option( 'time_format', 'H:i' );
-		}
-		if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
-			$time_format = get_option( 'time_format', 'H:i' );
+			$time_format = self::wi_resolve_display_format( $webinar, 'time' );
 		}
 		$tz = self::evergreen_effective_tz( $webinar, null, $lead );
 		$dt = self::parse_evergreen_slot( $lead->date_picked_and_live, $tz );
@@ -536,7 +569,24 @@ class WiEventSchedule {
 		$tz_raw = isset( $webinar->auto_timezone_fixed ) ? (string) $webinar->auto_timezone_fixed : 'UTC';
 		$iana   = self::normalize_tz( $tz_raw );
 		$dt     = self::parse_local( $ds, $ts, $iana );
-		return $dt instanceof DateTimeImmutable ? $dt : null;
+		if ( $dt instanceof DateTimeImmutable ) {
+			return $dt;
+		}
+		$ds_submit = isset( $webinar->auto_date_fixed_submit ) ? trim( (string) $webinar->auto_date_fixed_submit ) : '';
+		$ts_submit = isset( $webinar->auto_time_fixed_submit ) ? trim( (string) $webinar->auto_time_fixed_submit ) : '';
+		if ( '' === $ds_submit || '' === $ts_submit ) {
+			return null;
+		}
+		$dtz = self::make_dtz( $iana );
+		$try = DateTimeImmutable::createFromFormat( 'm-d-Y h:i A', $ds_submit . ' ' . $ts_submit, $dtz );
+		if ( $try instanceof DateTimeImmutable ) {
+			return $try;
+		}
+		$try = DateTimeImmutable::createFromFormat( 'm-d-Y H:i', $ds_submit . ' ' . $ts_submit, $dtz );
+		if ( $try instanceof DateTimeImmutable ) {
+			return $try;
+		}
+		return null;
 	}
 
 	/**
@@ -833,6 +883,53 @@ class WiEventSchedule {
 	}
 
 	/**
+	 * Thank-you countdown anchor: canonical UTC start + server "now" unix for client clock sync.
+	 *
+	 * Live webinars use from_campaign_live; evergreen uses the same instant resolution as
+	 * to_countdown_parts_evergreen().
+	 *
+	 * @param object      $webinar Campaign object.
+	 * @param object|null $lead    Lead row for evergreen; ignored for live.
+	 * @return array{target:int,server:int}|null  Unix seconds UTC, or null if start unknown.
+	 */
+	public static function ty_countdown_anchor_unix( $webinar, $lead = null ) {
+		if ( ! $webinar || ! is_object( $webinar ) ) {
+			return null;
+		}
+		$is_auto = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar );
+		$dt      = null;
+		if ( $is_auto ) {
+			if ( empty( $lead ) || ! is_object( $lead ) ) {
+				return null;
+			}
+			$iana = self::evergreen_effective_tz( $webinar, null, $lead );
+			$dtz  = self::make_dtz( $iana );
+			if ( ! empty( $lead->date_picked_and_live ) ) {
+				$dt = self::parse_evergreen_slot( (string) $lead->date_picked_and_live, $iana );
+			}
+			if ( ! $dt instanceof DateTimeImmutable && isset( $webinar->lp_schedule_type ) && 'fixed' === $webinar->lp_schedule_type ) {
+				$date_submit = isset( $webinar->auto_date_fixed_submit ) ? (string) $webinar->auto_date_fixed_submit : '';
+				$time_submit = isset( $webinar->auto_time_fixed_submit ) ? (string) $webinar->auto_time_fixed_submit : '';
+				if ( $date_submit !== '' && $time_submit !== '' ) {
+					$dt = DateTimeImmutable::createFromFormat( 'm-d-Y h:i A', $date_submit . ' ' . $time_submit, $dtz );
+					if ( ! $dt instanceof DateTimeImmutable ) {
+						$dt = DateTimeImmutable::createFromFormat( 'm-d-Y H:i', $date_submit . ' ' . $time_submit, $dtz );
+					}
+				}
+			}
+		} else {
+			$dt = self::from_campaign_live( $webinar );
+		}
+		if ( ! $dt instanceof DateTimeImmutable ) {
+			return null;
+		}
+		return array(
+			'target' => (int) $dt->getTimestamp(),
+			'server' => (int) time(),
+		);
+	}
+
+	/**
 	 * Countdown parts for evergreen thank-you: per-lead slot in effective TZ.
 	 * Matches shapes of to_countdown_parts() for after-footer.js / countdown.js UTCDate().
 	 *
@@ -871,6 +968,156 @@ class WiEventSchedule {
 			'exHr'     => (int) $dt->format( 'G' ),
 			'exMin'    => (int) $dt->format( 'i' ),
 			'tzOffset' => $tz_offset,
+		);
+	}
+
+	/**
+	 * Resolve participant-facing date or time format from webinar settings.
+	 *
+	 * @param object $webinar Campaign data object.
+	 * @param string $type    'date' or 'time'.
+	 * @return string PHP date format string.
+	 */
+	public static function wi_resolve_display_format( $webinar, string $type ): string {
+		if ( ! $webinar || ! is_object( $webinar ) ) {
+			return 'date' === $type ? get_option( 'date_format', 'F j, Y' ) : get_option( 'time_format', 'H:i' );
+		}
+		if ( 'date' === $type ) {
+			$fmt = ! empty( $webinar->date_format ) ? $webinar->date_format : '';
+			if ( '' === $fmt && ! empty( $webinar->date_format_custom_new ) ) {
+				$fmt = $webinar->date_format_custom_new;
+			}
+			if ( '' === $fmt && ! empty( $webinar->date_format_custom ) ) {
+				$fmt = $webinar->date_format_custom;
+			}
+			return '' !== $fmt ? $fmt : get_option( 'date_format', 'F j, Y' );
+		}
+		$fmt = ! empty( $webinar->time_format ) ? $webinar->time_format : '';
+		if ( '' === $fmt || in_array( $fmt, array( '12hour', '24hour', 'i' ), true ) ) {
+			$fmt = get_option( 'time_format', 'H:i' );
+		}
+		return $fmt;
+	}
+
+	/**
+	 * Switch to webinar language for wp_date/date_i18n, run callback, restore locale.
+	 *
+	 * @param object   $webinar Campaign data object.
+	 * @param callable $cb      Callback returning formatted string.
+	 * @return string
+	 */
+	public static function with_webinar_locale( $webinar, callable $cb ): string {
+		$switched = false;
+		$locale   = '';
+		if ( $webinar && is_object( $webinar ) && ! empty( $webinar->webinar_lang ) ) {
+			$locale   = (string) $webinar->webinar_lang;
+			$switched = (bool) switch_to_locale( $locale );
+			unload_textdomain( 'webinar-ignition' );
+			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $locale . '.mo' );
+		}
+		$result = (string) call_user_func( $cb );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+		return $result;
+	}
+
+	/**
+	 * Resolve display DateTimeZone for a lead (live campaign instant).
+	 *
+	 * @param object      $webinar Campaign data object.
+	 * @param object|null $lead    Lead row.
+	 * @return DateTimeZone
+	 */
+	public static function display_tz_for_lead( $webinar, $lead = null ): DateTimeZone {
+		$iana = '';
+		if ( class_exists( 'WiCalendarExport' ) && ! empty( $lead ) ) {
+			$iana = WiCalendarExport::resolve_lead_tz( $lead );
+		}
+		if ( '' === $iana || 'UTC' === $iana ) {
+			$iana = self::normalize_tz( isset( $webinar->webinar_timezone ) ? $webinar->webinar_timezone : '' );
+		}
+		return new DateTimeZone( $iana );
+	}
+
+	/**
+	 * Unix timestamp for participant display (live or evergreen slot).
+	 *
+	 * @param object      $webinar Campaign data object.
+	 * @param object|null $lead    Lead row.
+	 * @return int|null
+	 */
+	public static function participant_event_ts( $webinar, $lead = null ) {
+		if ( ! $webinar || ! is_object( $webinar ) ) {
+			return null;
+		}
+		if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar ) ) {
+			if ( ! empty( $lead ) && ! empty( $lead->date_picked_and_live ) ) {
+				$tz = self::evergreen_effective_tz( $webinar, null, $lead );
+				$dt = self::parse_evergreen_slot( $lead->date_picked_and_live, $tz );
+				return $dt instanceof DateTimeImmutable ? $dt->getTimestamp() : null;
+			}
+			$schedule = isset( $webinar->lp_schedule_type ) ? (string) $webinar->lp_schedule_type : '';
+			if ( in_array( $schedule, array( 'fixed', 'delayed' ), true ) && ! empty( $lead ) && ! empty( $lead->lead_timezone ) ) {
+				$slot = self::evergreen_authoritative_slot_for_lead( $webinar, $lead->lead_timezone );
+				return $slot instanceof DateTimeImmutable ? $slot->getTimestamp() : null;
+			}
+		}
+		$dt = self::from_campaign_live( $webinar );
+		return $dt instanceof DateTimeImmutable ? $dt->getTimestamp() : null;
+	}
+
+	/**
+	 * Formatted date for participant (lead TZ + webinar format).
+	 *
+	 * @param object      $webinar Campaign data object.
+	 * @param object|null $lead    Lead row.
+	 * @return string
+	 */
+	public static function format_date_for_lead( $webinar, $lead = null ) {
+		return self::with_webinar_locale( $webinar, function () use ( $webinar, $lead ) {
+			$ts = self::participant_event_ts( $webinar, $lead );
+			if ( ! $ts ) {
+				return '';
+			}
+			$fmt = self::wi_resolve_display_format( $webinar, 'date' );
+			$tz  = self::display_tz_for_lead( $webinar, $lead );
+			return self::format_for_display( $ts, $fmt, $tz );
+		} );
+	}
+
+	/**
+	 * Formatted time for participant (lead TZ + webinar format).
+	 *
+	 * @param object      $webinar Campaign data object.
+	 * @param object|null $lead    Lead row.
+	 * @return string
+	 */
+	public static function format_time_for_lead( $webinar, $lead = null ) {
+		return self::with_webinar_locale( $webinar, function () use ( $webinar, $lead ) {
+			$ts = self::participant_event_ts( $webinar, $lead );
+			if ( ! $ts ) {
+				return '';
+			}
+			$fmt = self::wi_resolve_display_format( $webinar, 'time' );
+			$tz  = self::display_tz_for_lead( $webinar, $lead );
+			return self::format_for_display( $ts, $fmt, $tz );
+		} );
+	}
+
+	/**
+	 * Date, time, and IANA timezone for participant display.
+	 *
+	 * @param object      $webinar Campaign data object.
+	 * @param object|null $lead    Lead row.
+	 * @return array{date:string,time:string,iana:string}
+	 */
+	public static function format_datetime_parts_for_lead( $webinar, $lead = null ): array {
+		$tz_obj = self::display_tz_for_lead( $webinar, $lead );
+		return array(
+			'date' => self::format_date_for_lead( $webinar, $lead ),
+			'time' => self::format_time_for_lead( $webinar, $lead ),
+			'iana' => $tz_obj->getName(),
 		);
 	}
 
@@ -938,6 +1185,51 @@ class WiEventSchedule {
 		}
 
 		return $dt;
+	}
+
+	/**
+	 * Authoritative evergreen slot at registration (fixed / delayed) in lead wall-clock TZ.
+	 *
+	 * @param object $webinar  Campaign data.
+	 * @param string $lead_tz  Lead IANA timezone (normalized).
+	 * @return DateTimeImmutable|null
+	 */
+	public static function evergreen_authoritative_slot_for_lead( $webinar, $lead_tz ) {
+		if ( ! $webinar || ! is_object( $webinar ) ) {
+			return null;
+		}
+		$schedule = isset( $webinar->lp_schedule_type ) ? (string) $webinar->lp_schedule_type : '';
+		$lead_iana = self::normalize_tz( $lead_tz );
+
+		if ( 'delayed' === $schedule ) {
+			$wi_for_delayed = clone $webinar;
+			if ( isset( $webinar->delayed_timezone_type ) && 'user_specific' === $webinar->delayed_timezone_type ) {
+				$wi_for_delayed->delayed_timezone_type = 'fixed';
+				$wi_for_delayed->auto_timezone_delayed  = $lead_iana;
+			}
+			$delayed_dt = self::make_delayed_date( $wi_for_delayed );
+			$time_str   = self::normalize_time_string( isset( $webinar->auto_time_delayed ) ? $webinar->auto_time_delayed : '' );
+			if ( '' === $time_str ) {
+				return null;
+			}
+			$slot_tz = $lead_iana;
+			if ( isset( $webinar->delayed_timezone_type ) && 'user_specific' !== $webinar->delayed_timezone_type && ! empty( $webinar->auto_timezone_delayed ) ) {
+				$slot_tz = self::normalize_tz( $webinar->auto_timezone_delayed );
+			}
+			$date_part = $delayed_dt->setTimezone( self::make_dtz( $slot_tz ) )->format( 'Y-m-d' );
+			$parsed    = self::parse_local( $date_part, $time_str, $slot_tz );
+			return $parsed instanceof DateTimeImmutable ? $parsed : null;
+		}
+
+		if ( 'fixed' === $schedule ) {
+			$fixed_dt = self::parse_fixed_evergreen_submit( $webinar );
+			if ( ! $fixed_dt instanceof DateTimeImmutable ) {
+				return null;
+			}
+			return $fixed_dt->setTimezone( self::make_dtz( $lead_iana ) );
+		}
+
+		return null;
 	}
 
 	// ─── Self-healing: ensure legacy fields from canonical GMT ────────────

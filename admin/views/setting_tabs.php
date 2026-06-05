@@ -37,13 +37,7 @@ esc_html_e( 'General', 'webinar-ignition' );
 ?>" class="nav-tab <?php 
 // echo ($active_tab === 'smtp-settings') ? 'nav-tab-active' : '';
 ?>">SMTP</a> -->
-	<a href="<?php 
-echo esc_url( add_query_arg( 'tab', 'spam-test', $tab_url ) );
-?>" class="nav-tab <?php 
-echo ( $active_tab === 'spam-test' ? 'nav-tab-active' : '' );
-?>"><?php 
-esc_html_e( 'Email Spammyness', 'webinar-ignition' );
-?></a>
+	<!-- Spam score moved to webinar Readiness Check (Stage 4). -->
 	<a href="<?php 
 echo esc_url( add_query_arg( 'tab', 'email-templates', $tab_url ) );
 ?>" class="nav-tab <?php 

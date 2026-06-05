@@ -56,11 +56,31 @@ function wi_date_difference(  $date_1, $date_2, $difference_in = 'days'  ) {
 
 // --------------------------------------------------------------------------------------
 function webinarignition_dashboard() {
-    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : null );
+    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
+    if ( isset( $_GET['id'] ) && 0 === absint( $_GET['id'] ) ) {
+        global $wpdb;
+        $_wi_table = $wpdb->prefix . 'webinarignition';
+        $_wi_first = absint( $wpdb->get_var( "SELECT ID FROM {$_wi_table} ORDER BY ID DESC LIMIT 1" ) );
+        if ( $_wi_first > 0 ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $_wi_first ) );
+            exit;
+        }
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars=1' ) );
+        exit;
+    }
     $create = ( isset( $_GET['create'] ) ? sanitize_text_field( wp_unslash( $_GET['create'] ) ) : null );
     // Sanitize as plain text
     $webinars = ( isset( $_GET['webinars'] ) ? sanitize_textarea_field( wp_unslash( $_GET['webinars'] ) ) : null );
     // For larger text
+    if ( $id > 0 ) {
+        global $wpdb;
+        $_wi_table = $wpdb->prefix . 'webinarignition';
+        $_wi_row_id = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$_wi_table} WHERE ID = %d LIMIT 1", $id ) );
+        if ( !$_wi_row_id ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+            exit;
+        }
+    }
     // fix :: notice on outdated PHP version
     // --------------------------------------------------------------------------------------
     webinarIgnition_dbug();
@@ -175,7 +195,7 @@ function webinarignition_dashboard() {
 		<div id="container">
 			<?php 
     // Edit App
-    if ( isset( $id ) ) {
+    if ( $id > 0 ) {
         include 'editapp.php';
     } elseif ( isset( $create ) ) {
         include 'create.php';

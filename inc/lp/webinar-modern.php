@@ -163,9 +163,23 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 
 		$tab_id = 'tab-' . sha1( $i . $tab_content );
 
+		$wi_tab_render = do_shortcode( wpautop( $tab_content ) );
+		if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+			$wi_merge_lead = function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null;
+			if ( ! is_object( $wi_merge_lead ) && isset( $leadinfo ) && is_object( $leadinfo ) ) {
+				$wi_merge_lead = $leadinfo;
+			} elseif ( ! is_object( $wi_merge_lead ) && isset( $lead ) && is_object( $lead ) ) {
+				$wi_merge_lead = $lead;
+			}
+			$wi_cta_meta = array();
+			if ( is_object( $wi_merge_lead ) && function_exists( 'wi_cta_load_lead_regform_meta' ) ) {
+				$wi_cta_meta = wi_cta_load_lead_regform_meta( $wi_merge_lead, $webinar_data );
+			}
+			$wi_tab_render = webinarignition_cta_replace_placeholders( $wi_tab_render, $webinar_data, $wi_merge_lead, $wi_cta_meta, true );
+		}
 		$tab_row = array(
 			'title'   => $tab_name,
-			'content' => do_shortcode( wpautop( $tab_content ) ),
+			'content' => $wi_tab_render,
 		);
 		// Mark built-in Q&A sidebar tab for live admin CTA bar (show/hide) + 100ms default-off.
 		if ( ! empty( $webinar_tabs_setting['type'] ) && 'qa_tab' === $webinar_tabs_setting['type'] && 'hide' !== trim( $webinar_data->webinar_qa ) ) {
@@ -428,13 +442,13 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 	<div class="webinar-modern-header-container">
 		<div class="webinar-modern-title-container">
 			<div class="wi-h4 wi-mm-0">
-				<?php esc_html_e( 'Webinar:', 'webinar-ignition' ); ?> <?php webinarignition_get_webinar_title( $webinar_data, true ); ?>
+				<?php webinarignition_get_webinar_title( $webinar_data, true ); ?>
 			</div>
 		</div>
 
 		<div class="webinar-host-name-container">
 			<div class="wi-h4 wi-mm-0">
-				<?php esc_html_e( 'Host:', 'webinar-ignition' ); ?> <?php webinarignition_get_host_name( $webinar_data, true ); ?>
+				<?php webinarignition_get_host_name( $webinar_data, true ); ?>
 			</div>
 		</div>
 	</div>

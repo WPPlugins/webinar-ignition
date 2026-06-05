@@ -28,6 +28,11 @@ if (!defined('ABSPATH')) exit;
                     <textarea id="primary_goal" placeholder="<?php echo esc_attr__('e.g., Convert attendees to a $50/month wellness subscription program...', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
                 </div>
 
+                <div class="wi-form-group">
+                    <label for="host_name"><?php echo esc_html__('Webinar host / speaker name', 'webinar-ignition'); ?></label>
+                    <input type="text" id="host_name" value="<?php echo esc_attr( is_user_logged_in() ? wp_get_current_user()->display_name : '' ); ?>" placeholder="<?php echo esc_attr__('Your name as shown to attendees', 'webinar-ignition'); ?>" class="wi-form-input" />
+                </div>
+
                 <button id="wi-btn-start" class="wi-btn wi-btn-primary wi-btn-lg">
                     <?php echo esc_html__('Continue to Content Sources →', 'webinar-ignition'); ?>
                 </button>
@@ -37,6 +42,7 @@ if (!defined('ABSPATH')) exit;
             <div id="wi-step-2" class="wi-step" style="display: none;">
                 <h2><?php echo esc_html__('Step 2 of 2: Content Sources (Optional)', 'webinar-ignition'); ?></h2>
                 <p class="wi-step-description"><?php echo esc_html__('Share your website & social media so AI can match your tone & style', 'webinar-ignition'); ?></p>
+                <p class="wi-step-description wi-harvest-hint"><?php echo esc_html__('We automatically search your WordPress pages, homepage, past webinars, and any URL you add for matching About, testimonials, FAQ, benefits, contact, and video content — nothing extra required.', 'webinar-ignition'); ?></p>
 				<div class="wi-form-group">
                     <label for="webinar_type"><?php echo esc_html__('Webinar Type', 'webinar-ignition'); ?></label>
                     <select id="webinar_type" class="wi-form-input">
@@ -45,7 +51,7 @@ if (!defined('ABSPATH')) exit;
                     </select>
                 </div>
                 <div class="wi-form-group">
-                    <label for="website_url"><?php echo esc_html__('Website URL (optional)', 'webinar-ignition'); ?></label>
+                    <label for="website_url"><?php echo esc_html__('Existing webinar / landing page URL (optional, text copied verbatim)', 'webinar-ignition'); ?></label>
                     <input type="url" id="website_url" placeholder="<?php echo esc_attr__('https://yoursite.com', 'webinar-ignition'); ?>" class="wi-form-input" />
                 </div>
 

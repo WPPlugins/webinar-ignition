@@ -42,7 +42,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 			$pluginName = 'webinarignition';
 			if(function_exists('get_current_screen')){
 				$screen = get_current_screen();
-				if ( 'toplevel_page_webinarignition-dashboard' === $screen->id && ! empty( $_GET['id'] ) ) {
+				if ( $screen instanceof WP_Screen && 'toplevel_page_webinarignition-dashboard' === $screen->id && ! empty( $_GET['id'] ) ) {
 					$webinar_id     = absint( sanitize_text_field($_GET['id'] ));
 					$webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
 					$webinar   = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
@@ -169,12 +169,60 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				false
 			);
 			wp_enqueue_script( 'webinarignition-admin-custom-js', WEBINARIGNITION_URL . 'inc/js/webinarignition-admin-custom.js', array( 'webinarignition-admin-two' ), wi_asset_version( 'inc/js/webinarignition-admin-custom.js' ), false );
+			// A246 — AR connection test + lead transfer mode AJAX config.
+			$_wi_a246_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+			wp_localize_script(
+				'webinarignition-admin-two',
+				'wiArTestCfg',
+				array(
+					'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
+					'nonce'     => wp_create_nonce( 'wi_test_ar_connection' ),
+					'webinarId' => $_wi_a246_id,
+				)
+			);
+			wp_localize_script(
+				'webinarignition-admin-two',
+				'wiSaveModeCfg',
+				array(
+					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+					'nonce'   => wp_create_nonce( 'wi_save_lead_transfer_mode' ),
+				)
+			);
 			wp_localize_script(
 				'webinarignition-admin-custom-js',
 				'wi_admin_100ms_ajax',
 				array(
 					'url'   => admin_url( 'admin-ajax.php' ),
 					'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+					'i18n'  => array(
+						'token_expired'      => esc_html__( 'Token expired. Generate a new management token and paste it above.', 'webinar-ignition' ),
+						'developer_link'     => esc_html__( '100ms developer dashboard', 'webinar-ignition' ),
+						'loaded_templates'   => esc_html__( 'Loaded %d template(s).', 'webinar-ignition' ),
+						'no_templates'       => esc_html__( 'No templates returned. Check your 100ms account or token.', 'webinar-ignition' ),
+						'request_failed'     => esc_html__( 'Request failed', 'webinar-ignition' ),
+						'mode_conference'    => esc_html__( 'Conference-style', 'webinar-ignition' ),
+						'mode_webinar'       => esc_html__( 'Webinar-style', 'webinar-ignition' ),
+						'mode_unknown'       => esc_html__( 'Unknown style', 'webinar-ignition' ),
+						'template_mode_line' => esc_html__( 'Template: %1$s — detected: %2$s', 'webinar-ignition' ),
+						'role_view_only'     => esc_html__( 'View-only', 'webinar-ignition' ),
+						'role_poll_write'    => esc_html__( 'Poll write', 'webinar-ignition' ),
+						'role_host'          => esc_html__( 'Host', 'webinar-ignition' ),
+					'join_role_publish_yes' => esc_html__( 'Publish in 100ms template: Yes', 'webinar-ignition' ),
+					'join_role_publish_no' => esc_html__( 'Publish in 100ms template: No', 'webinar-ignition' ),
+						'yes'                => esc_html__( 'Yes', 'webinar-ignition' ),
+						'no'                 => esc_html__( 'No', 'webinar-ignition' ),
+						'chat_expected_yes'  => esc_html__( 'Yes', 'webinar-ignition' ),
+						'chat_expected_no'   => esc_html__( 'No', 'webinar-ignition' ),
+						'chat_expected_unclear' => esc_html__( 'Unclear', 'webinar-ignition' ),
+						'join_roles_hms_note', 'join_roles_hms_note' => esc_html__( 'Publish and devices are set in the 100ms template — WebinarIgnition only assigns role names.', 'webinar-ignition' ),
+					'join_roles_help'    => esc_html__( 'Choose which 100ms template roles WordPress admins and participants use when joining the live room.', 'webinar-ignition' ),
+					'join_role_admin_label' => esc_html__( 'Admin join role', 'webinar-ignition' ),
+					'join_role_participant_label' => esc_html__( 'Participant join role', 'webinar-ignition' ),
+					'chat_explainer'     => esc_html__(
+							'100ms templates do not include a separate chat setting. Chat in the live room follows each role\'s publish and permission flags — use the Chat column below when picking language-stream roles.',
+							'webinar-ignition'
+						),
+					),
 				)
 			);
 			
@@ -204,9 +252,10 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				'dashboard' => site_url() . "/wp-admin/?page=$pluginName-dashboard&id=",
 				'admin_page' => site_url() . "/wp-admin/admin.php?page=$pluginName-dashboard",
 				'page_dashboard' => site_url(). "/wp-admin/admin.php?page=$pluginName-dashboard&id=",
+				'webinars_list' => admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ),
 			);
 
-			if ( 'toplevel_page_webinarignition-dashboard' === $screen->id && ! empty( $_GET['id'] ) ) {
+			if ( $screen instanceof WP_Screen && 'toplevel_page_webinarignition-dashboard' === $screen->id && ! empty( $_GET['id'] ) ) {
 				$webinar_id     = absint( sanitize_text_field($_GET['id'] ));
 				$webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
 				$webinar   = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
@@ -438,6 +487,12 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					array( 'in_footer' => true )
 				);
 
+			wp_enqueue_style(
+				'wi-admin-zero-tech',
+				WEBINARIGNITION_URL . 'css/wi-admin-zero-tech.css',
+				array(),
+				WEBINARIGNITION_VERSION
+			);
 				wp_enqueue_script(
 					'webinarignition-admin-dashboard',
 					WEBINARIGNITION_URL . 'assets/webinarignition-admin-dashboard.js',

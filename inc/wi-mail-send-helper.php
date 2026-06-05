@@ -1,0 +1,709 @@
+<?php
+/**
+ * Tracked wp_mail wrapper for lead-level bounce status (Phase 2).
+ *
+ * @package WebinarIgnition
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Send mail and update lead delivery columns when lead_id is set.
+ *
+ * @param int          $lead_id    Lead row ID (0 = no lead tracking).
+ * @param string       $lead_table live|evergreen.
+ * @param string       $mail_type  Short type key.
+ * @param string       $to         Recipient email.
+ * @param string       $subject    Subject.
+ * @param string       $message    HTML body.
+ * @param string[]     $headers    Headers.
+ * @param string[]     $attachments Attachments.
+ * @param object|array|null $lead_row Optional lead row for bounce guard.
+ * @return bool
+ */
+function wi_mail_wp_send_tracked( $lead_id, $lead_table, $mail_type, $to, $subject, $message, $headers = array(), $attachments = array(), $lead_row = null ) {
+	$lead_id = absint( $lead_id );
+
+	if ( $lead_row && function_exists( 'wi_mail_should_send_to_lead' ) && ! wi_mail_should_send_to_lead( $lead_row ) ) {
+		return false;
+	}
+
+	if ( $lead_id > 0 && function_exists( 'wi_mail_track_send' ) ) {
+		wi_mail_track_send( $lead_id, $lead_table, $mail_type );
+	}
+
+	$ok = empty( $attachments )
+		? wp_mail( $to, $subject, $message, $headers )
+		: wp_mail( $to, $subject, $message, $headers, $attachments );
+
+	if ( function_exists( 'wi_mail_health_record_send_result' ) ) {
+		wi_mail_health_record_send_result( $ok );
+	}
+
+	if ( $lead_id > 0 ) {
+		if ( function_exists( 'wi_mail_clear_send_context' ) ) {
+			wi_mail_clear_send_context();
+		}
+		if ( function_exists( 'wi_mail_mark_result' ) ) {
+			wi_mail_mark_result( $lead_id, $lead_table, $ok, $mail_type, $ok ? '' : 'wp_mail returned false' );
+		}
+	}
+
+	return $ok;
+}
+
+/**
+ * Default From / Reply-To headers for WI outbound mail.
+ *
+ * @param array<string,string> $extra Optional extra headers (e.g. List-Unsubscribe).
+ * @return string[]
+ */
+
+/**
+ * One-time copy of legacy webinarignition_smtp_* sender options into email_templates_*.
+ *
+ * @return void
+ */
+function wi_mail_migrate_legacy_from_identity_persist_empty() {
+	$from_name = trim( (string) get_option( 'webinarignition_email_templates_from_name', '' ) );
+	if ( '' === $from_name ) {
+		$legacy_name = trim( (string) get_option( 'webinarignition_smtp_name', '' ) );
+		if ( '' !== $legacy_name ) {
+			update_option( 'webinarignition_email_templates_from_name', sanitize_text_field( $legacy_name ), false );
+		}
+	}
+	$from_email = sanitize_email( (string) get_option( 'webinarignition_email_templates_from_email', '' ) );
+	if ( '' === $from_email ) {
+		$legacy_email = sanitize_email( (string) get_option( 'webinarignition_smtp_email', '' ) );
+		if ( '' !== $legacy_email ) {
+			update_option( 'webinarignition_email_templates_from_email', $legacy_email, false );
+		}
+	}
+	$reply_to = sanitize_email( (string) get_option( 'webinarignition_email_templates_reply_to', '' ) );
+	if ( '' === $reply_to ) {
+		$legacy_reply = sanitize_email( (string) get_option( 'webinarignition_reply_to_email', '' ) );
+		if ( '' !== $legacy_reply ) {
+			update_option( 'webinarignition_email_templates_reply_to', $legacy_reply, false );
+		}
+	}
+}
+
+function wi_mail_migrate_legacy_from_identity_once() {
+	if ( ! get_option( 'wi_mail_legacy_from_migrated_v1' ) ) {
+		wi_mail_migrate_legacy_from_identity_persist_empty();
+		update_option( 'wi_mail_legacy_from_migrated_v1', 1, false );
+	}
+	if ( ! get_option( 'wi_mail_legacy_from_migrated_v2' ) ) {
+		wi_mail_migrate_legacy_from_identity_persist_empty();
+		update_option( 'wi_mail_legacy_from_migrated_v2', 1, false );
+	}
+}
+
+/**
+ * Stored From name (trimmed; may be empty).
+ *
+ * @return string
+ */
+function wi_mail_get_stored_from_name() {
+	return trim( (string) get_option( 'webinarignition_email_templates_from_name', '' ) );
+}
+
+/**
+ * Stored From email (trimmed/sanitized; may be empty).
+ *
+ * @return string
+ */
+function wi_mail_get_stored_from_email() {
+	return sanitize_email( trim( (string) get_option( 'webinarignition_email_templates_from_email', '' ) ) );
+}
+
+/**
+ * From name for outbound mail (WooCommerce-style empty = site title).
+ *
+ * @return string
+ */
+function wi_mail_get_from_name() {
+	$from_name = wi_mail_get_stored_from_name();
+	if ( '' === $from_name ) {
+		$from_name = trim( (string) get_option( 'webinarignition_smtp_name', '' ) );
+	}
+	if ( '' === $from_name ) {
+		$from_name = get_bloginfo( 'name', 'display' );
+	}
+	return wp_specialchars_decode( (string) $from_name, ENT_QUOTES );
+}
+
+/**
+ * From email for outbound mail (templates, then legacy smtp_*, then admin email).
+ *
+ * @return string
+ */
+function wi_mail_get_from_email() {
+	$from_email = wi_mail_get_stored_from_email();
+	if ( '' === $from_email ) {
+		$from_email = sanitize_email( (string) get_option( 'webinarignition_smtp_email', '' ) );
+	}
+	if ( '' === $from_email ) {
+		$from_email = sanitize_email( get_option( 'admin_email' ) );
+	}
+	return $from_email;
+}
+
+/**
+ * Reply-To when set in WI settings (empty = omit header).
+ *
+ * @return string
+ */
+function wi_mail_get_reply_to() {
+	$reply_to = sanitize_email( trim( (string) get_option( 'webinarignition_email_templates_reply_to', '' ) ) );
+	if ( '' === $reply_to ) {
+		$reply_to = sanitize_email( (string) get_option( 'webinarignition_reply_to_email', '' ) );
+	}
+	return $reply_to;
+}
+
+function wi_mail_default_headers( $extra = array() ) {
+	wi_mail_migrate_legacy_from_identity_once();
+	$from = wi_mail_resolve_effective_from();
+	$headers = array(
+		'Content-Type: text/html; charset=UTF-8',
+		'From: ' . $from['name'] . ' <' . $from['email'] . '>',
+	);
+	if ( '' !== $from['reply_to'] ) {
+		$headers[] = 'Reply-To: ' . $from['reply_to'];
+	}
+	if ( is_array( $extra ) ) {
+		foreach ( $extra as $key => $value ) {
+			if ( is_int( $key ) ) {
+				$headers[] = (string) $value;
+			} else {
+				$headers[] = $key . ': ' . $value;
+			}
+		}
+	}
+	return $headers;
+}
+
+/**
+ * Read SureMail default connection sender identity.
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ */
+function wi_mail_read_delivery_connection_identity_suremail() {
+	$raw = get_option( 'suremails_connections', array() );
+	if ( ! is_array( $raw ) || empty( $raw['connections'] ) || ! is_array( $raw['connections'] ) ) {
+		return null;
+	}
+	$conn_id = '';
+	if ( ! empty( $raw['default_connection']['id'] ) ) {
+		$conn_id = (string) $raw['default_connection']['id'];
+	}
+	if ( '' === $conn_id || empty( $raw['connections'][ $conn_id ] ) || ! is_array( $raw['connections'][ $conn_id ] ) ) {
+		$first = reset( $raw['connections'] );
+		if ( ! is_array( $first ) ) {
+			return null;
+		}
+		$c = $first;
+	} else {
+		$c = $raw['connections'][ $conn_id ];
+	}
+	$email = sanitize_email( (string) ( $c['from_email'] ?? '' ) );
+	if ( '' === $email ) {
+		return null;
+	}
+	return array(
+		'email'        => $email,
+		'name'         => sanitize_text_field( (string) ( $c['from_name'] ?? '' ) ),
+		'reply_to'     => sanitize_email( (string) ( $c['reply_to'] ?? '' ) ),
+		'forced_email' => ! empty( $c['force_from_email'] ) || ! empty( $c['force_from'] ),
+		'forced_name'  => ! empty( $c['force_from_name'] ),
+	);
+}
+
+/**
+ * Read WP Mail SMTP mail.from_* identity.
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ */
+function wi_mail_read_delivery_connection_identity_wp_mail_smtp() {
+	$raw = get_option( 'wp_mail_smtp', array() );
+	if ( ! is_array( $raw ) || empty( $raw['mail'] ) || ! is_array( $raw['mail'] ) ) {
+		return null;
+	}
+	$m = $raw['mail'];
+	$email = sanitize_email( (string) ( $m['from_email'] ?? '' ) );
+	if ( '' === $email ) {
+		return null;
+	}
+	return array(
+		'email'        => $email,
+		'name'         => sanitize_text_field( (string) ( $m['from_name'] ?? '' ) ),
+		'reply_to'     => '',
+		'forced_email' => ! empty( $m['from_email_force'] ),
+		'forced_name'  => ! empty( $m['from_name_force'] ),
+	);
+}
+
+/**
+ * Read FluentSMTP active connection sender identity.
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ */
+function wi_mail_read_delivery_connection_identity_fluentsmtp() {
+	$raw = get_option( 'fluentmail-settings', array() );
+	if ( ! is_array( $raw ) ) {
+		return null;
+	}
+	$connections = array();
+	if ( ! empty( $raw['connections'] ) && is_array( $raw['connections'] ) ) {
+		$connections = $raw['connections'];
+	} elseif ( ! empty( $raw['mappings'] ) && is_array( $raw['mappings'] ) ) {
+		$connections = $raw['mappings'];
+	}
+	if ( empty( $connections ) ) {
+		return null;
+	}
+	$c = reset( $connections );
+	if ( ! is_array( $c ) ) {
+		return null;
+	}
+	$email = sanitize_email( (string) ( $c['sender_email'] ?? $c['from_email'] ?? '' ) );
+	if ( '' === $email ) {
+		return null;
+	}
+	return array(
+		'email'        => $email,
+		'name'         => sanitize_text_field( (string) ( $c['sender_name'] ?? $c['from_name'] ?? '' ) ),
+		'reply_to'     => sanitize_email( (string) ( $c['reply_to'] ?? '' ) ),
+		'forced_email' => ! empty( $c['force_from_email'] ) || ! empty( $c['force_from'] ),
+		'forced_name'  => ! empty( $c['force_from_name'] ),
+	);
+}
+
+/**
+ * Read Post SMTP (Postman) sender identity.
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ */
+function wi_mail_read_delivery_connection_identity_post_smtp() {
+	$raw = get_option( 'postman_options', array() );
+	if ( ! is_array( $raw ) ) {
+		return null;
+	}
+	$email = sanitize_email( (string) ( $raw['sender_email'] ?? $raw['envelope_sender'] ?? '' ) );
+	if ( '' === $email ) {
+		return null;
+	}
+	return array(
+		'email'        => $email,
+		'name'         => sanitize_text_field( (string) ( $raw['sender_name'] ?? '' ) ),
+		'reply_to'     => sanitize_email( (string) ( $raw['reply_to'] ?? '' ) ),
+		'forced_email' => ! empty( $raw['forced_sender_email'] ) || ! empty( $raw['forced_sender'] ),
+		'forced_name'  => ! empty( $raw['forced_sender_name'] ),
+	);
+}
+
+/**
+ * Active mail delivery plugin connection identity (read-only registry).
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ */
+function wi_mail_read_delivery_connection_identity() {
+	$slug = '';
+	if ( function_exists( 'wi_preflight_detect_mail_delivery_plugin' ) ) {
+		$detected = wi_preflight_detect_mail_delivery_plugin();
+		if ( is_array( $detected ) && ! empty( $detected['found'] ) ) {
+			$slug = strtolower( (string) ( $detected['slug'] ?? '' ) );
+		}
+	}
+	if ( '' === $slug ) {
+		$active = get_option( 'active_plugins', array() );
+		if ( is_array( $active ) ) {
+			foreach ( $active as $plugin_file ) {
+				$lower = strtolower( (string) $plugin_file );
+				if ( preg_match( '/suremail|wp-mail-smtp|fluent-smtp|post-smtp|postman-smtp/i', $lower ) ) {
+					$slug = $lower;
+					break;
+				}
+			}
+		}
+	}
+	if ( '' === $slug ) {
+		return null;
+	}
+	if ( false !== strpos( $slug, 'suremail' ) ) {
+		return wi_mail_read_delivery_connection_identity_suremail();
+	}
+	if ( false !== strpos( $slug, 'wp-mail-smtp' ) ) {
+		return wi_mail_read_delivery_connection_identity_wp_mail_smtp();
+	}
+	if ( false !== strpos( $slug, 'fluent' ) ) {
+		return wi_mail_read_delivery_connection_identity_fluentsmtp();
+	}
+	if ( false !== strpos( $slug, 'post-smtp' ) || false !== strpos( $slug, 'postman' ) ) {
+		return wi_mail_read_delivery_connection_identity_post_smtp();
+	}
+	return null;
+}
+
+/**
+ * Effective From after filters + delivery connection merge (plugin-agnostic).
+ *
+ * @return array{email:string,name:string,reply_to:string}
+ */
+function wi_mail_resolve_effective_from() {
+	wi_mail_migrate_legacy_from_identity_once();
+	$seed_email      = wi_mail_get_from_email();
+	$seed_name       = wi_mail_get_from_name();
+	$email           = sanitize_email( apply_filters( 'wp_mail_from', $seed_email ) );
+	$name            = sanitize_text_field( apply_filters( 'wp_mail_from_name', $seed_name ) );
+	if ( '' === $email ) {
+		$email = sanitize_email( get_option( 'admin_email' ) );
+	}
+	if ( '' === $name ) {
+		$name = wp_specialchars_decode( get_bloginfo( 'name', 'display' ), ENT_QUOTES );
+	}
+	$reply    = wi_mail_get_reply_to();
+	$delivery = wi_mail_read_delivery_connection_identity();
+	if ( is_array( $delivery ) ) {
+		$delivery_email = sanitize_email( (string) ( $delivery['email'] ?? '' ) );
+		$delivery_name  = sanitize_text_field( (string) ( $delivery['name'] ?? '' ) );
+		if ( ! empty( $delivery['forced_email'] ) && '' !== $delivery_email ) {
+			$email = $delivery_email;
+		}
+		if ( ! empty( $delivery['forced_name'] ) && '' !== $delivery_name ) {
+			$name = $delivery_name;
+		}
+	}
+	$from = array(
+		'email'    => $email,
+		'name'     => $name,
+		'reply_to' => $reply,
+	);
+	$from = apply_filters( 'wi_mail_effective_from', $from );
+	if ( ! is_array( $from ) ) {
+		$from = array(
+			'email'    => $email,
+			'name'     => $name,
+			'reply_to' => $reply,
+		);
+	}
+	return array(
+		'email'    => sanitize_email( (string) ( $from['email'] ?? $email ) ),
+		'name'     => sanitize_text_field( (string) ( $from['name'] ?? $name ) ),
+		'reply_to' => sanitize_email( (string) ( $from['reply_to'] ?? $reply ) ),
+	);
+}
+
+/**
+ * Identity fingerprint for drift detection: effective From email only (matches "Currently sending as").
+ *
+ * @return string
+ */
+function wi_mail_identity_fingerprint() {
+	$from = wi_mail_resolve_effective_from();
+	return md5( strtolower( (string) $from['email'] ) );
+}
+
+
+/**
+ * Option key for in-flight reminder send claim (live bulk + evergreen per lead).
+ *
+ * @param string $scope       live|eg.
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Evergreen lead row ID (0 for live bulk).
+ * @param int    $slot        Notification slot 1-5.
+ * @return string
+ */
+function wi_mail_send_claim_option_key( $scope, $campaign_id, $lead_id, $slot ) {
+	return 'wi_mcl_' . sanitize_key( (string) $scope ) . '_' . absint( $campaign_id ) . '_' . absint( $lead_id ) . '_' . absint( $slot );
+}
+
+/**
+ * @return int
+ */
+function wi_mail_send_claim_ttl_sec() {
+	return max( 300, (int) apply_filters( 'wi_mail_send_claim_ttl_sec', 2 * HOUR_IN_SECONDS ) );
+}
+
+/**
+ * Atomically claim a reminder wave (prevents parallel cron/AS duplicate sends).
+ *
+ * @param string $scope       live|eg.
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID (0 for live bulk).
+ * @param int    $slot        Slot 1-5.
+ * @return bool True when this process owns the claim.
+ */
+function wi_mail_try_claim_send( $scope, $campaign_id, $lead_id, $slot ) {
+	$key      = wi_mail_send_claim_option_key( $scope, $campaign_id, $lead_id, $slot );
+	$existing = get_option( $key, false );
+	if ( false !== $existing ) {
+		$ts = (int) $existing;
+		if ( $ts > 0 && ( time() - $ts ) < wi_mail_send_claim_ttl_sec() ) {
+			return false;
+		}
+		delete_option( $key );
+	}
+	return (bool) add_option( $key, time(), '', 'no' );
+}
+
+/**
+ * @param string $scope       live|eg.
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID (0 for live bulk).
+ * @param int    $slot        Slot 1-5.
+ */
+function wi_mail_release_send_claim( $scope, $campaign_id, $lead_id, $slot ) {
+	delete_option( wi_mail_send_claim_option_key( $scope, $campaign_id, $lead_id, $slot ) );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @param int $num         Slot 1-5.
+ * @return bool
+ */
+function wi_mail_try_claim_live_notif( $campaign_id, $num ) {
+	return wi_mail_try_claim_send( 'live', $campaign_id, 0, $num );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @param int $num         Slot 1-5.
+ */
+function wi_mail_release_live_notif_claim( $campaign_id, $num ) {
+	wi_mail_release_send_claim( 'live', $campaign_id, 0, $num );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @param int $lead_id     Evergreen lead row ID.
+ * @param int $num         Slot 1-5.
+ * @return bool
+ */
+function wi_mail_try_claim_evergreen_notif( $campaign_id, $lead_id, $num ) {
+	return wi_mail_try_claim_send( 'eg', $campaign_id, $lead_id, $num );
+}
+
+/**
+ * @param int $campaign_id Campaign ID.
+ * @param int $lead_id     Evergreen lead row ID.
+ * @param int $num         Slot 1-5.
+ */
+function wi_mail_release_evergreen_notif_claim( $campaign_id, $lead_id, $num ) {
+	wi_mail_release_send_claim( 'eg', $campaign_id, $lead_id, $num );
+}
+
+/**
+ * @param int    $campaign_id Campaign ID.
+ * @param string $scope       live|eg.
+ * @param int    $slot        Slot 1-5.
+ * @param int    $lead_id     Lead ID for evergreen.
+ * @param int    $log_const   WebinarIgnition_Logs constant.
+ */
+function wi_mail_log_send_claim_skip( $campaign_id, $scope, $slot, $lead_id = 0, $log_const = null ) {
+	if ( ! class_exists( 'WebinarIgnition_Logs' ) ) {
+		return;
+	}
+	if ( null === $log_const ) {
+		$log_const = ( 'eg' === $scope ) ? WebinarIgnition_Logs::AUTO_EMAIL : WebinarIgnition_Logs::LIVE_EMAIL;
+	}
+	$wi_title = function_exists( 'webinarignition_prettifyNotificationTitle' )
+		? webinarignition_prettifyNotificationTitle( (int) $slot )
+		: 'Reminder #' . (int) $slot;
+	$wi_msg = sprintf(
+		/* translators: 1: reminder title, 2: scope (live|eg), 3: lead id or bulk. */
+		__( '%1$s skipped: send already in progress (%2$s, lead %3$d).', 'webinar-ignition' ),
+		$wi_title,
+		$scope,
+		(int) $lead_id
+	);
+	WebinarIgnition_Logs::add( $wi_msg, (int) $campaign_id, $log_const );
+}
+
+/**
+ * Transient option key for in-flight notification send tally (batch chunks).
+ *
+ * @param int $campaign_id Campaign ID.
+ * @param int $num         Notification slot 1-5.
+ * @return string
+ */
+function wi_mail_notif_tally_option_key( $campaign_id, $num ) {
+	return 'wi_mail_notif_tally_' . absint( $campaign_id ) . '_' . absint( $num );
+}
+
+/**
+ * Reset per-wave send tally (start of notification send).
+ *
+ * @param int $campaign_id Campaign ID.
+ * @param int $num         Notification slot.
+ */
+function wi_mail_notif_tally_reset( $campaign_id, $num ) {
+	delete_option( wi_mail_notif_tally_option_key( $campaign_id, $num ) );
+}
+
+/**
+ * Record one recipient send attempt.
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $num         Notification slot.
+ * @param bool   $ok          wp_mail succeeded.
+ * @param string $error       Optional error message.
+ */
+function wi_mail_notif_tally_add( $campaign_id, $num, $ok, $error = '' ) {
+	$key = wi_mail_notif_tally_option_key( $campaign_id, $num );
+	$row = get_option( $key, array() );
+	if ( ! is_array( $row ) ) {
+		$row = array();
+	}
+	if ( ! isset( $row['sent_ok'] ) ) {
+		$row['sent_ok'] = 0;
+	}
+	if ( ! isset( $row['sent_fail'] ) ) {
+		$row['sent_fail'] = 0;
+	}
+	if ( $ok ) {
+		$row['sent_ok']++;
+	} else {
+		$row['sent_fail']++;
+		if ( '' !== (string) $error && function_exists( 'wi_mail_wave_sanitize_error' ) ) {
+			$row['last_error'] = wi_mail_wave_sanitize_error( $error );
+		} elseif ( '' !== (string) $error ) {
+			$row['last_error'] = wp_strip_all_tags( (string) $error );
+		}
+	}
+	update_option( $key, $row, false );
+}
+
+/**
+ * Canonical live schedule fingerprint for per-lead mail dedup.
+ *
+ * @param object $webinar_data Campaign data.
+ * @return string
+ */
+function wi_mail_live_schedule_fingerprint( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return '';
+	}
+	if ( ! empty( $webinar_data->webinar_event_start_gmt ) ) {
+		return (string) $webinar_data->webinar_event_start_gmt;
+	}
+	if ( function_exists( 'wi_mail_notif_live_start_ts' ) ) {
+		$ts = wi_mail_notif_live_start_ts( $webinar_data );
+		if ( null !== $ts ) {
+			return (string) $ts;
+		}
+	}
+	$date = isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '';
+	$time = isset( $webinar_data->webinar_start_time ) ? (string) $webinar_data->webinar_start_time : '';
+	return $date . '|' . $time;
+}
+
+/**
+ * Fingerprint for one live notification slot + current schedule.
+ *
+ * @param object $webinar_data Campaign data.
+ * @param int    $num          Slot 1-5.
+ * @return string
+ */
+function wi_mail_live_notif_fingerprint( $webinar_data, $num ) {
+	$num = (int) $num;
+	$base = wi_mail_live_schedule_fingerprint( $webinar_data );
+	$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	$notif_ts = function_exists( 'wi_mail_notif_slot_notif_ts' ) ? wi_mail_notif_slot_notif_ts( $webinar_data, $num ) : null;
+	return $base . '|' . $date . '|' . $time . '|slot' . $num . '|' . ( null !== $notif_ts ? (string) $notif_ts : '' );
+}
+
+/**
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ * @return string
+ */
+function wi_mail_lead_live_sent_option_key( $campaign_id, $lead_id, $mail_key ) {
+	return 'wi_lms_' . absint( $campaign_id ) . '_' . absint( $lead_id ) . '_' . sanitize_key( (string) $mail_key );
+}
+
+/**
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ * @param string $fingerprint Schedule fingerprint.
+ * @return bool
+ */
+function wi_mail_lead_live_was_sent( $campaign_id, $lead_id, $mail_key, $fingerprint ) {
+	$campaign_id = absint( $campaign_id );
+	$lead_id     = absint( $lead_id );
+	$fingerprint = (string) $fingerprint;
+	if ( $campaign_id < 1 || $lead_id < 1 || '' === $fingerprint ) {
+		return false;
+	}
+	$stored = get_option( wi_mail_lead_live_sent_option_key( $campaign_id, $lead_id, $mail_key ), '' );
+	return (string) $stored === $fingerprint;
+}
+
+/**
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ * @param string $fingerprint Schedule fingerprint.
+ */
+function wi_mail_lead_live_mark_sent( $campaign_id, $lead_id, $mail_key, $fingerprint ) {
+	$campaign_id = absint( $campaign_id );
+	$lead_id     = absint( $lead_id );
+	$fingerprint = (string) $fingerprint;
+	if ( $campaign_id < 1 || $lead_id < 1 || '' === $fingerprint ) {
+		return;
+	}
+	update_option( wi_mail_lead_live_sent_option_key( $campaign_id, $lead_id, $mail_key ), $fingerprint, false );
+}
+
+function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data = null ) {
+	$campaign_id = absint( $campaign_id );
+	$num         = absint( $num );
+	if ( $campaign_id < 1 || $num < 1 || $num > 5 ) {
+		return $webinar_data;
+	}
+
+	$key = wi_mail_notif_tally_option_key( $campaign_id, $num );
+	$row = get_option( $key, array() );
+	if ( ! is_array( $row ) ) {
+		$row = array();
+	}
+	$sent_ok    = isset( $row['sent_ok'] ) ? (int) $row['sent_ok'] : 0;
+	$sent_fail  = isset( $row['sent_fail'] ) ? (int) $row['sent_fail'] : 0;
+	$last_error = isset( $row['last_error'] ) ? (string) $row['last_error'] : '';
+	delete_option( $key );
+
+	if ( ! is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+	}
+	if ( ! is_object( $webinar_data ) ) {
+		return $webinar_data;
+	}
+
+	if ( $sent_ok > 0 ) {
+		$webinar_data->{"email_notiff_sent_at_{$num}"}    = time();
+		$webinar_data->{"email_notiff_sent_count_{$num}"} = $sent_ok;
+		$webinar_data->{"email_notiff_status_{$num}"}     = 'sent';
+		if ( function_exists( 'wi_mail_live_notif_fingerprint' ) ) {
+			$webinar_data->{"email_notiff_sent_fingerprint_{$num}"} = wi_mail_live_notif_fingerprint( $webinar_data, $num );
+		}
+	} elseif ( $sent_fail > 0 ) {
+		$webinar_data->{"email_notiff_last_error_{$num}"} = $last_error;
+		// Keep queued so cron/admin can retry — do not mark sent without deliveries.
+		if ( ! isset( $webinar_data->{"email_notiff_status_{$num}"} ) || 'sent' === $webinar_data->{"email_notiff_status_{$num}"} ) {
+			$webinar_data->{"email_notiff_status_{$num}"} = 'queued';
+		}
+	}
+
+	if ( $sent_fail > 0 && '' !== $last_error ) {
+		$webinar_data->{"email_notiff_last_error_{$num}"} = $last_error;
+	}
+
+	update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );
+	return $webinar_data;
+}

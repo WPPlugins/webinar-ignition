@@ -18,8 +18,12 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	
 }
 
-?> 
-<div class="eventDate fixed-type delayed-dates <?php echo esc_attr( $uid ); ?>"
+?>
+<?php
+	$dateTime     = webinarignition_make_delayed_date( $webinar_data );
+	$wi_delayed_ts = $dateTime instanceof DateTime ? (string) $dateTime->getTimestamp() : '';
+?>
+<div class="eventDate fixed-type delayed-type delayed-dates <?php echo esc_attr( $uid ); ?>" data-wi-type="delayed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" data-wi-delayed-ts="<?php echo esc_attr( $wi_delayed_ts ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
@@ -29,8 +33,6 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	
 	>
 	<?php
-	$dateTime     = webinarignition_make_delayed_date( $webinar_data );
-	$tz_abbr      = $dateTime->format( 'T' );
 	$date_format  = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
 	$delayed_date = wp_date( $date_format, $dateTime->getTimestamp() );
 	?>
@@ -62,26 +64,15 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			<?php endif; ?>
 			>
 		<?php
-		echo esc_html( webinarignition_auto_custom_time( $webinar_data, $webinar_data->auto_time_delayed ) ) . ' ';
-		if ( 'user_specific' !== $webinar_data->delayed_timezone_type ) {
-			echo esc_html( $tz_abbr );
-		} else {
-			?>
-			<div class="user_specific_timezone_name">
-				<?php
-				if ( $webinar_data->auto_timezone_user_specific_name ) {
-					echo esc_html(wp_strip_all_tags($webinar_data->auto_timezone_user_specific_name) );
-				} else {
-					?>
-					<?php esc_attr_e( 'YOUR<br/>TIMEZONE', 'webinar-ignition' ); ?>
-					<?php
-				}
-				?>
-			</div>
-			<?php
-		}
+		echo esc_html( webinarignition_auto_custom_time( $webinar_data, $webinar_data->auto_time_delayed ) );
 		?>
 	</span>
+		<?php
+		$wi_tz_line_path = WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/wi-registrant-tz-line.php';
+		if ( file_exists( $wi_tz_line_path ) ) {
+			include $wi_tz_line_path;
+		}
+		?>
 	</div>
 </div>
 

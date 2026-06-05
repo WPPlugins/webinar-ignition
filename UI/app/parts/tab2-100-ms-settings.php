@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * @var $input_get
  * @var $webinar_data
@@ -23,13 +27,13 @@ $wi_100ms_default_streams       = array(
 	array(
 		'label'         => 'Deutsch',
 		'language_code' => 'de',
-		'hms_role'      => 'viewer-deutsch',
+		'hms_role'      => 'participant-deutsch',
 		'is_default'    => true,
 	),
 	array(
 		'label'         => 'English',
 		'language_code' => 'en',
-		'hms_role'      => 'viewer-english',
+		'hms_role'      => 'participant-english',
 		'is_default'    => false,
 	),
 );
@@ -60,9 +64,31 @@ if ( $wi_100ms_uses_global ) {
 	}
 }
 
-$hundered_ms_templates = array();
-if ( '' !== $hundered_ms_management_token ) {
-	$hundered_ms_templates = WebinarignitionManager::get_100ms_templates( $hundered_ms_management_token );
+// Templates are no longer fetched live on every dashboard load.
+// The dropdown is hydrated from the persistent cache option (last successful
+// "Load templates" click). This avoids a synchronous 100ms API call on every
+// admin page load -- including 401-storms after a 14-day token expiry.
+$hundered_ms_templates = get_option( 'wi_100ms_templates_cache', array() );
+if ( ! is_array( $hundered_ms_templates ) ) {
+	$hundered_ms_templates = array();
+}
+if ( '' !== $hundered_template ) {
+	$has_saved = false;
+	foreach ( $hundered_ms_templates as $tpl ) {
+		if ( isset( $tpl['id'] ) && $tpl['id'] === $hundered_template ) {
+			$has_saved = true;
+			break;
+		}
+	}
+	if ( ! $has_saved ) {
+		array_unshift(
+			$hundered_ms_templates,
+			array(
+				'id'   => $hundered_template,
+				'name' => $hundered_template,
+			)
+		);
+	}
 }
 
 $wi_100ms_template_subdomain_map = get_option( 'wi_100ms_template_subdomain_map', array() );
@@ -72,6 +98,16 @@ if ( ! is_array( $wi_100ms_template_subdomain_map ) ) {
 if ( '' !== $hundered_template && '' !== $hundered_ms_template_subdomain ) {
 	$wi_100ms_template_subdomain_map[ $hundered_template ] = $hundered_ms_template_subdomain;
 }
+
+$wi_100ms_join_roles = function_exists( 'wi_100ms_get_webinar_join_roles' )
+	? wi_100ms_get_webinar_join_roles( $webinar_data )
+	: array(
+		'admin'       => 'host',
+		'participant' => 'guest',
+	);
+$wi_100ms_admin_role_saved       = $wi_100ms_join_roles['admin'];
+$wi_100ms_participant_role_saved = $wi_100ms_join_roles['participant'];
+
 ?>
 <div class="editSection infoSection">
 	<p>
@@ -102,6 +138,11 @@ webinarignition_display_field(
 	<button type="button" class="button" id="wi-100ms-load-templates"><?php esc_html_e( 'Load templates from 100ms', 'webinar-ignition' ); ?></button>
 	<span id="wi-100ms-templates-status" class="description" style="margin-left:8px;"></span>
 </p>
+<p class="description" style="margin: -5px 0 12px;">
+	<?php esc_html_e( 'Management tokens expire after up to 14 days. Generate a new token in the 100ms developer dashboard when loading fails.', 'webinar-ignition' ); ?>
+	<a href="<?php echo esc_url( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::get_100ms_developer_dashboard_url() : 'https://dashboard.100ms.live/developer' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( '100ms developer dashboard', 'webinar-ignition' ); ?></a>
+</p>
+
 <div class="editSection infoSection">
 	<p>
 		<?php
@@ -136,13 +177,58 @@ webinarignition_display_field(
 						continue;
 					}
 					$selected = ( $hundered_template === $template['id'] ) ? 'selected' : '';
-					echo '<option value="' . esc_attr( $template['id'] ) . '" ' . $selected . '>' . esc_html( $template['name'] ?? $template['id'] ) . '</option>';
+					printf( '<option value="%1$s" %2$s>%3$s</option>', esc_attr( $template['id'] ), selected( $hundered_template, $template['id'], false ), esc_html( $template['name'] ?? $template['id'] ) );
 				}
 			}
 			?>
 		</select>
 	</div>
 </div>
+<div class="editSection wi-100ms-template-insights-wrap" id="wi-100ms-template-insights" style="display:none;">
+	<style>
+		.wi-100ms-template-insights-wrap .wi-100ms-insights-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+		.wi-100ms-template-insights-wrap .wi-100ms-insights-table th,
+		.wi-100ms-template-insights-wrap .wi-100ms-insights-table td { border: 1px solid #dcdcde; padding: 6px 8px; text-align: left; font-size: 13px; }
+		.wi-100ms-template-insights-wrap .wi-100ms-insights-warn { color: #b32d2e; margin: 6px 0; }
+	</style>
+	<div class="inputTitle">
+		<div class="inputTitleCopy"><?php esc_html_e( 'Template roles (from 100ms)', 'webinar-ignition' ); ?></div>
+	</div>
+	<div class="inputSection">
+		<p class="description" id="wi-100ms-template-mode-line"></p>
+		<div class="wi-100ms-join-roles" id="wi-100ms-join-roles" style="margin:10px 0 14px;">
+			<p class="description"><?php esc_html_e( 'Publish, chat, and devices are configured in your 100ms template. WebinarIgnition only assigns which role name each person joins with (defaults: host for admins, guest for participants).', 'webinar-ignition' ); ?></p>
+			<p class="description"><?php esc_html_e( 'For multiple languages, create matching roles in 100ms (e.g. participant-deutsch) and pick them in the room switcher below.', 'webinar-ignition' ); ?></p>
+			<p style="margin:8px 0 6px;">
+				<label for="wi_100ms_admin_role"><strong><?php esc_html_e( 'Admin join role', 'webinar-ignition' ); ?></strong></label><br>
+				<select name="wi_100ms_admin_role" id="wi_100ms_admin_role" class="form-control" style="max-width:320px;">
+					<option value="<?php echo esc_attr( $wi_100ms_admin_role_saved ); ?>" selected><?php echo esc_html( $wi_100ms_admin_role_saved ); ?></option>
+				</select>
+			</p>
+			<p style="margin:8px 0 6px;">
+				<label for="wi_100ms_participant_role"><strong><?php esc_html_e( 'Participant join role', 'webinar-ignition' ); ?></strong></label><br>
+				<select name="wi_100ms_participant_role" id="wi_100ms_participant_role" class="form-control" style="max-width:320px;">
+					<option value="<?php echo esc_attr( $wi_100ms_participant_role_saved ); ?>" selected><?php echo esc_html( $wi_100ms_participant_role_saved ); ?></option>
+				</select>
+			</p>
+			<p class="description" id="wi-100ms-join-role-publish-hint"></p>
+		</div>
+		<p class="description" id="wi-100ms-chat-explainer" style="display:none;"></p>
+		<table class="wi-100ms-insights-table" id="wi-100ms-roles-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Role', 'webinar-ignition' ); ?></th>
+					<th><?php esc_html_e( 'Publish', 'webinar-ignition' ); ?></th>
+					<th><?php esc_html_e( 'Chat (expected)', 'webinar-ignition' ); ?></th>
+					<th><?php esc_html_e( 'Notes', 'webinar-ignition' ); ?></th>
+				</tr>
+			</thead>
+			<tbody></tbody>
+		</table>
+		<div id="wi-100ms-insights-warnings"></div>
+	</div>
+</div>
+
 <div class="editSection infoSection">
 	<p>
 		<?php
@@ -170,21 +256,26 @@ webinarignition_display_field(
 		<div class="inputTitleCopy"><?php esc_html_e( 'Room switcher', 'webinar-ignition' ); ?></div>
 	</div>
 	<div class="inputSection">
-		<p class="description" style="margin-top: 0;">
-			<?php
-			esc_html_e(
-				'Optional: show room buttons in the live room. Use them for breakout rooms with different languages, topics, or levels. The matching 100ms roles must exist in the selected 100ms template; WebinarIgnition stores the room codes after saving.',
-				'webinar-ignition'
-			);
-			?>
-		</p>
 		<label>
-			<input type="checkbox" name="wi_100ms_multilingual_enabled" value="yes" <?php checked( $wi_100ms_multilingual_enabled ); ?>>
-			<?php esc_html_e( 'Show room switcher in the 100ms live room', 'webinar-ignition' ); ?>
+			<input type="checkbox" name="wi_100ms_multilingual_enabled" id="wi_100ms_multilingual_enabled" value="yes" <?php checked( $wi_100ms_multilingual_enabled ); ?>>
+			<?php esc_html_e( 'Enable and show room switcher in the 100ms live room', 'webinar-ignition' ); ?>
 		</label>
+		<div class="wi-100ms-room-switcher-panel" id="wi-100ms-room-switcher-extras"<?php echo $wi_100ms_multilingual_enabled ? '' : ' style="display:none;"'; ?>>
+			<p class="description" style="margin-top: 10px;">
+				<?php
+				esc_html_e(
+					'Optional: show room buttons in the live room for multiple languages or breakout rooms. Room role rows are saved as a draft when you enable the switcher; they only affect the live room and join codes when this option is enabled. Admin and participant join roles (host/guest) always apply when the switcher is off.',
+					'webinar-ignition'
+				);
+				?>
+			</p>
+			<p style="margin-top:10px;">
+				<button type="button" class="button button-secondary" id="wi-100ms-apply-suggested-roles"><?php esc_html_e( 'Apply suggested roles', 'webinar-ignition' ); ?></button>
+			</p>
+		</div>
 	</div>
 </div>
-<div class="editSection infoSection" style="margin-top: 12px;">
+<div class="editSection infoSection wi-100ms-room-switcher-panel" id="wi-100ms-recreate-room-section" style="margin-top: 12px;<?php echo $wi_100ms_multilingual_enabled ? '' : ' display: none;'; ?>">
 	<p>
 		<strong><?php esc_html_e( 'Recreate 100ms room and codes', 'webinar-ignition' ); ?></strong><br>
 		<?php esc_html_e( 'Use this after changing roles in the 100ms template. WebinarIgnition will create a fresh 100ms room and detect the new role codes on save.', 'webinar-ignition' ); ?>
@@ -217,7 +308,7 @@ webinarignition_display_field(
 		});
 	</script>
 </div>
-<div class="editSection wi-100ms-language-roles-section">
+<div class="editSection wi-100ms-language-roles-section wi-100ms-room-switcher-panel" id="wi-100ms-language-roles-section"<?php echo $wi_100ms_multilingual_enabled ? '' : ' style="display:none;"'; ?>>
 	<style>
 		.wi-100ms-language-roles {
 			max-width: 100%;

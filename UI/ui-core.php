@@ -49,7 +49,7 @@ function webinarignition_display_field(
     ?>" id="<?php 
     echo esc_attr( $id );
     ?>" value="<?php 
-    echo ( !empty( $data ) ? esc_attr( stripcslashes( $data ) ) : '' );
+    echo ( null !== $data && '' !== (string) $data ? esc_attr( stripcslashes( (string) $data ) ) : '' );
     ?>" <?php 
     echo wp_kses_post( $attr_string );
     ?>>
@@ -458,8 +458,27 @@ function webinarignition_display_textarea(
     $title,
     $id,
     $help,
-    $placeholder
+    $placeholder,
+    $attr = array()
 ) {
+    if ( !is_array( $attr ) ) {
+        $attr = array();
+    }
+    if ( function_exists( 'wi_is_campaign_admin_code_field' ) && wi_is_campaign_admin_code_field( $id ) ) {
+        static $wi_admin_code_notice_shown = false;
+        if ( !$wi_admin_code_notice_shown && function_exists( 'wi_user_can_edit_campaign_admin_code' ) && !wi_user_can_edit_campaign_admin_code() && function_exists( 'wi_campaign_admin_code_capability_notice_html' ) ) {
+            echo wp_kses_post( wi_campaign_admin_code_capability_notice_html() );
+            $wi_admin_code_notice_shown = true;
+        }
+        if ( function_exists( 'wi_user_can_edit_campaign_admin_code' ) && !wi_user_can_edit_campaign_admin_code() ) {
+            $attr['readonly'] = 'readonly';
+        }
+    }
+    $attr_strings = array();
+    foreach ( $attr as $attr_name => $attr_value ) {
+        $attr_strings[] = esc_attr( $attr_name ) . '="' . esc_attr( (string) $attr_value ) . '"';
+    }
+    $attr_string = implode( ' ', $attr_strings );
     ?>
 	<div class="editSection">
 
@@ -479,7 +498,9 @@ function webinarignition_display_textarea(
     echo esc_html( $placeholder );
     ?>" id="<?php 
     echo esc_attr( $id );
-    ?>" class="inputTextarea elem"><?php 
+    ?>" class="inputTextarea elem" <?php 
+    echo ( $attr_string ? wp_kses_post( $attr_string ) : '' );
+    ?>><?php 
     echo ( isset( $data ) ? esc_textarea( $data ) : '' );
     ?></textarea>
 		</div>

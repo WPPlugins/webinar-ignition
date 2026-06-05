@@ -35,6 +35,69 @@ function wi_webinar_uses_100ms_video_integration( $webinar_data ) {
 	return false;
 }
 
+
+/**
+ * Whether a live webinar with a non-100ms source should auto-use Chat Q&A.
+ *
+ * @param object|null $webinar_data Webinar option object.
+ * @return bool
+ */
+function wi_should_auto_enable_live_chat_qa( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return false;
+	}
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+		return false;
+	}
+	if ( function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Auto-enable Chat Q&A for live non-100ms webinars on create or 100ms to non-100ms save.
+ *
+ * @param object|null $webinar_data Webinar option object.
+ * @param array       $args {
+ *   @type string      $context           create_new|create_ailive|save
+ *   @type object|null $old_webinar_data  Prior campaign object (save).
+ *   @type string      $posted_webinar_qa Posted webinar_qa on save.
+ * }
+ * @return object|null
+ */
+function wi_apply_auto_live_chat_qa_for_non_100ms( $webinar_data, $args = array() ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return $webinar_data;
+	}
+	$context = isset( $args['context'] ) ? sanitize_key( (string) $args['context'] ) : '';
+	$allowed = array( 'create_new', 'create_ailive', 'save' );
+	if ( ! in_array( $context, $allowed, true ) ) {
+		return $webinar_data;
+	}
+	if ( 'save' === $context ) {
+		$old = isset( $args['old_webinar_data'] ) && is_object( $args['old_webinar_data'] ) ? $args['old_webinar_data'] : null;
+		if ( ! $old ) {
+			return $webinar_data;
+		}
+		$was_100ms = function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $old );
+		if ( ! $was_100ms || ! wi_should_auto_enable_live_chat_qa( $webinar_data ) ) {
+			return $webinar_data;
+		}
+	} elseif ( ! wi_should_auto_enable_live_chat_qa( $webinar_data ) ) {
+		return $webinar_data;
+	}
+	$posted_qa = isset( $args['posted_webinar_qa'] ) ? trim( (string) $args['posted_webinar_qa'] ) : '';
+	if ( 'hide' === $posted_qa ) {
+		return $webinar_data;
+	}
+	$current_qa = isset( $webinar_data->webinar_qa ) ? trim( (string) $webinar_data->webinar_qa ) : '';
+	if ( '' === $current_qa || 'hide' === $current_qa ) {
+		$webinar_data->webinar_qa = 'chat';
+	}
+	return $webinar_data;
+}
+
 /**
  * Value for hidden fields / JS: legacy "video_sdk" rows read as 100ms.
  *
@@ -236,6 +299,95 @@ function wi_100ms_try_refresh_room_meeting_codes( &$webinar_data ) {
 }
 
 /**
+ * Whether the current user should join with the host (admin) meeting code.
+ *
+ * @return bool
+ */
+function wi_100ms_is_host_context() {
+	return current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' );
+}
+
+/**
+ * Build multilingual stream rows for live embed / WI_HMS (attendee + host codes).
+ *
+ * @param object $webinar_data     Webinar option object.
+ * @param string $admin_room_code  Host meeting code fallback for each stream.
+ * @return array<int, array<string, mixed>>
+ */
+function wi_100ms_get_language_streams_for_embed( $webinar_data, $admin_room_code = '' ) {
+	$streams = array();
+	if ( ! is_object( $webinar_data ) ) {
+		return $streams;
+	}
+	if ( empty( $webinar_data->wi_100ms_multilingual_enabled ) || 'yes' !== (string) $webinar_data->wi_100ms_multilingual_enabled ) {
+		return $streams;
+	}
+	if ( empty( $webinar_data->wi_100ms_language_streams ) || ! is_array( $webinar_data->wi_100ms_language_streams ) ) {
+		return $streams;
+	}
+	$admin_room_code = trim( (string) $admin_room_code );
+	foreach ( $webinar_data->wi_100ms_language_streams as $wi_language_stream ) {
+		if ( ! is_array( $wi_language_stream ) || empty( $wi_language_stream['label'] ) || empty( $wi_language_stream['hms_attendee_code'] ) ) {
+			continue;
+		}
+		$host_code = '';
+		if ( ! empty( $wi_language_stream['hms_admin_code'] ) ) {
+			$host_code = sanitize_text_field( (string) $wi_language_stream['hms_admin_code'] );
+		}
+		if ( '' === $host_code ) {
+			$host_code = $admin_room_code;
+		}
+		$streams[] = array(
+			'label'        => sanitize_text_field( $wi_language_stream['label'] ),
+			'languageCode' => isset( $wi_language_stream['language_code'] ) ? sanitize_key( $wi_language_stream['language_code'] ) : '',
+			'role'         => isset( $wi_language_stream['hms_role'] ) ? sanitize_key( $wi_language_stream['hms_role'] ) : '',
+			'roomCode'     => sanitize_text_field( (string) $wi_language_stream['hms_attendee_code'] ),
+			'hostRoomCode' => $host_code,
+			'isDefault'    => ! empty( $wi_language_stream['is_default'] ),
+		);
+	}
+	return $streams;
+}
+
+/**
+ * Resolve the 100ms meeting code for embed (host keeps admin code; attendees use language stream).
+ *
+ * @param object $webinar_data     Webinar option object.
+ * @param bool   $is_host_context  True for site admin / editor host join.
+ * @param array  $language_streams Optional pre-built streams from wi_100ms_get_language_streams_for_embed().
+ * @return string
+ */
+function wi_100ms_resolve_meeting_code( $webinar_data, $is_host_context, $language_streams = array() ) {
+	$admin_meeting_code    = '';
+	$attendee_meeting_code = '';
+	if ( is_object( $webinar_data ) ) {
+		$admin_meeting_code    = isset( $webinar_data->admin_meeting_code ) && ! empty( $webinar_data->admin_meeting_code ) ? trim( (string) $webinar_data->admin_meeting_code ) : '';
+		$attendee_meeting_code = isset( $webinar_data->attendee_meeting_code ) && ! empty( $webinar_data->attendee_meeting_code ) ? trim( (string) $webinar_data->attendee_meeting_code ) : '';
+	}
+	if ( $is_host_context ) {
+		$meeting_code = '' !== $admin_meeting_code ? $admin_meeting_code : $attendee_meeting_code;
+	} else {
+		$meeting_code = $attendee_meeting_code;
+	}
+	if ( empty( $language_streams ) && function_exists( 'wi_100ms_get_language_streams_for_embed' ) ) {
+		$language_streams = wi_100ms_get_language_streams_for_embed( $webinar_data, $admin_meeting_code );
+	}
+	if ( ! empty( $language_streams ) && ! $is_host_context ) {
+		$wi_default_language_stream = $language_streams[0];
+		foreach ( $language_streams as $wi_language_stream ) {
+			if ( ! empty( $wi_language_stream['isDefault'] ) ) {
+				$wi_default_language_stream = $wi_language_stream;
+				break;
+			}
+		}
+		if ( ! empty( $wi_default_language_stream['roomCode'] ) ) {
+			$meeting_code = (string) $wi_default_language_stream['roomCode'];
+		}
+	}
+	return (string) $meeting_code;
+}
+
+/**
  * Print 100ms live loader as ES module.
  *
  * @param string $tag    Script tag HTML.
@@ -270,21 +422,16 @@ function wi_100ms_ajax_fetch_templates() {
 		wp_send_json_error( array( 'message' => 'Server error' ), 500 );
 	}
 	$templates = WebinarignitionManager::get_100ms_templates( $token );
-	if ( false === $templates ) {
-		wp_send_json_error( array( 'message' => 'Request failed' ), 502 );
-	}
-	$out = array();
-	if ( is_array( $templates ) ) {
-		foreach ( $templates as $t ) {
-			if ( ! empty( $t['id'] ) ) {
-				$out[] = array(
-					'id'   => (string) $t['id'],
-					'name' => isset( $t['name'] ) ? (string) $t['name'] : (string) $t['id'],
-				);
-			}
+	if ( is_wp_error( $templates ) ) {
+		if ( function_exists( 'wi_100ms_send_management_api_error' ) ) {
+			wi_100ms_send_management_api_error( $templates );
 		}
+		wp_send_json_error( array( 'message' => $templates->get_error_message(), 'code' => $templates->get_error_code() ), 502 );
 	}
-	wp_send_json_success( array( 'templates' => $out ) );
+	$out = function_exists( 'wi_100ms_format_templates_for_admin' )
+		? wi_100ms_format_templates_for_admin( $templates )
+		: array();
+	wp_send_json_success( array( 'templates' => $out, 'count' => count( $out ) ) );
 }
 add_action( 'wp_ajax_wi_100ms_fetch_templates', 'wi_100ms_ajax_fetch_templates' );
 

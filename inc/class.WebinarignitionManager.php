@@ -85,6 +85,14 @@ class WebinarignitionManager {
 		if ( is_object( $webinar_data ) && class_exists( 'WiEventSchedule' ) ) {
 			$webinar_data = WiEventSchedule::ensure_legacy_fields( $webinar_data, $id );
 		}
+		if ( is_object( $webinar_data ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
+			if ( isset( $webinar_data->live_ctas ) ) {
+				$webinar_data->live_ctas = wi_webinarignition_normalize_live_ctas( $webinar_data->live_ctas );
+			}
+			if ( function_exists( 'wi_webinarignition_ensure_live_cta_defaults' ) ) {
+				wi_webinarignition_ensure_live_cta_defaults( $webinar_data );
+			}
+		}
 		return $webinar_data;
 	}
 		public static function wi_ics_offset( int $seconds ): string {
@@ -235,43 +243,122 @@ class WebinarignitionManager {
 		return is_array( $response_body ) ? $response_body : false;
 	}
 
-	public static function get_100ms_templates( $bearer_token) {
-		$all_templates = [];
-		$base_url = 'https://api.100ms.live/v2/templates';
-		$limit = 50;
-		$start = '';
+	/**
+	 * 100ms management token developer dashboard (new token).
+	 *
+	 * @return string
+	 */
+	public static function get_100ms_developer_dashboard_url() {
+		return 'https://dashboard.100ms.live/developer';
+	}
+
+	/**
+	 * GET helper for 100ms management API.
+	 *
+	 * @param string $url          Full API URL.
+	 * @param string $bearer_token Management token.
+	 * @param int    $timeout      Request timeout seconds.
+	 * @return array|WP_Error Body array on success, WP_Error on failure.
+	 */
+	public static function remote_get_100ms( $url, $bearer_token, $timeout = 20 ) {
+		if ( empty( $bearer_token ) || empty( $url ) ) {
+			return new WP_Error( 'request_failed', __( 'Request failed', 'webinar-ignition' ) );
+		}
+
+		$response = wp_remote_get(
+			$url,
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $bearer_token,
+					'Content-Type'  => 'application/json',
+				),
+				'timeout' => (int) $timeout,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'request_failed', $response->get_error_message() );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		if ( in_array( $code, array( 401, 403 ), true ) ) {
+			return new WP_Error(
+				'token_expired',
+				__( 'Token expired. Generate a new management token and paste it above.', 'webinar-ignition' ),
+				array(
+					'status'        => $code,
+					'developer_url' => self::get_100ms_developer_dashboard_url(),
+				)
+			);
+		}
+
+		if ( $code < 200 || $code >= 300 ) {
+			return new WP_Error(
+				'request_failed',
+				__( 'Request failed', 'webinar-ignition' ),
+				array( 'status' => $code )
+			);
+		}
+
+		return is_array( $body ) ? $body : array();
+	}
+
+	/**
+	 * List 100ms templates (management API).
+	 *
+	 * Only called on demand (admin clicks "Load templates" button). The
+	 * persistent option wi_100ms_templates_cache (updated by the AJAX
+	 * handler) feeds the dropdown on regular dashboard loads, so the admin
+	 * dashboard never hits the 100ms API just to render the settings tab.
+	 *
+	 * @param string $bearer_token Management token.
+	 * @return array|WP_Error List of template rows or WP_Error.
+	 */
+	public static function get_100ms_templates( $bearer_token ) {
+		$all_templates = array();
+		$base_url      = 'https://api.100ms.live/v2/templates';
+		$limit         = 50;
+		$start         = '';
 
 		do {
 			$url = $base_url . '?limit=' . $limit;
 			if ( ! empty( $start ) ) {
-				$url .= '&start=' . $start;
+				$url .= '&start=' . rawurlencode( (string) $start );
 			}
 
-			$response = wp_remote_get( $url, [
-				'headers' => [
-					'Authorization' => 'Bearer ' . $bearer_token,
-					'Content-Type'  => 'application/json',
-				],
-				'timeout' => 20,
-			] );
-
-			if ( is_wp_error( $response ) ) {
-				return false;
+			$body = self::remote_get_100ms( $url, $bearer_token, 20 );
+			if ( is_wp_error( $body ) ) {
+				return $body;
 			}
 
-			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-			if ( empty( $body['data'] ) ) {
+			if ( empty( $body['data'] ) || ! is_array( $body['data'] ) ) {
 				break;
 			}
 
 			$all_templates = array_merge( $all_templates, $body['data'] );
-			$start = isset( $body['last'] ) ? $body['last'] : null;
-
+			$start         = isset( $body['last'] ) ? $body['last'] : null;
 		} while ( $start );
-		// Search for the template by name
 
-		return $all_templates; // Not found
+		return $all_templates;
+	}
+
+	/**
+	 * Fetch one 100ms template including roles.
+	 *
+	 * @param string $bearer_token Management token.
+	 * @param string $template_id  Template ID.
+	 * @return array|WP_Error Template body or WP_Error.
+	 */
+	public static function get_100ms_template( $bearer_token, $template_id ) {
+		$template_id = trim( (string) $template_id );
+		if ( '' === $template_id ) {
+			return new WP_Error( 'request_failed', __( 'Missing template ID', 'webinar-ignition' ) );
+		}
+
+		$url = 'https://api.100ms.live/v2/templates/' . rawurlencode( $template_id );
+		return self::remote_get_100ms( $url, $bearer_token, 20 );
 	}
 
 	public static function webinarignition_trimObject($input) {
@@ -1587,9 +1674,15 @@ class WebinarignitionManager {
 		} elseif ( 'replay' === $page_type ) {
 			$page_id = isset( $webinar_data->custom_replay_page ) ? absint( $webinar_data->custom_replay_page ) : 0;
 		} elseif ( 'thank_you' === $page_type || 'thankyou' === $page_type ) {
-				if(!array_key_exists('googlecalendarA', $_GET) && !array_key_exists('googlecalendar', $_GET) && !array_key_exists('icsA', $_GET) && !array_key_exists('ics', $_GET)){
-				$page_id = isset( $webinar_data->custom_thankyou_page ) ? absint( $webinar_data->custom_thankyou_page ) : 0;
-			}
+				if ( ! array_key_exists( 'googlecalendarA', $_GET ) && ! array_key_exists( 'googlecalendar', $_GET ) && ! array_key_exists( 'icsA', $_GET ) && ! array_key_exists( 'ics', $_GET ) ) {
+					$page_id = isset( $webinar_data->custom_thankyou_page ) ? absint( $webinar_data->custom_thankyou_page ) : 0;
+				}
+				if ( is_object( $webinar_data ) && ! empty( $webinar_data->id ) && function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_data->id ) && function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ) {
+					$_wi_resolved_ty = (int) wi_resolve_campaign_thankyou_page_id( $webinar_data );
+					if ( $_wi_resolved_ty > 0 ) {
+						$page_id = $_wi_resolved_ty;
+					}
+				}
 		}
 
 		if ( is_array( $page_id ) ) {

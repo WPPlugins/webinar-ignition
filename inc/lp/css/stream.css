@@ -1585,6 +1585,28 @@ body#webinarignition_console {
     transform: translateY(-50%);
 }
 
+/* Live console CTA — copy/delete visible when accordion collapsed */
+.webinarignition .auto_action_header .wi-cta-header-actions {
+    position: absolute;
+    right: 42px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 2;
+}
+.webinarignition .auto_action_header .wi-cta-header-actions .btn {
+    float: none;
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.3;
+}
+.webinarignition .auto_action_header h4 {
+    padding-right: 200px;
+}
+
+
 .additional_auto_action_control {
     padding-top: 20px;
 }

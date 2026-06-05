@@ -83,16 +83,15 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 		echo 's1.async=true;' . "\n";
 		echo 's1.src=' . wp_json_encode( $embed_url, JSON_UNESCAPED_SLASHES ) . ';' . "\n";
 		echo 's1.charset="UTF-8";' . "\n";
-		echo 's1.setAttribute("crossorigin","*");' . "\n";
 		echo 's0.parentNode.insertBefore(s1,s0);' . "\n";
 		echo '})();' . "\n";
 		echo '</script>' . "\n";
 
 		echo '<div id="wi-tawk-hide" class="wi-tawk-hide-pill" style="position:fixed;z-index:2147483646;right:12px;font:13px/1.35 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif">';
-		echo '<button type="button" class="wi-tawk-hide-toggle" data-wi-tawk-toggle style="background:#fff;border:1px solid #c3c4c7;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);color:#1d2327">' . $label_toggle . ' <span aria-hidden="true">▾</span></button>';
+		echo '<button type="button" class="wi-tawk-hide-toggle" data-wi-tawk-toggle style="background:#fff;border:1px solid #c3c4c7;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);color:#1d2327">' . esc_html( $label_toggle ) . ' <span aria-hidden="true">▾</span></button>';
 		echo '<div data-wi-tawk-menu hidden class="wi-tawk-hide-menu" style="margin-top:6px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:4px;display:none;flex-direction:column;min-width:180px">';
-		echo '<button type="button" data-wi-tawk-hide="24h" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . $label_24h . '</button>';
-		echo '<button type="button" data-wi-tawk-hide="forever" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . $label_forever . '</button>';
+		echo '<button type="button" data-wi-tawk-hide="24h" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . esc_html( $label_24h ) . '</button>';
+		echo '<button type="button" data-wi-tawk-hide="forever" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . esc_html( $label_forever ) . '</button>';
 		echo '</div></div>' . "\n";
 		echo '<style>.wi-tawk-hide-opt:hover{background:#f0f0f1!important}.wi-tawk-hide-pill{top:12px} body.admin-bar .wi-tawk-hide-pill,body.wp-admin .wi-tawk-hide-pill{top:calc(32px + 1cm)}</style>' . "\n";
 		echo '<script type="text/javascript">' . "\n";

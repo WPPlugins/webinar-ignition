@@ -101,7 +101,7 @@ class WebinarIgnition_Theme_Manager {
 
     /**
      * Blocksy Companion Pro resolves blocksy_get_wp_parent_theme() as Blocksy\Editor\blocksy_get_wp_parent_theme.
-     * PHP does not allow a second namespace {} block in this file, so the namespaced function is registered via eval().
+     * PHP does not allow a second namespace {} block in this file; load inc/wi-blocksy-editor-namespace-stub.php instead.
      */
     private static function register_blocksy_editor_namespace_stub() {
         static $done = false;
@@ -112,19 +112,12 @@ class WebinarIgnition_Theme_Manager {
         if ( function_exists( 'Blocksy\Editor\blocksy_get_wp_parent_theme' ) ) {
             return;
         }
-        $code = <<<'WI_BLOCKSY_EDITOR_STUB'
-namespace Blocksy\Editor {
-    if ( ! function_exists( __NAMESPACE__ . '\blocksy_get_wp_parent_theme' ) ) {
-        function blocksy_get_wp_parent_theme( $a = null, $b = null, $c = null ) {
-            if ( \function_exists( 'blocksy_get_wp_parent_theme' ) ) {
-                return \call_user_func_array( 'blocksy_get_wp_parent_theme', \func_get_args() );
-            }
-            return \wp_get_theme();
+        $stub = defined( 'WEBINARIGNITION_PATH' )
+            ? WEBINARIGNITION_PATH . 'inc/wi-blocksy-editor-namespace-stub.php'
+            : dirname( __DIR__ ) . '/inc/wi-blocksy-editor-namespace-stub.php';
+        if ( is_readable( $stub ) ) {
+            require_once $stub;
         }
-    }
-}
-WI_BLOCKSY_EDITOR_STUB;
-        eval( $code ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- single-file substitute for a dedicated namespaced stub script.
     }
 
     /**
@@ -2120,7 +2113,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         if ( $done ) {
             return;
         }
-        $compact_css = self::get_compact_color_vars_css( '.wi-sc-form-wrap,.wi_grid_container' );
+        $compact_css = self::get_compact_color_vars_css( '.wi-sc-form-wrap,.wi_grid_container,.wi-ty-countdown-host' );
         if ( $compact_css === '' ) {
             return;
         }
@@ -2128,6 +2121,23 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         wp_register_style( 'wi-gb-sc-compact-footer', false, [], false );
         wp_enqueue_style( 'wi-gb-sc-compact-footer' );
         wp_add_inline_style( 'wi-gb-sc-compact-footer', $compact_css );
+        // #region agent log
+        if ( function_exists( 'wp_json_encode' ) ) {
+            $wi_dbg = array(
+                'sessionId'    => '0bd2cb',
+                'hypothesisId' => 'H550',
+                'runId'        => 'php-footer-compact',
+                'location'     => 'block-editor-theme-override.php:enqueue_gb_sc_custom_compact_in_footer',
+                'message'      => 'compact inline style enqueued',
+                'data'         => array(
+                    'scope_has_countdown_host' => ( false !== strpos( $compact_css, '.wi-ty-countdown-host' ) ),
+                    'css_len'                  => strlen( $compact_css ),
+                ),
+                'timestamp'    => (int) round( microtime( true ) * 1000 ),
+            );
+            @file_put_contents( sys_get_temp_dir() . '/wi-debug-0bd2cb.log', wp_json_encode( $wi_dbg ) . "\n", FILE_APPEND );
+        }
+        // #endregion
     }
 
     /**
@@ -3349,6 +3359,34 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
     }
 
     /**
+     * Extra host class for `[wi_webinar_block]` so CSS can scope width rails (26rem/560px) to registration only.
+     * Uses the canonical `page` bucket from `WebinarignitionPowerupsShortcodes::webinarignition_get_available_shortcodes()`.
+     *
+     * @param array $attr Parsed shortcode attributes.
+     * @return string Space-prefixed class list or empty string.
+     */
+    private static function wi_sc_webinar_block_stack_modifier( array $attr ): string {
+        if ( ! class_exists( 'WebinarignitionPowerupsShortcodes' ) || ! is_callable( array( 'WebinarignitionPowerupsShortcodes', 'webinarignition_get_available_shortcodes' ) ) ) {
+            return '';
+        }
+        $block = isset( $attr['block'] ) ? sanitize_key( (string) $attr['block'] ) : '';
+        if ( '' === $block ) {
+            return '';
+        }
+        $map = WebinarignitionPowerupsShortcodes::webinarignition_get_available_shortcodes();
+        if ( empty( $map[ $block ]['page'] ) || ! is_string( $map[ $block ]['page'] ) ) {
+            return '';
+        }
+        $page    = sanitize_key( (string) $map[ $block ]['page'] );
+        $allowed = array( 'registration', 'thankyou', 'replay', 'webinar', 'global' );
+        if ( ! in_array( $page, $allowed, true ) ) {
+            return '';
+        }
+
+        return ' wi-sc-hosted--wi-stack-' . $page;
+    }
+
+    /**
      * Frontend: small corner controls on WI shortcode output for users who can edit theme styles.
      *
      * @param string $output Shortcode HTML.
@@ -3371,7 +3409,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         // duplicates on TY/preview pages only add visual noise. webinarignition_footer: gear only, not deduped by id.
 
         $stack       = '';
-        $fab_style   = 'display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.25);text-decoration:none;line-height:0;';
+        $fab_style   = 'display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#0f172a;color:#fff;border:2px solid #ffc107;box-shadow:0 0 0 1px rgba(255,193,7,.35),0 4px 14px rgba(15,23,42,.45);text-decoration:none;line-height:0;box-sizing:border-box;';
         $stack_parts = '';
 
         $page_id_fab = 0;
@@ -3400,7 +3438,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
                     $styles_url = $raw_edit ? esc_url( $raw_edit ) : esc_url( admin_url( 'edit.php?post_type=page' ) );
                     $styles_lbl = esc_attr__( 'Edit page', 'webinar-ignition' );
                 }
-                $svg_styles = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>';
+                $svg_styles = '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>';
                 $styles_a   = '<a class="wi-sc-design-styles" href="' . $styles_url . '" target="_blank" rel="noopener noreferrer" title="' . $styles_lbl . '" aria-label="' . $styles_lbl . '" style="' . $fab_style . '">' . $svg_styles . '</a>';
 
                 $stack_parts .= $styles_a;
@@ -3427,7 +3465,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
                 $gear_lbl = esc_attr__( 'WebinarIgnition Settings', 'webinar-ignition' );
             }
             if ( $gear_url !== '' && $gear_lbl !== '' ) {
-                $svg_gear = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+                $svg_gear = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
                 $stack_parts .= '<a class="wi-sc-design-settings" href="' . esc_url( $gear_url ) . '" target="_blank" rel="noopener noreferrer" title="' . $gear_lbl . '" aria-label="' . $gear_lbl . '" style="' . $fab_style . '">' . $svg_gear . '</a>';
             }
         }
@@ -3449,7 +3487,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         if ( 'wi_grid' === $tag ) {
             $wi_sc_host_modifier = ' wi-sc-hosted--wi-grid';
         } elseif ( 'wi_webinar_block' === $tag ) {
-            $wi_sc_host_modifier = ' wi-sc-hosted--wi-webinar-block';
+            $wi_sc_host_modifier = ' wi-sc-hosted--wi-webinar-block' . self::wi_sc_webinar_block_stack_modifier( $attr );
         } elseif ( 'webinarignition_footer' === $tag ) {
             $wi_sc_host_modifier = ' wi-sc-hosted--wi-footer';
         }
@@ -3459,7 +3497,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             // (e.g. on gb_sc_custom / SC-Only pages where asset minimisation removes the CSS file).
             // z-index must exceed .wi-sc-admin-hint (999999) so the icons float above the hint box.
             $stack_style = 'position:absolute;top:8px;right:8px;z-index:1000001;'
-                . 'display:flex;flex-direction:column;align-items:flex-end;gap:5px;';
+                . 'display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
             $icon_col = '<div class="wi-sc-design-stack" style="' . $stack_style . '">' . $stack_parts . '</div>';
             return '<div class="wi-sc-hosted wi-sc-hosted--admin-fabs' . $wi_sc_host_modifier . '" style="position:relative;display:block;overflow:visible;">'
                 . $icon_col

@@ -28,9 +28,23 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 		$tab_content = ! empty( $webinar_tabs_setting['content'] ) ? $webinar_tabs_setting['content'] : '';
 		$tab_id      = 'tab-' . sha1( $i . $tab_content );
 
+		$wi_tab_render = do_shortcode( wpautop( $tab_content ) );
+		if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+			$wi_merge_lead = function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null;
+			if ( ! is_object( $wi_merge_lead ) && isset( $leadinfo ) && is_object( $leadinfo ) ) {
+				$wi_merge_lead = $leadinfo;
+			} elseif ( ! is_object( $wi_merge_lead ) && isset( $lead ) && is_object( $lead ) ) {
+				$wi_merge_lead = $lead;
+			}
+			$wi_cta_meta = array();
+			if ( is_object( $wi_merge_lead ) && function_exists( 'wi_cta_load_lead_regform_meta' ) ) {
+				$wi_cta_meta = wi_cta_load_lead_regform_meta( $wi_merge_lead, $webinar_data );
+			}
+			$wi_tab_render = webinarignition_cta_replace_placeholders( $wi_tab_render, $webinar_data, $wi_merge_lead, $wi_cta_meta, true );
+		}
 		$webinar_aside[ $tab_id ] = array(
 			'title'   => $tab_name,
-			'content' => do_shortcode( wpautop( $tab_content ) ),
+			'content' => $wi_tab_render,
 		);
 	}
 }//end foreach

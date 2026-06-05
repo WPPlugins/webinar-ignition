@@ -18,7 +18,7 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 ?>
 
 <div 
-	class="eventDate fixed-type <?php echo esc_attr( $uid ); ?>"
+	class="eventDate fixed-type wi-fixed-dates-wrap <?php echo esc_attr( $uid ); ?>" data-wi-type="fixed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>"
 	<?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
 			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
@@ -27,26 +27,6 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 >
 
 	<?php
-
-	if (preg_match('/UTC([+-]\d+(\.\d+)?)/', $webinar_data->auto_timezone_fixed, $matches)) {
-        // Convert offset to valid "+HH:MM" format
-        $offset = floatval($matches[1]);
-        $hours = floor($offset);
-        $minutes = ($offset - $hours) * 60;
-        $timezone_offset = sprintf('%+03d:%02d', $hours, abs($minutes));
-    } else {
-
-        // Assume the input is already a valid timezone identifier
-        $timezone_offset = $webinar_data->auto_timezone_fixed;
-    }
-
-    // Create a DateTimeZone object with the validated or transformed timezone
-    $dateTimeZone = new DateTimeZone($timezone_offset);
-    $dateTime = new DateTime();
-    $dateTime->setTimeZone($dateTimeZone);
-	$tz_abbr     = $dateTime->format( 'T' );
-	$tz_name     = $dateTime->getTimezone()->getName();
-	$tz_abbr     = $tz_name.' ('.$tz_abbr.') ';
 
 	$split_date = !empty($webinar_data->auto_date_fixed) ? explode('-', $webinar_data->auto_date_fixed) : [];
 	$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
@@ -82,15 +62,21 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 			<?php endif; ?>
 		>
 			<?php echo esc_html( webinarignition_auto_custom_time( $webinar_data, $webinar_data->auto_time_fixed ) ); ?> 
-			<div class="wi_fixed_timezone"><?php echo esc_html( $tz_abbr ); ?></div>
 		</span>
 
+
+			<?php
+		$wi_tz_line_path = WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/wi-registrant-tz-line.php';
+		if ( file_exists( $wi_tz_line_path ) ) {
+			include $wi_tz_line_path;
+		}
+		?>
+	</div>
 
 		</div>
 
 	</div>
 
-	
 	<input type="hidden" id="webinar_start_date"
 			value="<?php echo isset($split_date[2]) ? esc_html($split_date[2]) : ''; ?>-<?php echo isset($split_date[0]) ? esc_html($split_date[0]) : ''; ?>-<?php echo isset($split_date[1]) ? esc_html($split_date[1]) : ''; ?>"/>
 	<input type="hidden" id="webinar_start_time" value="<?php echo esc_html( $webinar_data->auto_time_fixed ); ?>"/>

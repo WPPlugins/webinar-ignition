@@ -80,6 +80,13 @@
                 this.applyLiveQaDefaultVisibility();
                 this.mountLiveQaAdminToggle();
                 if (mountHostChrome) {
+                    const selfHost = this;
+                    setTimeout(function () {
+                        selfHost.mountLiveQaAdminToggle();
+                    }, 120);
+                    setTimeout(function () {
+                        selfHost.mountLiveQaAdminToggle();
+                    }, 500);
                     setTimeout(() => {
                         const $bar = $('#cta-controls-bar');
                         if ($bar.length && $bar.hasClass('bar-closed')) {
@@ -336,7 +343,7 @@
                 const ctaToggle = button.closest('.cta-toggle');
                 const toggleBtn = ctaToggle.find('.toggle-btn');
                 const ctaId = ctaToggle.data('cta-id');
-                if (ctaToggle.closest('[data-wi-qa-toggle-wrap="1"]').length || ctaId === undefined || ctaId === null || ctaId === '') {
+                if (ctaToggle.closest('[data-wi-qa-status-wrap="1"]').length || ctaId === undefined || ctaId === null || ctaId === '') {
                     return;
                 }
                 // Check if user is premium and this is not the first CTA
@@ -903,7 +910,28 @@
             };
         }
 
+        ensureLiveQaAdminToggleSlot() {
+            if ($('#wi-live-qa-admin-toggle-slot').length) {
+                return;
+            }
+            const $parent = $('#cta-toggle-parent-container');
+            if (!$parent.length || $('#is-user-admin').val() !== '1') {
+                return;
+            }
+            if (!$('#cta-controls-bar').length) {
+                $parent.append(
+                    '<div id="cta-controls-bar" class="bar-closed" aria-hidden="true">' +
+                        '<div id="wi-live-qa-admin-toggle-slot"></div>' +
+                    '</div>'
+                );
+            } else {
+                $('#cta-controls-bar').prepend('<div id="wi-live-qa-admin-toggle-slot"></div>');
+            }
+        }
+
         mountLiveQaAdminToggle() {
+            this.ensureLiveQaAdminToggleSlot();
+
             const $slot = $('#wi-live-qa-admin-toggle-slot');
             if (!$slot.length) {
                 return;
@@ -1040,7 +1068,7 @@
                 this.connectionState = 'failed';
                 this.refreshNodeRelayAdminHud();
                 this.pendingLiveQaToggle = false;
-                $('#wi-live-qa-toggle-btn').prop('disabled', false).removeAttr('aria-busy');
+                this.syncLiveQaToggleButtonState(this.liveQaSidebarIsVisible());
                 return;
             }
             $.post(ajax, {
@@ -1288,6 +1316,53 @@
             $tip.html(lines.join(''));
         }
 
+        wiDecodeChatStatusLabel(label) {
+            return String(label || '').replace(/&amp;/g, '&');
+        }
+
+        getLiveChatStatus() {
+            const t = window.WEBINARIGNITION?.translations || {};
+            const hcr = window.WI_HCR || {};
+            const w = window.WEBINARIGNITION?.webinar || this.settings?.webinar || {};
+            const qaType = String(w.webinar_qa || hcr.webinar_qa || '').trim();
+            if (qaType !== 'chat') {
+                return {
+                    state: 'off',
+                    label: t.live_room_chat_status_off || 'Chat: Off',
+                    tip: t.live_room_chat_tip_off || 'Chat Q&A not selected',
+                    bg: 'rgba(158,158,158,0.55)'
+                };
+            }
+            if (this.liveQaSidebarIsVisible()) {
+                return {
+                    state: 'onshow',
+                    label: t.live_room_chat_status_on_show || 'Chat: ON&Show',
+                    tip: t.live_room_chat_tip_on_show || 'Chat enabled in room',
+                    bg: 'rgba(76,175,80,0.5)'
+                };
+            }
+            return {
+                state: 'on',
+                label: t.live_room_chat_status_on || 'Chat: ON',
+                tip: t.live_room_chat_tip_on || 'Chat Q&A selected',
+                bg: 'rgba(255,193,7,0.55)'
+            };
+        }
+
+        syncLiveQaStatusBadge() {
+            const $badge = $('#wi-live-qa-status-badge');
+            if (!$badge.length) {
+                return;
+            }
+            const status = this.getLiveChatStatus();
+            $badge
+                .removeClass('wi-live-qa-status-badge--off wi-live-qa-status-badge--on wi-live-qa-status-badge--onshow')
+                .addClass('wi-live-qa-status-badge--' + status.state)
+                .attr('title', status.tip)
+                .css('background', status.bg)
+                .find('span').first().text(this.wiDecodeChatStatusLabel(status.label));
+        }
+
         syncLiveQaToggleButtonState(visible) {
             const $btn = $('#wi-live-qa-toggle-btn');
             if (!$btn.length) {
@@ -1304,10 +1379,24 @@
 
         liveQaSidebarIsVisible() {
             const $qaLis = $('#webinarTabs li.wi-live-qa-sidebar');
-            if (!$qaLis.length) {
-                return false;
+            if ($qaLis.length) {
+                return !$qaLis.first().hasClass('wi-qa-tab-hidden');
             }
-            return !$qaLis.first().hasClass('wi-qa-tab-hidden');
+            const $hcrSidebar = $('.wi-hcr__sidebar');
+            if ($hcrSidebar.length) {
+                if ($hcrSidebar.hasClass('wi-hcr__sidebar--qa-hidden')) {
+                    return false;
+                }
+                const hcr = window.WI_HCR || {};
+                if (hcr.qa_visible !== undefined && String(hcr.qa_visible) !== '') {
+                    return String(hcr.qa_visible) === '1';
+                }
+            }
+            const w = window.WEBINARIGNITION || {};
+            if (w.wi_live_qa_visibility_set === '1') {
+                return w.wi_live_qa_visible === '1';
+            }
+            return false;
         }
 
         toggleLiveQaSidebarVisibility() {
@@ -1319,8 +1408,6 @@
                 return;
             }
             this.pendingLiveQaToggle = true;
-            const $btn = $('#wi-live-qa-toggle-btn');
-            $btn.prop('disabled', true).attr('aria-busy', 'true');
             const nowHidden = $qaLis.first().hasClass('wi-qa-tab-hidden');
             this.applyLiveQaSidebarVisibility(nowHidden, true);
             this.persistLiveQaSidebarVisibility(nowHidden);
@@ -1376,8 +1463,6 @@
                 this.ensureOneSidebarTabActive();
             }
             this.syncLiveQaToggleButtonState(visible);
-            this.mountLiveQaAdminToggle();
-            this.syncLiveQaToggleButtonState(visible);
             $(window).trigger('wi_webinar_refresh');
         }
 
@@ -1412,7 +1497,7 @@
                 }
             }).always(() => {
                 this.pendingLiveQaToggle = false;
-                $('#wi-live-qa-toggle-btn').prop('disabled', false).removeAttr('aria-busy');
+                this.syncLiveQaToggleButtonState(this.liveQaSidebarIsVisible());
             });
         }
 
@@ -1531,9 +1616,7 @@
                     const positionIcon = this.getCtaPositionIconHtml(positionText);
                     const ctaIds = Object.keys(liveCtas);
                     const isLastCTA = ctaId === ctaIds[ctaIds.length - 1];
-                    // const hasIframe = /<iframe[\s>]/i.test(cta.showHTML || '');
-                    // const hasIframe = this.detectIframeInCTA(cta);
-                    const hasIframe = true;
+                    const hasIframe = this.detectIframeInCTA(cta);
                     // console.log("CTA ID: ", ctaIds);
 
                     // console.log("hasIframe: ", hasIframe);
@@ -1657,6 +1740,11 @@
         /**
          * Socket payloads may use webinar_id and/or id (e.g. webinarID-12).
          */
+        expectedSiteKey() {
+            const c = window.WEBINARIGNITION || {};
+            return String(c.siteKey || c.site_key || '');
+        }
+
         socketPayloadMatchesThisWebinar(data) {
             if (!data || typeof data !== 'object') {
                 return false;
@@ -1665,6 +1753,10 @@
                 ? this.settings.webinar.id
                 : '');
             if (!cur || cur === 'undefined') {
+                return false;
+            }
+            const expectedSk = this.expectedSiteKey();
+            if (expectedSk && data.site_key !== undefined && String(data.site_key) !== expectedSk) {
                 return false;
             }
             if (data.webinar_id !== undefined && String(data.webinar_id) === cur) {
@@ -1735,7 +1827,29 @@
             return current.toString();
         }
 
+		wiCtaShouldDeferMasterSwitchToTyWait() {
+			var wd = window.webinarData;
+			if (wd && String(wd.currentPage || '') === 'thank_you') {
+				return true;
+			}
+			var qs = window.location.search || '';
+			var hcLiveTy = /[?&]live(?:=1)?(?:&|$)/i.test(qs) && /[?&]webinar(?:=1)?(?:&|$)/i.test(qs);
+			if (hcLiveTy && document.getElementById('webinarBTNNN')) {
+				return true;
+			}
+			if (document.getElementById('webinarBTNNN') && document.querySelector('.page-thankyou_cp, .wi-ty-countdown-host')) {
+				return true;
+			}
+			return false;
+		}
+
         handleMasterSwitchPayload(data) {
+            if (this.wiCtaShouldDeferMasterSwitchToTyWait()) {
+                return false;
+            }
+            if (!this.socketPayloadMatchesThisWebinar(data)) {
+                return false;
+            }
             if (!this.isMasterSwitchPayload(data)) {
                 return false;
             }
@@ -1748,9 +1862,17 @@
             this.updateMasterSwitchAdminDropdown(status);
             if (!this.isAdminLiveRoom()) {
                 const currentLive = new URLSearchParams(window.location.search).has('live');
-                if (status !== 'live' || !currentLive) {
-                    const masterUrls = window.WEBINARIGNITION && window.WEBINARIGNITION.masterSwitchUrls;
-                    const targetUrl = (masterUrls && masterUrls[status]) || this.buildMasterSwitchRedirectUrl(status);
+                const masterUrls = window.WEBINARIGNITION && window.WEBINARIGNITION.masterSwitchUrls;
+                const targetUrl = (masterUrls && masterUrls[status]) || this.buildMasterSwitchRedirectUrl(status);
+                if (status === 'live' && currentLive) {
+                    try {
+                        const u = new URL(window.location.href);
+                        u.searchParams.set('wi_ms', String(Date.now()));
+                        window.location.replace(u.toString());
+                    } catch (eMsCta) {
+                        window.location.reload();
+                    }
+                } else if (status !== 'live' || !currentLive) {
                     window.location.href = targetUrl;
                 }
             }
@@ -1792,6 +1914,10 @@
         applyLiveQaVisibilityFromPayload(data) {
             if (data && data.live_qa_visible !== undefined) {
                 const visible = data.live_qa_visible === true || data.live_qa_visible === 1 || data.live_qa_visible === '1';
+                if (window.WEBINARIGNITION) {
+                    window.WEBINARIGNITION.wi_live_qa_visibility_set = '1';
+                    window.WEBINARIGNITION.wi_live_qa_visible = visible ? '1' : '0';
+                }
                 // When the host turns room chat/Q&A on, participants must land on the Q&A tab too
                 // (admin toggle uses forceActivate). Only force-activate on false→true transitions so
                 // routine polling with chat already on does not steal focus from CTAs.
@@ -1811,37 +1937,89 @@
             return !!(el && el.value === '1');
         }
 
+        joinWebinarRoom() {
+            if (!this.socket || !this.settings.webinar || !this.settings.webinar.id) {
+                return;
+            }
+            const payload = { webinar_id: this.settings.webinar.id };
+            const sk = this.expectedSiteKey();
+            if (sk) {
+                payload.site_key = sk;
+            }
+            this.socket.emit('join_webinar', payload);
+        }
+
         emitSocketAuthenticate() {
             if (!this.socket) {
                 return;
             }
             const isAdmin = this.shouldShowSocketAdminToast();
-            this.socket.emit('authenticate', {
+            const auth = {
                 webinar_id: this.settings.webinar.id,
                 nonce: this.settings.nonce,
                 user_role: isAdmin ? 'admin' : 'viewer',
-            });
+            };
+            const sk = this.expectedSiteKey();
+            if (sk) {
+                auth.site_key = sk;
+            }
+            this.socket.emit('authenticate', auth);
         }
 
 
+        getPresenceRestUrl(webinarId) {
+            const w = window.WEBINARIGNITION || {};
+            if (w.wi_presence_rest_url) {
+                return String(w.wi_presence_rest_url);
+            }
+            const origin = window.location.origin || '';
+            const sk = this.expectedSiteKey();
+            let url = origin + '/wp-json/wi/v1/presence?webinar_id=' + encodeURIComponent(webinarId);
+            if (sk) {
+                url += '&site_key=' + encodeURIComponent(sk);
+            }
+            return url;
+        }
+
+        applyViewerCountFromPresence(data) {
+            if (!data) {
+                return;
+            }
+            let viewers = null;
+            if (typeof data.viewers === 'number') {
+                viewers = Math.max(0, data.viewers);
+            } else if (typeof data.count === 'number') {
+                viewers = Math.max(0, data.count - 1);
+            }
+            if (viewers === null) {
+                return;
+            }
+            const el = document.getElementById('wi-viewer-num');
+            if (el) {
+                el.textContent = String(viewers);
+            }
+        }
+
         startPresenceCounter() {
-            if (!this.shouldShowSocketAdminToast()) return;
+            if (!this.shouldShowSocketAdminToast()) {
+                return;
+            }
+            if (!document.getElementById('wi-live-viewer-count')) {
+                return;
+            }
             const webinarId = this.settings.webinar && this.settings.webinar.id;
-            if (!webinarId) return;
-            const baseUrl = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_socket_base_url)
-                ? String(window.WEBINARIGNITION.node_socket_base_url).replace(/\/$/, '')
-                : '';
-            if (!baseUrl) return;
+            if (!webinarId) {
+                return;
+            }
+            if (this._presenceInterval) {
+                clearInterval(this._presenceInterval);
+                this._presenceInterval = null;
+            }
             const update = () => {
-                fetch(baseUrl + '/presence?webinar_id=' + encodeURIComponent(webinarId), { mode: 'cors' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(data => {
-                        if (data && typeof data.count === 'number') {
-                            const viewers = Math.max(0, data.count - 1);
-                            const el = document.getElementById('wi-viewer-num');
-                            if (el) el.textContent = String(viewers);
-                        }
-                    })
+                const url = this.getPresenceRestUrl(webinarId);
+                fetch(url, { credentials: 'same-origin' })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((data) => this.applyViewerCountFromPresence(data))
                     .catch(() => {});
             };
             update();
@@ -1914,7 +2092,7 @@
                     this.emitSocketAuthenticate();
                     // Some relay builds do not emit an authenticated ack; join now as a
                     // compatibility fallback and join again on authenticated below.
-                    this.socket.emit('join_webinar', this.settings.webinar.id);
+                    this.joinWebinarRoom();
                     this.refreshNodeRelayAdminHud();
                 });
 
@@ -1923,7 +2101,7 @@
                     this.connectionState = 'authenticated';
                     this.stopPolling();
                     // Join the specific webinar room
-                    this.socket.emit('join_webinar', this.settings.webinar.id);
+                    this.joinWebinarRoom();
                     this.recordInboundFromNode();
                 });
 
@@ -2054,6 +2232,7 @@
 
                     // Re-authenticate and re-join rooms
                     this.emitSocketAuthenticate();
+                    this.joinWebinarRoom();
                     this.refreshNodeRelayAdminHud();
                 });
 
@@ -2205,6 +2384,7 @@
             // Start polling only as a non-Node fallback. Keep it slow enough to protect WordPress.
             this.startPolling();
             this.refreshNodeRelayAdminHud();
+            this.startPresenceCounter();
         }
 
         // Start polling mechanism
@@ -2231,6 +2411,7 @@
                 lead_id: this.settings.lead_id,
                 ip: this.settings.ip,
                 isPreview: this.settings.isPreview,
+                host_preview_key: this.settings.host_preview_key || '',
                 track_presence: shouldTrackPresence ? '1' : '0'
             };
         }
@@ -2348,7 +2529,8 @@
                     id: this.settings.webinar.id,
                     lead_id: this.settings.lead_id,
                     ip: this.settings.ip,
-                    isPreview: this.settings.isPreview
+                    isPreview: this.settings.isPreview,
+                    host_preview_key: this.settings.host_preview_key || ''
                 },
                 success: (response) => {
                     console.log('Latest CTAs fetched:', response);
@@ -2426,6 +2608,9 @@
 
 
         handlePollResponse(jsonString) {
+            if (this.wiCtaShouldDeferMasterSwitchToTyWait()) {
+                return;
+            }
             if (jsonString.hasOwnProperty('success') && jsonString.success === false &&
                 jsonString.data.message === 'Invalid nonce' && $is_webinar_page) {
                 location.reload();
@@ -3574,6 +3759,7 @@ if (isManHidden) {
         lead_id: $lead_id,
         ip: ip,
         isPreview: isPreview,
+        host_preview_key: window.WEBINARIGNITION.host_preview_key || '',
         isPremium: isPremium,
         nodeRelayAvailable: window.WEBINARIGNITION.node_relay_available,
         fallbackPollingInterval: window.WEBINARIGNITION.node_fallback_poll_interval || 30000,
@@ -3664,29 +3850,12 @@ if (isManHidden) {
         },
 
         /**
-         * Request highest available quality (embed often starts low then ramps; wrong origin also hurts).
+         * Intentional no-op: let YouTube adaptive bitrate choose quality (forced HD caused rebuffering).
          */
         applyPreferredQuality: function (player) {
-            if (!player || typeof player.getAvailableQualityLevels !== 'function') {
-                return;
-            }
-            var levels = player.getAvailableQualityLevels();
-            if (!levels || !levels.length) {
-                return;
-            }
-            var order = ['highres', 'hd1080', 'hd720', 'large', 'medium', 'small'];
-            var chosen = null;
-            for (var i = 0; i < order.length; i++) {
-                if (levels.indexOf(order[i]) !== -1) {
-                    chosen = order[i];
-                    break;
-                }
-            }
-            if (chosen && typeof player.setPlaybackQuality === 'function') {
-                try {
-                    player.setPlaybackQuality(chosen);
-                } catch (e) { /* YouTube may ignore on some streams/devices */ }
-            }
+            /* eslint-disable no-unused-vars */
+            player;
+            /* eslint-enable no-unused-vars */
         },
         
         init: function(videoId, containerId, gdprEnabled) {
@@ -3720,11 +3889,14 @@ if (isManHidden) {
             var domain = 'www.youtube-nocookie.com'; // Always use privacy-enhanced mode (Firefox ETP + GDPR)
             var embedUrl = 'https://' + domain + '/embed/' + videoId;
             var pageOrigin = (window.location && window.location.origin) ? window.location.origin : '';
+            var $ytContainer = $('#' + containerId).closest('.youtube-video-container');
+            var controlsBlocked = ($ytContainer.data('wi-video-controls-blocked') == '1');  // eslint-disable-line eqeqeq
+
             var playerVars = {
                     autoplay: 1,
-                    controls: 0,
-                    disablekb: 1,
-                    fs: 0,
+                    controls: controlsBlocked ? 0 : 1,
+                    disablekb: controlsBlocked ? 1 : 0,
+                    fs: controlsBlocked ? 0 : 1,
                     modestbranding: 1,
                     rel: 0,
                     showinfo: 0,
@@ -3740,7 +3912,6 @@ if (isManHidden) {
             }
 
             // Read resume settings from the container element (data-wi-* attrs set by PHP).
-            var $ytContainer = $('#' + containerId).closest('.youtube-video-container');
             var wiResumeEnabled = ($ytContainer.data('wi-resume-on-reload') == '1');  // eslint-disable-line eqeqeq
             var wiPhpHardReload = ($ytContainer.data('wi-hard-reload') == '1');       // eslint-disable-line eqeqeq
             var wiWebinarId    = String($ytContainer.data('wi-webinar-id') || '0');
@@ -3761,10 +3932,13 @@ if (isManHidden) {
                         iframe.style.width = '100%';
                         // iframe.style.height = 'max(100%, calc(100% / (16.0 / 9.0))) !important';
                         iframe.style.border = 'none';
-                        // Block all pointer events on the iframe — prevents YouTube controls
-                        // from receiving hover/click in all browsers including Safari.
-                        // Mute/unmute is handled via the overlay buttons using the YT API.
-                        iframe.style.pointerEvents = 'none';
+                        if (controlsBlocked) {
+                            iframe.style.pointerEvents = 'none';
+                            self.blockerFor(containerId).show();
+                        } else {
+                            iframe.style.pointerEvents = 'auto';
+                            self.blockerFor(containerId).hide();
+                        }
                         iframe.style.webkitUserSelect = 'none';
                         
                         event.target.setVolume(0);
@@ -3801,21 +3975,12 @@ if (isManHidden) {
                         }
                         // ──────────────────────────────────────────────────────────────────
 
-                        self.applyPreferredQuality(event.target);
-                        setTimeout(function () {
-                            self.applyPreferredQuality(event.target);
-                        }, 1200);
-                        setTimeout(function () {
-                            self.applyPreferredQuality(event.target);
-                        }, 3500);
-                        
                         // Show loading indicator initially
                         self.muteUiFor(containerId).find('.loading-indicator').show();
                         
                         // Hide loading and show mute button after video actually starts playing
                         var checkPlaying = setInterval(function() {
                             if (event.target.getPlayerState() === YT.PlayerState.PLAYING) {
-                                self.applyPreferredQuality(event.target);
                                 self.muteUiFor(containerId).find('.loading-indicator').hide();
                                 self.muteUiFor(containerId).find('.mute-unmute-btn').css('display', 'inline-flex');
                                 hasStarted = true;
@@ -3832,9 +3997,6 @@ if (isManHidden) {
                         }, 3000);
                     },
                     onStateChange: function(event) {
-                        if (event.data === YT.PlayerState.PLAYING) {
-                            self.applyPreferredQuality(event.target);
-                        }
                         if (event.data === YT.PlayerState.ENDED && window.WiYTResume) {
                             window.WiYTResume.clear(wiWebinarId, videoId);
                             if (wiSaveInterval) { clearInterval(wiSaveInterval); wiSaveInterval = null; }
@@ -3897,7 +4059,6 @@ if (isManHidden) {
                     // Unmute the video
                     playerData.player.unMute();
                     playerData.player.setVolume(100);
-                    self.applyPreferredQuality(playerData.player);
                     playerData.isMuted = false;
                     
                     // Hide mute button and show unmute button

@@ -34,6 +34,8 @@
             // 'Y' years, 'O' months, 'W' weeks, 'D' days, 'H' hours, 'M' minutes, 'S' seconds
             timezone: null, // The timezone (hours or minutes from GMT) for the target times,
             // or null for client local
+            /** When true, options.until is an absolute UTC instant (Date); skip UTCDate() rebuild (DST-safe). */
+            wiUntilUtcEpoch: false,
             serverSync: null, // A function to retrieve the current server time for synchronisation
             format: 'dHMS', // Format for display - upper case for always, lower case only if non-zero,
             // 'Y' years, 'O' months, 'W' weeks, 'D' days, 'H' hours, 'M' minutes, 'S' seconds
@@ -356,7 +358,12 @@
                         inst._since.setMilliseconds(inst._since.getMilliseconds() + serverOffset);
                     }
                 }
-                inst._until = this.UTCDate(timezone, this._determineTime(inst.options.until, now));
+                var detUntil = this._determineTime(inst.options.until, now);
+                if (inst.options.wiUntilUtcEpoch && detUntil && detUntil.constructor === Date) {
+                    inst._until = new Date(detUntil.getTime());
+                } else {
+                    inst._until = this.UTCDate(timezone, detUntil);
+                }
                 if (serverOffset) {
                     inst._until.setMilliseconds(inst._until.getMilliseconds() + serverOffset);
                 }
@@ -823,12 +830,249 @@
 	
     /* Initialise the countdown functionality. */
     var plugin = $.wi_countdown = new Countdown(); // Singleton instance
+		if (typeof window.wiMsForceLiveRoomReload !== 'function') {
+			window.wiMsForceLiveRoomReload = function () {
+				try {
+					var u = new URL(window.location.href);
+					if (!u.searchParams.has('live')) {
+						u.searchParams.set('live', '1');
+					}
+					if (!u.searchParams.has('webinar')) {
+						u.searchParams.set('webinar', '1');
+					}
+					if (!u.searchParams.has('watch_type')) {
+						u.searchParams.set('watch_type', 'live');
+					}
+					u.searchParams.set('wi_ms', String(Date.now()));
+					window.location.replace(u.toString());
+				} catch (eMsReloadEarly) {
+					window.location.reload();
+				}
+			};
+		}
+		window.wiMsBootstrapMasterSwitchListener = function ($) {
+			var webinarData = window.webinarData;
+			if (!webinarData || typeof webinarData !== 'object') {
+				return false;
+			}
+			if (window.wiMsMasterSwitchBootstrapped) {
+				return true;
+			}
+			var wiMsTyPage = ['thank_you', 'countdown', 'closed', 'replay', 'replay_page'].indexOf(String(webinarData.currentPage || '')) !== -1;
+			if (!wiMsTyPage && window.WEBINARIGNITION && WEBINARIGNITION.current_webinar_page) {
+				wiMsTyPage = ['thank_you', 'countdown', 'closed', 'replay', 'replay_page'].indexOf(String(WEBINARIGNITION.current_webinar_page)) !== -1;
+			}
+			var wiMsLiveDeepLink = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search) && /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+			var wiMsIsEvergreen = String(webinarData.webinarDate || webinarData.webinar_date || '') === 'AUTO'
+				|| webinarData.isAuto === true || webinarData.isAuto === 1 || webinarData.isAuto === '1';
+			if (webinarData && (wiMsTyPage || wiMsLiveDeepLink) && !wiMsIsEvergreen && !webinarData.is_preview) {
+					var wiMasterSwitchFallbackTimer = null;
+					function wiNormalizeUrlForCompare(url) {
+							try {
+									var u = new URL(String(url || ''), window.location.origin);
+									return (u.origin + u.pathname + u.search).replace(/\/$/, '');
+							} catch (e) {
+									return String(url || '').replace(/\/$/, '');
+							}
+					}
+					function redirectFromMasterSwitchStatus(status) {
+							var normalized = String(status || '').toLowerCase();
+							var urls = webinarData.masterSwitchUrls || {};
+							var target = urls[normalized] || (normalized === 'live' ? (webinarData.liveUrl || $("#webbyURL").val() || $("#webinarBTNNN").attr('href') || '') : '');
+							if (!target) {
+								return;
+							}
+							var currentNorm = wiNormalizeUrlForCompare(window.location.href);
+							var targetNorm = wiNormalizeUrlForCompare(target);
+							if (normalized === 'live' && targetNorm === currentNorm) {
+								var wiMsLiveUrl = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search) && /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+															if (wiMsLiveUrl) {
+								if (/[?&]wi_ms=/.test(window.location.search) || sessionStorage.getItem('wiMsLiveRoomReloadDone') === '1') {
+									if (typeof webinarignition_reveal_live_join_button === 'function') {
+										webinarignition_reveal_live_join_button(true);
+									}
+									$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown .wi-ty-countdown-headline').hide();
+									$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled');
+									return;
+								}
+								sessionStorage.setItem('wiMsLiveRoomReloadDone', '1');
+								window.wiMsForceLiveRoomReload();
+								return;
+							}
+								if (typeof webinarignition_reveal_live_join_button === 'function') {
+									webinarignition_reveal_live_join_button(true);
+								}
+								$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown .wi-ty-countdown-headline').hide();
+								$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled');
+								return;
+							}
+							if (targetNorm === currentNorm) {
+								return;
+							}
+							window.location.href = target;
+					}
+					function checkMasterSwitchStatus() {
+							var ajaxurl = (window.MyAjax && window.MyAjax.ajaxurl) || webinarData.ajaxurl || webinarData.admin_ajax_url;
+							var security = webinarData.nonce || webinarData.security;
+							var wid = webinarData.webinarId || webinarData.webinar_id;
+							if (!ajaxurl || !security || !wid) {
+									return;
+							}
+							var data = {
+									action: 'webinarignition_get_master_switch_status',
+									security: security,
+									id: wid
+							};
+							$.post(ajaxurl, data, function (results) {
+									redirectFromMasterSwitchStatus(results["webinar_switch_status"]);
+							});
+					}
+					function startMasterSwitchFallbackPolling() {
+							checkMasterSwitchStatus();
+							if (!wiMasterSwitchFallbackTimer) {
+									wiMasterSwitchFallbackTimer = setInterval(checkMasterSwitchStatus, 5000);
+							}
+					}
+					function stopMasterSwitchFallbackPolling() {
+							if (wiMasterSwitchFallbackTimer) {
+									clearInterval(wiMasterSwitchFallbackTimer);
+									wiMasterSwitchFallbackTimer = null;
+							}
+					}
+					function normalizeMasterSwitchPayload(data) {
+							if (data && typeof data === 'object' && data.data && typeof data.data === 'object') {
+									return jQuery.extend({}, data, data.data, data.data.data && typeof data.data.data === 'object' ? data.data.data : {});
+							}
+							return data;
+					}
+					function wiMsIsMasterSwitchPayload(payload) {
+						if (!payload || typeof payload !== 'object') {
+							return false;
+						}
+						var action = String(payload.action || payload.kind || '').toLowerCase();
+						if (action === 'webinar_status_updated' || action === 'master_switch_status_updated') {
+							return true;
+						}
+						return !!(payload.webinar_switch_status || payload.webinar_switch || payload.status);
+					}
+					function handleMasterSwitchPayload(data) {
+							var payload = normalizeMasterSwitchPayload(data);
+							if (!wiMsIsMasterSwitchPayload(payload)) {
+							return false;
+						}
+						var expectedSk = String(webinarData.siteKey || webinarData.site_key || '');
+						if (expectedSk && payload.site_key !== undefined && String(payload.site_key) !== expectedSk) {
+								return false;
+							}
+						var payloadWid = String(payload.webinar_id || payload.webinarId || payload.id || '').replace(/^webinarID-/i, '');
+						var localWid = String(webinarData.webinarId || webinarData.webinar_id || '');
+						if (!payload || (payloadWid && localWid && payloadWid !== localWid)) {
+									return false;
+							}
+							var status = payload.webinar_switch_status || payload.webinar_switch || payload.status || '';
+							if (!status) {
+									return false;
+							}
+							if (webinarData) {
+									webinarData.webinarSwitch = status;
+							}
+							redirectFromMasterSwitchStatus(status);
+							return true;
+					}
+					function startNodeMasterSwitchListener() {
+							if (!webinarData.enableThirdPartyServer || !webinarData.nodeSocketBaseUrl || !webinarData.socketIoScriptUrl) {
+									startMasterSwitchFallbackPolling();
+									return;
+							}
+							function connect() {
+									if (typeof io === 'undefined') {
+											startMasterSwitchFallbackPolling();
+											return;
+									}
+									var socketConnected = false;
+									var masterSwitchEventSeen = false;
+									var socketToken = webinarData.nodeSocketToken || '';
+									var socket = io(webinarData.nodeSocketBaseUrl, {
+											transports: ['websocket', 'polling'],
+											upgrade: true,
+											timeout: 20000,
+											reconnection: true,
+											auth: socketToken ? { token: socketToken } : {}
+									});
+									socket.on('connect', function () {
+											socketConnected = true;											var joinPayload = { webinar_id: webinarData.webinarId };
+											var authPayload = {
+												webinar_id: webinarData.webinarId,
+												nonce: webinarData.security || webinarData.nonce,
+												user_role: 'viewer'
+											};
+											if (webinarData.siteKey || webinarData.site_key) {
+												joinPayload.site_key = webinarData.siteKey || webinarData.site_key;
+												authPayload.site_key = joinPayload.site_key;
+											}
+											socket.emit('authenticate', authPayload);
+											socket.emit('join_webinar', joinPayload);
+									});
+									socket.on('authenticated', function () {
+											var joinPayload = { webinar_id: webinarData.webinarId };
+											if (webinarData.siteKey || webinarData.site_key) {
+												joinPayload.site_key = webinarData.siteKey || webinarData.site_key;
+											}
+											socket.emit('join_webinar', joinPayload);
+									});
+									socket.on('cta_updated', function (data) {
+											masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+									});
+									socket.on('questions_refresh', function (data) {
+											masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+									});
+									socket.on('webinar_status_updated', function (data) {
+											masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+									});
+									socket.on('connect_error', startMasterSwitchFallbackPolling);
+									socket.on('reconnect_failed', startMasterSwitchFallbackPolling);
+									setTimeout(function () {
+											if (!socketConnected) {
+													startMasterSwitchFallbackPolling();
+											}
+									}, 10000);
+							}
+							if (typeof io !== 'undefined') {
+									connect();
+									return;
+							}
+							jQuery.getScript(webinarData.socketIoScriptUrl).done(connect).fail(startMasterSwitchFallbackPolling);
+					}
+					startNodeMasterSwitchListener();
+			}
+			window.wiMsMasterSwitchBootstrapped = true;
+			return true;
+		};
+
+		function wiMsScheduleMasterSwitchBootstrap($) {
+			if (window.wiMsBootstrapMasterSwitchListener($)) {
+				return;
+			}
+			var attempts = 0;
+			var timer = setInterval(function () {
+				attempts += 1;
+				if (window.wiMsBootstrapMasterSwitchListener($) || attempts >= 48) {
+					clearInterval(timer);
+				}
+			}, 250);
+		}
+
 		jQuery(document).ready(function ($) {
+			wiMsScheduleMasterSwitchBootstrap($);
 			var webinarData = window.webinarData;
 			if (!webinarData || typeof webinarData !== 'object') {
 				return;
-			}			if (webinarData.currentPage == 'thank_you' && !sessionStorage.getItem('reloadedAfterLogin')) {
-				sessionStorage.setItem('reloadedAfterLogin', '1');				window.location.reload();
+			}
+			var wiMsSkipTyLoginReload = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search)
+				&& /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+			if (webinarData.currentPage == 'thank_you' && !sessionStorage.getItem('reloadedAfterLogin') && !wiMsSkipTyLoginReload) {
+				sessionStorage.setItem('reloadedAfterLogin', '1');
+				window.location.reload();
 			}
 			var austDay = new Date();
 	
@@ -887,118 +1131,6 @@
 									}
 							});
 					}
-			}
-			if (webinarData && ['thank_you', 'countdown', 'closed', 'replay', 'replay_page'].indexOf(String(webinarData.currentPage || '')) !== -1 && !webinarData.isAuto && !webinarData.is_preview) {
-					var wiMasterSwitchFallbackTimer = null;
-					function redirectFromMasterSwitchStatus(status) {
-							var normalized = String(status || '').toLowerCase();
-							var urls = webinarData.masterSwitchUrls || {};
-							var target = urls[normalized] || (normalized === 'live' ? ($("#webbyURL").val() || $("#webinarBTNNN").attr('href') || '') : '');
-							if (target) {
-									if (target === window.location.href) {
-											// Same URL as TY during countdown: polling would full-reload forever.
-											if (String(webinarData.currentPage || '') === 'thank_you' && normalized === 'countdown') {
-													return;
-											}
-											window.location.reload();
-									} else {
-											window.location.href = target;
-									}
-							}
-					}
-					function checkMasterSwitchStatus() {
-							var ajaxurl = (window.MyAjax && window.MyAjax.ajaxurl) || webinarData.ajaxurl || webinarData.admin_ajax_url;
-							var security = webinarData.nonce;
-							if (!ajaxurl || !security || !webinarData.webinarId) {
-									return;
-							}
-							var data = {
-									action: 'webinarignition_get_master_switch_status',
-									security: security,
-									id: webinarData.webinarId
-							};
-							$.post(ajaxurl, data, function (results) {
-									redirectFromMasterSwitchStatus(results["webinar_switch_status"]);
-							});
-					}
-					function startMasterSwitchFallbackPolling() {
-							if (!wiMasterSwitchFallbackTimer) {
-									wiMasterSwitchFallbackTimer = setInterval(checkMasterSwitchStatus, 8000);
-							}
-					}
-					function normalizeMasterSwitchPayload(data) {
-							if (data && typeof data === 'object' && data.data && typeof data.data === 'object') {
-									return jQuery.extend({}, data, data.data, data.data.data && typeof data.data.data === 'object' ? data.data.data : {});
-							}
-							return data;
-					}
-					function handleMasterSwitchPayload(data) {
-							var payload = normalizeMasterSwitchPayload(data);
-							if (!payload || String(payload.webinar_id || payload.id || '').replace(/^webinarID-/i, '') !== String(webinarData.webinarId)) {
-									return false;
-							}
-							var status = payload.webinar_switch_status || payload.webinar_switch || payload.status || '';
-							if (!status) {
-									return false;
-							}
-							redirectFromMasterSwitchStatus(status);
-							return true;
-					}
-					function startNodeMasterSwitchListener() {
-							if (!webinarData.enableThirdPartyServer || !webinarData.nodeSocketBaseUrl || !webinarData.socketIoScriptUrl) {
-									startMasterSwitchFallbackPolling();
-									return;
-							}
-							function connect() {
-									if (typeof io === 'undefined') {
-											startMasterSwitchFallbackPolling();
-											return;
-									}
-									var socketConnected = false;
-									var masterSwitchEventSeen = false;
-									var socketToken = webinarData.nodeSocketToken || '';
-									var socket = io(webinarData.nodeSocketBaseUrl, {
-											transports: ['websocket', 'polling'],
-											upgrade: true,
-											timeout: 20000,
-											reconnection: true,
-											auth: socketToken ? { token: socketToken } : {}
-									});
-									socket.on('connect', function () {
-											socketConnected = true;											socket.emit('authenticate', {
-													webinar_id: webinarData.webinarId,
-													nonce: webinarData.security || webinarData.nonce,
-													user_role: 'viewer'
-											});
-											socket.emit('join_webinar', webinarData.webinarId);
-									});
-									socket.on('authenticated', function () {
-											socket.emit('join_webinar', webinarData.webinarId);
-									});
-									socket.on('cta_updated', function (data) {
-											masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
-									});
-									socket.on('questions_refresh', function (data) {
-											masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
-									});
-									socket.on('connect_error', startMasterSwitchFallbackPolling);
-									socket.on('reconnect_failed', startMasterSwitchFallbackPolling);
-									setTimeout(function () {											if (!socketConnected || !masterSwitchEventSeen) {
-													startMasterSwitchFallbackPolling();
-											}
-											if (!socketConnected && String(webinarData.currentPage || '') === 'thank_you') {													setInterval(function () { window.location.reload(); }, 60000);
-											}
-									}, 10000);
-							}
-							if (typeof io !== 'undefined') {
-									connect();
-									return;
-							}
-							jQuery.getScript(webinarData.socketIoScriptUrl).done(connect).fail(startMasterSwitchFallbackPolling);
-					}
-					startNodeMasterSwitchListener();
-					// TY page reload moved into startNodeMasterSwitchListener 10s timeout
-					// (only triggers if socket fails to connect)
 			}
 	});
 })(jQuery);

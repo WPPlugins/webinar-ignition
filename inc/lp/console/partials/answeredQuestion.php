@@ -7,6 +7,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+$wi_q_display_name = function_exists( 'wi_console_question_attendee_display_name' )
+	? wi_console_question_attendee_display_name( $questionDone, $webinar_data )
+	: ( ! empty( $questionDone->name ) ? (string) $questionDone->name : '' );
 $answers = array();
 
 if (!function_exists('webinarignition_extract_answer')) {
@@ -17,7 +20,7 @@ if (!function_exists('webinarignition_extract_answer')) {
 			$answer = !empty($questionDone->answer) ? $questionDone->answer : '';
 		}
 
-		$answer_author = !empty($questionDone->attr3) ? $questionDone->attr3 : '';
+		$answer_author = wi_resolve_qa_answer_author( $questionDone );
 
 		return array(
 			'answer' => $answer,
@@ -56,11 +59,13 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 
 			<p>
 				<?php esc_html_e( 'by', 'webinar-ignition' ); ?>
-				<strong><?php echo esc_html( $questionDone->name ); ?></strong>
+				<strong><?php echo esc_html( $wi_q_display_name ); ?></strong>
 				<strong><?php echo esc_html( $questionDone->created ); ?></strong> <br>
 
 				<small>
+					<?php if ( ! function_exists( 'wi_qa_is_synthetic_attendee_email' ) || ! wi_qa_is_synthetic_attendee_email( $questionDone->email ) ) : ?>
 					<strong><?php echo esc_html( $questionDone->email ); ?></strong>
+					<?php endif; ?>
 					<?php echo ! empty( $questionDone->webinarTime ) && false ? ' <br>(' . esc_html( $questionDone->webinarTime ) . esc_html__( ' minutes into the webinar)', 'webinar-ignition' ) : ''; ?>
 				</small>
 			</p>
@@ -120,7 +125,7 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 				<a class="answerMoreAttendee" data-toggle="tooltip" data-placement="top"
 					title="<?php esc_html_e( 'Respond to attendee question', 'webinar-ignition' ); ?>"
 					data-questionid="<?php echo esc_attr( $questionDone->ID ); ?>"
-					data-attendee-name="<?php echo esc_attr( $questionDone->name ); ?>"
+					data-attendee-name="<?php echo esc_attr( $wi_q_display_name ); ?>"
 					data-attendee-email="<?php echo esc_attr( $questionDone->email ); ?>"><i
 							class="icon-comments icon-large"></i></a>
 			</div>

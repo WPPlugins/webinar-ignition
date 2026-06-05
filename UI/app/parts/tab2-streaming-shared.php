@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Shared live streaming controls: scope (global vs current webinar) + hosts/moderators.
  *
@@ -15,12 +19,9 @@ $users        = get_users(
 	)
 );
 
-$hosts = ! empty( $webinar_data->video_sdk_hosts ) ? esc_html( $webinar_data->video_sdk_hosts ) : '';
-if ( empty( $hosts ) ) {
-	$hosts = $current_user->ID;
-}
+$hosts = ! empty( $webinar_data->video_sdk_hosts ) ? esc_html( (string) $webinar_data->video_sdk_hosts ) : '';
 
-$hosts_ids_array = explode( '|', $hosts );
+$hosts_ids_array = '' === $hosts ? array() : explode( '|', $hosts );
 $hosts_array     = array();
 
 foreach ( $hosts_ids_array as $i => $host_id ) {
@@ -39,11 +40,7 @@ foreach ( $hosts_ids_array as $i => $host_id ) {
 	}
 }
 
-if ( empty( $hosts_array ) ) {
-	$hosts             = (string) $current_user->ID;
-	$hosts_ids_array   = explode( '|', $hosts );
-	$hosts_array       = array( $current_user );
-} else {
+if ( ! empty( $hosts_array ) ) {
 	$hosts = implode( '|', $hosts_ids_array );
 }
 
@@ -86,6 +83,7 @@ webinarignition_display_option(
 <div class="editSection">
 	<div class="inputTitle">
 		<div class="inputTitleCopy"><?php esc_html_e( 'Moderators (hosts)', 'webinar-ignition' ); ?></div>
+		<p class="wi-streaming-moderators-note" style="margin:6px 0 0;font-size:13px;font-weight:normal;"><?php esc_html_e( 'Site administrators and users who can edit pages always have live-room host access (CTA bar, preview, streaming tools). Add extra moderators below only when someone else should also host.', 'webinar-ignition' ); ?></p>
 	</div>
 	<div class="inputSection">
 		<ul id="videoSdkHosts" class="wi_editable_list">

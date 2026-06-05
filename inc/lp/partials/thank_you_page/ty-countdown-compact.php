@@ -34,9 +34,19 @@ $wi_ty_cd_btn_ex    = $wi_fse_native_cta ? ' wi-fse-primary-cta' : '';
 // until it reaches zero; then JS (webinarignition_expired_cd) reveals this button and
 // (optionally) overrides the label via webinarData.webinarInProgress.
 $wi_ty_live_default = __( 'Webinar Is In Progress', 'webinar-ignition' );
+$wi_ty_anchor_attr = '';
+if ( class_exists( 'WiEventSchedule' ) ) {
+	$wi_ty_anchor = WiEventSchedule::ty_countdown_anchor_unix(
+		$webinar_data,
+		( isset( $lead ) && is_object( $lead ) ) ? $lead : null
+	);
+	if ( is_array( $wi_ty_anchor ) && isset( $wi_ty_anchor['target'], $wi_ty_anchor['server'] ) ) {
+		$wi_ty_anchor_attr = ' data-wi-ty-target-unix="' . esc_attr( (string) (int) $wi_ty_anchor['target'] ) . '" data-wi-ty-server-unix="' . esc_attr( (string) (int) $wi_ty_anchor['server'] ) . '"';
+	}
+}
 ?>
 
-<div id="<?php echo esc_attr( $uid ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew ts">
+<div id="<?php echo esc_attr( $uid ); ?>" class="tyCountdown tyCountdown-<?php echo esc_attr( $webinarId ); ?> ticketCDArea ticketSection ticketSectionNew ts"<?php echo $wi_ty_anchor_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_attr above. ?>>
 	<!-- AUTO CODE BLOCK AREA -->
 	<?php
 	if ( webinarignition_is_auto( $webinar_data ) ) {

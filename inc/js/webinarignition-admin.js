@@ -5,27 +5,124 @@ function getVar(e) {
 }
 function arCheck() {
     var e = document.getElementById("ar_submit_iframe");
-    e &&
-        !e.done &&
-        (e.parentNode.removeChild(e),
-        (e.className = "wi_frame"),
-        (e.done = !0),
-        modal({
-            name: "ar_test_modal",
-            head: "AR Integration Test",
-            body: e,
-            foot: {
-                done: function () {
-                    modal.exit();
-                },
+    if (!e || e.done) return;
+    e.parentNode.removeChild(e);
+    e.className = "wi_frame";
+    e.done = true;
+
+    // A246: Build modal body = iframe + server-probe placeholder.
+    var modalBody = document.createElement("div");
+    modalBody.appendChild(e);
+    var probeBox = document.createElement("div");
+    probeBox.id = "wi_ar_server_probe_box";
+    probeBox.style.cssText = "margin-top:14px; padding:10px 12px; background:#f4faff; border:1px solid #cfe3f5; border-radius:4px; font-size:13px;";
+    probeBox.innerHTML = '<strong>Server-mode connection test:</strong> <span id="wi_ar_server_probe_status">running…</span>';
+    modalBody.appendChild(probeBox);
+
+    modal({
+        name: "ar_test_modal",
+        head: "AR Integration Test",
+        body: modalBody,
+        foot: {
+            done: function () { modal.exit(); },
+        },
+        evnt: {
+            init: function () {
+                HTMLFormElement.prototype.submit.call(jQuery("#AR-INTEGRATION")[0]);
+
+                // A246: Parallel server-side latency probe via AJAX.
+                var cfg = window.wiArTestCfg || {};
+                if (!cfg.ajaxUrl || !cfg.nonce || !cfg.webinarId) {
+                    document.getElementById("wi_ar_server_probe_status").innerHTML = '<em>server probe unavailable (config missing)</em>';
+                    return;
+                }
+                var fd = new FormData();
+                fd.append("action", "wi_test_ar_connection");
+                fd.append("_wpnonce", cfg.nonce);
+                fd.append("webinar_id", cfg.webinarId);
+                fetch(cfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: fd })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        var st = document.getElementById("wi_ar_server_probe_status");
+                        if (!st) return;
+                        if (res && res.success && res.data) {
+                            var d = res.data;
+                            var color = d.ok ? "#138a36" : "#b32d2e";
+                            var rec = d.recommend === "server"
+                                ? '<button type="button" class="wi-pick-mode-btn" data-mode="server" style="margin-left:8px; padding:4px 10px; background:#138a36; color:#fff; border:0; border-radius:3px; cursor:pointer;">Use Server mode</button>'
+                                : '<button type="button" class="wi-pick-mode-btn" data-mode="iframe" style="margin-left:8px; padding:4px 10px; background:#0073aa; color:#fff; border:0; border-radius:3px; cursor:pointer;">Keep iframe mode</button>';
+                            st.innerHTML = '<span style="color:' + color + '; font-weight:600;">' + (d.message || "") + '</span>' + rec;
+                            // Wire up the pick button.
+                            var btns = probeBox.querySelectorAll(".wi-pick-mode-btn");
+                            btns.forEach(function (b) {
+                                b.addEventListener("click", function () {
+                                    var mode = this.getAttribute("data-mode");
+                                    var saveCfg = window.wiSaveModeCfg || {};
+                                    if (!saveCfg.ajaxUrl || !saveCfg.nonce) return;
+                                    var sfd = new FormData();
+                                    sfd.append("action", "wi_save_lead_transfer_mode");
+                                    sfd.append("_wpnonce", saveCfg.nonce);
+                                    sfd.append("webinar_id", cfg.webinarId);
+                                    sfd.append("mode", mode);
+                                    fetch(saveCfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: sfd })
+                                        .then(function (r) { return r.json(); })
+                                        .then(function () {
+                                            st.innerHTML = '<span style="color:#138a36;">Saved. Reloading…</span>';
+                                            setTimeout(function () { location.reload(); }, 800);
+                                        });
+                                });
+                            });
+                        } else {
+                            st.innerHTML = '<em>server probe error</em>';
+                        }
+                    })
+                    .catch(function () {
+                        var st = document.getElementById("wi_ar_server_probe_status");
+                        if (st) st.innerHTML = '<em>server probe failed (network)</em>';
+                    });
             },
-            evnt: {
-                init: function () {
-                    HTMLFormElement.prototype.submit.call(jQuery("#AR-INTEGRATION")[0]);
-                },
-            },
-        }));
+        },
+    });
 }
+
+// A246: Mode-Dropdown change handler + Nudge smooth-scroll + highlight pulse.
+jQuery(document).on("change", "#wi_lead_transfer_mode_select", function () {
+    var $sel = jQuery(this);
+    var mode = $sel.val();
+    var wid  = parseInt($sel.attr("data-webinar-id") || $sel.data("webinarId") || 0, 10);
+    var nonce = ($sel.attr("data-nonce") || $sel.data("nonce") || "").toString();
+    if (!wid || !nonce) return;
+    var fd = new FormData();
+    fd.append("action", "wi_save_lead_transfer_mode");
+    fd.append("_wpnonce", nonce);
+    fd.append("webinar_id", wid);
+    fd.append("mode", mode);
+    fetch(ajaxurl, { method: "POST", credentials: "same-origin", body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            jQuery("#wi_lead_transfer_mode_status").text(
+                (res && res.success) ? "Saved." : "Save failed."
+            );
+        });
+});
+
+jQuery(document).on("click", "a.wi-jump-test-btn", function (e) {
+    e.preventDefault();
+    var $btn = jQuery("#wi_test_ar");
+    if (!$btn.length) return;
+    var $tab3Link = jQuery('a[href="#tab3"], .wi-tab-link[data-tab="tab3"]').first();
+    if ($tab3Link.length) $tab3Link.trigger("click");
+    setTimeout(function () {
+        $btn[0].scrollIntoView({ behavior: "smooth", block: "center" });
+        $btn.css({ "box-shadow": "0 0 0 0 rgba(230,79,29,0.7)", "transition": "box-shadow 0.5s" });
+        var pulses = 0;
+        var iv = setInterval(function () {
+            $btn.css("box-shadow", pulses % 2 === 0 ? "0 0 0 12px rgba(230,79,29,0)" : "0 0 0 0 rgba(230,79,29,0.7)");
+            pulses++;
+            if (pulses >= 6) { clearInterval(iv); $btn.css("box-shadow", ""); }
+        }, 350);
+    }, 350);
+});
 (window.wait = function (e) {
     var n = null,
         t = setInterval(function () {
@@ -7326,32 +7423,26 @@ jQuery(document).ready(function ($) {
         on: "wi-form-builder",
         do: function () {
             $ar_code.on("change", function () {
-                var $fields = get_form_fields($(this));
-                $wi_available_fields.html("");
-                $hidden_fields_container.html("");
-                $ar_available_mappings.removeData("mappings");
-                $fields.each(function () {
-                    if ($.inArray($(this).attr("type"), ["text", "email", "hidden", "checkbox"]) >= 0 || ($(this).context && $.inArray($(this).context.tagName, ["textarea", "select"]) >= 0)) {
-                        if (!$ar_available_mappings.data("mappings")) {
-                            var mappings = [];
-                        } else {
-                            var mappings = $ar_available_mappings.data("mappings");
-                        }
-                        mappings.push($(this).attr("name"));
-                        $ar_available_mappings.data("mappings", mappings);
-                    } else {
-                        //store hidden fields to add them later
-                        ar_add_form_field_hidden($(this).attr("name"), $(this).val());
-                    }
-                });
-                //hide fields that are used already
-                hide_used_fields();
-                wiHydrateGdprPpMappingSelect();
-                wiSyncGdprPrivacyPolicyUiForVisibility();
+                wiSyncArCodeMappings({ importHidden: false, replaceHidden: false });
             });
 
-            // when page is loaded, populate the form builder area
-            $ar_code.change();
+            var wiArAutoSetupTimer = null;
+            $ar_code.on("input paste", function () {
+                clearTimeout(wiArAutoSetupTimer);
+                wiArAutoSetupTimer = setTimeout(function () {
+                    wiArHtmlAutoSetup($ar_code.val(), {});
+                }, 600);
+            });
+
+            // when page is loaded, populate mapping options only (no auto-remap)
+            if ($ar_code.length && ($ar_code.is("textarea") || $ar_code.is("input")) && $.trim($ar_code.val() || "") !== "") {
+                $ar_code.data("wiArHtmlHash", wiArHtmlHash($ar_code.val()));
+                var wiInitArUrl = ($("#ar_url").val() || "").toString().trim();
+                if (wiInitArUrl) {
+                    $ar_code.data("wiArLastAction", wiInitArUrl);
+                }
+                wiSyncArCodeMappings({ importHidden: false, replaceHidden: false });
+            }
             // up to here
 
             function wiMigrateLegacyPrivacyPolicyRows() {
@@ -7439,6 +7530,478 @@ jQuery(document).ready(function ($) {
             }
 
 
+            function wiArHtmlHash(str) {
+                str = (str || "").toString().replace(/\s+/g, " ").trim();
+                var hash = 5381;
+                for (var hi = 0; hi < str.length; hi++) {
+                    hash = ((hash << 5) + hash) + str.charCodeAt(hi);
+                    hash = hash & hash;
+                }
+                return hash.toString(36);
+            }
+
+            function wiParseArFormFromCode(raw) {
+                raw = (raw || "").toString();
+                var result = { action: "", method: "post", visibleFields: [], hiddenFields: [] };
+                try {
+                    new URL(raw);
+                    result.action = raw;
+                    return result;
+                } catch (eUrl) { /* html */ }
+                var $wrap = jDOM(raw);
+                var $form = $wrap.is("form") ? $wrap : $wrap.find("form").first();
+                if (!$form.length) {
+                    return result;
+                }
+                result.action = ($form.attr("action") || "").toString();
+                result.method = (($form.attr("method") || "post") + "").toLowerCase();
+                $form.find("input, textarea, select").each(function () {
+                    var $el = $(this);
+                    var type = (($el.attr("type") || "text") + "").toLowerCase();
+                    var name = ($el.attr("name") || "").toString();
+                    if (!name) {
+                        return;
+                    }
+                    if ($.inArray(type, ["submit", "button", "image", "reset"]) >= 0) {
+                        return;
+                    }
+                    var val = $el.val();
+                    if (val === null || val === undefined) {
+                        val = "";
+                    }
+                    if (wiIsArHoneypotField($el, name)) {
+                        result.hiddenFields.push({ name: name, type: type, id: ($el.attr("id") || "").toString(), value: val.toString() });
+                        return;
+                    }
+                    var field = { name: name, type: type, id: ($el.attr("id") || "").toString(), value: val.toString() };
+                    if (type === "hidden") {
+                        result.hiddenFields.push(field);
+                    } else {
+                        result.visibleFields.push(field);
+                    }
+                });
+                return result;
+            }
+
+            function wiNormFieldName(n) {
+                return (n || "").toString().toLowerCase().replace(/[\s_-]+/g, "");
+            }
+
+            function parsedHasDedicatedFirstName(visibleFields) {
+                for (var pi = 0; pi < (visibleFields || []).length; pi++) {
+                    var pn = (visibleFields[pi].name || "").toString();
+                    if (/^fields\[first_name\]$/i.test(pn) || pn === "FIRSTNAME" || pn === "FNAME") {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function wiGuessExternalForArSlot(arFieldName, visibleFields) {
+                var rules = {
+                    ar_email: ["email", "e-mail", "emailaddress"],
+                    ar_name: ["fname", "firstname", "first_name", "first-name", "name"],
+                    ar_lname: ["lname", "lastname", "last_name", "last-name"],
+                    ar_phone: ["phone", "phonenumber", "tel", "mmerge10"]
+                };
+                var targets = rules[arFieldName];
+                if (!targets || !visibleFields || !visibleFields.length) {
+                    return "";
+                }
+                for (var vi = 0; vi < visibleFields.length; vi++) {
+                    var vf = visibleFields[vi];
+                    var nn = wiNormFieldName(vf.name);
+                    var nid = wiNormFieldName(vf.id);
+                    if (arFieldName === "ar_email" && (vf.name === "EMAIL" || vf.name === "email_address" || vf.name === "email")) {
+                        return vf.name;
+                    }
+                    if (arFieldName === "ar_name" && (vf.name === "FNAME" || vf.name === "FIRSTNAME" || vf.name === "name" || /^fields\[first_name\]$/i.test(vf.name))) {
+                        if (arFieldName === "ar_name" && vf.name === "name" && parsedHasDedicatedFirstName(visibleFields)) {
+                            continue;
+                        }
+                        return vf.name;
+                    }
+                    if (arFieldName === "ar_lname" && vf.name === "LNAME") {
+                        return vf.name;
+                    }
+                    for (var ti = 0; ti < targets.length; ti++) {
+                        if (nn === targets[ti] || nid === targets[ti] || nn.indexOf(targets[ti]) >= 0) {
+                            if (arFieldName === "ar_name" && (nn.indexOf("last") >= 0 || nid.indexOf("last") >= 0)) {
+                                continue;
+                            }
+                            return vf.name;
+                        }
+                    }
+                }
+                return "";
+            }
+
+            function wiIsArHoneypotField($el, name) {
+                if (/^b_[a-z0-9_]+$/i.test(name || "")) {
+                    return true;
+                }
+                if (/^af-leadsource-/i.test(name || "")) {
+                    return true;
+                }
+                if ($el && String($el.attr("tabindex") || "") === "-1") {
+                    var hpType = (($el.attr("type") || "text") + "").toLowerCase();
+                    if ($.inArray(hpType, ["text", "email", "search", "tel", "url"]) >= 0) {
+                        return true;
+                    }
+                }
+                if ($el && $el.closest('[aria-hidden="true"]').length) {
+                    return true;
+                }
+                if ($el && $el.closest('[style*="left: -5000"], [style*="left:-5000"]').length) {
+                    return true;
+                }
+                return false;
+            }
+
+            function wiSyncArCodeMappings(opts) {
+                opts = opts || {};
+                if (typeof opts._submitImported === "undefined") {
+                    opts._submitImported = false;
+                }
+                var $fields = get_form_fields($ar_code);
+                $wi_available_fields.html("");
+                if (opts.replaceHidden) {
+                    $hidden_fields_container.html("");
+                    opts._submitImported = false;
+                }
+                $ar_available_mappings.removeData("mappings");
+                var mappings = [];
+                $fields.each(function () {
+                    var $el = $(this);
+                    var type = (($el.attr("type") || "text") + "").toLowerCase();
+                    var name = ($el.attr("name") || "").toString();
+                    if (!name) {
+                        return;
+                    }
+                    if ($.inArray(type, ["submit", "button", "image", "reset"]) >= 0) {
+                        if (opts.importHidden && !opts._submitImported && $.inArray(type, ["submit", "button", "image"]) >= 0) {
+                            ar_add_form_field_hidden(name, $el.val() || "");
+                            opts._submitImported = true;
+                        }
+                        return;
+                    }
+                    if (type === "hidden") {
+                        if (opts.importHidden) {
+                            ar_add_form_field_hidden(name, $el.val() || "");
+                        }
+                        return;
+                    }
+                    if (wiIsArHoneypotField($el, name)) {
+                        if (opts.importHidden) {
+                            ar_add_form_field_hidden(name, "");
+                        }
+                        return;
+                    }
+                    if ($.inArray(type, ["text", "email", "checkbox"]) >= 0 || $.inArray(($el.prop("tagName") || "").toLowerCase(), ["textarea", "select"]) >= 0) {
+                        mappings.push(name);
+                    } else {
+                        if (opts.importHidden) {
+                            ar_add_form_field_hidden(name, $el.val() || "");
+                        }
+                    }
+                });
+                if (mappings.length) {
+                    $ar_available_mappings.data("mappings", mappings);
+                }
+                if ($hidden_fields_container.children().length) {
+                    $(".wi-form-fields--hidden").removeClass("hidden");
+                }
+                hide_used_fields();
+                wiHydrateGdprPpMappingSelect();
+                wiSyncGdprPrivacyPolicyUiForVisibility();
+            }
+
+            function wiArHostFromUrl(url) {
+                try {
+                    return new URL((url || "").toString()).host.toLowerCase();
+                } catch (eHost) {
+                    return "";
+                }
+            }
+
+            function wiCollectHiddenFieldNames() {
+                var names = [];
+                $hidden_fields_container.find(".fieldblock__name").each(function () {
+                    var n = ($(this).val() || "").toString();
+                    if (n) {
+                        names.push(n);
+                    }
+                });
+                return names;
+            }
+
+            function wiArResetTestCardsUi(opts) {
+                opts = opts || {};
+                var grayIcon = '<span style="color:#bbb; font-size:20px; line-height:1;">\u25CB</span>';
+                if (opts.resetServer !== false) {
+                    $("#wi_test_server_icon").html(grayIcon);
+                    $("#wi_test_server_status").text("Last tested: never");
+                    $("#wi_ar_card_server").removeClass("server-running").find(".wi-ar-fail-help").hide().end().find(".wi-ar-confirm-btn").prop("disabled", false);
+                }
+                if (opts.resetIframe !== false) {
+                    $("#wi_test_iframe_icon").html(grayIcon);
+                    $("#wi_test_iframe_status").text("Last tested: never");
+                    $("#wi_ar_card_iframe").removeClass("iframe-running").find(".wi-ar-fail-help").hide().end().find(".wi-ar-confirm-btn").prop("disabled", false);
+                }
+            }
+
+            function wiBuildArSetupSummaryHtml(data) {
+                data = data || {};
+                var html = '<div class="wi-ar-setup-summary__title"><strong>AR setup applied</strong></div><ul class="wi-ar-setup-summary__list">';
+                if (data.action) {
+                    var actionEsc = $("<div>").text(data.action).html();
+                    html += '<li class="wi-ar-setup-summary__line" data-line="url">Form URL: <a href="' + actionEsc + '" target="_blank" rel="noopener">' + actionEsc + "</a></li>";
+                }
+                var maps = data.mappingResults || [];
+                for (var mi = 0; mi < maps.length; mi++) {
+                    var arEsc = $("<div>").text(maps[mi].arField).html();
+                    var extEsc = $("<div>").text(maps[mi].ext).html();
+                    html += '<li class="wi-ar-setup-summary__line" data-line="map-' + mi + '">Mapped: <code>' + arEsc + "</code> &rarr; <code>" + extEsc + "</code></li>";
+                }
+                var hiddenNames = data.hiddenNames || [];
+                var hiddenLabel = "Hidden fields: none";
+                if (hiddenNames.length) {
+                    var shown = hiddenNames.slice(0, 5).map(function (hn) {
+                        return $("<div>").text(hn).html();
+                    }).join(", ");
+                    if (hiddenNames.length > 5) {
+                        shown += " (+" + (hiddenNames.length - 5) + " more)";
+                    }
+                    hiddenLabel = "Hidden fields (" + hiddenNames.length + "): " + shown;
+                }
+                html += '<li class="wi-ar-setup-summary__line" data-line="hidden">' + hiddenLabel + "</li>";
+                if (data.unmappedCount > 0) {
+                    html += '<li class="wi-ar-setup-summary__line wi-ar-setup-summary__warn" data-line="warn">' + data.unmappedCount + " field(s) still need mapping.</li>";
+                }
+                if (data.testResetHint) {
+                    html += '<li class="wi-ar-setup-summary__line" data-line="tests">' + data.testResetHint + "</li>";
+                }
+                html += '</ul><p class="wi-ar-setup-summary__next">Save the webinar, then run the tests below.</p>';
+                return html;
+            }
+
+            function wiRevealArSetupSummary() {
+                var $summary = $("#wi-ar-setup-summary");
+                $summary.addClass("is-visible");
+                $summary.find(".wi-ar-setup-summary__line").each(function (i) {
+                    var $line = $(this);
+                    window.setTimeout(function () {
+                        $line.addClass("is-visible");
+                    }, i * 450);
+                });
+            }
+
+            function wiScrollToArSetupSummary(doneCb) {
+                var $summary = $("#wi-ar-setup-summary");
+                var $target = ($summary.length && $summary.is(":visible")) ? $summary : $("#wi-ar-test-checklist");
+                if (!$target.length) {
+                    if (typeof doneCb === "function") {
+                        doneCb();
+                    }
+                    return;
+                }
+                window.setTimeout(function () {
+                    var top = Math.max(0, $target.offset().top - 100);
+                    $("html, body").stop().animate({ scrollTop: top }, 900, "swing", function () {
+                        if (typeof doneCb === "function") {
+                            doneCb();
+                        }
+                    });
+                }, 200);
+            }
+
+            function wiHighlightMappingRows(mappingResults) {
+                if (!mappingResults || !mappingResults.length) {
+                    return;
+                }
+                $form_builder.find(".wi-ar-map-pulse").removeClass("wi-ar-map-pulse");
+                for (var hi = 0; hi < mappingResults.length; hi++) {
+                    if (!mappingResults[hi].changed) {
+                        continue;
+                    }
+                    $form_builder.find("> li.wi-form-fieldblock").each(function () {
+                        var $row = $(this);
+                        if (($row.find(".field__ar-name").val() || "").toString() === mappingResults[hi].arField) {
+                            $row.addClass("wi-ar-map-pulse");
+                        }
+                    });
+                }
+                window.setTimeout(function () {
+                    $form_builder.find(".wi-ar-map-pulse").removeClass("wi-ar-map-pulse");
+                }, 2000);
+            }
+
+            function wiApplyAutoMappings(parsed, opts) {
+                opts = opts || {};
+                var forceSlots = { ar_email: 1, ar_name: 1, ar_lname: 1, ar_phone: 1 };
+                var results = [];
+                if (!parsed || !parsed.visibleFields || !parsed.visibleFields.length) {
+                    return results;
+                }
+                $form_builder.find("> li.wi-form-fieldblock").each(function () {
+                    var $row = $(this);
+                    if ($row.is("#form-builder-gdpr-heading") || $row.hasClass("wi-form-fieldblock-invisible") || $row.hasClass("wi-form-fieldblock-gdpr-combined")) {
+                        return;
+                    }
+                    var arField = ($row.find(".field__ar-name").val() || "").toString();
+                    if (!arField) {
+                        return;
+                    }
+                    var $sel = $row.find(".field__ar-mapping");
+                    if (!$sel.length) {
+                        return;
+                    }
+                    var prevVal = ($sel.val() || "").toString();
+                    if (!opts.force && prevVal !== "") {
+                        return;
+                    }
+                    if (opts.force && !forceSlots[arField] && prevVal !== "") {
+                        return;
+                    }
+                    var ext = wiGuessExternalForArSlot(arField, parsed.visibleFields);
+                    if (!ext) {
+                        return;
+                    }
+                    var mappings = $ar_available_mappings.data("mappings") || [];
+                    if ($.inArray(ext, mappings) < 0) {
+                        mappings.push(ext);
+                        $ar_available_mappings.data("mappings", mappings);
+                    }
+                    $sel.empty();
+                    $sel.append($("<option>", { value: "", text: "* Not mapped" }));
+                    for (var mj = 0; mj < mappings.length; mj++) {
+                        if (mappings[mj]) {
+                            $sel.append($("<option>", { value: mappings[mj], text: mappings[mj] }));
+                        }
+                    }
+                    $sel.val(ext);
+                    results.push({ arField: arField, ext: ext, changed: prevVal !== ext });
+                });
+                return results;
+            }
+
+            function wiMarkUnmappedArFields(hiddenCount) {
+                var count = 0;
+                $form_builder.find("> li.wi-form-fieldblock").each(function () {
+                    var $row = $(this);
+                    if ($row.is("#form-builder-gdpr-heading") || $row.hasClass("wi-form-fieldblock-invisible") || $row.hasClass("wi-form-fieldblock-gdpr-combined")) {
+                        return;
+                    }
+                    var $sel = $row.find(".field__ar-mapping");
+                    if (!$sel.length) {
+                        return;
+                    }
+                    if (($sel.val() || "") === "") {
+                        $row.addClass("wi-ar-needs-mapping");
+                        count++;
+                    } else {
+                        $row.removeClass("wi-ar-needs-mapping");
+                    }
+                });
+                var $panel = $("#wi-ar-setup-summary");
+                if ($panel.length && $panel.is(":visible") && $.trim($panel.text() || "") !== "") {
+                    $("#wi-ar-auto-setup-status").hide();
+                    return count;
+                }
+                var $sum = $("#wi-ar-auto-setup-status");
+                if (!$sum.length) {
+                    $sum = $('<div id="wi-ar-auto-setup-status" class="wi-ar-auto-setup-status"></div>');
+                    if ($ar_code.length) {
+                        $ar_code.closest(".inputWrap, .input-wrap, .form-group, div").first().append($sum);
+                        if (!$sum.parent().length) {
+                            $ar_code.after($sum);
+                        }
+                    }
+                }
+                var parts = [];
+                if (hiddenCount > 0) {
+                    parts.push("Imported " + hiddenCount + " hidden field(s).");
+                }
+                if (count > 0) {
+                    parts.push(count + " field(s) still need mapping.");
+                }
+                if (parts.length) {
+                    $sum.text(parts.join(" ")).show();
+                } else {
+                    $sum.hide();
+                }
+                return count;
+            }
+
+            function wiArHtmlAutoSetup(raw, opts) {
+                opts = opts || {};
+                raw = (raw || "").toString();
+                if (!$.trim(raw)) {
+                    return;
+                }
+                var newHash = wiArHtmlHash(raw);
+                var oldHash = $ar_code.data("wiArHtmlHash") || "";
+                if (!opts.force && oldHash === newHash) {
+                    return;
+                }
+                var prevAction = ($ar_code.data("wiArLastAction") || $("#ar_url").val() || "").toString().trim();
+                var parsed = wiParseArFormFromCode(raw);
+                var nextAction = (parsed.action || "").toString().trim();
+                var actionChanged = nextAction !== "" && nextAction !== prevAction;
+                var forceRemap = opts.force || actionChanged;
+                var $summary = $("#wi-ar-setup-summary");
+                var showSummaryFlow = $summary.length && (forceRemap || actionChanged);
+
+                if (showSummaryFlow) {
+                    $summary.prop("hidden", false).removeClass("is-visible").html('<div class="wi-ar-setup-summary__loading">Applying AR setup&hellip;</div>').show();
+                }
+
+                var finishSetup = function () {
+                    $ar_code.data("wiArHtmlHash", newHash);
+                    if (nextAction) {
+                        $("#ar_url").val(nextAction);
+                        $("#ar_method").val(parsed.method || "post");
+                        $ar_code.data("wiArLastAction", nextAction);
+                    }
+                    wiSyncArCodeMappings({ importHidden: true, replaceHidden: true });
+                    var mappingResults = wiApplyAutoMappings(parsed, { force: forceRemap }) || [];
+                    var hiddenNames = wiCollectHiddenFieldNames();
+                    var unmappedCount = wiMarkUnmappedArFields(hiddenNames.length);
+                    var testResetHint = "";
+                    if (actionChanged || opts.force) {
+                        var oldHost = wiArHostFromUrl(prevAction);
+                        var newHost = wiArHostFromUrl(nextAction);
+                        var sameHost = oldHost !== "" && oldHost === newHost;
+                        if (sameHost) {
+                            wiArResetTestCardsUi({ resetServer: false, resetIframe: true });
+                            testResetHint = "Same provider host — server test status kept. Run the iframe test for this form.";
+                        } else if (prevAction !== "" || nextAction !== "") {
+                            wiArResetTestCardsUi({ resetServer: true, resetIframe: true });
+                            testResetHint = "New provider — run both server and iframe tests.";
+                        }
+                    }
+                    if (showSummaryFlow) {
+                        $summary.html(wiBuildArSetupSummaryHtml({
+                            action: nextAction,
+                            mappingResults: mappingResults,
+                            hiddenNames: hiddenNames,
+                            unmappedCount: unmappedCount,
+                            testResetHint: testResetHint
+                        }));
+                        wiScrollToArSetupSummary(function () {
+                            wiRevealArSetupSummary();
+                        });
+                        wiHighlightMappingRows(mappingResults);
+                    }
+                };
+
+                if (showSummaryFlow) {
+                    window.setTimeout(finishSetup, 400);
+                } else {
+                    finishSetup();
+                }
+            }
+
             function hide_used_fields() {
                 $extracted_form_fields.find(".wi-form-field").each(function () {
                     if ($(this).children(".wi-field-add").length > 0) {
@@ -7452,29 +8015,7 @@ jQuery(document).ready(function ($) {
             }
 
 			$(".wi-field-set").on("click", function () {
-				var inputValue = $ar_code.val();
-				var action_url = "";
-				var form_method = "post";
-			
-				try {
-					// Check if inputValue is a valid URL
-					new URL(inputValue);
-					// If valid URL, use it directly
-					action_url = inputValue;
-				} catch (e) {
-					// If not a valid URL, treat it as HTML and try to find a form
-					var $form = jDOM(inputValue).find("form");
-					if ($form.length > 0) {
-						action_url = $form.attr("action") || "";
-						form_method = $form.attr("method") || "post";
-					} else {
-						console.warn("No form found in the input.");
-					}
-				}
-			
-				// Set the URL and method values in the respective fields
-				$("#ar_url").val(action_url);
-				$("#ar_method").val(form_method.toLowerCase());
+				wiArHtmlAutoSetup($ar_code.val(), { force: true });
 			});
             $(".extracted-form_fields").on("click", ".wi-field-add", function () {
                 if ($(this).data("hidden") === "true") {
@@ -7511,6 +8052,16 @@ jQuery(document).ready(function ($) {
             }
 
             function ar_add_form_field_hidden(field_name, field_value) {
+                var exists = false;
+                $hidden_fields_container.find(".fieldblock__name").each(function () {
+                    if (($(this).val() || "").toString() === (field_name || "").toString()) {
+                        exists = true;
+                        return false;
+                    }
+                });
+                if (exists) {
+                    return;
+                }
                 var obtmp = $("#ar_templates .form-builder-hidden-field .field-block--table").clone();
                 obtmp.find(".fieldblock__name").val(field_name);
                 obtmp.find(".fieldblock__value").val(field_value);
@@ -7535,10 +8086,6 @@ jQuery(document).ready(function ($) {
             }
 
             function ar_add_form_field(field_ar_name, field_label, field_mapping) {
-                console.log("field_ar_name",field_ar_name);
-                console.log("field_label",field_label);
-                console.log("field_mapping",field_mapping);
-
                 // Code for required checkboxes
                 var required_fields = $ar_settings.find('[name^="ar_required_fields"]'),
                     required_fields_array = [];
@@ -7633,11 +8180,7 @@ jQuery(document).ready(function ($) {
                     obtmp.find(".field__ar-label").val(field_ar_label);
   					 
 
-                    console.log("field_ar_name12", field_ar_name);
-                    console.log("field_label12", field_label);
-                    console.log("if is called even first time");
 					if (field_label == undefined || field_label == "") {
-                        console.log("code insdie if works");
                         obtmp.find(".field__ar-placeholder").val(field_ar_placeholder);
                     }
 
@@ -7724,6 +8267,7 @@ jQuery(document).ready(function ($) {
                     if ($(this).val() === backup_value) $(this).val("");
                 });
                 $obj.val(backup_value);
+                wiMarkUnmappedArFields($hidden_fields_container.children().length);
             });
 
             $form_builder.on("click", ".js__fieldblock-remove", function (event) {
@@ -7789,7 +8333,6 @@ jQuery(document).ready(function ($) {
 						return $();
 					}
 					} else {
-					console.warn("No valid content found in $form.");
 					return $();
 					}
 				} catch (e) {
@@ -7932,8 +8475,6 @@ jQuery(document).ready(function ($) {
                     ];
                     if ($.inArray(current_field, validFields) >= 0) {
                         _label_name = ar_label_name_by_name(current_field);
-                        console.log("$ar_settings",$ar_settings);
-                        console.log("_label_name",_label_name);
                         ar_add_form_field(current_field, $ar_settings.find('[name="' + _label_name + '"]').val(), $ar_settings.find('[name="' + current_field + '"]').val());
                     }
                 });
@@ -7944,6 +8485,9 @@ jQuery(document).ready(function ($) {
                     $hidden_fields.each(function () {
                         ar_add_form_field_hidden($(this).attr("name"), $(this).val());
                     });
+                    if ($hidden_fields_container.children().length) {
+                        $(".wi-form-fields--hidden").removeClass("hidden");
+                    }
                 }
                 //hide used fields from available fields
                 hide_used_fields();
@@ -7952,6 +8496,7 @@ jQuery(document).ready(function ($) {
                         $form_builder.sortable("refresh");
                     } catch (eSortRefresh) { /* noop */ }
                 }
+                wiMarkUnmappedArFields($hidden_fields_container.children().length);
             }
 
             wiMigrateLegacyPrivacyPolicyRows();
@@ -8171,7 +8716,13 @@ jQuery(document).ready(function ($) {
             });
     });
 
+    $(".wi_selected_pages_links").on("click", ".wi_page_link", function (e) {
+        e.stopPropagation();
+    });
     $(".wi_webinar_preview_box").click(function (e) {
+        if (window.wiDefaultRegistrationUi) {
+            return;
+        }
         if (e.target.localName === "a" || (e.target.localName === "i" && e.target.className === "icon-external-link")) return;
 
         $(this).find("input").prop("checked", true);
@@ -8218,6 +8769,9 @@ jQuery(document).ready(function ($) {
         }
     }
     $(".wi_webinar_preview_box").click(function () {
+        if (window.wiDefaultRegistrationUi) {
+            return;
+        }
         var radioInput = $(this).find("input[type=radio][name=default_registration_page]");
         if (radioInput.length > 0) {
             // Do whatever you want with the radio input here

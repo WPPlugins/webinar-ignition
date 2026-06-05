@@ -19,17 +19,24 @@ if ( ! empty( $settings_language ) ) {
 
 	<div class="launchConsole">
 		<?php
-		// Check if webinar has thank you pages
-		$webinar_id = $input_get['id'];
-		$thank_you_pages = get_webinar_thank_you_pages($webinar_id);
-		$has_thank_you_pages = !empty($thank_you_pages);
-		if( $has_thank_you_pages) {
-			$preview_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
-			$preview_url = add_query_arg( array(
-				'lid' => '[lead_id]',
-				'preview' => 'true',
-			), $preview_url );
-		} else {
+		$preview_url = '';
+		if ( class_exists( 'WebinarignitionManager' ) && ! empty( $webinar_data ) ) {
+			$_wi_ty_preview_pid = function_exists( 'wi_resolve_campaign_thankyou_page_id' )
+				? (int) wi_resolve_campaign_thankyou_page_id( $webinar_data )
+				: 0;
+			if ( $_wi_ty_preview_pid > 0 && get_post( $_wi_ty_preview_pid ) ) {
+				$preview_url = get_permalink( $_wi_ty_preview_pid );
+			} elseif ( ! empty( $webinar_data->custom_thankyou_page ) && get_post( $webinar_data->custom_thankyou_page ) ) {
+				$preview_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+			}
+		}
+		if ( '' === $preview_url ) {
+			$webinar_id = $input_get['id'];
+			$thank_you_pages = get_webinar_thank_you_pages($webinar_id);
+			$has_thank_you_pages = !empty($thank_you_pages);
+			if( $has_thank_you_pages) {
+				$preview_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' );
+			} else {
 			if ( webinarignition_is_auto( $webinar_data ) ) {
 				$preview_url = add_query_arg( array(
 					'thankyou' => '',
@@ -43,6 +50,16 @@ if ( ! empty( $settings_language ) ) {
 					'preview' => 'true',
 				), get_the_permalink( $data->postID ) );
 			}
+			}
+		}
+		if ( '' !== $preview_url ) {
+			$preview_url = add_query_arg(
+				array(
+					'lid'     => '[lead_id]',
+					'preview' => 'true',
+				),
+				$preview_url
+			);
 		}
 		?>
 		<a

@@ -29,21 +29,30 @@
 						<table id="container" role="presentation" style="width:94%;max-width:600px;border:none;border-spacing:0;text-align:left;font-family:Arial,sans-serif;line-height:22px;">
 							  
 							
-						<?php // First, check the site's default logo
-								$theme_attach = wp_get_attachment_image_src( get_theme_mod( 'custom_logo' ), 'full' );
-								$default_logo = $theme_attach ? esc_url( $theme_attach[0] ) : '';
-								$img = get_option( 'webinarignition_email_logo_url' );
-								// If the site logo is not found, set the webinar email logo instead
-								if(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' != $img && $img != ''  ){
-									$logo_url = $img;
-								}elseif(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' == $img && $default_logo == ''){
-									$logo_url = ! empty( $default_logo ) ? $default_logo : $img;
-								}elseif('' == $img && $default_logo == ''){
-									$logo_url = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
-								}else{
-									$logo_url = $default_logo ;								
+						<?php
+								$show_header_img = get_option( 'webinarignition_show_email_header_img' );
+								$logo_url        = '';
+
+								if ( '0' !== (string) $show_header_img ) {
+									// First, check the site's default logo
+									$theme_attach = wp_get_attachment_image_src( get_theme_mod( 'custom_logo' ), 'full' );
+									$default_logo = $theme_attach ? esc_url( $theme_attach[0] ) : '';
+									$img = get_option( 'webinarignition_email_logo_url' );
+									// If the site logo is not found, set the webinar email logo instead
+									if(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' != $img && $img != ''  ){
+										$logo_url = $img;
+									}elseif(WEBINARIGNITION_URL . 'images/wi-email-design-logo.png' == $img && $default_logo == ''){
+										$logo_url = ! empty( $default_logo ) ? $default_logo : $img;
+									}elseif('' == $img && $default_logo == ''){
+										$logo_url = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
+									}else{
+										$logo_url = $default_logo ;
+									}
+
+									if ( $logo_url && is_ssl() && 0 === strpos( $logo_url, 'http://' ) ) {
+										$logo_url = set_url_scheme( $logo_url, 'https' );
+									}
 								}
-								
 
 								// If a logo is available from any source, then display it
 								if ( $logo_url ) : ?>   

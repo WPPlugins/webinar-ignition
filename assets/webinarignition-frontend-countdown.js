@@ -34,6 +34,10 @@
 			if (!el) {
 				return;
 			}
+			var root = document.getElementById("wi_live_admin_watch_root");
+			if (root) {
+				root.style.display = "block";
+			}
 			el.innerHTML =
 				'<div class="base-timer">' +
 				'<svg class="base-timer__svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
@@ -187,9 +191,52 @@
 			wiLastHbAtMs = Date.now();
 			wi_timeover_timeLeft = wiLiveSyncedRemaining();
 
-			document.getElementById("wi_count_down_5_mint").style.display = "block";
+			var rootLive = document.getElementById("wi_live_admin_watch_root");
+			var mintLive = document.getElementById("wi_count_down_5_mint");
+			if (rootLive) {
+				rootLive.style.display = "block";
+			}
+			if (mintLive) {
+				mintLive.style.display = "block";
+			}
+			if (wi_data.needs_upgrade_style) {
+				var capPar = document.getElementById("wi_live_admin_watch_upgrade_caption_par");
+				if (capPar) {
+					capPar.style.display = "block";
+				}
+			}
 			jQuery(document.body).trigger("wi_start_timeout_countdown");
 			wiTimeoverSetCircleDasharrayLive();
+
+			var wiAutoCloseDone = false;
+			function wiMaybeAutoCloseThenFinalize() {
+				if (wiAutoCloseDone) {
+					return;
+				}
+				wiAutoCloseDone = true;
+				function wiFinalizeAndReload() {
+					wiLiveWatchFinalize();
+					window.setTimeout(function () {
+						window.location.reload();
+					}, 400);
+				}
+				if (
+					wi_data.auto_close_on_zero &&
+					parseInt(wi_data.webinar_campaign_id, 10) > 0 &&
+					wi_data.auto_close_nonce &&
+					wi_data.ajax_url
+				) {
+					$.post(wi_data.ajax_url, {
+						action: "wi_live_watch_auto_close_webinar",
+						nonce: wi_data.auto_close_nonce,
+						webinar_id: wi_data.webinar_campaign_id,
+					}).always(function () {
+						wiFinalizeAndReload();
+					});
+					return;
+				}
+				wiFinalizeAndReload();
+			}
 
 			liveTimerInterval = setInterval(function () {
 				wi_timeover_timeLeft = wiLiveSyncedRemaining();
@@ -208,10 +255,7 @@
 						clearInterval(liveHeartbeatInterval);
 						liveHeartbeatInterval = null;
 					}
-					wiLiveWatchFinalize();
-					window.setTimeout(function () {
-						window.location.reload();
-					}, 400);
+					wiMaybeAutoCloseThenFinalize();
 				}
 			}, 1000);
 		}
@@ -236,11 +280,19 @@
 
 					if (wi_timeover_timeLeft <= 300) {
 						var box = document.getElementById("wi_count_down_5_mint");
+						var rootBox = document.getElementById("wi_live_admin_watch_root");
+						if (rootBox) {
+							rootBox.style.display = "block";
+						}
 						if (box) {
 							box.style.display = "block";
 						}
 					} else {
 						var box2 = document.getElementById("wi_count_down_5_mint");
+						var rootBox2 = document.getElementById("wi_live_admin_watch_root");
+						if (rootBox2) {
+							rootBox2.style.display = "none";
+						}
 						if (box2) {
 							box2.style.display = "none";
 						}

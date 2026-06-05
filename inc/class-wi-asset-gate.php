@@ -94,6 +94,16 @@ final class WI_Asset_Gate {
 			? array_values( array_unique( array_map( 'strval', $global['tags'] ) ) )
 			: array();
 
+		if ( isset( $_GET['console'] ) && is_user_logged_in() ) {
+			$console_webinar_id = function_exists( 'webinarignition_post_has_webinar_id' )
+				? (int) webinarignition_post_has_webinar_id()
+				: 0;
+			if ( $console_webinar_id > 0 ) {
+				self::define_flags( true, 'legacy', array_merge( array( 'wi_console' ), $g_tags ) );
+				return;
+			}
+		}
+
 		$wi_page = get_query_var( 'webinarignition_page' );
 		if ( '' !== (string) $wi_page && false !== $wi_page ) {
 			self::define_flags( true, 'legacy', array_merge( array( 'wi_flow' ), $g_tags ) );

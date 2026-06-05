@@ -141,9 +141,21 @@ esc_html_e( 'Save', 'webinar-ignition' );
 				<span class="cta_position_desc_holder">Sidebar</span>
 				<span class="cta_position_desc_holder_comma"></span>
 				<span class="auto_action_desc_holder"></span>
-				<i class="icon-arrow-up"></i>
-				<i class="icon-arrow-down" style="display :none;"></i>
 			</h4>
+			<div class="wi-cta-header-actions">
+				<button type="button" class="blue-btn-44 btn clone-cta" data-cta-id="{{ctaId}}" style="color:#FFF;">
+					<i class="icon-copy"></i> <span><?php 
+esc_html_e( 'copy', 'webinar-ignition' );
+?></span>
+				</button>
+				<button type="button" class="blue-btn btn remove_cta" style="color:#FFF;">
+					<i class="icon-remove"></i> <span><?php 
+esc_html_e( 'delete', 'webinar-ignition' );
+?></span>
+				</button>
+			</div>
+			<i class="icon-arrow-up"></i>
+			<i class="icon-arrow-down" style="display: none;"></i>
 		</div>
 		<div class="auto_action_body">
 			<div class="airSwitch">
@@ -266,7 +278,7 @@ wiShowTooltip( 'The placeholder are available in the editor above. See "Insert P
 ?></p>
 			</div>
 			<?php 
-echo '{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . '{FIRSTNAME}: ' . esc_html__( 'Lead First Name', 'webinar-ignition' );
+echo '{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . '{FIRSTNAME}: ' . esc_html__( 'Lead First Name, ', 'webinar-ignition' ) . '{FULLNAME}: ' . esc_html__( 'Lead Full Name', 'webinar-ignition' );
 ?>
 
 			<div class="flex items-center gap-3 mt-20 wi-grid-item-heading">
@@ -319,7 +331,7 @@ wiShowTooltip( 'This is the color of the call to action button.' );
 					<?php 
 $air_btn_color = ( !empty( $webinar_data->air_btn_color ) ? $webinar_data->air_btn_color : '#6BBA40' );
 ?>
-					<input type="color" id="air_btn_color{{ctaId}}" name="air_btn_color{{ctaId}}" value="">
+					<input type="color" id="air_btn_color{{ctaId}}" name="air_btn_color{{ctaId}}" value="#205392">
 				</div>
 			</div>
 			<div class="flex items-center gap-3 mt-20 wi-grid-item-heading">
@@ -438,18 +450,7 @@ echo ( isset( $cta['box_alignment'] ) ? checked( $cta['box_alignment'], 'center'
 				</div>
 		</div>
 
-		<div class="auto_action_footer" style="padding: 15px;">
-			<button type="button" class="blue-btn-44 btn clone-cta" data-cta-id="{{ctaId}}" style="color:#FFF;float:none;">
-				<i class="icon-copy"></i> <span><?php 
-esc_html_e( 'copy', 'webinar-ignition' );
-?></span>
-			</button>
-			<button type="button" class="blue-btn btn remove_cta" style="color:#FFF;float:none;">
-				<i class="icon-remove"></i> <span><?php 
-esc_html_e( 'delete', 'webinar-ignition' );
-?></span>
-			</button>
-		</div>
+		<div class="auto_action_footer wi-cta-footer-spacer" style="display: none;" aria-hidden="true"></div>
 	</div>
 </script>
 

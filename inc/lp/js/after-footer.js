@@ -60,6 +60,24 @@ document.addEventListener('DOMContentLoaded', function() {
             // Thank-you: expanded countdown (D/H/M/S blocks). Compact "3 01:56:30" is one long line; TY pages
             // may use theme templates without .wi-ty-gb__shell / wi-ty-gb-page (e.g. page-webinar-registration).
             var isThankYouCd = window.WEBINARIGNITION.current_webinar_page === 'thank_you';
+            var WI_TY_CD_STORAGE_KEY = 'wi_ty_cd_v1';
+            var $tyCdRoot = $('.tyCountdown[data-wi-ty-server-unix]').first();
+            if (isThankYouCd && window.sessionStorage && typeof window.JSON !== 'undefined') {
+                try {
+                    var rawTyCd = sessionStorage.getItem(WI_TY_CD_STORAGE_KEY);
+                    var trDomTy = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
+                    if (rawTyCd && !isNaN(trDomTy) && trDomTy > 0) {
+                        var prevTyCd = JSON.parse(rawTyCd);
+                        var widTyCd = String(webinarData.webinarId || webinarData.webinar_id || '');
+                        var lidTyCd = String(webinarData.leadId || webinarData.lead_id || '');
+                        if (String(prevTyCd.w) !== widTyCd || String(prevTyCd.l) !== lidTyCd || parseInt(String(prevTyCd.t), 10) !== trDomTy) {
+                            sessionStorage.removeItem(WI_TY_CD_STORAGE_KEY);
+                        }
+                    }
+                } catch (eTyCd0) {
+                    try { sessionStorage.removeItem(WI_TY_CD_STORAGE_KEY); } catch (eTyCd0b) {}
+                }
+            }
             // Calendar mode for thank-you countdown: WP localizes camelCase webinarDate (legacy webinar_date).
             var wiTyCalendarDateRaw = String((webinarData && (webinarData.webinarDate || webinarData.webinar_date)) || '');
             var wiTyIsEvergreenCalendar = wiTyCalendarDateRaw === 'AUTO';
@@ -90,11 +108,35 @@ document.addEventListener('DOMContentLoaded', function() {
                     } catch (e) {}
                 }
             }
-            if (masterLiveEarly && !isPreviewTy && $('#webinarBTNNN').length) {
-                webinarignition_expired_cd();
+            if (masterLiveEarly && !isPreviewTy) {
+                wiTyApplyMasterSwitchLive();
+                if (typeof window.wiTyMasterSwitchNavigateFallback === 'undefined') {
+                    window.wiTyMasterSwitchNavigateFallback = setTimeout(function () {
+                        if (String((window.webinarData && window.webinarData.webinarSwitch) || '').toLowerCase() !== 'live') {
+                            return;
+                        }
+                        var urls = (window.webinarData && window.webinarData.masterSwitchUrls) || {};
+                        var target = urls.live || '';
+                        if (target && window.location.href.replace(/\/$/, '') !== target.replace(/\/$/, '')) {
+                            window.location.href = target;
+                        }
+                    }, 3500);
+                }
             } else {
+            var wiTyServerUnix = 0;
+            var wiTyTargetUnix = 0;
+            if ($tyCdRoot.length) {
+                wiTyServerUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
+                wiTyTargetUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
+            }
+            // Thank-you: use PHP anchor unix (WiEventSchedule::ty_countdown_anchor_unix) so every client
+            // counts down to the same instant; UTCDate+tzOffset can differ from IANA rules (DST).
+            var wiTyUseAnchorUntil = isThankYouCd && !isNaN(wiTyTargetUnix) && wiTyTargetUnix > 0;
             var cdOpts = {
-                until: $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
+                until: wiTyUseAnchorUntil
+                    ? new Date(wiTyTargetUnix * 1000)
+                    : $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
+                wiUntilUtcEpoch: wiTyUseAnchorUntil,
                 onExpiry: webinarignition_expired_cd,
                 alwaysExpire: true,
                 format: 'dHMS',
@@ -110,10 +152,29 @@ document.addEventListener('DOMContentLoaded', function() {
             } else {
                 cdOpts.compactLabels = ['', '', '', ''];
             }
+            if (!isNaN(wiTyServerUnix) && wiTyServerUnix > 0) {
+                cdOpts.serverSync = function () {
+                    return new Date(wiTyServerUnix * 1000);
+                };
+            }
             var exY = parseInt(String(exYear), 10);
                 var wiTyCdLooksValid = !(isNaN(exY) || exY < 1970 || exY > 2100);
                 if (!(isThankYouCd && !wiTyCdLooksValid) && $('#defaultCountdown').length) {
                     $('#defaultCountdown').wi_countdown(cdOpts);
+                    if (isThankYouCd && window.sessionStorage && typeof window.JSON !== 'undefined' && $tyCdRoot.length) {
+                        try {
+                            var trSt = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
+                            var srvSt = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
+                            if (!isNaN(trSt) && trSt > 0) {
+                                sessionStorage.setItem(WI_TY_CD_STORAGE_KEY, JSON.stringify({
+                                    w: String(webinarData.webinarId || webinarData.webinar_id || ''),
+                                    l: String(webinarData.leadId || webinarData.lead_id || ''),
+                                    t: trSt,
+                                    s: (!isNaN(srvSt) && srvSt > 0) ? srvSt : 0
+                                }));
+                            }
+                        } catch (eTyCd3) {}
+                    }
                 }
             }
         }
@@ -147,13 +208,162 @@ document.addEventListener('DOMContentLoaded', function() {
 			return $btn;
 	}
 
+
+	function wiTyAutoOpenEnabled() {
+		var v = webinarData && webinarData.autoOpen;
+		return v === true || v === 1 || v === '1';
+	}
+
+	function wiMsLiveDeepLinkActive() {
+		return /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search)
+			&& /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+		}
+
+		function wiMsForceLiveRoomReload() {
+			try {
+				var u = new URL(window.location.href);
+				if (!u.searchParams.has('live')) {
+					u.searchParams.set('live', '1');
+				}
+				if (!u.searchParams.has('webinar')) {
+					u.searchParams.set('webinar', '1');
+				}
+				if (!u.searchParams.has('watch_type')) {
+					u.searchParams.set('watch_type', 'live');
+				}
+				u.searchParams.set('wi_ms', String(Date.now()));
+				window.location.replace(u.toString());
+			} catch (eMsReload) {
+				window.location.reload();
+			}
+		}
+		window.wiMsForceLiveRoomReload = wiMsForceLiveRoomReload;
+
+		function wiTyNormalizeUrlForCompare(url) {
+		try {
+			var u = new URL(String(url || ''), window.location.origin);
+			return (u.origin + u.pathname + u.search).replace(/\/$/, '');
+		} catch (eTyNorm) {
+			return String(url || '').replace(/\/$/, '');
+		}
+	}
+
+	function wiTyApplyMasterSwitchLive() {
+		var urls = (webinarData && webinarData.masterSwitchUrls) || {};
+		var target = (webinarData && webinarData.liveUrl) || urls.live || ($('#webinarBTNNN').length ? $('#webinarBTNNN').attr('href') : '');
+		if (!target) {
+			return false;
+		}
+		var currentNorm = wiTyNormalizeUrlForCompare(window.location.href);
+		var targetNorm = wiTyNormalizeUrlForCompare(target);
+		if (targetNorm !== currentNorm) {
+			window.location.href = target;
+			return true;
+		}
+		if (wiMsLiveDeepLinkActive()) {
+			if (/[?&]wi_ms=/.test(window.location.search) || sessionStorage.getItem('wiMsLiveRoomReloadDone') === '1') {
+				$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
+				$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
+				if ($('#webinarBTNNN').length) {
+					webinarignition_reveal_live_join_button(true);
+				}
+				return true;
+			}
+			sessionStorage.setItem('wiMsLiveRoomReloadDone', '1');
+			wiMsForceLiveRoomReload();
+			return true;
+		}
+		$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
+		$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
+		if ($('#webinarBTNNN').length) {
+			webinarignition_reveal_live_join_button(true);
+		}
+		return true;
+	}
+
+	var wiTyHostWaitPollTimer = null;
+	function wiTyPollMasterSwitchWhileWaiting() {
+		var ajaxurl = (webinarData && webinarData.ajaxurl) || (webinarData && webinarData.admin_ajax_url);
+		var security = (webinarData && (webinarData.nonce || webinarData.security)) || '';
+		var wid = (webinarData && (webinarData.webinarId || webinarData.webinar_id)) || '';
+		if (!ajaxurl || !security || !wid) {
+			return;
+		}
+		$.post(ajaxurl, {
+			action: 'webinarignition_get_master_switch_status',
+			security: security,
+			id: wid
+		}, function (results) {
+			var status = String((results && results.webinar_switch_status) || '').toLowerCase();
+			if (status === 'live') {
+				if (wiTyHostWaitPollTimer) {
+					clearInterval(wiTyHostWaitPollTimer);
+					wiTyHostWaitPollTimer = null;
+				}
+				wiTyApplyMasterSwitchLive();
+			}
+		});
+	}
+	function wiTyStartHostWaitPoll() {
+		if (wiTyHostWaitPollTimer) {
+			return;
+		}
+		wiTyPollMasterSwitchWhileWaiting();
+		wiTyHostWaitPollTimer = setInterval(wiTyPollMasterSwitchWhileWaiting, 5000);
+	}
+	window.wiTyStartHostWaitPoll = wiTyStartHostWaitPoll;
+
 	function webinarignition_expired_cd() {
-			var $btn = webinarignition_reveal_live_join_button(false);
-			setTimeout(function () {
-                if (!window.location.search.includes('preview=true')) {
-                    window.location.href = $btn.attr('href');
-                }
-			}, 1000);
+			var phase = String((webinarData && webinarData.gracePhase) || 'after');
+			var autoOpen = wiTyAutoOpenEnabled();
+			var sw = String((webinarData && webinarData.webinarSwitch) || '');
+			var waitText = (webinarData && webinarData.wiTyWaitHostText) || 'Wait until the host open the webinar.';
+			var $btn = $('#webinarBTNNN');
+
+			function wiTyShowHostWaiting() {
+				$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown .wi-ty-countdown-headline').hide();
+				$('#defaultCountdown').empty();
+				if ($btn.length) {
+					$btn.text(waitText);
+					$btn.addClass('wi-ty-host-waiting disabled').removeClass('success wi-ty-live-join-hidden');
+					$btn.css('pointer-events', 'none');
+				}
+				wiTyStartHostWaitPoll();
+			}
+
+			var wiTyIsEvergreen = String((webinarData && (webinarData.webinarType || webinarData.webinar_type)) || '').toLowerCase() === 'evergreen'
+				|| String((webinarData && (webinarData.webinarDate || webinarData.webinar_date)) || '') === 'AUTO';
+			if (wiTyIsEvergreen) {
+				if ($btn.length) {
+					webinarignition_reveal_live_join_button(true);
+				}
+				if (window.location.search.indexOf('preview=true') === -1) {
+					var evergreenJoinUrl = $btn.length ? $btn.attr('href') : '';
+					if (evergreenJoinUrl) {
+						setTimeout(function () {
+							window.location.href = evergreenJoinUrl;
+						}, 3000);
+					}
+				}
+				return;
+			}
+
+			if (sw === 'live') {
+				if (window.location.search.indexOf('preview=true') === -1) {
+					wiTyApplyMasterSwitchLive();
+				} else if ($btn.length) {
+					webinarignition_reveal_live_join_button(true);
+				}
+				return;
+			}
+
+			if (phase === 'grace' && autoOpen) {
+				wiTyShowHostWaiting();
+				return;
+			}
+
+			// Post-start / manual open: wait for master switch (poll + Node), not a dead 00:00:00 state.
+			wiTyShowHostWaiting();
 	}
 
 	// Save Phone && Reveal Text
@@ -210,6 +420,14 @@ document.addEventListener('DOMContentLoaded', function() {
         // #wi-hms-root blocks pointer delivery to the cross-origin HMS iframe. CTA/sidebar Video.js can
         // emit wi_player_play for logged-in hosts earlier than typical participants.
         if (document.querySelector('#vidBox.wi-100ms-vidbox') || document.getElementById('wi-hms-root')) {
+            return;
+        }
+        var wiOverlayBlocked = webinarData.webinar && webinarData.webinar.webinar_live_overlay &&
+            (webinarData.webinar.webinar_live_overlay === '1' || webinarData.webinar.webinar_live_overlay === 1 || webinarData.webinar.webinar_live_overlay === true);
+        if (!wiOverlayBlocked) {
+            return;
+        }
+        if (!$('#vidOvl').length) {
             return;
         }
         $('#vidOvl').show();
@@ -401,3 +619,15 @@ document.addEventListener('DOMContentLoaded', function() {
         wiInitWebinarRoomContextMenuBlock();
     }
 })();
+
+(function ($) {
+	function wiMsTryBootstrapFromAfterFooter() {
+		if (typeof window.wiMsBootstrapMasterSwitchListener === 'function') {
+			window.wiMsBootstrapMasterSwitchListener($);
+		}
+	}
+	$(function () {
+		wiMsTryBootstrapFromAfterFooter();
+	});
+	$(window).on('load', wiMsTryBootstrapFromAfterFooter);
+})(jQuery);
