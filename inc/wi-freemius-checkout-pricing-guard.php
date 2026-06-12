@@ -32,12 +32,16 @@ function wi_freemius_maybe_sync_plans_on_pricing_page() {
 
 	if ( function_exists( 'webinarignition_fs' ) ) {
 		$fs = webinarignition_fs();
-		if ( is_object( $fs ) && method_exists( $fs, '_sync_plans' ) ) {
+		if (
+			is_object( $fs )
+			&& method_exists( $fs, '_sync_plans' )
+			&& method_exists( $fs, 'is_registered' )
+			&& $fs->is_registered()
+		) {
 			$fs->_sync_plans();
+			set_transient( 'wi_fs_plans_synced', 1, HOUR_IN_SECONDS );
 		}
 	}
-
-	set_transient( 'wi_fs_plans_synced', 1, HOUR_IN_SECONDS );
 }
 
 /**

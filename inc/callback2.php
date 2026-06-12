@@ -2975,6 +2975,9 @@ function webinarignition_edit_callback() {
     if ( function_exists( 'wi_campaign_data_sanitize_inactive_registration_selections' ) && is_object( $object ) ) {
         wi_campaign_data_sanitize_inactive_registration_selections( $object );
     }
+    if ( function_exists( 'wi_registration_notice_normalize_campaign_setting' ) && is_object( $object ) ) {
+        $object = wi_registration_notice_normalize_campaign_setting( $object );
+    }
     if ( function_exists( 'wi_sync_registration_templates_selection' ) ) {
         $wi_reg_active_save = array();
         if ( isset( $_POST['wi_registration_templates_active'] ) && is_array( $_POST['wi_registration_templates_active'] ) ) {

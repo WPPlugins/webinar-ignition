@@ -707,3 +707,136 @@ function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data =
 	update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );
 	return $webinar_data;
 }
+
+
+/**
+ * Default admin email for registration notices (current user, else site admin).
+ *
+ * @return string
+ */
+function wi_registration_notice_default_admin_email() {
+	$user = wp_get_current_user();
+	if ( $user && $user->ID && is_email( $user->user_email ) ) {
+		return sanitize_email( $user->user_email );
+	}
+	$admin = get_option( 'admin_email' );
+	return is_email( $admin ) ? sanitize_email( $admin ) : '';
+}
+
+/**
+ * Parse comma-separated registration notice recipients.
+ *
+ * @param string $raw                 Stored value.
+ * @param bool   $fallback_to_admin   Use current/site admin when empty.
+ * @return string[]
+ */
+function wi_registration_notice_parse_emails( $raw, $fallback_to_admin = false ) {
+	$emails = array();
+	if ( is_string( $raw ) && '' !== trim( $raw ) ) {
+		$parts = preg_split( '/\s*,\s*/', trim( $raw ) );
+		if ( is_array( $parts ) ) {
+			foreach ( $parts as $part ) {
+				$part = sanitize_email( trim( (string) $part ) );
+				if ( '' !== $part && is_email( $part ) ) {
+					$emails[] = $part;
+				}
+			}
+		}
+	}
+	$emails = array_values( array_unique( $emails ) );
+	if ( empty( $emails ) && $fallback_to_admin ) {
+		$default = wi_registration_notice_default_admin_email();
+		if ( '' !== $default ) {
+			$emails[] = $default;
+		}
+	}
+	return $emails;
+}
+
+/**
+ * Whether registration admin notices are enabled for a campaign.
+ *
+ * @param object|null $webinar_data Campaign object.
+ * @return bool
+ */
+function wi_registration_notice_is_enabled( $webinar_data ) {
+	return is_object( $webinar_data )
+		&& ! empty( $webinar_data->get_registration_notices_state )
+		&& 'show' === (string) $webinar_data->get_registration_notices_state;
+}
+
+/**
+ * Resolved recipient list for a campaign.
+ *
+ * @param object|null $webinar_data        Campaign object.
+ * @param bool        $fallback_to_admin   Use current/site admin when empty.
+ * @return string[]
+ */
+function wi_registration_notice_recipients_for_campaign( $webinar_data, $fallback_to_admin = true ) {
+	$raw = '';
+	if ( is_object( $webinar_data ) && isset( $webinar_data->registration_notice_email ) ) {
+		$raw = (string) $webinar_data->registration_notice_email;
+	}
+	return wi_registration_notice_parse_emails( $raw, $fallback_to_admin );
+}
+
+/**
+ * Comma-separated recipients for wp_mail $to.
+ *
+ * @param object|null $webinar_data        Campaign object.
+ * @param bool        $fallback_to_admin   Use current/site admin when empty.
+ * @return string
+ */
+function wi_registration_notice_recipients_string( $webinar_data, $fallback_to_admin = true ) {
+	$emails = wi_registration_notice_recipients_for_campaign( $webinar_data, $fallback_to_admin );
+	return empty( $emails ) ? '' : implode( ', ', $emails );
+}
+
+/**
+ * Whether an admin registration notice can be sent.
+ *
+ * @param object|null $webinar_data Campaign object.
+ * @return bool
+ */
+function wi_registration_notice_can_send( $webinar_data ) {
+	if ( ! wi_registration_notice_is_enabled( $webinar_data ) ) {
+		return false;
+	}
+	return '' !== wi_registration_notice_recipients_string( $webinar_data, true );
+}
+
+/**
+ * Value for the Notification Email admin field.
+ *
+ * @param object|null $webinar_data Campaign object.
+ * @return string
+ */
+function wi_registration_notice_display_value( $webinar_data ) {
+	$raw = '';
+	if ( is_object( $webinar_data ) && isset( $webinar_data->registration_notice_email ) ) {
+		$raw = trim( (string) $webinar_data->registration_notice_email );
+	}
+	if ( '' !== $raw ) {
+		return implode( ', ', wi_registration_notice_parse_emails( $raw, false ) );
+	}
+	if ( wi_registration_notice_is_enabled( $webinar_data ) ) {
+		return wi_registration_notice_default_admin_email();
+	}
+	return '';
+}
+
+/**
+ * Normalize stored registration notice email on campaign save.
+ *
+ * @param object $webinar_data Campaign object.
+ * @return object
+ */
+function wi_registration_notice_normalize_campaign_setting( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || ! wi_registration_notice_is_enabled( $webinar_data ) ) {
+		return $webinar_data;
+	}
+	$raw = isset( $webinar_data->registration_notice_email ) ? trim( (string) $webinar_data->registration_notice_email ) : '';
+	$emails = wi_registration_notice_parse_emails( $raw, true );
+	$webinar_data->registration_notice_email = empty( $emails ) ? '' : implode( ', ', $emails );
+	return $webinar_data;
+}

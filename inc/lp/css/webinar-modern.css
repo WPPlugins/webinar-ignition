@@ -8223,6 +8223,26 @@ height: 43px;
 .wi-font-bold{
   font-weight: bold !important;
 }
+/* WI registration LP: theme fluid presets (e.g. TT3 xx-large up to 10rem) blow up Gutenberg headlines. */
+body.wi-wb-registration-landing .entry-content :where(p, h1, h2, h3, h4, .wp-block-heading).has-xx-large-font-size,
+body.wi-wb-registration-landing .wp-block-post-content :where(p, h1, h2, h3, h4, .wp-block-heading).has-xx-large-font-size,
+body.wi-wb-registration-landing main :where(p, h1, h2, h3, h4, .wp-block-heading).has-xx-large-font-size {
+  font-size: clamp(1.75rem, 4.5vw, 2.75rem) !important;
+  line-height: 1.2;
+}
+body.wi-wb-registration-landing .entry-content :where(p, h1, h2, h3, h4, .wp-block-heading).has-x-large-font-size,
+body.wi-wb-registration-landing .wp-block-post-content :where(p, h1, h2, h3, h4, .wp-block-heading).has-x-large-font-size,
+body.wi-wb-registration-landing main :where(p, h1, h2, h3, h4, .wp-block-heading).has-x-large-font-size {
+  font-size: clamp(1.375rem, 3.2vw, 2rem) !important;
+  line-height: 1.25;
+}
+body.wi-wb-registration-landing .entry-content .wi-reg-hero-title,
+body.wi-wb-registration-landing .wp-block-post-content .wi-reg-hero-title,
+body.wi-wb-registration-landing main .wi-reg-hero-title {
+  font-size: clamp(1.875rem, 5vw, 3rem) !important;
+  line-height: 1.15;
+  text-wrap: balance;
+}
 .wi-max-w-1000{
   max-width: 1000px !important;
 }

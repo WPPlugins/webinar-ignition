@@ -215,8 +215,7 @@ function wi_setup_checklist_has_admin_notification( $webinar_data ) {
 	if ( ! $show ) {
 		return false;
 	}
-	$email = isset( $webinar_data->registration_notice_email ) ? trim( (string) $webinar_data->registration_notice_email ) : '';
-	return '' !== $email && filter_var( $email, FILTER_VALIDATE_EMAIL );
+	return wi_registration_notice_can_send( $webinar_data );
 }
 
 /**

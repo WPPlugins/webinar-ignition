@@ -322,7 +322,7 @@ function webinarignition_add_lead_callback() {
     }
     WebinarIgnition_Logs::add( __( 'New Lead Added', 'webinar-ignition' ) . "\n{$lead_details_string}\n\n" . __( 'Firing registration email', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
     //new lead function end
-    if ( !empty( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
+    if ( wi_registration_notice_can_send( $webinar_data ) ) {
         wi_lead_mail_dispatch_admin_registration_notice( 'live', $out, $post_input['id'] );
     }
     //end if
@@ -743,7 +743,7 @@ function webinarignition_add_lead_auto_callback() {
     $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
     $send_signup_admin_notification = isset( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state;
     // Send new user sign-up notification email to admin
-    if ( $send_signup_admin_notification && (isset( $webinar_data->registration_notice_email ) && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL )) ) {
+    if ( $send_signup_admin_notification && wi_registration_notice_can_send( $webinar_data ) ) {
         WebinarIgnition_Logs::add( __( 'Sending new user sign-up notification email to admin', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::AUTO_EMAIL );
         wi_lead_mail_dispatch_admin_registration_notice( 'evergreen', $out, $post_input['id'] );
     } else {
@@ -1263,7 +1263,7 @@ function webinarignition_add_lead_auto_reg_callback() {
         // Class doesn't exist, handle gracefully
         do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
     }
-    if ( 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
+    if ( wi_registration_notice_can_send( $webinar_data ) ) {
         wi_lead_mail_dispatch_admin_registration_notice( 'live', $out, $post_input['id'] );
     }
     if ( !empty( $webinar_data->webinar_lang ) ) {
@@ -1363,12 +1363,12 @@ function webinarignition_add_lead_fb(
         WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$email}", $ID, WebinarIgnition_Logs::LIVE_EMAIL );
         exit;
     }
-    if ( 'show' === $webinar_data->get_registration_notices_state && !empty( $webinar_data->registration_notice_email ) && filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
+    if ( wi_registration_notice_can_send( $webinar_data ) ) {
         $subj = __( 'New Registration For Webinar', 'webinar-ignition' ) . ' ' . $webinar_data->webinarURLName2;
         $emailBody = $name . ' ' . __( 'has just registered for your webinar', 'webinar-ignition' ) . ' ' . $webinar_data->webinarURLName2;
         try {
             wp_mail(
-                $webinar_data->registration_notice_email,
+                wi_registration_notice_recipients_string( $webinar_data, true ),
                 $subj,
                 $emailBody,
                 $headers

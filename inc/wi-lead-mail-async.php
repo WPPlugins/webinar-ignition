@@ -873,8 +873,8 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 			}
 			return;
 		}
-		$show = ! empty( $webinar_data->get_registration_notices_state ) && ( 'show' === $webinar_data->get_registration_notices_state );
-		if ( ! $show || empty( $webinar_data->registration_notice_email ) || ! filter_var( $webinar_data->registration_notice_email, FILTER_VALIDATE_EMAIL ) ) {
+		$notice_recipients = wi_registration_notice_recipients_string( $webinar_data, true );
+		if ( ! wi_registration_notice_can_send( $webinar_data ) || '' === $notice_recipients ) {
 			if ( class_exists( 'WebinarIgnition_Logs' ) ) {
 				WebinarIgnition_Logs::add( 'Admin registration notice skipped: disabled or invalid notification email.', $webinar_id, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
@@ -896,10 +896,10 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 		if ( empty( $raw_meta ) ) {
 			$raw_meta = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wiRegForm_' . $webinar_id, $meta_type );
 		}
-		if ( ! empty( $raw_meta ) ) {
-			$decoded = maybe_unserialize( $raw_meta );
+		if ( ! empty( $raw_meta['meta_value'] ) ) {
+			$decoded = maybe_unserialize( $raw_meta['meta_value'] );
 			if ( is_array( $decoded ) ) {
-				$lead_meta = $decoded;
+				$lead_meta = WebinarignitionLeadsManager::webinarignition_fix_opt_name( $decoded );
 			}
 		}
 		$attendee_name = isset( $leadInfo->name ) ? (string) $leadInfo->name : '';
@@ -913,26 +913,39 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 		$subj      = __( 'New Registration For', 'webinar-ignition' ) . ' ' . $webinar_data->webinarURLName2 . ' ' . __( 'By', 'webinar-ignition' ) . ' ' . $attendee_name;
 		$emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
 		$emailBody = $emailHead;
+		$emailBody .= '<body>';
+		$emailBody .= '<p>' . esc_html( $attendee_name ) . ' ' . esc_html__( 'has just registered for your webinar', 'webinar-ignition' ) . ' ' . esc_html( $webinar_data->webinarURLName2 ) . '</p>';
 		if ( ! empty( $lead_meta ) ) {
 			foreach ( $lead_meta as $lead_field_key => $lead_field_data ) {
 				if ( ! is_array( $lead_field_data ) ) {
 					continue;
 				}
-				if ( 'optName' === $lead_field_key && '#firstlast#' === $lead_field_data['value'] ) {
+				if ( 'optName' === $lead_field_key && isset( $lead_field_data['value'] ) && '#firstlast#' === $lead_field_data['value'] ) {
 					continue;
 				}
 				if ( isset( $lead_field_data['label'] ) && 'wi_webinar_ty_url' === $lead_field_data['label'] ) {
-					$emailBody .= "<br><br>{$lead_field_data['label']}: {$lead_field_data['value']}?live&webinar&lid={$hash_ID}";
+					$ty_value = isset( $lead_field_data['value'] ) ? (string) $lead_field_data['value'] : '';
+					$emailBody .= '<br><br>' . esc_html( $lead_field_data['label'] ) . ': ' . esc_html( $ty_value . '?live&webinar&lid=' . $hash_ID );
 				} else {
-					$label = isset( $lead_field_data['label'] ) ? $lead_field_data['label'] : $lead_field_key;
-					$value = isset( $lead_field_data['value'] ) ? $lead_field_data['value'] : '';
-					$emailBody .= "<br><br>{$label}: {$value}";
+					$label = isset( $lead_field_data['label'] ) ? (string) $lead_field_data['label'] : (string) $lead_field_key;
+					$value = isset( $lead_field_data['value'] ) ? (string) $lead_field_data['value'] : '';
+					$emailBody .= '<br><br>' . esc_html( $label ) . ': ' . esc_html( $value );
 				}
 			}
+		} else {
+			if ( '' !== $attendee_name ) {
+				$emailBody .= '<br><br>' . esc_html__( 'Name', 'webinar-ignition' ) . ': ' . esc_html( $attendee_name );
+			}
+			if ( ! empty( $leadInfo->email ) ) {
+				$emailBody .= '<br><br>' . esc_html__( 'Email', 'webinar-ignition' ) . ': ' . esc_html( (string) $leadInfo->email );
+			}
+			if ( ! empty( $leadInfo->phone ) && 'undefined' !== (string) $leadInfo->phone ) {
+				$emailBody .= '<br><br>' . esc_html__( 'Phone', 'webinar-ignition' ) . ': ' . esc_html( (string) $leadInfo->phone );
+			}
 		}
-		$emailBody .= '</html>';
+		$emailBody .= '</body></html>';
 		try {
-			$sent = wp_mail( $webinar_data->registration_notice_email, $subj, $emailBody, $headers );
+			$sent = wp_mail( $notice_recipients, $subj, $emailBody, $headers );
 			if ( $sent ) {
 				set_transient( wi_lead_mail_admin_notice_sent_transient_key( $webinar_id, $lead_id ), 1, 10 * MINUTE_IN_SECONDS );
 			}

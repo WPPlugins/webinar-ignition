@@ -1,8 +1,8 @@
 <!-- wp:group {"align":"wide","layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignwide"><!-- wp:columns {"align":"wide"} -->
 <div class="wp-block-columns alignwide"><!-- wp:column -->
-<div class="wp-block-column"><!-- wp:paragraph {"align":"center","className":"wi-font-bold","fontSize":"xx-large"} -->
-<p class="has-text-align-center wi-font-bold has-xx-large-font-size" id="jump"><strong><?php echo esc_html__('How to increase your email list in 2026?', 'webinar-ignition'); ?></strong></p>
+<div class="wp-block-column"><!-- wp:paragraph {"align":"center","className":"wi-font-bold wi-reg-hero-title","fontSize":"x-large"} -->
+<p class="has-text-align-center wi-font-bold wi-reg-hero-title has-x-large-font-size" id="jump"><strong><?php echo esc_html__('How to increase your email list in 2026?', 'webinar-ignition'); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center"} -->
