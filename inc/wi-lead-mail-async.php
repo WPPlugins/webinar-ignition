@@ -1051,21 +1051,10 @@ if ( ! function_exists( 'wi_lead_mail_dispatch_admin_registration_notice' ) ) {
 			wi_lead_mail_send_admin_registration_notice( $type, $lead_id, $webinar_id );
 			return;
 		}
-		if ( ! wi_lead_mail_async_schedule_admin_notice( $type, $lead_id, $webinar_id ) ) {
-			wi_lead_mail_send_admin_registration_notice( $type, $lead_id, $webinar_id );
+		if ( wi_lead_mail_async_schedule_admin_notice( $type, $lead_id, $webinar_id ) ) {
 			return;
 		}
-		wi_lead_mail_async_run_queue_once();
-		if ( ! wi_lead_mail_admin_notice_already_sent( $webinar_id, $lead_id ) ) {
-			wi_lead_mail_send_admin_registration_notice( $type, $lead_id, $webinar_id );
-		}
-		if ( function_exists( 'as_unschedule_action' ) ) {
-			as_unschedule_action(
-				'wi_send_admin_registration_notice',
-				array( $type, $lead_id, $webinar_id ),
-				'wi-lead-mail'
-			);
-		}
+		wi_lead_mail_send_admin_registration_notice( $type, $lead_id, $webinar_id );
 	}
 }
 

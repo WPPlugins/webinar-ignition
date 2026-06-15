@@ -47,7 +47,8 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					$webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
 					$webinar   = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 					$fields_array = array(
-						array('text' => 'Webinar HTML link', 'value' => '{LINK}'),
+						array('text' => 'Webinar join button', 'value' => '{LINK}'),
+			array('text' => 'Join button (custom label)', 'value' => '{LINK:Join now}'),
 						array('text' => 'Webinar URL', 'value' => '{WEBINARURL}'),
 						array('text' => 'Webinar Description', 'value' => '{WEBINARDESC}'),
 						array('text' => 'Date', 'value' => '{DATE}'),
@@ -188,16 +189,26 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					'nonce'   => wp_create_nonce( 'wi_save_lead_transfer_mode' ),
 				)
 			);
+			$_wi_100ms_snapshot = array();
+			if ( $_wi_a246_id > 0 ) {
+				$_wi_100ms_campaign = get_option( 'webinarignition_campaign_' . $_wi_a246_id );
+				if ( is_object( $_wi_100ms_campaign ) && ! empty( $_wi_100ms_campaign->wi_100ms_template_details_snapshot ) && is_array( $_wi_100ms_campaign->wi_100ms_template_details_snapshot ) ) {
+					$_wi_100ms_snapshot = $_wi_100ms_campaign->wi_100ms_template_details_snapshot;
+				}
+			}
 			wp_localize_script(
 				'webinarignition-admin-custom-js',
 				'wi_admin_100ms_ajax',
 				array(
 					'url'   => admin_url( 'admin-ajax.php' ),
 					'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+				'template_details_cache' => get_option( 'wi_100ms_template_details_cache', array() ),
+				'template_details_snapshot' => $_wi_100ms_snapshot,
 					'i18n'  => array(
 						'token_expired'      => esc_html__( 'Token expired. Generate a new management token and paste it above.', 'webinar-ignition' ),
 						'developer_link'     => esc_html__( '100ms developer dashboard', 'webinar-ignition' ),
 						'loaded_templates'   => esc_html__( 'Loaded %d template(s).', 'webinar-ignition' ),
+					'token_optional_hint' => esc_html__( 'Saved template and subdomain stay active without a valid token. Paste a fresh token only to load templates or create a new room.', 'webinar-ignition' ),
 						'no_templates'       => esc_html__( 'No templates returned. Check your 100ms account or token.', 'webinar-ignition' ),
 						'request_failed'     => esc_html__( 'Request failed', 'webinar-ignition' ),
 						'mode_conference'    => esc_html__( 'Conference-style', 'webinar-ignition' ),
@@ -214,7 +225,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 						'chat_expected_yes'  => esc_html__( 'Yes', 'webinar-ignition' ),
 						'chat_expected_no'   => esc_html__( 'No', 'webinar-ignition' ),
 						'chat_expected_unclear' => esc_html__( 'Unclear', 'webinar-ignition' ),
-						'join_roles_hms_note', 'join_roles_hms_note' => esc_html__( 'Publish and devices are set in the 100ms template — WebinarIgnition only assigns role names.', 'webinar-ignition' ),
+						'join_roles_hms_note' => esc_html__( 'Publish and devices are set in the 100ms template — WebinarIgnition only assigns role names.', 'webinar-ignition' ),
 					'join_roles_help'    => esc_html__( 'Choose which 100ms template roles WordPress admins and participants use when joining the live room.', 'webinar-ignition' ),
 					'join_role_admin_label' => esc_html__( 'Admin join role', 'webinar-ignition' ),
 					'join_role_participant_label' => esc_html__( 'Participant join role', 'webinar-ignition' ),
@@ -237,6 +248,20 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					'email_settings'    => array(
 						'media_upload_title' => esc_attr__( 'Insert image', 'webinar-ignition' ),
 						'media_update_title' => esc_attr__( 'Use this image', 'webinar-ignition' ),
+						'live_preview'       => array(
+							'action' => 'wi_email_template_live_preview',
+							'nonce'  => wp_create_nonce( 'wi-email-template-live-preview' ),
+							'test_mail_action' => 'wi_email_template_send_test_mail',
+						),
+						'theme_colors'       => array(
+							'available'        => function_exists( 'wi_email_theme_colors_available' ) ? wi_email_theme_colors_available() : false,
+							'map'              => function_exists( 'wi_email_get_site_editor_style_map' ) ? wi_email_get_site_editor_style_map() : array(),
+							'palette'          => function_exists( 'wi_email_get_site_editor_palette' ) ? wi_email_get_site_editor_palette() : array(),
+							'sync_enabled'     => function_exists( 'wi_email_sync_site_editor_colors_enabled' ) ? wi_email_sync_site_editor_colors_enabled() : false,
+							'site_editor_url'  => function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : '',
+							'sync_paused_text' => esc_attr__( 'Manual edit — sync paused.', 'webinar-ignition' ),
+							'apply_action'     => 'wi_email_apply_site_editor_colors',
+						),
 					),
 					'webhooks_settings' => array(
 						'confirm_delete' => esc_attr__( 'Delete?', 'webinar-ignition' ),

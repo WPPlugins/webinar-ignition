@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+
 if ( ! function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
 	/**
 	 * Campaign id that lists this page as custom_thankyou_page.

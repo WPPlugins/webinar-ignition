@@ -216,11 +216,17 @@ class WiCalendarExport {
 			return '#';
 		}
 		$lead_id = is_string( $lead_id ) ? trim( $lead_id ) : trim( (string) $lead_id );
-		if ( '' !== $lead_id && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
-			$resolved = webinarignition_get_thankyou_confirmed_url( $webinar, $lead_id );
+		if ( '' !== $lead_id && function_exists( 'wi_url_thankyou_confirmed' ) ) {
+			$resolved = wi_url_thankyou_confirmed( $webinar, $lead_id );
 			if ( '' !== $resolved ) {
 				$resolved = esc_url_raw( $resolved );
 				return $resolved;
+			}
+		}
+		if ( function_exists( 'webinarignition_get_thankyou_confirmed_url' ) && '' !== $lead_id ) {
+			$resolved = webinarignition_get_thankyou_confirmed_url( $webinar, $lead_id );
+			if ( '' !== (string) $resolved ) {
+				return esc_url_raw( $resolved );
 			}
 		}
 		if ( isset( $webinar->ty_webinar_url ) && 'custom' === $webinar->ty_webinar_url && ! empty( $webinar->ty_werbinar_custom_url ) ) {
@@ -338,7 +344,7 @@ class WiCalendarExport {
 	}
 
 	public static function calendar_preview_hint(): string {
-		return __( 'Register in incognito browser window to add to calendar.', 'webinar-ignition' );
+		return __( "Register in incognito browser window to add to calendar.\nButtons also work in an incognito browser.", 'webinar-ignition' );
 	}
 
 	public static function live_range_utc( $webinar, $lead ): array {

@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.12.372
+Stable tag: 4.13.67
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -328,9 +328,83 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
-= 4.12.372 — June 2026 =
+= 4.13.18 - 4.13.67, 15 June 2026 =
 
-* **Fixed:** Fatal error on Upgrade / Pricing page on fresh free installs before Freemius opt-in.
+**4.13.17 → 4.13.67** — Evergreen registration and the live room work more smoothly on phones and under load. Fixed and delayed evergreen dates show clearly, instant registrations reach the right page faster, and sidebar offers stay usable in the Modern room.
+
+= Evergreen registration =
+
+**Works automatically.**
+
+* **Fixed and delayed evergreen dates** — Registration pages show the right date and time for fixed-slot and delayed evergreen webinars.
+* **Thank-you before grace window ends** — Attendees on fixed or delayed evergreen paths see the confirmation page until their slot is ready, not a broken early redirect.
+* **Faster registration submit** — Confirmation emails and integrations run after the response, so busy evergreen pages stay responsive.
+
+= Instant access and thank-you =
+
+* **Instant evergreen** — Registrations and thank-you fallbacks route straight to the live room when your webinar is set for immediate access.
+* **Thank-you on Divi and block themes** — Ticket rows stay readable on Divi; calendar buttons in the admin preview carry a clear test hint so you know what attendees will tap.
+
+= Live room (Modern) =
+
+**Works automatically on mobile and desktop.**
+
+* **Sidebar offers on phones** — CTAs stack in their own column so checkout and booking pages stay scrollable and tappable.
+* **Overlay offers** — Full-screen CTA overlays scroll, close reliably, and no longer eat clicks meant for the video.
+* **Q&A and chat** — The chat pane stays separate from sidebar offer slots so messages and CTAs do not fight for space.
+* **Evergreen replay** — The play button stays easy to tap on small screens; MP4 video sources are preserved when you save webinar settings.
+* **100ms live (Plus)** — Clearer behavior when the stream is not ready; shared rooms dedicate correctly when you save.
+
+= Lead import =
+
+* **CSV upload** — Column mapping handles empty headers and mismatched fields so bulk imports land in the right lead fields.
+
+= 4.13 - 4.13.17, 6 June 2026 - 14 June 2026 =
+
+**4.12.372 → 4.13** — The registration → confirmation → live room path is solid. Dates, timezones, reminder emails, and join links all work together now — on Gutenberg pages and on classic (Hardcoded / Former Pages) alike. This release wraps up the last remaining routing work and lets you focus on running your webinar instead of chasing broken links.
+
+= Registration → confirmation → live room =
+
+**Works automatically — nothing to reconfigure.**
+
+* **Gutenberg pages** — Attendees land on the right confirmation page after signing up and reach the live room from the countdown without any extra steps.
+* **Classic pages (Hardcoded / Former Pages)** — Same reliable path: registration, confirmation email link, and live room join all use consistent URLs.
+* **Block themes** — Registration forms look the way you designed them; the theme's heading sizes stay out of the sign-up form.
+
+= 1-click and auto-register =
+
+**Works automatically — no setting changes needed.**
+
+* Attendees who register via a 1-click link or auto-register waiting page land on the confirmation page, with the calendar links and join button already there.
+* Confirmation emails link to the same confirmation page your attendees see in the browser.
+
+= Reminder emails and calendar =
+
+**Check: open one reminder email and verify the join button and calendar link look right for your next webinar.**
+
+* Reminder emails use your block theme colors and show a proper Join button — what you preview in the admin is what arrives in the inbox.
+* Calendar downloads and add-to-calendar links use each attendee's personal confirmation URL.
+* Registration notification emails reach all the addresses you configured under your webinar settings.
+
+= Live room and offers =
+
+**Works automatically.**
+
+* Chat and Q&A are on by default for YouTube and embedded streams — no need to enable them manually.
+* Sidebar CTAs and checkout iframes use the full available room height.
+* Evergreen replay play button is consistently easy to tap on phones.
+* Built-in 100ms live video (Plus): clear status when the stream is not ready; shared rooms are set up correctly when you save.
+* Keyboard shortcuts (space bar, media keys) stay out of the video player when on-screen controls are hidden.
+
+= Dashboard =
+
+* Creating a new webinar from the dashboard always produces one webinar — no accidental duplicate.
+
+= 4.12.369 - 4.12.372, 5 June 2026 =
+
+**4.06.09 → 4.12.369** — AI webinar content wizard, Gutenberg registration templates, mail preflight, step-by-step setup checklist, rebuilt dates and timezones, reliable reminder emails, cleaner live room for large audiences, webhooks and WooCommerce in the room — full details in the sections below.
+
+* **4.12.372** — Upgrade and Pricing pages work on brand-new free installs.
 
 = Since 4.06.09 (December 2025) — on the road to Version 5.0 =
 
@@ -458,4 +532,8 @@ Thanks for using WebinarIgnition!
 [See all changes since 2013 here](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
 
 == UPGRADE NOTICE ==
+
+= 4.13.67 =
+
+Evergreen fixed/delayed registration, mobile live-room sidebar offers, and instant-access routing are more reliable. Update for a smoother participant journey — no settings changes required.
 

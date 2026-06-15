@@ -66,7 +66,7 @@ if ( webinarignition_fs()->is_anonymous() ) {
 							<?php
 							echo sprintf(
 								/* translators: %1$s: Profile email link, %2$s: Change email link */
-								esc_html__('Subscribe now and be the first to find out about our latest offers and features. You will be opted in with %1$s or %2$s.', 'webinar-ignition'),
+								esc_html__('Subscribe now and be the first to find out about our latest offers and features. Usage insights help us support you while you build — product activity only, no participant data. You will be opted in with %1$s or %2$s.', 'webinar-ignition'),
 								wp_kses_post($profile_email_link),
 								wp_kses_post($change_mail_link)
 							);

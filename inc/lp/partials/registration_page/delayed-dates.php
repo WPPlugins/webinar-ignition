@@ -20,10 +20,22 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 
 ?>
 <?php
+	$wi_slot_unix = '';
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		$wi_delayed_tz = isset( $webinar_data->auto_timezone_delayed ) ? (string) $webinar_data->auto_timezone_delayed : 'UTC';
+		if ( isset( $webinar_data->delayed_timezone_type ) && 'user_specific' === $webinar_data->delayed_timezone_type && function_exists( 'wp_timezone_string' ) ) {
+			$wi_delayed_tz = wp_timezone_string();
+		}
+		$wi_delayed_slot = WiEventSchedule::evergreen_authoritative_slot_for_lead( $webinar_data, $wi_delayed_tz );
+		if ( $wi_delayed_slot instanceof DateTimeImmutable ) {
+			$wi_slot_unix = (string) $wi_delayed_slot->getTimestamp();
+		}
+	}
+
 	$dateTime     = webinarignition_make_delayed_date( $webinar_data );
 	$wi_delayed_ts = $dateTime instanceof DateTime ? (string) $dateTime->getTimestamp() : '';
 ?>
-<div class="eventDate fixed-type delayed-type delayed-dates <?php echo esc_attr( $uid ); ?>" data-wi-type="delayed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" data-wi-delayed-ts="<?php echo esc_attr( $wi_delayed_ts ); ?>"
+<div class="eventDate fixed-type delayed-type delayed-dates <?php echo esc_attr( $uid ); ?>" data-wi-type="delayed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" data-wi-delayed-ts="<?php echo esc_attr( $wi_delayed_ts ); ?>" data-wi-slot-unix="<?php echo esc_attr( $wi_slot_unix ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {

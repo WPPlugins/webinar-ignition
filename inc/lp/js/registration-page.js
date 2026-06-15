@@ -99,6 +99,31 @@
             result += hash;
             return result;
         },
+        buildLiveJoinUrl: function(leadId) {
+            var base = this.liveJoinRoomBase || this.custom_webinar_page_url || this.webinarUrl || '';
+            if (!base || !leadId) {
+                return '';
+            }
+            var url = this.addQueryArg('live', '1', base);
+            url = this.addQueryArg('webinar', '1', url);
+            url = this.addQueryArg('lid', leadId, url);
+            url = this.addQueryArg('watch_type', 'live', url);
+            if (this.paidCode) {
+                url = this.addQueryArg(this.paidCode, '', url);
+            }
+            return url;
+        },
+        isEvergreenImmediateJoin: function(slotUnixSec, scheduleType) {
+            var st = String(scheduleType || this.scheduleType || '');
+            if (st !== 'fixed' && st !== 'delayed') {
+                return false;
+            }
+            var slotUnix = parseInt(slotUnixSec, 10) || 0;
+            if (slotUnix <= 0) {
+                return false;
+            }
+            return (slotUnix * 1000) <= (Date.now() + (5 * 60 * 1000));
+        },
         videoFixes: function() {
             //This is to prevent auto-playing videos on Thank You page; see https://support.digitalkickstart.com/helpdesk/tickets/179864
             if(window.self !== window.top) {
@@ -814,15 +839,24 @@
 
                             var $eventContainer = $optinArea.prevAll('.eventDate').first();
                             if (!$eventContainer.length) {
-                                // Fallback to the first eventDate on the page if we can't find a sibling.
+                                $eventContainer = $('.eventDate[data-wi-webinar-id="' + wi.getWebinarId() + '"]').first();
+                            }
+                            if (!$eventContainer.length) {
                                 $eventContainer = $('.eventDate').first();
                             }
 
+                            var wiSched = String(wi.scheduleType || '');
                             var $dateField = $eventContainer.find('.webinar_start_date').first();
+                            if (!$dateField.length) {
+                                $dateField = $eventContainer.find('#webinar_start_date').first();
+                            }
                             var $timeField = $eventContainer.find('#webinar_start_time').first();
                             var $tzField   = $eventContainer.find('#timezone_user').first();
 
-                            var selectedDate = $dateField.length ? $dateField.val() : $(".webinar_start_date").first().val();
+                            var selectedDate = $dateField.length ? $dateField.val() : '';
+                            if (!selectedDate && wiSched !== 'fixed' && wiSched !== 'delayed') {
+                                selectedDate = $(".webinar_start_date").first().val();
+                            }
                             var selectedTime = $timeField.length ? $timeField.val() : $("#webinar_start_time").first().val();
                             var selectedTz   = $tzField.length ? $tzField.val()   : $("#timezone_user").first().val();
 
@@ -832,6 +866,7 @@
                             data['timezone'] = selectedTz;
                             data['wi_registrant_timezone'] = selectedTz;
                             data['wi_registrant_timezone_discovered'] = wi.detectedTimezone || (window.WiRegistrantTz ? WiRegistrantTz.detectTimezone() : '') || '';
+                            data['wi_slot_unix'] = $eventContainer.length ? ($eventContainer.data('wi-slot-unix') || 0) : 0;
 
                             eve_webinar_data['action']   = 'webinarignition_add_lead_auto';
                             eve_webinar_data['date']     = selectedDate;
@@ -965,19 +1000,31 @@
                                             // Set unique thank you url for lead.
                                             
 
-                                            // Evergreen + instant_access: always redirect directly to live room.
-                                            if(currentWebinarType === 'evergreen' && data['date'] === 'instant_access') {
-                                                currentThankYouUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
+                                            var wiSlotUnix = data['wi_slot_unix'] || 0;
+                                            var wiSchedType = String(wi.scheduleType || '');
+                                            var isInstantEvergreen = false;
+                                            if (currentWebinarType === 'evergreen') {
+                                                if (wiSchedType === 'fixed' || wiSchedType === 'delayed') {
+                                                    isInstantEvergreen = wi.isEvergreenImmediateJoin(wiSlotUnix, wiSchedType);
+                                                } else {
+                                                    isInstantEvergreen = data['date'] === 'instant_access';
+                                                }
+                                            }
+                                            // Evergreen immediate join: canonical live-room join URL (not TY + empty live=).
+                                            if (isInstantEvergreen) {
+                                                currentThankYouUrl = wi.buildLiveJoinUrl(leadId);
+                                            } else {
                                                 currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
                                             }
-											currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
 
                                             var params = new window.URLSearchParams(window.location.search);
                                             var login = params.get('login');
                                             if(login != null){
                                                 currentThankYouUrl = initialWebinarignition.addQueryArg('login', login, currentThankYouUrl);
                                             }
-                                            currentThankYouUrl = initialWebinarignition.addQueryArg('code', code, currentThankYouUrl);
+                                            if (!isInstantEvergreen) {
+                                                currentThankYouUrl = initialWebinarignition.addQueryArg('code', code, currentThankYouUrl);
+                                            }
                                             // AR Integration
                                             // If no AR Integration was configured we just redirect registrant to the thank you page.
                                             if (!wi.shouldSubmitAutoresponderBeforeRedirect()) {
@@ -987,9 +1034,13 @@
                                             }
 
                                             // Submit AR form.
-                                            var eventUrl = initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
+                                            var eventUrl = isInstantEvergreen
+                                                ? wi.buildLiveJoinUrl(leadId)
+                                                : initialWebinarignition.addQueryArg('live', '', currentThankYouUrl);
+                                            if (!isInstantEvergreen) {
                                                 eventUrl = initialWebinarignition.addQueryArg('lid', leadId, eventUrl);
-												eventUrl = initialWebinarignition.addQueryArg('webinar', '', eventUrl);
+                                                eventUrl = initialWebinarignition.addQueryArg('webinar', '', eventUrl);
+                                            }
 
                                             // var eventUrl = wi.webinarUrl + '?live&lid=' + leadId;
 

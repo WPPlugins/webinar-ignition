@@ -476,15 +476,29 @@ function webinarignition_display_spam_test_tab() {
 }
 
 function webinarignition_display_email_templates_tab() {
+    $wi_email_settings_just_saved = false;
     if ( isset( $_POST['submit-webinarignition-email-templ-settings'] ) && check_admin_referer( 'webinarignition-template-settings-save', 'webinarignition-template-settings-save-nonce' ) ) {
+        $wi_email_settings_just_saved = true;
         update_option( 'webinarignition_show_email_header_img', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_show_email_header_img' ) ) );
         update_option( 'webinarignition_email_logo_url', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_logo_url' ) ) );
         update_option( 'header_img_algnmnt', sanitize_text_field( filter_input( INPUT_POST, 'header_img_algnmnt' ) ) );
         update_option( 'webinarignition_enable_header_img_max_width', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_enable_header_img_max_width' ) ) );
         update_option( 'webinarignition_email_logo_max_width', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_logo_max_width' ) ) );
-        update_option( 'webinarignition_email_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_background_color' ) ) );
-        update_option( 'webinarignition_email_body_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_body_background_color' ) ) );
-        update_option( 'webinarignition_email_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_text_color' ) ) );
+        if ( function_exists( 'wi_email_update_color_option_from_post' ) ) {
+            wi_email_update_color_option_from_post( 'webinarignition_email_background_color' );
+            wi_email_update_color_option_from_post( 'webinarignition_email_body_background_color' );
+            wi_email_update_color_option_from_post( 'webinarignition_email_text_color' );
+            wi_email_update_color_option_from_post( 'webinarignition_headings_color' );
+            wi_email_update_color_option_from_post( 'webinarignition_heading_background_color' );
+            wi_email_update_color_option_from_post( 'webinarignition_heading_text_color' );
+        } else {
+            update_option( 'webinarignition_email_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_background_color' ) ) );
+            update_option( 'webinarignition_email_body_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_body_background_color' ) ) );
+            update_option( 'webinarignition_email_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_text_color' ) ) );
+            update_option( 'webinarignition_headings_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_headings_color' ) ) );
+            update_option( 'webinarignition_heading_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_background_color' ) ) );
+            update_option( 'webinarignition_heading_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_text_color' ) ) );
+        }
         update_option( 'webinarignition_body_text_line_height', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_body_text_line_height' ) ) );
         update_option( 'webinarignition_email_templates_from_name', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_templates_from_name' ) ) );
         update_option( 'webinarignition_email_templates_from_email', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_templates_from_email' ) ) );
@@ -492,26 +506,34 @@ function webinarignition_display_email_templates_tab() {
         if ( function_exists( 'wi_mail_tester_reset_burst_all' ) ) {
             wi_mail_tester_reset_burst_all();
         }
-        update_option( 'webinarignition_headings_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_headings_color' ) ) );
-        update_option( 'webinarignition_headings_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_headings_color' ) ) );
+        update_option( 'webinarignition_email_font_family', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_font_family' ) ) );
+        update_option( 'webinarignition_heading_font_size', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_font_size' ) ) );
         update_option( 'webinarignition_email_font_size', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_email_font_size' ) ) );
-        update_option( 'webinarignition_heading_background_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_background_color' ) ) );
-        update_option( 'webinarignition_heading_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_heading_text_color' ) ) );
         update_option( 'webinarignition_email_signature', filter_input( INPUT_POST, 'webinarignition_email_signature' ) );
         $post_webinarignition_unsubscribe_links = absint( filter_input( INPUT_POST, 'webinarignition_unsubscribe_links' ) );
         update_option( 'webinarignition_unsubscribe_links', $post_webinarignition_unsubscribe_links );
+        $wi_email_sync_site_editor = ( !empty( filter_input( INPUT_POST, 'webinarignition_email_sync_site_editor_colors' ) ) ? 1 : 0 );
+        if ( $wi_email_sync_site_editor && function_exists( 'wi_email_posted_color_map_differs_from_site_editor' ) && wi_email_posted_color_map_differs_from_site_editor() ) {
+            $wi_email_sync_site_editor = 0;
+        }
+        update_option( 'webinarignition_email_sync_site_editor_colors', $wi_email_sync_site_editor );
     }
     //end if
     $default_webinarignition_email_logo_url = WEBINARIGNITION_URL . 'images/wi-email-design-logo.png';
-    $webinarignition_show_email_header_img = get_option( 'webinarignition_show_email_header_img' );
+    $webinarignition_show_email_header_img = get_option( 'webinarignition_show_email_header_img', '1' );
     $webinarignition_email_logo_url = get_option( 'webinarignition_email_logo_url' );
-    $header_img_algnmnt = get_option( 'header_img_algnmnt' );
+    $header_img_algnmnt = get_option( 'header_img_algnmnt', 'none' );
     $webinarignition_enable_header_img_max_width = get_option( 'webinarignition_enable_header_img_max_width', 'yes' );
     $webinarignition_email_logo_max_width = get_option( 'webinarignition_email_logo_max_width', 265 );
     $webinarignition_emails_signatur = get_option( 'webinarignition_emails_signatur', '' );
+    if ( !$wi_email_settings_just_saved && function_exists( 'wi_email_maybe_reconcile_synced_colors' ) ) {
+        wi_email_maybe_reconcile_synced_colors();
+    }
     $webinarignition_email_background_color = get_option( 'webinarignition_email_background_color', '#ffffff' );
     $webinarignition_email_body_background_color = get_option( 'webinarignition_email_body_background_color', '#ededed' );
     $webinarignition_email_text_color = get_option( 'webinarignition_email_text_color', '#3f3f3f' );
+    $webinarignition_heading_font_size = get_option( 'webinarignition_heading_font_size', '22' );
+    $webinarignition_email_font_family = get_option( 'webinarignition_email_font_family', 'Arial, sans-serif' );
     $webinarignition_email_font_size = get_option( 'webinarignition_email_font_size' );
     $webinarignition_body_text_line_height = get_option( 'webinarignition_body_text_line_height', 'normal' );
     $webinarignition_email_templates_from_name = (string) get_option( 'webinarignition_email_templates_from_name', '' );
@@ -527,10 +549,23 @@ function webinarignition_display_email_templates_tab() {
         'wpautop'       => true,
         'textarea_name' => 'webinarignition_email_signature',
         'tinymce'       => array(
-            'height' => '250',
+            'height' => '300',
         ),
     );
     wp_enqueue_script( 'wp-color-picker' );
+    $wi_email_live_preview_html = ( function_exists( 'wi_email_template_preview_render' ) ? wi_email_template_preview_render() : '' );
+    $wi_email_theme_palette = ( function_exists( 'wi_email_get_site_editor_palette' ) ? wi_email_get_site_editor_palette() : array() );
+    $wi_email_theme_colors_available = ( function_exists( 'wi_email_theme_colors_available' ) ? wi_email_theme_colors_available() : false );
+    $wi_email_sync_site_editor_colors = ( function_exists( 'wi_email_sync_site_editor_colors_enabled' ) ? wi_email_sync_site_editor_colors_enabled() : false );
+    $wi_email_site_editor_styles_url = ( function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : admin_url( 'site-editor.php?p=' . rawurlencode( '/styles' ) ) );
+    $wi_site_uses_block_theme = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+    $wi_email_test_recipient = '';
+    $wi_current_user = wp_get_current_user();
+    if ( $wi_current_user instanceof WP_User && $wi_current_user->exists() && is_email( $wi_current_user->user_email ) ) {
+        $wi_email_test_recipient = $wi_current_user->user_email;
+    } else {
+        $wi_email_test_recipient = (string) get_option( 'admin_email' );
+    }
     include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/email-templates.php';
 }
 
@@ -614,6 +649,7 @@ function webinarignition_display_general_settings_tab() {
         $latest_webinar_permalink = add_query_arg( 'preview', 'true', $latest_webinar_permalink );
     }
     wp_enqueue_script( 'wp-color-picker' );
+    $wi_email_live_preview_html = ( function_exists( 'wi_email_template_preview_render' ) ? wi_email_template_preview_render() : '' );
     include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/general.php';
 }
 

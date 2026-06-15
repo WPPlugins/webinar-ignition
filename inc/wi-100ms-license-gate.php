@@ -213,6 +213,12 @@ function wi_license_includes_100ms_unlimited_usage() {
  * @return string embeded_video|100_ms_integration
  */
 function wi_get_video_integration_for_admin_tab( $webinar_data ) {
+	if ( is_object( $webinar_data ) && function_exists( 'wi_infer_current_webinar_streaming_type' ) ) {
+		$inferred = wi_infer_current_webinar_streaming_type( $webinar_data );
+		if ( '100_ms_integration' === $inferred ) {
+			return '100_ms_integration';
+		}
+	}
 	if ( ! wi_license_includes_100ms_admin_ui() ) {
 		return 'embeded_video';
 	}

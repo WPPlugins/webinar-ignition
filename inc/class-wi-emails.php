@@ -116,8 +116,8 @@ class WI_Emails {
 	 * @param mixed $content The content.
 	 */
 	public function webinarignition_style_inline( $content ) {
-		include_once WEBINARIGNITION_PATH . 'templates/emails/email-styles.php';
 		ob_start();
+		include WEBINARIGNITION_PATH . 'templates/emails/email-styles.php';
 		$css = apply_filters( 'webinarignition_email_styles', ob_get_clean() );
 
 		$emogrifier_class = 'Pelago\\Emogrifier';
@@ -176,35 +176,26 @@ class WI_Emails {
 
 	
 	public function webinarignition_preview_email() {
-		if ( isset( $_GET['preview-webinarignition-template'] ) ) {
+		if ( isset( $_GET['preview-webinarignition-template'] ) || isset( $_POST['preview-webinarignition-template'] ) ) {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				die( 'Security check' );
+			}
+
 			if ( ! ( isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'preview-mail' ) ) ) {
 				die( 'Security check' );
 			}
 
-			ob_start();
-			include_once WEBINARIGNITION_PATH . 'templates/emails/html-email-template-preview.php';
-			$bodyContent = ob_get_clean();
-
-			$email_data                   = new stdClass();
-			$email_data->email_subject    = __( 'Email Message Subject', 'webinar-ignition' );
-			$email_data->emailheading     = __( 'Sign Up Email Heading Text', 'webinar-ignition' );
-			$email_data->emailpreview     = __( 'Sign Up Email Preview Text...', 'webinar-ignition' );
-			$email_data->bodyContent      = $bodyContent;
-
-			$bodyContent = $this->webinarignition_style_inline( $this->webinarignition_wrap_email_content( $email_data ) );
-			// Add Unsubscribe Text
-			$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
-			<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
-			<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
-			</p>';
-
-			$webinarignition_unsubscribe_links = absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
-
-			// Check if the setting value is 1
-			if (1 === absint($webinarignition_unsubscribe_links)) {
-			$bodyContent .= $unsubscribe_text;
+			if ( ! function_exists( 'wi_email_template_preview_render' ) ) {
+				include_once WEBINARIGNITION_PATH . 'inc/wi-email-template-preview.php';
 			}
-			echo wp_kses_post( $bodyContent );
+
+			$overrides = array();
+			if ( isset( $_POST['preview-webinarignition-template'] ) ) {
+				$overrides = wi_email_template_preview_collect_overrides( wp_unslash( $_POST ) );
+			}
+
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Admin-only HTML email preview.
+			echo wi_email_template_preview_render( $overrides );
 			exit;
 		}
 	}

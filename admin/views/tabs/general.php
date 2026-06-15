@@ -119,7 +119,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 				<p class="help-block" style="margin-top: 10px;">
 					<?php
 					if ( $wi_is_block_theme ) {
-						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Open the latest registration page when you want to see the layout while you adjust styles.', 'webinar-ignition' );
+						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Open the latest registration page to preview the layout, then adjust colors in the Styles sidebar.', 'webinar-ignition' );
 					} else {
 						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid.', 'webinar-ignition' );
 					}
@@ -450,6 +450,18 @@ if ( is_array( $wi_node_capacity ) ) :
 	</div>
 </div>
 <?php endif; ?>
+</div>
+
+
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Usage insights', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<label>
+			<input type="checkbox" name="wi_usage_insights_enabled" value="1" <?php checked( ! (int) get_option( 'wi_usage_insights_opt_out', 0 ) ); ?>>
+			<?php esc_html_e( 'Send WebinarIgnition usage insights (product activity only, no participant data)', 'webinar-ignition' ); ?>
+		</label>
+		<span class="help-block"><?php esc_html_e( 'Helps us offer setup help while you build. You can also turn this off under Plugins → WebinarIgnition → Opt Out → Optional → WebinarIgnition usage insights.', 'webinar-ignition' ); ?></span>
+	</div>
 </div>
 
 <div class="form-group">

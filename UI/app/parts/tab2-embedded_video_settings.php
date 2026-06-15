@@ -368,15 +368,27 @@ webinarignition_display_info(
 jQuery(document).ready(function($) {
     var wiEmbedIntegrationTab = <?php echo $wi_embed_settings_is_integration_tab ? 'true' : 'false'; ?>;
 
-    function setVideoControlsDefault(value) {
-        var input = $('#webinar_live_overlay');
+    function wiVideoControlsPanelSelector(videoType) {
+        if (videoType === 'youtube') {
+            return '#wi-youtube-video-controls-panel';
+        }
+        return '#wi-embed-video-controls-panel';
+    }
+
+    function setVideoControlsDefault(value, videoType) {
+        var panelSelector = wiVideoControlsPanelSelector(videoType || ($('#webinar_video_type_toggle').val() || 'iframe'));
+        var $panel = $(panelSelector);
+        if (!$panel.length) {
+            $panel = $('.wi-integration-video-controls-panel').first();
+        }
+        var input = $panel.find('input[name="webinar_live_overlay"]');
         if (!input.length) {
             return;
         }
         input.val(value);
-        $('.opts-grp-webinar_live_overlay').removeClass('optionSelectorSelected');
-        $('.opts-grp-webinar_live_overlay .iconOpts').removeClass('icon-circle').addClass('icon-circle-blank');
-        $('.opts-grp-webinar_live_overlay[data-value="' + value + '"]').addClass('optionSelectorSelected')
+        $panel.find('.opts-grp-webinar_live_overlay').removeClass('optionSelectorSelected');
+        $panel.find('.opts-grp-webinar_live_overlay .iconOpts').removeClass('icon-circle').addClass('icon-circle-blank');
+        $panel.find('.opts-grp-webinar_live_overlay[data-value="' + value + '"]').addClass('optionSelectorSelected')
             .find('.iconOpts').removeClass('icon-circle-blank').addClass('icon-circle');
     }
 
@@ -395,14 +407,14 @@ jQuery(document).ready(function($) {
             iframeContainer.hide();
             embedLangPanel.hide();
             if (applyControlsDefault) {
-                setVideoControlsDefault('1');
+                setVideoControlsDefault('1', 'youtube');
             }
         } else {
             youtubeContainer.hide();
             iframeContainer.show();
             embedLangPanel.show();
             if (applyControlsDefault) {
-                setVideoControlsDefault('0');
+                setVideoControlsDefault('0', 'iframe');
             }
         }
     }

@@ -44,7 +44,16 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
         }
 
         function add_data_jetpack_boost_tag( $src, $handle ) {
-            if ( $handle !== 'webinarignition-auto-register' ) {
+            if ( 'auto_register' !== get_query_var( 'webinarignition_page' ) ) {
+                return $src;
+            }
+            $boost_handles = array(
+                'jquery',
+                'jquery-core',
+                'jquery-migrate',
+                'webinarignition-auto-register'
+            );
+            if ( !in_array( $handle, $boost_handles, true ) ) {
                 return $src;
             }
             return str_replace( ' src', ' data-jetpack-boost="ignore" src', $src );
@@ -129,7 +138,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     switch ( $_field ) {
                         case 'ar_name':
                             $field_name = 'optName';
-                            $label = $webinar_data->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
+                            $label = $webinar->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
                             break;
                         case 'ar_lname':
                             $field_name = 'optLName';
@@ -137,7 +146,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                             break;
                         case 'ar_email':
                             $field_name = 'optEmail';
-                            $label = $webinar_data->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
+                            $label = $webinar->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
                             break;
                         case 'ar_phone':
                             $field_name = 'optPhone';
@@ -165,19 +174,19 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                             $index = str_replace( 'ar_custom_', '', $_field );
                             $field_name = 'optCustom_' . $index;
                             $label_property = 'lp_optin_custom_' . $index;
-                            $label = $webinar_data->{$label_property} ?? 'Custom Field ' . $index;
+                            $label = $webinar->{$label_property} ?? 'Custom Field ' . $index;
                             break;
                         case 'ar_privacy_policy':
                             $field_name = 'optGDPR_PP';
-                            $label = ( !empty( $webinar_data->lp_optin_privacy_policy ) ? $webinar_data->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
+                            $label = ( !empty( $webinar->lp_optin_privacy_policy ) ? $webinar->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
                             break;
                         case 'ar_terms_and_conditions':
                             $field_name = 'optGDPR_TC';
-                            $label = ( !empty( $webinar_data->lp_optin_terms_and_conditions ) ? $webinar_data->lp_optin_terms_and_conditions : __( 'Accept our Terms & Conditions', 'webinar-ignition' ) );
+                            $label = ( !empty( $webinar->lp_optin_terms_and_conditions ) ? $webinar->lp_optin_terms_and_conditions : __( 'Accept our Terms & Conditions', 'webinar-ignition' ) );
                             break;
                         case 'ar_mailing_list':
                             $field_name = 'optGDPR_ML';
-                            $label = ( !empty( $webinar_data->lp_optin_mailing_list ) ? $webinar_data->lp_optin_mailing_list : __( 'Want to be added to our mailing list', 'webinar-ignition' ) );
+                            $label = ( !empty( $webinar->lp_optin_mailing_list ) ? $webinar->lp_optin_mailing_list : __( 'Want to be added to our mailing list', 'webinar-ignition' ) );
                             break;
                         default:
                             break;
@@ -202,14 +211,24 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'optPhone'
             );
             $export_labels = array();
+            $export_map_fields = array();
             foreach ( $field_labels as $field_name => $label ) {
                 if ( in_array( $field_name, $show_label ) ) {
                     $export_labels[] = $label;
+                    $export_map_fields[] = array(
+                        'key'   => $field_name,
+                        'label' => $label,
+                    );
                 } else {
                     $export_labels[] = $field_name;
+                    $export_map_fields[] = array(
+                        'key'   => $field_name,
+                        'label' => $field_name,
+                    );
                 }
             }
             $localizeable_data['webinar_map_labels'] = $export_labels;
+            $localizeable_data['webinar_map_fields'] = $export_map_fields;
             if ( $webinar ) {
                 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
                 $localizeable_data['webinar_record'] = $webinar_record;
@@ -367,8 +386,12 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 if ( $webinar && isset( $webinar->ar_fields_order ) ) {
                     $custom_dropdown_items = array(
                         array(
-                            'text'  => 'Webinar HTML link',
+                            'text'  => 'Webinar join button',
                             'value' => '{LINK}',
+                        ),
+                        array(
+                            'text'  => 'Join button (custom label)',
+                            'value' => '{LINK:Join now}',
                         ),
                         array(
                             'text'  => 'Webinar URL',
@@ -472,7 +495,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                         'value' => '{SALUTATION}',
                     ),
                     array(
-                        'text'  => 'Webinar HTML link',
+                        'text'  => 'Webinar join button',
                         'value' => '{LINK}',
                     ),
                     array(

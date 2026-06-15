@@ -890,7 +890,7 @@ select[multiple].input-lg {
 }
 
 .webinarURLArea{
-    background-color: var(--wp--preset--color--base);
+    background-color: #fff;
     padding: 15px;
 }
 .webinarURLArea .webinarURLHeadline i {
@@ -1201,6 +1201,24 @@ select[multiple].input-lg {
     font-size:  1rem; 
     line-height: 1.4;
     margin: 0 !important;
+}
+.ticketCalendarArea .wi-ty-calendar-preview-wrap {
+    box-sizing: border-box;
+    margin: 20px auto 0 !important;
+    padding: 0.65em 0.85em !important;
+    max-width: 36rem;
+    text-align: center;
+    background-color: #fef2f2 !important;
+    border: 2px solid #dc2626 !important;
+    border-radius: 4px;
+}
+.ticketCalendarArea p.wi-ty-calendar-preview-hint {
+    margin: 0 !important;
+    font-size: clamp(15px, 1.15rem, 18px) !important;
+    font-weight: 600 !important;
+    line-height: 1.5 !important;
+    color: #7f1d1d !important;
+    -webkit-text-fill-color: #7f1d1d !important;
 }
 
 .wi-gutenberg-notice{

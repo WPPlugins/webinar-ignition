@@ -1,12 +1,4 @@
-<?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly ?>
-<!doctype html>
-<html lang="en">
-<head>
-	<meta charset="UTF-8">
-	<title><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></title>
-	<?php wp_head(); ?>
-</head>
-<?php
+<?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 // make the thank you page url
 
 $webinar_status = 'draft';
@@ -17,9 +9,10 @@ if ( !isset( $webinar_data->webinar_status ) || ( 'draft' === $webinar_data->web
 	$webinar_status = 'published';
 }
 
-if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->custom_ty_url ) ) {
+if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
+	$thank_you_page_url = wi_url_thankyou_base_for_auto_register( $webinar_data );
+} elseif ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->custom_ty_url ) ) {
 	$thank_you_page_url = esc_url_raw($webinar_data->custom_ty_url);
-	$reg_page_url = esc_url_raw($webinar_data->custom_ty_url);
 } else {
 	if(! webinarignition_is_auto( $webinar_data )){
 		$request_uri = get_the_permalink(WebinarignitionManager::webinarignition_get_webinar_post_id($webinar_data->id));
@@ -36,33 +29,105 @@ if ( 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->cu
 		$thank_you_page_url .= '&' . rawurlencode( $paid_code );
 	}
 }
+$reg_page_url = function_exists( 'wi_url_registration' ) ? wi_url_registration( $webinar_data ) : '';
+if ( '' === (string) $reg_page_url && 'show' === $webinar_data->custom_ty_url_state && ! empty( $webinar_data->custom_ty_url ) ) {
+	$reg_page_url = esc_url_raw( $webinar_data->custom_ty_url );
+}
 $current_url = ( isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http" );
 $current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
 
 // remove any ?query=string
-$reg_page_url = strtok($current_url, '?');
-$email               = isset( $_GET['e'] ) ? htmlspecialchars( $_GET['e'], ENT_QUOTES, 'UTF-8' ) : null;//phpcs:ignore
-$plain_email         = $email;
-$email               = is_email( $email ) ? $email : base64_decode( $email );//phpcs:ignore
-$readonly            = isset( $_GET['readonly'] ) ? '&readonly=' . $_GET['readonly'] : '';//phpcs:ignore
-$login               = isset( $_GET['login'] ) ? $_GET['login'] : false;//phpcs:ignore
-$name 				 = isset( $_GET['n'] ) ? htmlspecialchars( $_GET['n'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
-$salutation			 = isset( $_GET['sal'] ) ? htmlspecialchars( $_GET['sal'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
-$reason			 	 = isset( $_GET['r'] ) ? htmlspecialchars( $_GET['r'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
-$last_name			 = isset( $_GET['ln'] ) ? htmlspecialchars( $_GET['ln'], ENT_QUOTES, 'UTF-8' ) : null; // phpcs:ignore
-$ty_salutation		 = isset( $salutation ) ? '&sal='.$salutation: ''; // phpcs:ignore
-$ty_lname		 	 = isset( $last_name ) ? '&ln='.$last_name: ''; // phpcs:ignore
-$ty_reason		 	 = isset( $reason ) ? '&r='.$reason: ''; // phpcs:ignore
-$reg_page_url  		 .= '?n=' . $name . '&e=' . $email .$ty_salutation. $ty_reason. $ty_lname. $readonly ;
+if ( '' === (string) $reg_page_url ) {
+	$reg_page_url = strtok($current_url, '?');
+}
+$plain_email         = isset( $_GET['e'] ) ? sanitize_text_field( wp_unslash( $_GET['e'] ) ) : '';
+$email               = is_email( $plain_email ) ? $plain_email : base64_decode( $plain_email );//phpcs:ignore
+$email               = is_email( $email ) ? sanitize_email( $email ) : '';
+$name 				 = isset( $_GET['n'] ) ? sanitize_text_field( wp_unslash( $_GET['n'] ) ) : '';
+$salutation			 = isset( $_GET['sal'] ) ? sanitize_text_field( wp_unslash( $_GET['sal'] ) ) : '';
+$reason			 	 = isset( $_GET['r'] ) ? sanitize_text_field( wp_unslash( $_GET['r'] ) ) : '';
+$last_name			 = isset( $_GET['ln'] ) ? sanitize_text_field( wp_unslash( $_GET['ln'] ) ) : '';
+$readonly_param      = isset( $_GET['readonly'] ) ? sanitize_text_field( wp_unslash( $_GET['readonly'] ) ) : '';
+$login_raw           = isset( $_GET['login'] ) ? sanitize_text_field( wp_unslash( $_GET['login'] ) ) : '';
+$login_enabled       = in_array( strtolower( $login_raw ), array( 'true', '1', 'yes' ), true );
 
-$thank_you_page_url .= '&webinar&first=' . $name . '&email=' . $email .$ty_salutation. $ty_reason. $ty_lname. $readonly . $login;//phpcs:ignore
+$auto_reg_query_args = array();
+if ( '' !== $name ) {
+	$auto_reg_query_args['n'] = $name;
+}
+if ( '' !== $plain_email ) {
+	$auto_reg_query_args['e'] = $plain_email;
+}
+if ( '' !== $salutation ) {
+	$auto_reg_query_args['sal'] = $salutation;
+}
+if ( '' !== $reason ) {
+	$auto_reg_query_args['r'] = $reason;
+}
+if ( '' !== $last_name ) {
+	$auto_reg_query_args['ln'] = $last_name;
+}
+if ( '' !== $readonly_param ) {
+	$auto_reg_query_args['readonly'] = $readonly_param;
+}
 
+$reg_page_url = add_query_arg( $auto_reg_query_args, $reg_page_url );
 
-$ip                  = esc_url(sanitize_text_field( $_SERVER['REMOTE_ADDR'] ));
-$current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http");
-$current_url .= "://".$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
+$thank_you_query_args = $auto_reg_query_args;
+$thank_you_query_args['webinar'] = '';
+$thank_you_query_args['first']   = $name;
+$thank_you_query_args['email']   = $email;
+if ( $login_enabled ) {
+	$thank_you_query_args['login'] = 'true';
+}
+$thank_you_page_url = add_query_arg( $thank_you_query_args, $thank_you_page_url );
 
-?>
+$ip                  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
+if ( 'published' === $webinar_status && is_email( $email ) ) {
+	$wi_is_auto_webinar = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
+	if ( ! $login_enabled ) {
+		if ( $wi_is_auto_webinar ) {
+			wp_safe_redirect( $reg_page_url );
+			exit;
+		}
+	} elseif ( function_exists( 'wi_add_lead_auto_reg_core' ) ) {
+		$post_input = array(
+			'name'         => $name,
+			'lname'        => $last_name,
+			'salutation'   => $salutation,
+			'reason'       => $reason,
+			'firstName'    => $name,
+			'webinar_type' => $wi_is_auto_webinar ? 'evergreen' : 'live',
+			'email'        => $email,
+			'phone'        => '',
+			'id'           => (string) absint( $webinar_id ),
+			'source'       => 'AutoReg',
+			'usertimezone' => function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '',
+			'gdpr_data'    => '',
+			'optGDPR_PP'   => '',
+			'ip'           => $ip,
+		);
+		$result = wi_add_lead_auto_reg_core( $post_input );
+		if ( ! empty( $result['success'] ) && ! empty( $result['lid'] ) ) {
+			$target = function_exists( 'wi_url_thankyou_confirmed' )
+				? wi_url_thankyou_confirmed( $webinar_data, (string) $result['lid'] )
+				: add_query_arg( 'lid', $result['lid'], $thank_you_page_url );
+			wp_safe_redirect( $target );
+			exit;
+		}
+	}
+}
+
+$login = $login_enabled ? 'true' : false;
+
+?><!doctype html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></title>
+	<?php wp_head(); ?>
+</head>
 <body
 	id="auto-register"
 	style="text-align: center;"

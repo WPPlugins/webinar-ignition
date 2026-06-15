@@ -90,6 +90,8 @@ class WebinarIgnition_Theme_Manager {
         // so GB registration pages match Site Editor + theme.json (user expectation).
         add_action( 'admin_bar_menu', [ self::class, 'remove_site_editor_admin_bar_node' ], 999 );
 
+        add_action( 'admin_enqueue_scripts', [ self::class, 'maybe_enqueue_site_editor_open_styles' ], 100 );
+
         add_filter( 'do_shortcode_tag', [ self::class, 'wrap_wi_shortcode_with_design_edit_control' ], 10, 4 );
         add_action( 'save_post_wp_global_styles', [ self::class, 'bust_tt25_color_bridge_cache_on_save' ], 10, 3 );
         add_action( 'after_switch_theme', [ self::class, 'bust_fse_active_color_cache' ] );
@@ -1053,7 +1055,7 @@ class WebinarIgnition_Theme_Manager {
                 </p>
                 <p>
                     These plugins will be active again on non-webinar pages.
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition-settings' ) ); ?>">Configure settings</a>
+                    <a href="<?php echo esc_url( function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' ) ); ?>">Configure settings</a>
                 </p>
             </div>
             <?php
@@ -3236,6 +3238,77 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
     /**
      * Site Editor: edit entity as postId/postType (avoids broken p=/page/{id} on some WP versions).
      */
+    /**
+     * Site Editor page canvas URL with WI flag to auto-open the Styles sidebar.
+     */
+    public static function get_wi_site_editor_post_entity_url_with_styles_sidebar( int $post_id ): string {
+        $url = self::get_wi_site_editor_post_entity_url( $post_id );
+        if ( $url === '' ) {
+            return '';
+        }
+
+        return add_query_arg( 'wi_open_styles', '1', $url );
+    }
+
+    /**
+     * On Site Editor load, open Global Styles sidebar when wi_open_styles=1 is present.
+     */
+    public static function maybe_enqueue_site_editor_open_styles( $hook_suffix ) {
+        unset( $hook_suffix );
+        if ( empty( $_GET['wi_open_styles'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            return;
+        }
+        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+        if ( strpos( $request_uri, 'site-editor.php' ) === false ) {
+            return;
+        }
+        if ( ! wp_script_is( 'wp-edit-site', 'enqueued' ) ) {
+            return;
+        }
+        $js = <<<'JS'
+(function () {
+	function wiOpenSiteEditorStyles() {
+		if (!window.wp || !wp.data) {
+			return false;
+		}
+		try {
+			wp.data.dispatch('core/preferences').set('core', 'distractionFree', false);
+		} catch (e) {}
+		try {
+			wp.data.dispatch('core/edit-site').openGeneralSidebar('edit-site/global-styles');
+			return true;
+		} catch (e2) {}
+		try {
+			wp.data.dispatch('core/interface').enableComplementaryArea('core', 'edit-site/global-styles');
+			return true;
+		} catch (e3) {}
+		return false;
+	}
+	function wiBootOpenStyles() {
+		if (wiOpenSiteEditorStyles()) {
+			return;
+		}
+		var tries = 0;
+		var timer = setInterval(function () {
+			if (wiOpenSiteEditorStyles() || ++tries > 50) {
+				clearInterval(timer);
+			}
+		}, 200);
+	}
+	if (window.wp && wp.domReady) {
+		wp.domReady(function () {
+			setTimeout(wiBootOpenStyles, 400);
+		});
+	} else {
+		window.addEventListener('load', function () {
+			setTimeout(wiBootOpenStyles, 400);
+		});
+	}
+})();
+JS;
+        wp_add_inline_script( 'wp-edit-site', $js, 'after' );
+    }
+
     public static function get_wi_site_editor_post_entity_url( int $post_id ): string {
         if ( $post_id <= 0 ) {
             return '';
@@ -3461,7 +3534,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
                         : esc_attr__( 'Webinar settings', 'webinar-ignition' );
                 }
             } elseif ( 'webinarignition_footer' === $tag ) {
-                $gear_url = admin_url( 'admin.php?page=webinarignition_settings' );
+                $gear_url = function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' );
                 $gear_lbl = esc_attr__( 'WebinarIgnition Settings', 'webinar-ignition' );
             }
             if ( $gear_url !== '' && $gear_lbl !== '' ) {

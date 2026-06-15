@@ -119,7 +119,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 						<div id="no-autoplay-block" style="display: none;">
 							<div id="mobile-overlay" type="button" name="button"></div>
 							<img id="mobile-play-button" src="<?php 
-        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.png' );
+        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.svg' );
         ?>"
 								alt=""/>
 							<span id="mobile-play-button-text">
@@ -197,16 +197,19 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 	</div>
 
 	<?php 
-if ( 'live' === $webinar_type ) {
-    if ( !$is_replay ) {
-        webinarignition_get_webinar_video_under_cta( $webinar_data, true );
-    } elseif ( webinarignition_is_auto( $webinar_data ) ) {
+$wi_has_overlay_cta = !empty( $webinar_cta_by_position['overlay'] );
+if ( !$is_replay ) {
+    if ( 'live' === $webinar_type ) {
         webinarignition_get_webinar_video_under_cta( $webinar_data, true );
     }
-} else {
-    if ( !$is_replay ) {
+    if ( $wi_has_overlay_cta || 'live' !== $webinar_type ) {
         webinarignition_get_webinar_video_under_overlay_cta( $webinar_data, true );
-    } elseif ( webinarignition_is_auto( $webinar_data ) ) {
+    }
+} elseif ( webinarignition_is_auto( $webinar_data ) ) {
+    if ( 'live' === $webinar_type ) {
+        webinarignition_get_webinar_video_under_cta( $webinar_data, true );
+    }
+    if ( $wi_has_overlay_cta || 'live' !== $webinar_type ) {
         webinarignition_get_webinar_video_under_overlay_cta( $webinar_data, true );
     }
 }

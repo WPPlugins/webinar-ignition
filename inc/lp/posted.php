@@ -228,7 +228,13 @@ webinarignition_add_lead_callback(); ?>
 
 <?php
 // make the thank you page url
-$thank_you_page_url = 'show' === $results->custom_ty_url_state && ! empty( $results->custom_ty_url ) ? $results->custom_ty_url : $results->webinar_permalink . '?confirmed';
+if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
+	$thank_you_page_url = wi_url_thankyou_base_for_auto_register( $results );
+} elseif ( 'show' === $results->custom_ty_url_state && ! empty( $results->custom_ty_url ) ) {
+	$thank_you_page_url = $results->custom_ty_url;
+} else {
+	$thank_you_page_url = $results->webinar_permalink . '?confirmed';
+}
 ?>
 
 

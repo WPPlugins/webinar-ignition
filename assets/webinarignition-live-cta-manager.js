@@ -401,7 +401,7 @@
                 const position = $block.find(`input[name="ctaPosition${ctaId}"]:checked`).val();
                 const tabName = $block.find('#air_tab_copy' + ctaId).val();
                 const isAdvaceIframeActive = $block.find('#isAdvaceIframeActive' + ctaId).val();
-                const airAmeliaToggle = $block.find('#airAmeliaToggle' + ctaId).val();
+                const wiCtaIframeToggle = $block.find('#wiCtaIframeToggle' + ctaId).val();
                 if (position === 'outer' && !tabName) {
                     const message = WEBINARIGNITION.translations.tabName_required;
                     errors.push(`CTA ${ctaId}: ${message}`);
@@ -553,7 +553,7 @@
                         return;
 
                     } else {
-                        if (airAmeliaToggle !== 'on') {
+                        if (wiCtaIframeToggle !== 'on') {
                             var message = WEBINARIGNITION.translations.adv_iframe_on;
                             errors.push(`CTA ${ctaId}: ${message}`);
                             isValid = false;
@@ -699,10 +699,13 @@
             // }
 
             // Iframe toggle
+            if (settings.iframe_user_set === '1' || settings.iframe_user_set === 1) {
+                $block.data('wi-iframe-user-set', 1);
+            }
             if (settings.air_amelia_toggle === "on") {
-                $block.find('#airAmeliaToggle' + $block.data('cta-id')).val('on');
-                $block.find('#airAmeliaToggleLableOn' + $block.data('cta-id')).addClass('selected');
-                $block.find('#airAmeliaToggleLableOff' + $block.data('cta-id')).removeClass('selected');
+                $block.find('#wiCtaIframeToggle' + $block.data('cta-id')).val('on');
+                $block.find('#wiCtaIframeToggleLabelOn' + $block.data('cta-id')).addClass('selected');
+                $block.find('#wiCtaIframeToggleLabelOff' + $block.data('cta-id')).removeClass('selected');
             }
 
             // Position
@@ -796,7 +799,8 @@
                 ctaId: ctaId,
                 air_toggle: airToggleStatus, // Preserve the current on/off status
                 isAdvaceIframeActive: $block.find('#isAdvaceIframeActive' + ctaId).val(),
-                air_amelia_toggle: $block.find('#airAmeliaToggle' + ctaId).val(),
+                air_amelia_toggle: $block.find('#wiCtaIframeToggle' + ctaId).val(),
+                iframe_user_set: ($block.data('wi-iframe-user-set') === 1 || $block.data('wi-iframe-user-set') === '1') ? '1' : '0',
                 cta_position: $block.find(`input[name="ctaPosition${ctaId}"]:checked`).val(),
                 tab_text: $block.find('#air_tab_copy' + ctaId).val(),
                 isTabNameAvailable: $block.find('#isTabNameAvailable' + ctaId).val(),
@@ -808,6 +812,21 @@
                 box_alignment: $block.find(`input[name="alignment${ctaId}"]:checked`).val() || 'center',
                 response: editor ? editor.getContent() : '' // Example for editor content
             };
+        }
+
+        hasGenericWpShortcode(content) {
+            if (!content) {
+                return false;
+            }
+            const regex = /\[[a-z][a-z0-9_-]*[\s\]/]/gi;
+            let match;
+            while ((match = regex.exec(content)) !== null) {
+                const tag = match[0].slice(1).replace(/[\s\]/].*/, '').toLowerCase();
+                if (tag !== 'advanced_iframe') {
+                    return true;
+                }
+            }
+            return false;
         }
 
         generateData() {
@@ -852,13 +871,17 @@
                 }
 
                 // Check if content starts with [advanced_iframe and auto-turn off air_amelia_toggle
-                let airAmeliaToggle = $block.find('#airAmeliaToggle' + ctaId).val();
+                let wiCtaIframeToggle = $block.find('#wiCtaIframeToggle' + ctaId).val();
+                const iframeUserSet = $block.data('wi-iframe-user-set') === 1 || $block.data('wi-iframe-user-set') === '1';
                 if (editorContent && (editorContent.trim().startsWith('<p>[advanced_iframe') || editorContent.trim().startsWith('[advanced_iframe'))) {
                     console.log(`CTA ${ctaId}: Content starts with [advanced_iframe, forcing air_amelia_toggle to OFF`);
-                    airAmeliaToggle = 'off';
-                    
+                    wiCtaIframeToggle = 'off';
+
                     // Update UI to reflect the change
-                    this.updateAmeliaToggleUI($block, ctaId, 'off');
+                    this.updateCtaIframeToggleUI($block, ctaId, 'off');
+                } else if (!iframeUserSet && this.hasGenericWpShortcode(editorContent)) {
+                    wiCtaIframeToggle = 'on';
+                    this.updateCtaIframeToggleUI($block, ctaId, 'on');
                 }
 
                 // Get all current values from the UI
@@ -867,7 +890,8 @@
                     ctaId: ctaId,
                     air_toggle: airToggleStatus, // Preserve the current on/off status
                     isAdvaceIframeActive: $block.find('#isAdvaceIframeActive' + ctaId).val(),
-                    air_amelia_toggle: airAmeliaToggle, // Updated value based on content check
+                    air_amelia_toggle: wiCtaIframeToggle, // Updated value based on content check
+                    iframe_user_set: iframeUserSet ? '1' : '0',
                     cta_position: $block.find(`input[name="ctaPosition${ctaId}"]:checked`).val() || 'outer',
                     tab_text: $block.find('#air_tab_copy' + ctaId).val(),
                     isTabNameAvailable: $block.find('#isTabNameAvailable' + ctaId).val(),
@@ -886,18 +910,18 @@
         }
 
         /**
-         * Update the Amelia Toggle UI elements
+         * Update the CTA iFrame Toggle UI elements
          * @param {jQuery} $block - The CTA block element
          * @param {string} ctaId - The CTA ID
          * @param {string} status - 'on' or 'off'
          */
-        updateAmeliaToggleUI($block, ctaId, status) {
+        updateCtaIframeToggleUI($block, ctaId, status) {
             // Update the hidden input value
-            $block.find('#airAmeliaToggle' + ctaId).val(status);
+            $block.find('#wiCtaIframeToggle' + ctaId).val(status);
             
             // Update the label classes
-            const $onLabel = $block.find('#airAmeliaToggleLableOn' + ctaId);
-            const $offLabel = $block.find('#airAmeliaToggleLableOff' + ctaId);
+            const $onLabel = $block.find('#wiCtaIframeToggleLabelOn' + ctaId);
+            const $offLabel = $block.find('#wiCtaIframeToggleLabelOff' + ctaId);
             
             if (status === 'off') {
                 $onLabel.removeClass('selected');
@@ -907,7 +931,7 @@
                 $offLabel.removeClass('selected');
             }
             
-            console.log(`Updated CTA ${ctaId} Amelia Toggle UI to: ${status}`);
+            console.log(`Updated CTA ${ctaId} CTA iFrame Toggle UI to: ${status}`);
         }
 
         loadExistingCTAs() {
@@ -1007,17 +1031,20 @@
             // });
 
             // Iframe toggle switch
-            $context.find('.airAmeliaToggleO').off('click').on('click', function () {
+            $context.find('.wiCtaIframeToggleBtn').off('click').on('click', function () {
                 const $this = $(this);
                 const isOn = $this.hasClass('cb-enable');
                 const $container = $this.closest('.airSwitchRight');
 
                 // Update visual state
-                $this.addClass('selected').siblings('.airAmeliaToggleO').removeClass('selected');
+                $this.addClass('selected').siblings('.wiCtaIframeToggleBtn').removeClass('selected');
+
+                const $ctaBlock = $this.closest('.additional_auto_action_item');
+                $ctaBlock.data('wi-iframe-user-set', 1);
 
                 // Update both hidden inputs
-                $container.find('#airAmeliaToggle' + $this.closest('.additional_auto_action_item').data('cta-id')).val(isOn ? 'on' : 'off');
-                // $container.find('#isAdvaceIframeActive' + $this.closest('.additional_auto_action_item').data('cta-id')).val(isOn ? '1' : '0');
+                $container.find('#wiCtaIframeToggle' + $ctaBlock.data('cta-id')).val(isOn ? 'on' : 'off');
+                // $container.find('#isAdvaceIframeActive' + $ctaBlock.data('cta-id')).val(isOn ? '1' : '0');
             });
         }
 

@@ -17048,3 +17048,509 @@ body.wi-admin-webinars-list .wi-list-apps .wi-editable-section-icon-wrap {
 .wi-auto-video-length-probe-hint__title { display: block; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
 .wi-auto-video-length-probe-hint__apply { font-weight: 600; margin-left: 4px; }
 .editSection.wi-video-length-detected-glow { box-shadow: 0 0 0 3px rgba(34, 113, 177, 0.45); transition: box-shadow 0.35s ease; border-radius: 4px; }
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-layout {
+	margin-left: 0;
+	margin-right: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form {
+	padding-right: 20px;
+}
+
+
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .control-label {
+	width: 50%;
+	float: left;
+	text-align: right;
+	padding-top: 7px;
+	padding-left: 15px;
+	padding-right: 15px;
+	margin-bottom: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 {
+	width: 50%;
+	float: left;
+	padding-left: 15px;
+	padding-right: 15px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 .form-control:not([type="checkbox"]):not([type="radio"]),
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 input[type="text"],
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 input[type="number"],
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 input[type="email"] {
+	max-width: 100%;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form input[type="checkbox"],
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form input[type="radio"] {
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+	min-height: 16px;
+	margin: 0 6px 0 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	background-image: none;
+	box-shadow: none;
+	display: inline-block;
+	vertical-align: middle;
+	-webkit-appearance: auto;
+	-moz-appearance: auto;
+	appearance: auto;
+	position: static;
+	float: none;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-radio-group {
+	margin-top: 4px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-radio-choice {
+	display: inline-block;
+	margin: 0 18px 6px 0;
+	font-weight: 400;
+	cursor: pointer;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-radio-choice input[type="radio"] {
+	margin-right: 4px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 .wp-editor-wrap,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 .wp-picker-container {
+	max-width: 100%;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group.wi-email-signature-form-group > .wi-email-signature-editor-wrap {
+	width: 100%;
+	float: none;
+	clear: both;
+	padding-top: 10px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-signature-editor-wrap .wp-editor-wrap,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-signature-editor-wrap .mce-tinymce,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wi-email-signature-editor-wrap .mce-container-body {
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-recipient {
+	flex: 1 1 200px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-row .button {
+	flex: 0 0 auto;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-status {
+	margin-top: 6px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-block {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #dcdcde;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-test-mail-label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 > .row {
+	margin-left: 0;
+	margin-right: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 > .row > [class*="col-"] {
+	width: 33.333%;
+	float: left;
+	padding-left: 0;
+	padding-right: 6px;
+	min-width: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 .wi_upload_image_btn,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group > .col-sm-9 .wi_delete_image_btn {
+	margin-top: 6px;
+}
+
+body.webinarignition_page_webinarignition_settings #wi-email-live-preview-panel {
+	position: sticky;
+	top: 32px;
+}
+
+body.webinarignition_page_webinarignition_settings #wi-email-live-preview-frame {
+	width: 100%;
+	height: 70vh;
+	border: 1px solid #ccd0d4;
+	background: #f0f0f1;
+	display: block;
+}
+
+@media (max-width: 991px) {
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-panel {
+		position: static;
+		margin-top: 30px;
+	}
+
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-frame {
+		height: 60vh;
+	}
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-panel-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 12px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-device-switch {
+	display: inline-flex;
+	margin-top: 45px;
+	flex-shrink: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-device-btn {
+	border: 1px solid #c3c4c7;
+	background: #fff;
+	padding: 6px 10px;
+	cursor: pointer;
+	line-height: 1;
+	margin: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-device-btn + .wi-email-preview-device-btn {
+	border-left: 0;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-device-btn.is-active {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-device-btn .dashicons {
+	width: 20px;
+	height: 20px;
+	font-size: 20px;
+}
+
+body.webinarignition_page_webinarignition_settings #wi-email-live-preview-viewport {
+	width: 100%;
+}
+
+body.webinarignition_page_webinarignition_settings #wi-email-live-preview-viewport.wi-email-preview-view-mobile {
+	max-width: 375px;
+	margin: 0 auto;
+	border: 1px solid #ccd0d4;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+	background: #f0f0f1;
+}
+
+body.webinarignition_page_webinarignition_settings #wi-email-live-preview-viewport.wi-email-preview-view-mobile #wi-email-live-preview-frame {
+	border: none;
+}
+
+@media (max-width: 991px) {
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-device-switch {
+		margin-top: 0;
+	}
+}
+
+body.webinarignition_page_webinarignition_settings #webinarignition-settings-tab.container {
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-layout {
+	overflow: visible;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form {
+	max-width: 100%;
+	overflow-x: hidden;
+	box-sizing: border-box;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .form-horizontal .form-group::after {
+	content: "";
+	display: table;
+	clear: both;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .mce-tinymce,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .mce-container,
+body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form .wp-editor-wrap {
+	max-width: 100% !important;
+	box-sizing: border-box;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-fab {
+	display: none;
+	position: fixed;
+	right: 20px;
+	bottom: 72px;
+	z-index: 100100;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 14px;
+	border: 1px solid #2271b1;
+	border-radius: 999px;
+	background: #2271b1;
+	color: #fff;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+	cursor: pointer;
+	font-weight: 600;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-fab .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay {
+	display: none;
+	position: fixed;
+	inset: 0;
+	z-index: 100101;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay.is-open {
+	display: block;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-backdrop {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	background: rgba(0, 0, 0, 0.45);
+	cursor: pointer;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-sheet {
+	position: absolute;
+	top: 32px;
+	right: 0;
+	bottom: 0;
+	width: min(520px, 100%);
+	background: #fff;
+	box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+	display: flex;
+	flex-direction: column;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 14px 16px;
+	border-bottom: 1px solid #dcdcde;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-header h2 {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.4;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-close {
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	padding: 4px;
+	line-height: 1;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-body {
+	flex: 1;
+	overflow: auto;
+	padding: 12px 16px 16px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-body #wi-email-live-preview-panel {
+	position: static;
+	top: auto;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-body .wi-email-preview-panel-head h4 {
+	margin-top: 0 !important;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-body #wi-email-live-preview-frame {
+	height: calc(100vh - 220px);
+	min-height: 320px;
+}
+
+body.wi-email-preview-overlay-open {
+	overflow: hidden;
+}
+
+@media (max-width: 1199px) {
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-dock {
+		display: none !important;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form {
+		width: 100%;
+		flex: 0 0 100%;
+		max-width: 100%;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-fab {
+		display: inline-flex;
+	}
+}
+
+@media (min-width: 1200px) {
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-fab,
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay {
+		display: none !important;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-settings-layout {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		overflow: visible;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form,
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-dock {
+		float: none;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-settings-col-form {
+		flex: 0 0 41.66666667%;
+		max-width: 41.66666667%;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-dock {
+		flex: 0 0 58.33333333%;
+		max-width: 58.33333333%;
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+	}
+
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-panel {
+		position: sticky;
+		top: 32px;
+		display: flex;
+		flex-direction: column;
+		height: calc(100vh - 32px);
+		max-height: calc(100vh - 32px);
+		width: 100%;
+		box-sizing: border-box;
+		flex: 0 0 auto;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-panel-head {
+		flex: 0 0 auto;
+	}
+
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-viewport {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-frame {
+		height: 100%;
+		min-height: 0;
+	}
+
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-panel > p,
+	body.webinarignition_page_webinarignition_settings #wi-email-live-preview-panel .wi-email-test-mail-block {
+		flex: 0 0 auto;
+		margin-bottom: 0;
+	}
+}
+
+@media (max-width: 782px) {
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-sheet {
+		top: 0;
+		left: 0;
+		right: 0;
+		width: 100%;
+	}
+
+	body.webinarignition_page_webinarignition_settings .wi-email-preview-overlay-body #wi-email-live-preview-frame {
+		height: calc(100vh - 180px);
+	}
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-theme-colors-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 16px;
+	margin-bottom: 4px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-sync-site-editor-colors-label {
+	margin: 0;
+	font-weight: 400;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-theme-colors-hint {
+	margin: 0;
+	width: 100%;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-theme-colors-sync-paused {
+	margin: 0;
+	width: 100%;
+	color: #b45309;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-palette-swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-palette-swatch {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	border: 2px solid #c3c4c7;
+	padding: 0;
+	cursor: pointer;
+	box-sizing: border-box;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-palette-swatch:hover,
+body.webinarignition_page_webinarignition_settings .wi-email-palette-swatch:focus {
+	border-color: #2271b1;
+	outline: none;
+}
+
+body.webinarignition_page_webinarignition_settings .wi-email-palette-swatch.is-active {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}

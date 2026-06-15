@@ -476,7 +476,7 @@ function webinarignition_should_use_videojs( $results ) {
 	}
 
 	// don't use Videojs if iframe (3rd party e.g Youtube) is used
-	if ( empty( $results->webinar_source_toggle ) || $results->webinar_source_toggle === 'iframe' ) {
+	if ( isset( $results->webinar_source_toggle ) && $results->webinar_source_toggle === 'iframe' ) {
 		return false;
 	}
 
@@ -672,7 +672,9 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 	}
 
 	$thankYouPageUrl = '';
-	if ( class_exists( 'WebinarignitionManager' ) ) {
+	if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
+		$thankYouPageUrl = wi_url_thankyou_base_for_auto_register( $w );
+	} elseif ( class_exists( 'WebinarignitionManager' ) ) {
 		$thankYouPageUrl = WebinarignitionManager::webinarignition_get_permalink( $w, 'thank_you' );
 	}
 	if ( '' === (string) $thankYouPageUrl ) {
@@ -683,9 +685,10 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		} else {
 			$thankYouPageUrl = webinarignition_fixPerma();
 		}
+		$thankYouPageUrl = $thankYouPageUrl . ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? '&' : '?' ) . 'confirmed' . $paidCode;
+	} elseif ( '' !== (string) $paidCode ) {
+		$thankYouPageUrl .= ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? '&' : '?' ) . ltrim( $paidCode, '&?' );
 	}
-
-	$thankYouPageUrl = $thankYouPageUrl . ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? '&' : '?' ) . 'confirmed' . $paidCode; // lead id (lid) will be appended after registration form has been submitted.
 
 	$useCustomThankYouUrl = false;
 	if ( isset( $w->custom_ty_url_state ) && $w->custom_ty_url_state === 'show' && ! empty( $w->custom_ty_url ) ) {
@@ -728,6 +731,21 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		// Used by registration-page.js AJAX (same action as window.WEBINARIGNITION.nonce on legacy TY).
 		'nonce'                     => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 		'webinarUrl'                => $webinarUrl,
+		'liveJoinRoomBase'          => ( function () use ( $w, $webinarUrl, $custom_webinar_page_url ) {
+			if ( isset( $w->ty_webinar_url ) && 'custom' === (string) $w->ty_webinar_url && ! empty( $w->ty_werbinar_custom_url ) ) {
+				return esc_url_raw( (string) $w->ty_werbinar_custom_url );
+			}
+			if ( ! empty( $custom_webinar_page_url ) ) {
+				return esc_url_raw( (string) $custom_webinar_page_url );
+			}
+			if ( class_exists( 'WebinarignitionManager' ) ) {
+				$_wi_room = WebinarignitionManager::webinarignition_get_permalink( $w, 'webinar' );
+				if ( '' !== (string) $_wi_room ) {
+					return esc_url_raw( $_wi_room );
+				}
+			}
+			return esc_url_raw( (string) $webinarUrl );
+		} )(),
 		'custom_thankyou_page_url'  => $custom_thankyou_page_url,
 		'custom_webinar_page_url'   => $custom_webinar_page_url,
 		// This is the registration page url, to get the event/webinar page url, just append &live to it later (and the lid of course).
@@ -2791,3 +2809,43 @@ function wi_resolve_qa_answer_author( $row ) {
 	}
 	return $name;
 }
+
+/**
+ * Render stored email signature HTML for outbound/preview emails.
+ *
+ * @param string $signature Raw signature from option/editor.
+ * @return string
+ */
+function wi_format_email_signature_html( $signature ) {
+	if ( empty( $signature ) ) {
+		return '';
+	}
+
+	return wp_kses_post( wpautop( do_shortcode( $signature ) ) );
+}
+
+/**
+ * Insert plain attachment images in the email signature editor (no caption shortcode).
+ */
+function wi_email_signature_image_send_to_editor( $html, $id, $caption, $title, $align, $url, $size, $alt ) {
+	if ( ! is_admin() || empty( $_GET['page'] ) || 'webinarignition_settings' !== $_GET['page'] ) {
+		return $html;
+	}
+
+	if ( empty( $_GET['tab'] ) || 'email-templates' !== $_GET['tab'] ) {
+		return $html;
+	}
+
+	$attrs = array();
+	if ( ! empty( $alt ) ) {
+		$attrs['alt'] = $alt;
+	}
+	if ( ! empty( $align ) ) {
+		$attrs['class'] = 'align' . $align;
+	}
+
+	$image = wp_get_attachment_image( $id, $size, false, $attrs );
+
+	return $image ? $image : $html;
+}
+add_filter( 'image_send_to_editor', 'wi_email_signature_image_send_to_editor', 10, 8 );

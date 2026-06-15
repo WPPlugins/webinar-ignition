@@ -2479,7 +2479,7 @@ esc_html_e( 'server (fast, AS retry queue, iframe fallback)', 'webinar-ignition'
 				<?php 
 // A256 — show last actual lead-transfer event (server or iframe mode),
 // stamped on webinarignition_lead_added in inc/wi-lead-async.php.
-$wi_last_send = ( isset( $webinar_data->ar_last_lead_sent_at ) ? (int) $webinar_data->ar_last_lead_sent_at : 0 );
+$wi_last_send = ( function_exists( 'wi_get_ar_last_lead_sent_at' ) ? wi_get_ar_last_lead_sent_at( (int) $webinar_data->id, $webinar_data ) : (( isset( $webinar_data->ar_last_lead_sent_at ) ? (int) $webinar_data->ar_last_lead_sent_at : 0 )) );
 if ( $wi_last_send > 0 ) {
     /* translators: %s: human-readable time difference, e.g. "3 hours" */
     printf( esc_html__( 'Last send: %s ago', 'webinar-ignition' ), esc_html( human_time_diff( $wi_last_send, time() ) ) );

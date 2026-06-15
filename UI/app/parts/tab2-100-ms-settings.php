@@ -20,6 +20,8 @@ $cfg = function_exists( 'wi_get_100ms_streaming_config' )
 
 $hundered_ms_management_token = $cfg['management_token'];
 $room_id                       = ! empty( $webinar_data->hunderedms_template_room_id ) ? esc_html( $webinar_data->hunderedms_template_room_id ) : '';
+$wi_100ms_room_not_ready_reason = function_exists( 'wi_100ms_room_not_ready_reason' ) ? wi_100ms_room_not_ready_reason( $webinar_data ) : '';
+$wi_100ms_token_expired = function_exists( 'wi_100ms_management_token_is_expired' ) ? wi_100ms_management_token_is_expired( $hundered_ms_management_token ) : false;
 $hundered_template             = ! empty( $webinar_data->hunderedms_template ) ? esc_html( $webinar_data->hunderedms_template ) : '';
 $hundered_ms_template_subdomain = ! empty( $webinar_data->hundered_ms_template_subdomain ) ? esc_html( $webinar_data->hundered_ms_template_subdomain ) : '';
 $wi_100ms_uses_global           = function_exists( 'wi_streaming_use_global_100ms' ) && wi_streaming_use_global_100ms( $webinar_data );
@@ -107,6 +109,22 @@ $wi_100ms_join_roles = function_exists( 'wi_100ms_get_webinar_join_roles' )
 	);
 $wi_100ms_admin_role_saved       = $wi_100ms_join_roles['admin'];
 $wi_100ms_participant_role_saved = $wi_100ms_join_roles['participant'];
+$wi_100ms_has_saved_template   = ( '' !== $hundered_template );
+$wi_100ms_effective_details    = function_exists( 'wi_100ms_get_effective_template_details_for_admin' )
+	? wi_100ms_get_effective_template_details_for_admin( $webinar_data, $hundered_template )
+	: ( function_exists( 'wi_100ms_get_cached_template_details' ) ? wi_100ms_get_cached_template_details( $hundered_template ) : null );
+$wi_100ms_role_option_names    = array();
+if ( is_array( $wi_100ms_effective_details ) && ! empty( $wi_100ms_effective_details['roles'] ) && is_array( $wi_100ms_effective_details['roles'] ) ) {
+	foreach ( $wi_100ms_effective_details['roles'] as $wi_100ms_role_row ) {
+		if ( is_array( $wi_100ms_role_row ) && ! empty( $wi_100ms_role_row['name'] ) ) {
+			$wi_100ms_role_option_names[] = (string) $wi_100ms_role_row['name'];
+		}
+	}
+}
+$wi_100ms_role_option_names = array_values( array_unique( $wi_100ms_role_option_names ) );
+if ( empty( $wi_100ms_role_option_names ) ) {
+	$wi_100ms_role_option_names = array_values( array_unique( array( $wi_100ms_admin_role_saved, $wi_100ms_participant_role_saved ) ) );
+}
 
 ?>
 <div class="editSection infoSection">
@@ -125,6 +143,27 @@ $wi_100ms_participant_role_saved = $wi_100ms_join_roles['participant'];
 	</p>
 </div>
 <?php
+$wi_100ms_save_token_failed_notice = false;
+if ( ! empty( $input_get['id'] ) ) {
+	$wi_100ms_save_token_failed_notice = (bool) get_transient( 'wi_100ms_save_token_failed_' . get_current_user_id() . '_' . absint( $input_get['id'] ) );
+	if ( $wi_100ms_save_token_failed_notice ) {
+		delete_transient( 'wi_100ms_save_token_failed_' . get_current_user_id() . '_' . absint( $input_get['id'] ) );
+	}
+}
+?>
+<?php if ( $wi_100ms_save_token_failed_notice ) : ?>
+<div class="notice notice-warning inline" style="margin:12px 0 18px;padding:12px 15px;">
+	<p><?php esc_html_e( '100ms could not create a room because the management token was rejected. Paste a fresh token, click Load templates from 100ms, then Save & Update.', 'webinar-ignition' ); ?></p>
+</div>
+<?php endif; ?>
+<?php if ( function_exists( 'wi_render_100ms_shared_room_admin_notice' ) ) { wi_render_100ms_shared_room_admin_notice( $webinar_data ); } ?>
+<?php if ( 'room_missing' === $wi_100ms_room_not_ready_reason ) : ?>
+<div class="notice notice-warning inline" style="margin:12px 0 18px;padding:12px 15px;">
+	<p><strong><?php esc_html_e( '100ms room not ready', 'webinar-ignition' ); ?></strong></p>
+	<p><?php esc_html_e( 'Paste a valid management token, click Load templates from 100ms, then Save & Update to create join codes for this webinar.', 'webinar-ignition' ); ?></p>
+</div>
+<?php endif; ?>
+<?php
 webinarignition_display_field(
 	$input_get['id'],
 	$hundered_ms_management_token,
@@ -138,9 +177,19 @@ webinarignition_display_field(
 	<button type="button" class="button" id="wi-100ms-load-templates"><?php esc_html_e( 'Load templates from 100ms', 'webinar-ignition' ); ?></button>
 	<span id="wi-100ms-templates-status" class="description" style="margin-left:8px;"></span>
 </p>
+<?php if ( $wi_100ms_token_expired ) : ?>
+<p class="description wi-100ms-token-expired-notice" style="margin: -5px 0 12px;color:#856404;">
+	<?php esc_html_e( 'Your management token has expired. Generate a new token in the 100ms developer dashboard before loading templates or creating a new room.', 'webinar-ignition' ); ?>
+	<a href="<?php echo esc_url( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::get_100ms_developer_dashboard_url() : 'https://dashboard.100ms.live/developer' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( '100ms developer dashboard', 'webinar-ignition' ); ?></a>
+</p>
+<?php else : ?>
 <p class="description" style="margin: -5px 0 12px;">
 	<?php esc_html_e( 'Management tokens expire after up to 14 days. Generate a new token in the 100ms developer dashboard when loading fails.', 'webinar-ignition' ); ?>
 	<a href="<?php echo esc_url( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::get_100ms_developer_dashboard_url() : 'https://dashboard.100ms.live/developer' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( '100ms developer dashboard', 'webinar-ignition' ); ?></a>
+</p>
+<?php endif; ?>
+<p class="description" style="margin: -5px 0 12px;">
+	<?php esc_html_e( 'Saved template, subdomain, and join codes keep working after the token expires. Paste a fresh token only when you load templates from 100ms or create a new room.', 'webinar-ignition' ); ?>
 </p>
 
 <div class="editSection infoSection">
@@ -184,7 +233,7 @@ webinarignition_display_field(
 		</select>
 	</div>
 </div>
-<div class="editSection wi-100ms-template-insights-wrap" id="wi-100ms-template-insights" style="display:none;">
+<div class="editSection wi-100ms-template-insights-wrap" id="wi-100ms-template-insights" style="display:<?php echo $wi_100ms_has_saved_template ? '' : 'none'; ?>;" data-wi-ssr-hydrated="<?php echo is_array( $wi_100ms_effective_details ) ? '1' : '0'; ?>">
 	<style>
 		.wi-100ms-template-insights-wrap .wi-100ms-insights-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
 		.wi-100ms-template-insights-wrap .wi-100ms-insights-table th,
@@ -195,23 +244,61 @@ webinarignition_display_field(
 		<div class="inputTitleCopy"><?php esc_html_e( 'Template roles (from 100ms)', 'webinar-ignition' ); ?></div>
 	</div>
 	<div class="inputSection">
-		<p class="description" id="wi-100ms-template-mode-line"></p>
-		<div class="wi-100ms-join-roles" id="wi-100ms-join-roles" style="margin:10px 0 14px;">
+		<p class="description" id="wi-100ms-template-mode-line"><?php
+		if ( is_array( $wi_100ms_effective_details ) ) {
+			$wi_100ms_mode_key = isset( $wi_100ms_effective_details['template_mode'] ) ? (string) $wi_100ms_effective_details['template_mode'] : 'unknown';
+			$wi_100ms_mode_label = 'unknown' === $wi_100ms_mode_key
+				? esc_html__( 'Unknown style', 'webinar-ignition' )
+				: ( 'conference' === $wi_100ms_mode_key
+					? esc_html__( 'Conference-style', 'webinar-ignition' )
+					: esc_html__( 'Webinar-style', 'webinar-ignition' ) );
+			$wi_100ms_tpl_label = ! empty( $wi_100ms_effective_details['template_name'] ) ? (string) $wi_100ms_effective_details['template_name'] : $hundered_template;
+			printf(
+				esc_html__( 'Template: %1$s — detected: %2$s', 'webinar-ignition' ),
+				esc_html( $wi_100ms_tpl_label ),
+				esc_html( $wi_100ms_mode_label )
+			);
+		}
+		?></p>
+		<div class="wi-100ms-join-roles" id="wi-100ms-join-roles" style="margin:10px 0 14px;<?php echo $wi_100ms_has_saved_template ? '' : ' display:none;'; ?>">
 			<p class="description"><?php esc_html_e( 'Publish, chat, and devices are configured in your 100ms template. WebinarIgnition only assigns which role name each person joins with (defaults: host for admins, guest for participants).', 'webinar-ignition' ); ?></p>
 			<p class="description"><?php esc_html_e( 'For multiple languages, create matching roles in 100ms (e.g. participant-deutsch) and pick them in the room switcher below.', 'webinar-ignition' ); ?></p>
 			<p style="margin:8px 0 6px;">
 				<label for="wi_100ms_admin_role"><strong><?php esc_html_e( 'Admin join role', 'webinar-ignition' ); ?></strong></label><br>
 				<select name="wi_100ms_admin_role" id="wi_100ms_admin_role" class="form-control" style="max-width:320px;">
-					<option value="<?php echo esc_attr( $wi_100ms_admin_role_saved ); ?>" selected><?php echo esc_html( $wi_100ms_admin_role_saved ); ?></option>
+					<?php foreach ( $wi_100ms_role_option_names as $wi_100ms_role_name ) : ?>
+						<option value="<?php echo esc_attr( $wi_100ms_role_name ); ?>" <?php selected( $wi_100ms_admin_role_saved, $wi_100ms_role_name ); ?>><?php echo esc_html( $wi_100ms_role_name ); ?></option>
+					<?php endforeach; ?>
 				</select>
 			</p>
 			<p style="margin:8px 0 6px;">
 				<label for="wi_100ms_participant_role"><strong><?php esc_html_e( 'Participant join role', 'webinar-ignition' ); ?></strong></label><br>
 				<select name="wi_100ms_participant_role" id="wi_100ms_participant_role" class="form-control" style="max-width:320px;">
-					<option value="<?php echo esc_attr( $wi_100ms_participant_role_saved ); ?>" selected><?php echo esc_html( $wi_100ms_participant_role_saved ); ?></option>
+					<?php foreach ( $wi_100ms_role_option_names as $wi_100ms_role_name ) : ?>
+						<option value="<?php echo esc_attr( $wi_100ms_role_name ); ?>" <?php selected( $wi_100ms_participant_role_saved, $wi_100ms_role_name ); ?>><?php echo esc_html( $wi_100ms_role_name ); ?></option>
+					<?php endforeach; ?>
 				</select>
 			</p>
-			<p class="description" id="wi-100ms-join-role-publish-hint"></p>
+			<p class="description" id="wi-100ms-join-role-publish-hint"><?php
+			if ( is_array( $wi_100ms_effective_details ) && ! empty( $wi_100ms_effective_details['roles'] ) ) {
+				$wi_100ms_roles_by_name = array();
+				foreach ( $wi_100ms_effective_details['roles'] as $wi_100ms_role_row ) {
+					if ( is_array( $wi_100ms_role_row ) && ! empty( $wi_100ms_role_row['name'] ) ) {
+						$wi_100ms_roles_by_name[ (string) $wi_100ms_role_row['name'] ] = $wi_100ms_role_row;
+					}
+				}
+				$wi_100ms_hint_parts = array();
+				foreach ( array( $wi_100ms_admin_role_saved => esc_html__( 'Admin join role', 'webinar-ignition' ), $wi_100ms_participant_role_saved => esc_html__( 'Participant join role', 'webinar-ignition' ) ) as $wi_100ms_hint_role => $wi_100ms_hint_label ) {
+					if ( isset( $wi_100ms_roles_by_name[ $wi_100ms_hint_role ] ) ) {
+						$wi_100ms_can_pub = ! empty( $wi_100ms_roles_by_name[ $wi_100ms_hint_role ]['can_publish'] );
+						$wi_100ms_hint_parts[] = $wi_100ms_hint_role . ': ' . ( $wi_100ms_can_pub ? esc_html__( 'Publish in 100ms template: Yes', 'webinar-ignition' ) : esc_html__( 'Publish in 100ms template: No', 'webinar-ignition' ) );
+					}
+				}
+				if ( ! empty( $wi_100ms_hint_parts ) ) {
+					echo esc_html( implode( ' • ', $wi_100ms_hint_parts ) );
+				}
+			}
+			?></p>
 		</div>
 		<p class="description" id="wi-100ms-chat-explainer" style="display:none;"></p>
 		<table class="wi-100ms-insights-table" id="wi-100ms-roles-table">
@@ -223,9 +310,45 @@ webinarignition_display_field(
 					<th><?php esc_html_e( 'Notes', 'webinar-ignition' ); ?></th>
 				</tr>
 			</thead>
-			<tbody></tbody>
+			<tbody><?php
+			if ( is_array( $wi_100ms_effective_details ) && ! empty( $wi_100ms_effective_details['roles'] ) && is_array( $wi_100ms_effective_details['roles'] ) ) {
+				foreach ( $wi_100ms_effective_details['roles'] as $wi_100ms_role_row ) {
+					if ( ! is_array( $wi_100ms_role_row ) || empty( $wi_100ms_role_row['name'] ) ) {
+						continue;
+					}
+					$wi_100ms_notes = array();
+					if ( ! empty( $wi_100ms_role_row['view_only'] ) ) {
+						$wi_100ms_notes[] = esc_html__( 'View-only', 'webinar-ignition' );
+					}
+					if ( ! empty( $wi_100ms_role_row['permissions']['pollWrite'] ) ) {
+						$wi_100ms_notes[] = esc_html__( 'Poll write', 'webinar-ignition' );
+					}
+					if ( isset( $wi_100ms_role_row['suggested_for'] ) && 'host' === $wi_100ms_role_row['suggested_for'] ) {
+						$wi_100ms_notes[] = esc_html__( 'Host', 'webinar-ignition' );
+					}
+					$wi_100ms_chat_hint = isset( $wi_100ms_role_row['chat_hint'] ) ? (string) $wi_100ms_role_row['chat_hint'] : '';
+					if ( 'yes' === $wi_100ms_chat_hint ) {
+						$wi_100ms_chat_label = esc_html__( 'Yes', 'webinar-ignition' );
+					} elseif ( 'no' === $wi_100ms_chat_hint ) {
+						$wi_100ms_chat_label = esc_html__( 'No', 'webinar-ignition' );
+					} else {
+						$wi_100ms_chat_label = esc_html__( 'Unclear', 'webinar-ignition' );
+					}
+					echo '<tr><td>' . esc_html( (string) $wi_100ms_role_row['name'] ) . '</td><td>' . ( ! empty( $wi_100ms_role_row['can_publish'] ) ? esc_html__( 'Yes', 'webinar-ignition' ) : esc_html__( 'No', 'webinar-ignition' ) ) . '</td><td>' . esc_html( $wi_100ms_chat_label ) . '</td><td>' . esc_html( ! empty( $wi_100ms_notes ) ? implode( ', ', $wi_100ms_notes ) : '—' ) . '</td></tr>';
+				}
+			}
+			?></tbody>
 		</table>
-		<div id="wi-100ms-insights-warnings"></div>
+		<div id="wi-100ms-insights-warnings"><?php
+		if ( is_array( $wi_100ms_effective_details ) && ! empty( $wi_100ms_effective_details['warnings'] ) && is_array( $wi_100ms_effective_details['warnings'] ) ) {
+			foreach ( $wi_100ms_effective_details['warnings'] as $wi_100ms_warn ) {
+				if ( '' === trim( (string) $wi_100ms_warn ) ) {
+					continue;
+				}
+				echo '<p class="wi-100ms-insights-warn description">' . esc_html( (string) $wi_100ms_warn ) . '</p>';
+			}
+		}
+		?></div>
 	</div>
 </div>
 

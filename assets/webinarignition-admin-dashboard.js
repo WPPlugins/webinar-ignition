@@ -184,6 +184,28 @@ jQuery(document).ready(function ($) {
 			$(".createWrapper #appname").val( slug );
 		});
 
+		function wiIsCloneDuplicateId(val) {
+			return val && /^\d+$/.test(String(val));
+		}
+		function wiApplyDuplicateTitleFromSelect($dupSelect) {
+			if (!$dupSelect || !$dupSelect.length) {
+				return;
+			}
+			var title = $dupSelect.find('option:selected').text().trim();
+			if (!title) {
+				return;
+			}
+			var copySuffix = (WEBINARIGNITION.translations && WEBINARIGNITION.translations.duplicate_copy_suffix)
+				? WEBINARIGNITION.translations.duplicate_copy_suffix
+				: ' (Copy)';
+			var copyTitle = title + copySuffix;
+			$('#webinarURLName2').val(copyTitle);
+			var slug = copyTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+			if (slug) {
+				$('#appname').val(slug);
+			}
+		}
+
 		// Create NEW Webinar ::
 		$("#createnewapp").on("click", function () {
 			if ( $("#createnewappBTN").hasClass("disabled") ) {
@@ -228,8 +250,12 @@ jQuery(document).ready(function ($) {
 				day_string = $("input[name='day_string']:checked").val(),
 				webinar_timezone_field = $("#webinar_timezone").val();
 		
-			if ( ( $appname === "" || $("#webinarURLName2").val() === "" ) && $("#cloneapp").val() != "import" && $("#cloneapp").val() != "ailive" && $("#cloneapp").val() != "aievergreen") {
+			if ( ( $appname === "" || $("#webinarURLName2").val() === "" ) && $("#cloneapp").val() != "import" && $("#cloneapp").val() != "ailive" && $("#cloneapp").val() != "aievergreen" && !wiIsCloneDuplicateId($cloneapp)) {
 				$("#webinarURLName2").addClass("invalid");
+			}
+			if ( wiIsCloneDuplicateId($cloneapp) && ( $appname === "" || $("#webinarURLName2").val() === "" ) ) {
+				wiApplyDuplicateTitleFromSelect($('#wi-create-clone-duplicate'));
+				$appname = $("#appname").val();
 			}
 			if($("#cloneapp").val() === "new") {
 				if (webinar_timezone_field === "") {
@@ -244,6 +270,21 @@ jQuery(document).ready(function ($) {
 			}
 			if ($("#webinar_host").is(":visible") && webinar_host === "") {
 				$("#webinar_host").addClass("invalid");
+			}
+			if ( $("#cloneapp").val() === "import" ) {
+				var wiImportRaw = $("#importcode").val() || "";
+				if ( !wiImportRaw.trim() ) {
+					$("#importcode").addClass("invalid");
+				} else {
+					try {
+						var wiImportParsed = JSON.parse( wiImportRaw.trim().replace( /^\uFEFF/, "" ) );
+						if ( !wiImportParsed || !wiImportParsed.webinar_permalink ) {
+							$("#importcode").addClass("invalid");
+						}
+					} catch ( e ) {
+						$("#importcode").addClass("invalid");
+					}
+				}
 			}
 		
 			if ($("#mWrapper .invalid").length) {
@@ -568,24 +609,89 @@ jQuery(document).ready(function ($) {
 					}
 				});
 			});
+			function wiCsvMatchHeader(header, field) {
+				if (!header) {
+					return 0;
+				}
+				const h = String(header).trim().toLowerCase();
+				const key = String(field.key || '').trim().toLowerCase();
+				const label = String(field.label || '').trim().toLowerCase();
+				const aliases = (field.aliases || []).map(function (alias) {
+					return String(alias).trim().toLowerCase();
+				});
+
+				if (!h) {
+					return 0;
+				}
+				if (h === key || h === label) {
+					return 100;
+				}
+				for (let i = 0; i < aliases.length; i++) {
+					if (h === aliases[i]) {
+						return 95;
+					}
+					if (aliases[i] && (h.indexOf(aliases[i]) !== -1 || aliases[i].indexOf(h) !== -1)) {
+						return 80;
+					}
+				}
+				if (label && (h.indexOf(label) !== -1 || label.indexOf(h) !== -1)) {
+					return 70;
+				}
+				if (key === 'optemail' && (h.indexOf('email') !== -1 || h.indexOf('e-mail') !== -1 || h.indexOf('mail') !== -1)) {
+					return 60;
+				}
+				if (key === 'optname' && (h.indexOf('name') !== -1 || h.indexOf('vorname') !== -1 || h.indexOf('vornamen') !== -1)) {
+					return 60;
+				}
+				if (key === 'optphone' && (h.indexOf('phone') !== -1 || h.indexOf('tel') !== -1)) {
+					return 60;
+				}
+				if (key === 'webinar_timezone' && h.indexOf('timezone') !== -1) {
+					return 60;
+				}
+				return 0;
+			}
+
+			function wiCsvGuessHeader(headers, field) {
+				let bestHeader = '';
+				let bestScore = 0;
+
+				headers.forEach(function (header) {
+					const score = wiCsvMatchHeader(header, field);
+					if (score > bestScore) {
+						bestScore = score;
+						bestHeader = header;
+					}
+				});
+
+				return bestScore >= 60 ? bestHeader : '';
+			}
+
 			function showCsvMappingUI(headers, filePath, previewRow) {
 				headers.unshift('');
 				previewRow.unshift('');
-				const requiredFields = WEBINARIGNITION.webinar_map_labels;
+				const requiredFields = (WEBINARIGNITION.webinar_map_fields && WEBINARIGNITION.webinar_map_fields.length)
+					? WEBINARIGNITION.webinar_map_fields
+					: (WEBINARIGNITION.webinar_map_labels || []).map(function (label) {
+						return { key: label, label: label };
+					});
 				let html = '<table><thead><tr><th>Field</th><th>CSV Column</th><th>First Row Value</th></tr></thead><tbody>';
 			
-				requiredFields.forEach(field => {
+				requiredFields.forEach(function (field) {
+					const fieldKey = field.key || field.label || field;
+					const fieldLabel = field.label || field.key || field;
+					const guessedHeader = wiCsvGuessHeader(headers.slice(1), field);
 					html += `<tr>
-						<td><strong>${field}</strong></td>
+						<td><strong>${fieldLabel}</strong></td>
 						<td>
-							<select name="map[${field}]">` +
+							<select name="map[${fieldKey}]">` +
 								headers.map((h, i) => {
-									const isSelected = h === field ? 'selected' : '';
+									const isSelected = (h === fieldKey || h === fieldLabel || (guessedHeader && h === guessedHeader)) ? 'selected' : '';
 									return `<option value="${h}" ${isSelected}>${h}</option>`;
 								}).join('') +
 							`</select>
 						</td>
-						<td class="preview-cell" data-field="${field}"></td>
+						<td class="preview-cell" data-field="${fieldKey}"></td>
 					</tr>`;
 				});
 			
@@ -619,8 +725,23 @@ jQuery(document).ready(function ($) {
 					const mapping = {};
 					$('#mapping-container select').each(function () {
 						const field = $(this).attr('name').match(/\[(.*?)\]/)[1];
-						mapping[field] = $(this).val();
+						const csvColumn = $(this).val();
+						if (!csvColumn) {
+							return;
+						}
+						mapping[field] = csvColumn;
 					});
+					if (!Object.keys(mapping).length) {
+						alert('Please map at least one CSV column before importing.');
+						return;
+					}
+					const needsEmail = requiredFields.some(function (field) {
+						return (field.key || field.label || field) === 'optEmail';
+					});
+					if (needsEmail && !mapping.optEmail) {
+						alert('Please map the E-Mail column before importing.');
+						return;
+					}
 					console.log('mapping:', mapping);
 					uploadCsvWithMapping(filePath, mapping);
 				});
@@ -639,14 +760,40 @@ jQuery(document).ready(function ($) {
 					},
 					success: function(response) {
 						if (response.success) {
-							alert('CSV imported successfully.');
+							var stats = response.data || {};
+							var imported = parseInt(stats.imported, 10) || 0;
+							var skippedDup = parseInt(stats.skipped_duplicate, 10) || 0;
+							var skippedEmpty = parseInt(stats.skipped_empty_email, 10) || 0;
+							var skippedBad = parseInt(stats.skipped_malformed, 10) || 0;
+							var msg = '';
+							if (imported < 1) {
+								msg = 'No new leads imported.';
+							} else {
+								msg = 'Imported ' + imported + ' lead(s) successfully.';
+							}
+							if (skippedDup > 0) {
+								msg += ' ' + skippedDup + ' duplicate email(s) skipped.';
+							}
+							if (skippedEmpty > 0) {
+								msg += ' ' + skippedEmpty + ' row(s) missing a valid email.';
+							}
+							if (skippedBad > 0) {
+								msg += ' ' + skippedBad + ' malformed row(s) skipped.';
+							}
+							alert(msg.trim());
 							window.location.reload();
 						} else {
-							alert(response.data || 'Failed to import CSV.');
+							var errMsg = (response.data && response.data.message) ? response.data.message : response.data;
+							alert(errMsg || 'Failed to import CSV.');
 						}
 					},
-					error: function(err) {
-						console.log(err);
+					error: function(xhr) {
+						var errMsg = 'Failed to import CSV.';
+						if (xhr.responseJSON && xhr.responseJSON.data) {
+							errMsg = xhr.responseJSON.data.message || xhr.responseJSON.data;
+						}
+						alert(errMsg);
+						console.log(xhr);
 					}
 				});
 			}
@@ -1265,6 +1412,9 @@ jQuery(document).ready(function ($) {
 				const currentTime = wiReadCurrentTime();
 				const currentTimezone = $("[name='webinar_timezone']").val();
 				const webinar_id = $("[name='wi_webinar_id_resend_mail']").val();
+				if (!webinar_id) {
+					return $.Deferred().resolve(null);
+				}
 
 				return $.ajax({
 					url: ajaxurl,
@@ -1914,13 +2064,18 @@ jQuery(document).ready(function ($) {
 					.removeClass("paypal_check");
 			}
 
-			// Set value
-			$("#" + $getID)
+			// Set value (scope to .editSection — Integration tab has duplicate webinar_live_overlay ids)
+			var $wiOptionSection = $(this).closest(".editSection");
+			var $wiOptionInput = $wiOptionSection.find("#" + $getID);
+			if (!$wiOptionInput.length) {
+				$wiOptionInput = $("#" + $getID).first();
+			}
+			$wiOptionInput
 				.val($getVALUE)
 				.trigger("change");
 
 			// Set Selected
-			$(".opts-grp-" + $getID).removeClass("optionSelectorSelected");
+			$wiOptionSection.find(".opts-grp-" + $getID).removeClass("optionSelectorSelected");
 			$(this).addClass("optionSelectorSelected");
 
 			var wiNotifToggleSections = {
@@ -1936,10 +2091,10 @@ jQuery(document).ready(function ($) {
 			}
 
 			// Set Icon
-			$(".opts-grp-" + $getID)
+			$wiOptionSection.find(".opts-grp-" + $getID)
 				.find("i")
 				.removeClass("icon-circle");
-			$(".opts-grp-" + $getID)
+			$wiOptionSection.find(".opts-grp-" + $getID)
 				.find("i")
 				.addClass("icon-circle-blank");
 			$(this).find("i").addClass("icon-circle");
@@ -4974,6 +5129,7 @@ jQuery(document).ready(function ($) {
 					if (!val) {
 						return;
 					}
+					wiApplyDuplicateTitleFromSelect($dupSelect);
 					$select.val(val).trigger('change');
 					wiSyncCreateCards(val);
 				});

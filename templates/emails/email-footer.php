@@ -16,7 +16,7 @@
 														<p><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></p>
 														<?php if ( ( $show_webinarignition_footer_logo == 'yes' ) || ( $show_webinarignition_footer_logo == '1' ) ) {
 															?><img alt="WebinarIgnition Logo" border="0" class="welogo" src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/wi-logo.png' );
-															?>" width="284"><?php } ?>
+															?>" width="284" style="max-width:100%;height:auto;display:block;margin:0 auto;"><?php } ?>
 													</a>
 
 											</td>
@@ -27,7 +27,7 @@
 										
 									<tr id="webinarignition_email_signature">
 									<td style="padding-top:5px;">
-										<?php $email_signature = get_option( 'webinarignition_email_signature', '' ); $safe_email_signature = wp_kses_post( $email_signature ); echo wp_kses_post( wpautop( $safe_email_signature ) );?>
+										<?php $email_signature = get_option( 'webinarignition_email_signature', '' ); echo wi_format_email_signature_html( $email_signature ); ?>
 										</td>
 									</tr>                                        
 

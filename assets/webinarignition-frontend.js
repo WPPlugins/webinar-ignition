@@ -1497,7 +1497,7 @@
 		if ($("#leads").length && $.fn.dataTable) {
 			try {
 				var $leadsTable = $("#leads");
-				if ($.fn.dataTable.isDataTable($leadsTable)) {
+				if (typeof $.fn.dataTable.isDataTable === "function" && $.fn.dataTable.isDataTable($leadsTable)) {
 					oTable = $leadsTable.DataTable();
 				} else {
 					oTable = $leadsTable.dataTable({

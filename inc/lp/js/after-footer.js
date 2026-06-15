@@ -108,6 +108,21 @@ document.addEventListener('DOMContentLoaded', function() {
                     } catch (e) {}
                 }
             }
+            var wiInstantRedirectMeta = window.wiTyInstantRedirect || null;
+            var wiTyIsInstantLead = webinarData && (webinarData.isInstantLead === true || webinarData.isInstantLead === 1 || webinarData.isInstantLead === '1');
+            if (!wiTyIsInstantLead && wiInstantRedirectMeta && (wiInstantRedirectMeta.isInstantLead === true || wiInstantRedirectMeta.isInstantLead === 1 || wiInstantRedirectMeta.isInstantLead === '1')) {
+                wiTyIsInstantLead = true;
+            }
+            if (isThankYouCd && wiTyIsInstantLead && !isPreviewTy) {
+                var wiInstantJoinUrl = (wiInstantRedirectMeta && wiInstantRedirectMeta.liveUrl) || (webinarData && webinarData.liveUrl) || (webinarData && webinarData.masterSwitchUrls && webinarData.masterSwitchUrls.live) || ($('#webinarBTNNN').length ? $('#webinarBTNNN').attr('href') : '');
+                var wiInstantOnLiveRoom = /[?&]live=1(?:&|$)/i.test(window.location.search)
+                    && /[?&]webinar=1(?:&|$)/i.test(window.location.search);
+                if (wiInstantJoinUrl && !wiInstantOnLiveRoom) {
+                    setTimeout(function () {
+                        window.location.replace(wiInstantJoinUrl);
+                    }, 1500);
+                }
+            }
             if (masterLiveEarly && !isPreviewTy) {
                 wiTyApplyMasterSwitchLive();
                 if (typeof window.wiTyMasterSwitchNavigateFallback === 'undefined') {
@@ -249,6 +264,15 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 
 	function wiTyApplyMasterSwitchLive() {
+		var onTySurface = /[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search);
+		if (onTySurface && !wiTyAutoOpenEnabled()) {
+			$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
+			$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
+			if ($('#webinarBTNNN').length) {
+				webinarignition_reveal_live_join_button(true);
+			}
+			return false;
+		}
 		var urls = (webinarData && webinarData.masterSwitchUrls) || {};
 		var target = (webinarData && webinarData.liveUrl) || urls.live || ($('#webinarBTNNN').length ? $('#webinarBTNNN').attr('href') : '');
 		if (!target) {
@@ -300,7 +324,11 @@ document.addEventListener('DOMContentLoaded', function() {
 					clearInterval(wiTyHostWaitPollTimer);
 					wiTyHostWaitPollTimer = null;
 				}
-				wiTyApplyMasterSwitchLive();
+				if (wiTyAutoOpenEnabled()) {
+					wiTyApplyMasterSwitchLive();
+				} else if ($('#webinarBTNNN').length) {
+					webinarignition_reveal_live_join_button(true);
+				}
 			}
 		});
 	}
@@ -333,11 +361,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
 			var wiTyIsEvergreen = String((webinarData && (webinarData.webinarType || webinarData.webinar_type)) || '').toLowerCase() === 'evergreen'
 				|| String((webinarData && (webinarData.webinarDate || webinarData.webinar_date)) || '') === 'AUTO';
+			var wiTyScheduleType = String((webinarData && webinarData.scheduleType) || '');
 			if (wiTyIsEvergreen) {
+				if (wiTyScheduleType === 'fixed' || wiTyScheduleType === 'delayed') {
+					if (phase === 'before') {
+						return;
+					}
+				}
 				if ($btn.length) {
 					webinarignition_reveal_live_join_button(true);
 				}
-				if (window.location.search.indexOf('preview=true') === -1) {
+				if (window.location.search.indexOf('preview=true') === -1 && autoOpen) {
 					var evergreenJoinUrl = $btn.length ? $btn.attr('href') : '';
 					if (evergreenJoinUrl) {
 						setTimeout(function () {
@@ -422,6 +456,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (document.querySelector('#vidBox.wi-100ms-vidbox') || document.getElementById('wi-hms-root')) {
             return;
         }
+        // #vidOvl is for embedded YouTube/iframe live only — not Video.js evergreen rooms.
+        if (typeof shouldUseVideojs === 'function' && webinarData.webinar && shouldUseVideojs(webinarData.webinar)) {
+            return;
+        }
         var wiOverlayBlocked = webinarData.webinar && webinarData.webinar.webinar_live_overlay &&
             (webinarData.webinar.webinar_live_overlay === '1' || webinarData.webinar.webinar_live_overlay === 1 || webinarData.webinar.webinar_live_overlay === true);
         if (!wiOverlayBlocked) {
@@ -488,83 +526,109 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    function scheduleAdditionalAutoactions() {
-        if (additional_autoactions.length) {
-            var myPlayer = null;
-            var wiPlayer = $('#autoReplay').find('video').get(0);
-            var wiVideoInterval = [];
-            var endDelays = [];
-            $.each(additional_autoactions, function(index, autoaction) {
-                let start_delay = autoaction.start_delay - globalOffset;
-                if (start_delay < 10) start_delay = 10;
-                if (start_delay > 1010) start_delay = start_delay - 1000;
-                let end_delay = autoaction.end_delay - globalOffset;
-                if (autoaction.is_videojs) myPlayer = videojs('autoReplay');
+    var wiAdditionalAutoactionsScheduled = false;
 
-                if (myPlayer) {
-                    myPlayer.on('timeupdate', function() {
-                        $(document.body).trigger('wi_video_timeupdate', [{
-                            'index': autoaction.index,
-                            'start': autoaction.start_delay,
-                            'end': autoaction.end_delay
-                        }, myPlayer.currentTime(), (myPlayer.paused() === true && myPlayer.ended() === false), myPlayer.duration()]);
-                    });
-                } else if (wiPlayer) {
-                    wiPlayer.ontimeupdate = function() {
-                        $(document.body).trigger('wi_video_timeupdate', [{
-                            'index': autoaction.index,
-                            'start': autoaction.start_delay,
-                            'end': autoaction.end_delay
-                        }, wiPlayer.currentTime, (wiPlayer.paused === true && wiPlayer.ended === false), wiPlayer.duration()]);
-                    };
-                } else {
-                    endDelays[autoaction.index] = autoaction.end_delay;
-                    var wiIntervalTime = 1;
-                    setTimeout(function() {
-                        wiVideoInterval[autoaction.index] = setInterval(function() {
-                            wiIntervalTime = (wiIntervalTime + 1);
-                            $(document.body).trigger('wi_video_timeupdate', [{
-                                'index': autoaction.index,
-                                'start': autoaction.start_delay,
-                                'end': autoaction.end_delay
-                            }, wiIntervalTime, false, (auto_video_length * 60)]);
-                        }, 1000);
-                    }, 5000);
-                }
+    function wiTriggerAutoactionTimeupdate(currentTime, isPaused, videoDuration) {
+        $.each(additional_autoactions, function(index, autoaction) {
+            $(document.body).trigger('wi_video_timeupdate', [{
+                'index': autoaction.index,
+                'start': autoaction.start_delay,
+                'end': autoaction.end_delay
+            }, currentTime, isPaused, videoDuration]);
+        });
+    }
+
+    function scheduleAdditionalAutoactions() {
+        if (!additional_autoactions || !additional_autoactions.length) {
+            return;
+        }
+        if (wiAdditionalAutoactionsScheduled) {
+            return;
+        }
+
+        var myPlayer = null;
+        var usesVideojs = false;
+        var wiPlayer = $('#autoReplay').find('video').get(0);
+        var wiVideoInterval = [];
+        var endDelays = [];
+
+        $.each(additional_autoactions, function(index, autoaction) {
+            if (autoaction.is_videojs) {
+                usesVideojs = true;
+            }
+        });
+
+        if (usesVideojs && typeof videojs !== 'undefined') {
+            try {
+                myPlayer = videojs('autoReplay');
+            } catch (e) {
+                myPlayer = null;
+            }
+        }
+
+        if (myPlayer) {
+            wiAdditionalAutoactionsScheduled = true;
+            myPlayer.on('timeupdate', function() {
+                wiTriggerAutoactionTimeupdate(
+                    myPlayer.currentTime(),
+                    (myPlayer.paused() === true && myPlayer.ended() === false),
+                    myPlayer.duration()
+                );
             });
             myPlayer.on('play', function() {
                 if (myPlayer.currentTime() === 0) {
-                    $(document.body).trigger('wi_video_replay'); // Custom replay event
+                    $(document.body).trigger('wi_video_replay');
                 }
             });
-
-            if (myPlayer) {
-                myPlayer.on('ended', function() {
-                    $(document.body).trigger('wi_video_ended');
-                });
-            } else if (wiPlayer) {
-                wiPlayer.onended = function() {
-                    $(document.body).trigger('wi_video_ended');
-                };
-            } else {
-                var stopTimer = (auto_video_length * 60) * 1000;
-                if (endDelays.length > 0) {
-                    endDelays.sort(function(a, b) {
-                        return a - b;
-                    });
-                    stopTimer = endDelays[endDelays.length - 1];
-                }
-                stopTimer = (stopTimer + 5000);
-                setTimeout(function() {
-                    if (wiVideoInterval.length > 0) {
-                        $.each(wiVideoInterval, function(index, interval) {
-                            clearInterval(interval);
-                        });
-                        $(document.body).trigger('wi_video_ended');
-                    }
-                }, stopTimer);
-            }
+            myPlayer.on('ended', function() {
+                $(document.body).trigger('wi_video_ended');
+            });
+            return;
         }
+
+        if (wiPlayer) {
+            wiAdditionalAutoactionsScheduled = true;
+            wiPlayer.ontimeupdate = function() {
+                wiTriggerAutoactionTimeupdate(
+                    wiPlayer.currentTime,
+                    (wiPlayer.paused === true && wiPlayer.ended === false),
+                    wiPlayer.duration
+                );
+            };
+            wiPlayer.onended = function() {
+                $(document.body).trigger('wi_video_ended');
+            };
+            return;
+        }
+
+        wiAdditionalAutoactionsScheduled = true;
+        var wiIntervalTime = 1;
+        $.each(additional_autoactions, function(index, autoaction) {
+            endDelays[autoaction.index] = autoaction.end_delay;
+        });
+        setTimeout(function() {
+            wiVideoInterval.push(setInterval(function() {
+                wiIntervalTime = (wiIntervalTime + 1);
+                wiTriggerAutoactionTimeupdate(wiIntervalTime, false, (auto_video_length * 60));
+            }, 1000));
+        }, 5000);
+
+        var stopTimer = (auto_video_length * 60) * 1000;
+        if (endDelays.length > 0) {
+            endDelays.sort(function(a, b) {
+                return a - b;
+            });
+            stopTimer = endDelays[endDelays.length - 1];
+        }
+        stopTimer = (stopTimer + 5000);
+        setTimeout(function() {
+            if (wiVideoInterval.length > 0) {
+                $.each(wiVideoInterval, function(index, interval) {
+                    clearInterval(interval);
+                });
+                $(document.body).trigger('wi_video_ended');
+            }
+        }, stopTimer);
     }
 
     function shouldUseVideojs(results) {
@@ -617,6 +681,111 @@ document.addEventListener('DOMContentLoaded', function() {
         document.addEventListener('DOMContentLoaded', wiInitWebinarRoomContextMenuBlock);
     } else {
         wiInitWebinarRoomContextMenuBlock();
+    }
+})();
+
+/**
+ * Live / replay / evergreen webinar room: block Space, K, and hardware media keys when video controls are hidden.
+ */
+(function () {
+    var wiMediaKeysBlocked = false;
+
+    function wiIsTypingTarget(target) {
+        if (!target) {
+            return false;
+        }
+        var tag = target.tagName ? target.tagName.toLowerCase() : '';
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+    }
+
+    function wiIsMediaKeyEvent(e) {
+        return (
+            e.code === 'Space' || e.key === ' ' ||
+            e.key === 'k' || e.key === 'K' ||
+            e.code === 'MediaPlayPause' || e.code === 'MediaPlay' || e.code === 'MediaPause' ||
+            e.keyCode === 179
+        );
+    }
+
+    function wiMediaBlockCapture(e) {
+        if (!wiMediaKeysBlocked) {
+            return;
+        }
+        if (wiIsTypingTarget(e.target)) {
+            return;
+        }
+        if (wiIsMediaKeyEvent(e)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return false;
+        }
+    }
+
+    function wiMediaSessionNoop() {
+        if (!navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') {
+            return;
+        }
+        var noop = function () {};
+        var actions = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'skipad', 'toggleplaypause'];
+        for (var i = 0; i < actions.length; i++) {
+            try {
+                navigator.mediaSession.setActionHandler(actions[i], noop);
+            } catch (e) {}
+        }
+    }
+
+    function wiShouldBlockWebinarMediaKeys() {
+        var root = document.getElementById('webinarignition');
+        if (!root) {
+            return false;
+        }
+        if (root.classList.contains('wi_registration') || root.classList.contains('page-thankyou_cp') || root.classList.contains('thankyou_cp_preview')) {
+            return false;
+        }
+        if (!root.classList.contains('webinar_page') && !root.classList.contains('tpl-inc-lp-replay')) {
+            return false;
+        }
+        if (document.querySelector('.youtube-video-container[data-wi-video-controls-blocked="1"]')) {
+            return true;
+        }
+        var ctrl = document.getElementById('is-video-control-enabeled');
+        var admin = document.getElementById('is-user-admin');
+        if (document.getElementById('autoReplay') && ctrl && '1' !== ctrl.value && (!admin || '1' !== admin.value)) {
+            return true;
+        }
+        return false;
+    }
+
+    function wiInitWebinarMediaKeyBlock() {
+        wiMediaKeysBlocked = wiShouldBlockWebinarMediaKeys();
+        if (!wiMediaKeysBlocked) {
+            return;
+        }
+        if (!window.wiWebinarMediaBlockListenersAttached) {
+            window.wiWebinarMediaBlockListenersAttached = true;
+            window.addEventListener('keydown', wiMediaBlockCapture, true);
+            window.addEventListener('keyup', wiMediaBlockCapture, true);
+        }
+        wiMediaSessionNoop();
+    }
+
+    window.wiRefreshWebinarMediaKeyBlock = function () {
+        if (wiShouldBlockWebinarMediaKeys()) {
+            wiMediaKeysBlocked = true;
+            wiMediaSessionNoop();
+        }
+    };
+
+    document.addEventListener('visibilitychange', function () {
+        if (wiMediaKeysBlocked) {
+            wiMediaSessionNoop();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wiInitWebinarMediaKeyBlock);
+    } else {
+        wiInitWebinarMediaKeyBlock();
     }
 })();
 

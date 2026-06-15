@@ -409,6 +409,26 @@ function webinarignition_create_callback() {
     $template_names = array();
     $importcode = ( isset( $_POST['importcode'] ) ? $_POST['importcode'] : null );
     $maintitle = ( !empty( $_POST['webinarURLName2'] ) ? sanitize_text_field( wp_unslash( $_POST['webinarURLName2'] ) ) : sanitize_text_field( wp_unslash( $_POST['appname'] ?? '' ) ) );
+    if ( is_numeric( $clone ) ) {
+        $clone_parent_early = WebinarignitionManager::webinarignition_get_webinar_data( $clone );
+        if ( is_object( $clone_parent_early ) ) {
+            $parent_title = '';
+            if ( !empty( $clone_parent_early->webinarURLName2 ) ) {
+                $parent_title = sanitize_text_field( wp_unslash( $clone_parent_early->webinarURLName2 ) );
+            } elseif ( !empty( $clone_parent_early->appname ) ) {
+                $parent_title = sanitize_text_field( wp_unslash( $clone_parent_early->appname ) );
+            }
+            if ( '' === $maintitle && '' !== $parent_title ) {
+                $maintitle = $parent_title . ' (Copy)';
+            }
+            if ( empty( $_POST['appname'] ) ) {
+                $slug_source = ( !empty( $clone_parent_early->appname ) ? $clone_parent_early->appname : $maintitle );
+                if ( '' !== (string) $slug_source ) {
+                    $_POST['appname'] = sanitize_title( $slug_source . '-copy' );
+                }
+            }
+        }
+    }
     if ( 'import' === $clone || 'ailive' === $clone || 'aievergreen' === $clone ) {
         $clean = preg_replace( '/^\\xEF\\xBB\\xBF/', '', trim( $importcode ) );
         // Fix escaped quotes
@@ -420,7 +440,17 @@ function webinarignition_create_callback() {
         $webinar_imported = json_decode( $clean, true );
         //phpcs:ignore
         $webinar_imported = webinarignition_array_to_object( $webinar_imported );
-        $_POST['appname'] = ( isset( $webinar_imported->webinarURLName2 ) ? sanitize_text_field( wp_unslash( $webinar_imported->webinarURLName2 ) ) : $_POST['appname'] );
+        if ( 'import' === $clone ) {
+            if ( '' === trim( (string) $importcode ) || !is_object( $webinar_imported ) || empty( $webinar_imported->webinar_permalink ) ) {
+                echo '0';
+                die;
+            }
+        }
+        $wi_import_title = ( isset( $webinar_imported->webinarURLName2 ) && '' !== trim( (string) $webinar_imported->webinarURLName2 ) ? sanitize_text_field( wp_unslash( $webinar_imported->webinarURLName2 ) ) : '' );
+        if ( '' === $maintitle && '' !== $wi_import_title ) {
+            $maintitle = $wi_import_title;
+        }
+        $_POST['appname'] = ( '' !== $wi_import_title ? $wi_import_title : $_POST['appname'] );
         // Only extract GB registration page titles when the imported campaign has them (GB campaign).
         // HC/Legacy imports do not have custom_registration_pages.
         $_imp_crp = ( isset( $webinar_imported->custom_registration_pages ) ? (array) $webinar_imported->custom_registration_pages : [] );
@@ -639,7 +669,8 @@ function webinarignition_create_callback() {
     if ( !empty( $_POST['webinar_desc'] ) ) {
         $desc = sanitize_text_field( wp_unslash( $_POST['webinar_desc'] ) );
     }
-    if ( isset( $_POST['cloneapp'] ) && wp_validate_boolean( wp_unslash( $_POST['cloneapp'] ) ) ) {
+    $cloneapp_raw = ( isset( $_POST['cloneapp'] ) ? wp_unslash( $_POST['cloneapp'] ) : '' );
+    if ( $cloneapp_raw && !is_numeric( $cloneapp_raw ) && wp_validate_boolean( $cloneapp_raw ) ) {
         $desc = ( isset( $_POST['appname'] ) ? sanitize_text_field( wp_unslash( $_POST['appname'] ) ) : null );
     }
     $emailSetup = '';
@@ -655,7 +686,7 @@ function webinarignition_create_callback() {
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'How to join', 'webinar-ignition' ) : 'How to join' );
     $emailSetup .= '</strong></p><p>';
     $emailSetup .= ( !empty( $statusCheck->account_url ) ? __( 'Click to join:', 'webinar-ignition' ) : 'Click to join:' );
-    $emailSetup .= '</p><p></p><p style="text-align:center;">{LINK}</p><p></p>';
+    $emailSetup .= '</p><p></p>{LINK}<p></p>';
     $emailSetup_replay = '';
     $emailSetup_replay .= '<p>';
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Hi', 'webinar-ignition' ) : 'Hi' );
@@ -667,7 +698,7 @@ function webinarignition_create_callback() {
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'How to join', 'webinar-ignition' ) : 'How to join' );
     $emailSetup_replay .= '</strong></p><p>';
     $emailSetup_replay .= ( !empty( $statusCheck->account_url ) ? __( 'Click to join:', 'webinar-ignition' ) : 'Click to join:' );
-    $emailSetup_replay .= '</p><p></p><p style="text-align:center;">{LINK}</p><p></p>';
+    $emailSetup_replay .= '</p><p></p>{LINK}<p></p>';
     $systemRequirements = '<p style="font-size: 14px;">';
     $systemRequirements .= ( !empty( $statusCheck->account_url ) ? __( 'You will be connected to video via your browser using your computer, tablet, or mobile phone\'s microphone and speakers. A headset is recommended.', 'webinar-ignition' ) : 'You will be connected to video via your browser using your computer, tablet, or mobile phone\'s microphone and speakers. A headset is recommended.' );
     $systemRequirements .= '</p><p style="font-size: 14px;"><strong>';
@@ -2045,9 +2076,34 @@ function webinarignition_edit_callback() {
     if ( '' === $wi_video_integration ) {
         $wi_video_integration = 'embeded_video';
     }
+    if ( 'embeded_video' === $wi_video_integration && is_object( $webinar_oold_data ) && function_exists( 'wi_license_includes_100ms_admin_ui' ) && wi_license_includes_100ms_admin_ui() && function_exists( 'wi_webinar_has_saved_100ms_room_ready' ) && wi_webinar_has_saved_100ms_room_ready( $webinar_oold_data ) ) {
+        $wi_posted_embed = ( isset( $post_input['webinar_live_video'] ) ? trim( (string) wp_unslash( $post_input['webinar_live_video'] ) ) : '' );
+        $wi_posted_yt = ( isset( $post_input['webinar_youtube_url'] ) ? trim( (string) wp_unslash( $post_input['webinar_youtube_url'] ) ) : '' );
+        $wi_old_mode = ( function_exists( 'wi_normalize_streaming_video_integration' ) ? wi_normalize_streaming_video_integration( $webinar_oold_data->video_integration ?? '' ) : trim( (string) ($webinar_oold_data->video_integration ?? '') ) );
+        if ( '100_ms_integration' === $wi_old_mode && '' === $wi_posted_embed && '' === $wi_posted_yt ) {
+            $wi_video_integration = '100_ms_integration';
+        }
+    }
     $post_input['video_integration'] = $wi_video_integration;
     $hundered_ms_template_subdomain = ( isset( $post_input['hundered_ms_template_subdomain'] ) ? sanitize_text_field( wp_unslash( $post_input['hundered_ms_template_subdomain'] ) ) : '' );
     $hunderedms_template = ( isset( $post_input['hunderedms_template'] ) ? sanitize_text_field( wp_unslash( $post_input['hunderedms_template'] ) ) : '' );
+    if ( is_object( $webinar_oold_data ) ) {
+        if ( '' === $hunderedms_template && !empty( $webinar_oold_data->hunderedms_template ) ) {
+            $hunderedms_template = sanitize_text_field( (string) $webinar_oold_data->hunderedms_template );
+        }
+        if ( '' === $hundered_ms_template_subdomain && !empty( $webinar_oold_data->hundered_ms_template_subdomain ) ) {
+            $hundered_ms_template_subdomain = sanitize_text_field( (string) $webinar_oold_data->hundered_ms_template_subdomain );
+        }
+        if ( '' === $room_id && !empty( $webinar_oold_data->hunderedms_template_room_id ) ) {
+            $room_id = sanitize_text_field( (string) $webinar_oold_data->hunderedms_template_room_id );
+        }
+        if ( '' === $admin_meeting_code && !empty( $webinar_oold_data->admin_meeting_code ) ) {
+            $admin_meeting_code = sanitize_text_field( (string) $webinar_oold_data->admin_meeting_code );
+        }
+        if ( '' === $attendee_meeting_code && !empty( $webinar_oold_data->attendee_meeting_code ) ) {
+            $attendee_meeting_code = sanitize_text_field( (string) $webinar_oold_data->attendee_meeting_code );
+        }
+    }
     if ( '' !== $hunderedms_template && '' !== $hundered_ms_template_subdomain ) {
         $wi_100ms_template_subdomain_map = get_option( 'wi_100ms_template_subdomain_map', array() );
         if ( !is_array( $wi_100ms_template_subdomain_map ) ) {
@@ -2116,6 +2172,12 @@ function webinarignition_edit_callback() {
     }
     $wi_100ms_admin_role = ( isset( $post_input['wi_100ms_admin_role'] ) ? $wi_normalize_100ms_role( wp_unslash( $post_input['wi_100ms_admin_role'] ) ) : '' );
     $wi_100ms_participant_role = ( isset( $post_input['wi_100ms_participant_role'] ) ? $wi_normalize_100ms_role( wp_unslash( $post_input['wi_100ms_participant_role'] ) ) : '' );
+    if ( '' === $wi_100ms_admin_role && is_object( $webinar_oold_data ) && !empty( $webinar_oold_data->wi_100ms_admin_role ) ) {
+        $wi_100ms_admin_role = $wi_normalize_100ms_role( $webinar_oold_data->wi_100ms_admin_role );
+    }
+    if ( '' === $wi_100ms_participant_role && is_object( $webinar_oold_data ) && !empty( $webinar_oold_data->wi_100ms_participant_role ) ) {
+        $wi_100ms_participant_role = $wi_normalize_100ms_role( $webinar_oold_data->wi_100ms_participant_role );
+    }
     if ( '' === $wi_100ms_admin_role ) {
         $wi_100ms_admin_role = 'host';
     }
@@ -2155,6 +2217,7 @@ function webinarignition_edit_callback() {
         );
     }
     $wi_global_management_token = (string) get_option( 'hundered_ms_management_token', '' );
+    $wi_100ms_bearer_before_save = $wi_global_management_token;
     if ( 'yes' === $wi_streaming_use_global ) {
         update_option( 'wi_streaming_global_video_integration', $wi_video_integration, false );
         if ( 'embeded_video' === $wi_video_integration ) {
@@ -2195,6 +2258,20 @@ function webinarignition_edit_callback() {
         $post_input['hundered_ms_management_token_webinar'] = ( '100_ms_integration' === $wi_video_integration ? $wi_webinar_token : '' );
         $bearer_token = ( '' !== $wi_webinar_token ? $wi_webinar_token : $wi_global_management_token );
     }
+    $wi_100ms_dedicate_shared_room = isset( $post_input['wi_100ms_dedicate_shared_room'] ) && 'yes' === sanitize_text_field( wp_unslash( $post_input['wi_100ms_dedicate_shared_room'] ) );
+    if ( 'yes' !== $wi_streaming_use_global ) {
+        $wi_100ms_bearer_before_save = ( is_object( $webinar_oold_data ) && !empty( $webinar_oold_data->hundered_ms_management_token_webinar ) ? trim( (string) $webinar_oold_data->hundered_ms_management_token_webinar ) : $wi_global_management_token );
+    }
+    $wi_100ms_token_changed = '' !== $token_in && $token_in !== $wi_100ms_bearer_before_save;
+    if ( !$wi_100ms_recreate_room && function_exists( 'wi_100ms_should_dedicate_shared_room_on_save' ) && wi_100ms_should_dedicate_shared_room_on_save(
+        (int) $webinar_iid,
+        $room_id,
+        $bearer_token,
+        $wi_100ms_token_changed,
+        $wi_100ms_dedicate_shared_room
+    ) ) {
+        $wi_100ms_recreate_room = true;
+    }
     if ( $wi_100ms_recreate_room && !empty( $post_input['video_integration'] ) && '100_ms_integration' === $post_input['video_integration'] ) {
         $room_id = '';
         $admin_meeting_code = '';
@@ -2204,26 +2281,63 @@ function webinarignition_edit_callback() {
             $wi_100ms_language_streams[$wi_stream_index]['hms_admin_code'] = '';
         }
     }
-    if ( '100_ms_integration' === $wi_video_integration && ($room_id == '' || $hunderedms_template != $hundered_saved_template || $admin_meeting_code == '' || $attendee_meeting_code == '') && $bearer_token != '' && $hunderedms_template != '' && $hundered_ms_template_subdomain != '' ) {
-        $room_body = wp_json_encode( array(
-            'name'        => 'webinarignition-room-' . $webinar_iid,
-            'description' => 'This is a webinarignition room for webinar id ' . $webinar_iid,
-            'template_id' => $hunderedms_template,
-        ) );
-        $response_room = wp_remote_post( 'https://api.100ms.live/v2/rooms', array(
-            'method'  => 'POST',
-            'headers' => array(
-                'Authorization' => 'Bearer ' . $bearer_token,
-                'Content-Type'  => 'application/json',
-            ),
-            'body'    => $room_body,
-            'timeout' => 60,
-        ) );
-        if ( is_wp_error( $response_room ) ) {
-            error_log( 'Request failed: ' . $response_room->get_error_message() );
-        } else {
-            $response_body = json_decode( wp_remote_retrieve_body( $response_room ), true );
-            $room_id = ( is_array( $response_body ) && isset( $response_body['id'] ) ? $response_body['id'] : '' );
+    $wi_100ms_room_id_before_api = $room_id;
+    $wi_100ms_admin_code_before_api = $admin_meeting_code;
+    $wi_100ms_attendee_code_before_api = $attendee_meeting_code;
+    $wi_100ms_needs_new_room = '' === $room_id || $hunderedms_template !== $hundered_saved_template || $wi_100ms_recreate_room;
+    $wi_100ms_needs_codes_refresh = '' !== $room_id && ('' === $admin_meeting_code || '' === $attendee_meeting_code);
+    $wi_100ms_save_token_failed = false;
+    if ( '100_ms_integration' === $wi_video_integration && function_exists( 'wi_license_includes_100ms_admin_ui' ) && wi_license_includes_100ms_admin_ui() && '' !== $bearer_token && '' !== $hunderedms_template && '' !== $hundered_ms_template_subdomain ) {
+        if ( $wi_100ms_needs_new_room ) {
+            $room_body = wp_json_encode( array(
+                'name'        => 'webinarignition-room-' . $webinar_iid,
+                'description' => 'This is a webinarignition room for webinar id ' . $webinar_iid,
+                'template_id' => $hunderedms_template,
+            ) );
+            $response_room = wp_remote_post( 'https://api.100ms.live/v2/rooms', array(
+                'method'  => 'POST',
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $bearer_token,
+                    'Content-Type'  => 'application/json',
+                ),
+                'body'    => $room_body,
+                'timeout' => 60,
+            ) );
+            $wi_new_room_id = '';
+            if ( is_wp_error( $response_room ) ) {
+                error_log( 'Request failed: ' . $response_room->get_error_message() );
+            } else {
+                $wi_room_http_code = (int) wp_remote_retrieve_response_code( $response_room );
+                $response_body = json_decode( wp_remote_retrieve_body( $response_room ), true );
+                if ( 401 === $wi_room_http_code ) {
+                    $wi_100ms_save_token_failed = true;
+                }
+                if ( !in_array( $wi_room_http_code, array(401, 403), true ) && is_array( $response_body ) && !empty( $response_body['id'] ) ) {
+                    $wi_new_room_id = (string) $response_body['id'];
+                }
+            }
+            if ( '' !== $wi_new_room_id ) {
+                $room_id = $wi_new_room_id;
+                $hundered_ms_room_codes = WebinarignitionManager::generate_100ms_room_codes( $bearer_token, $room_id );
+                if ( is_array( $hundered_ms_room_codes ) && !empty( $hundered_ms_room_codes['data'] ) && is_array( $hundered_ms_room_codes['data'] ) ) {
+                    $wi_100ms_room_code_map = ( function_exists( 'wi_100ms_build_role_code_map_from_api' ) ? wi_100ms_build_role_code_map_from_api( $hundered_ms_room_codes['data'] ) : array() );
+                    $wi_picked_meeting_codes = ( function_exists( 'wi_100ms_pick_meeting_codes_from_map' ) ? wi_100ms_pick_meeting_codes_from_map( $wi_100ms_room_code_map, $wi_100ms_admin_role, $wi_100ms_participant_role ) : array(
+                        'admin'       => '',
+                        'participant' => '',
+                    ) );
+                    if ( !empty( $wi_picked_meeting_codes['admin'] ) ) {
+                        $admin_meeting_code = $wi_picked_meeting_codes['admin'];
+                    }
+                    if ( !empty( $wi_picked_meeting_codes['participant'] ) ) {
+                        $attendee_meeting_code = $wi_picked_meeting_codes['participant'];
+                    }
+                }
+            } else {
+                $room_id = $wi_100ms_room_id_before_api;
+                $admin_meeting_code = $wi_100ms_admin_code_before_api;
+                $attendee_meeting_code = $wi_100ms_attendee_code_before_api;
+            }
+        } elseif ( $wi_100ms_needs_codes_refresh ) {
             $hundered_ms_room_codes = WebinarignitionManager::generate_100ms_room_codes( $bearer_token, $room_id );
             if ( is_array( $hundered_ms_room_codes ) && !empty( $hundered_ms_room_codes['data'] ) && is_array( $hundered_ms_room_codes['data'] ) ) {
                 $wi_100ms_room_code_map = ( function_exists( 'wi_100ms_build_role_code_map_from_api' ) ? wi_100ms_build_role_code_map_from_api( $hundered_ms_room_codes['data'] ) : array() );
@@ -2231,8 +2345,12 @@ function webinarignition_edit_callback() {
                     'admin'       => '',
                     'participant' => '',
                 ) );
-                $admin_meeting_code = ( !empty( $wi_picked_meeting_codes['admin'] ) ? $wi_picked_meeting_codes['admin'] : '' );
-                $attendee_meeting_code = ( !empty( $wi_picked_meeting_codes['participant'] ) ? $wi_picked_meeting_codes['participant'] : '' );
+                if ( !empty( $wi_picked_meeting_codes['admin'] ) ) {
+                    $admin_meeting_code = $wi_picked_meeting_codes['admin'];
+                }
+                if ( !empty( $wi_picked_meeting_codes['participant'] ) ) {
+                    $attendee_meeting_code = $wi_picked_meeting_codes['participant'];
+                }
             }
         }
     }
@@ -2389,7 +2507,12 @@ function webinarignition_edit_callback() {
     // Get ID & Post Data Array
     $id = sanitize_text_field( $post_input['id'] );
     $data = $post_input;
-    unset($data['wi_100ms_recreate_room'], $post_input['wi_100ms_recreate_room']);
+    unset(
+        $data['wi_100ms_recreate_room'],
+        $post_input['wi_100ms_recreate_room'],
+        $data['wi_100ms_dedicate_shared_room'],
+        $post_input['wi_100ms_dedicate_shared_room']
+    );
     // #A-custom-auto-dates: empty schedule offset/limit -> safe integer defaults so blank input behaves like 0/7 and re-renders correctly.
     if ( isset( $data['auto_day_offset'] ) && '' === trim( (string) $data['auto_day_offset'] ) ) {
         $data['auto_day_offset'] = 0;
@@ -2653,6 +2776,19 @@ function webinarignition_edit_callback() {
             }
         }
     }
+    // Evergreen Tab 2 video fields: saving from another tab often POSTs empty hidden inputs.
+    if ( is_object( $webinar_oold_data ) && function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $object ) ) {
+        $wi_evergreen_preserve_keys = array('auto_video_url', 'auto_video_url2', 'webinar_iframe_source');
+        foreach ( $wi_evergreen_preserve_keys as $wi_eg_pk ) {
+            $wi_eg_posted = ( isset( $post_input[$wi_eg_pk] ) ? trim( (string) wp_unslash( $post_input[$wi_eg_pk] ) ) : null );
+            if ( (null === $wi_eg_posted || '' === $wi_eg_posted) && !empty( $webinar_oold_data->{$wi_eg_pk} ) ) {
+                $object->{$wi_eg_pk} = $webinar_oold_data->{$wi_eg_pk};
+            }
+        }
+        if ( (!isset( $post_input['webinar_source_toggle'] ) || '' === trim( (string) wp_unslash( $post_input['webinar_source_toggle'] ) )) && !empty( $webinar_oold_data->webinar_source_toggle ) ) {
+            $object->webinar_source_toggle = $webinar_oold_data->webinar_source_toggle;
+        }
+    }
     // Sanitize GDPR privacy field visibility (Registration tab).
     $wi_gv = ( isset( $object->gdpr_field_visibility ) ? sanitize_key( (string) $object->gdpr_field_visibility ) : 'eu_only' );
     if ( !in_array( $wi_gv, array('always', 'eu_only', 'never'), true ) ) {
@@ -2820,6 +2956,15 @@ function webinarignition_edit_callback() {
     $object->admin_meeting_code = $admin_meeting_code;
     $object->attendee_meeting_code = $attendee_meeting_code;
     $object->hunderedms_template_room_id = $room_id;
+    if ( '100_ms_integration' === $wi_video_integration && function_exists( 'wi_100ms_update_template_join_registry' ) && function_exists( 'wi_100ms_live_join_ready' ) && wi_100ms_live_join_ready( $object ) ) {
+        wi_100ms_update_template_join_registry( $hunderedms_template, $object, (int) $webinar_iid );
+    }
+    if ( $wi_100ms_room_id_before_api !== $room_id && function_exists( 'wi_100ms_remove_campaign_from_room_share_index' ) ) {
+        wi_100ms_remove_campaign_from_room_share_index( (int) $webinar_iid, $wi_100ms_room_id_before_api );
+    }
+    if ( $wi_100ms_save_token_failed ) {
+        set_transient( 'wi_100ms_save_token_failed_' . get_current_user_id() . '_' . (int) $webinar_iid, 1, 5 * MINUTE_IN_SECONDS );
+    }
     $object->wi_streaming_use_global = ( isset( $data['wi_streaming_use_global'] ) ? sanitize_text_field( $data['wi_streaming_use_global'] ) : 'yes' );
     if ( 'no' !== $object->wi_streaming_use_global ) {
         $object->wi_streaming_use_global = 'yes';
@@ -2827,6 +2972,23 @@ function webinarignition_edit_callback() {
     $object->hundered_ms_management_token_webinar = ( isset( $data['hundered_ms_management_token_webinar'] ) ? sanitize_text_field( $data['hundered_ms_management_token_webinar'] ) : '' );
     $object->wi_100ms_multilingual_enabled = ( $wi_100ms_multilingual_enabled ? 'yes' : 'no' );
     $object->wi_100ms_language_streams = $wi_100ms_language_streams;
+    $object->wi_100ms_admin_role = $wi_100ms_admin_role;
+    $object->wi_100ms_participant_role = $wi_100ms_participant_role;
+    if ( '100_ms_integration' === $wi_video_integration && '' !== $hunderedms_template && function_exists( 'wi_100ms_get_cached_template_details' ) && function_exists( 'wi_100ms_save_webinar_template_snapshot' ) ) {
+        $wi_100ms_snapshot_payload = wi_100ms_get_cached_template_details( $hunderedms_template );
+        if ( !is_array( $wi_100ms_snapshot_payload ) && is_object( $webinar_oold_data ) && !empty( $webinar_oold_data->wi_100ms_template_details_snapshot ) && is_array( $webinar_oold_data->wi_100ms_template_details_snapshot ) ) {
+            $wi_100ms_snapshot_payload = $webinar_oold_data->wi_100ms_template_details_snapshot;
+        }
+        if ( is_array( $wi_100ms_snapshot_payload ) ) {
+            $wi_100ms_snapshot_payload['saved_admin_role'] = $wi_100ms_admin_role;
+            $wi_100ms_snapshot_payload['saved_participant_role'] = $wi_100ms_participant_role;
+            wi_100ms_save_webinar_template_snapshot( (int) $webinar_iid, $hunderedms_template, $wi_100ms_snapshot_payload );
+            $object->wi_100ms_template_details_snapshot = array_merge( $wi_100ms_snapshot_payload, array(
+                'template_id' => $hunderedms_template,
+                'snapshot_at' => time(),
+            ) );
+        }
+    }
     $wi_object_video_type = ( isset( $data['webinar_video_type_toggle'] ) ? sanitize_text_field( $data['webinar_video_type_toggle'] ) : (( isset( $post_input['webinar_video_type_toggle'] ) ? sanitize_text_field( wp_unslash( $post_input['webinar_video_type_toggle'] ) ) : 'iframe' )) );
     if ( 'youtube' === $wi_object_video_type ) {
         $object->wi_embed_multilingual_enabled = 'no';

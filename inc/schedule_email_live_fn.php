@@ -805,9 +805,20 @@ function webinarignition_send_txt_auto( $ID, $PHONE, $LEADID ) {
 	}//end if
 }
 function renotification_url($webinar_id = null, $lead_id = null) {
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( is_object( $webinar_data ) && function_exists( 'wi_url_thankyou_confirmed' ) && ! empty( $lead_id ) ) {
+		$url = wi_url_thankyou_confirmed( $webinar_data, (string) $lead_id );
+		if ( '' !== (string) $url ) {
+			return $url;
+		}
+	}
+	if ( is_object( $webinar_data ) && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) && ! empty( $lead_id ) ) {
+		$url = webinarignition_get_thankyou_confirmed_url( $webinar_data, (string) $lead_id );
+		if ( '' !== (string) $url ) {
+			return $url;
+		}
+	}
     $webinar_landing_page = '';
-	$webinar_data               = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
-    
 	if (!empty($webinar_id)) {
         $webinar_post_status = get_post_status($webinar_id);
         if (wp_validate_boolean($webinar_post_status)) { // post exists

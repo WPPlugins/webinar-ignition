@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version:           4.12.372
+ * Version:           4.13.67
  * Requires at least: 5.0
  * Tested up to: 7.0
  * Requires PHP: 7.4
@@ -165,7 +165,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.12.372' );
+        define( 'WEBINARIGNITION_VERSION', '4.13.67' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
         define( 'WEBINARIGNITION_BRANCH', '4.07.71 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release%2Fmain-gb-registration-pages' );
@@ -239,6 +239,8 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
         require_once WEBINARIGNITION_PATH . 'inc/wi-admin-zero-tech.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-usage-insights-session.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-usage-insights.php';
     }
     // ✅ FIX #2: Register the custom 'five_minutes' cron interval BEFORE it is used
     // in wp_schedule_event(). The filter must be added prior to the scheduling call.
@@ -331,6 +333,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
                         'first-path' => 'admin.php?page=webinarignition-dashboard',
                     ),
                     'is_live'          => true,
+                    'permissions'      => array(
+                        'newsletter' => true,
+                    ),
                 ) );
             }
             return $webinarignition_fs;
@@ -342,24 +347,114 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         }, 0 );
         if ( defined( 'WEBINARIGNITION_PATH' ) ) {
             require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-pricing-guard.php';
+            require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-usage-insights-permission.php';
         }
     }
     // end if ! function_exists webinarignition_fs
-    // ✅ Shared message body
+    /**
+     * Opt-in copy: one shared body (wi_build_message_body), headline only differs fresh vs update.
+     * Preview (manage_options): &wi_optin_preview=fresh|update on the Freemius connect screen.
+     */
+    function wi_optin_preview_mode() {
+        if ( !is_admin() || !current_user_can( 'manage_options' ) ) {
+            return null;
+        }
+        if ( !isset( $_GET['page'] ) || false === strpos( sanitize_text_field( wp_unslash( $_GET['page'] ) ), 'webinarignition-dashboard' ) ) {
+            return null;
+        }
+        if ( empty( $_GET['wi_optin_preview'] ) ) {
+            return null;
+        }
+        $preview = sanitize_key( wp_unslash( $_GET['wi_optin_preview'] ) );
+        if ( in_array( $preview, array('fresh', 'install', 'new'), true ) ) {
+            return 'fresh';
+        }
+        if ( in_array( $preview, array('update', 'upgrade', 'updated'), true ) ) {
+            return 'update';
+        }
+        return null;
+    }
+
     function wi_build_message_body() {
-        return '<span style="display:block; margin-bottom:6px;">' . esc_html__( "Here's what's waiting for you:", 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-left:4px; line-height:2;">' . '✅ ' . esc_html__( 'Everything runs free — YouTube Live, automated webinars, unlimited attendees', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Free weekly live sessions — questions answered, setup done together', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Short tips on how to actually use it — before your next session', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Security & feature updates — so nothing breaks quietly', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Occasional offers — only when relevant', 'webinar-ignition' ) . '<br>' . '</span>' . '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . esc_html__( 'To keep WebinarIgnition running well on your site, clicking also shares basic WP info. Unsubscribe anytime.', 'webinar-ignition' ) . '</span>';
+        return '<span style="display:block; margin-bottom:6px;">' . esc_html__( 'Say yes, and you get a real person in your corner:', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-left:4px; line-height:2;">' . '✅ ' . esc_html__( 'Free weekly live sessions — bring your questions, we set it up together', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Short, well-timed tips — exactly what to do before your next session', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Proven templates — registration, reminders & follow-up that convert', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Security & feature updates — so nothing breaks quietly', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html__( 'Real offers — only when they truly move you forward', 'webinar-ignition' ) . '<br>' . '</span>' . '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . esc_html__( 'One click connects your site so I can send the right nudge at the right moment — and keep WebinarIgnition running smoothly. Unsubscribe anytime.', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">' . esc_html__( 'A little anonymous usage data — so the help I send fits how you actually work. Opt out anytime.', 'webinar-ignition' ) . '</span>';
     }
 
-    // ✅ Fresh install message
+    function wi_build_connect_message_shell(  $headline_line_1, $headline_line_2  ) {
+        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html( $headline_line_1 ) . '<br>' . esc_html( $headline_line_2 ) . '</strong>' . wi_build_message_body() . '</span>';
+    }
+
     function wi_build_connect_message() {
-        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition is active.', 'webinar-ignition' ) . '<br>' . esc_html__( "Here's what changes how your webinars perform.", 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
+        return wi_build_connect_message_shell( __( 'Your webinar room is live — on your site.', 'webinar-ignition' ), __( "You don't have to fill it alone.", 'webinar-ignition' ) );
     }
 
-    // ✅ Update message
     function wi_build_connect_message_on_update() {
-        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html__( 'WebinarIgnition was just updated.', 'webinar-ignition' ) . '<br>' . esc_html__( "Here's what changes how your webinars perform.", 'webinar-ignition' ) . '</strong>' . wi_build_message_body() . '</span>';
+        return wi_build_connect_message_shell( __( 'WebinarIgnition just got an upgrade.', 'webinar-ignition' ), __( "You don't have to fill the room alone.", 'webinar-ignition' ) );
     }
 
+    function wi_optin_preview_apply_install_mode() {
+        global $wi_optin_preview_storage_backup;
+        $mode = wi_optin_preview_mode();
+        if ( !$mode || null !== $wi_optin_preview_storage_backup || !function_exists( 'webinarignition_fs' ) ) {
+            return;
+        }
+        try {
+            $fs = webinarignition_fs();
+            if ( !is_object( $fs ) ) {
+                return;
+            }
+            $ref_fs = new ReflectionObject($fs);
+            $prop_storage = $ref_fs->getProperty( '_storage' );
+            $prop_storage->setAccessible( true );
+            $fs_storage = $prop_storage->getValue( $fs );
+            $ref_st = new ReflectionObject($fs_storage);
+            $prop_kv = $ref_st->getProperty( '_storage' );
+            $prop_kv->setAccessible( true );
+            $kv = $prop_kv->getValue( $fs_storage );
+            $ref_kv = new ReflectionObject($kv);
+            $prop_data = $ref_kv->getProperty( '_data' );
+            $prop_data->setAccessible( true );
+            $wi_optin_preview_storage_backup = $prop_data->getValue( $kv );
+            $data = $wi_optin_preview_storage_backup;
+            if ( !is_array( $data ) ) {
+                $data = array();
+            }
+            $data['is_plugin_new_install'] = 'fresh' === $mode;
+            $prop_data->setValue( $kv, $data );
+            add_action( 'shutdown', 'wi_optin_preview_restore_install_mode', 0 );
+        } catch ( ReflectionException $e ) {
+            $wi_optin_preview_storage_backup = null;
+        }
+    }
+
+    function wi_optin_preview_restore_install_mode() {
+        global $wi_optin_preview_storage_backup;
+        if ( null === $wi_optin_preview_storage_backup ) {
+            return;
+        }
+        if ( !function_exists( 'webinarignition_fs' ) ) {
+            return;
+        }
+        try {
+            $fs = webinarignition_fs();
+            $ref_fs = new ReflectionObject($fs);
+            $prop_storage = $ref_fs->getProperty( '_storage' );
+            $prop_storage->setAccessible( true );
+            $fs_storage = $prop_storage->getValue( $fs );
+            $ref_st = new ReflectionObject($fs_storage);
+            $prop_kv = $ref_st->getProperty( '_storage' );
+            $prop_kv->setAccessible( true );
+            $kv = $prop_kv->getValue( $fs_storage );
+            $ref_kv = new ReflectionObject($kv);
+            $prop_data = $ref_kv->getProperty( '_data' );
+            $prop_data->setAccessible( true );
+            $prop_data->setValue( $kv, $wi_optin_preview_storage_backup );
+        } catch ( ReflectionException $e ) {
+            return;
+        }
+        $wi_optin_preview_storage_backup = null;
+    }
+
+    add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_optin_preview_apply_install_mode', 5 );
     // ✅ Customize Freemius opt-in
     function webinarignition_customize_freemius_optin() {
         webinarignition_fs()->add_filter(
@@ -566,6 +661,17 @@ if ( !function_exists( 'hide_freemius_notification_bubbles' ) ) {
 add_action( 'admin_head', function () {
     if ( isset( $_GET['page'] ) && strpos( $_GET['page'], 'webinarignition-dashboard' ) !== false ) {
         echo '<style>
+            #fs_connect {
+                width: min(720px, calc(100vw - 40px)) !important;
+                max-width: 720px !important;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                box-sizing: border-box !important;
+            }
+            #fs_connect .fs-content {
+                padding: 30px 28px !important;
+                text-wrap: pretty;
+            }
             #fs_connect .fs-content h2 {
                 display: none !important;
             }
@@ -614,6 +720,21 @@ add_action( 'admin_head', function () {
                 border-color: #1a4f9c !important;
                 transform: translateY(-1px) !important;
                 box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important;
+            }
+            @media screen and (max-width: 782px) {
+                #fs_connect {
+                    width: calc(100vw - 20px) !important;
+                    max-width: none !important;
+                    margin: 30px 10px 20px !important;
+                }
+                #fs_connect .fs-content {
+                    padding: 24px 16px !important;
+                }
+                #fs_connect .fs-actions {
+                    flex-wrap: wrap !important;
+                    justify-content: center !important;
+                    gap: 12px !important;
+                }
             }
         </style>';
     }

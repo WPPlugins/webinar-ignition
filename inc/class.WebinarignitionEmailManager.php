@@ -4,6 +4,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( 'wi_email_replace_link_placeholders_in_body' ) ) {
+	require_once WEBINARIGNITION_PATH . 'inc/wi-email-theme-colors.php';
+}
+
 class WebinarignitionEmailManager {
 
 	public static function webinarignition_replace_email_body_placeholders( $webinar_data, $lead_id, $email_body, $additional_params = '', $args = array() ) {
@@ -69,11 +73,13 @@ class WebinarignitionEmailManager {
 		$webinar_landing_page  = $default_webinar_link;
 
 		// Thank-you / {SUBLINK}: custom_thankyou_page (GB TY), not registration/custom webinar slug.
-		if ( ! empty( $lead_id_url ) && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
-			$ty_confirmed_url = webinarignition_get_thankyou_confirmed_url( $webinar_data, $lead_id_url );
+		if ( ! empty( $lead_id_url ) && function_exists( 'wi_url_thankyou_confirmed' ) ) {
+			$ty_confirmed_url = wi_url_thankyou_confirmed( $webinar_data, $lead_id_url );
 			if ( '' !== (string) $ty_confirmed_url ) {
 				$webinar_landing_page = $ty_confirmed_url;
 			}
+		} elseif ( ! empty( $lead_id_url ) && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
+			$webinar_landing_page = webinarignition_get_thankyou_confirmed_url( $webinar_data, $lead_id_url );
 		} elseif ( ! empty( $lead_id_url ) ) {
 			$webinar_post_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
 			if ( isset( $webinar_data->custom_webinar_page ) && ! empty( $webinar_data->custom_webinar_page ) ) {
@@ -114,11 +120,7 @@ class WebinarignitionEmailManager {
 		$email_body = str_replace( '{WEBINARURL}', $webinar_landing_page, $email_body );
 		$email_body = str_replace( '{WEBINARDESC}', $webinar_data->webinar_desc, $email_body );
 
-		if ( empty( $args['is_sms'] ) ) {
-			$webinar_landing_page = sprintf( '<a target="_blank" href="%s">%s</a>', $webinar_landing_page, __( 'Join the webinar!', 'webinar-ignition' ) );
-		}
-
-		$email_body = str_replace( '{LINK}', $webinar_landing_page, $email_body );
+		$email_body = wi_email_replace_link_placeholders_in_body( $email_body, $webinar_landing_link, empty( $args['is_sms'] ) );
 		$email_body = str_replace( '{SUBLINK}', $webinar_landing_link, $email_body );
 
 		WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
@@ -257,28 +259,32 @@ class WebinarignitionEmailManager {
 }
 
 function generate_webinar_url($webinar_id = null, $lead_id = null, $additional_params = array()) {
-    $webinar_landing_page = '';
-	$webinar_data               = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
-    
-	if ( ! empty( $webinar_data->preview_url ) && ( $webinar_data->preview_url || $webinar_data->preview_url) ) {
-		$webinar_data->preview_url = get_option( 'preview_url' );
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! is_object( $webinar_data ) ) {
+		return '';
 	}
-
-    if (!empty($lead_id)) {
-        $webinar_landing_page = add_query_arg('confirmed', '', $webinar_landing_page);
-        $webinar_landing_page = add_query_arg('lid', $lead_id, $webinar_landing_page);
-    }
-
-    // Assuming $webinar_data is accessible and contains the necessary paid_code
-    if (WebinarignitionManager::webinarignition_is_paid_webinar($webinar_data)) {
-        $webinar_landing_page = add_query_arg($webinar_data->paid_code, '', $webinar_landing_page);
-    }
-
-    
-
-    $webinar_landing_page .= '&webinar';
-
-    return $webinar_landing_page;
+	if ( ! empty( $lead_id ) && function_exists( 'wi_url_thankyou_confirmed' ) ) {
+		$webinar_landing_page = wi_url_thankyou_confirmed( $webinar_data, (string) $lead_id );
+	} elseif ( ! empty( $lead_id ) && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
+		$webinar_landing_page = webinarignition_get_thankyou_confirmed_url( $webinar_data, (string) $lead_id );
+	} else {
+		$webinar_landing_page = class_exists( 'WebinarignitionManager' )
+			? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' )
+			: '';
+	}
+	if ( '' === (string) $webinar_landing_page ) {
+		return '';
+	}
+	if ( ! empty( $additional_params ) && is_array( $additional_params ) ) {
+		$webinar_landing_page = add_query_arg( $additional_params, $webinar_landing_page );
+	}
+	if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && ! empty( $webinar_data->paid_code ) ) {
+		$webinar_landing_page = add_query_arg( $webinar_data->paid_code, '', $webinar_landing_page );
+	}
+	if ( false === strpos( (string) $webinar_landing_page, 'webinar' ) ) {
+		$webinar_landing_page .= '&webinar';
+	}
+	return $webinar_landing_page;
 }
 function generate_ics_file( $event_data ) {
 

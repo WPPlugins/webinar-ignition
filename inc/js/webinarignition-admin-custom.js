@@ -709,42 +709,29 @@ document.addEventListener('DOMContentLoaded', async function() {
 		return tokInput ? String(tokInput.value || "").trim() : "";
 	};
 
-	const fetchTemplateDetails = async function () {
-		const token = get100msToken();
-		const templateId = tplSel ? String(tplSel.value || "").trim() : "";
-		if (!token || !templateId || !ajaxBase) {
-			if (insightsWrap) {
-				insightsWrap.style.display = "none";
-			}
-			return;
+	const getCachedTemplateDetails = function (templateId) {
+		if (
+			templateId &&
+			typeof wi_admin_100ms_ajax !== "undefined" &&
+			wi_admin_100ms_ajax &&
+			wi_admin_100ms_ajax.template_details_snapshot &&
+			wi_admin_100ms_ajax.template_details_snapshot.template_id === templateId
+		) {
+			return wi_admin_100ms_ajax.template_details_snapshot;
 		}
-		const body = new URLSearchParams();
-		body.append("action", "wi_100ms_fetch_template_details");
-		body.append("security", nonce100);
-		body.append("management_token", token);
-		body.append("template_id", templateId);
-		const webinarIdInput = document.querySelector('input[name="id"]');
-		if (webinarIdInput && webinarIdInput.value) {
-			body.append("webinar_id", webinarIdInput.value);
+		const cache =
+			typeof wi_admin_100ms_ajax !== "undefined" &&
+			wi_admin_100ms_ajax &&
+			wi_admin_100ms_ajax.template_details_cache
+				? wi_admin_100ms_ajax.template_details_cache
+				: {};
+		return templateId && cache && cache[templateId] ? cache[templateId] : null;
+	};
+
+	const applyTemplateDetailsData = function (data, templateId) {
+		if (!data) {
+			return false;
 		}
-		const res = await fetch(ajaxBase, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-			body,
-			credentials: "same-origin",
-		});
-		const json = await res.json();
-		if (!json.success) {
-			const data = json.data || {};
-			if (data.code === "token_expired") {
-				setTemplatesStatusTokenExpired(data);
-			}
-			if (insightsWrap) {
-				insightsWrap.style.display = "none";
-			}
-			return;
-		}
-		const data = json.data || {};
 		wi100msSuggestedStreams = Array.isArray(data.suggested_streams) ? data.suggested_streams : [];
 		wi100msSuggestedAdminRole = data.suggested_admin_role || "host";
 		wi100msSuggestedParticipantRole = data.suggested_participant_role || "guest";
@@ -834,6 +821,74 @@ document.addEventListener('DOMContentLoaded', async function() {
 				insightsWarnings.appendChild(p);
 			});
 		}
+		return true;
+	};
+
+	const hydrateTemplateDetailsFromCache = function (templateId) {
+		const cached = getCachedTemplateDetails(templateId);
+		if (!cached) {
+			return false;
+		}
+		return applyTemplateDetailsData(cached, templateId);
+	};
+
+	const fetchTemplateDetails = async function (options) {
+		options = options || {};
+		const showTokenExpired = !!options.showTokenExpired;
+		const templateId = tplSel ? String(tplSel.value || "").trim() : "";
+		if (!templateId || !ajaxBase) {
+			if (insightsWrap) {
+				insightsWrap.style.display = "none";
+			}
+			return;
+		}
+		if (!options.preferFetch && hydrateTemplateDetailsFromCache(templateId)) {
+			return;
+		}
+		const token = get100msToken();
+		const body = new URLSearchParams();
+		body.append("action", "wi_100ms_fetch_template_details");
+		body.append("security", nonce100);
+		body.append("management_token", token);
+		body.append("template_id", templateId);
+		const webinarIdInput = document.querySelector('input[name="id"]');
+		if (webinarIdInput && webinarIdInput.value) {
+			body.append("webinar_id", webinarIdInput.value);
+		}
+		const res = await fetch(ajaxBase, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+			body,
+			credentials: "same-origin",
+		});
+		const json = await res.json();
+		if (!json.success) {
+			const data = json.data || {};
+			if (data.code === "token_expired" && hydrateTemplateDetailsFromCache(templateId)) {
+				return;
+			}
+			if (data.code === "token_expired" && showTokenExpired) {
+				setTemplatesStatusTokenExpired(data);
+			}
+			if (
+				!hydrateTemplateDetailsFromCache(templateId) &&
+				insightsWrap &&
+				insightsWrap.getAttribute("data-wi-ssr-hydrated") !== "1" &&
+				!templateId
+			) {
+				insightsWrap.style.display = "none";
+			}
+			return;
+		}
+		const data = json.data || {};
+		applyTemplateDetailsData(data, templateId);
+		if (
+			typeof wi_admin_100ms_ajax !== "undefined" &&
+			wi_admin_100ms_ajax &&
+			wi_admin_100ms_ajax.template_details_cache
+		) {
+			wi_admin_100ms_ajax.template_details_cache[templateId] = data;
+		}
 	};
 
 	const applySuggestedRoles = function () {
@@ -908,10 +963,14 @@ document.addEventListener('DOMContentLoaded', async function() {
 	if (tplSel && ajaxBase) {
 		tplSel.addEventListener("change", function () {
 			update100msSubdomainPairingStatus({ switchedTemplate: true });
-			fetchTemplateDetails().catch(function () {});
+			fetchTemplateDetails({ preferFetch: true, showTokenExpired: false }).catch(function () {});
 		});
 		if (tplSel.value) {
-			fetchTemplateDetails().catch(function () {});
+			if (!hydrateTemplateDetailsFromCache(tplSel.value)) {
+				fetchTemplateDetails({ showTokenExpired: false }).catch(function () {});
+			} else if (joinRolesWrap) {
+				joinRolesWrap.style.display = "";
+			}
 		}
 	}
 
@@ -974,7 +1033,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 					const tpl =
 						hmsI18n.loaded_templates || "Loaded %d template(s).";
 					setTemplatesStatusText(tpl.replace("%d", String(count)));
-					await fetchTemplateDetails();
+					await fetchTemplateDetails({ preferFetch: true, showTokenExpired: true });
 				} else {
 					setTemplatesStatusText(
 						hmsI18n.no_templates || "No templates returned. Check your 100ms account or token."

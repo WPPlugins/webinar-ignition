@@ -11,6 +11,7 @@ $is_cta_overlay = ! empty( $webinar_cta_by_position['overlay'] ) ? true : false;
 
 $webinar_aside         = array();
 $webinar_tabs_settings = isset( $webinar_data->webinar_tabs ) ? $webinar_data->webinar_tabs : array();
+$has_qa_tab_in_settings = false;
 
 foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 	$show = true;
@@ -26,31 +27,41 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 	if ( $show ) {
 		$tab_name    = ! empty( $webinar_tabs_setting['name'] ) ? $webinar_tabs_setting['name'] : '';
 		$tab_content = ! empty( $webinar_tabs_setting['content'] ) ? $webinar_tabs_setting['content'] : '';
+		$is_qa_tab   = ! empty( $webinar_tabs_setting['type'] ) && 'qa_tab' === $webinar_tabs_setting['type'];
 		$tab_id      = 'tab-' . sha1( $i . $tab_content );
 
-		$wi_tab_render = do_shortcode( wpautop( $tab_content ) );
-		if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
-			$wi_merge_lead = function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null;
-			if ( ! is_object( $wi_merge_lead ) && isset( $leadinfo ) && is_object( $leadinfo ) ) {
-				$wi_merge_lead = $leadinfo;
-			} elseif ( ! is_object( $wi_merge_lead ) && isset( $lead ) && is_object( $lead ) ) {
-				$wi_merge_lead = $lead;
+		if ( $is_qa_tab && 'hide' !== trim( $webinar_data->webinar_qa ) ) {
+			$has_qa_tab_in_settings = true;
+			$wi_tab_render          = webinarignition_get_webinar_qa( $webinar_data, true );
+		} else {
+			$wi_tab_render = do_shortcode( wpautop( $tab_content ) );
+			if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+				$wi_merge_lead = function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null;
+				if ( ! is_object( $wi_merge_lead ) && isset( $leadinfo ) && is_object( $leadinfo ) ) {
+					$wi_merge_lead = $leadinfo;
+				} elseif ( ! is_object( $wi_merge_lead ) && isset( $lead ) && is_object( $lead ) ) {
+					$wi_merge_lead = $lead;
+				}
+				$wi_cta_meta = array();
+				if ( is_object( $wi_merge_lead ) && function_exists( 'wi_cta_load_lead_regform_meta' ) ) {
+					$wi_cta_meta = wi_cta_load_lead_regform_meta( $wi_merge_lead, $webinar_data );
+				}
+				$wi_tab_render = webinarignition_cta_replace_placeholders( $wi_tab_render, $webinar_data, $wi_merge_lead, $wi_cta_meta, true );
 			}
-			$wi_cta_meta = array();
-			if ( is_object( $wi_merge_lead ) && function_exists( 'wi_cta_load_lead_regform_meta' ) ) {
-				$wi_cta_meta = wi_cta_load_lead_regform_meta( $wi_merge_lead, $webinar_data );
-			}
-			$wi_tab_render = webinarignition_cta_replace_placeholders( $wi_tab_render, $webinar_data, $wi_merge_lead, $wi_cta_meta, true );
 		}
-		$webinar_aside[ $tab_id ] = array(
+		$tab_row = array(
 			'title'   => $tab_name,
 			'content' => $wi_tab_render,
 		);
+		if ( $is_qa_tab && 'hide' !== trim( $webinar_data->webinar_qa ) ) {
+			$tab_row['wi_tab_role'] = 'wi_live_qa_chat';
+		}
+		$webinar_aside[ $tab_id ] = $tab_row;
 	}
 }//end foreach
 
 if ( ! count( $webinar_aside ) ) {
-	if ( 'hide' !== trim($webinar_data->webinar_qa) ) {
+	if ( ! $has_qa_tab_in_settings && 'hide' !== trim($webinar_data->webinar_qa) ) {
 		$tab_content = webinarignition_get_webinar_qa( $webinar_data, false );
 		$tab_name    = ! empty( $webinar_data->webinar_qa_section_title ) ? $webinar_data->webinar_qa_section_title : __( 'Q&A', 'webinar-ignition' );
 		$tab_id      = 'tab-' . sha1( 'qa' . $tab_content );

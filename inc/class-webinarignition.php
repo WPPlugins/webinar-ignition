@@ -127,12 +127,12 @@ final class WebinarIgnition {
         );
         add_action( 'wi_cron_convert_data', array($this, 'webinarignition_convert_data'), 100 );
         add_action( 'admin_head', array($this, 'webinarignition_prevent_theme_deletion_assets') );
-        // CPT is internal storage for AI-generated CTA copy; hide from admin sidebar clutter.
+        // ai_content_page is the Advanced iFrame plugin temp-page post type; hide from admin sidebar clutter.
         add_action( 'admin_menu', array($this, 'webinarignition_hide_ai_content_pages_menu'), 999 );
     }
 
     /**
-     * Remove "AI content pages" from the admin menu (post type ai_content_page).
+     * Remove Advanced iFrame temp pages from the admin menu (post type ai_content_page).
      */
     public function webinarignition_hide_ai_content_pages_menu() {
         remove_menu_page( 'edit.php?post_type=ai_content_page' );
@@ -789,11 +789,18 @@ final class WebinarIgnition {
             if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
                 require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
             }
+            if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' ) ) {
+                require_once WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php';
+            }
         }
         if ( $this->webinarignition_is_request( 'frontend' ) ) {
             $this->frontend_includes();
         }
         include_once WEBINARIGNITION_PATH . 'inc/class-wi-emails.php';
+        if ( is_admin() ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-email-template-preview.php';
+            require_once WEBINARIGNITION_PATH . 'inc/wi-email-theme-colors.php';
+        }
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             require_once WEBINARIGNITION_PATH . 'inc/cli/wi-page-mode-cli.php';
         }
@@ -809,6 +816,21 @@ final class WebinarIgnition {
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
             require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-hc.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-hc.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-gb.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-gb.php';
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-funnel.php' ) ) {
+            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-funnel.php';
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' ) ) {
             require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php';

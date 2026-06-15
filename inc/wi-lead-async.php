@@ -41,12 +41,32 @@ if ( ! function_exists( 'wi_lead_async_stamp_last_send' ) ) {
 		if ( $webinar_id <= 0 ) {
 			return;
 		}
-		$webinar = get_option( 'webinarignition_campaign_' . $webinar_id );
-		if ( ! is_object( $webinar ) ) {
-			return;
+		update_option( 'wi_ar_last_lead_sent_at_' . $webinar_id, time(), false );
+	}
+}
+
+if ( ! function_exists( 'wi_get_ar_last_lead_sent_at' ) ) {
+
+	/**
+	 * Last lead_added stamp for Tab 3 (lightweight option, legacy campaign field fallback).
+	 *
+	 * @param int         $webinar_id   Webinar ID.
+	 * @param object|null $webinar_data Optional campaign object for legacy fallback.
+	 * @return int Unix timestamp or 0.
+	 */
+	function wi_get_ar_last_lead_sent_at( $webinar_id, $webinar_data = null ) {
+		$webinar_id = (int) $webinar_id;
+		if ( $webinar_id <= 0 ) {
+			return 0;
 		}
-		$webinar->ar_last_lead_sent_at = time();
-		update_option( 'webinarignition_campaign_' . $webinar_id, $webinar );
+		$stamp = (int) get_option( 'wi_ar_last_lead_sent_at_' . $webinar_id, 0 );
+		if ( $stamp > 0 ) {
+			return $stamp;
+		}
+		if ( is_object( $webinar_data ) && isset( $webinar_data->ar_last_lead_sent_at ) ) {
+			return (int) $webinar_data->ar_last_lead_sent_at;
+		}
+		return 0;
 	}
 }
 add_action( 'webinarignition_lead_added', 'wi_lead_async_stamp_last_send', 5, 3 );

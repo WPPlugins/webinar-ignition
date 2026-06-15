@@ -41,6 +41,30 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<?php require 'css/ty_css.php'; ?>
 </head>
 <body class="page-thankyou_cp" id="webinarignition">
+<?php if ( is_user_logged_in() && ( current_user_can( 'edit_theme_options' ) || current_user_can( 'manage_options' ) ) ) :
+	$_wi_fab_style   = 'display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#0f172a;color:#fff;border:2px solid #ffc107;box-shadow:0 0 0 1px rgba(255,193,7,.35),0 4px 14px rgba(15,23,42,.45);text-decoration:none;line-height:0;box-sizing:border-box;';
+	$_wi_stack_style = 'position:fixed;top:' . ( is_admin_bar_showing() ? '44px' : '8px' ) . ';right:8px;z-index:1000002;display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
+	$_wi_styles_url  = function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : admin_url( 'site-editor.php?p=%2Fstyles' );
+	$_wi_gear_url    = function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' );
+	if ( ! empty( $webinar_data->id ) ) {
+		$_wi_gear_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar_data->id ) );
+	}
+	?>
+	<div class="wi-ty-cp-admin-fabs" style="<?php echo esc_attr( $_wi_stack_style ); ?>">
+		<a href="<?php echo esc_url( $_wi_styles_url ); ?>" target="_blank" rel="noopener noreferrer"
+			title="<?php esc_attr_e( 'Edit colours (Site Editor → Styles)', 'webinar-ignition' ); ?>"
+			aria-label="<?php esc_attr_e( 'Edit colours (Site Editor → Styles)', 'webinar-ignition' ); ?>"
+			style="<?php echo esc_attr( $_wi_fab_style ); ?>">
+			<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+		</a>
+		<a href="<?php echo esc_url( $_wi_gear_url ); ?>" target="_blank" rel="noopener noreferrer"
+			title="<?php esc_attr_e( 'Webinar settings', 'webinar-ignition' ); ?>"
+			aria-label="<?php esc_attr_e( 'Webinar settings', 'webinar-ignition' ); ?>"
+			style="<?php echo esc_attr( $_wi_fab_style ); ?>">
+			<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+		</a>
+	</div>
+<?php endif; ?>
 
 <!-- TOP AREA -->
 <?php 

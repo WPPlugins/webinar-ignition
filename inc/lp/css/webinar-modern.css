@@ -4925,17 +4925,40 @@
       flex-direction: column;
     }
     #webinar-content-container-X {
+      display: flex !important;
       flex: 1 1 auto;
       min-height: 0;
-      flex-direction: column;
-      flex-wrap: nowrap;
+      flex-direction: column !important;
+      flex-wrap: nowrap !important;
     }
     #webinarVideo {
       flex: 0 0 auto;
+      order: 1;
     }
+    #webinarSidebar,
+    #webinarSidebarSlot {
+      flex: 0 0 auto;
+      order: 2;
+      width: 100% !important;
+      min-height: 0;
+      overflow-y: visible;
+    }
+    body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner > .wi-tab-content,
+    body#webinarignition.webinar_page #webinarSidebarSlot #webinarTabsContent > .webinarTabsContent-inner > .wi-tab-content {
+      overflow: visible !important;
+      height: auto !important;
+      max-height: none !important;
+    }
+    body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active,
+    body#webinarignition.webinar_page #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch;
+    }
+
     /* #A002/#A004/#A005 — Cap video on mobile; 100ms room needs more vertical room than 16:9 embeds.
        :has() picks integration before JS debounce; overflow + relative CTA avoid sidebar "behind video". */
-    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) {
+    #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)):not(:has(#vidBox.vidBoxjs)):not(:has(#vidBox > video)) {
       max-height: min(50vh, 50dvh) !important;
       overflow: hidden !important;
     }
@@ -4945,7 +4968,58 @@
     #webinarContent #webinarVideo:has(#vidBox.wi-100ms-vidbox),
     #webinarContent #webinarVideo:has(#vidBox.wi-embedded-vidbox) {
       max-height: none !important;
-      overflow: visible !important;
+      overflow: hidden !important;
+    }
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs),
+    #webinarContent #webinarVideo:has(#vidBox > video) {
+      max-height: none !important;
+      overflow: hidden !important;
+      align-self: flex-start !important;
+    }
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #vidBox,
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) .webinarVideoCtaCombined,
+    #webinarContent #webinarVideo:has(#vidBox > video) #vidBox,
+    #webinarContent #webinarVideo:has(#vidBox > video) .webinarVideoCtaCombined {
+      max-height: none !important;
+    }
+
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab,
+    #webinarContent #webinarVideo:has(#vidBox > video) .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab {
+      max-height: var(--wi-live-overlay-cta-slot-px, min(50vh, 50dvh)) !important;
+    }
+
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #autoReplay.video-js,
+    #webinarContent #webinarVideo:has(#vidBox > video) #autoReplay.video-js {
+      padding-top: 0 !important;
+    }
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #autoReplay .vjs-tech,
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #vidBox .vjs-tech {
+      object-fit: contain !important;
+      object-position: top center !important;
+    }
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #vidBox,
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) #autoReplay,
+    #webinarContent #webinarVideo:has(#vidBox.vidBoxjs) .webinarVideo {
+      overflow: hidden !important;
+    }
+
+    /* #A735b — 100ms HMS iframe can bleed onto sidebar tabs on mobile Safari; stack sidebar above video. */
+    body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarVideo,
+    body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarVideo {
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarSidebar,
+    body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarSidebar,
+    body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarSidebarSlot,
+    body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarSidebarSlot {
+      position: relative !important;
+      z-index: 3 !important;
+    }
+    body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarTabs,
+    body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarTabs {
+      position: relative !important;
+      z-index: 4 !important;
     }
     #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) #vidBox,
     #webinarContent #webinarVideo:not(:has(.webinarVideoCtaCombined.wi-100ms-layout)):not(:has(#vidBox.wi-100ms-vidbox)):not(:has(#vidBox.wi-embedded-vidbox)) .webinarVideoCtaCombined {
@@ -4962,13 +5036,8 @@
     #webinarContent #webinarVideo .webinarVideoCtaCombined {
       position: relative !important;
     }
-    #webinarSidebar {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      min-height: 40vh;
-    }
 }
+
 
 .webinar-video-sidebar-comb {
   display: flex;
@@ -5174,6 +5243,26 @@
   max-height: 50% !important;
   bottom: 70px;
   top: auto !important;
+}
+/* Evergreen timed overlay CTAs (.timedUnderAreaOverlay): re-enable clicks when active.
+ * Parent .webinarVideoCTA has pointer-events:none for video-control passthrough (#A043). */
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab.active,
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab.active {
+  pointer-events: auto;
+  z-index: 110;
+}
+.webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab.active *,
+.webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab.active * {
+  pointer-events: auto;
+}
+/* Keep .ctaArea above YouTube #vidOvl (z-index:99) when overlay CTA is active. */
+.webinarVideoCtaCombined > .webinarVideoCTA:has(.timedUnderAreaOverlay.wi-cta-tab.active) .ctaArea {
+  position: relative;
+  z-index: 100;
+}
+.webinarVideoCtaCombined > .webinarVideoCTA:has(.timedUnderAreaOverlay.wi-cta-tab.active) #vidOvl {
+  display: none !important;
+  pointer-events: none !important;
 }
 
 @media (min-width: 992px) {
@@ -6646,9 +6735,15 @@ body.wi-wb-registration-landing .cpWrapper .cpTyTwoCol .cpRightSide .ctaArea.vid
   padding: 15px;
 }
 
-#webinarSidebar .timedUnderArea {
+#webinarSidebar .timedUnderArea,
+#webinarSidebarSlot .timedUnderArea {
   padding: 0;
   height: 100%;
+}
+
+#webinarSidebar .timedUnderArea:has(iframe[id^="wi-cta-"]),
+#webinarSidebarSlot .timedUnderArea:has(iframe[id^="wi-cta-"]) {
+  height: auto;
 }
 
 .webinarInner {
@@ -6836,11 +6931,37 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted--wi-stac
 
 .wi_fix_wrap .wi_date_and_time_wrap{
 
-  display: flex;
+  display: block;
 
-  flex-direction: column;
+  text-align: left;
 
-  gap: 0px;
+}
+
+.wi_fix_wrap .fixed-web-date,
+
+.wi_fix_wrap .fixed-web-time{
+
+  display: inline;
+
+  margin-right: 0 !important;
+
+}
+
+.wi_fix_wrap .fixed-web-date::after{
+
+  content: ' · ';
+
+  font-weight: 500;
+
+}
+
+.wi_fix_wrap .wi_date_and_time_wrap > .wi-registrant-tz-line{
+
+  display: block;
+
+  width: 100%;
+
+  margin-top: 4px;
 
 }
 
@@ -6863,10 +6984,6 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted--wi-stac
 .wi_fix_wrap .fixed-web-time{
 
   font-weight: 500 !important;
-
-  display: flex;
-
-  gap: 10px;
 
 }
 
@@ -6928,9 +7045,8 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted--wi-stac
   padding: 20px 10px !important;
   border-radius: 12px;
   margin-bottom: 0px;
-  background-color: var(--wp--preset--color--base);
+  background-color: #fff;
   overflow: visible;
-  /* background: white !important; */
 }
 
 .eventDate.ticketSectionNew.ts {
@@ -7051,8 +7167,8 @@ body.wi-wb-registration-landing .wi-register-page-wrapper .wi-sc-hosted--wi-stac
   flex-shrink: 0;
 }
 
-/* Live overlay slot: JS sets --wi-live-overlay-cta-slot-px on :root; !important wins over legacy height:auto. */
-.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus {
+/* Live overlay slot: full height only in .wi-room-fill (#P16). */
+body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus {
   height: var(--wi-live-overlay-cta-slot-px) !important;
   min-height: var(--wi-live-overlay-cta-slot-px) !important;
   max-height: var(--wi-live-overlay-cta-slot-px) !important;
@@ -7160,11 +7276,14 @@ height: 43px;
 
 #mobile-play-button {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  margin: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 96px;
+  height: 96px;
+  max-width: 96px;
+  max-height: 96px;
+  object-fit: contain;
   z-index: 100;
   cursor: pointer;
 }
@@ -7637,14 +7756,25 @@ height: 43px;
   }
 
   #webinar-content-container-X {
-    display: block !important;
+    display: flex !important;
     flex-direction: column !important;
+    flex-wrap: nowrap !important;
     height: auto !important;
     overflow: visible !important;
   }
 
-  #webinarVideo,
-  #webinarSidebar {
+  #webinarVideo {
+    order: 1 !important;
+    flex: 0 0 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  #webinarSidebar,
+  #webinarSidebarSlot {
+    order: 2 !important;
     flex: 0 0 auto !important;
     max-width: 100% !important;
     width: 100% !important;
@@ -7658,6 +7788,40 @@ height: 43px;
     right: auto !important;
     transform: none !important;
     margin-top: 0 !important;
+  }
+
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinar-content-container-X {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarVideo,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot {
+    height: auto !important;
+    align-self: auto !important;
+  }
+
+  body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarVideo,
+  body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarVideo {
+    overflow: hidden !important;
+    position: relative !important;
+    z-index: 1 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarSidebarSlot,
+  body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarSidebarSlot {
+    position: relative !important;
+    z-index: 3 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:has(#vidBox.wi-100ms-vidbox) #webinarTabs,
+  body#webinarignition.webinar_page #webinarContent:has(.webinarVideoCtaCombined.wi-100ms-layout) #webinarTabs {
+    position: relative !important;
+    z-index: 4 !important;
   }
 
   #webinarVideo .webinarVideoCtaCombined {
@@ -7821,7 +7985,7 @@ height: 43px;
   box-sizing: border-box;
 }
 
-.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea {
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea:not(.hippopotemus) {
   top: 20px !important;
   bottom: auto !important;
 }
@@ -8363,23 +8527,62 @@ label .autoTitle{
 }
 
 .wi-datetime-icon-wrap .wi-datetime{
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    align-items: center;
+    display: block;
+    text-align: left;
 }
 
 .wi-datetime-icon-wrap .wi-date{
     font-size: 1.3rem !important;
-    line-height: 1;
+    line-height: 1.3;
+    display: inline;
+    margin-right: 0 !important;
 
+}
+
+.wi-datetime-icon-wrap .wi-date::after{
+    content: ' · ';
+    font-weight: 500;
 }
 
 .wi-datetime-icon-wrap .wi-time{
     font-weight: 500 !important;
   font-family: inherit;
-  width: 100%;
+  display: inline;
+  width: auto;
   margin-right: 0 !important;
+}
+
+.wi-datetime-icon-wrap .wi-datetime > .wi-registrant-tz-line{
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.eventDate.fixed-type .wi_date_and_time_wrap,
+.wi-datetime-icon-wrap .wi-datetime{
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.eventDate.fixed-type .wi-registrant-tz-line,
+.eventDate.fixed-type .wi_date_and_time_wrap > .wi-registrant-tz-line,
+.eventDate.fixed-type.delayed-type .wi-datetime-icon-wrap .wi-registrant-tz-line{
+  text-align: left;
+  line-height: 1.35;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.eventDate.fixed-type .wi-registrant-tz-line .wi-registrant-duration,
+.eventDate.fixed-type .wi-registrant-tz-line .wi-registrant-tz-sep,
+.eventDate.fixed-type .wi-registrant-tz-line .wi-registrant-tz-label,
+.eventDate.fixed-type .wi-registrant-tz-line .wi-registrant-tz-correct{
+  display: inline;
+}
+
+.eventDate.fixed-type .wi-registrant-tz-correct{
+  margin-left: 0.35em;
 }
 
 .optinFormArea.optin-form-area{
@@ -9836,6 +10039,31 @@ body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendar
 body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea p {
   color: #3d4f44 !important;
 }
+
+body.wi-wb-registration-landing .ticketCalendarArea .wi-ty-calendar-preview-wrap,
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea .wi-ty-calendar-preview-wrap,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea .wi-ty-calendar-preview-wrap,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-ty-calendar-preview-wrap {
+  box-sizing: border-box;
+  margin: 20px auto 0 !important;
+  padding: 0.65em 0.85em !important;
+  max-width: 36rem;
+  text-align: center;
+  background-color: #fef2f2 !important;
+  border: 2px solid #dc2626 !important;
+  border-radius: 4px;
+}
+body.wi-wb-registration-landing .ticketCalendarArea p.wi-ty-calendar-preview-hint,
+body.wi-wb-registration-landing .cpWrapper .ticketCalendarArea p.wi-ty-calendar-preview-hint,
+body.wi-wb-registration-landing .cpTyTwoCol .ticketCalendarArea p.wi-ty-calendar-preview-hint,
+body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea p.wi-ty-calendar-preview-hint {
+  margin: 0 !important;
+  font-size: clamp(15px, 1.15rem, 18px) !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
+  color: #7f1d1d !important;
+  -webkit-text-fill-color: #7f1d1d !important;
+}
 body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.button,
 body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wiButton,
 body#webinarignition.page-thankyou_cp.wi-wb-registration-landing .ticketCalendarArea .wi-btns-wrap a.wp-block-button__link {
@@ -10456,12 +10684,43 @@ body.wi-wb-registration-landing .thankyou-page-container .ctaArea.video .wi_ty_c
   display: none;
 }
 
-/* CTA overlay: keep scrollable when content is tall (e.g. Freemius). */
+/* CTA overlay scrolling — same mechanism as the sidebar tab:
+ * The iframe gets a fixed pixel height (set in webinar-cta.js showCTA) that is
+ * SMALLER than the Freemius checkout content, so the checkout page scrolls
+ * INTERNALLY inside the iframe (scrolling="auto"). The overlay container just
+ * caps its own height so it never grows past the video viewport. */
 .webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab {
   max-height: min(88vh, 920px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab [id^="overlayOrderBTNCopy"],
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab [id^="overlayOrderBTNCopy"] > p {
+  overflow: visible !important;
+  max-height: none !important;
+  height: auto !important;
+  margin: 0;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab iframe {
+  width: 100% !important;
+  touch-action: pan-y;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab:not(.active) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab:not(.active) iframe,
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab:not(.active) [id^="advanced_iframe"],
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab:not(.active) .aiContainer {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab.active .cta-overlay-hide-icon {
+  pointer-events: auto;
 }
 /* Calendar buttons — centered in all themes and contexts */
 /* Calendar buttons — flex row, centered */
@@ -10581,9 +10840,21 @@ body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineText
   text-align: center;
 }
 
+/* HC standalone TY: flush green hero (no white html/body gap; admin-bar overlays on preview). */
+html:has(body.page-thankyou_cp.admin-bar) {
+  margin-top: 0 !important;
+}
+body.page-thankyou_cp#webinarignition {
+  background-color: #f4f7f5;
+}
+body.page-thankyou_cp#webinarignition .topArea:empty {
+  display: none !important;
+}
+
 /* Thank-you hero: success strip + typography (template may add its own .tyHeadlineIcon — hide duplicate) */
 .page-thankyou_cp .headlineArea.wi-ty-hero {
   padding: clamp(16px, 3vw, 28px) 0 8px;
+  margin-top: 0;
   text-align: center;
   background: linear-gradient(165deg, #f4f7f5 0%, #e8f0eb 45%, #e3ebe6 100%);
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
@@ -10876,10 +11147,115 @@ body:not(.wi-ty-gb-page) .tyHeadlineCopy:has(.tyHeadlineLeadRow) .tyHeadlineText
 }
 
 /* HC TY: webinar / date / host rows — no grey tile fill (theme --wp--preset--color--base). */
-.page-thankyou_cp .cpTyTwoCol .cpLeftSide .ticketSection.ticketSectionNew.ts,
-.page-thankyou_cp .cpTyTwoCol .cpLeftSide .eventDate.ticketSectionNew.ts {
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketSection.ticketSectionNew.ts,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .eventDate.ticketSectionNew.ts {
   background: transparent !important;
   background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 0 !important;
+  margin-top: 0 !important;
+  padding: 14px 0 !important;
+}
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketWrapper > .ticketSection.ticketSectionNew.ts:first-child,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketWrapper > .eventDate.ticketSectionNew.ts:first-child {
+  padding-top: 0 !important;
+}
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoNew > .ticketSection.ticketSectionNew.ts:last-child,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoNew > .ticketCDArea.ticketSection:last-child {
+  border-bottom: none !important;
+}
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .tyTicketWebinar .tyTicketInfoCopy > b,
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .tyTicketHost .tyTicketInfoCopy > b {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  display: block;
+  margin: 0 0 0.2rem;
+  color: #1d2327 !important;
+  -webkit-text-fill-color: #1d2327 !important;
+}
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .tyTicketWebinar .tyTicketInfoNewHeadline,
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .tyTicketHost .tyTicketInfoNewHeadline {
+  font-size: 1.12rem !important;
+  line-height: 1.35 !important;
+  font-weight: 700;
+  margin: 0 !important;
+  color: #1d2327 !important;
+  -webkit-text-fill-color: #1d2327 !important;
+}
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .dateHeadline,
+.page-thankyou_cp .cpTyTwoCol .cpLeftSide .dateSubHeadline {
+  color: #1d2327 !important;
+  -webkit-text-fill-color: #1d2327 !important;
+}
+/* HC TY left column: neutralize ticketWrapper/ticketInfo/ticketInfoNew padding so all icon rows align */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketWrapper {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+/* Webinar row: full width in ticketWrapper (old cp.css width= may limit it) */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .tyTicketWebinar.ticketSectionNew,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .tyTicketHost.ticketSectionNew {
+  width: 100% !important;
+  min-width: 0;
+  box-sizing: border-box !important;
+}
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfo {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoNew {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+/* Uniform 56px icon tile across all three rows (Webinar / Date / Host) */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoIcon,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoIcon2,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .dateIcon {
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  float: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center center !important;
+}
+/* Image inside icon tile — fit without overflow */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoIcon img,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .ticketInfoIcon2 img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+/* Date icon: calendar image is an <img> inside .dateIcon */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .dateIcon .wi-ty-date-icon-img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  transform: none !important;
+}
+/* Hide dateMonth/dateDay overlay text inside dateIcon — icon-only row */
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .dateIcon .dateMonth,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .dateIcon .dateDay,
+body.page-thankyou_cp .cpWrapper .cpTyTwoCol .cpLeftSide .dateIcon .dateDayWeek {
+  display: none !important;
 }
 
 @media (max-width: 768px) {
@@ -11713,6 +12089,16 @@ body.admin-bar .wi-high-capacity-gb-shortcode-shell #webinarHeader {
 
 
 /* =====================================================================
+   #A775 — Sidebar: inactive tab panes must never show (multi-.active guard)
+   ===================================================================== */
+#webinarSidebar #webinarTabsContent .wi-tab-content > .wi-tab-pane:not(.active),
+#webinarSidebarSlot #webinarTabsContent .wi-tab-content > .wi-tab-pane:not(.active),
+body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane:not(.active),
+body#webinarignition.webinar_page #webinarSidebarSlot #webinarTabsContent .wi-tab-pane:not(.active) {
+  display: none !important;
+}
+
+/* =====================================================================
    #A771 — Q&A tab + pane: hide when wi-qa-tab-hidden (Chat: off toggle)
    The same rule exists as an inline style in webinar-modern.php for the
    standard live room. We duplicate it in the external CSS so it also
@@ -12028,4 +12414,489 @@ body.wi-wb-registration-landing .eventDate .dateInfo .wi-registrant-tz-picker se
 	padding: max(0.55em, 10px) 1em !important;
 	min-height: 2.85em;
 	height: auto !important;
+}
+
+
+
+
+
+/* #P16 — Live room fill mode: overlay + sidebar full header→footer when .wi-room-fill (JS gate). */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinar-content-container-X {
+    align-items: stretch !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined > .webinarVideoCTA.webinarVideoCTAActive {
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus {
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined.wi-100ms-layout > .webinarVideoCTA .timedUnderArea.hippopotemus,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined.wi-live-video-controls-enabled > .webinarVideoCTA .timedUnderArea.hippopotemus {
+    top: 0 !important;
+    bottom: 0 !important;
+    max-height: var(--wi-live-overlay-cta-slot-px, 100%) !important;
+    height: var(--wi-live-overlay-cta-slot-px, 100%) !important;
+    min-height: var(--wi-live-overlay-cta-slot-px, 100%) !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar > .wi-col-12,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot > .wi-row,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot > .wi-row > .wi-col-12 {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabs,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabs {
+    flex: 0 0 auto !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-content,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-content {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active iframe {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined .webinarVideoCTA [id^="orderBTNCopy"] iframe {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent.wi-p-3,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent.wi-p-3 {
+    padding-bottom: 0 !important;
+  }
+}
+
+
+/* #P16b — Without .wi-room-fill: sidebar + overlay follow content/video height (tablet/short viewport). */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot {
+    height: auto !important;
+    min-height: 0 !important;
+    align-self: auto !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-content,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-content {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow-y: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active iframe {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 200px !important;
+  }
+}
+
+/* #A771 — Sidebar wi-cta: tab names top (fixed), content slot full height, white CTA bottom-anchored grows upward. */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabs,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabs {
+    flex: 0 0 auto !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) {
+    justify-content: flex-end !important;
+    align-items: stretch !important;
+    align-content: flex-end !important;
+    overflow: hidden !important;
+    overflow-y: hidden !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .additional_autoaction_item {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: var(--wi-sidebar-cta-max-h, 100%) !important;
+    margin-top: auto !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .wi-cta-fill {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: var(--wi-sidebar-cta-max-h, 100%) !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy > p:has(> iframe[id^="wi-cta-"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy > div:has(> iframe[id^="wi-cta-"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy > p:has(> iframe[id^="wi-cta-"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe[id^="wi-cta-"]) .orderBTNCopy > div:has(> iframe[id^="wi-cta-"]) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe[id^="wi-cta-"],
+  body#webinarignition.webinar_page #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active iframe[id^="wi-cta-"] {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: var(--wi-sidebar-cta-max-h, none) !important;
+    display: block !important;
+  }
+}
+
+/* #P17 — Full-height iframe pages in .wi-room-fill (overrides #A771 bottom-anchor). */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) {
+    justify-content: stretch !important;
+    align-items: stretch !important;
+    align-content: stretch !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active:has(iframe) .orderBTNCopy > div:has(> iframe) {
+    flex: 1 1 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin-top: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active iframe {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: block !important;
+  }
+}
+
+/* #P19 — Overlay Advanced iFrame chain in .wi-room-fill (Freemius checkout). */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > div:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] [id^="advanced_iframe"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] .aiContainer,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] .ai-class {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] iframe {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: block !important;
+    box-sizing: border-box;
+  }
+}
+
+/* #P19b — Same-origin sidebar CTA: content-height, bottom-anchored (JS class wi-fill-same-origin-iframe). */
+@media (min-width: 992px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe {
+    justify-content: flex-end !important;
+    height: auto !important;
+    max-height: var(--wi-sidebar-cta-max-h, none) !important;
+    overflow-y: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .wi-cta-fill,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .wi-cta-fill {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: var(--wi-sidebar-cta-max-h, none) !important;
+    overflow-y: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe iframe {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
+
+/* #P19c — .wi-room-fill on tablet/mobile: same fill + iframe chain as desktop (#P16/#P17/#P19). */
+@media (max-width: 991.98px) {
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined > .webinarVideoCTA.webinarVideoCTAActive {
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus {
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0;
+    right: auto;
+    width: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar > .wi-col-12,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot > .wi-row,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot > .webinar-sidebar-slot > .wi-row > .wi-col-12 {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    width: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent > .webinarTabsContent-inner,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-content,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-content {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    width: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow-y: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    left: 0 !important;
+    position: relative !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active .orderBTNCopy > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active [id^="orderBTNCopy"] > p:has(> iframe) {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active [id^="advanced_iframe"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active [id^="advanced_iframe"] {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: block !important;
+    box-sizing: border-box;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > p:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > p:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > div:has(> [id^="advanced_iframe"]),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] > div:has(> iframe),
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] [id^="advanced_iframe"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] .aiContainer,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] .ai-class {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill .hippopotemus [id^="orderBTNCopy"] iframe {
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: block !important;
+    box-sizing: border-box;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe {
+    justify-content: flex-end !important;
+    height: auto !important;
+    max-height: var(--wi-sidebar-cta-max-h, none) !important;
+    overflow-y: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe [id^="orderBTNCopy"],
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .timedUnderArea,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .additional_autoaction_item,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe .orderBTNCopy,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe [id^="orderBTNCopy"] {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: var(--wi-sidebar-cta-max-h, none) !important;
+    overflow-y: visible !important;
+  }
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebar #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe iframe,
+  body#webinarignition.webinar_page #webinarContent.wi-room-fill #webinarSidebarSlot #webinarTabsContent .wi-tab-pane.active.wi-fill-same-origin-iframe iframe {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
+
+/* WI-CTA-IFRAME-ADAPTIVE-HEIGHT — Advanced iFrame src=page CTAs grow with content (poll results). */
+body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebar iframe[id^="wi-cta-"],
+body#webinarignition.webinar_page #webinarContent:not(.wi-room-fill) #webinarSidebarSlot iframe[id^="wi-cta-"],
+.wi-high-capacity-gb-shortcode-shell #webinarSidebar iframe[id^="wi-cta-"],
+.wi-high-capacity-gb-shortcode-shell #webinarTabsContent .wi-tab-pane.active iframe[id^="wi-cta-"] {
+  height: auto !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
+}
+
+/* Admin TY preview — calendar/CTA buttons need real registration (registration error styling). */
+.ticketCalendarArea .wi-ty-calendar-preview-wrap,
+body.wi-ty-gb-page .ticketCalendarArea .wi-ty-calendar-preview-wrap,
+body.wi-ty-preview .ticketCalendarArea .wi-ty-calendar-preview-wrap {
+	box-sizing: border-box;
+	margin: 20px auto 0 !important;
+	padding: 0.65em 0.85em !important;
+	max-width: 36rem;
+	text-align: center;
+	background-color: #fef2f2 !important;
+	border: 2px solid #dc2626 !important;
+	border-radius: 4px;
+}
+.ticketCalendarArea p.wi-ty-calendar-preview-hint,
+body.wi-ty-gb-page .ticketCalendarArea p.wi-ty-calendar-preview-hint,
+body.wi-ty-preview .ticketCalendarArea p.wi-ty-calendar-preview-hint {
+	margin: 0 !important;
+	font-size: clamp(15px, 1.15rem, 18px) !important;
+	font-weight: 600 !important;
+	line-height: 1.5 !important;
+	color: #7f1d1d !important;
+	-webkit-text-fill-color: #7f1d1d !important;
 }

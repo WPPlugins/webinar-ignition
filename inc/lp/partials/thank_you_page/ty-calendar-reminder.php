@@ -94,14 +94,13 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 		<?php
 	elseif ( $calendar_disabled ) :
 		?>
-		<div class="warning-text-container" style="margin-top: 20px;">
-			<p class="warning-text-ty wi-ty-calendar-preview-hint">
+		<div class="wi-ty-calendar-preview-wrap">
+			<p class="wi-ty-calendar-preview-hint">
 				<?php
-				echo esc_html(
-					class_exists( 'WiCalendarExport' )
-						? WiCalendarExport::calendar_preview_hint()
-						: __( 'Register in incognito browser window to add to calendar.', 'webinar-ignition' )
-				);
+				$preview_hint = class_exists( 'WiCalendarExport' )
+					? WiCalendarExport::calendar_preview_hint()
+					: __( "Register in incognito browser window to add to calendar.\nButtons also work in an incognito browser.", 'webinar-ignition' );
+				echo wp_kses( nl2br( esc_html( $preview_hint ) ), array( 'br' => array() ) );
 				?>
 			</p>
 		</div>

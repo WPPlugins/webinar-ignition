@@ -268,7 +268,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 									<img
 										id="mobile-play-button"
 										src="<?php 
-        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.png' );
+        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.svg' );
         ?>"
 										alt=""
 									/>

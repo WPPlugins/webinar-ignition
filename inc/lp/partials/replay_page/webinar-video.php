@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 					<div id="no-autoplay-block" style="display: none;">
 						<div id="mobile-overlay" type="button" name="button"></div>
-						<img id="mobile-play-button" src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/play-button.png' ); ?>" alt="" />
+						<img id="mobile-play-button" src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/play-button.svg' ); ?>" alt="" />
 						<span id="mobile-play-button-text" ><?php esc_html_e( 'Watch Replay', 'webinar-ignition' ); ?></span>
 					</div>
 

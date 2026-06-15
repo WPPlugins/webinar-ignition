@@ -42,26 +42,31 @@
 }
 
 .ultimate-container{
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: left;
+  align-items: stretch;
+  justify-content: flex-start;
   background-color: var(--wi-color-white);
-  padding: 20px 5px;
+  padding: 20px;
   border-radius: 5px;
   gap: 15px;
   line-height: 1.5;
   filter: var(--wi-filter-drop-shadow);
   border: none;
   width: 100%;
+  max-width: 100%;
   margin: 30px 0;
-  max-width: 1000px;
+  container-type: inline-size;
+  container-name: wi-ultimate-notice;
 }
 
 .ultimate-below-sec{
   display: flex;
-  align-items: center;
-
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 15px;
 }
 
 .ultimate-header-sec{
@@ -78,8 +83,10 @@
 }
 
 .ultimate-content {
-    width: 70%;
-    padding: 15px 15px 15px 30px;
+    width: 100%;
+    max-width: 100%;
+    padding: 0 15px 15px;
+    box-sizing: border-box;
 }
 
 .ultimate-content h2 {
@@ -134,7 +141,9 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    width: 30%;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .ultimate-graphic img {
@@ -186,4 +195,51 @@
 #adminmenu a[href="admin.php?page=webinarignition-dashboard#opt-in-box"]:visited span,
 #adminmenu a[href="admin.php?page=webinarignition-dashboard#opt-in-box"]:focus span {
     color: #fff 
+}
+@container wi-ultimate-notice (min-width: 640px) {
+  .ultimate-below-sec {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .ultimate-graphic {
+    width: 30%;
+    flex: 0 0 30%;
+    max-width: 30%;
+  }
+
+  .ultimate-content {
+    width: 70%;
+    flex: 1 1 auto;
+    padding: 15px 15px 15px 30px;
+  }
+}
+
+.wi-100ms-license-blocked-admin-notice .ultimate-container,
+.inputSection .ultimate-container,
+.ultimate-container .ultimate-container {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.wi_accordeon_content .ultimate-below-sec {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.wi_accordeon_content .ultimate-graphic,
+.wi_accordeon_content .ultimate-content {
+  width: 100%;
+  max-width: 100%;
+  flex: none;
+}
+
+.wi_accordeon_content .ultimate-content {
+  padding: 0 15px 15px;
+}
+.inputSection:has(.ultimate-container),
+.wi_accordeon_content .inputSection {
+  width: 100%;
+  max-width: 100%;
+  float: none;
+  box-sizing: border-box;
 }

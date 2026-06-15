@@ -110,7 +110,11 @@ if ( ! class_exists( 'WI_HCR_Renderer' ) ) {
 						     style="<?php echo esc_attr( sprintf( '--wi-hcr-ar-w:%d;--wi-hcr-ar-h:%d;', $ar_w, $ar_h ) ); ?>"
 						     <?php endif; ?>>
 							<?php
-							if ( function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
+							if ( function_exists( 'wi_webinar_100ms_blocked_by_license' ) && wi_webinar_100ms_blocked_by_license( $webinar_data ) ) {
+								if ( function_exists( 'wi_render_100ms_license_blocked_live_message' ) ) {
+									wi_render_100ms_license_blocked_live_message( $webinar_data );
+								}
+							} elseif ( function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
 								require __DIR__ . '/partials/wi-hcr-video-100ms.php';
 							} else {
 								require __DIR__ . '/partials/wi-hcr-video-yt.php';

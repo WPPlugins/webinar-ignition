@@ -30,7 +30,7 @@
 							  
 							
 						<?php
-								$show_header_img = get_option( 'webinarignition_show_email_header_img' );
+								$show_header_img = get_option( 'webinarignition_show_email_header_img', '1' );
 								$logo_url        = '';
 
 								if ( '0' !== (string) $show_header_img ) {
@@ -58,7 +58,7 @@
 								if ( $logo_url ) : ?>   
 															
 								<tr id="template_header_image">
-									<td style="padding:40px 30px 30px 30px;font-size:24px;font-weight:bold;<?php echo ( get_option( 'header_img_algnmnt' ) == 'none' ) ? 'text-align: center;' : ''; ?>">
+									<td style="padding:40px 30px 30px 30px;font-size:24px;font-weight:bold;<?php echo ( get_option( 'header_img_algnmnt', 'none' ) == 'none' ) ? 'text-align: center;' : ''; ?>">
 										<a href="<?php echo esc_url( get_site_url() ); ?>" target="_blank" style="text-decoration:none;">
 											<img src="<?php echo esc_url( $logo_url ); ?>" 
 												alt="" 
@@ -76,9 +76,10 @@
 							
 						<?php endif; ?>      
 
+						<?php $wi_email_heading_font_size = absint( get_option( 'webinarignition_heading_font_size', 22 ) ); ?>
 						<tr id="heading">
 							<td style="padding:30px; text-align: center;">
-							<h1 style="margin-top:0;margin-bottom:16px;font-size:26px;line-height:32px;font-weight:bold;letter-spacing:-0.02em;">
+							<h1 style="margin-top:0;margin-bottom:16px;font-size:<?php echo esc_attr( $wi_email_heading_font_size ); ?>px;line-height:1.25;font-weight:bold;letter-spacing:-0.02em;">
     <?php echo esc_html( ! empty( $email_data ) && ! empty( $email_data->emailheading ) ? $email_data->emailheading : __( 'Email Heading Text', 'webinar-ignition' ) ); ?></h1>
 							</td>
 						</tr>

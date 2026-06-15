@@ -1903,7 +1903,7 @@ document.addEventListener('click',function(e){
 		$additional_autoactions_js = array();
 
 		if ( 'evergreen' === $webinar_type ) {
-			if ( 'time' === trim($webinar_data->auto_action) && ( ! empty( $webinar_data->webinar_iframe_source ) || ! empty( $webinar_data->auto_video_url ) ) ) {
+			if ( 'time' === trim($webinar_data->auto_action) && ( ! empty( $webinar_data->webinar_iframe_source ) || ! empty( $webinar_data->auto_video_url ) || ! empty( $webinar_data->auto_video_url2 ) ) ) {
 					
 					$cta_position_default = 'outer';
 					$cta_position_allowed = 'outer';
@@ -2314,7 +2314,7 @@ document.addEventListener('click',function(e){
 		$additional_autoactions_js = array();
 
 		if ( 'evergreen' === $webinar_type ) {
-			if ( 'time' === trim($webinar_data->auto_action) && ( ! empty( $webinar_data->webinar_iframe_source ) || ! empty( $webinar_data->auto_video_url ) ) ) {
+			if ( 'time' === trim($webinar_data->auto_action) && ( ! empty( $webinar_data->webinar_iframe_source ) || ! empty( $webinar_data->auto_video_url ) || ! empty( $webinar_data->auto_video_url2 ) ) ) {
 					
 					$cta_position_default = 'outer';
 					$cta_position_allowed = 'outer';

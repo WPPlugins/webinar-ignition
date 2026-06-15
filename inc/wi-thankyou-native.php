@@ -238,12 +238,21 @@ if ( ! function_exists( 'wi_ty_native_enqueue_assets' ) ) {
 			$_wi_ty_wd = WebinarignitionManager::webinarignition_get_webinar_data( $cid );
 			$custom_ty_slot = is_object( $_wi_ty_wd ) && ! empty( $_wi_ty_wd->custom_thankyou_page ) && (int) $_wi_ty_wd->custom_thankyou_page === $post_id;
 		}
-		if ( ! $dedicated_ty && ! $custom_ty_slot ) {
+		$admin_ty_preview_surface = function_exists( 'wi_ty_post_is_admin_preview_surface' )
+			? (int) wi_ty_post_is_admin_preview_surface( $post_id )
+			: 0;
+		if ( $admin_ty_preview_surface > 0 ) {
+			$cid = $admin_ty_preview_surface;
+		}
+		if ( ! $dedicated_ty && ! $custom_ty_slot && $admin_ty_preview_surface <= 0 ) {
 			return;
 		}
 		$wi_ty_public = function_exists( 'wi_ty_native_is_confirmed_ty_request' ) && wi_ty_native_is_confirmed_ty_request();
 		$wi_ty_shell  = $cid && wi_ty_native_should_use_gutenberg_shell( $cid ) && wi_ty_native_post_has_content( $post_id );
-		if ( ! $cid || ( ! $wi_ty_public && ! $wi_ty_shell ) ) {
+		$wi_ty_admin_preview = $admin_ty_preview_surface > 0
+			&& class_exists( 'WebinarignitionManager' )
+			&& WebinarignitionManager::webinarignition_url_is_preview_page();
+		if ( ! $cid || ( ! $wi_ty_public && ! $wi_ty_shell && ! $wi_ty_admin_preview ) ) {
 			return;
 		}
 		if ( ! class_exists( 'WebinarignitionManager' ) ) {
@@ -312,6 +321,9 @@ if ( ! function_exists( 'wi_ty_native_body_class' ) ) {
 		if ( ! $cid && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
 			$cid = (int) wi_ty_resolve_campaign_id_for_post( $post_id );
 		}
+		if ( ! $cid && function_exists( 'wi_ty_post_is_admin_preview_surface' ) ) {
+			$cid = (int) wi_ty_post_is_admin_preview_surface( $post_id );
+		}
 
 		$wi_ty_public = function_exists( 'wi_ty_native_is_confirmed_ty_request' ) && wi_ty_native_is_confirmed_ty_request();
 		$wi_ty_shell  = $cid
@@ -335,6 +347,15 @@ if ( ! function_exists( 'wi_ty_native_body_class' ) ) {
 			// in webinarignition_thank_you_page_scripts so ty-gutenberg.css selectors apply.
 			$wd = WebinarignitionManager::webinarignition_get_webinar_data( $cid );
 			if ( is_object( $wd ) && ! empty( $wd->custom_thankyou_page ) && (int) $wd->custom_thankyou_page === $post_id ) {
+				$apply_ty_gb_classes = true;
+			}
+			if (
+				! $apply_ty_gb_classes
+				&& function_exists( 'wi_ty_post_is_admin_preview_surface' )
+				&& (int) wi_ty_post_is_admin_preview_surface( $post_id ) === (int) $cid
+				&& class_exists( 'WebinarignitionManager' )
+				&& WebinarignitionManager::webinarignition_url_is_preview_page()
+			) {
 				$apply_ty_gb_classes = true;
 			}
 		}

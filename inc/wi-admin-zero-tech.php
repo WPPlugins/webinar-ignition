@@ -553,8 +553,9 @@ function wi_setup_checklist_preflight_hint_html( $webinar_id ) {
 	$pct_display = null === $score ? '—' : ( (string) $score . '%' );
 	$pct_span    = '<span id="wi-setup-preflight-pct" data-wi-preflight-threshold="' . esc_attr( (string) $threshold ) . '">' . esc_html( $pct_display ) . '</span>';
 	return sprintf(
-		/* translators: %s: current preflight percentage (may include HTML span). */
-		__( 'Preflight needs to be over 90%% to complete this step. At the moment it is %s.', 'webinar-ignition' ),
+		/* translators: 1: preflight threshold (e.g. 90%), 2: current preflight percentage (may include HTML span). */
+		__( 'Preflight needs to be over %1$s to complete this step. At the moment it is %2$s.', 'webinar-ignition' ),
+		'90%',
 		$pct_span
 	);
 }
@@ -797,6 +798,20 @@ function wi_setup_checklist_set_manual_done( $webinar_id, $step_id, $done ) {
 	$stored              = wi_setup_checklist_get_manual_done( $webinar_id );
 	$stored[ $step_id ]  = (bool) $done;
 	update_option( 'wi_setup_checklist_manual_' . $webinar_id, $stored, false );
+
+	if ( $done ) {
+		$is_complete = false;
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+			if ( is_object( $webinar_data ) ) {
+				$items    = wi_setup_checklist_get_items( $webinar_id, $webinar_data, null, true );
+				$manual   = wi_setup_checklist_get_manual_done( $webinar_id );
+				$progress = wi_setup_checklist_progress_counts( $items, $manual );
+				$is_complete = $progress['required_total'] > 0 && $progress['required_done'] >= $progress['required_total'];
+			}
+		}
+		do_action( 'wi_usage_insights_checklist_changed', $webinar_id, $step_id, true, $is_complete );
+	}
 }
 
 /**

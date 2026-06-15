@@ -85,7 +85,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 					<div id="no-autoplay-block" style="display: none;">
 						<div id="mobile-overlay" type="button" name="button"></div>
 						<img id="mobile-play-button" src="<?php 
-        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.png' );
+        echo esc_url( WEBINARIGNITION_URL . 'images/play-button.svg' );
         ?>"
 							alt=""/>
 						<span id="mobile-play-button-text">

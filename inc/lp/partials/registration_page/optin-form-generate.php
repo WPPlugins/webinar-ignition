@@ -110,15 +110,19 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 // Add hidden fields for webinar ID and type so each form can work independently
 $webinar_type = ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
 
-// Get the thank you page URL via canonical resolver (custom_thankyou_page + default TY).
-$thankYouPageUrl = class_exists( 'WebinarignitionManager' )
-	? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' )
-	: '';
-if ( '' === (string) $thankYouPageUrl ) {
-	$thankYouPageUrl = $webinar_data->webinar_permalink;
+// Get the thank you page URL via canonical builder (engine-aware, never Reg SC page).
+if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
+	$thankYouPageUrl = wi_url_thankyou_base_for_auto_register( $webinar_data );
+} else {
+	$thankYouPageUrl = class_exists( 'WebinarignitionManager' )
+		? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' )
+		: '';
+	if ( '' === (string) $thankYouPageUrl ) {
+		$thankYouPageUrl = $webinar_data->webinar_permalink;
+	}
+	$thankYouPageUrl = ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? "$thankYouPageUrl&" : "$thankYouPageUrl?" );
+	$thankYouPageUrl = $thankYouPageUrl . 'confirmed';
 }
-$thankYouPageUrl = ( ( strpos( $thankYouPageUrl, '?' ) !== false ) ? "$thankYouPageUrl&" : "$thankYouPageUrl?" );
-$thankYouPageUrl = $thankYouPageUrl . 'confirmed';
 
 $useCustomThankYouUrl = false;
 if ( isset( $webinar_data->custom_ty_url_state ) && $webinar_data->custom_ty_url_state === 'show' && ! empty( $webinar_data->custom_ty_url ) ) {

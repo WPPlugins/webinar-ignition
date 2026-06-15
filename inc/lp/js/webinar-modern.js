@@ -7056,9 +7056,173 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     }
   }
 
+  function wiIsWebinarFooterFullyVisible() {
+    var footer = getById('webinarFooter');
+    if (!footer) {
+      return false;
+    }
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var fr = footer.getBoundingClientRect();
+    return fr.top >= 0 && fr.bottom <= vh + 2;
+  }
+
+  function applyLiveRoomFillMode() {
+    if ($('.wi-high-capacity-gb-shortcode-shell').length) {
+      return false;
+    }
+    var content = getById('webinarContent');
+    if (!content) {
+      return false;
+    }
+    if (!isBreakpointUp('lg')) {
+      content.classList.remove('wi-room-fill');
+      content.style.setProperty('--wi-room-fill', '0');
+      return false;
+    }
+    var shouldFill = wiIsWebinarFooterFullyVisible();
+    if (shouldFill) {
+      content.classList.add('wi-room-fill');
+      content.style.setProperty('--wi-room-fill', '1');
+    } else {
+      content.classList.remove('wi-room-fill');
+      content.style.setProperty('--wi-room-fill', '0');
+    }
+    window.requestAnimationFrame(function () {
+      syncFillModeIframeHeights();
+    });
+    return shouldFill;
+  }
+
+  window.applyLiveRoomFillMode = applyLiveRoomFillMode;
+
+  function isLiveRoomFillMode() {
+    var content = getById('webinarContent');
+    if (content && content.classList.contains('wi-room-fill')) {
+      return true;
+    }
+    if (content && window.getComputedStyle) {
+      var fillVar = window.getComputedStyle(content).getPropertyValue('--wi-room-fill');
+      if (fillVar && String(fillVar).trim() === '1') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  window.isLiveRoomFillMode = isLiveRoomFillMode;
+
+  function syncFillModeIframeHeights(context) {
+    if (!isLiveRoomFillMode()) {
+      return;
+    }
+    var ctx = context || 'all';
+    if (ctx === 'all' || ctx === 'sidebar') {
+      var selector = '#webinarTabsContent .wi-tab-pane.active, #webinarSidebar .wi-tab-pane.active, #webinarSidebarSlot .wi-tab-pane.active';
+      $(selector).each(function () {
+        var pane = this;
+        var $pane = $(pane);
+        if ($pane.find('#chatQA, #askQArea').length) {
+          return;
+        }
+        var slotMax = getSidebarCtaSlotMax(pane);
+        pane.style.setProperty('--wi-sidebar-cta-max-h', slotMax + 'px');
+        pane.style.setProperty('display', 'flex', 'important');
+        pane.style.setProperty('flex-direction', 'column', 'important');
+        pane.style.setProperty('align-items', 'stretch', 'important');
+        pane.style.setProperty('overflow', 'hidden', 'important');
+        pane.style.setProperty('overflow-y', 'hidden', 'important');
+        pane.classList.remove('wi-fill-same-origin-iframe');
+        if (wiPaneHasCrossOriginIframe(pane)) {
+          pane.style.setProperty('justify-content', 'stretch', 'important');
+          pane.style.setProperty('height', slotMax + 'px', 'important');
+          pane.style.setProperty('max-height', slotMax + 'px', 'important');
+          pane.style.setProperty('min-height', '0', 'important');
+          var chainSel = '.timedUnderArea, .additional_autoaction_item, .orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]';
+          $pane.find(chainSel).each(function () {
+            this.style.setProperty('flex', '1 1 0', 'important');
+            this.style.setProperty('min-height', '0', 'important');
+            this.style.setProperty('height', '100%', 'important');
+            this.style.setProperty('max-height', 'none', 'important');
+            this.style.setProperty('display', 'flex', 'important');
+            this.style.setProperty('flex-direction', 'column', 'important');
+            this.style.setProperty('overflow-y', 'hidden', 'important');
+          });
+          wiApplyCrossOriginFillIframeChain(pane, slotMax);
+        } else {
+          pane.classList.add('wi-fill-same-origin-iframe');
+          pane.style.setProperty('justify-content', 'flex-end', 'important');
+          pane.style.setProperty('height', 'auto', 'important');
+          pane.style.setProperty('max-height', slotMax + 'px', 'important');
+          pane.style.setProperty('min-height', '0', 'important');
+          pane.style.setProperty('overflow-y', 'visible', 'important');
+          var chainSelCompact = '.timedUnderArea, .additional_autoaction_item, .orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]';
+          $pane.find(chainSelCompact).each(function () {
+            this.style.setProperty('flex', '0 0 auto', 'important');
+            this.style.setProperty('min-height', '0', 'important');
+            this.style.setProperty('height', 'auto', 'important');
+            this.style.setProperty('max-height', slotMax + 'px', 'important');
+            this.style.setProperty('display', 'flex', 'important');
+            this.style.setProperty('flex-direction', 'column', 'important');
+            this.style.setProperty('overflow-y', 'visible', 'important');
+          });
+          $pane.find('iframe').each(function () {
+            var ifr = this;
+            var area = pane.querySelector('.timedUnderArea, .additional_autoaction_item, [id^="orderBTNCopy"]');
+            syncWiCtaAdvancedIframeHeight(ifr, 120, slotMax, area);
+          });
+        }
+      });
+    }
+    if (ctx === 'all' || ctx === 'overlay') {
+      var slotPx = computeLiveOverlayCtaMaxHeightPx();
+      document.querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus').forEach(function (hippo) {
+        var copy = hippo.querySelector('[id^="orderBTNCopy"]');
+        if (!copy) {
+          return;
+        }
+        var btnArea = hippo.querySelector('[id^="orderBTNArea"]');
+        var btnH = btnArea ? Math.ceil(btnArea.getBoundingClientRect().height) : 0;
+        var copySlotPx = Math.max(120, slotPx - btnH);
+        copy.style.flex = '1 1 0';
+        copy.style.minHeight = '0';
+        copy.style.height = copySlotPx + 'px';
+        copy.style.maxHeight = copySlotPx + 'px';
+        copy.style.overflow = 'hidden';
+        copy.style.display = 'flex';
+        copy.style.flexDirection = 'column';
+        copy.style.alignItems = 'stretch';
+        copy.querySelectorAll(':scope > div').forEach(function (wrap) {
+          wrap.style.flex = '1 1 0';
+          wrap.style.minHeight = '0';
+          wrap.style.display = 'flex';
+          wrap.style.flexDirection = 'column';
+          wrap.style.alignItems = 'stretch';
+          wrap.style.width = '100%';
+          wrap.style.height = '100%';
+          wrap.style.maxHeight = '100%';
+        });
+        copy.querySelectorAll('iframe').forEach(function (ifr) {
+          ifr.removeAttribute('height');
+          ifr.style.boxSizing = 'border-box';
+          ifr.style.width = '100%';
+          if (!wiIsCrossOriginTabIframe(ifr)) {
+            ifr.style.flex = '0 0 auto';
+            ifr.style.minHeight = '0';
+            ifr.style.height = 'auto';
+            ifr.style.maxHeight = 'none';
+          }
+        });
+        wiApplyCrossOriginFillIframeChain(copy, copySlotPx);
+      });
+    }
+  }
+  window.syncFillModeIframeHeights = syncFillModeIframeHeights;
+
+
   function setWebinarPageDimensions() {
     syncAdminBarOffset();
     responsiveClasses();
+    applyLiveRoomFillMode();
     setContentHeight();
     if ($('#webinarTabs li:visible').length > 0) {
       setTabContentHeight();
@@ -7069,6 +7233,9 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     applyManualHiddenOverlayCtas();
     setStackedQaChatMessagesMaxHeight();
     setSidebarCtaPaneHeights();
+    if (isLiveRoomFillMode()) {
+      syncFillModeIframeHeights();
+    }
   }
 
   function applyManualHiddenOverlayCtas() {
@@ -7157,7 +7324,134 @@ return;
     }
   }
 
+  function isWiCtaAdvancedIframe(el) {
+    return !!(el && el.id && el.id.indexOf('wi-cta-') === 0);
+  }
+
+  function getSidebarCtaSlotMax(pane) {
+    if (!pane) {
+      return Math.max(160, getContentHeight());
+    }
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var footerHeight = getFooterHeight();
+    var tabsH = 0;
+    var tabs = getById('webinarTabs');
+    if (tabs && $(tabs).find('li:visible').length) {
+      tabsH = actualHeight(tabs, false);
+    }
+    var rect = pane.getBoundingClientRect();
+    var fromTop = Math.max(0, rect.top);
+    var slot = Math.floor(vh - fromTop - footerHeight - 12);
+    var contentSlot = Math.max(160, getContentHeight() - tabsH);
+    return Math.max(160, Math.min(slot, contentSlot));
+  }
+
+  function fitWiCtaSidebarShell(areaEl, iframeEl, slotMax) {
+    if (!areaEl) {
+      return;
+    }
+    var maxH = slotMax || getSidebarCtaSlotMax(areaEl.closest('.wi-tab-pane') || areaEl);
+    if (isLiveRoomFillMode()) {
+      areaEl.style.setProperty('flex', '1 1 0', 'important');
+      areaEl.style.setProperty('height', maxH + 'px', 'important');
+      areaEl.style.setProperty('min-height', '0', 'important');
+      areaEl.style.setProperty('max-height', maxH + 'px', 'important');
+      areaEl.style.setProperty('overflow-y', 'hidden', 'important');
+      var copyFill = areaEl.querySelector('.orderBTNCopy, [id^="orderBTNCopy"]');
+      if (copyFill) {
+        copyFill.style.setProperty('flex', '1 1 0', 'important');
+        copyFill.style.setProperty('height', '100%', 'important');
+        copyFill.style.setProperty('min-height', '0', 'important');
+        copyFill.style.setProperty('max-height', 'none', 'important');
+        copyFill.style.setProperty('overflow-y', 'hidden', 'important');
+      }
+      if (iframeEl) {
+        if (wiIsCrossOriginTabIframe(iframeEl)) {
+          iframeEl.style.setProperty('height', maxH + 'px', 'important');
+          iframeEl.style.setProperty('min-height', maxH + 'px', 'important');
+          iframeEl.style.setProperty('max-height', maxH + 'px', 'important');
+          if (iframeEl.id) {
+            window['resizeCallback' + iframeEl.id] = function () {};
+          }
+        } else {
+          iframeEl.style.setProperty('height', '100%', 'important');
+          iframeEl.style.setProperty('min-height', '0', 'important');
+          iframeEl.style.removeProperty('max-height');
+        }
+      }
+      return;
+    }
+    var iframeH = 0;
+    if (iframeEl) {
+      iframeH = Math.ceil(iframeEl.getBoundingClientRect().height);
+      if (iframeH < 40 && iframeEl.offsetHeight) {
+        iframeH = iframeEl.offsetHeight;
+      }
+    }
+    if (iframeH < 60) {
+      iframeH = 60;
+    }
+    var shellH = Math.min(maxH, iframeH);
+    areaEl.style.setProperty('height', shellH + 'px', 'important');
+    areaEl.style.setProperty('min-height', '0', 'important');
+    areaEl.style.setProperty('max-height', maxH + 'px', 'important');
+    areaEl.style.setProperty('overflow-y', shellH >= maxH - 2 ? 'auto' : 'visible', 'important');
+    var copy = areaEl.querySelector('.orderBTNCopy, [id^="orderBTNCopy"]');
+    if (copy) {
+      copy.style.setProperty('height', 'auto', 'important');
+      copy.style.setProperty('min-height', '0', 'important');
+      copy.style.setProperty('max-height', maxH + 'px', 'important');
+      copy.style.setProperty('overflow-y', 'visible', 'important');
+    }
+  }
+
+  function syncWiCtaAdvancedIframeHeight(iframeEl, minHeight, slotMax, areaEl) {
+    if (!iframeEl || !isWiCtaAdvancedIframe(iframeEl)) {
+      return;
+    }
+    var slotPx = slotMax || getSidebarCtaSlotMax(areaEl ? (areaEl.closest('.wi-tab-pane') || areaEl) : null);
+    if (isLiveRoomFillMode() && wiIsCrossOriginTabIframe(iframeEl) && slotPx > 0) {
+      iframeEl.removeAttribute('height');
+      iframeEl.style.setProperty('width', '100%', 'important');
+      iframeEl.style.setProperty('height', slotPx + 'px', 'important');
+      iframeEl.style.setProperty('min-height', slotPx + 'px', 'important');
+      iframeEl.style.setProperty('max-height', slotPx + 'px', 'important');
+      iframeEl.style.setProperty('flex', '1 1 0', 'important');
+      if (iframeEl.id) {
+        window['resizeCallback' + iframeEl.id] = function () {};
+      }
+      if (areaEl) {
+        fitWiCtaSidebarShell(areaEl, iframeEl, slotPx);
+      }
+      return;
+    }
+    var minH = minHeight || 120;
+    iframeEl.removeAttribute('height');
+    iframeEl.style.setProperty('width', '100%', 'important');
+    iframeEl.style.setProperty('min-height', minH + 'px', 'important');
+    iframeEl.style.removeProperty('max-height');
+    iframeEl.style.setProperty('height', 'auto', 'important');
+    if (typeof window.aiResizeIframe === 'function') {
+      window.aiResizeIframe(iframeEl, 'false', String(minH));
+    }
+    if (areaEl && slotMax) {
+      window['resizeCallback' + iframeEl.id] = function () {
+        fitWiCtaSidebarShell(areaEl, iframeEl, slotMax);
+      };
+      setTimeout(function () {
+        fitWiCtaSidebarShell(areaEl, iframeEl, slotMax);
+      }, 0);
+      setTimeout(function () {
+        fitWiCtaSidebarShell(areaEl, iframeEl, slotMax);
+      }, 450);
+    }
+  }
+
   function setSidebarCtaPaneHeights() {
+    if (isLiveRoomFillMode()) {
+      syncFillModeIframeHeights('sidebar');
+      return;
+    }
     var vh = window.innerHeight || document.documentElement.clientHeight || 800;
     var footerHeight = getFooterHeight();
     var selector = '#webinarTabsContent .wi-tab-pane.active, #webinarSidebar .wi-tab-pane.active, #webinarSidebarSlot .wi-tab-pane.active';
@@ -7169,21 +7463,83 @@ return;
         return;
       }
 
-      var area = null;
-      if (pane.matches && pane.matches('.timedUnderArea, .additional_autoaction_item, [id^="orderBTNSidebar"]')) {
-        area = pane;
-      } else {
-        area = pane.querySelector('.timedUnderArea, .additional_autoaction_item, [id^="orderBTNSidebar"]');
-      }
+      var area = pane.querySelector('.timedUnderArea, .additional_autoaction_item, [id^="orderBTNSidebar"]');
       if (!area) {
+        if (typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout()) {
+          var emptyStackSlot = wiGetStackedSidebarSlotPx();
+          pane.style.setProperty('height', emptyStackSlot + 'px', 'important');
+          pane.style.setProperty('max-height', emptyStackSlot + 'px', 'important');
+          pane.style.setProperty('display', 'block', 'important');
+          pane.style.setProperty('overflow-y', 'auto', 'important');
+          pane.style.setProperty('overflow-x', 'hidden', 'important');
+          pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+        }
         return;
       }
 
+      var wiCtaIframe = area.querySelector('iframe[id^="wi-cta-"]');
       var hasIframe = !!area.querySelector('iframe, embed, object');
+      var slotMax = (typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout())
+        ? wiGetStackedSidebarSlotPx()
+        : getSidebarCtaSlotMax(pane);
       var rect = pane.getBoundingClientRect();
       var available = Math.floor(vh - Math.max(0, rect.top) - footerHeight - 18);
       if (available < 180) {
         available = Math.floor(Math.max(180, vh * 0.42));
+      }
+      available = Math.max(available, slotMax);
+
+      if (wiCtaIframe) {
+        var contentFillPane = getById('webinarContent');
+        var paneFill = !!(contentFillPane && contentFillPane.classList.contains('wi-room-fill'));
+        pane.style.setProperty('--wi-sidebar-cta-max-h', slotMax + 'px');
+        if (typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout()) {
+          pane.style.setProperty('display', 'block', 'important');
+          pane.style.removeProperty('flex-direction');
+          pane.style.removeProperty('justify-content');
+          pane.style.removeProperty('align-items');
+          pane.style.setProperty('height', slotMax + 'px', 'important');
+          pane.style.setProperty('max-height', slotMax + 'px', 'important');
+          pane.style.setProperty('min-height', '0', 'important');
+          pane.style.setProperty('overflow-y', 'auto', 'important');
+          pane.style.setProperty('overflow-x', 'hidden', 'important');
+          pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+          pane.style.removeProperty('overflow');
+          area.style.setProperty('height', 'auto', 'important');
+          area.style.setProperty('max-height', 'none', 'important');
+          area.style.setProperty('overflow-y', 'visible', 'important');
+        } else if (paneFill) {
+          pane.style.setProperty('display', 'flex', 'important');
+          pane.style.setProperty('flex-direction', 'column', 'important');
+          pane.style.setProperty('justify-content', 'flex-end', 'important');
+          pane.style.setProperty('align-items', 'stretch', 'important');
+          pane.style.setProperty('height', slotMax + 'px', 'important');
+          pane.style.setProperty('max-height', slotMax + 'px', 'important');
+          pane.style.setProperty('min-height', '0', 'important');
+          pane.style.setProperty('overflow', 'hidden', 'important');
+          pane.style.setProperty('overflow-y', 'hidden', 'important');
+        } else {
+          pane.style.setProperty('height', 'auto', 'important');
+          pane.style.setProperty('max-height', 'none', 'important');
+          pane.style.removeProperty('overflow');
+        }
+
+        area.style.setProperty('box-sizing', 'border-box');
+        area.style.setProperty('flex', '0 0 auto', 'important');
+        area.style.setProperty('height', 'auto', 'important');
+        area.style.setProperty('min-height', '0', 'important');
+        area.style.setProperty('max-height', slotMax + 'px', 'important');
+        area.style.removeProperty('overflow-y');
+
+        $pane.find('.orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]').each(function () {
+          this.style.setProperty('flex', '0 0 auto', 'important');
+          this.style.setProperty('height', 'auto', 'important');
+          this.style.setProperty('min-height', '0', 'important');
+          this.style.setProperty('max-height', slotMax + 'px', 'important');
+          this.style.setProperty('overflow-y', 'visible', 'important');
+        });
+        syncWiCtaAdvancedIframeHeight(wiCtaIframe, 120, (paneFill && !(typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout())) ? slotMax : null, area);
+        return;
       }
 
       pane.style.setProperty('height', 'auto', 'important');
@@ -7205,10 +7561,14 @@ return;
         return;
       }
 
-      var usable = Math.max(240, available);
+      var minIframeHeight = getWiVideoIntegrationMode() === '100_ms_integration'
+        ? Math.max(360, Math.floor(vh * 0.44))
+        : Math.max(320, Math.floor(vh * 0.38));
+      var usable = Math.max(240, Math.min(available, minIframeHeight));
       area.style.setProperty('min-height', usable + 'px', 'important');
 
-      $pane.find('.orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]').each(function () {
+      var copySelector = '.orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]';
+      $pane.find(copySelector).each(function () {
         this.style.setProperty('min-height', usable + 'px', 'important');
         this.style.setProperty('max-height', available + 'px', 'important');
         this.style.setProperty('overflow-y', 'auto', 'important');
@@ -7259,6 +7619,7 @@ return;
   $(document).on('ready', function () {
     // console.log('on Document Ready');
 
+    wiGuardAiResizeIframeForFillMode();
     syncAdminBarOffset();
 
     setWebinarPageDimensions();
@@ -7368,6 +7729,7 @@ return;
   });
 
   let resize_timeout = null; // Declare timeout outside
+  let fill_mode_timeout = null;
   function wiScheduleLayoutAfterResize() {
     if (resize_timeout) clearTimeout(resize_timeout);
     // #A003/#A005 — short debounce; same path for resize, rotation, visualViewport (#address bar).
@@ -7376,11 +7738,25 @@ return;
       setTabContentHeight();
     }, 100);
   }
+  function wiScheduleLiveRoomFillMode() {
+    if (fill_mode_timeout) clearTimeout(fill_mode_timeout);
+    fill_mode_timeout = setTimeout(function () {
+      var content = getById('webinarContent');
+      var hadFill = !!(content && content.classList.contains('wi-room-fill'));
+      applyLiveRoomFillMode();
+      var hasFill = !!(content && content.classList.contains('wi-room-fill'));
+      if (hadFill !== hasFill) {
+        setWebinarPageDimensions();
+      }
+    }, 50);
+  }
   $(window).on('resize', wiScheduleLayoutAfterResize);
   window.addEventListener('orientationchange', wiScheduleLayoutAfterResize);
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', wiScheduleLayoutAfterResize);
+    window.visualViewport.addEventListener('resize', wiScheduleLiveRoomFillMode);
   }
+  wiGuardAiResizeIframeForFillMode();
 
   /**
    * Single source for live overlay CTA max-height (keep in sync with assets/webinarignition-cta-live-frontend.js).
@@ -7388,44 +7764,45 @@ return;
    * inflated heights made overlay CTAs taller than the actual player.
    */
   function computeLiveOverlayCtaMaxHeightPx() {
-    /** Match CSS `.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea { top: 20px }` — same inset at bottom so the card floats with even gutters (#A723). */
-    var overlayInset = 20;
-    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
-    var videoCol = document.querySelector('.webinarVideoCtaCombined > .webinarVideo');
-    var vidBox = getById('vidBox');
-
-    var colRect = videoCol ? videoCol.getBoundingClientRect() : null;
-    var vidRect = vidBox ? vidBox.getBoundingClientRect() : null;
-
-    var anchorTop = 0;
-    if (colRect) {
-      anchorTop = Math.max(0, colRect.top);
-    } else if (vidRect) {
-      anchorTop = Math.max(0, vidRect.top);
+    /** #P16 — full content slot when .wi-room-fill; else video column height. */
+    var content = getById('webinarContent');
+    var isFill = !!(content && content.classList.contains('wi-room-fill'));
+    var slotPx = 200;
+    if (typeof wiIsNativeFileStackLayout === 'function' && wiIsNativeFileStackLayout()) {
+      slotPx = wiGetNativeFileStackVideoHeightPx();
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.style.setProperty('--wi-live-overlay-cta-slot-px', slotPx + 'px');
+      }
+      return slotPx;
     }
-
-    var colH = colRect ? colRect.height : 0;
-    var vidH = vidRect ? vidRect.height : 0;
-    var vidOffset = vidBox ? vidBox.offsetHeight : 0;
-    var videoPixelH = Math.max(colH || 0, vidH || 0, vidOffset || 0);
-
-    var toViewportBottom = vh - anchorTop - overlayInset - overlayInset;
-    var insideStack =
-      videoPixelH > 80
-        ? Math.max(120, videoPixelH - overlayInset - overlayInset)
-        : Math.max(220, toViewportBottom * 0.85);
-
-    var toFooter = toViewportBottom;
-    var footer = document.getElementById('webinarFooter');
-    if (footer && colRect) {
-      var fr = footer.getBoundingClientRect();
-      if (fr.top < colRect.bottom - 2 && fr.top > anchorTop + overlayInset + 24) {
-        toFooter = Math.max(120, fr.top - anchorTop - overlayInset - overlayInset);
+    if (isFill) {
+      if (!isBreakpointUp('lg')) {
+        var mobileVideoCol = document.querySelector('.webinarVideoCtaCombined > .webinarVideo') || getById('webinarVideo');
+        if (mobileVideoCol) {
+          slotPx = Math.max(200, Math.floor(mobileVideoCol.getBoundingClientRect().height));
+        } else {
+          slotPx = Math.max(200, Math.floor(getContentHeight() * 0.5));
+        }
+      } else {
+        slotPx = Math.max(200, Math.floor(getContentHeight()));
+        var footer = getById('webinarFooter');
+        if (content && footer) {
+          var cr = content.getBoundingClientRect();
+          var fr = footer.getBoundingClientRect();
+          var measured = Math.floor(fr.top - cr.top);
+          if (measured > 160) {
+            slotPx = measured;
+          }
+        }
+      }
+    } else {
+      var videoCol = document.querySelector('.webinarVideoCtaCombined > .webinarVideo') || getById('webinarVideo');
+      if (videoCol) {
+        slotPx = Math.max(200, Math.floor(videoCol.getBoundingClientRect().height));
+      } else {
+        slotPx = Math.max(200, Math.floor(getContentHeight() * 0.5));
       }
     }
-
-    var cap = Math.min(toViewportBottom, toFooter, insideStack);
-    var slotPx = Math.max(200, Math.floor(cap));
     if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.style.setProperty(
         '--wi-live-overlay-cta-slot-px',
@@ -7442,6 +7819,10 @@ return;
    * iframes often ignore flex-grow; Advanced iFrame may wrap the tag in a div — stretch both.
    */
   function syncLiveOverlayCtaIframeHeights() {
+    if (isLiveRoomFillMode()) {
+      syncFillModeIframeHeights('overlay');
+      return;
+    }
     var hippos = document.querySelectorAll(
       '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus'
     );
@@ -7486,19 +7867,37 @@ return;
   window.syncLiveOverlayCtaIframeHeights = syncLiveOverlayCtaIframeHeights;
 
   function setOverlayCtaHeight() {
+    var contentEl = getById('webinarContent');
+    var isFill = !!(contentEl && contentEl.classList.contains('wi-room-fill'));
     var availableHeight = computeLiveOverlayCtaMaxHeightPx();
     var hippoSel = '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus';
     var $hippo = $(hippoSel);
 
-    $hippo.css({
-      'max-height': availableHeight + 'px',
-      'min-height': availableHeight + 'px',
-      height: availableHeight + 'px',
-      overflow: 'hidden',
-      display: 'flex',
-      'flex-direction': 'column',
-      'align-items': 'stretch',
-    });
+    if (isFill) {
+      $hippo.css({
+        top: '0',
+        bottom: '0',
+        'max-height': availableHeight + 'px',
+        'min-height': availableHeight + 'px',
+        height: availableHeight + 'px',
+        overflow: 'hidden',
+        display: 'flex',
+        'flex-direction': 'column',
+        'align-items': 'stretch',
+      });
+    } else {
+      $hippo.css({
+        top: '',
+        bottom: '',
+        'max-height': availableHeight + 'px',
+        'min-height': '0',
+        height: 'auto',
+        overflow: 'hidden',
+        display: 'flex',
+        'flex-direction': 'column',
+        'align-items': 'stretch',
+      });
+    }
     $hippo.attr('data-wi-overlay-slot-px', String(availableHeight));
 
     $hippo.each(function () {
@@ -7532,7 +7931,33 @@ return;
       });
     });
 
-    var legacy = $('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea').not('.hippopotemus');
+    var evergreenOverlays = document.querySelectorAll(
+      '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab'
+    );
+    var overlayCopyMax = Math.max(180, availableHeight - 48);
+    evergreenOverlays.forEach(function (area) {
+      area.style.maxHeight = availableHeight + 'px';
+      area.style.overflow = 'hidden';
+      var copy = area.querySelector('[id^="overlayOrderBTNCopy"]');
+      if (!copy) {
+        return;
+      }
+      var btnArea = area.querySelector('[id^="overlayOrderBTNArea"]');
+      var btnH = btnArea ? Math.ceil(btnArea.getBoundingClientRect().height) : 0;
+      var iframeSlot = Math.max(180, overlayCopyMax - btnH);
+      copy.style.maxHeight = iframeSlot + 'px';
+      copy.style.overflowY = 'auto';
+      copy.style.display = 'block';
+      var iframe = copy.querySelector('iframe');
+      if (iframe && area.classList.contains('active')) {
+        iframe.removeAttribute('height');
+        iframe.style.height = iframeSlot + 'px';
+        iframe.style.width = '100%';
+        iframe.style.visibility = 'visible';
+      }
+    });
+
+    var legacy = $('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea').not('.hippopotemus').not('.timedUnderAreaOverlay');
     var contentMaxHeight = Math.max(140, availableHeight - 72);
     legacy.css({
       'max-height': availableHeight + 'px',
@@ -7541,7 +7966,7 @@ return;
     });
 
     var legacyAreas = document.querySelectorAll(
-      '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea:not(.hippopotemus)'
+      '.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea:not(.hippopotemus):not(.timedUnderAreaOverlay)'
     );
     legacyAreas.forEach(function (area) {
       var iframe = area.querySelector('iframe');
@@ -7596,6 +8021,156 @@ return;
       return false;
     }
     return !!document.querySelector('.wi-embed-lang-wrap iframe, #vidBox .wi-embed-lang-player iframe, #vidBox iframe');
+  }
+
+
+  function wiIsNativeFileVidbox() {
+    if ($('#vidBox .youtube-video-container').length) {
+      return false;
+    }
+    if (typeof wiIsEmbeddedVidbox === 'function' && wiIsEmbeddedVidbox()) {
+      return false;
+    }
+    if (document.querySelector('#wi-hms-root iframe, #vidBox.wi-100ms-vidbox iframe')) {
+      return false;
+    }
+    if (document.querySelector('#autoReplay, #vidBox.vidBoxjs, #vidBox > video, #webinarVideo video')) {
+      return true;
+    }
+    if (typeof getWiVideoIntegrationMode === 'function' && getWiVideoIntegrationMode() === '100_ms_integration') {
+      return false;
+    }
+    return false;
+  }
+
+  function wiIsStackedVideoLayout() {
+    return !isBreakpointUp('lg');
+  }
+
+  function wiGetNativeFileStackVideoHeightPx() {
+    var stackVideoCol = document.querySelector('.webinarVideoCtaCombined > .webinarVideo') || getById('webinarVideo');
+    var stackWidth = stackVideoCol ? actualWidth(stackVideoCol, false) : getViewPort().width;
+    var stackAspect = wiDetectVideoAspect();
+    if (!stackAspect || stackAspect <= 0 || !isFinite(stackAspect)) {
+      stackAspect = 16 / 9;
+    }
+    return Math.max(180, Math.round(stackWidth / stackAspect));
+  }
+
+  function wiIsNativeFileStackLayout() {
+    return typeof wiIsNativeFileVidbox === 'function' && wiIsNativeFileVidbox()
+      && typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout();
+  }
+
+  function wiGetStackedSidebarSlotPx() {
+    var tabsH = 0;
+    var tabs = getById('webinarTabs');
+    if (tabs && $(tabs).find('li:visible').length) {
+      tabsH = actualHeight(tabs, false);
+    }
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    var videoCol = getById('webinarVideo');
+    var videoH = videoCol ? Math.max(0, Math.round(videoCol.getBoundingClientRect().height)) : 0;
+    if (videoH < 120 && typeof wiIsNativeFileVidbox === 'function' && wiIsNativeFileVidbox() && typeof wiGetNativeFileStackVideoHeightPx === 'function') {
+      videoH = wiGetNativeFileStackVideoHeightPx();
+    }
+    var slot = Math.floor(vh - getHeaderHeight() - getFooterHeight() - videoH - tabsH - 12);
+    return Math.max(200, slot);
+  }
+
+  function wiGetNativeFileStackSidebarSlotPx() {
+    return wiGetStackedSidebarSlotPx();
+  }
+
+  function wiApplyStackedTabContentHeight() {
+    var sidebarSlot = wiGetStackedSidebarSlotPx();
+    var webinarTabsContent = getById('webinarTabsContent');
+    css(webinarTabsContent, 'height', 'auto');
+    css('.webinarTabsContent-inner', 'height', 'auto');
+    css('.wi-tab-content', 'height', 'auto');
+    $('.wi-tab-content').css('max-height', sidebarSlot + 'px');
+    $('.wi-tab-content .wi-tab-pane').each(function () {
+      this.style.removeProperty('height');
+      this.style.removeProperty('max-height');
+      this.style.removeProperty('display');
+      this.style.removeProperty('flex-direction');
+      this.style.removeProperty('justify-content');
+      this.style.removeProperty('align-items');
+      this.style.removeProperty('overflow');
+      this.style.removeProperty('overflow-y');
+    });
+    $('.wi-tab-content .wi-tab-pane.active').each(function () {
+      var pane = this;
+      pane.style.setProperty('height', sidebarSlot + 'px', 'important');
+      pane.style.setProperty('max-height', sidebarSlot + 'px', 'important');
+      pane.style.setProperty('display', 'block', 'important');
+      pane.style.setProperty('overflow-y', 'auto', 'important');
+      pane.style.setProperty('overflow-x', 'hidden', 'important');
+      pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+      pane.style.setProperty('overscroll-behavior', 'contain');
+    });
+  }
+
+  function wiApplyNativeFileStackTabContentHeight() {
+    wiApplyStackedTabContentHeight();
+  }
+
+
+  function wiClearNativeFileStackLayoutStyles() {
+    $('#webinarVideo .webinarVideoCtaCombined, #webinarVideo .webinarVideo, #vidBox, #autoReplay, #vidBox .video-js, #vidBox video, #autoReplay .vjs-tech').css({
+      height: '',
+      minHeight: '',
+      maxHeight: '',
+      overflow: '',
+      paddingTop: '',
+      margin: '',
+      objectFit: '',
+      objectPosition: ''
+    });
+    var webinarVideoEl = document.getElementById('webinarVideo');
+    if (webinarVideoEl && webinarVideoEl.style) {
+      webinarVideoEl.style.removeProperty('height');
+    }
+    var contentEl = document.getElementById('webinarContent');
+    if (contentEl && contentEl.style && typeof wiIsNativeFileStackLayout === 'function' && !wiIsNativeFileStackLayout()) {
+      contentEl.style.removeProperty('min-height');
+    }
+  }
+
+  function wiApplyNativeFileStackVideoHeights(h) {
+    if (!h || h < 1) {
+      return;
+    }
+    if (typeof wiIsNativeFileVidbox !== 'function' || !wiIsNativeFileVidbox()) {
+      return;
+    }
+    if (typeof wiIsStackedVideoLayout !== 'function' || !wiIsStackedVideoLayout()) {
+      return;
+    }
+    var hp = h + 'px';
+    var stackCss = {
+      height: hp,
+      minHeight: hp,
+      maxHeight: hp,
+      overflow: 'hidden'
+    };
+    $('#webinarVideo .webinarVideoCtaCombined, #webinarVideo .webinarVideo, #vidBox').css(stackCss);
+    $('#autoReplay, #vidBox .video-js').css({
+      height: hp,
+      minHeight: hp,
+      maxHeight: hp,
+      width: '100%',
+      paddingTop: '0',
+      margin: '0',
+      overflow: 'hidden'
+    });
+    $('#vidBox video, #autoReplay .vjs-tech').css({
+      height: '100%',
+      width: '100%',
+      margin: '0',
+      objectFit: 'contain',
+      objectPosition: 'top center'
+    });
   }
 
   function wiDetectVideoAspect() {
@@ -7656,7 +8231,12 @@ return;
     var width = actualWidth(webinarVideoContainer, false);
     var viMode = getWiVideoIntegrationMode();
     var isEmbeddedVidbox = typeof wiIsEmbeddedVidbox === 'function' && wiIsEmbeddedVidbox();
+    var isNativeFile = typeof wiIsNativeFileVidbox === 'function' && wiIsNativeFileVidbox();
     var is100ms = viMode === '100_ms_integration' || (typeof wiIs100msNative === 'function' && wiIs100msNative());
+    var is100msRoom = is100ms && !isNativeFile;
+    if (typeof wiClearNativeFileStackLayoutStyles === 'function' && !(typeof wiIsNativeFileStackLayout === 'function' && wiIsNativeFileStackLayout())) {
+      wiClearNativeFileStackLayoutStyles();
+    }
     var h;
     if(window.WEBINARIGNITION && window.WEBINARIGNITION.enable_third_party_server === "1" && window.WEBINARIGNITION.webinar_type !== "evergreen" && !is100ms){
         defaultRatio = 1;
@@ -7702,7 +8282,7 @@ return;
       /* 100ms (and room-style embeds) should align to the top of #webinarVideo, not sit in the
        * vertical center of a full-viewport-tall column (that look creates a large “empty” band
        * above the room UI on desktop + wide preview). */
-      if (is100ms) {
+      if (is100msRoom) {
         var videoColumnHeight = actualHeight(webinarVideoContainer, false);
         var contentColumnHeight = actualHeight(webinarContent, false);
         h = Math.max(360, videoColumnHeight || contentColumnHeight || h);
@@ -7744,7 +8324,7 @@ return;
           'left': '50%',
           'transform': 'translate(-50%, -50%)',
         };
-        $('#webinarVideo .webinarVideo, #vidBox, #vidBox img').css({
+        $('#webinarVideo .webinarVideo, #vidBox, #vidBox img:not(#mobile-play-button)').css({
             'height': h + 'px'
         });
       }
@@ -7783,27 +8363,27 @@ return;
       var mobileRatioHeight = Math.round(width / mobileAspect);
       // 100ms can fill the available vertical room; YouTube/embeds keep horizontal ratio limits.
       var remainingViewportHeight = Math.max(220, windowHeight - topBarHeigth - footerHeight - headerHeight);
-      var stackFactor = is100ms ? 1 : (isEmbeddedVidbox ? 0.72 : 0.62);
+      var stackFactor = is100msRoom ? 1 : (isEmbeddedVidbox ? 0.72 : 0.62);
       var maxStackedVideoHeight;
-      if (is100ms) {
-        // #A007: Reserve only the tab bar height; sidebar scrolls independently below the video.
-        // Using sidebarH caused circular dependency (sidebarH depends on videoH) and over-reserved
-        // space, making the iframe too short to show the "Join Now" button on iPhone Pro Max / Brave.
-        var sidebarReserve = asideHeight + 12; // asideHeight already includes +10 offset
-        var availForVideo = Math.max(220, remainingViewportHeight - sidebarReserve);
-        maxStackedVideoHeight = availForVideo;
+      if (is100msRoom) {
+        maxStackedVideoHeight = remainingViewportHeight;
       } else {
         maxStackedVideoHeight = Math.round(remainingViewportHeight * stackFactor);
       }
       // #A007: 100ms prejoin UI needs >=440px to show the Join Now button; remove the Math.min(440,...) cap.
-      var minStackedH = is100ms ? 440 : 180;
-      if (is100ms) {
+      var minStackedH = is100msRoom ? 440 : 180;
+      var isNativeFileStacked = typeof wiIsNativeFileVidbox === 'function' && wiIsNativeFileVidbox() && typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout();
+      if (isNativeFileStacked) {
+        h = wiGetNativeFileStackVideoHeightPx();
+      } else if (is100msRoom) {
         h = Math.max(minStackedH, maxStackedVideoHeight);
       } else {
         h = Math.max(minStackedH, Math.min(mobileRatioHeight, maxStackedVideoHeight));
         if (isEmbeddedVidbox) {
           h = Math.min(maxStackedVideoHeight, h + WI_EMBEDDED_CONTROL_CHROME_PX);
         }
+        var mobileVhCap = Math.round((window.innerHeight || document.documentElement.clientHeight || 800) * 0.5);
+        h = Math.min(h, mobileVhCap);
       }
       webinarVideoCtaCombinedCss = {
         'width': '100%',
@@ -7833,7 +8413,7 @@ return;
     }
 
     if (!isBreakpointUp('lg')) {
-        $('#webinarVideo, #webinarVideo .webinarVideo, #vidBox, #vidBox img').css({
+        $('#webinarVideo, #webinarVideo .webinarVideo, #vidBox, #vidBox img:not(#mobile-play-button)').css({
             'height': h + 'px'
         });
         var webinarVideoEl = document.getElementById('webinarVideo');
@@ -7869,7 +8449,6 @@ return;
             });
         }
     } else if (videoJs.length) {
-        console.log("if viideo js?????")
         if (webinarVideoCtaCombined.length > 0) {
             //Disabling this on video-cta shortcode, for some reason this is not resizing elements properly when using shortcodes
             if (isBreakpointUp('lg')) {
@@ -7889,26 +8468,33 @@ return;
                     'margin': 'auto',
                 });
             } else {
+                var nativeStackMargin = (typeof wiIsNativeFileVidbox === 'function' && wiIsNativeFileVidbox() && typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout()) ? '0' : 'auto';
                 videoJs.css({
                     'height': h + 'px',
-                    // 'width': w + 'px',
                     'display': 'block',
-                    'margin': 'auto',
+                    'margin': nativeStackMargin,
+                    'object-fit': nativeStackMargin === '0' ? 'contain' : '',
+                    'object-position': nativeStackMargin === '0' ? 'top center' : '',
                 });
-
-                // w = w + 5;
-
-                // $('#autoReplay').css({
-                //     'height':  h + 'px',
-                //     // 'width': w + 'px',
-                //     'padding-top': '0px',
-                //     'margin': 'auto',
-                // });
+                if (nativeStackMargin === '0') {
+                    $('#autoReplay, #vidBox .video-js').css({
+                        'height': h + 'px',
+                        'min-height': h + 'px',
+                        'max-height': h + 'px',
+                        'width': '100%',
+                        'padding-top': '0px',
+                        'margin': '0',
+                        'overflow': 'hidden'
+                    });
+                }
             }
         }
     }
 
     webinarVideoCtaCombined.css(webinarVideoCtaCombinedCss);
+    if (typeof wiApplyNativeFileStackVideoHeights === 'function' && typeof wiIsNativeFileStackLayout === 'function' && wiIsNativeFileStackLayout()) {
+      wiApplyNativeFileStackVideoHeights(h);
+    }
   }
 
 
@@ -7929,6 +8515,108 @@ return;
       return true;
     }
   }
+
+  window.wiIsCrossOriginTabIframe = wiIsCrossOriginTabIframe;
+
+  function wiStretchFillChainNode(node, px) {
+    if (!node || !node.style) {
+      return;
+    }
+    node.style.setProperty('flex', '1 1 0', 'important');
+    node.style.setProperty('min-height', '0', 'important');
+    node.style.setProperty('height', px + 'px', 'important');
+    node.style.setProperty('max-height', px + 'px', 'important');
+    node.style.setProperty('width', '100%', 'important');
+    node.style.setProperty('display', 'flex', 'important');
+    node.style.setProperty('flex-direction', 'column', 'important');
+    node.style.setProperty('overflow', 'hidden', 'important');
+    node.style.setProperty('box-sizing', 'border-box', 'important');
+  }
+
+  function wiPaneHasCrossOriginIframe(pane) {
+    if (!pane || !pane.querySelectorAll) {
+      return false;
+    }
+    var iframes = pane.querySelectorAll('iframe');
+    for (var i = 0; i < iframes.length; i++) {
+      if (wiIsCrossOriginTabIframe(iframes[i])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function wiApplyCrossOriginFillIframeChain(scopeEl, slotPx) {
+    if (!scopeEl || !slotPx || slotPx < 1) {
+      return;
+    }
+    var scope = scopeEl.nodeType ? scopeEl : null;
+    if (!scope) {
+      return;
+    }
+    var px = Math.max(120, Math.floor(slotPx));
+    scope.querySelectorAll('iframe').forEach(function (ifr) {
+      if (!wiIsCrossOriginTabIframe(ifr)) {
+        return;
+      }
+      var node = ifr;
+      while (node && node !== scope) {
+        if (node.tagName === 'P' || node.tagName === 'DIV' || (node.id && node.id.indexOf('advanced_iframe') === 0) || (node.classList && (node.classList.contains('aiContainer') || node.classList.contains('ai-class')))) {
+          wiStretchFillChainNode(node, px);
+        }
+        node = node.parentElement;
+      }
+      ifr.removeAttribute('height');
+      wiStretchFillChainNode(ifr, px);
+      if (ifr.id) {
+        window['resizeCallback' + ifr.id] = function () {};
+      }
+    });
+  }
+
+  window.wiApplyCrossOriginFillIframeChain = wiApplyCrossOriginFillIframeChain;
+
+  function wiResolveCrossOriginFillSlotPx(iframeEl) {
+    if (!iframeEl) {
+      return computeLiveOverlayCtaMaxHeightPx();
+    }
+    var copy = iframeEl.closest('[id^="orderBTNCopy"]');
+    if (copy && copy.closest('.hippopotemus')) {
+      var copyH = Math.floor(copy.getBoundingClientRect().height);
+      if (copyH > 80) {
+        return copyH;
+      }
+      return computeLiveOverlayCtaMaxHeightPx();
+    }
+    var pane = iframeEl.closest('.wi-tab-pane');
+    if (pane) {
+      return getSidebarCtaSlotMax(pane);
+    }
+    return computeLiveOverlayCtaMaxHeightPx();
+  }
+
+  function wiGuardAiResizeIframeForFillMode() {
+    if (window.__wiAiResizeFillGuard) {
+      return;
+    }
+    var orig = window.aiResizeIframe;
+    if (typeof orig !== 'function') {
+      return;
+    }
+    window.__wiAiResizeFillGuard = true;
+    window.__wiAiResizeFillGuardFn = function (iframeEl, enableAuto, minHeight) {
+      if (isLiveRoomFillMode() && wiIsCrossOriginTabIframe(iframeEl)) {
+        var scope = iframeEl.closest('[id^="orderBTNCopy"]') || iframeEl.closest('.wi-tab-pane') || iframeEl.parentElement;
+        var slotPx = wiResolveCrossOriginFillSlotPx(iframeEl);
+        wiApplyCrossOriginFillIframeChain(scope, slotPx);
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+    window.aiResizeIframe = window.__wiAiResizeFillGuardFn;
+  }
+
+  window.wiGuardAiResizeIframeForFillMode = wiGuardAiResizeIframeForFillMode;
 
   function wiApplySameOriginTabIframeMargin(iframeEl) {
     if (!iframeEl || wiIsCrossOriginTabIframe(iframeEl)) {
@@ -7960,31 +8648,84 @@ return;
     var webinarTabsContentInner = $('#webinarTabsContent .webinarTabsContent-inner');
 
    if (webinarTabs.length && webinarTabs.find('li').is(':visible')) {
+        if (typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout()) {
+          wiApplyStackedTabContentHeight();
+          return;
+        }
         webinarTabsHeight = actualHeight(getById('webinarTabs'), false);
 
         var height = Math.max(0, getContentHeight() - webinarTabsHeight);
+        var tabPaneH = height + 4;
         $(".wi-tab-content").css('height', height + 'px');
     //  $(".wi-tab-content .wi-tab-pane iframe").css('height', 'calc(100dvh - ' + getHeaderHeight() + 'px - ' + getFooterHeight() + 'px - ' + webinarTabsHeight + 'px)')
-        $(".wi-tab-content .wi-tab-pane.active").css('height', height+4 + 'px');  
-        $(".wi-tab-content .wi-tab-pane iframe").css('height', height - 62 + 'px');
+        $(".wi-tab-content .wi-tab-pane.active").each(function () {
+          var pane = this;
+          var $pane = $(pane);
+          if ($pane.find('iframe[id^="wi-cta-"]').length) {
+            pane.style.setProperty('height', tabPaneH + 'px', 'important');
+            pane.style.setProperty('display', 'flex', 'important');
+            pane.style.setProperty('flex-direction', 'column', 'important');
+            pane.style.setProperty('justify-content', 'flex-end', 'important');
+            pane.style.setProperty('overflow', 'hidden', 'important');
+          } else {
+            $pane.css('height', tabPaneH + 'px');
+          }
+        });
+        $(".wi-tab-content .wi-tab-pane iframe").not('[id^="wi-cta-"]').css('height', height - 62 + 'px');
 
         if (isBreakpointUp('lg')) {
-            /* Pixel heights from same getContentHeight() as #webinarContent — avoids 100dvh vs innerHeight drift with admin bar + CTA bar (#A725). */
-            css(webinarTabsContent, 'height', height + 'px');
-            $(".webinarTabsContent-inner").css('height', height + 'px');
-        
+            var contentFill = getById('webinarContent');
+            var tabFill = !!(contentFill && contentFill.classList.contains('wi-room-fill'));
+            if (tabFill) {
+              /* Pixel heights from same getContentHeight() as #webinarContent — avoids 100dvh vs innerHeight drift with admin bar + CTA bar (#A725). */
+              css(webinarTabsContent, 'height', height + 'px');
+              $(".webinarTabsContent-inner").css('height', height + 'px');
+            } else {
+              css(webinarTabsContent, 'height', 'auto');
+              css('.webinarTabsContent-inner', 'height', 'auto');
+              css('.wi-tab-content', 'height', 'auto');
+              $(".wi-tab-content .wi-tab-pane.active").each(function () {
+                this.style.removeProperty('height');
+                this.style.removeProperty('display');
+                this.style.removeProperty('flex-direction');
+                this.style.removeProperty('justify-content');
+                this.style.removeProperty('overflow');
+              });
+            }
             $(".wi-tab-content .wi-tab-pane iframe").each(function() {
                 wiApplySameOriginTabIframeMargin(this);
             });
 
         } else {
-            webinarTabsContentInner.removeClass('webinarTabsContent-inner-absolute');
-            css(webinarTabsContent, 'height', 'auto');
-            css(webinarTabsContentInner, 'height', 'auto');
-            css('.webinarTabsContent-inner', 'height', 'auto');
-            css('.wi-tab-content', 'height', 'auto');
-            css('.wi-tab-content .wi-tab-pane.active', 'height', 'auto');
-            css('.wi-tab-content .wi-tab-pane iframe', 'height', 'auto');
+            var contentFillMobile = getById('webinarContent');
+            var tabFillMobile = !!(contentFillMobile && contentFillMobile.classList.contains('wi-room-fill'));
+            if (tabFillMobile) {
+              css(webinarTabsContent, 'height', 'auto');
+              css(webinarTabsContentInner, 'height', 'auto');
+              css('.webinarTabsContent-inner', 'height', 'auto');
+              css('.wi-tab-content', 'height', 'auto');
+              $(".wi-tab-content .wi-tab-pane.active").each(function () {
+                var paneMobile = this;
+                var slotMobile = getSidebarCtaSlotMax(paneMobile);
+                paneMobile.style.setProperty('height', slotMobile + 'px', 'important');
+                paneMobile.style.setProperty('max-height', slotMobile + 'px', 'important');
+                paneMobile.style.setProperty('display', 'flex', 'important');
+                paneMobile.style.setProperty('flex-direction', 'column', 'important');
+                paneMobile.style.setProperty('overflow', 'hidden', 'important');
+                paneMobile.style.setProperty('overflow-y', 'hidden', 'important');
+              });
+              window.requestAnimationFrame(function () {
+                syncFillModeIframeHeights('sidebar');
+              });
+            } else {
+              webinarTabsContentInner.removeClass('webinarTabsContent-inner-absolute');
+              css(webinarTabsContent, 'height', 'auto');
+              css(webinarTabsContentInner, 'height', 'auto');
+              css('.webinarTabsContent-inner', 'height', 'auto');
+              css('.wi-tab-content', 'height', 'auto');
+              css('.wi-tab-content .wi-tab-pane.active', 'height', 'auto');
+              css('.wi-tab-content .wi-tab-pane iframe', 'height', 'auto');
+            }
         }
     }
   }
@@ -7994,22 +8735,46 @@ return;
       return;
     }
 
+    var content = getById('webinarContent');
     var webinarVideo = getById('webinarVideo');
     var webinarSidebar = getById('webinarSidebar');
      var height = getContentHeight();
 
     if (isBreakpointUp('lg')) {
+        if (typeof wiClearNativeFileStackLayoutStyles === 'function') {
+          wiClearNativeFileStackLayoutStyles();
+        }
         /* Use innerHeight-based pixel slot so total page height matches viewport (admin bar + CTA row already in getHeaderHeight()). */
         var ch = Math.max(120, height);
-        css(content, 'height', ch + 'px');
-        css(content, 'minHeight', '0px');
-        css(webinarVideo, 'height', ch + 'px');
-
-        if ($('#webinarSidebar').is(':visible')) {
-            css(webinarSidebar, 'height', ch + 'px');
+        var isFill = !!(content && content.classList.contains('wi-room-fill'));
+        if (isFill) {
+            css(content, 'height', ch + 'px');
+            css(content, 'minHeight', '0px');
+            css(webinarVideo, 'height', ch + 'px');
+            var sidebarEl = webinarSidebar || getById('webinarSidebarSlot');
+            if (sidebarEl && $(sidebarEl).is(':visible')) {
+                css(sidebarEl, 'height', ch + 'px');
+                css(sidebarEl, 'minHeight', ch + 'px');
+            }
+        } else {
+            css(content, 'height', 'auto');
+            css(content, 'minHeight', ch + 'px');
+            css(webinarVideo, 'height', 'auto');
+            var sidebarElAuto = webinarSidebar || getById('webinarSidebarSlot');
+            if (sidebarElAuto) {
+                css(sidebarElAuto, 'height', 'auto');
+                css(sidebarElAuto, 'minHeight', '0px');
+            }
         }
     } else {
       var minStackHeight = Math.max(0, height);
+      if (typeof wiIsNativeFileStackLayout === 'function' && wiIsNativeFileStackLayout()) {
+        var stackVideoH = wiGetNativeFileStackVideoHeightPx();
+        var tabsReserveEl = getById('webinarTabs');
+        var sidebarReserve = tabsReserveEl ? tabsReserveEl.offsetHeight + 10 : 0;
+        var sidebarSlot = wiGetStackedSidebarSlotPx();
+        minStackHeight = stackVideoH + sidebarReserve + sidebarSlot;
+      }
       // Stacked/mobile pages must grow with video + sidebar; fixed height made the footer
       // cut through 100ms CTA/Q&A content after resize.
       css(content, 'height', 'auto');

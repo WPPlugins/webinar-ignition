@@ -196,8 +196,12 @@ wp_enqueue_script(
 );
 $wi_console_placeholder_items = array(
     array(
-        'text'  => 'Webinar HTML link',
+        'text'  => 'Webinar join button',
         'value' => '{LINK}',
+    ),
+    array(
+        'text'  => 'Join button (custom label)',
+        'value' => '{LINK:Join now}',
     ),
     array(
         'text'  => 'Webinar URL',

@@ -15,10 +15,18 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
     $wi_shortcode_contrast_color = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id );	
 	$wi_shortcode_contrast_color_only = wi_get_shortcode_contrast_color_style( $webinarignition_shortcode_params, $webinar_data->id, true );	
 }
+$wi_slot_unix = '';
+if ( class_exists( 'WiEventSchedule' ) ) {
+	$wi_fixed_slot = WiEventSchedule::parse_fixed_evergreen_submit( $webinar_data );
+	if ( $wi_fixed_slot instanceof DateTimeImmutable ) {
+		$wi_slot_unix = (string) $wi_fixed_slot->getTimestamp();
+	}
+}
+
 ?>
 
 <div 
-	class="eventDate fixed-type wi-fixed-dates-wrap <?php echo esc_attr( $uid ); ?>" data-wi-type="fixed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>"
+	class="eventDate fixed-type wi-fixed-dates-wrap <?php echo esc_attr( $uid ); ?>" data-wi-type="fixed" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" data-wi-slot-unix="<?php echo esc_attr( $wi_slot_unix ); ?>"
 	<?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
 			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';

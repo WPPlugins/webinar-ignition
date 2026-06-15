@@ -267,6 +267,9 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 			'scrolling'                    => 'yes',
 			// 'height'                       => '0',
 			'onload_resize_delay'          => '2000',
+			'resize_on_ajax'               => '400',
+			'resize_on_ajax_jquery'        => 'true',
+			'resize_min_height'            => '200',
 			'width'                        => '100%',
 			'content_id'                   => '',
 			'content_styles'               => '',
@@ -314,6 +317,17 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 	}
 }//end if
 
+if ( ! function_exists( 'wi_get_admin_general_settings_url' ) ) {
+	/**
+	 * Kanonische WebinarIgnition Allgemein-Einstellungen (wp-admin submenu slug: webinarignition_settings).
+	 *
+	 * @return string
+	 */
+	function wi_get_admin_general_settings_url() {
+		return admin_url( 'admin.php?page=webinarignition_settings&tab=general' );
+	}
+}
+
 if ( ! function_exists( 'wi_get_site_editor_global_styles_url' ) ) {
 	/**
 	 * Site Editor → Styles (global colours). Same path WI uses for TT25 / classic bridge.
@@ -343,36 +357,28 @@ if ( ! function_exists( 'wi_get_latest_webinar_registration_page_id' ) ) {
 		$table = $wpdb->prefix . 'webinarignition';
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from trusted prefix.
 		$webinar_id = (int) $wpdb->get_var( "SELECT ID FROM `{$table}` ORDER BY ID DESC LIMIT 1" );
-		if ( $webinar_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+		if ( $webinar_id < 1 ) {
 			return 0;
 		}
-		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id, 'object' );
-		if ( ! $webinar_data ) {
-			return 0;
-		}
-		$page_id = WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'registration' );
-		if ( is_array( $page_id ) ) {
-			$ids     = array_filter( array_map( 'absint', $page_id ) );
-			$default = isset( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
-			if ( $default && in_array( $default, $ids, true ) ) {
-				$page_id = $default;
-			} elseif ( ! empty( $ids ) ) {
-				$page_id = (int) reset( $ids );
-			} else {
-				$page_id = 0;
-			}
+		$page_id = function_exists( 'wi_get_default_registration_page_id_for_campaign' )
+			? wi_get_default_registration_page_id_for_campaign( $webinar_id )
+			: 0;
+		if ( $page_id < 1 && function_exists( 'wi_get_any_registration_page_id_for_campaign' ) ) {
+			$page_id = wi_get_any_registration_page_id_for_campaign( $webinar_id );
 		}
 		$page_id = absint( $page_id );
-		if ( $page_id && get_post_type( $page_id ) === 'page' && 'publish' === get_post_status( $page_id ) ) {
-			return $page_id;
+		if ( $page_id < 1 ) {
+			return 0;
 		}
-		$fallback = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
-		$fallback = absint( $fallback );
-		if ( $fallback && get_post_type( $fallback ) === 'page' && 'publish' === get_post_status( $fallback ) ) {
-			return $fallback;
+		$post = get_post( $page_id );
+		if ( ! $post || 'page' !== $post->post_type ) {
+			return 0;
+		}
+		if ( ! in_array( $post->post_status, array( 'publish', 'draft', 'private' ), true ) ) {
+			return 0;
 		}
 
-		return 0;
+		return $page_id;
 	}
 }
 
@@ -388,14 +394,15 @@ if ( ! function_exists( 'wi_get_site_editor_latest_registration_url' ) ) {
 			return '';
 		}
 		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) ) {
-			return WebinarIgnition_Theme_Manager::get_wi_site_editor_post_entity_url( $page_id );
+			return WebinarIgnition_Theme_Manager::get_wi_site_editor_post_entity_url_with_styles_sidebar( $page_id );
 		}
 
 		return add_query_arg(
 			array(
-				'postType' => 'page',
-				'postId'   => (string) $page_id,
-				'canvas'   => 'edit',
+				'postType'       => 'page',
+				'postId'         => (string) $page_id,
+				'canvas'         => 'edit',
+				'wi_open_styles' => '1',
 			),
 			admin_url( 'site-editor.php' )
 		);

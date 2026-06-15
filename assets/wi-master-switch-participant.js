@@ -166,7 +166,10 @@
 				return;
 			}
 		}
-		var targetUrl = masterUrls[normalized] || buildFallbackUrl(normalized);
+		var targetUrl = masterUrls[normalized] || '';
+		if ( ! targetUrl && Object.keys(masterUrls).length === 0 ) {
+			targetUrl = buildFallbackUrl(normalized);
+		}
 		if (targetUrl && targetUrl !== window.location.href) {
 			window.location.href = targetUrl;
 		}

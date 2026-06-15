@@ -100,13 +100,6 @@ class WebinarIgnition_Logs {
 	
 		// Ensure that the table name is correctly prefixed and concatenated directly into the SQL statement
 		$table = $wpdb->prefix . self::$table_name;
-		$queery = $wpdb->prepare(
-			"INSERT INTO `{$table}` (campaign_id, type, message) VALUES (%d, %s, %s)",
-			$campaign_id,
-			$type,
-			$message
-		);
-	
 		$wpdb->query(
 			$wpdb->prepare(
 				"INSERT INTO `{$table}` (campaign_id, type, message) VALUES (%d, %s, %s)",

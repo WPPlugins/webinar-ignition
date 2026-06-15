@@ -446,6 +446,14 @@
 	cursor: pointer;
 }
 
+#mobile-play-button {
+	width: 96px;
+	height: 96px;
+	max-width: 22vw;
+	max-height: 22vw;
+	object-fit: contain;
+}
+
 #mobile-play-button-text {
 	position: absolute;
 	left: 0;

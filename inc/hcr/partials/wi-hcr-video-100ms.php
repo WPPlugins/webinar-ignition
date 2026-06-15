@@ -16,8 +16,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( function_exists( 'wi_100ms_try_refresh_room_meeting_codes' ) ) {
 	wi_100ms_try_refresh_room_meeting_codes( $webinar_data );
 }
+if ( function_exists( 'wi_100ms_hydrate_join_data_for_live' ) ) {
+	wi_100ms_hydrate_join_data_for_live( $webinar_data, is_user_logged_in() && current_user_can( 'edit_posts' ) );
+}
 if ( function_exists( 'wi_100ms_try_create_room_for_editor_preview' ) ) {
 	wi_100ms_try_create_room_for_editor_preview( $webinar_data );
+}
+
+if ( function_exists( 'wi_100ms_live_join_ready' ) && ! wi_100ms_live_join_ready( $webinar_data ) ) {
+	if ( function_exists( 'wi_render_100ms_room_not_ready_live_message' ) ) {
+		wi_render_100ms_room_not_ready_live_message( $webinar_data );
+	}
+	return;
 }
 
 $wi_hms_is_host = $can_control ?? ( function_exists( 'wi_100ms_is_host_context' )

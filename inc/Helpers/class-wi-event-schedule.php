@@ -40,8 +40,13 @@ class WiEventSchedule {
 			return wp_timezone_string();
 		}
 
+		static $wi_iana_identifiers = null;
+		if ( null === $wi_iana_identifiers ) {
+			$wi_iana_identifiers = timezone_identifiers_list();
+		}
+
 		// Already a valid IANA identifier — return immediately.
-		if ( in_array( $tz, timezone_identifiers_list(), true ) ) {
+		if ( in_array( $tz, $wi_iana_identifiers, true ) ) {
 			return $tz;
 		}
 
@@ -49,7 +54,7 @@ class WiEventSchedule {
 		// Convert via the existing lookup table and re-check.
 		if ( preg_match( '/^[+-]?\d+(\.\d+)?$/', $tz ) ) {
 			$converted = webinarignition_convert_utc_to_tzid( $tz );
-			if ( $converted !== $tz && in_array( $converted, timezone_identifiers_list(), true ) ) {
+			if ( $converted !== $tz && in_array( $converted, $wi_iana_identifiers, true ) ) {
 				return $converted;
 			}
 		}
@@ -917,6 +922,9 @@ class WiEventSchedule {
 					}
 				}
 			}
+			if ( ! $dt instanceof DateTimeImmutable && isset( $webinar->lp_schedule_type ) && 'delayed' === $webinar->lp_schedule_type ) {
+				$dt = self::evergreen_authoritative_slot_for_lead( $webinar, $iana );
+			}
 		} else {
 			$dt = self::from_campaign_live( $webinar );
 		}
@@ -956,6 +964,9 @@ class WiEventSchedule {
 					$dt = DateTimeImmutable::createFromFormat( 'm-d-Y H:i', $date_submit . ' ' . $time_submit, $dtz );
 				}
 			}
+		}
+		if ( ! $dt instanceof DateTimeImmutable && isset( $webinar->lp_schedule_type ) && 'delayed' === $webinar->lp_schedule_type ) {
+			$dt = self::evergreen_authoritative_slot_for_lead( $webinar, $iana );
 		}
 		if ( ! $dt instanceof DateTimeImmutable ) {
 			return null;

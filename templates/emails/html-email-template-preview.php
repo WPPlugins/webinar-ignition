@@ -38,7 +38,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 											<p><?php esc_html_e( 'Click to join:', 'webinar-ignition' ); ?></p>
 
-											<p style="text-align:center;"><a target="_blank" href="/"><?php esc_html_e( 'Join the webinar', 'webinar-ignition' ); ?></a></p>
+											<?php
+											if ( ! function_exists( 'wi_email_render_join_button' ) ) {
+												require_once WEBINARIGNITION_PATH . 'inc/wi-email-theme-colors.php';
+											}
+											echo wi_email_render_join_button( '#', __( 'Join the webinar!', 'webinar-ignition' ) );
+											?>
 
 											<p><?php esc_html_e( 'You will be connected to video via your browser using your computer, tablet, or mobile phone\'s microphone and speakers. A headset is recommended.', 'webinar-ignition' ); ?></p>
 

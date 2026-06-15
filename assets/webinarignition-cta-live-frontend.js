@@ -46,6 +46,14 @@
             this.maxReconnectAttempts = 5;
             this.masterSwitchFallbackInterval = null;
             this.pendingCtaStates = {};
+            this.pendingCtaGraceUntil = {};
+            this.ctaClientId = 'wi-' + String(Date.now()) + '-' + Math.random().toString(36).slice(2, 9);
+            this.recentLocalToggleAt = {};
+            this.ctaControlsSignature = '';
+            this.ctaToggleGraceMs = 4000;
+            this.localToggleRevision = {};
+            this.lastKnownToggleRevision = 0;
+
             this.pendingLiveQaToggle = false;
             this.reloadingCtas = {};
             this.lastIntentionalSidebarTab = '';
@@ -156,6 +164,7 @@
             this.setupToggleButtonHandler();
             this.setupReloadIframeHandler();
             this.setupAdvancedIframeRefreshHandler();
+            this.bindPremiumBadgeHandler();
             $(document).on('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]', (event) => {
                 this.rememberActiveSidebarTab($(event.target));
                 if (typeof window.setWebinarPageDimensions === 'function') {
@@ -186,7 +195,7 @@
         }
 
         setupToggleBarHandler() {
-            $('body').on('click', '.cta-status-bar', (event) => {
+            $('body').on('click.wiCtaHost', '.cta-status-bar', (event) => {
                 event.preventDefault();
                 const upperBar = $('#cta-controls-bar');
                 const icon = $('#sidebarToggleIconU');
@@ -294,7 +303,7 @@
         }
         setupSettingsIconHandler() {
             $('.settings-icon-air').attr('title', 'Participant, CTAs, Questions');
-            $('body').on('click', '.settings-icon-air', (e) => {
+            $('body').on('click.wiCtaHost', '.settings-icon-air', (e) => {
                 e.preventDefault();
                 // Drift-resistant: use current room URL (window.location), never DB-stored permalink.
                 // Gear icon is rendered IN the live room — the current pathname IS the right base.
@@ -303,35 +312,189 @@
             });
         }
 
+
+        bindPremiumBadgeHandler() {
+            $(document).on('click.wiCtaHost', '[id^="premium-badge-"]', function () {
+                if (typeof WebinarCTAManager !== 'undefined' && WebinarCTAManager.showPremiumUpgradeMessage) {
+                    WebinarCTAManager.showPremiumUpgradeMessage();
+                } else {
+                    alert(window.WEBINARIGNITION?.translations?.multiple_cta_premium_message || 'Multiple CTA controls are available in Premium version. Upgrade to unlock all CTA features.');
+                }
+            });
+        }
+
+
+        isLocalToggleFresh(ctaId) {
+            const key = String(ctaId);
+            if (this.pendingCtaStates[key]) {
+                return true;
+            }
+            if (this.pendingCtaGraceUntil[key] && Date.now() < this.pendingCtaGraceUntil[key]) {
+                return true;
+            }
+            if (this.recentLocalToggleAt[key] && (Date.now() - this.recentLocalToggleAt[key]) < this.ctaToggleGraceMs) {
+                return true;
+            }
+            return false;
+        }
+
+        isAnyLocalToggleFresh() {
+            const keys = new Set([
+                ...Object.keys(this.pendingCtaStates || {}),
+                ...Object.keys(this.pendingCtaGraceUntil || {}),
+                ...Object.keys(this.recentLocalToggleAt || {}),
+            ]);
+            for (const key of keys) {
+                if (this.isLocalToggleFresh(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        shouldIgnorePollToggleForCta(ctaId, pollRevision, pollState) {
+            const key = String(ctaId);
+            if (!this.isLocalToggleFresh(key)) {
+                return false;
+            }
+            const localRev = this.localToggleRevision[key] || this.lastKnownToggleRevision || 0;
+            if (pollRevision && localRev && pollRevision < localRev) {
+                return true;
+            }
+            const localState = window.liveCtas && window.liveCtas[key] ? window.liveCtas[key].air_toggle : null;
+            if (localState && pollState && localState !== pollState) {
+                return true;
+            }
+            return true;
+        }
+
+        mergePollLiveCtasForFreshToggles(liveCtas) {
+            if (!liveCtas || typeof liveCtas !== 'object') {
+                return liveCtas;
+            }
+            const merged = Object.assign({}, liveCtas);
+            for (const ctaId in merged) {
+                if (!Object.prototype.hasOwnProperty.call(merged, ctaId)) {
+                    continue;
+                }
+                if (!this.isLocalToggleFresh(ctaId)) {
+                    continue;
+                }
+                if (window.liveCtas && window.liveCtas[ctaId] && window.liveCtas[ctaId].air_toggle) {
+                    merged[ctaId] = Object.assign({}, merged[ctaId], {
+                        air_toggle: window.liveCtas[ctaId].air_toggle,
+                    });
+                }
+            }
+            return merged;
+        }
+
+        getCtaControlsSignature(liveCtas) {
+            const ids = Object.keys(liveCtas || {}).sort();
+            return ids.map((id) => {
+                const c = liveCtas[id] || {};
+                return id + ':' + (c.cta_position || '') + ':' + (c.tab_text || '');
+            }).join('|');
+        }
+
+        shouldFullRebuildCtaControls(liveCtas, options) {
+            options = options || {};
+            if (options.source === 'poll' && this.isAnyLocalToggleFresh()) {
+                return false;
+            }
+            const sig = this.getCtaControlsSignature(liveCtas);
+            if (sig === this.ctaControlsSignature) {
+                return false;
+            }
+            this.ctaControlsSignature = sig;
+            return true;
+        }
+
+        syncCtaBarFromRemote(liveCtas, options) {
+            options = options || {};
+            if (liveCtas && typeof liveCtas === 'object') {
+                window.liveCtas = window.liveCtas || {};
+                Object.assign(window.liveCtas, liveCtas);
+            }
+            if (this.shouldFullRebuildCtaControls(liveCtas, options)) {
+                this.updateCTAControls(liveCtas);
+                return;
+            }
+            for (const ctaId in liveCtas) {
+                if (!Object.prototype.hasOwnProperty.call(liveCtas, ctaId)) {
+                    continue;
+                }
+                const key = String(ctaId);
+                if (this.pendingCtaStates[key]) {
+                    continue;
+                }
+                if (options.source === 'poll' && this.shouldIgnorePollToggleForCta(key, options.toggle_revision, liveCtas[ctaId].air_toggle)) {
+                    continue;
+                }
+                if (this.pendingCtaGraceUntil[key] && Date.now() < this.pendingCtaGraceUntil[key]) {
+                    continue;
+                }
+                this.applyCtaBarState(ctaId, liveCtas[ctaId].air_toggle, { syncOverlay: false, source: options.source || 'remote' });
+            }
+        }
+
+        applyCtaBarState(ctaId, newState, options) {
+            options = options || {};
+            const state = newState === 'on' ? 'on' : 'off';
+            const toggleBtn = $(`.cta-toggle[data-cta-id="${ctaId}"] .toggle-btn`);
+            const ctaToggle = toggleBtn.closest('.cta-toggle');
+            const hideShowBtn = ctaToggle.find('.hide-show-cta-btn');
+            const isActive = state === 'on';
+            if (toggleBtn.length) {
+                toggleBtn.toggleClass('active', isActive);
+                toggleBtn.attr('data-status', state);
+                toggleBtn.css('background', isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)');
+            }
+            if (hideShowBtn.length) {
+                this.updateHideShowButtonIcon(hideShowBtn, isActive);
+            }
+            if (window.liveCtas && window.liveCtas[ctaId]) {
+                window.liveCtas[ctaId].air_toggle = state;
+            }
+            if (options.syncOverlay === false) {
+                return;
+            }
+            if (state === 'on') {
+                if ($(`#overlayCta${ctaId}`).length) {
+                    this.showOverlayCTA(ctaId);
+                } else if ($(`#tab-cta-sidebar-tab${ctaId}`).length) {
+                    this.showOuterCTA(ctaId);
+                }
+            } else {
+                if ($(`#overlayCta${ctaId}`).length) {
+                    this.hideOverlayCTA(ctaId);
+                } else if ($(`#tab-cta-sidebar-tab${ctaId}`).length) {
+                    this.hideOuterCTA(ctaId);
+                }
+            }
+        }
+
         setupToggleButtonHandler() {
-            $(document).on('click', '.toggle-btn', (e) => {
+            $(document).on('click.wiCtaHost', '.toggle-btn', (e) => {
+                e.preventDefault();
                 const button = $(e.target).closest('.toggle-btn');
-                if (button.is('#wi-live-qa-status-badge') || button.closest('[data-wi-qa-status-wrap="1"]').length) {
+                if (button.is('#wi-live-qa-toggle-btn') || button.closest('[data-wi-qa-toggle-wrap="1"]').length) {
                     return;
                 }
                 const ctaId = button.closest('.cta-toggle').data('cta-id');
                 if (ctaId === undefined || ctaId === null || ctaId === '') {
                     return;
                 }
-                // Check if user is premium and this is not the first CTA
                 if (!this.settings.isPremium && ctaId !== 1) {
                     this.showPremiumUpgradeMessage();
                     return;
                 }
-                
-                // Removed wi_webinar_refresh trigger to prevent content refresh on toggle
-
-                const isCurrentlyActive = button.hasClass('active');
-                console.log("Current active: ", isCurrentlyActive);
-                const newState = isCurrentlyActive ? 'off' : 'on';
-
-                console.log("CTA status value: ", newState);
-
+                const currentStatus = button.attr('data-status') || (button.hasClass('active') ? 'on' : 'off');
+                const newState = currentStatus === 'on' ? 'off' : 'on';
                 this.updateCTAState(ctaId, newState, button);
             });
 
-            // Handle hide-show button clicks
-            $(document).on('click', '.hide-show-cta-btn', (e) => {
+            $(document).on('click.wiCtaHost', '.hide-show-cta-btn', (e) => {
                 e.preventDefault();
                 const button = $(e.target).closest('.hide-show-cta-btn');
                 const ctaToggle = button.closest('.cta-toggle');
@@ -340,22 +503,18 @@
                 if (ctaToggle.closest('[data-wi-qa-status-wrap="1"]').length || ctaId === undefined || ctaId === null || ctaId === '') {
                     return;
                 }
-                // Check if user is premium and this is not the first CTA
                 if (!this.settings.isPremium && ctaId !== 1) {
                     this.showPremiumUpgradeMessage();
                     return;
                 }
-
-                // Trigger the same logic as the toggle button
-                const isCurrentlyActive = toggleBtn.hasClass('active');
-                const newState = isCurrentlyActive ? 'off' : 'on';
-
+                const currentStatus = toggleBtn.attr('data-status') || (toggleBtn.hasClass('active') ? 'on' : 'off');
+                const newState = currentStatus === 'on' ? 'off' : 'on';
                 this.updateCTAState(ctaId, newState, toggleBtn);
             });
         }
 
         setupReloadIframeHandler() {
-            $(document).on('click', '.cta-reload-btn', (e) => {
+            $(document).on('click.wiCtaHost', '.cta-reload-btn', (e) => {
                 e.preventDefault();
                 const button = $(e.target).closest('.cta-reload-btn');
                 const ctaToggle = button.closest('.cta-toggle');
@@ -441,55 +600,29 @@
 
             $.ajax({
                 url: ajaxurl,
-                method: 'GET',
+                method: 'POST',
                 data: {
                     action: 'webinarignition_update_cta_state',
                     id: this.settings.webinar.id,
                     cta_id: ctaId,
                     new_state: newState,
-                    security: this.settings.nonce
+                    security: this.settings.nonce,
+                    client_id: this.ctaClientId
                 },
                 success: (response) => {
                     if (response.success) {
-                        button.toggleClass('active');
-                        button.css('background', newState === 'on' ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)');
-
-                        // Update the hide-show button icon
-                        const ctaToggle = button.closest('.cta-toggle');
-                        const hideShowBtn = ctaToggle.find('.hide-show-cta-btn');
-                        this.updateHideShowButtonIcon(hideShowBtn, newState === 'on');
-
-                        if (window.liveCtas && window.liveCtas[ctaId]) {
-                            window.liveCtas[ctaId].air_toggle = newState;
+                        const rev = response.data && response.data.toggle_revision ? parseInt(response.data.toggle_revision, 10) : 0;
+                        if (rev) {
+                            this.lastKnownToggleRevision = rev;
+                            this.localToggleRevision[pendingKey] = rev;
                         }
-
-                        // Manually show/hide the CTA without refreshing content
-                        // Hash no longer includes air_toggle, so polling won't detect this change
-                        console.log(`Toggle CTA ${ctaId} to ${newState} without content refresh`);
-                        if (newState === 'on') {
-                            // Check if it's overlay or sidebar and show accordingly
-                            if ($(`#overlayCta${ctaId}`).length) {
-                                this.showOverlayCTA(ctaId);
-                            } else if ($(`#tab-cta-sidebar-tab${ctaId}`).length) {
-                                this.showOuterCTA(ctaId);
-                            }
-                        } else {
-                            // Hide the CTA
-                            if ($(`#overlayCta${ctaId}`).length) {
-                                this.hideOverlayCTA(ctaId);
-                            } else if ($(`#tab-cta-sidebar-tab${ctaId}`).length) {
-                                this.hideOuterCTA(ctaId);
-                            }
-                        }
-
-                        // Show success notification
-
-                        // Update page dimensions after hiding/showing
+                        this.recentLocalToggleAt[pendingKey] = Date.now();
+                        this.pendingCtaGraceUntil[pendingKey] = Date.now() + this.ctaToggleGraceMs;
+                        this.applyCtaBarState(ctaId, newState, { syncOverlay: true, source: 'local' });
                         setTimeout(() => {
                             if (typeof window.setWebinarPageDimensions === 'function') {
                                 window.setWebinarPageDimensions();
                             }
-                            // Removed wi_webinar_refresh to prevent content refresh
                         }, 400);
                     } else {
                         console.error('Failed to update CTA state:', response.data);
@@ -1636,29 +1769,6 @@
                     `;
 
                     toggleContainer.append(toggleButton);
-                    
-                    // Add premium badge for non-premium CTAs
-                    if (isNonPremiumCTA) {
-                        const badgeId = `premium-badge-${ctaId}`;
-                        toggleContainer.find(`[data-cta-id="${ctaId}"]`).append(`
-                            <div id="${badgeId}" style="position: absolute; top: -8px; right: -8px; background: #ff6b35; color: white; 
-                                 border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; 
-                                 justify-content: center; font-size: 10px; font-weight: bold; cursor: pointer;" 
-                                 title="Premium Feature">
-                                $
-                            </div>
-                        `);
-                        
-                        // Attach click event listener after DOM is ready
-                        $(document).on('click', `#${badgeId}`, function() {
-                            if (typeof WebinarCTAManager !== 'undefined' && WebinarCTAManager.showPremiumUpgradeMessage) {
-                                WebinarCTAManager.showPremiumUpgradeMessage();
-                            } else {
-                                // Fallback: show a simple alert if class is not available
-                                alert(window.WEBINARIGNITION?.translations?.multiple_cta_premium_message || 'Multiple CTA controls are available in Premium version. Upgrade to unlock all CTA features.');
-                            }
-                        });
-                    }
                 }
             }
             this.mountLiveQaAdminToggle();
@@ -2091,7 +2201,7 @@
                     if (!this.socketPayloadHasWebinarScope(data) || !this.socketPayloadMatchesThisWebinar(data)) {
                         return;
                     }
-                    this.handleCTAToggleChange(data.cta_id, data.new_state);
+                    this.handleCTAToggleChange(data.cta_id, data.new_state, data);
                     this.recordInboundFromNode();
                 });
 
@@ -2201,7 +2311,8 @@
 
         // Handle CTA updates from Socket.io
         handleCTAsUpdate(liveCtas) {
-            this.updateCTAControls(liveCtas);
+            liveCtas = this.mergePollLiveCtasForFreshToggles(liveCtas);
+            this.syncCtaBarFromRemote(liveCtas, { source: 'socket' });
 
             const ctaIdsToUpdate = new Set();
             const currentCTAs = {};
@@ -2509,20 +2620,20 @@
         }
 
         // Handle individual CTA toggle changes
-        handleCTAToggleChange(ctaId, newState) {
-            // Update the specific CTA toggle button
-            const toggleBtn = $(`.cta-toggle[data-cta-id="${ctaId}"] .toggle-btn`);
-            if (toggleBtn.length) {
-                const isActive = newState === 'on';
-                toggleBtn.toggleClass('active', isActive);
-                toggleBtn.css('background', isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)');
-                toggleBtn.attr('data-status', newState);
-
-                // Update local state
-                if (window.liveCtas && window.liveCtas[ctaId]) {
-                    window.liveCtas[ctaId].air_toggle = newState;
-                }
+        handleCTAToggleChange(ctaId, newState, meta) {
+            meta = meta || {};
+            const key = String(ctaId);
+            if (meta.origin_client_id && meta.origin_client_id === this.ctaClientId) {
+                return;
             }
+            if (this.recentLocalToggleAt[key] && (Date.now() - this.recentLocalToggleAt[key]) < this.ctaToggleGraceMs) {
+                return;
+            }
+            if (meta.toggle_revision) {
+                this.lastKnownToggleRevision = parseInt(meta.toggle_revision, 10) || this.lastKnownToggleRevision;
+                this.localToggleRevision[key] = this.lastKnownToggleRevision;
+            }
+            this.applyCtaBarState(ctaId, newState, { syncOverlay: true, source: 'socket' });
         }
 
 
@@ -2551,14 +2662,19 @@
 
             this.applyLiveQaVisibilityFromPayload(jsonobj);
             this.apply100msLanguageSwitchFromPayload(jsonobj);
-            const liveCtas = jsonobj.live_ctas || {};
+            let liveCtas = jsonobj.live_ctas || {};
             if (jsonobj.advanced_iframe_install_url) {
                 this.settings.advancedIframeInstallUrl = jsonobj.advanced_iframe_install_url;
             }
             if (jsonobj.install_advanced_iframe_text) {
                 this.settings.installAdvancedIframeText = jsonobj.install_advanced_iframe_text;
             }
-            this.updateCTAControls(liveCtas);
+            const pollRevision = jsonobj.toggle_revision ? parseInt(jsonobj.toggle_revision, 10) : 0;
+            if (pollRevision) {
+                this.lastKnownToggleRevision = Math.max(this.lastKnownToggleRevision || 0, pollRevision);
+            }
+            liveCtas = this.mergePollLiveCtasForFreshToggles(liveCtas);
+            this.syncCtaBarFromRemote(liveCtas, { source: 'poll', toggle_revision: pollRevision });
 
             const ctaIdsToUpdate = new Set();
             const currentCTAs = {};
@@ -2712,6 +2828,11 @@
                 return !$(this).closest('li').hasClass('wi-qa-tab-hidden');
             }).first();
 
+            if (!force && $activeVisibleTab.length && $activeVisibleTab.closest('li.wi-live-qa-sidebar').length) {
+                this.rememberActiveSidebarTab($activeVisibleTab);
+                return;
+            }
+
             if (!force && $activeVisibleTab.length && !$activeVisibleTab.is(tab)) {
                 this.rememberActiveSidebarTab($activeVisibleTab);
                 return;
@@ -2742,6 +2863,11 @@
         }
 
         createNewTabs(ctaId, cta, tabText, btnColorA) {
+            if ($("#webinarTabs").length) {
+                this.updateExistingTabs(ctaId, cta, tabText, btnColorA);
+                return;
+            }
+
             const buttonHTML = this.buildTimedCtaButtonHtml(cta);
 
             const tabsHtml = `
@@ -2757,9 +2883,9 @@
             const sidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
             const tabsContentHtml = `
                 <div class="wi-tab-pane active" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
-                    <div class="timedUnderArea test-7" id="orderBTN" style="margin: auto; width: 100%;">
+                    <div class="timedUnderArea test-7 tabContented" id="orderBTNSidebar${ctaId}" style="margin: auto; width: 100%;">
                         <div class="orderBTNCopy">${sidebarContent}</div>
-                        ${buttonHTML ? `<div id="orderBTNArea${ctaId}">${buttonHTML}</div>` : ''}
+                        ${buttonHTML ? `<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>` : ''}
                     </div>
                 </div>
             `;
@@ -3105,14 +3231,19 @@
             } else {
                 $timedUnderArea.css('width', cta.box_width);
             }
+            const contentEl = document.getElementById('webinarContent');
+            const isRoomFill = !!(contentEl && contentEl.classList.contains('wi-room-fill'));
+            const overlaySlotPx = (typeof window.computeLiveOverlayCtaMaxHeightPx === 'function')
+                ? window.computeLiveOverlayCtaMaxHeightPx()
+                : availableHeight;
             $timedUnderArea.css({
-                'max-height': availableHeight + 'px',
-                'min-height': availableHeight + 'px',
-                height: availableHeight + 'px',
+                'max-height': overlaySlotPx + 'px',
+                'min-height': isRoomFill ? overlaySlotPx + 'px' : '0',
+                height: isRoomFill ? overlaySlotPx + 'px' : 'auto',
                 overflow: 'hidden',
                 position: 'absolute',
-                top: '20px',
-                bottom: 'auto',
+                top: isRoomFill ? '0' : '20px',
+                bottom: isRoomFill ? '0' : 'auto',
                 padding: '10px',
                 'box-sizing': 'border-box',
             });
@@ -3129,6 +3260,17 @@
             });
             $(`#orderBTNArea${ctaId}`).css({ flexShrink: '0' });
             $(`#orderBTNCopy${ctaId} iframe`).each(function () {
+                const isCross = typeof window.wiIsCrossOriginTabIframe === 'function'
+                    ? window.wiIsCrossOriginTabIframe(this)
+                    : (this.src && this.src.indexOf('checkout.freemius.com') !== -1);
+                if (isRoomFill && isCross) {
+                    $(this).css({
+                        flex: '1 1 0',
+                        'min-height': '0',
+                        width: '100%',
+                    });
+                    return;
+                }
                 this.removeAttribute('height');
                 $(this).css({
                     flex: '1 1 auto',
@@ -3143,6 +3285,21 @@
                 window.requestAnimationFrame(() => {
                     if (typeof window.syncLiveOverlayCtaIframeHeights === 'function') {
                         window.syncLiveOverlayCtaIframeHeights();
+                    }
+                    if (isRoomFill && typeof window.wiApplyCrossOriginFillIframeChain === 'function') {
+                        const copyEl = document.getElementById('orderBTNCopy' + ctaId);
+                        if (copyEl) {
+                            let copySlotPx = overlaySlotPx;
+                            const btnArea = document.getElementById('orderBTNArea' + ctaId);
+                            if (btnArea) {
+                                copySlotPx = Math.max(120, overlaySlotPx - Math.ceil(btnArea.getBoundingClientRect().height));
+                            }
+                            const copyH = Math.floor(copyEl.getBoundingClientRect().height);
+                            if (copyH > 80) {
+                                copySlotPx = copyH;
+                            }
+                            window.wiApplyCrossOriginFillIframeChain(copyEl, copySlotPx);
+                        }
                     }
                 });
             });
@@ -3918,8 +4075,16 @@
                             hasStarted = true;
                             clearInterval(checkPlaying);
                         }, 3000);
+                        self.blockMediaKeys(containerId, event.target, controlsBlocked, videoId);
                     },
                     onStateChange: function(event) {
+                        if (controlsBlocked && event.data === YT.PlayerState.PAUSED && event.target && !event.target.wiAllowPause) {
+                            setTimeout(function () {
+                                try {
+                                    event.target.playVideo();
+                                } catch (e) {}
+                            }, 0);
+                        }
                         if (event.data === YT.PlayerState.ENDED && window.WiYTResume) {
                             window.WiYTResume.clear(wiWebinarId, videoId);
                             if (wiSaveInterval) { clearInterval(wiSaveInterval); wiSaveInterval = null; }
@@ -3951,6 +4116,50 @@
             }
         },
         
+
+        blockMediaKeys: function(containerId, player, controlsBlocked, videoId) {
+            if (!controlsBlocked || !player) {
+                return;
+            }
+            var ns = '.wi-yt-media-' + containerId;
+
+            function wiYtIsTypingTarget(target) {
+                if (!target) {
+                    return false;
+                }
+                var tag = target.tagName ? target.tagName.toLowerCase() : '';
+                return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+            }
+
+            function wiYtIsMediaKeyEvent(e) {
+                return (
+                    e.code === 'Space' || e.key === ' ' ||
+                    e.key === 'k' || e.key === 'K' ||
+                    e.code === 'MediaPlayPause' || e.code === 'MediaPlay' || e.code === 'MediaPause' ||
+                    e.keyCode === 179
+                );
+            }
+
+            if (typeof window.wiRefreshWebinarMediaKeyBlock === 'function') {
+                window.wiRefreshWebinarMediaKeyBlock();
+            }
+
+            $(window).off('keydown' + ns).on('keydown' + ns, function(e) {
+                if (wiYtIsTypingTarget(e.target)) {
+                    return;
+                }
+                if (!wiYtIsMediaKeyEvent(e)) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return false;
+            });
+
+            $(window).off('pagehide' + ns).on('pagehide' + ns, function() {
+                $(window).off('keydown' + ns);
+            });
+        },
         preventSeeking: function(player) {
             var lastTime = 0;
             var checkInterval = setInterval(function() {

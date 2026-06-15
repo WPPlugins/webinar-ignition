@@ -1,6 +1,13 @@
-(function($) {
+(function wiAutoRegisterBootstrap(attempt) {
+	if (typeof jQuery === 'undefined') {
+		if (attempt < 100) {
+			setTimeout(function () { wiAutoRegisterBootstrap(attempt + 1); }, 50);
+		}
+		return;
+	}
+	(function($) {
 
-	$(document).on('ready', function() {
+	$(function() {
 		if (!window.WEBINARIGNITION_LOADED) {
 			window.WEBINARIGNITION_LOADED = true;
 		var ajax_url              = window.WEBINARIGNITION.ajax_url,
@@ -90,9 +97,19 @@
 			}
 			
 			function runEmailVerificationLogic() {
+				// #region agent log
+				fetch('http://127.0.0.1:7283/ingest/148f6934-e0c7-4e72-ab05-34e3b849774c',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'79c5eb'},body:JSON.stringify({sessionId:'79c5eb',location:'webinarignition-auto-register.js:runEmailVerificationLogic',message:'1click_js_enter',data:{webinar_type:webinar_type,auto_login:!!webinar_auto_login_enabeled},timestamp:Date.now(),hypothesisId:'H5'})}).catch(function(){});
+				// #endregion
 				if($('#full_name_pot').val() != '') {
 					// If honeypot field is filled, do not proceed with email verification
 					alert(translations.bot_submission);
+					return;
+				}
+				if ( webinar_auto_login_enabeled ) {
+					// #region agent log
+					fetch('http://127.0.0.1:7283/ingest/148f6934-e0c7-4e72-ab05-34e3b849774c',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'79c5eb'},body:JSON.stringify({sessionId:'79c5eb',location:'webinarignition-auto-register.js:1click_skip_verify',message:'1click_skip_verify_direct_reg',data:{email_domain:(String(email||'').split('@')[1]||'')},timestamp:Date.now(),hypothesisId:'H5'})}).catch(function(){});
+					// #endregion
+					wi_add_lead_auto_reg(ajaxurl, data);
 					return;
 				}
 				/**
@@ -261,4 +278,5 @@
 }
 
 	});
-})(jQuery);
+	})(jQuery);
+})(0);

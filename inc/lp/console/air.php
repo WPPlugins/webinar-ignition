@@ -170,12 +170,12 @@ esc_html_e( 'delete', 'webinar-ignition' );
 if ( is_plugin_active( 'advanced-iframe/advanced-iframe.php' ) || is_plugin_active( 'advanced-iframe-pro/advanced-iframe-pro.php' ) ) {
     ?>
 				<div class="airSwitchRight">
-					<p class="field switch ameliaSwitch">
+					<p class="field switch wiCtaIframeSwitch">
 						<input type="hidden" class="input-hidden-fields" id="isAdvaceIframeActive{{ctaId}}" value="1" />
-						<input type="hidden" class="input-hidden-fields" id="airAmeliaToggle{{ctaId}}" value="off">
-						<label for="airAmeliaToggleOn{{ctaId}}" id="airAmeliaToggleLableOn{{ctaId}}" class="cb-enable airAmeliaToggleO ">
+						<input type="hidden" class="input-hidden-fields" id="wiCtaIframeToggle{{ctaId}}" value="off">
+						<label for="wiCtaIframeToggleOn{{ctaId}}" id="wiCtaIframeToggleLabelOn{{ctaId}}" class="cb-enable wiCtaIframeToggleBtn ">
 							<span>On</span></label>
-						<label for="airAmeliaToggleOff{{ctaId}}" id="airAmeliaToggleLableOff{{ctaId}}" class="cb-disable airAmeliaToggleO selected">
+						<label for="wiCtaIframeToggleOff{{ctaId}}" id="wiCtaIframeToggleLabelOff{{ctaId}}" class="cb-disable wiCtaIframeToggleBtn selected">
 							<span>Off</span>
 						</label>
 					</p>

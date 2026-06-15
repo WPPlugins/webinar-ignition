@@ -2,6 +2,17 @@ var globalOffset = 0;
 var ajaxurl = webinarParams.ajaxurl;
 
 (function ($) {
+function wiHideAutoplayJoinOverlay() {
+    var ids = ['no-autoplay-block', 'mobile-overlay', 'mobile-play-button', 'mobile-play-button-text', 'video-loading-block', 'muted-autoplay-block'];
+    ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+            el.style.setProperty('display', 'none', 'important');
+        }
+    });
+}
+window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
+
     var is_auto_login_enabled = webinarParams.is_auto_login_enabled;
     var is_preview_page = webinarParams.is_preview_page;
     var lead_id = webinarParams.lead_id;
@@ -14,7 +25,12 @@ var ajaxurl = webinarParams.ajaxurl;
     var videoResumeTime = $.cookie('videoResumeTime-' + lid);
     var auto_video_length = webinarParams.auto_video_length;
 	var urlParams = new URLSearchParams(window.location.search);
-	if (urlParams.get('preview') === 'true') {
+	if (urlParams.get('preview') === 'true' && is_preview_page) {
+		videoResumeTime = undefined;
+		try {
+			sessionStorage.removeItem('videoResumeTime-' + lid);
+		} catch (e) {}
+	} else if (urlParams.get('preview') === 'true') {
 		videoResumeTime = sessionStorage.getItem('videoResumeTime-' + lid);
 	}
     if ((is_auto_login_enabled && webinarParams.is_user_logged_in) || true) {
@@ -96,6 +112,9 @@ var ajaxurl = webinarParams.ajaxurl;
                 playsinline: true,
                 autoplay: true,
                 bigPlayButton: false,
+                userActions: {
+                    hotkeys: showControls
+                },
                 languages: {
                     en: webinarParams.languages
                 }
@@ -109,6 +128,17 @@ var ajaxurl = webinarParams.ajaxurl;
 
             var myPlayer = videojs('autoReplay', myPlayerOptions);
 
+            if (!showControls) {
+                myPlayer.ready(function () {
+                    if (myPlayer.el()) {
+                        myPlayer.el().setAttribute('tabindex', '-1');
+                    }
+                    if (typeof window.wiRefreshWebinarMediaKeyBlock === 'function') {
+                        window.wiRefreshWebinarMediaKeyBlock();
+                    }
+                });
+            }
+
             myPlayer.on('loadedmetadata', function () {
                 var playButton = document.getElementById('mobile-play-button');
                 if (!playButton) {
@@ -116,30 +146,36 @@ var ajaxurl = webinarParams.ajaxurl;
                 }
 
                 playButton.addEventListener('click', function () {
-                    myPlayer.currentTime(videoResumeTime);
-
-                    if (myPlayer.duration() > offset) {
-                        myPlayer.muted(false);
-                        myPlayer.play();
-                        no_autoplay_block.hide();
+                    if (typeof videoResumeTime !== 'undefined' && videoResumeTime !== null && videoResumeTime !== '') {
+                        myPlayer.currentTime(videoResumeTime);
+                    }
+                    myPlayer.muted(false);
+                    var playPromise = myPlayer.play();
+                    wiHideAutoplayJoinOverlay();
+                    if (playPromise && typeof playPromise.then === 'function') {
+                        playPromise.then(function () {
+                            wiHideAutoplayJoinOverlay();
+                            $(document.body).trigger('wi_player_play');
+                        }).catch(function () {
+                            no_autoplay_block.show();
+                        });
                     }
                 });
 
                 var unmuteButton = document.getElementById('unmute-button');
-                if (!unmuteButton) {
-                    return;
+                if (unmuteButton) {
+                    unmuteButton.addEventListener('click', function () {
+                        myPlayer.muted(false);
+                        document.getElementById('muted-autoplay-block').style.display = 'none';
+                    });
                 }
-
-                unmuteButton.addEventListener('click', function () {
-                    myPlayer.muted(false);
-                    document.getElementById('muted-autoplay-block').style.display = 'none';
-                });
 
                 $('#video-loading-block').css('display', 'none');
 
                 myPlayer.ready(function () {
                     no_autoplay_block.appendTo('#autoReplay');
-                    if ($('.webinarVideoCTA.webinarVideoCTAActive').parent().hasClass('webinarVideoCtaCombined')) {
+                    if ($('.webinarVideoCTA.webinarVideoCTAActive').parent().hasClass('webinarVideoCtaCombined')
+                        && !$('.webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab').length) {
                         $('.webinarVideoCTA.webinarVideoCTAActive').appendTo('#autoReplay');
                     }
 
@@ -148,21 +184,34 @@ var ajaxurl = webinarParams.ajaxurl;
                     if (myPlayer.duration() > offset) {
                         myPlayer.play().then(function () {
                             $(document.body).trigger('wi_player_play');
-                            no_autoplay_block.hide();
+                            wiHideAutoplayJoinOverlay();
                         })
                             .catch(function (error) {
                                 no_autoplay_block.show();
+                                setTimeout(function () {
+                                    if (!myPlayer.paused() && !myPlayer.ended()) {
+                                        wiHideAutoplayJoinOverlay();
+                                    }
+                                }, 250);
                                 return;
                             });
 
                         // if (!is_preview_page) {
                             myPlayer.on('pause', function () {
+                                if (!showControls && !myPlayer.wiAllowPause) {
+                                    myPlayer.play();
+                                    return;
+                                }
                                 $(document.body).trigger('wi_player_pause', myPlayer);
                             });
                         // }
 
                         myPlayer.on('play', function () {
                             $(document.body).trigger('wi_player_play');
+                            wiHideAutoplayJoinOverlay();
+                        });
+                        myPlayer.on('playing', function () {
+                            wiHideAutoplayJoinOverlay();
                         });
 
                         myPlayer.on('timeupdate', function () {
