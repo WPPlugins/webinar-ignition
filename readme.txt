@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.13.67
+Stable tag: 4.13.68
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -328,9 +328,9 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
-= 4.13.18 - 4.13.67, 15 June 2026 =
+= 4.13.18 - 4.13.68, 15 June 2026 =
 
-**4.13.17 → 4.13.67** — Evergreen registration and the live room work more smoothly on phones and under load. Fixed and delayed evergreen dates show clearly, instant registrations reach the right page faster, and sidebar offers stay usable in the Modern room.
+**4.13.17 → 4.13.68** — Evergreen registration and the live room work more smoothly on phones and under load. Fixed and delayed evergreen dates show clearly, instant registrations reach the right page faster, and sidebar offers stay usable in the Modern room.
 
 = Evergreen registration =
 
@@ -533,7 +533,7 @@ Thanks for using WebinarIgnition!
 
 == UPGRADE NOTICE ==
 
-= 4.13.67 =
+= 4.13.68 =
 
 Evergreen fixed/delayed registration, mobile live-room sidebar offers, and instant-access routing are more reliable. Update for a smoother participant journey — no settings changes required.
 
