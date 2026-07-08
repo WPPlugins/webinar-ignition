@@ -1,10 +1,10 @@
 === WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
-Contributors: Tobias_Conrad, Freemius
+Contributors: Tobias_Conrad, Freemius, freemius
 Tags: live webinar, meeting, webinar, webinar registration, video conference, evergreen webinar
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.15.93
+Stable tag: 4.15.94
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -328,17 +328,39 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
+= 4.15.93 — July 2026 =
+
+* **Thank-you and calendar after signup** — Registration sends attendees to the confirmation page with working Add to calendar links when the webinar is in countdown. Google Calendar and download links stay visible until the host goes live.
+* **Confirmation email timing** — Admin tab8 notes when the five-minute live window skips the confirmation email so hosts know what to expect.
+
+= 4.15.89 — July 2026 =
+
+* **Confirmation mail on smoke hosts** — Sign-up email sends reliably on Apache and other sandbox hosts when a lead registers during mail smoke tests. Works automatically after update.
+
+= 4.15.88 — July 2026 =
+
+* **Mail cron preflight** — Auto-Cron and a one-minute WI cron option in tab1 preflight so reminder sends stay on schedule without manual server setup.
+
+= 4.15.19 — July 2026 =
+
+* **Live reminder slots 4 and 5** — Same timing rules as slots 1–3: only the offset differs (+1 hour / +1 day). No extra video gate or shortened grace window.
+
+= 4.15.15 — July 2026 =
+
+* **Reminder timing** — Evergreen and live reminders skip only when registration is after the slot send time (plus grace), not by same calendar day. Custom date/time offsets behave predictably.
+* **Evergreen cron** — New leads with empty lead status are included in automated reminder sends again.
+
 = 4.15 — July 2026 =
 
-**4.13.68 → 4.15.93** — One modern live room for everyone, reminder status you can trust in admin, and a calmer path from signup through email to the room.
+**Since 4.13.68** — One modern live room for everyone, reminder status you can trust in admin, and a calmer path from signup through email to the room.
 
 = Why this release (and why stay on the latest version) =
 
 **What's in it for you:** We do not only fix code in the abstract. We run your funnel on the hosting stacks real customers use.
 
-* **Multiserver journey testing** — Each release line is checked on five common stacks before we call it ready: Cloudways (Nginx-Apache mix), classic Apache, LiteSpeed and OpenLiteSpeed, Microsoft IIS and ASP.NET, and WordPress.com-style Nginx hosting. Registration, thank-you, calendar links, notifications, plugin install and upload, export, and the live room should feel the same on your server, not only on ours.
+* **Multiserver smoke testing** — Each release line is checked on Cloudways/Nginx, Apache, LiteSpeed, Microsoft IIS, and WordPress.com-style hosting before we call it ready. Registration, thank-you, mail, export, and the live room should feel the same on your server, not only on ours.
 * **Fixes land in the current version** — Lead export, CTAs, reminders, and room behavior improve in the latest release first. If something still works on an older build but breaks on yours, updating is usually the fastest way to get the fix that is already shipped.
-* **Your funnel in the foreground** — We care about the path your attendees take: sign up, confirm, add to calendar, join, buy. Tell us where that path sticks on the **latest** version and we can reproduce it, fix it, and ship it in the next update.
+* **Your funnel in the foreground** — We care about the path your attendees take: sign up, confirm, join, buy. Tell us where that path sticks on the **latest** version and we can reproduce it, fix it, and ship it in the next update.
 
 = Update with us =
 
@@ -374,13 +396,6 @@ We are here for questions, ideas, and concrete funnel feedback through the built
 
 = After signup, mail and follow-up =
 
-* **Thank-you and calendar after signup** — Registration sends attendees to the confirmation page with working Add to calendar links when the webinar is in countdown. Google Calendar and download links stay visible until the host goes live.
-* **Confirmation email timing** — Mail Tab 8 explains when the five-minute live window skips the confirmation email, so you know what attendees receive.
-* **Confirmation email delivery** — Sign-up confirmation sends reliably on Apache, IIS, LiteSpeed, Cloudways, and WordPress.com-style hosting. Works automatically after update.
-* **Reminder sends on schedule** — Auto-Cron and an optional one-minute WI cron in setup preflight help automated reminders go out without manual server setup.
-* **Live reminder slots 4 and 5** — Same predictable rules as slots 1–3; only the offset differs (+1 hour / +1 day).
-* **Reminder timing** — Evergreen and live reminders skip only when someone registers after the slot send time (plus grace), not by calendar day alone. Custom date/time offsets behave predictably.
-* **Evergreen reminders for new leads** — New leads are included in automated reminder sends again, even when lead status was still empty at signup.
 * **Reminder status you can trust** — Tab 8 shows **Queued**, **Sent**, or **Failed** per slot (with a clear reason when something did not send). Preflight and wave stats follow the same delivery-first model.
 * **Know why mail failed** — Preflight separates delivery problems from sender-identity mismatches, so you fix the right thing first.
 * **Right time in every inbox** — Evergreen signup timezone, thank-you display, and reminder mail dates stay in sync with what people registered for.
@@ -390,7 +405,6 @@ We are here for questions, ideas, and concrete funnel feedback through the built
 
 = Peace of mind =
 
-* **Install and update on your stack** — Plugin upload and replace through wp-admin is verified on Apache, IIS, LiteSpeed, Cloudways, and WordPress.com-style hosting before each release line ships.
 * **Registration and thank-you polish** — Footer, thank-you, and hardcoded notices render consistently across builders and block themes.
 * **Renotify banner** — Hides when there are zero leads to re-notify.
 * **Test URLs do not go live** — AI import keeps private and staging links off production registration pages.

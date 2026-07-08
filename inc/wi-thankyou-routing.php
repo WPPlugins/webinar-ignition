@@ -874,9 +874,6 @@ if ( ! function_exists( 'wi_ty_should_bypass_funnel_redirect' ) ) {
 		if ( wi_request_is_ty_dashboard_preview() ) {
 			return true;
 		}
-		if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) && wi_user_can_bypass_wi_funnel_guest_redirects( $post_id ) ) {
-			return true;
-		}
 		if ( function_exists( 'wi_ty_is_confirmed_request' ) && wi_ty_is_confirmed_request() ) {
 			return true;
 		}
@@ -1343,6 +1340,116 @@ if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) )
 	}
 }
 add_action( 'template_redirect', 'wi_ty_redirect_instant_lead_to_live_room_if_needed', 5 );
+
+if ( ! function_exists( 'wi_ty_should_block_live_room_redirect' ) ) {
+	/**
+	 * Block confirmed TY → live-room redirect for dashboard preview / placeholder lid only.
+	 *
+	 * @return bool
+	 */
+	function wi_ty_should_block_live_room_redirect() {
+		if ( function_exists( 'wi_request_is_ty_dashboard_preview' ) && wi_request_is_ty_dashboard_preview() ) {
+			return true;
+		}
+		if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return true;
+		}
+		if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+			return true;
+		}
+		$lid = isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $lid && 0 === strcasecmp( $lid, '[lead_id]' ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_ty_redirect_confirmed_to_live_room_if_master_live' ) ) {
+	/**
+	 * One-time webinars: Master Switch live — send confirmed TY hits into the room (page load).
+	 */
+	function wi_ty_redirect_confirmed_to_live_room_if_master_live() {
+		if ( is_admin() || ! function_exists( 'wi_ty_is_confirmed_request' ) || ! wi_ty_is_confirmed_request() ) {
+			return;
+		}
+		if ( function_exists( 'wi_ty_should_block_live_room_redirect' ) && wi_ty_should_block_live_room_redirect() ) {
+			return;
+		}
+		if ( function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() ) {
+			return;
+		}
+		$email = null;
+		if ( ! empty( $_GET['email'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$email = sanitize_email( wp_unslash( $_GET['email'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		} elseif ( ! empty( $_GET['mail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$email = sanitize_email( wp_unslash( $_GET['mail'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		} elseif ( ! empty( $_GET['e'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$email = sanitize_email( wp_unslash( $_GET['e'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		if ( ! empty( $email ) ) {
+			return;
+		}
+		$lid = isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $lid || 0 === strcasecmp( $lid, '[lead_id]' ) ) {
+			return;
+		}
+		$webinar_data = get_query_var( 'webinar_data' );
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			$webinar_id = (int) get_query_var( 'webinarignition_webinar_id' );
+			if ( $webinar_id <= 0 ) {
+				$webinar_id = (int) get_query_var( 'webinar_id' );
+			}
+			if ( $webinar_id <= 0 ) {
+				$webinar_id = (int) get_query_var( 'wi_webinar_id' );
+			}
+			if ( $webinar_id <= 0 && class_exists( 'WebinarignitionManager' ) && is_singular( 'page' ) ) {
+				$post_id = (int) get_queried_object_id();
+				if ( $post_id > 0 && function_exists( 'wi_sc_resolve_campaign_id_from_page' ) ) {
+					$webinar_id = (int) wi_sc_resolve_campaign_id_from_page( $post_id );
+				}
+				if ( $webinar_id <= 0 && $post_id > 0 && function_exists( 'wi_ty_resolve_campaign_ids_from_page' ) ) {
+					$_wi_ty_cids = wi_ty_resolve_campaign_ids_from_page( $post_id );
+					if ( ! empty( $_wi_ty_cids ) ) {
+						$webinar_id = (int) $_wi_ty_cids[0];
+					}
+				}
+			}
+			if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+				$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+			}
+		}
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return;
+		}
+		if ( ! function_exists( 'webinarignition_is_auto' ) || webinarignition_is_auto( $webinar_data ) ) {
+			return;
+		}
+		if ( ! isset( $webinar_data->webinar_switch ) || 'live' !== (string) $webinar_data->webinar_switch ) {
+			return;
+		}
+		$room = function_exists( 'wi_url_live_join' )
+			? wi_url_live_join( $webinar_data, $lid, 'live' )
+			: ( function_exists( 'wi_ty_build_live_join_url' ) ? wi_ty_build_live_join_url( $webinar_data, $lid, 'live' ) : '' );
+		if ( '' === $room ) {
+			return;
+		}
+		$_wi_ty_skip_room = function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active();
+		if ( ! $_wi_ty_skip_room && function_exists( 'wi_ty_request_is_on_live_join_url' ) ) {
+			$_wi_ty_skip_room = wi_ty_request_is_on_live_join_url( $webinar_data, $lid, $room );
+		}
+		if ( ! $_wi_ty_skip_room && function_exists( 'wi_ty_current_request_url' ) ) {
+			$_wi_ty_req = wi_ty_current_request_url();
+			if ( untrailingslashit( (string) $room ) === $_wi_ty_req ) {
+				$_wi_ty_skip_room = true;
+			}
+		}
+		if ( ! $_wi_ty_skip_room && function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+			wi_ty_safe_redirect_if_different( $room );
+		}
+	}
+}
+add_action( 'template_redirect', 'wi_ty_redirect_confirmed_to_live_room_if_master_live', 6 );
 
 add_action( 'template_redirect', 'wi_ty_redirect_editor_to_preview_if_needed', 1 );
 

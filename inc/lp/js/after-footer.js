@@ -130,7 +130,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (String((window.webinarData && window.webinarData.webinarSwitch) || '').toLowerCase() !== 'live') {
                             return;
                         }
-                        if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search)) {
+                        var wiTyFbPreview = window.location.search.indexOf('preview=true') !== -1
+                            || (window.webinarData && (window.webinarData.is_preview === true || window.webinarData.is_preview === 1 || window.webinarData.is_preview === '1'));
+                        if (wiTyFbPreview) {
                             return;
                         }
                         var urls = (window.webinarData && window.webinarData.masterSwitchUrls) || {};
@@ -268,7 +270,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	function wiTyApplyMasterSwitchLive() {
 		var onTySurface = /[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search);
-		if (onTySurface) {
+		var isPreviewTy = window.location.search.indexOf('preview=true') !== -1
+			|| webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1';
+		if (onTySurface && isPreviewTy) {
 			$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
 			$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
 			if ($('#webinarBTNNN').length) {
@@ -279,6 +283,13 @@ document.addEventListener('DOMContentLoaded', function() {
 		var urls = (webinarData && webinarData.masterSwitchUrls) || {};
 		var target = (webinarData && webinarData.liveUrl) || urls.live || ($('#webinarBTNNN').length ? $('#webinarBTNNN').attr('href') : '');
 		if (!target) {
+			if (onTySurface) {
+				$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
+				$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
+				if ($('#webinarBTNNN').length) {
+					webinarignition_reveal_live_join_button(true);
+				}
+			}
 			return false;
 		}
 		var currentNorm = wiTyNormalizeUrlForCompare(window.location.href);

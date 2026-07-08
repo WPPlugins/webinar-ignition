@@ -40,6 +40,9 @@ if ( ! function_exists( 'wi_router_gb_try_prepare_confirmed_ty' ) ) {
 		if ( function_exists( 'wi_mark_lead_confirmed_once' ) ) {
 			wi_mark_lead_confirmed_once( $webinar_data );
 		}
+		if ( function_exists( 'wi_ty_redirect_confirmed_to_live_room_if_master_live' ) ) {
+			wi_ty_redirect_confirmed_to_live_room_if_master_live();
+		}
 
 		return array(
 			'handled'  => true,

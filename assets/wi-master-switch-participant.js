@@ -160,10 +160,7 @@
 	}
 
 	function redirectForStatus(status) {
-		if (isPreview() || isAdminLiveRoom()) {
-			return;
-		}
-		if (isConfirmedThankYouRequest()) {
+		if (isPreview()) {
 			return;
 		}
 		var normalized = String(status || '').toLowerCase();

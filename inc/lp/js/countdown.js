@@ -876,7 +876,9 @@
 							}
 					}
 					function redirectFromMasterSwitchStatus(status) {
-							if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search)) {
+							var wiMsTyPreview = window.location.search.indexOf('preview=true') !== -1
+								|| (webinarData && (webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1'));
+							if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search) && wiMsTyPreview) {
 								return;
 							}
 							var normalized = String(status || '').toLowerCase();

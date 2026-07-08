@@ -2597,7 +2597,7 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             $thank_you_page_id = ( function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ? (int) wi_resolve_campaign_thankyou_page_id( $webinar_data ) : WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'thank_you' ) );
             // If admin or preview, allow direct access to Thank You page
             // Allow access if: user is admin/preview AND (page IDs match OR thank you page ID is not set yet)
-            if ( wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) && ($thank_you_page_id == $post->ID || empty( $thank_you_page_id )) ) {
+            if ( function_exists( 'wi_request_is_ty_dashboard_preview' ) && wi_request_is_ty_dashboard_preview() && wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) && ($thank_you_page_id == $post->ID || empty( $thank_you_page_id )) ) {
                 // Allow editors/admins (and WI preview URLs) on Thank You pages — skip guest redirect logic.
                 return;
             }
@@ -5294,31 +5294,13 @@ if ( !function_exists( 'webinarignition_display_thank_you_page' ) ) {
             $liveEventMonth = webinarignition_event_month( $webinar_data, $lead );
             $liveEventDateDigit = webinarignition_event_day( $webinar_data, $lead );
         }
-        // One-time webinars: Master Switch "Live" — send confirmed mail-link hits straight into the room
-        // instead of rendering the TY shell first. Saves a page load at scale (many attendees clicking
-        // the reminder link once the host already went live). wi_ty_safe_redirect_if_different() below
-        // guards against redirect loops, so this is safe for both fresh landings and confirmed/thankyou hits.
-        if ( !$isAuto && isset( $webinar_data->webinar_switch ) && 'live' === (string) $webinar_data->webinar_switch && empty( $email ) ) {
-            $room = ( function_exists( 'wi_url_live_join' ) ? wi_url_live_join( $webinar_data, $leadId, 'live' ) : wi_ty_build_live_join_url( $webinar_data, $leadId, 'live' ) );
-            if ( '' !== $room ) {
-                $_wi_ty_skip_room = function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active();
-                if ( !$_wi_ty_skip_room && function_exists( 'wi_ty_request_is_on_live_join_url' ) ) {
-                    $_wi_ty_skip_room = wi_ty_request_is_on_live_join_url( $webinar_data, (string) $leadId, $room );
-                }
-                if ( !$_wi_ty_skip_room && function_exists( 'wi_ty_current_request_url' ) ) {
-                    $_wi_ty_req = wi_ty_current_request_url();
-                    if ( untrailingslashit( (string) $room ) === $_wi_ty_req ) {
-                        $_wi_ty_skip_room = true;
-                    }
-                }
-                if ( !$_wi_ty_skip_room && function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
-                    wi_ty_safe_redirect_if_different( $room );
-                }
-                if ( $_wi_ty_skip_room && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() ) {
-                    set_query_var( 'webinarignition_page', 'webinar' );
-                    return true;
-                }
-            }
+        // One-time webinars: Master Switch "Live" — send confirmed mail-link hits straight into the room.
+        if ( function_exists( 'wi_ty_redirect_confirmed_to_live_room_if_master_live' ) ) {
+            wi_ty_redirect_confirmed_to_live_room_if_master_live();
+        }
+        if ( !$isAuto && isset( $webinar_data->webinar_switch ) && 'live' === (string) $webinar_data->webinar_switch && empty( $email ) && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() ) {
+            set_query_var( 'webinarignition_page', 'webinar' );
+            return true;
         }
         if ( function_exists( 'wi_ty_native_try_handoff_to_theme' ) && wi_ty_native_try_handoff_to_theme( (int) $webinarId, $webinar_data ) ) {
             return true;
