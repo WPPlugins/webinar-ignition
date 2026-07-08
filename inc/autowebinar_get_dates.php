@@ -104,21 +104,13 @@ function webinarignition_dismiss_old_webinars_notification_callback() {
 	die();
 }
 
-function webinarignition_auto_lp_get_dates_callback() {
-	check_ajax_referer( 'webinarignition_ajax_nonce', 'security', false );
-
-	// Prototype For Evergreen Webinar
-	// Get Variables
-	$tz = sanitize_text_field( $_POST['tz'] );
-	$ID = sanitize_text_field( $_POST['id'] );
-
-	// Get Results
-	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
-
-	if ( ! empty( $webinar_data->webinar_lang ) ) {
-		switch_to_locale( $webinar_data->webinar_lang );
-		unload_textdomain( 'webinar-ignition' );
-		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+function wi_compute_evergreen_registration_dates( $webinar_data, $tz ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return array(
+			'dates'         => array(),
+			'times_by_date' => array(),
+			'tz'            => '',
+		);
 	}
 
 	$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
@@ -133,8 +125,14 @@ function webinarignition_auto_lp_get_dates_callback() {
 		'sunday'    => $webinar_data->auto_sunday,
 	);
 
-	$blacklisted_dates  = array_map( 'trim', explode( ',', $webinar_data->auto_blacklisted_dates ) );
+	$blacklisted_dates  = array_map( 'trim', explode( ',', (string) $webinar_data->auto_blacklisted_dates ) );
 	$webinar_timezone   = webinarignition_get_webinar_timezone( $webinar_data, $tz );
+	$display_timezone   = $webinar_timezone;
+	$convert_fixed_labels = false;
+	if ( isset( $webinar_data->auto_timezone_type ) && 'fixed' === (string) $webinar_data->auto_timezone_type && ! empty( $tz ) && class_exists( 'WiEventSchedule' ) ) {
+		$display_timezone = WiEventSchedule::normalize_tz( $tz );
+		$convert_fixed_labels = $display_timezone !== $webinar_timezone;
+	}
 	$weekday_time_slots = webinarignition_get_time_slots_by_weekdays( $webinar_data );
 	$one_day_interval   = DateInterval::createfromdatestring( '+1 day' );
 	$datetime_now       = new DateTime( 'now', new DateTimeZone( $webinar_timezone ) );
@@ -154,19 +152,15 @@ function webinarignition_auto_lp_get_dates_callback() {
 			$datetime_compare = new DateTime( $datetime_now->format( 'Y-m-d' ) . ' ' . $wi_latest_slot, new DateTimeZone( $webinar_timezone ) );
 		}
 
-		// Convert current datetime from webinar timezone to UTC for comparison, and to avoid daylight saving differences
 		$datetime_now->setTimezone( new DateTimeZone( 'UTC' ) );
-
-		// Convert compare datetime from webinar timezone to UTC
 		$datetime_compare->setTimezone( new DateTimeZone( 'UTC' ) );
 
 		$skip_today = $datetime_now->getTimestamp() > $datetime_compare->getTimestamp();
 
 		if ( $skip_today ) {
-			$datetime_now->add( $one_day_interval ); // Skip today
+			$datetime_now->add( $one_day_interval );
 		}
 
-		// Set current datetime back to webinar timezone for later use
 		$datetime_now->setTimezone( new DateTimeZone( $webinar_timezone ) );
 	}//end if
 
@@ -179,6 +173,8 @@ function webinarignition_auto_lp_get_dates_callback() {
 	$datetimeObjects = array();
 	$dates           = array();
 	$times           = array();
+	$time_labels     = array();
+	$date_labels     = array();
 
 	while ( $number_of_days > count( $datetimeObjects ) ) {//phpcs:ignore
 
@@ -194,7 +190,6 @@ function webinarignition_auto_lp_get_dates_callback() {
 		$datetime_now->add( $one_day_interval );
 	}
 
-	// Instant access
 	if ( 'yes' === trim( $webinar_data->auto_today ) ) {
 		$instant_text = empty( $webinar_data->auto_translate_instant ) ? __( 'Instant Access', 'webinar-ignition' ) : $webinar_data->auto_translate_instant;
 		$dates        = array( 'instant_access' => $instant_text );
@@ -216,6 +211,22 @@ function webinarignition_auto_lp_get_dates_callback() {
 
 		if ( isset( $weekday_time_slots[ $_current_date_weekday_full ] ) && ! empty( $weekday_time_slots[ $_current_date_weekday_full ] ) ) {
 			$times[ $mysql_date_string ] = webinarignition_wi_flatten_time_slots( $weekday_time_slots[ $_current_date_weekday_full ] );
+			if ( $convert_fixed_labels ) {
+				foreach ( $times[ $mysql_date_string ] as $wi_slot_index => $wi_slot_time ) {
+					$wi_slot_dt = DateTime::createFromFormat( 'Y-m-d H:i', $mysql_date_string . ' ' . $wi_slot_time, new DateTimeZone( $webinar_timezone ) );
+					if ( ! $wi_slot_dt ) {
+						$wi_slot_dt = new DateTime( $mysql_date_string . ' ' . $wi_slot_time, new DateTimeZone( $webinar_timezone ) );
+					}
+					$wi_slot_dt->setTimezone( new DateTimeZone( $display_timezone ) );
+					$time_labels[ $mysql_date_string ][ $wi_slot_time ] = $wi_slot_dt->format( 'H:i' );
+					$date_labels[ $mysql_date_string ][ $wi_slot_time ] = function_exists( 'wp_date' )
+						? wp_date( $date_format, $wi_slot_dt->getTimestamp(), new DateTimeZone( $display_timezone ) )
+						: $wi_slot_dt->format( $date_format );
+					if ( 0 === $wi_slot_index ) {
+						$dates[ $mysql_date_string ] = $date_labels[ $mysql_date_string ][ $wi_slot_time ];
+					}
+				}
+			}
 		} else {
 			unset( $dates[ $mysql_date_string ] );
 		}
@@ -223,11 +234,95 @@ function webinarignition_auto_lp_get_dates_callback() {
 
 	$times = array_map( 'array_unique', $times );
 
-	$response_data = array(
-		'dates'         => webinarignition_get_wp_locale_date_strings( $dates, $date_format ),
-		'times_by_date' => $times,
-		'tz'            => $webinar_timezone,
+	return array(
+		'dates'               => $convert_fixed_labels ? $dates : webinarignition_get_wp_locale_date_strings( $dates, $date_format ),
+		'times_by_date'       => $times,
+		'time_labels_by_date' => $time_labels,
+		'date_labels_by_date' => $date_labels,
+		'tz'                  => $webinar_timezone,
 	);
+}
+
+function wi_evergreen_schedule_config_for_client( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) ) {
+		return array();
+	}
+
+	$weekday_keys = array( 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday' );
+	$weekdays     = array();
+	foreach ( $weekday_keys as $day ) {
+		$prop             = 'auto_' . $day;
+		$weekdays[ $day ] = isset( $webinar_data->{$prop} ) ? (string) $webinar_data->{$prop} : 'no';
+	}
+
+	$blacklisted = array();
+	if ( ! empty( $webinar_data->auto_blacklisted_dates ) ) {
+		$blacklisted = array_values(
+			array_filter(
+				array_map( 'trim', explode( ',', (string) $webinar_data->auto_blacklisted_dates ) )
+			)
+		);
+	}
+
+	$locale      = ! empty( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : get_locale();
+	$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
+	$instant_on  = ( 'yes' === trim( (string) $webinar_data->auto_today ) );
+	$instant_lbl = $instant_on
+		? ( empty( $webinar_data->auto_translate_instant ) ? __( 'Instant Access', 'webinar-ignition' ) : $webinar_data->auto_translate_instant )
+		: '';
+
+	$tz_mode  = ( isset( $webinar_data->auto_timezone_type ) && 'fixed' === $webinar_data->auto_timezone_type ) ? 'fixed' : 'user';
+	$fixed_tz = isset( $webinar_data->auto_timezone_custom ) ? (string) $webinar_data->auto_timezone_custom : '';
+
+	return array(
+		'v'               => 1,
+		'webinarId'       => isset( $webinar_data->id ) ? (int) $webinar_data->id : 0,
+		'dateFormat'      => $date_format,
+		'instantAccess'   => array(
+			'enabled' => $instant_on,
+			'label'   => $instant_lbl,
+		),
+		'dayLimit'        => ! empty( $webinar_data->auto_day_limit ) && is_numeric( $webinar_data->auto_day_limit ) ? (int) $webinar_data->auto_day_limit : 7,
+		'dayOffset'       => ! empty( $webinar_data->auto_day_offset ) && is_numeric( $webinar_data->auto_day_offset ) ? (int) $webinar_data->auto_day_offset : 0,
+		'blacklistedDates' => $blacklisted,
+		'weekdays'        => $weekdays,
+		'timeSlots'       => webinarignition_get_time_slots_by_weekdays( $webinar_data ),
+		'timezoneMode'    => $tz_mode,
+		'fixedTimezone'   => $fixed_tz,
+		'locale'          => str_replace( '_', '-', $locale ),
+		'labels'          => array(
+			'noScheduled' => __( 'No dates available', 'webinar-ignition' ),
+			'loading'     => __( 'Loading Available Dates', 'webinar-ignition' ),
+		),
+	);
+}
+
+function wi_evergreen_schedule_config_script_tag( $webinar_data ) {
+	$config = wi_evergreen_schedule_config_for_client( $webinar_data );
+	if ( empty( $config['webinarId'] ) ) {
+		return '';
+	}
+
+	$id = (int) $config['webinarId'];
+
+	return '<script type="application/json" id="wi-eg-schedule-' . esc_attr( (string) $id ) . '" class="wi-eg-schedule-config">' . wp_json_encode( $config ) . '</script>';
+}
+
+function webinarignition_auto_lp_get_dates_callback() {
+	check_ajax_referer( 'webinarignition_ajax_nonce', 'security', false );
+
+	$tz = sanitize_text_field( $_POST['tz'] );
+	$ID = sanitize_text_field( $_POST['id'] );
+
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+
+	if ( ! empty( $webinar_data->webinar_lang ) ) {
+		switch_to_locale( $webinar_data->webinar_lang );
+		unload_textdomain( 'webinar-ignition' );
+		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	}
+
+	$response_data = wi_compute_evergreen_registration_dates( $webinar_data, $tz );
 
 	restore_previous_locale();
 

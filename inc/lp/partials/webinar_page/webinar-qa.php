@@ -126,7 +126,16 @@ if ( 'hide' !== trim($webinar_data->webinar_qa) || $has_qa_tab ) {
 			$chat_refresh = (int) $webinar_data->webinar_qa_chat_refresh;
 		}
 		?>
-		<div id="chatQArea" data-app_id="<?php echo absint( $webinar_id ); ?>" data-email="<?php echo esc_attr( $email ); ?>" data-host-view="<?php echo esc_attr( $wi_chat_host_view ? '1' : '0' ); ?>" data-lead="<?php echo esc_attr( $wi_qa_lid_for_chat ); ?>" data-lead-hash="<?php echo esc_attr( function_exists( 'wi_node_get_lead_hash' ) ? wi_node_get_lead_hash( $email ) : hash( 'sha256', sanitize_email( strtolower( trim( (string) $email ) ) ) ) ); ?>" data-refresh="<?php echo esc_attr( $chat_refresh ); ?>">
+		<div id="chatQArea" data-app_id="<?php echo absint( $webinar_id ); ?>" data-email="<?php echo esc_attr( $email ); ?>" data-host-view="<?php echo esc_attr( $wi_chat_host_view ? '1' : '0' ); ?>" data-lead="<?php echo esc_attr( $wi_qa_lid_for_chat ); ?>" data-lead-hash="<?php
+		$wi_qa_lead_hash = '';
+		if ( '' !== $wi_qa_lid_for_chat && function_exists( 'wi_qa_participant_lead_hash_for_node' ) ) {
+			$wi_qa_lead_hash = wi_qa_participant_lead_hash_for_node( $wi_qa_lid_for_chat );
+		}
+		if ( '' === $wi_qa_lead_hash && function_exists( 'wi_node_get_lead_hash' ) && '' !== $email ) {
+			$wi_qa_lead_hash = wi_node_get_lead_hash( $email );
+		}
+		echo esc_attr( $wi_qa_lead_hash );
+		?>" data-refresh="<?php echo esc_attr( $chat_refresh ); ?>">
 			<div id="chatQA">
 				<div id="chatQAMessages" data-wimsg-bg="<?php echo esc_attr( $webinar_qa_chat_answer_color ); ?>" data-wimsg-color="<?php echo esc_attr( $webinar_qa_chat_answer_text_color ); ?>" >
 

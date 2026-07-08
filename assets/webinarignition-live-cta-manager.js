@@ -1,4 +1,20 @@
 (function ($) {
+    function wiNormalizeCtaBoxWidthValue(raw) {
+        if (raw === null || raw === undefined) {
+            return '60%';
+        }
+        var v = String(raw).trim();
+        if (!v || v === '0') {
+            return '60%';
+        }
+        if (/^\d+$/.test(v)) {
+            return v + 'px';
+        }
+        if (/^\d+p$/i.test(v)) {
+            return v.replace(/p$/i, '') + 'px';
+        }
+        return v;
+    }
     class CTAManager {
         constructor(containerSelector, templateSelector, existingCTAs = {}) {
             this.$container = $(containerSelector);
@@ -50,13 +66,7 @@
             $blocks.each((index, block) => {
                 const $block = $(block);
                 const editorId = 'aircodyEditor' + $block.data('cta-id');
-                let editorContent = '';
-                if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
-                    editorContent = tinymce.get(editorId).getContent();
-                    tinymce.get(editorId).remove();
-                } else {
-                    editorContent = $block.find('#' + editorId).val();
-                }
+                let editorContent = $block.find('#' + editorId).val() || '';
                 const blockData = this.getBlockData($block);
                 blockData.response = editorContent;
                 // Preserve the air_toggle status - use explicit check
@@ -77,15 +87,12 @@
                 console.log(`reindexCTAs: Creating CTA ${newId} with air_toggle = ${data.air_toggle}`);
                 this.addCTA({
                     ...data,
-                    ctaId: newId
+                    ctaId: newId,
+                    openOnAdd: false
                 });
                 setTimeout(() => {
                     const newEditorId = 'aircodyEditor' + newId;
-                    if (typeof tinymce !== 'undefined' && tinymce.get(newEditorId)) {
-                        tinymce.get(newEditorId).setContent(data.response || '');
-                    } else {
-                        $newBlock.find('#' + newEditorId).val(data.response || '');
-                    }
+                    $('#' + newEditorId).val(data.response || '');
                 }, 100);
             });
 
@@ -202,6 +209,188 @@
             });
         }
 
+        wiCtaEditorFocus(editorId) {
+            if (typeof wp !== 'undefined' && wp.editor && typeof wp.editor.focus === 'function') {
+                try {
+                    wp.editor.focus(editorId);
+                    return;
+                } catch (focusErr) {}
+            }
+            const $ta = $('#' + editorId);
+            if ($ta.length) {
+                $ta.trigger('focus');
+            }
+        }
+
+        wiCtaConsoleTinymceBroken() {
+            var nodes = document.querySelectorAll('script[src*="_jb_static"], link[href*="_jb_static"]');
+            for (var i = 0; i < nodes.length; i++) {
+                var src = nodes[i].src || nodes[i].href || '';
+				if (/tinymce|editor\.min|theme\.js|skins\/|plugins\//i.test(src)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        getCtaPlaceholderDropdownItems() {
+            var dynamicValues = [];
+            var setting = window.WEBINARIGNITION && window.WEBINARIGNITION.custom_dropdown_items
+                ? window.WEBINARIGNITION.custom_dropdown_items
+                : null;
+            if (setting) {
+                if (typeof setting === 'string') {
+                    try {
+                        dynamicValues = JSON.parse(setting);
+                    } catch (parseErr) {}
+                } else if (Array.isArray(setting)) {
+                    dynamicValues = setting;
+                } else if (typeof setting === 'object') {
+                    dynamicValues = Object.keys(setting).map(function (k) {
+                        return setting[k];
+                    });
+                }
+            }
+            if (!dynamicValues || dynamicValues.length === 0) {
+                dynamicValues = [
+                    { text: 'Email Address', value: '{EMAIL}' },
+                    { text: 'Participation Reason', value: '{REASON}' },
+                    { text: 'Webinar URL', value: '{WEBINARURL}' },
+                    { text: 'Webinar Description', value: '{WEBINARDESC}' },
+                    { text: 'Title/Salutation', value: '{SALUTATION}' },
+                    { text: 'Webinar HTML link', value: '{LINK}' },
+                    { text: 'Date', value: '{DATE}' },
+                    { text: 'Title', value: '{TITLE}' },
+                    { text: 'Host', value: '{HOST}' },
+                    { text: 'Full Name', value: '{FULLNAME}' },
+                    { text: 'First Name', value: '{FIRSTNAME}' },
+                    { text: 'Last Name', value: '{LASTNAME}' },
+                    { text: 'Phone No', value: '{PHONENUM}' }
+                ];
+            }
+            return dynamicValues;
+        }
+
+        setupPlainCtaEditor($block) {
+            const ctaId = $block.data('cta-id');
+            const editorId = 'aircodyEditor' + ctaId;
+            const $editor = $block.find('#' + editorId);
+            if (!$editor.length) {
+                console.error('Editor container not found:', editorId);
+                return;
+            }
+            $('#wp-' + editorId + '-wrap').remove();
+            if (typeof wp !== 'undefined' && wp.editor && wp.editor.remove) {
+                try {
+                    wp.editor.remove(editorId);
+                } catch (removeErr) {}
+            }
+            if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
+                try {
+                    tinymce.get(editorId).remove();
+                } catch (removeErr) {}
+            }
+            $editor.removeClass('wp-editor-area').addClass('form-control wi-cta-content-textarea')
+                .prop('readonly', false).prop('disabled', false).show()
+                .css({ width: '100%', minHeight: '160px' });
+            $block.data('editorId', editorId);
+            $block.data('wi-editor-mode', 'plain');
+        }
+
+        initWpEditor($block) {
+            const ctaId = $block.data('cta-id');
+            const editorId = 'aircodyEditor' + ctaId;
+            const $editor = $block.find('#' + editorId);
+            if (!$editor.length) {
+                console.error('Editor container not found:', editorId);
+                return false;
+            }
+
+            const savedContent = $editor.val() || '';
+            $editor.addClass('wi-lazy-wpeditor').attr('data-wi-editor-profile', 'cta');
+
+            if (this.wiCtaConsoleTinymceBroken() && window.wiRichTextLite && window.wiRichTextLite.init) {
+                window.wiRichTextLite.init(editorId, {
+                    profile: 'cta',
+                    placeholderItems: this.getCtaPlaceholderDropdownItems()
+                });
+                $editor.val(savedContent);
+                $block.data('wi-editor-mode', 'lite');
+                $block.data('editorId', editorId);
+                return true;
+            }
+
+            if (window.wiSharedEditor && typeof window.wiSharedEditor.initField === 'function') {
+                window.wiSharedEditor.initField(editorId, {
+                    profile: 'cta',
+                    placeholderItems: this.getCtaPlaceholderDropdownItems()
+                });
+                if (savedContent) {
+                    window.wiSharedEditor.setContent(editorId, savedContent);
+                }
+                const self = this;
+                window.setTimeout(function () {
+                    const ed = typeof tinymce !== 'undefined' ? tinymce.get(editorId) : null;
+                    const broken = !ed && self.wiCtaConsoleTinymceBroken();
+                    if (broken && window.wiRichTextLite && window.wiRichTextLite.init) {
+                        try { wp.editor.remove(editorId); } catch (removeErr) {}
+                        $('#wp-' + editorId + '-wrap').remove();
+                        $editor.removeAttr('data-wi-editor-inited');
+                        window.wiRichTextLite.init(editorId, {
+                            profile: 'cta',
+                            placeholderItems: self.getCtaPlaceholderDropdownItems()
+                        });
+                        $editor.val(savedContent);
+                        $block.data('wi-editor-mode', 'lite');
+                    }
+                }, 600);
+                $block.data('wi-editor-mode', 'inplace');
+                $block.data('editorId', editorId);
+                return true;
+            }
+
+            if (window.wiRichTextLite && window.wiRichTextLite.init) {
+                window.wiRichTextLite.init(editorId, {
+                    profile: 'cta',
+                    placeholderItems: this.getCtaPlaceholderDropdownItems()
+                });
+                $editor.val(savedContent);
+                $block.data('wi-editor-mode', 'lite');
+                $block.data('editorId', editorId);
+                return true;
+            }
+
+            this.setupPlainCtaEditor($block);
+            $editor.val(savedContent);
+            return false;
+        }
+
+        ensureWpEditor($block, retries) {
+            if (!$block || !$block.length) {
+                return;
+            }
+            const $body = $block.find('.auto_action_body');
+            if ($body.length && !$body.is(':visible')) {
+                return;
+            }
+            if ($block.data('wi-editor-init')) {
+                return;
+            }
+            $block.data('wi-editor-pending', false);
+            const ok = this.initWpEditor($block);
+            if (ok) {
+                $block.data('wi-editor-init', true);
+                return;
+            }
+            retries = (typeof retries === 'number') ? retries : 0;
+            if (retries < 20) {
+                const self = this;
+                window.setTimeout(function () {
+                    self.ensureWpEditor($block, retries + 1);
+                }, 150);
+            }
+        }
+
         insertCodeIntoEditor($code) {
             const code = $code.data('code') || $code.text();
             const $block = $code.closest('.additional_auto_action_item');
@@ -212,16 +401,43 @@
                 return;
             }
 
-            if (typeof tinymce !== 'undefined' && tinymce.get(editorId) && !tinymce.get(editorId).isHidden()) {
-                const editor = tinymce.get(editorId);
-                editor.focus();
-                editor.execCommand('mceInsertContent', false, code);
-            } else {
-                const $editor = $block.find('#' + editorId);
-                const current = $editor.val() || '';
-                const separator = current && !/\s$/.test(current) ? '\n' : '';
-                $editor.val(current + separator + code).trigger('change');
+            this.ensureWpEditor($block);
+
+            let inserted = false;
+            if (window.wiSharedEditor && typeof window.wiSharedEditor.insertAtCursor === 'function') {
+                inserted = window.wiSharedEditor.insertAtCursor(editorId, code);
+            } else if (typeof tinymce !== 'undefined') {
+                const ed = tinymce.get(editorId);
+                if (ed && !ed.isHidden()) {
+                    ed.focus();
+                    ed.insertContent(code);
+                    inserted = true;
+                }
             }
+            if (!inserted) {
+                const $editor = $block.find('#' + editorId);
+                if ($block.data('wi-editor-mode') === 'lite' && window.wiRichTextLite && typeof window.wiRichTextLite.insertAtCursor === 'function') {
+                    window.wiRichTextLite.insertAtCursor(editorId, code);
+                    inserted = true;
+                } else if ($editor.length) {
+                    const current = $editor.val() || '';
+                    const start = $editor[0].selectionStart;
+                    const end = $editor[0].selectionEnd;
+                    if (typeof start === 'number' && typeof end === 'number') {
+                        $editor.val(current.slice(0, start) + code + current.slice(end));
+                        $editor[0].selectionStart = $editor[0].selectionEnd = start + code.length;
+                    } else {
+                        const separator = current && !/\s$/.test(current) ? '\n' : '';
+                        $editor.val(current + separator + code);
+                    }
+                    $editor.trigger('change');
+                    inserted = true;
+                }
+            }
+            if (!inserted) {
+                return;
+            }
+            this.wiCtaEditorFocus(editorId);
 
             const $notice = $block.find('.wi-copy-code-inserted');
             if ($notice.length) {
@@ -312,6 +528,9 @@
         }
 
         saveCtaData() {
+            if (window.wiSharedEditor && typeof window.wiSharedEditor.syncAll === 'function') {
+                window.wiSharedEditor.syncAll();
+            }
             let data = this.generateData();
 
             // Log the air_toggle status for each CTA being saved
@@ -419,9 +638,7 @@
 
                 // Check if content contains any shortcode using a generic regex
                 var show_alert = true;
-                let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
-                // let content = $block.find(`#aircodyEditor${ctaId}`).val();
-                let contenta_lower = editor ? editor.getContent() : '';
+                let contenta_lower = this.getEditorContent($block, ctaId);
 
                 // Extract all shortcodes
                 let shortcodes = [...contenta_lower.matchAll(/\[([a-z_]+)[^\]]*\]/g)].map(match => match[1]);
@@ -637,7 +854,7 @@
             this.$container.append($block);
             this.handlePositionChange($block);
             this.handleAlignmentChange($block);
-            this.initWpEditor($block);
+            $block.data('wi-editor-pending', true);
             this.initCopyCodeButtons();
             if (settings.tab_text) {
                 $block.find('.cta_position_desc_holder_comma').text(",");
@@ -661,8 +878,11 @@
             if (confirm('Are you sure you want to delete this CTA?')) {
                 // const deletedData = this.getBlockData($block);
                 const editorId = 'aircodyEditor' + $block.data('cta-id');
-                if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
-                    tinymce.get(editorId).remove();
+                $('#wp-' + editorId + '-wrap').remove();
+                if (typeof wp !== 'undefined' && wp.editor && wp.editor.remove) {
+                    try {
+                        wp.editor.remove(editorId);
+                    } catch (removeErr) {}
                 }
                 $block.remove();
                 this.reindexCTAs();
@@ -676,17 +896,12 @@
             const $original = $(e.target).closest('.additional_auto_action_item');
             const settings = this.getBlockData($original);
             settings.ctaId = this.nextId++; // New unique ID for clone
-            // Preserve the air_toggle status from the original
-            const originalToggle = $original.data('air-toggle-status');
-            settings.air_toggle = (originalToggle !== undefined && originalToggle !== null)
-                ? originalToggle
-                : 'off';
-            console.log(`cloneCTA: Original CTA had air_toggle = ${originalToggle}, clone will have ${settings.air_toggle}`);
+            // Console has no visibility toggle; clones always start hidden (Live-Bar controls show/hide).
+            settings.air_toggle = 'off';
+            console.log(`cloneCTA: CTA ${settings.ctaId} cloned with air_toggle = off`);
             // Get editor content if it exists
             const originalEditorId = 'aircodyEditor' + $original.data('cta-id');
-            if (typeof tinyMCE !== 'undefined' && tinyMCE.get(originalEditorId)) {
-                settings.contenta = tinyMCE.get(originalEditorId).getContent();
-            }
+            settings.contenta = this.getEditorContent($original, $original.data('cta-id'));
             this.addCTA(settings);
         }
 
@@ -761,18 +976,48 @@
             //response
             if (settings.response) {
                 const editorId = 'aircodyEditor' + $block.data('cta-id');
-                if (typeof tinyMCE !== 'undefined' && tinyMCE.get(editorId)) {
-                    tinyMCE.get(editorId).setContent(settings.response);
-                } else {
-                    $block.find('#' + editorId).val(settings.response);
+                $block.find('#' + editorId).val(settings.response);
+                if (window.wiSharedEditor && typeof window.wiSharedEditor.setContent === 'function') {
+                    window.wiSharedEditor.setContent(editorId, settings.response);
                 }
             }
         }
 
+        getEditorContent($block, ctaId) {
+            const id = ctaId || $block.data('cta-id');
+            const editorId = 'aircodyEditor' + id;
+            if (typeof tinymce !== 'undefined') {
+                const ed = tinymce.get(editorId);
+                if (ed) {
+                    try {
+                        if (!ed.isHidden()) {
+                            return ed.getContent() || '';
+                        }
+                        ed.save();
+                    } catch (tinyErr) {}
+                }
+            }
+            if (window.wiSharedEditor && typeof window.wiSharedEditor.getContent === 'function') {
+                return window.wiSharedEditor.getContent(editorId) || $block.find('#' + editorId).val() || '';
+            }
+            if ($block.data('wi-editor-mode') === 'lite') {
+                if (window.wiRichTextLite && typeof window.wiRichTextLite.getContent === 'function') {
+                    return window.wiRichTextLite.getContent(editorId) || '';
+                }
+            }
+            if ($block.data('wi-editor-mode') === 'tinymce' || $block.data('wi-editor-mode') === 'quicktags') {
+                if (typeof wp !== 'undefined' && wp.editor && typeof wp.editor.getContent === 'function') {
+                    try {
+                        return wp.editor.getContent(editorId) || '';
+                    } catch (getErr) {}
+                }
+            }
+            return $block.find('#' + editorId).val() || '';
+        }
+
         getBlockData($block) {
             const ctaId = $block.data('cta-id');
-            this.initWpEditor($block);
-            let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
+            const editorContent = this.getEditorContent($block, ctaId);
 
             // Try to get air_toggle from multiple sources in priority order:
             // 1. Data attribute (most reliable)
@@ -807,10 +1052,10 @@
                 button_text: $block.find('#air_btn_copy' + ctaId).val(),
                 button_url: $block.find('#air_btn_url' + ctaId).val(),
                 button_color: $block.find('#air_btn_color' + ctaId).val(),
-                box_width: $block.find('#air_broadcast_message_width' + ctaId).val(),
+                box_width: wiNormalizeCtaBoxWidthValue($block.find('#air_broadcast_message_width' + ctaId).val()),
                 bg_transparency: $block.find('#air_broadcast_message_bg_transparency' + ctaId).val(),
                 box_alignment: $block.find(`input[name="alignment${ctaId}"]:checked`).val() || 'center',
-                response: editor ? editor.getContent() : '' // Example for editor content
+                response: editorContent
             };
         }
 
@@ -836,8 +1081,6 @@
                 const $block = $(blockEl);
                 let ctaId = $block.data('cta-id');
 
-                let editor = (typeof tinymce !== 'undefined') ? tinymce.get('aircodyEditor' + ctaId) : null;
-
                 // Try to get air_toggle from multiple sources in priority order:
                 // 1. Data attribute (most reliable)
                 // 2. Hidden input (if it exists)
@@ -860,14 +1103,12 @@
                 console.log(`generateData for CTA ${ctaId}: air_toggle = ${airToggleStatus}`);
 
                 // Get the box_width value and log it for debugging
-                const boxWidth = $block.find('#air_broadcast_message_width' + ctaId).val();
+                const boxWidth = wiNormalizeCtaBoxWidthValue($block.find('#air_broadcast_message_width' + ctaId).val());
                 console.log(`generateData for CTA ${ctaId}: box_width = ${boxWidth}`);
 
-                // Get editor content
-                let editorContent = '';
-                if (editor) {
-                    editorContent = editor.getContent();
-                    console.log(editorContent)
+                let editorContent = this.getEditorContent($block, ctaId);
+                if (editorContent) {
+                    console.log(editorContent);
                 }
 
                 // Check if content starts with [advanced_iframe and auto-turn off air_amelia_toggle
@@ -1048,172 +1289,8 @@
             });
         }
 
-        initWpEditor($block) {
-            const ctaId = $block.data('cta-id');
-            const editorId = 'aircodyEditor' + ctaId;
-            const $editor = $block.find('#' + editorId);
-            if (!$editor.length) {
-                console.error('Editor container not found:', editorId);
-                return;
-            }
-
-            if (typeof wp === 'undefined' || typeof wp.editor === 'undefined') {
-                console.error('WordPress editor dependencies not loaded');
-                return;
-            }
-
-            // Ensure wp.editor is available
-            if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
-                tinymce.get(editorId).remove();
-            }
-
-            wp.editor.initialize(editorId,
-                {
-                    tinymce: {
-                        height: 200,
-                        teeny: true,
-                        mode: 'text/html',
-                        wpautop: true,
-                        menubar: false, // Hide top menubar
-                        branding: false, // Hide "Powered by TinyMCE"
-                        statusbar: false, // Hide bottom status bar
-                        plugins: "lists, link, image, media, paste, textcolor, fullscreen",
-                        // Pass custom dropdown items from PHP
-                        custom_dropdown_items: window.WEBINARIGNITION && window.WEBINARIGNITION.custom_dropdown_items ? window.WEBINARIGNITION.custom_dropdown_items : null,
-
-                        toolbar1: "styleselect custom_dropdown | bold italic underline | fontselect | forecolor | backcolor | bullist numlist | table | link | fullscreen | code | help",
-
-                        toolbar2: "alignleft aligncenter alignright alignjustify | outdent indent | hr | insertdatetime | preview | wp_page | wp_more",
-
-                        font_formats: "Arial=arial,helvetica,sans-serif;Courier New=courier new,courier,monospace;Georgia=georgia,palatino,serif;Tahoma=tahoma,arial,helvetica,sans-serif;Times New Roman=times new roman,times,serif;Verdana=verdana,geneva,sans-serif",
-
-                        style_formats: [
-                            { title: 'Paragraph', block: 'p' },
-                            { title: 'Heading 1', block: 'h1' },
-                            { title: 'Heading 2', block: 'h2' },
-                            { title: 'Heading 3', block: 'h3' },
-                            { title: 'Heading 4', block: 'h4' },
-                            { title: 'Quote', block: 'blockquote' },
-                            { title: 'Red Text', inline: 'span', styles: { color: 'red' } },
-                            { title: 'Blue Background', inline: 'span', styles: { backgroundColor: 'lightblue' } },
-                        ],
-
-                        setup: function (editor) {
-                            // Get dynamic values from editor settings or use defaults
-                            var dynamicValues = [];
-                            var setting = editor.settings.custom_dropdown_items;
-                            console.log("Live CTA Manager - setting:", setting);
-
-                            if (setting) {
-                                // Case: string (JSON)
-                                if (typeof setting === 'string') {
-                                    try {
-                                        dynamicValues = JSON.parse(setting);
-                                    } catch (e) {
-                                        console.warn('custom_dropdown_items: failed to JSON.parse', e);
-                                    }
-                                }
-                                // Case: already an array
-                                else if (Array.isArray(setting)) {
-                                    dynamicValues = setting;
-                                }
-                                // Case: object (numeric keys) -> convert to array
-                                else if (typeof setting === 'object') {
-                                    dynamicValues = Object.keys(setting).map(function (k) {
-                                        return setting[k];
-                                    });
-                                }
-                            }
-
-                            // Fallback (only used if nothing valid found)
-                            if (!dynamicValues || dynamicValues.length === 0) {
-                                dynamicValues = [
-                                    { text: 'Email Address', value: '{EMAIL}' },
-                                    { text: 'Participation Reason', value: '{REASON}' },
-                                    { text: 'Webinar URL', value: '{WEBINARURL}' },
-                                    { text: 'Webinar Description', value: '{WEBINARDESC}' },
-                                    { text: 'Title/Salutation', value: '{SALUTATION}' },
-                                    { text: 'Webinar HTML link', value: '{LINK}' },
-                                    { text: 'Date', value: '{DATE}' },
-                                    { text: 'Title', value: '{TITLE}' },
-                                    { text: 'Host', value: '{HOST}' },
-                                    { text: 'Full Name', value: '{FULLNAME}' },
-                                    { text: 'First Name', value: '{FIRSTNAME}' },
-                                    { text: 'Last Name', value: '{LASTNAME}' },
-                                    { text: 'Phone No', value: '{PHONENUM}' },
-                                    { text: 'Custom Field1', value: '{CUSTOM1}' },
-                                    { text: 'Custom Field2', value: '{CUSTOM2}' },
-                                    { text: 'Custom Field3', value: '{CUSTOM3}' },
-                                    { text: 'Custom Field4', value: '{CUSTOM4}' },
-                                    { text: 'Custom Field5', value: '{CUSTOM5}' },
-                                    { text: 'Custom Field6', value: '{CUSTOM6}' },
-                                    { text: 'Custom Field7', value: '{CUSTOM7}' },
-                                    { text: 'Custom Field15', value: '{CUSTOM15}' },
-                                    { text: 'Custom Field16', value: '{CUSTOM16}' },
-                                    { text: 'Custom Field17', value: '{CUSTOM17}' },
-                                    { text: 'Custom Field18', value: '{CUSTOM18}' }
-                                ];
-                            }
-
-                            // Add custom dropdown button
-                            editor.addButton('custom_dropdown', {
-                                type: 'listbox',
-                                text: 'Insert Placeholder',
-                                icon: false,
-                                onselect: function () {
-                                    editor.insertContent(this.value());
-                                    this.value(null); // reset after selection
-                                },
-                                values: dynamicValues
-                            });
-
-                            editor.on('init', function () {
-                                // Editor is fully initialized
-                                const content = $editor.val();
-                                if (content) {
-                                    editor.setContent(content);
-                                }
-                            });
-                        }
-                    },
-                    quicktags: true,
-                    mediaButtons: true,
-                }
-            );
-
-            $block.data('editorId', editorId);
-        }
-
         initCopyCodeButtons(selector = ".copy-code") {
-            $(selector).click(function () {
-                var textToCopy = $(this).data("code");
-
-                // Copy text to clipboard
-                var tempInput = $("<input>");
-                $("body").append(tempInput);
-                tempInput.val(textToCopy).select();
-                document.execCommand("copy");
-                tempInput.remove();
-
-                // Change text & style
-                $(this).html("Copied!");
-                $(this).css({
-                    "color": "#ffffff",
-                    "background": "#4CAF50",
-                    "transition": "background 0.3s ease-in"
-                });
-
-                // Restore original text after timeout
-                var element = $(this);
-                setTimeout(function () {
-                    element.css({
-                        "background": "#ededed",
-                        "color": "#4c4c4c",
-                        "transition": "background 0.2s ease-in"
-                    });
-                    element.html(element.data("code")); // Restore original text
-                }, 1300);
-            });
+            $(selector).css("cursor", "pointer");
         }
 
         checkContentForShortcodesOrIframes(contenta_lower) {
@@ -1245,13 +1322,6 @@
 
             // Disable all form inputs
             $block.find('input, textarea, select, button').prop('disabled', true);
-            
-            // Disable TinyMCE editor if it exists
-            const editorId = 'aircodyEditor' + ctaId;
-            if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
-                tinymce.get(editorId).setMode('readonly');
-            }
-
             // Add a disabled overlay
             if ($block.find('.wi-disabled-overlay').length === 0) {
                 const overlay = $(`
@@ -1296,7 +1366,6 @@
             return;
         }
         const ctas = typeof existingCTAs !== 'undefined' ? existingCTAs : {};
-        const ctaManager = new CTAManager('#cta-container', '#cta-template', ctas);
-        $(".copy-code").css("cursor", "pointer");
+        window.wiLiveCtaManager = new CTAManager('#cta-container', '#cta-template', ctas);
     });
 })(jQuery);

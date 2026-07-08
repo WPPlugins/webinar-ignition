@@ -4,69 +4,106 @@ if (!defined('ABSPATH')) exit;
 <div class="wi-wizard-container">
     <div class="wi-wizard-card">
         <div class="wi-card-header">
-            <h1><?php echo esc_html__('🚀 AI Webinar Generator', 'webinar-ignition'); ?></h1>
-            <p class="wi-subtitle"><?php echo esc_html__('Any language possible. One per form run', 'webinar-ignition'); ?></p>
+            <h1><?php echo esc_html( wi_i18n_admin_ui( '🚀 AI Webinar Generator' ) ); ?></h1>
+            <p class="wi-subtitle"><?php echo esc_html( wi_i18n_admin_ui( 'Any language possible. One per form run' ) ); ?></p>
         </div>
 
         <div class="wi-card-body">
             <!-- =================== STEP 1: BASIC INFO =================== -->
             <div id="wi-step-1" class="wi-step wi-step-active">
-                <h2><?php echo esc_html__('Step 1 of 2: Webinar Details', 'webinar-ignition'); ?></h2>
-                <p class="wi-step-description"><?php echo esc_html__('Tell us about your webinar idea', 'webinar-ignition'); ?></p>
+                <h2><?php echo esc_html( wi_i18n_admin_ui( 'Step 1 of 2: Webinar Details' ) ); ?></h2>
+                <p class="wi-step-description"><?php echo esc_html( wi_i18n_admin_ui( 'Tell us about your webinar idea' ) ); ?></p>
                 <div class="wi-form-group">
-                    <label for="webinar_title"><?php echo esc_html__('Webinar Title', 'webinar-ignition'); ?></label>
-                    <input type="text" id="webinar_title" placeholder="<?php echo esc_attr__('e.g., How to Detox Naturally', 'webinar-ignition'); ?>" class="wi-form-input" />
+                    <label for="webinar_title"><?php echo esc_html( wi_i18n_admin_ui( 'Webinar Title' ) ); ?></label>
+                    <input type="text" id="webinar_title" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'e.g., How to Detox Naturally' ) ); ?>" class="wi-form-input" />
                 </div>
 
                 <div class="wi-form-group">
-                    <label for="target_audience"><?php echo esc_html__('Target Audience', 'webinar-ignition'); ?></label>
-                    <textarea id="target_audience" placeholder="<?php echo esc_attr__('e.g., Health-conscious people aged 25-55 interested in natural wellness...', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                    <label for="target_audience"><?php echo esc_html( wi_i18n_admin_ui( 'Target Audience' ) ); ?></label>
+                    <textarea id="target_audience" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'e.g., Health-conscious people aged 25-55 interested in natural wellness...' ) ); ?>" class="wi-form-textarea"></textarea>
                 </div>
 
                 <div class="wi-form-group">
-                    <label for="primary_goal"><?php echo esc_html__('Primary Goal', 'webinar-ignition'); ?></label>
-                    <textarea id="primary_goal" placeholder="<?php echo esc_attr__('e.g., Convert attendees to a $50/month wellness subscription program...', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                    <label for="primary_goal"><?php echo esc_html( wi_i18n_admin_ui( 'Primary Goal' ) ); ?></label>
+                    <textarea id="primary_goal" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'e.g., Convert attendees to a $50/month wellness subscription program...' ) ); ?>" class="wi-form-textarea"></textarea>
                 </div>
 
                 <div class="wi-form-group">
-                    <label for="host_name"><?php echo esc_html__('Webinar host / speaker name', 'webinar-ignition'); ?></label>
-                    <input type="text" id="host_name" value="<?php echo esc_attr( is_user_logged_in() ? wp_get_current_user()->display_name : '' ); ?>" placeholder="<?php echo esc_attr__('Your name as shown to attendees', 'webinar-ignition'); ?>" class="wi-form-input" />
+                    <label for="host_name"><?php echo esc_html( wi_i18n_admin_ui( 'Webinar host / speaker name' ) ); ?></label>
+                    <input type="text" id="host_name" value="<?php echo esc_attr( is_user_logged_in() ? wp_get_current_user()->display_name : '' ); ?>" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'Your name as shown to attendees' ) ); ?>" class="wi-form-input" />
+                </div>
+
+                <div class="wi-form-group">
+                    <label for="wi_ai_language"><?php echo esc_html( wi_i18n_admin_ui( 'Webinar language' ) ); ?></label>
+                    <?php
+                    if ( ! function_exists( 'wp_get_available_translations' ) ) {
+                        require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+                    }
+                    $wi_ai_translations        = wp_get_available_translations();
+                    $wi_ai_available_languages = function_exists( 'webinarignition_get_available_languages' ) ? webinarignition_get_available_languages() : array();
+                    $wi_ai_available_languages = array_map(function ($value) {
+                        return str_replace(array('webinarignition-', 'webinar-ignition-'), '', $value);
+                    }, $wi_ai_available_languages);
+                    $wi_ai_available_languages = array_values( array_unique( array_merge(array('en_US'), $wi_ai_available_languages) ) );
+                    $wi_ai_translations        = array_merge(array('en_US' => array('native_name' => __('English', 'webinar-ignition'))), $wi_ai_translations);
+                    $wi_ai_all_wp_languages    = array_keys( wp_get_available_translations() );
+                    ?>
+                    <select id="wi_ai_language" class="wi-form-input">
+                        <option value=""><?php echo esc_html( wi_i18n_admin_ui( 'Auto-detect from webinar text' ) ); ?></option>
+                        <optgroup label="<?php echo esc_attr( wi_i18n_admin_ui( 'Fully Translated' ) ); ?>">
+                            <?php foreach ( $wi_ai_available_languages as $language ) : ?>
+                                <option value="<?php echo esc_attr( $language ); ?>">
+                                    <?php echo isset( $wi_ai_translations[ $language ] ) ? esc_html( $wi_ai_translations[ $language ]['native_name'] ) : esc_html( $language ); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <optgroup label="<?php echo esc_attr( wi_i18n_admin_ui( 'Date & Time Only' ) ); ?>">
+                            <?php foreach ( $wi_ai_all_wp_languages as $language ) : ?>
+                                <?php if ( ! in_array( $language, $wi_ai_available_languages, true ) ) : ?>
+                                    <option value="<?php echo esc_attr( $language ); ?>">
+                                        <?php echo isset( $wi_ai_translations[ $language ] ) ? esc_html( $wi_ai_translations[ $language ]['native_name'] ) : esc_html( $language ); ?>
+                                    </option>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    </select>
+                    <small><?php echo esc_html( wi_i18n_admin_ui( 'Auto-detect usually works. Choose a language here if you need a specific variant, e.g. Español de México instead of Español.' ) ); ?></small>
                 </div>
 
                 <button id="wi-btn-start" class="wi-btn wi-btn-primary wi-btn-lg">
-                    <?php echo esc_html__('Continue to Content Sources →', 'webinar-ignition'); ?>
+                    <?php echo esc_html( wi_i18n_admin_ui( 'Continue to Content Sources →' ) ); ?>
                 </button>
             </div>
 
             <!-- =================== STEP 2: CONTENT URLS =================== -->
             <div id="wi-step-2" class="wi-step" style="display: none;">
-                <h2><?php echo esc_html__('Step 2 of 2: Content Sources (Optional)', 'webinar-ignition'); ?></h2>
-                <p class="wi-step-description"><?php echo esc_html__('Share your website & social media so AI can match your tone & style', 'webinar-ignition'); ?></p>
-                <p class="wi-step-description wi-harvest-hint"><?php echo esc_html__('We automatically search your WordPress pages, homepage, past webinars, and any URL you add for matching About, testimonials, FAQ, benefits, contact, and video content — nothing extra required.', 'webinar-ignition'); ?></p>
+                <h2><?php echo esc_html( wi_i18n_admin_ui( 'Step 2 of 2: Content Sources (Optional)' ) ); ?></h2>
+                <p class="wi-step-description"><?php echo esc_html( wi_i18n_admin_ui( 'Share your website & social media so AI can match your tone & style' ) ); ?></p>
+                <p class="wi-step-description wi-harvest-hint"><?php echo esc_html( wi_i18n_admin_ui( 'We automatically search your WordPress pages, homepage, past webinars, and any URL you add for matching About, testimonials, FAQ, benefits, contact, and video content — nothing extra required.' ) ); ?></p>
 				<div class="wi-form-group">
-                    <label for="webinar_type"><?php echo esc_html__('Webinar Type', 'webinar-ignition'); ?></label>
+                    <label for="webinar_type"><?php echo esc_html( wi_i18n_admin_ui( 'Webinar Type' ) ); ?></label>
                     <select id="webinar_type" class="wi-form-input">
-                        <option value="live"><?php echo esc_html__('Live Webinar', 'webinar-ignition'); ?></option>
-                        <option value="evergreen"><?php echo esc_html__('Evergreen Webinar', 'webinar-ignition'); ?></option>
+                        <option value="live"><?php echo esc_html( wi_i18n_admin_ui( 'Live Webinar' ) ); ?></option>
+                        <option value="evergreen"><?php echo esc_html( wi_i18n_admin_ui( 'Evergreen Webinar' ) ); ?></option>
                     </select>
                 </div>
                 <div class="wi-form-group">
-                    <label for="website_url"><?php echo esc_html__('Existing webinar / landing page URL (optional, text copied verbatim)', 'webinar-ignition'); ?></label>
-                    <input type="url" id="website_url" placeholder="<?php echo esc_attr__('https://yoursite.com', 'webinar-ignition'); ?>" class="wi-form-input" />
+                    <label for="website_url"><?php echo esc_html( wi_i18n_admin_ui( 'Existing webinar / landing page URL (optional, text copied verbatim)' ) ); ?></label>
+                    <input type="url" id="website_url" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'https://yoursite.com' ) ); ?>" class="wi-form-input" />
                 </div>
 
                 <div class="wi-form-group">
-                    <label for="social_urls"><?php echo esc_html__('Social Media URLs (optional, one per line)', 'webinar-ignition'); ?></label>
-                    <textarea id="social_urls" placeholder="<?php echo esc_attr__('https://instagram.com/yourprofile', 'webinar-ignition') . "\n" . esc_attr__('https://facebook.com/yourpage', 'webinar-ignition') . "\n" . esc_attr__('https://linkedin.com/company/yourcompany', 'webinar-ignition'); ?>" class="wi-form-textarea"></textarea>
+                    <label for="social_urls"><?php echo esc_html( wi_i18n_admin_ui( 'Social Media URLs (optional, one per line)' ) ); ?></label>
+                    <textarea id="social_urls" placeholder="<?php echo esc_attr( wi_i18n_admin_ui( 'https://instagram.com/yourprofile' ) ) . "\n" . esc_attr( wi_i18n_admin_ui( 'https://facebook.com/yourpage' ) ) . "\n" . esc_attr( wi_i18n_admin_ui( 'https://linkedin.com/company/yourcompany' ) ); ?>" class="wi-form-textarea"></textarea>
                 </div>
 
                 <button id="wi-btn-generate" class="wi-btn wi-btn-primary wi-btn-lg">
-                    <?php echo esc_html__('🤖 Generate Webinar Content', 'webinar-ignition'); ?>
+                    <?php echo esc_html( wi_i18n_admin_ui( '🤖 Generate Webinar Content' ) ); ?>
                 </button>
 
                 <div id="wi-loading" style="display: none; margin-top: 20px; text-align: center;">
                     <div class="wi-spinner"></div>
-                    <p><?php echo esc_html__('Analyzing content & generating your webinar... (this may take 30-60 seconds)', 'webinar-ignition'); ?></p>
+                    <p><?php echo esc_html( wi_i18n_admin_ui( 'Analyzing content & generating your webinar... (this may take 30-60 seconds)' ) ); ?></p>
                 </div>
 
                 <div id="wi-success-message" style="display: none; margin-top: 20px; padding: 15px; background-color: #d4edda; border-radius: 6px; color: #155724;"></div>
@@ -74,7 +111,7 @@ if (!defined('ABSPATH')) exit;
         </div>
 
         <div class="wi-card-footer">
-            <p class="wi-footer-text"><?php echo esc_html__('Your data is processed securely with Perplexity AI | No data stored permanently', 'webinar-ignition'); ?></p>
+            <p class="wi-footer-text"><?php echo esc_html( wi_i18n_admin_ui( 'Your data is processed securely with Perplexity AI | No data stored permanently' ) ); ?></p>
         </div>
     </div>
 </div>

@@ -41,15 +41,55 @@ if ( '' === (string) $reg_page_url ) {
 	$reg_page_url = strtok($current_url, '?');
 }
 $plain_email         = isset( $_GET['e'] ) ? sanitize_text_field( wp_unslash( $_GET['e'] ) ) : '';
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $plain_email ) ) {
+	$plain_email = '';
+}
 $email               = is_email( $plain_email ) ? $plain_email : base64_decode( $plain_email );//phpcs:ignore
 $email               = is_email( $email ) ? sanitize_email( $email ) : '';
 $name 				 = isset( $_GET['n'] ) ? sanitize_text_field( wp_unslash( $_GET['n'] ) ) : '';
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $name ) ) {
+	$name = '';
+}
 $salutation			 = isset( $_GET['sal'] ) ? sanitize_text_field( wp_unslash( $_GET['sal'] ) ) : '';
 $reason			 	 = isset( $_GET['r'] ) ? sanitize_text_field( wp_unslash( $_GET['r'] ) ) : '';
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $reason ) ) {
+	$reason = '';
+}
 $last_name			 = isset( $_GET['ln'] ) ? sanitize_text_field( wp_unslash( $_GET['ln'] ) ) : '';
 $readonly_param      = isset( $_GET['readonly'] ) ? sanitize_text_field( wp_unslash( $_GET['readonly'] ) ) : '';
 $login_raw           = isset( $_GET['login'] ) ? sanitize_text_field( wp_unslash( $_GET['login'] ) ) : '';
 $login_enabled       = in_array( strtolower( $login_raw ), array( 'true', '1', 'yes' ), true );
+
+if ( ( '' === $email || '' === $name ) && is_object( $webinar_data ) && function_exists( 'wi_lead_row_from_participant_session' ) ) {
+	$wi_ar_session_lead = wi_lead_row_from_participant_session( $webinar_data );
+	if ( is_object( $wi_ar_session_lead ) ) {
+		if ( '' === $email && ! empty( $wi_ar_session_lead->email ) ) {
+			$email       = sanitize_email( (string) $wi_ar_session_lead->email );
+			$plain_email = $email;
+		}
+		if ( '' === $name && ! empty( $wi_ar_session_lead->name ) ) {
+			$name = sanitize_text_field( (string) $wi_ar_session_lead->name );
+		}
+	}
+}
+
+if ( ( '' === $email || '' === $name ) && is_user_logged_in() && ! ( function_exists( 'wi_has_real_participant_session' ) && wi_has_real_participant_session( $webinar_data ) ) ) {
+	$wi_ar_user = wp_get_current_user();
+	if ( $wi_ar_user && ! empty( $wi_ar_user->user_email ) && is_email( $wi_ar_user->user_email ) ) {
+		if ( '' === $email ) {
+			$email       = sanitize_email( (string) $wi_ar_user->user_email );
+			$plain_email = $email;
+		}
+		if ( '' === $name ) {
+			$name = function_exists( 'wi_get_wp_user_public_display_name' )
+				? wi_get_wp_user_public_display_name( (int) $wi_ar_user->ID, '' )
+				: trim( (string) $wi_ar_user->display_name );
+			if ( '' === $name && ! empty( $wi_ar_user->first_name ) ) {
+				$name = trim( (string) $wi_ar_user->first_name );
+			}
+		}
+	}
+}
 
 $auto_reg_query_args = array();
 if ( '' !== $name ) {

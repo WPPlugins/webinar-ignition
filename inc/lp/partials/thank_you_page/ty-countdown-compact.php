@@ -33,7 +33,7 @@ $wi_ty_cd_btn_ex    = $wi_fse_native_cta ? ' wi-fse-primary-cta' : '';
 // The CTA is hidden pre-start via .wi-ty-live-join-hidden. Only the countdown is visible
 // until it reaches zero; then JS (webinarignition_expired_cd) reveals this button and
 // (optionally) overrides the label via webinarData.webinarInProgress.
-$wi_ty_live_default = __( 'Webinar Is In Progress', 'webinar-ignition' );
+$wi_ty_live_default = _x( 'We are live now', 'user_journey', 'webinar-ignition' );
 $wi_ty_anchor_attr = '';
 if ( class_exists( 'WiEventSchedule' ) ) {
 	$wi_ty_anchor = WiEventSchedule::ty_countdown_anchor_unix(
@@ -77,7 +77,7 @@ if ( class_exists( 'WiEventSchedule' ) ) {
 		);
 		?>
 		<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
-			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts In:', 'webinar-ignition' ) ); ?></div>
+			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, _x( 'We start in:', 'user_journey', 'webinar-ignition' ) ); ?></div>
 			<div id="defaultCountdown"></div>
 		</div>
 		<a href="<?php echo esc_url( $url ); ?>"
@@ -105,7 +105,7 @@ if ( class_exists( 'WiEventSchedule' ) ) {
 		}
 		?>
 		<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
-			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts In:', 'webinar-ignition' ) ); ?></div>
+			<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, _x( 'We start in:', 'user_journey', 'webinar-ignition' ) ); ?></div>
 			<div id="defaultCountdown"></div>
 		</div>
 		<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"

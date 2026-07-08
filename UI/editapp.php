@@ -41,7 +41,7 @@ if ( $ID ) {
 }
 
 if ( $ID && ! $data ) {
-	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
 	exit;
 }
 
@@ -84,23 +84,16 @@ $webinar_date_format       = ! empty( $webinar_data->date_format ) ? $webinar_da
 if($webinar_data){
 	$webinar_data->date_format = stripslashes($webinar_date_format); // just in case date_format has backslashes, as in 'j \d\e F \d\e Y'
 }
-$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-if ( ! empty( $settings_language ) ) {
-	switch_to_locale( $settings_language );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
-
-$default_page_url = get_edit_post_link( $data->postID );
-
-// #A135 — Load core translation index once per webinar edit screen (tab1 language label; avoids heavy re-reads).
-$GLOBALS['wi_editapp_available_translations'] = array();
-if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
-	require_once ABSPATH . 'wp-admin/includes/translation-install.php';
-	if ( function_exists( 'wp_get_available_translations' ) ) {
-		$GLOBALS['wi_editapp_available_translations'] = wp_get_available_translations();
+$wi_is_ai_created_webinar = false;
+if ( is_object( $webinar_data ) ) {
+	$wi_created_by = isset( $webinar_data->webinar_created_by ) ? strtolower( (string) $webinar_data->webinar_created_by ) : '';
+	$wi_is_ai_created_webinar = ( 'ai' === $wi_created_by );
+	if ( ! $wi_is_ai_created_webinar && ! empty( $webinar_data->custom_registration_pages ) ) {
+		$wi_ai_legacy_pages = wp_json_encode( $webinar_data->custom_registration_pages );
+		$wi_is_ai_created_webinar = ( is_string( $wi_ai_legacy_pages ) && false !== strpos( $wi_ai_legacy_pages, 'template_3' ) && false !== strpos( $wi_ai_legacy_pages, 'picsum.photos' ) && false !== strpos( $wi_ai_legacy_pages, 'wi_webinar_block' ) );
 	}
 }
+$default_page_url = get_edit_post_link( $data->postID );
 
 $wi_default_reg_no_sc = get_transient( 'wi_notice_default_reg_no_sc_' . get_current_user_id() . '_' . (int) $ID );
 $wi_custom_ty_no_cd_sc = get_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_current_user_id() . '_' . (int) $ID );
@@ -218,7 +211,7 @@ echo esc_html( $wi_header_title );
 				</a>
 			</span>
 
-			<span class="appMeta"><b><?php esc_html_e( 'Created', 'webinar-ignition' ); ?>:</b> <?php echo esc_html( stripcslashes( $data->created ) ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( (int) $ID ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
+			<span class="appMeta"><b><?php echo esc_html( $wi_is_ai_created_webinar ? __( 'AI-Created', 'webinar-ignition' ) : __( 'Created', 'webinar-ignition' ) ); ?>:</b> <?php echo esc_html( stripcslashes( $data->created ) ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( (int) $ID ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
 		</div>
 
 		<br clear="left"/>
@@ -246,7 +239,7 @@ echo esc_html( $wi_header_title );
 
 <div class="editNav wi-edit-nav">
 
-	<div class="editItem editItemFirst" tab="tab1">
+	<div class="editItem editItemFirst editSelected" tab="tab1">
 		<i class="icon-home icon-3x"></i>
 		<?php esc_html_e( 'Overview', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Status & links', 'webinar-ignition' ); ?></span>
 	</div>
@@ -297,6 +290,139 @@ echo esc_html( $wi_header_title );
 	<br clear="all">
 
 </div>
+<script>
+(function () {
+	if (window.wiEarlyTabSwitchInit) {
+		return;
+	}
+	window.wiEarlyTabSwitchInit = true;
+	window.wiActiveTab = window.wiActiveTab || 'tab1';
+	try {
+		var wiEarlyParams = new URLSearchParams(window.location.search);
+		var wiEarlyUrlTab = wiEarlyParams.get('wi_tab');
+		var wiEarlyNeedsEditor = wiEarlyUrlTab && /^(tab3|tab5|tab6|tab8)$/.test(wiEarlyUrlTab);
+		if (wiEarlyNeedsEditor && wiEarlyParams.get('wi_editor') !== '1' && !window.wiEditorStackReloadTriggered) {
+			window.wiEditorStackReloadTriggered = true;
+			wiEarlyParams.set('wi_editor', '1');
+			window.location.replace(window.location.pathname + '?' + wiEarlyParams.toString());
+			return;
+		}
+	} catch (wiEarlyEditorErr) {}
+	var wiEarlyPanelTimer = 0;
+	function wiEarlyMarkNav(tabId) {
+		var items = document.querySelectorAll('.editNav .editItem');
+		for (var i = 0; i < items.length; i++) {
+			items[i].classList.remove('editSelected');
+		}
+		var activeItem = document.querySelector('.editNav .editItem[tab="' + tabId + '"]');
+		if (activeItem) {
+			activeItem.classList.add('editSelected');
+		}
+	}
+	function wiEarlyApplyPanels(tabId) {
+		var target = document.getElementById(tabId);
+		if (!target || !target.classList.contains('tabber')) {
+			return false;
+		}
+		var tabbers = document.querySelectorAll('.tabber');
+		for (var j = 0; j < tabbers.length; j++) {
+			tabbers[j].style.display = 'none';
+		}
+		target.style.display = '';
+		return true;
+	}
+	function wiEarlyShowTab(tabId) {
+		if (!tabId) {
+			return;
+		}
+		wiEarlyMarkNav(tabId);
+		window.wiActiveTab = tabId;
+		window.wiUserPickedTab = true;
+		try {
+			localStorage.setItem('wi_LastOpenedTab', JSON.stringify(tabId));
+		} catch (e) {}
+		if (wiEarlyApplyPanels(tabId)) {
+			if (wiEarlyPanelTimer) {
+				clearInterval(wiEarlyPanelTimer);
+				wiEarlyPanelTimer = 0;
+			}
+			return;
+		}
+		var tabbers = document.querySelectorAll('.tabber');
+		for (var k = 0; k < tabbers.length; k++) {
+			tabbers[k].style.display = 'none';
+		}
+		if (wiEarlyPanelTimer) {
+			clearInterval(wiEarlyPanelTimer);
+		}
+		var tries = 0;
+		wiEarlyPanelTimer = setInterval(function () {
+			if (wiEarlyApplyPanels(tabId) || ++tries > 300) {
+				clearInterval(wiEarlyPanelTimer);
+				wiEarlyPanelTimer = 0;
+			}
+		}, 16);
+	}
+	window.wiEarlyShowTab = wiEarlyShowTab;
+	function wiEarlyOpenSection(sectionId) {
+		if (!sectionId) {
+			return false;
+		}
+		var head = document.querySelector('[editsection="' + sectionId + '"]');
+		var panel = document.getElementById(sectionId);
+		if (!head || !panel) {
+			return false;
+		}
+		panel.style.display = '';
+		head.classList.add('editableSectionHeading_open');
+		var icon = head.querySelector('.toggleIcon');
+		if (icon) {
+			icon.classList.remove('icon-chevron-down');
+			icon.classList.add('icon-chevron-up');
+		}
+		return true;
+	}
+	document.addEventListener('click', function (event) {
+		var item = event.target.closest ? event.target.closest('.editNav .editItem') : null;
+		if (!item) {
+			return;
+		}
+		var tabId = item.getAttribute('tab');
+		if (!tabId) {
+			return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		wiEarlyShowTab(tabId);
+		// #A831: this capture-phase listener stays attached for the whole page lifetime and
+		// stops the click before the jQuery handler in webinarignition-admin-dashboard.js can
+		// run, so wi_showTab()/wiInitLazyEditorsIn() never fire on click once the main bundle
+		// has loaded. Call the lazy editor init directly here so TinyMCE still initializes.
+		if (window.wiInitLazyEditorsIn) {
+			window.wiInitLazyEditorsIn(tabId);
+		}
+	}, true);
+	try {
+		var params = new URLSearchParams(window.location.search);
+		var urlTab = params.get('wi_tab');
+		var urlSection = params.get('wi_section');
+		if (urlTab) {
+			wiEarlyShowTab(urlTab);
+		}
+		if (urlSection) {
+			if (!wiEarlyOpenSection(urlSection)) {
+				var wiEarlySectionTimer = 0;
+				var wiEarlySectionTries = 0;
+				wiEarlySectionTimer = setInterval(function () {
+					if (wiEarlyOpenSection(urlSection) || ++wiEarlySectionTries > 300) {
+						clearInterval(wiEarlySectionTimer);
+					}
+				}, 16);
+			}
+		}
+	} catch (e) {}
+})();
+</script>
 
 <div class="editArea wi-edit-area">
 	<form id="editApp">
@@ -340,16 +466,3 @@ echo esc_html( $wi_header_title );
 	<div id="arcode_hdn_div"></div>
 	<div id="arcode_hdn_div2"></div>
 </div>
-
-<style>
-	
-/* Colors: Default (blue) */
-.editTop .toggle-switchy > input + .toggle:before {content:'<?php
- 
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-
-esc_html_e( 'Published', 'webinar-ignition' ); ?>';}
-.editTop .toggle-switchy > input + .toggle:after {content:'<?php esc_html_e( 'Draft', 'webinar-ignition' ); ?>';}    
-</style>

@@ -67,10 +67,10 @@ if ( ! $is_public ) {
 	$wi_fse_native_cta  = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
 	$wi_ty_cd_btn_ex    = $wi_fse_native_cta ? ' wi-fse-primary-cta' : '';
 	// Button is hidden pre-start (see .wi-ty-live-join-hidden). JS reveals it once the countdown expires.
-	$wi_ty_live_default = __( 'Webinar Is In Progress', 'webinar-ignition' );
+	$wi_ty_live_default = _x( 'Join the live session', 'user_journey', 'webinar-ignition' );
 	?>
 	<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
-		<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, __( 'Webinar Starts In:', 'webinar-ignition' ) ); ?></div>
+		<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, _x('Webinar Starts In:', 'user_journey', 'webinar-ignition') ); ?></div>
 		<div id="defaultCountdown"></div>
 	</div>
 	<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"

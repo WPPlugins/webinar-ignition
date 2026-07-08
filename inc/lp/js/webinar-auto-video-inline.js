@@ -3,7 +3,7 @@ var ajaxurl = webinarParams.ajaxurl;
 
 (function ($) {
 function wiHideAutoplayJoinOverlay() {
-    var ids = ['no-autoplay-block', 'mobile-overlay', 'mobile-play-button', 'mobile-play-button-text', 'video-loading-block', 'muted-autoplay-block'];
+    var ids = ['no-autoplay-block', 'mobile-overlay', 'mobile-play-button', 'mobile-play-button-text', 'video-loading-block'];
     ids.forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
@@ -12,6 +12,37 @@ function wiHideAutoplayJoinOverlay() {
     });
 }
 window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
+
+function wiHideMutedAutoplayBlock() {
+    var el = document.getElementById('muted-autoplay-block');
+    if (el) {
+        el.style.setProperty('display', 'none', 'important');
+    }
+}
+
+function wiShowMutedAutoplayBlock() {
+    var el = document.getElementById('muted-autoplay-block');
+    if (el) {
+        var combined = el.closest('.webinarVideoCtaCombined') || (el.closest('.webinarVideo') && el.closest('.webinarVideo').parentElement && el.closest('.webinarVideo').parentElement.classList.contains('webinarVideoCtaCombined') ? el.closest('.webinarVideo').parentElement : null);
+        if (combined && el.parentElement !== combined) {
+            combined.appendChild(el);
+        }
+        el.style.removeProperty('display');
+        el.style.display = 'block';
+    }
+}
+
+function wiSyncMuteToggle(myPlayer) {
+    var muteToggle = document.getElementById('wi-videojs-mute-toggle');
+    if (!muteToggle) {
+        return;
+    }
+    var muted = myPlayer.muted();
+    muteToggle.style.display = muted ? 'none' : 'inline-flex';
+    muteToggle.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    muteToggle.setAttribute('aria-label', muted ? 'Unmute webinar audio' : 'Mute webinar audio');
+    muteToggle.className = muted ? 'wi-videojs-mute-toggle wi-videojs-mute-toggle--muted' : 'wi-videojs-mute-toggle';
+}
 
     var is_auto_login_enabled = webinarParams.is_auto_login_enabled;
     var is_preview_page = webinarParams.is_preview_page;
@@ -84,7 +115,6 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                 }
             });
         });
-		console.log(webinarParams.should_use_videojs);
         if (!webinarParams.should_use_videojs) {
             if (auto_redirect_url && auto_video_length) {
                 var webinarLength = auto_video_length * 60 * 1000;
@@ -103,6 +133,8 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
 				showControls = true;
 			}
             var no_autoplay_block = $('#no-autoplay-block').css({ "top": "0", "left": "0" }).hide();
+            var muted_autoplay_block = $('#muted-autoplay-block').css({ "top": "0", "left": "0" }).hide();
+            var mute_toggle_button = $('#wi-videojs-mute-toggle');
             var myPlayerOptions = {
                 preload: "auto",
                 controls: showControls, // Dynamically set based on user role
@@ -110,7 +142,8 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                 height: "500",
                 fluid: true,
                 playsinline: true,
-                autoplay: true,
+                muted: true,
+                autoplay: "muted",
                 bigPlayButton: false,
                 userActions: {
                     hotkeys: showControls
@@ -127,6 +160,7 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
             globalOffset = Math.ceil(offset * 1000);
 
             var myPlayer = videojs('autoReplay', myPlayerOptions);
+            myPlayer.muted(true);
 
             if (!showControls) {
                 myPlayer.ready(function () {
@@ -150,6 +184,8 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                         myPlayer.currentTime(videoResumeTime);
                     }
                     myPlayer.muted(false);
+                    wiHideMutedAutoplayBlock();
+                    wiSyncMuteToggle(myPlayer);
                     var playPromise = myPlayer.play();
                     wiHideAutoplayJoinOverlay();
                     if (playPromise && typeof playPromise.then === 'function') {
@@ -166,7 +202,22 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                 if (unmuteButton) {
                     unmuteButton.addEventListener('click', function () {
                         myPlayer.muted(false);
-                        document.getElementById('muted-autoplay-block').style.display = 'none';
+                        wiHideMutedAutoplayBlock();
+                        wiSyncMuteToggle(myPlayer);
+                    });
+                }
+
+                var muteToggleButton = document.getElementById('wi-videojs-mute-toggle');
+                if (muteToggleButton) {
+                    muteToggleButton.addEventListener('click', function () {
+                        if (myPlayer.muted()) {
+                            myPlayer.muted(false);
+                            wiHideMutedAutoplayBlock();
+                        } else {
+                            myPlayer.muted(true);
+                            wiShowMutedAutoplayBlock();
+                        }
+                        wiSyncMuteToggle(myPlayer);
                     });
                 }
 
@@ -174,6 +225,10 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
 
                 myPlayer.ready(function () {
                     no_autoplay_block.appendTo('#autoReplay');
+                    muted_autoplay_block.appendTo('#autoReplay');
+                    if (mute_toggle_button.length) {
+                        mute_toggle_button.appendTo('#autoReplay');
+                    }
                     if ($('.webinarVideoCTA.webinarVideoCTAActive').parent().hasClass('webinarVideoCtaCombined')
                         && !$('.webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab').length) {
                         $('.webinarVideoCTA.webinarVideoCTAActive').appendTo('#autoReplay');
@@ -182,15 +237,20 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                     myPlayer.currentTime(videoResumeTime);
 
                     if (myPlayer.duration() > offset) {
+                        myPlayer.muted(true);
+                        wiSyncMuteToggle(myPlayer);
                         myPlayer.play().then(function () {
                             $(document.body).trigger('wi_player_play');
                             wiHideAutoplayJoinOverlay();
+                            wiShowMutedAutoplayBlock();
                         })
                             .catch(function (error) {
+                                wiHideMutedAutoplayBlock();
                                 no_autoplay_block.show();
                                 setTimeout(function () {
                                     if (!myPlayer.paused() && !myPlayer.ended()) {
                                         wiHideAutoplayJoinOverlay();
+                                        wiShowMutedAutoplayBlock();
                                     }
                                 }, 250);
                                 return;
@@ -209,9 +269,21 @@ window.wiHideAutoplayJoinOverlay = wiHideAutoplayJoinOverlay;
                         myPlayer.on('play', function () {
                             $(document.body).trigger('wi_player_play');
                             wiHideAutoplayJoinOverlay();
+                            if (myPlayer.muted()) {
+                                wiShowMutedAutoplayBlock();
+                            } else {
+                                wiHideMutedAutoplayBlock();
+                            }
+                            wiSyncMuteToggle(myPlayer);
                         });
                         myPlayer.on('playing', function () {
                             wiHideAutoplayJoinOverlay();
+                            if (myPlayer.muted()) {
+                                wiShowMutedAutoplayBlock();
+                            } else {
+                                wiHideMutedAutoplayBlock();
+                            }
+                            wiSyncMuteToggle(myPlayer);
                         });
 
                         myPlayer.on('timeupdate', function () {

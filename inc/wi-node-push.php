@@ -256,7 +256,7 @@ function wi_node_push_questions_signal( $webinar_id, $extra = array() ) {
  * @param bool $visible    Whether the live Q&A tab should be visible.
  * @return true|\WP_Error
  */
-function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
+function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible, $front = false ) {
 	if ( ! wi_node_third_party_enabled() || ! wi_node_push_questions_enabled() ) {
 		return new WP_Error( 'wi_node_disabled', __( 'Node relay is disabled.', 'webinar-ignition' ) );
 	}
@@ -276,6 +276,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
 					'webinar_id'      => (string) $wid,
 					'site_key'        => wi_node_get_site_key(),
 					'live_qa_visible' => (bool) $visible,
+					'live_qa_front'   => (bool) $front,
 					'ts'              => time(),
 				)
 			),
@@ -302,7 +303,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
 	}
 
 	wi_node_record_questions_outbound_tick();
-	wi_node_push_live_qa_visibility_cta_compat_signal( $wid, $visible );
+	wi_node_push_live_qa_visibility_cta_compat_signal( $wid, $visible, $front );
 	return true;
 }
 
@@ -313,7 +314,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible ) {
  * @param int  $webinar_id Webinar campaign id.
  * @param bool $visible    Whether the live Q&A tab should be visible.
  */
-function wi_node_push_live_qa_visibility_cta_compat_signal( $webinar_id, $visible ) {
+function wi_node_push_live_qa_visibility_cta_compat_signal( $webinar_id, $visible, $front = false ) {
 	$wid = absint( $webinar_id );
 	if ( $wid < 1 ) {
 		return;
@@ -330,6 +331,7 @@ function wi_node_push_live_qa_visibility_cta_compat_signal( $webinar_id, $visibl
 					array(
 						'kind'            => 'questions_refresh',
 						'live_qa_visible' => (bool) $visible,
+						'live_qa_front'   => (bool) $front,
 					)
 				)
 			),
@@ -444,6 +446,34 @@ function wi_node_get_health_url() {
 }
 
 /**
+ * GET Node /health with one retry on slow DNS (common on some VPS hosts).
+ *
+ * @param int $timeout Request timeout in seconds.
+ * @return array|\WP_Error
+ */
+function wi_node_remote_health_get( $timeout = 5 ) {
+	$timeout = max( 1, (int) $timeout );
+	$args    = array(
+		'timeout'     => $timeout,
+		'redirection' => 1,
+		'headers'     => array_merge(
+			array( 'Accept' => 'application/json' ),
+			wi_node_get_api_key() ? array( 'X-WI-API-Key' => wi_node_get_api_key() ) : array()
+		),
+	);
+	$url      = wi_node_get_health_url();
+	$response = wp_remote_get( $url, $args );
+	if ( is_wp_error( $response ) ) {
+		$msg = strtolower( $response->get_error_message() );
+		if ( false !== strpos( $msg, 'resolve' ) || false !== strpos( $msg, 'curl error 28' ) ) {
+			$args['timeout'] = max( 8, $timeout + 3 );
+			$response        = wp_remote_get( $url, $args );
+		}
+	}
+	return $response;
+}
+
+/**
  * Cached server-side Node health check.
  *
  * WordPress checks Node once per short TTL and passes the result to browsers. Browsers should
@@ -491,17 +521,7 @@ function wi_node_get_cached_health_status( $force = false ) {
 		'message'    => __( 'Realtime relay did not answer yet.', 'webinar-ignition' ),
 	);
 
-	$response = wp_remote_get(
-		wi_node_get_health_url(),
-		array(
-			'timeout'     => 2,
-			'redirection' => 1,
-			'headers'     => array_merge(
-				array( 'Accept' => 'application/json' ),
-				wi_node_get_api_key() ? array( 'X-WI-API-Key' => wi_node_get_api_key() ) : array()
-			),
-		)
-	);
+	$response = wi_node_remote_health_get( 3 );
 
 	if ( is_wp_error( $response ) ) {
 		$status['message'] = $response->get_error_message();
@@ -716,9 +736,10 @@ function wi_node_ajax_live_qa_visibility_callback() {
 	}
 
 	$visible = isset( $_POST['visible'] ) && '1' === (string) wp_unslash( $_POST['visible'] );
+	$front   = isset( $_POST['front'] ) && '1' === (string) wp_unslash( $_POST['front'] );
 	update_option( 'webinarignition_live_qa_visible_' . $webinar_id, $visible ? 1 : 0, false );
 
-	$result = wi_node_push_live_qa_visibility_signal( $webinar_id, $visible );
+	$result = wi_node_push_live_qa_visibility_signal( $webinar_id, $visible, $front );
 	if ( is_wp_error( $result ) ) {
 		wp_send_json_error(
 			array(
@@ -732,6 +753,7 @@ function wi_node_ajax_live_qa_visibility_callback() {
 		array(
 			'message'         => 'Live Q&A visibility updated via Node',
 			'live_qa_visible' => $visible,
+			'live_qa_front'   => $front,
 			'tip'             => wi_node_get_relay_tip_for_js(),
 		)
 	);
@@ -857,6 +879,15 @@ function wi_invalidate_cta_poll_response_cache( $webinar_id ) {
 			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
 			$like_transient,
 			$like_timeout
+		)
+	);
+	$like_shared = $wpdb->esc_like( '_transient_wi_cta_shared_' . $wid . '_' ) . '%';
+	$like_shared_timeout = $wpdb->esc_like( '_transient_timeout_wi_cta_shared_' . $wid . '_' ) . '%';
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+			$like_shared,
+			$like_shared_timeout
 		)
 	);
 }

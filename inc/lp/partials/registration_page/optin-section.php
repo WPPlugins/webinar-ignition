@@ -21,6 +21,30 @@ if ( class_exists( 'NextendSocialLogin' ) ) {
 } else {
     $webinarignition_registration_shortcode = get_option( 'webinarignition_registration_shortcode', '' );
 }
+$wi_render_admin_draft_notice = function () use($webinar_data) {
+    if ( !isset( $webinar_data->webinar_status ) || 'draft' !== $webinar_data->webinar_status || !current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    $wi_draft_settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar_data->id ) );
+    ?>
+	<div class="wi-webinar-admin-draft-notice" style="display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 12px;border:1px solid #c2410c;border-radius:8px;background:#fff7ed;color:#7c2d12;font-size:14px;line-height:1.4;">
+		<a href="<?php 
+    echo esc_url( $wi_draft_settings_url );
+    ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#7c2d12;color:#fff;text-decoration:none;flex:0 0 28px;" title="<?php 
+    echo esc_attr__( 'Webinar settings', 'webinar-ignition' );
+    ?>" aria-label="<?php 
+    echo esc_attr__( 'Webinar settings', 'webinar-ignition' );
+    ?>"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a>
+		<div><strong><?php 
+    esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
+    ?></strong><br><a href="<?php 
+    echo esc_url( $wi_draft_settings_url );
+    ?>" target="_blank" rel="noopener noreferrer" style="color:#7c2d12;font-weight:700;text-decoration:underline;"><?php 
+    esc_html_e( 'Webinar settings', 'webinar-ignition' );
+    ?></a></div>
+	</div>
+	<?php 
+};
 ?>
 		<!-- EVENT DATE -->
 		<?php 
@@ -33,7 +57,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
     ?>
 				<p class="registration-closed-message">
 					<?php 
-    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html__( 'Registration is closed for this webinar.', 'webinar-ignition' ) );
+    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now — contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
     ?>
 				</p>
 			<?php 
@@ -69,7 +93,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
         ?>>
 						<div>
 							<?php 
-        webinarignition_display( $webinar_data->paid_headline, "<h5 style='text-align: center;'>" . __( 'Join The Webinar', 'webinar-ignition' ) . ' <br>' . __( 'Order Your Spot Now!', 'webinar-ignition' ) . '</h5>' );
+        webinarignition_display( $webinar_data->paid_headline, "<h5 style='text-align: center;'>" . esc_html_x( 'Reserve your spot', 'user_journey', 'webinar-ignition' ) . ' <br>' . esc_html_x( 'Secure checkout to join live', 'user_journey', 'webinar-ignition' ) . '</h5>' );
         ?>
 							<p class="payment-errors" style="color: #EE3B3B; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
 							<p class="payment-success" style="color: #659D32; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
@@ -165,7 +189,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
             ?>
 									; border: 1px solid rgba(0, 0, 0, 0.5) !important;">
 									<?php 
-            webinarignition_display( ( 'stripe' === $webinar_data->paid_button_type ? $webinar_data->stripe_paid_btn_copy : $webinar_data->paypal_paid_btn_copy ), __( 'Order Webinar Now', 'webinar-ignition' ) );
+            webinarignition_display( ( 'stripe' === $webinar_data->paid_button_type ? $webinar_data->stripe_paid_btn_copy : $webinar_data->paypal_paid_btn_copy ), _x( 'Complete checkout to join', 'user_journey', 'webinar-ignition' ) );
             ?>
 								</a>
 							</div>
@@ -179,6 +203,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 			
 			<?php 
     }
+    $wi_render_admin_draft_notice();
     webinarignition_generate_optin_form( $webinar_data, true );
     ?>
 	

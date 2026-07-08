@@ -498,6 +498,101 @@ if ( ! function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
+	/**
+	 * Live-room base permalink for admin preview / join URLs (never thank-you fallback).
+	 *
+	 * @param object|int $webinar_data     Campaign row or campaign ID.
+	 * @param int        $fallback_post_id Optional WP post ID when campaign object lacks postID.
+	 * @return string
+	 */
+	function wi_resolve_webinar_room_base_url( $webinar_data, $fallback_post_id = 0 ) {
+		if ( is_numeric( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $webinar_data );
+		}
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return '';
+		}
+		$base_url = '';
+		if ( empty( $base_url ) && class_exists( 'WebinarignitionManager' ) ) {
+			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
+		}
+		if ( empty( $base_url ) ) {
+			$page_id = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
+			if ( $page_id <= 0 && class_exists( 'WebinarignitionManager' ) && ! empty( $webinar_data->id ) ) {
+				$page_id = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( (int) $webinar_data->id );
+			}
+			if ( $page_id > 0 && get_post( $page_id ) ) {
+				$base_url = get_permalink( $page_id );
+			}
+		}
+		if ( empty( $base_url ) ) {
+			return '';
+		}
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			return WebinarignitionManager::wi_ensure_absolute_email_url( $base_url );
+		}
+		return $base_url;
+	}
+}
+
+if ( ! function_exists( 'wi_get_order_tracking_pixel_url' ) ) {
+	/**
+	 * Absolute order-tracking pixel URL for console / external thank-you pages.
+	 *
+	 * @param object|int $webinar_data Campaign row or campaign ID.
+	 * @return string
+	 */
+	function wi_get_order_tracking_pixel_url( $webinar_data ) {
+		$base = wi_resolve_webinar_room_base_url( $webinar_data );
+		$id   = 0;
+		if ( is_numeric( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $webinar_data );
+		}
+		if ( is_object( $webinar_data ) && ! empty( $webinar_data->id ) ) {
+			$id = (int) $webinar_data->id;
+		}
+		if ( ! $base || ! $id ) {
+			return '';
+		}
+		return esc_url( add_query_arg( 'trkorder', $id, $base ) );
+	}
+}
+
+if ( ! function_exists( 'wi_replay_admin_dashboard_preview_url' ) ) {
+	/**
+	 * Dashboard replay preview URL (custom replay page when set).
+	 *
+	 * @param object|int $webinar_data     Campaign row or campaign ID.
+	 * @param int        $fallback_post_id Optional WP post ID when campaign object lacks postID.
+	 * @param string     $lid              Preview lead token.
+	 * @return string
+	 */
+	function wi_replay_admin_dashboard_preview_url( $webinar_data, $fallback_post_id = 0, $lid = '[lead_id]' ) {
+		if ( is_numeric( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $webinar_data );
+		}
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return '';
+		}
+		$base_url = '';
+		if ( ! empty( $webinar_data->custom_replay_page ) && get_post( (int) $webinar_data->custom_replay_page ) ) {
+			$base_url = get_permalink( (int) $webinar_data->custom_replay_page );
+		}
+		if ( empty( $base_url ) ) {
+			$base_url = wi_resolve_webinar_room_base_url( $webinar_data, $fallback_post_id );
+		}
+		return wi_admin_safe_preview_url_from_base(
+			$base_url,
+			array(
+				'replay'  => '',
+				'lid'     => $lid,
+				'preview' => 'true',
+			)
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
 	/**
 	 * Dashboard / console webinar-room preview entry URL (redirects to canonical live room).
@@ -513,19 +608,7 @@ if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
 		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
 			return '';
 		}
-		$base_url = '';
-		if ( class_exists( 'WebinarignitionManager' ) ) {
-			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
-		}
-		if ( empty( $base_url ) && class_exists( 'WebinarignitionManager' ) ) {
-			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
-		}
-		if ( empty( $base_url ) ) {
-			$page_id = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
-			if ( $page_id > 0 && get_post( $page_id ) ) {
-				$base_url = get_permalink( $page_id );
-			}
-		}
+		$base_url = wi_resolve_webinar_room_base_url( $webinar_data, $fallback_post_id );
 		return wi_admin_safe_preview_url_from_base(
 			$base_url,
 			array(
@@ -537,6 +620,334 @@ if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
 			)
 		);
 	}
+}
+
+if ( ! function_exists( 'wi_request_is_webinar_room_frontend_surface' ) ) {
+	/**
+	 * True on live/replay webinar room URLs (not registration or thank-you).
+	 *
+	 * @return bool
+	 */
+	function wi_request_is_webinar_room_frontend_surface() {
+		if ( is_admin() ) {
+			return false;
+		}
+		if ( isset( $_GET['confirmed'] ) || isset( $_GET['thankyou'] ) ) {
+			return false;
+		}
+		if ( isset( $_GET['replay'] ) ) {
+			return true;
+		}
+		if ( isset( $_GET['live'], $_GET['webinar'] ) ) {
+			return true;
+		}
+		$wi_page = get_query_var( 'webinarignition_page' );
+		return in_array( (string) $wi_page, array( 'webinar', 'live' ), true );
+	}
+}
+
+if ( ! function_exists( 'wi_request_is_hsr_room_frontend_surface' ) ) {
+	/**
+	 * True on HSR / HCR dedicated room pages (keep admin bar "Edit Page").
+	 *
+	 * @return bool
+	 */
+	function wi_request_is_hsr_room_frontend_surface() {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_request_hide_admin_bar_edit_on_modern_room_surface' ) ) {
+	/**
+	 * Modern Room renders on the reg permalink — core "Edit Page" targets reg, not the room shell.
+	 *
+	 * @return bool
+	 */
+	function wi_request_hide_admin_bar_edit_on_modern_room_surface() {
+		if ( ! wi_request_is_webinar_room_frontend_surface() || ! is_user_logged_in() ) {
+			return false;
+		}
+		return ! wi_request_is_hsr_room_frontend_surface();
+	}
+}
+
+if ( ! function_exists( 'wi_resolve_webinar_room_edit_page_id' ) ) {
+	/**
+	 * WP page id for "Edit Page" from the webinar room (custom room page, HSR editor page, or campaign post).
+	 *
+	 * @param object|int $webinar_data          Campaign row or id.
+	 * @param int        $context_post_id       Queried page id (room may render on reg permalink).
+	 * @param bool       $seed_room_shortcodes  Seed GB room shortcodes when the edit page is empty.
+	 * @return int
+	 */
+	function wi_resolve_webinar_room_edit_page_id( $webinar_data, $context_post_id = 0, $seed_room_shortcodes = false ) {
+		if ( is_numeric( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $webinar_data );
+		}
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return 0;
+		}
+		$campaign_id = ! empty( $webinar_data->id ) ? (int) $webinar_data->id : 0;
+		$page_id     = 0;
+		if ( ! empty( $webinar_data->custom_webinar_page ) && get_post( (int) $webinar_data->custom_webinar_page ) ) {
+			$page_id = (int) $webinar_data->custom_webinar_page;
+		} elseif ( class_exists( 'WebinarignitionManager' ) ) {
+			$page_id = (int) WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'webinar' );
+			if ( is_array( $page_id ) ) {
+				$page_id = 0;
+			}
+			if ( $page_id < 1 && $campaign_id > 0 ) {
+				$page_id = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( $campaign_id );
+			}
+		}
+		$page_id = absint( $page_id );
+		if ( $page_id < 1 && $campaign_id > 0 && function_exists( 'wi_ensure_gb_modern_room_edit_page' ) ) {
+			$page_id = wi_ensure_gb_modern_room_edit_page( $campaign_id, $webinar_data );
+		}
+		if ( $page_id < 1 ) {
+			return 0;
+		}
+		if ( $seed_room_shortcodes && $campaign_id > 0 && function_exists( 'wi_maybe_seed_gb_modern_room_edit_page_content' ) ) {
+			wi_maybe_seed_gb_modern_room_edit_page_content( $campaign_id, $page_id, $webinar_data );
+		}
+		return $page_id;
+	}
+}
+
+if ( ! function_exists( 'wi_filter_get_edit_post_link_for_webinar_room_surface' ) ) {
+	/**
+	 * From live/replay room, core "Edit Page" should open the webinar room page, not the reg landing.
+	 *
+	 * @param string $link    Edit URL.
+	 * @param int    $post_id Post id for the link.
+	 * @param string $context Link context.
+	 * @return string
+	 */
+	function wi_filter_get_edit_post_link_for_webinar_room_surface( $link, $post_id, $context ) {
+		if ( is_admin() || ! wi_request_is_webinar_room_frontend_surface() ) {
+			return $link;
+		}
+		if ( function_exists( 'wi_request_hide_admin_bar_edit_on_modern_room_surface' ) && wi_request_hide_admin_bar_edit_on_modern_room_surface() ) {
+			return $link;
+		}
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 || ! is_user_logged_in() || ! current_user_can( 'edit_page', $post_id ) ) {
+			return $link;
+		}
+		$context_post_id = (int) get_queried_object_id();
+		if ( $context_post_id < 1 ) {
+			$context_post_id = $post_id;
+		}
+		if ( $post_id !== $context_post_id ) {
+			return $link;
+		}
+		if ( ! class_exists( 'WebinarignitionManager' ) || ! is_callable( array( 'WebinarignitionManager', 'wi_resolve_campaign_id_for_front_request' ) ) ) {
+			return $link;
+		}
+		$campaign_id = (int) WebinarignitionManager::wi_resolve_campaign_id_for_front_request();
+		if ( $campaign_id < 1 ) {
+			return $link;
+		}
+		$room_edit_id = wi_resolve_webinar_room_edit_page_id( $campaign_id, $context_post_id, true );
+		if ( $room_edit_id < 1 || $room_edit_id === $post_id ) {
+			return $link;
+		}
+		if ( ! current_user_can( 'edit_page', $room_edit_id ) ) {
+			return $link;
+		}
+		remove_filter( 'get_edit_post_link', 'wi_filter_get_edit_post_link_for_webinar_room_surface', 10 );
+		$new_link = get_edit_post_link( $room_edit_id, $context );
+		add_filter( 'get_edit_post_link', 'wi_filter_get_edit_post_link_for_webinar_room_surface', 10, 3 );
+		return is_string( $new_link ) ? $new_link : $link;
+	}
+	add_filter( 'get_edit_post_link', 'wi_filter_get_edit_post_link_for_webinar_room_surface', 10, 3 );
+}
+
+if ( ! function_exists( 'webinarignition_admin_bar_override_room_edit_page_link' ) ) {
+	/**
+	 * Align admin bar "Edit Page" with wi_resolve_webinar_room_edit_page_id on room surfaces.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar Admin bar.
+	 * @return void
+	 */
+	function webinarignition_admin_bar_override_room_edit_page_link( $wp_admin_bar ) {
+		if ( ! wi_request_is_webinar_room_frontend_surface() || ! is_user_logged_in() ) {
+			return;
+		}
+		if ( function_exists( 'wi_request_hide_admin_bar_edit_on_modern_room_surface' ) && wi_request_hide_admin_bar_edit_on_modern_room_surface() ) {
+			$wp_admin_bar->remove_node( 'edit' );
+			return;
+		}
+		$node = $wp_admin_bar->get_node( 'edit' );
+		if ( ! $node || empty( $node->href ) ) {
+			return;
+		}
+		if ( ! class_exists( 'WebinarignitionManager' ) || ! is_callable( array( 'WebinarignitionManager', 'wi_resolve_campaign_id_for_front_request' ) ) ) {
+			return;
+		}
+		$context_post_id = (int) get_queried_object_id();
+		if ( $context_post_id < 1 ) {
+			return;
+		}
+		$campaign_id = (int) WebinarignitionManager::wi_resolve_campaign_id_for_front_request();
+		if ( $campaign_id < 1 ) {
+			return;
+		}
+		$room_edit_id = wi_resolve_webinar_room_edit_page_id( $campaign_id, $context_post_id, true );
+		if ( $room_edit_id < 1 || $room_edit_id === $context_post_id ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_page', $room_edit_id ) ) {
+			return;
+		}
+		remove_filter( 'get_edit_post_link', 'wi_filter_get_edit_post_link_for_webinar_room_surface', 10 );
+		$new_href = get_edit_post_link( $room_edit_id, 'raw' );
+		add_filter( 'get_edit_post_link', 'wi_filter_get_edit_post_link_for_webinar_room_surface', 10, 3 );
+		if ( ! is_string( $new_href ) || '' === $new_href ) {
+			return;
+		}
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'edit',
+				'title'  => $node->title,
+				'href'   => $new_href,
+				'parent' => $node->parent,
+				'meta'   => isset( $node->meta ) ? $node->meta : array(),
+			)
+		);
+	}
+	add_action( 'admin_bar_menu', 'webinarignition_admin_bar_override_room_edit_page_link', 85 );
+}
+
+if ( ! function_exists( 'wi_get_gb_modern_room_edit_page_campaign_id' ) ) {
+	/**
+	 * Campaign id for a GB Modern Room editor shell page (_wi_gb_modern_room_edit_page).
+	 *
+	 * @param int $post_id Page ID.
+	 * @return int
+	 */
+	function wi_get_gb_modern_room_edit_page_campaign_id( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return 0;
+		}
+		return absint( get_post_meta( $post_id, '_wi_gb_modern_room_edit_page', true ) );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_modern_room_editor_live_preview_url' ) ) {
+	/**
+	 * Modern Room admin preview URL for the GB room editor page (reg base + live + preview).
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return string
+	 */
+	function wi_gb_modern_room_editor_live_preview_url( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
+			return '';
+		}
+		return wi_webinar_admin_dashboard_preview_url( $campaign_id );
+	}
+}
+
+if ( ! function_exists( 'wi_maybe_redirect_gb_modern_room_edit_page_frontend' ) ) {
+	/**
+	 * GB room editor pages are not public room URLs — send visitors to Modern Room preview/join.
+	 *
+	 * @return void
+	 */
+	function wi_maybe_redirect_gb_modern_room_edit_page_frontend() {
+		if ( is_admin() || ! is_singular( 'page' ) ) {
+			return;
+		}
+		$post_id     = (int) get_queried_object_id();
+		$campaign_id = wi_get_gb_modern_room_edit_page_campaign_id( $post_id );
+		if ( $campaign_id < 1 ) {
+			return;
+		}
+		if ( wi_request_is_webinar_room_frontend_surface() ) {
+			return;
+		}
+		$target = '';
+		if ( is_user_logged_in() && current_user_can( 'edit_page', $post_id ) ) {
+			$target = wi_gb_modern_room_editor_live_preview_url( $campaign_id );
+		} elseif ( class_exists( 'WebinarignitionManager' ) && function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+			if ( is_object( $webinar_data ) ) {
+				$target = wi_resolve_webinar_room_base_url( $webinar_data );
+				if ( '' !== $target && function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
+					$target = wi_admin_safe_preview_url_from_base(
+						$target,
+						array(
+							'live'       => '1',
+							'webinar'    => '1',
+							'lid'        => '11111',
+							'watch_type' => 'live',
+						)
+					);
+				}
+			}
+		}
+		if ( ! is_string( $target ) || '' === $target ) {
+			return;
+		}
+		$target = esc_url_raw( $target );
+		if ( '' === $target ) {
+			return;
+		}
+		wp_safe_redirect( $target, 302 );
+		exit;
+	}
+	add_action( 'template_redirect', 'wi_maybe_redirect_gb_modern_room_edit_page_frontend', 1 );
+}
+
+if ( ! function_exists( 'wi_filter_preview_post_link_for_gb_modern_room_edit_page' ) ) {
+	/**
+	 * Block editor preview opens Modern Room on the canonical reg base URL, not the editor slug.
+	 *
+	 * @param string  $link Preview URL.
+	 * @param WP_Post $post Post object.
+	 * @return string
+	 */
+	function wi_filter_preview_post_link_for_gb_modern_room_edit_page( $link, $post ) {
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type ) {
+			return $link;
+		}
+		$campaign_id = wi_get_gb_modern_room_edit_page_campaign_id( (int) $post->ID );
+		if ( $campaign_id < 1 ) {
+			return $link;
+		}
+		$preview = wi_gb_modern_room_editor_live_preview_url( $campaign_id );
+		return is_string( $preview ) && '' !== $preview ? $preview : $link;
+	}
+	add_filter( 'preview_post_link', 'wi_filter_preview_post_link_for_gb_modern_room_edit_page', 10, 2 );
+}
+
+if ( ! function_exists( 'wi_filter_sample_permalink_for_gb_modern_room_edit_page' ) ) {
+	/**
+	 * Show canonical Modern Room preview URL in the page editor permalink field.
+	 *
+	 * @param array   $permalink Permalink sample.
+	 * @param int     $post_id   Post ID.
+	 * @param string  $title     Post title.
+	 * @param string  $name      Post name.
+	 * @param WP_Post $post      Post object.
+	 * @return array
+	 */
+	function wi_filter_sample_permalink_for_gb_modern_room_edit_page( $permalink, $post_id, $title, $name, $post ) {
+		unset( $title, $name, $post );
+		$campaign_id = wi_get_gb_modern_room_edit_page_campaign_id( (int) $post_id );
+		if ( $campaign_id < 1 ) {
+			return $permalink;
+		}
+		$preview = wi_gb_modern_room_editor_live_preview_url( $campaign_id );
+		if ( ! is_string( $preview ) || '' === $preview ) {
+			return $permalink;
+		}
+		return array( $preview, '' );
+	}
+	add_filter( 'get_sample_permalink', 'wi_filter_sample_permalink_for_gb_modern_room_edit_page', 10, 5 );
 }
 
 if ( ! function_exists( 'webinarignition_replace_wi_webinar_id_placeholders_in_content' ) ) {
@@ -1129,14 +1540,12 @@ if ( ! function_exists( 'wi_sc_fix_webinar_id_placeholders_on_save' ) ) {
 		if ( $updated === $content ) {
 			return;
 		}
-		remove_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20 );
 		wp_update_post( array(
 			'ID'           => $post_id,
 			'post_content' => $updated,
 		) );
-		add_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20, 3 );
 	}
-	add_action( 'save_post_page', 'wi_sc_fix_webinar_id_placeholders_on_save', 20, 3 );
+	wi_register_save_surface( array( 'surfaces' => array( 'shortcode', 'reg' ), 'priority' => 20, 'callback' => 'wi_sc_fix_webinar_id_placeholders_on_save' ) );
 }
 
 if ( ! function_exists( 'wi_render_wi_shortcode_block_editor_placeholder' ) ) {

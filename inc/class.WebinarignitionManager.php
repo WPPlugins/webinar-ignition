@@ -12,6 +12,20 @@ class WebinarignitionManager {
 	 */
 	private static $wi_locale_switch_depth = 0;
 
+	/**
+	 * Active wp-admin webinar dashboard locale (page=webinarignition-dashboard&id=…).
+	 *
+	 * @var string
+	 */
+	private static $wi_forced_admin_dashboard_locale = '';
+
+	/**
+	 * Campaign locale for participant HTML lang/dir while rendering LP/TY surfaces.
+	 *
+	 * @var string
+	 */
+	private static $wi_participant_html_locale = '';
+
 	public static function webinarignition_is_webinarignition() {
 		global $post;
 
@@ -77,8 +91,9 @@ class WebinarignitionManager {
 			$webinar_data->hash_id = $id_to_hash[ $id ];
 		}
 		$webinar_data = self::webinarignition_trimObject($webinar_data);
-		// Default room layout for records missing webinar_template (new webinars / legacy data).
-		if ( is_object( $webinar_data ) && ( ! isset( $webinar_data->webinar_template ) || '' === trim( (string) $webinar_data->webinar_template ) ) ) {
+		if ( is_object( $webinar_data ) && function_exists( 'wi_normalize_webinar_room_template' ) ) {
+			$webinar_data = wi_normalize_webinar_room_template( $webinar_data );
+		} elseif ( is_object( $webinar_data ) && ( ! isset( $webinar_data->webinar_template ) || '' === trim( (string) $webinar_data->webinar_template ) ) ) {
 			$webinar_data->webinar_template = 'modern';
 		}
 		// Self-heal legacy date/time fields from canonical GMT if they are empty.
@@ -93,7 +108,72 @@ class WebinarignitionManager {
 				wi_webinarignition_ensure_live_cta_defaults( $webinar_data );
 			}
 		}
+		if ( is_admin() && is_object( $webinar_data ) && function_exists( 'wi_mail_notif_maybe_repair_ai_live_offsets' ) ) {
+			$webinar_data = wi_mail_notif_maybe_repair_ai_live_offsets( $webinar_data, (int) $id );
+		}
+		$webinar_data = self::webinarignition_apply_field_defaults( $webinar_data );
+		if ( is_admin() && is_object( $webinar_data ) && (int) $id > 0 ) {
+			$webinar_data = self::webinarignition_normalize_admin_settings_language( $webinar_data, (int) $id );
+		}
 		return $webinar_data;
+	}
+
+	private static function webinarignition_apply_field_defaults( $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return $webinar_data;
+		}
+
+		$wi_field_defaults = array();
+		foreach ( array_merge( self::webinarignition_get_live_webinar_index_keys(), self::webinarignition_get_auto_webinar_index_keys() ) as $wi_def_key => $wi_def_val ) {
+			if ( is_string( $wi_def_key ) ) {
+				$wi_field_defaults[ $wi_def_key ] = $wi_def_val;
+			} else {
+				$wi_field_defaults[ $wi_def_val ] = '';
+			}
+		}
+
+		$wi_field_defaults = array_merge(
+			$wi_field_defaults,
+			array(
+				'webinar_lang'                  => get_locale(),
+				'lp_optin_lname'                => '',
+				'lp_optin_phone'                => '',
+				'lp_optin_salutation'           => '',
+				'lp_optin_reason'               => '',
+				'lp_optin_privacy_policy'       => '',
+				'lp_optin_terms_and_conditions' => '',
+				'lp_optin_mailing_list'         => '',
+				'ar_fields_order'               => array(),
+				'ar_required_fields'            => array(),
+				'ar_new_row_fields'             => array(),
+				'tycd_years'                    => '0',
+				'tycd_months'                   => '0',
+				'tycd_weeks'                    => '0',
+				'tycd_days'                     => '0',
+				'tycd_progress'                 => '0',
+				'cd_months'                     => '0',
+				'cd_weeks'                      => '0',
+				'cd_days'                       => '0',
+				'cd_hours'                      => '0',
+				'cd_minutes'                    => '0',
+				'cd_seconds'                    => '0',
+				'webinar_permalink'             => '',
+			)
+		);
+		for ( $wi_custom_index = 1; $wi_custom_index <= 18; $wi_custom_index++ ) {
+			$wi_field_defaults[ 'lp_optin_custom_' . $wi_custom_index ]        = '';
+			$wi_field_defaults[ 'lp_optin_custom_select_' . $wi_custom_index ] = '';
+		}
+		$wi_field_defaults['latecomer_registration_copy'] = '';
+
+		$webinar_data = wp_parse_args( $webinar_data, $wi_field_defaults );
+		foreach ( $wi_field_defaults as $wi_def_key => $wi_def_val ) {
+			if ( array_key_exists( $wi_def_key, $webinar_data ) && null === $webinar_data[ $wi_def_key ] ) {
+				$webinar_data[ $wi_def_key ] = $wi_def_val;
+			}
+		}
+
+		return webinarignition_array_to_object( $webinar_data );
 	}
 		public static function wi_ics_offset( int $seconds ): string {
 			$sign = $seconds < 0 ? '-' : '+';
@@ -431,7 +511,7 @@ class WebinarignitionManager {
 			$webinar_data['hash_id'] = $id_to_hash[ $campaign_id ];
 		}
 
-		return webinarignition_array_to_object( $webinar_data );
+		return self::webinarignition_apply_field_defaults( webinarignition_array_to_object( $webinar_data ) );
 	}
 
 	public static function webinarignition_get_webinar_post_id( $webinar_id ) {
@@ -460,13 +540,7 @@ class WebinarignitionManager {
 	 * @return string
 	 */
 	public static function webinarignition_get_current_locale() {
-		$current_locale = determine_locale();
-
-		if ( is_user_logged_in() ) {
-			$current_locale = get_user_locale();
-		}
-
-		return $current_locale;
+		return function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
 	}
 
 	/**
@@ -475,6 +549,60 @@ class WebinarignitionManager {
 	 * @param object $webinar_data Campaign option object.
 	 * @return string Locale like de_DE, or empty string if none.
 	 */
+	private static function webinarignition_sanitize_locale_string( $locale ) {
+		$locale = trim( (string) $locale );
+		if ( '' === $locale ) {
+			return '';
+		}
+		if ( function_exists( 'sanitize_locale_name' ) ) {
+			$san = call_user_func( 'sanitize_locale_name', $locale );
+			return is_string( $san ) && '' !== $san ? $san : $locale;
+		}
+
+		return sanitize_text_field( $locale );
+	}
+
+	private static function webinarignition_locale_variants( $locale ) {
+		$locale   = trim( (string) $locale );
+		$variants = array();
+		if ( '' !== $locale ) {
+			$variants[] = $locale;
+		}
+		if ( preg_match( '/^([a-z]{2,3})[-_]/i', $locale, $m ) ) {
+			$lang = strtolower( $m[1] );
+			if ( ! in_array( $lang, $variants, true ) ) {
+				$variants[] = $lang;
+			}
+		}
+
+		return $variants;
+	}
+
+	private static function webinarignition_mofile_paths_for_locale_slug( $locale, $text_domain ) {
+		return array(
+			WP_CONTENT_DIR . '/languages/loco/plugins/' . $text_domain . '-' . $locale . '.mo',
+			WEBINARIGNITION_PATH . 'languages/loco/' . $text_domain . '-' . $locale . '.mo',
+			WEBINARIGNITION_PATH . 'languages/' . $text_domain . '-' . $locale . '.mo',
+			WP_CONTENT_DIR . '/languages/plugins/' . $text_domain . '-' . $locale . '.mo',
+		);
+	}
+
+	public static function webinarignition_resolve_participant_locale( $locale ) {
+		foreach ( self::webinarignition_locale_variants( $locale ) as $variant ) {
+			$san = self::webinarignition_sanitize_locale_string( $variant );
+			if ( '' === $san ) {
+				continue;
+			}
+			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $san, 'webinar-ignition' ) as $mo_file ) {
+				if ( is_readable( $mo_file ) ) {
+					return $san;
+				}
+			}
+		}
+
+		return self::webinarignition_sanitize_locale_string( $locale );
+	}
+
 	public static function webinarignition_get_webinar_locale( $webinar_data ) {
 		if ( ! is_object( $webinar_data ) ) {
 			return '';
@@ -485,16 +613,251 @@ class WebinarignitionManager {
 		} elseif ( ! empty( $webinar_data->settings_language ) ) {
 			$candidate = (string) $webinar_data->settings_language;
 		}
+		if ( 'yes' === $candidate && ! empty( $webinar_data->webinar_lang ) ) {
+			$candidate = (string) $webinar_data->webinar_lang;
+		}
 		$candidate = trim( $candidate );
 		if ( '' === $candidate ) {
 			return '';
 		}
-		if ( function_exists( 'sanitize_locale_name' ) ) {
-			$san = sanitize_locale_name( $candidate );
-			return is_string( $san ) && '' !== $san ? $san : $candidate;
+
+		return self::webinarignition_resolve_participant_locale( $candidate );
+	}
+
+	/**
+	 * Resolve wp-admin webinar dashboard UI locale (per-campaign settings language).
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 * @return string Locale like es_ES, or empty string if none.
+	 */
+	public static function webinarignition_get_admin_webinar_locale( $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return '';
 		}
 
-		return sanitize_text_field( $candidate );
+		$settings_language = isset( $webinar_data->settings_language ) ? trim( (string) $webinar_data->settings_language ) : '';
+
+		if ( 'no' === $settings_language ) {
+			return self::webinarignition_resolve_participant_locale( self::webinarignition_get_current_locale() );
+		}
+
+		if ( ! empty( $webinar_data->webinar_lang ) ) {
+			$webinar_lang = trim( (string) $webinar_data->webinar_lang );
+			if ( '' !== $webinar_lang && 'yes' !== $webinar_lang ) {
+				return self::webinarignition_resolve_participant_locale( $webinar_lang );
+			}
+		}
+
+		if ( 'yes' === $settings_language && ! empty( $webinar_data->webinar_lang ) ) {
+			return self::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang );
+		}
+
+		if ( '' !== $settings_language && 'yes' !== $settings_language && 'no' !== $settings_language ) {
+			return self::webinarignition_resolve_participant_locale( $settings_language );
+		}
+
+		return self::webinarignition_get_webinar_locale( $webinar_data );
+	}
+
+	/**
+	 * Persist settings_language as a locale code aligned with webinar_lang (legacy no skipped).
+	 *
+	 * @param string $settings_language Raw POST value (yes/no/locale).
+	 * @param string $webinar_lang      Resolved webinar language.
+	 * @return string Locale code to store.
+	 */
+	public static function webinarignition_resolve_settings_language_for_save( $settings_language, $webinar_lang ) {
+		$settings_language = trim( (string) $settings_language );
+		$webinar_lang      = trim( (string) $webinar_lang );
+
+		if ( 'no' === $settings_language ) {
+			return self::webinarignition_resolve_participant_locale( self::webinarignition_get_current_locale() );
+		}
+
+		if ( '' === $settings_language || 'yes' === $settings_language ) {
+			if ( '' !== $webinar_lang ) {
+				return self::webinarignition_resolve_participant_locale( $webinar_lang );
+			}
+			return self::webinarignition_resolve_participant_locale( self::webinarignition_get_current_locale() );
+		}
+
+		return self::webinarignition_resolve_participant_locale( $settings_language );
+	}
+
+	/**
+	 * One-time self-heal: legacy yes/empty/mismatch → resolved webinar_lang (skip explicit no).
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 * @param int    $id           Campaign ID.
+	 * @return object
+	 */
+	private static function webinarignition_normalize_admin_settings_language( $webinar_data, $id ) {
+		$settings_language = isset( $webinar_data->settings_language ) ? trim( (string) $webinar_data->settings_language ) : '';
+		$webinar_lang      = ! empty( $webinar_data->webinar_lang ) ? trim( (string) $webinar_data->webinar_lang ) : '';
+
+		if ( 'no' === $settings_language || '' === $webinar_lang ) {
+			return $webinar_data;
+		}
+
+		$resolved_lang = self::webinarignition_resolve_participant_locale( $webinar_lang );
+		$needs_save    = false;
+
+		if ( in_array( $settings_language, array( 'yes', '' ), true ) ) {
+			if ( $settings_language !== $resolved_lang ) {
+				$webinar_data->settings_language = $resolved_lang;
+				$needs_save                      = true;
+			}
+		} else {
+			$resolved_settings = self::webinarignition_resolve_participant_locale( $settings_language );
+			if ( $resolved_settings !== $resolved_lang ) {
+				$webinar_data->settings_language = $resolved_lang;
+				$needs_save                      = true;
+			}
+		}
+
+		if ( $needs_save ) {
+			update_option( 'webinarignition_campaign_' . (int) $id, $webinar_data, false );
+		}
+
+		return $webinar_data;
+	}
+
+	/**
+	 * Force webinar-ignition textdomain locale for the active admin dashboard screen.
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 */
+	public static function webinarignition_arm_admin_dashboard_locale( $webinar_data ) {
+		if ( ! is_admin() || ! is_object( $webinar_data ) ) {
+			return;
+		}
+		$effective = self::webinarignition_get_admin_webinar_locale( $webinar_data );
+		if ( '' === $effective ) {
+			self::$wi_forced_admin_dashboard_locale = '';
+			return;
+		}
+		self::$wi_forced_admin_dashboard_locale = $effective;
+		self::webinarignition_set_locale( $webinar_data );
+	}
+
+	/**
+	 * @return string
+	 */
+	public static function webinarignition_get_forced_admin_dashboard_locale() {
+		return self::$wi_forced_admin_dashboard_locale;
+	}
+
+	/**
+	 * @param string $locale   Locale candidate.
+	 * @param string $domain   Text domain.
+	 * @return string
+	 */
+	public static function webinarignition_filter_admin_dashboard_plugin_locale( $locale, $domain ) {
+		if ( 'webinar-ignition' !== $domain ) {
+			return $locale;
+		}
+		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
+			return self::$wi_forced_admin_dashboard_locale;
+		}
+		if ( '' !== self::$wi_participant_html_locale ) {
+			return self::$wi_participant_html_locale;
+		}
+		return $locale;
+	}
+
+	/**
+	 * Force webinar-ignition MO path while admin dashboard locale is armed (WP 6.5+ JIT + Loco).
+	 *
+	 * @param string|false $file   MO file path.
+	 * @param string       $domain Text domain.
+	 * @param string       $locale Locale slug.
+	 * @return string|false
+	 */
+	public static function webinarignition_filter_admin_dashboard_translation_file( $file, $domain, $locale ) {
+		if ( 'webinar-ignition' !== $domain ) {
+			return $file;
+		}
+		$forced = '';
+		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
+			$forced = self::$wi_forced_admin_dashboard_locale;
+		} elseif ( '' !== self::$wi_participant_html_locale ) {
+			$forced = self::$wi_participant_html_locale;
+		}
+		if ( '' === $forced ) {
+			return $file;
+		}
+		$mo_file = self::webinarignition_get_mofile_for_locale( $forced, $domain );
+		if ( '' !== $mo_file ) {
+			return $mo_file;
+		}
+		return $file;
+	}
+
+	public static function webinarignition_get_mofile_for_locale( $locale, $text_domain = 'webinar-ignition' ) {
+		foreach ( self::webinarignition_locale_variants( $locale ) as $variant ) {
+			$san = self::webinarignition_sanitize_locale_string( $variant );
+			if ( '' === $san ) {
+				continue;
+			}
+			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $san, $text_domain ) as $mo_file ) {
+				if ( is_readable( $mo_file ) ) {
+					return $mo_file;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Resolve locale for core time-unit strings (human_time_diff uses determine_locale + default domain).
+	 *
+	 * @param object|null $webinar_data Optional campaign object.
+	 * @return string
+	 */
+	private static function webinarignition_resolve_human_time_diff_locale( $webinar_data = null ) {
+		if ( is_object( $webinar_data ) ) {
+			$locale = is_admin()
+				? self::webinarignition_get_admin_webinar_locale( $webinar_data )
+				: self::webinarignition_get_webinar_locale( $webinar_data );
+			if ( '' !== $locale ) {
+				return $locale;
+			}
+		}
+		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
+			return self::$wi_forced_admin_dashboard_locale;
+		}
+		if ( '' !== self::$wi_participant_html_locale ) {
+			return self::$wi_participant_html_locale;
+		}
+		return '';
+	}
+
+	/**
+	 * human_time_diff aligned with webinar/admin/participant locale (core "days"/"seconds" units).
+	 *
+	 * @param int         $from         Unix timestamp.
+	 * @param int         $to           Unix timestamp; 0 = now.
+	 * @param object|null $webinar_data Optional campaign object.
+	 * @return string
+	 */
+	public static function webinarignition_human_time_diff( $from, $to = 0, $webinar_data = null ) {
+		$from = absint( $from );
+		$to   = $to < 1 ? time() : absint( $to );
+		$locale = self::webinarignition_resolve_human_time_diff_locale( $webinar_data );
+		if ( '' === $locale ) {
+			return human_time_diff( $from, $to );
+		}
+		$lock_locale = function () use ( $locale ) {
+			return $locale;
+		};
+		add_filter( 'determine_locale', $lock_locale, 99999 );
+		if ( function_exists( 'load_default_textdomain' ) ) {
+			load_default_textdomain( $locale );
+		}
+		$diff = human_time_diff( $from, $to );
+		remove_filter( 'determine_locale', $lock_locale, 99999 );
+		return $diff;
 	}
 
 	/**
@@ -504,14 +867,32 @@ class WebinarignitionManager {
 	 */
 	public static function webinarignition_set_locale( $webinar_data ) {
 		$text_domain = 'webinar-ignition';
-		$mopath      = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
 
-		$effective = self::webinarignition_get_webinar_locale( $webinar_data );
+		if ( is_singular( 'page' ) && ! is_admin() && is_object( $webinar_data ) ) {
+			$page_id = (int) get_queried_object_id();
+			if ( $page_id < 1 ) {
+				$page_id = (int) get_the_ID();
+			}
+			if ( $page_id > 0 ) {
+				$linked_id = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+				if ( $linked_id < 1 ) {
+					$linked_id = (int) get_post_meta( $page_id, 'webinarignitionx_meta_box_select', true );
+				}
+				if ( $linked_id > 0 && isset( $webinar_data->id ) && (int) $webinar_data->id !== $linked_id ) {
+					return;
+				}
+			}
+		}
+
+		$effective = is_admin()
+			? self::webinarignition_get_admin_webinar_locale( $webinar_data )
+			: self::webinarignition_get_webinar_locale( $webinar_data );
 		if ( '' === $effective ) {
+			self::$wi_participant_html_locale = '';
 			return;
 		}
 
-		$current_locale = self::webinarignition_get_current_locale();
+		$current_locale = function_exists( 'get_locale' ) ? get_locale() : self::webinarignition_get_current_locale();
 		$switched       = false;
 		if ( $current_locale !== $effective && function_exists( 'switch_to_locale' ) ) {
 			$switched = (bool) switch_to_locale( $effective );
@@ -520,9 +901,15 @@ class WebinarignitionManager {
 			}
 		}
 
-		$mo_file = $mopath . $text_domain . '-' . $effective . '.mo';
-		if ( is_readable( $mo_file ) ) {
+		self::$wi_participant_html_locale = $effective;
+
+		$mo_file = self::webinarignition_get_mofile_for_locale( $effective, $text_domain );
+		if ( '' !== $mo_file ) {
+			unload_textdomain( $text_domain, true );
 			load_textdomain( $text_domain, $mo_file );
+			if ( function_exists( 'load_plugin_textdomain' ) && ( ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) || ( ! is_admin() && '' !== self::$wi_participant_html_locale ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() && '' !== self::$wi_participant_html_locale ) ) ) {
+				load_plugin_textdomain( $text_domain, false, dirname( plugin_basename( WEBINARIGNITION_PLUGIN_FILE ) ) . '/languages' );
+			}
 		}
 	}
 
@@ -532,16 +919,16 @@ class WebinarignitionManager {
 	 * @param obj $webinar_data The webinar data.
 	 */
 	public static function webinarignition_restore_locale( $webinar_data ) {
+		self::$wi_forced_admin_dashboard_locale = '';
 		if ( self::$wi_locale_switch_depth > 0 && function_exists( 'restore_previous_locale' ) ) {
 			restore_previous_locale();
 			--self::$wi_locale_switch_depth;
 		}
 
-		$text_domain    = 'webinar-ignition';
-		$mopath         = WEBINARIGNITION_PATH . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR;
-		$current_locale = self::webinarignition_get_current_locale();
-		$mo_file        = $mopath . $text_domain . '-' . $current_locale . '.mo';
-		if ( is_readable( $mo_file ) ) {
+		$text_domain = 'webinar-ignition';
+		$mo_file     = self::webinarignition_get_mofile_for_locale( self::webinarignition_get_current_locale(), $text_domain );
+		if ( '' !== $mo_file ) {
+			unload_textdomain( $text_domain, true );
 			load_textdomain( $text_domain, $mo_file );
 		}
 	}
@@ -626,10 +1013,16 @@ class WebinarignitionManager {
 	 */
 
 	public static function webinarignition_ar_field_translated_name( $field_name, $applang = '', $placeholder = false ) {
-		if ( !empty( $applang ) ) {
-			switch_to_locale( $applang );
-			unload_textdomain( 'webinar-ignition' );
-			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+		if ( ! empty( $applang ) ) {
+			$resolved = self::webinarignition_resolve_participant_locale( $applang );
+			if ( '' !== $resolved && function_exists( 'switch_to_locale' ) ) {
+				switch_to_locale( $resolved );
+			}
+			$mo_file = self::webinarignition_get_mofile_for_locale( $applang );
+			if ( '' !== $mo_file ) {
+				unload_textdomain( 'webinar-ignition', true );
+				load_textdomain( 'webinar-ignition', $mo_file );
+			}
 		}
 
 		if($placeholder){
@@ -673,11 +1066,13 @@ class WebinarignitionManager {
 			'email_notiff_date_1',
 			'email_notiff_time_1',
 			'email_notiff_status_1',
+			'email_notiff_fail_reason_1',
 			'email_notiff_sbj_1',
 			'email_notiff_body_1',
 			'email_notiff_date_2',
 			'email_notiff_time_2',
 			'email_notiff_status_2',
+			'email_notiff_fail_reason_2',
 			'email_notiff_sbj_2',
 			'email_signup_heading',
 			'email_signup_preview',
@@ -695,16 +1090,19 @@ class WebinarignitionManager {
 			'email_notiff_date_3',
 			'email_notiff_time_3',
 			'email_notiff_status_3',
+			'email_notiff_fail_reason_3',
 			'email_notiff_sbj_3',
 			'email_notiff_body_3',
 			'email_notiff_date_4',
 			'email_notiff_time_4',
 			'email_notiff_status_4',
+			'email_notiff_fail_reason_4',
 			'email_notiff_sbj_4',
 			'email_notiff_body_4',
 			'email_notiff_date_5',
 			'email_notiff_time_5',
 			'email_notiff_status_5',
+			'email_notiff_fail_reason_5',
 			'email_notiff_sbj_5',
 			'email_notiff_body_5',
 			'email_twilio_date',
@@ -1339,20 +1737,12 @@ class WebinarignitionManager {
 		return WebinarignitionEmailManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead_id, $email_body, $additional_params, $args );
 	}
 
+	public static function webinarignition_replace_email_field_placeholders( $webinar_data, $lead_id, $field_text, $args = array() ) {
+		return WebinarignitionEmailManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead_id, $field_text, $args );
+	}
+
 	public static function webinarignition_get_webinar_page_template( $webinar_data ) {
-		if ( ! WebinarignitionPowerups::webinarignition_is_modern_template_enabled( $webinar_data ) ) {
-			return 'classic';
-		}
-
-		$template = ! empty( $webinar_data->webinar_template ) ? sanitize_key( (string) $webinar_data->webinar_template ) : 'modern';
-
-		// MVP: high_capacity_gb is selectable/savable now, but renders through the proven modern
-		// template until the dedicated GB room shell + hydration path is implemented.
-		if ( 'gb_high_capacity' === $template ) {
-			return 'modern';
-		}
-
-		return in_array( $template, array( 'classic', 'modern' ), true ) ? $template : 'modern';
+		return 'modern';
 	}
 
 	public static function webinarignition_get_webinar_cta_by_position( $webinar_data ) {
@@ -1714,6 +2104,15 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_get_permalink( $webinar_data, $page_type ) {
+		// Modern Room canonical base: prefer the shared resolver (custom_webinar_page -> registration
+		// permalink -> campaign post) so master switch, mail, calendar, and preview links never diverge
+		// from the room the participant actually sees. Falls through to legacy lookup only if empty.
+		if ( 'webinar' === $page_type && function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
+			$room_base_url = wi_resolve_webinar_room_base_url( $webinar_data );
+			if ( '' !== (string) $room_base_url ) {
+				return $room_base_url;
+			}
+		}
 		$page_id = self::webinarignition_get_webinar_page_id( $webinar_data, $page_type );
 
 		if ( 'registration' === $page_type ) {
@@ -1742,11 +2141,14 @@ class WebinarignitionManager {
 			}
 		}
 
-		// Fallback: if webinar page is unset (page_id=0), use thank_you page as base URL
+		// HC-only legacy fallback: GB room base is registration URL (wi_resolve), never thank-you.
 		if ( empty( $page_id ) && 'webinar' === $page_type && is_object( $webinar_data ) ) {
-			$ty_page_id = self::webinarignition_get_webinar_page_id( $webinar_data, 'thank_you' );
-			if ( ! empty( $ty_page_id ) && is_numeric( $ty_page_id ) && (int) $ty_page_id > 0 ) {
-				return self::wi_ensure_absolute_email_url( get_the_permalink( (int) $ty_page_id ) );
+			$wi_gb_skip_ty_room = ! empty( $webinar_data->id ) && function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_data->id );
+			if ( ! $wi_gb_skip_ty_room ) {
+				$ty_page_id = self::webinarignition_get_webinar_page_id( $webinar_data, 'thank_you' );
+				if ( ! empty( $ty_page_id ) && is_numeric( $ty_page_id ) && (int) $ty_page_id > 0 ) {
+					return self::wi_ensure_absolute_email_url( get_the_permalink( (int) $ty_page_id ) );
+				}
 			}
 		}
 
@@ -2084,4 +2486,167 @@ class WebinarignitionManager {
 		<?php
 		return ob_get_clean();
 	}
+
+	/**
+	 * Whether a WI campaign locale uses right-to-left script.
+	 *
+	 * @param string $locale WP locale string.
+	 * @return bool
+	 */
+	public static function webinarignition_locale_is_rtl( $locale ) {
+		$locale = trim( (string) $locale );
+		if ( '' === $locale ) {
+			return false;
+		}
+		$rtl_locales = array( 'ar', 'ary', 'azb', 'ckb', 'fa_IR', 'he_IL', 'ps', 'ug_CN', 'ur' );
+		if ( in_array( $locale, $rtl_locales, true ) ) {
+			return true;
+		}
+		$primary = strtok( $locale, '_' );
+		if ( in_array( $primary, array( 'ar', 'he', 'fa', 'ur', 'ps', 'ug', 'ckb', 'azb' ), true ) ) {
+			return true;
+		}
+		if ( function_exists( 'is_rtl' ) && self::webinarignition_get_current_locale() === $locale ) {
+			return (bool) is_rtl();
+		}
+		return false;
+	}
+
+	/**
+	 * W3C lang attribute from a WP locale string.
+	 *
+	 * @param string $locale WP locale string.
+	 * @return string
+	 */
+	public static function webinarignition_get_participant_html_lang_attr( $locale ) {
+		$locale = trim( (string) $locale );
+		if ( '' === $locale ) {
+			return '';
+		}
+		if ( function_exists( 'sanitize_locale_name' ) ) {
+			$san = sanitize_locale_name( $locale );
+			if ( is_string( $san ) && '' !== $san ) {
+				$locale = $san;
+			}
+		}
+		$parts = explode( '_', $locale );
+		if ( count( $parts ) > 1 ) {
+			return strtolower( $parts[0] ) . '-' . strtoupper( $parts[1] );
+		}
+		return strtolower( $locale );
+	}
+
+	/**
+	 * Override html lang/dir on participant surfaces after webinarignition_set_locale().
+	 *
+	 * @param string $output Default language_attributes() output.
+	 * @return string
+	 */
+	public static function webinarignition_filter_participant_language_attributes( $output ) {
+		$locale = self::$wi_participant_html_locale;
+		if ( '' === $locale ) {
+			return $output;
+		}
+		$lang = self::webinarignition_get_participant_html_lang_attr( $locale );
+		$dir  = self::webinarignition_locale_is_rtl( $locale ) ? ' dir="rtl"' : '';
+		return 'lang="' . esc_attr( $lang ) . '"' . $dir;
+	}
+
+	/**
+	 * Resolve campaign id on participant front-end requests (reg/TY/shortcode pages).
+	 *
+	 * @return int
+	 */
+	public static function wi_resolve_campaign_id_for_front_request() {
+		if ( is_admin() ) {
+			return 0;
+		}
+		if ( ! empty( $_GET['webinar'] ) ) {
+			$webinar_id = sanitize_text_field( wp_unslash( $_GET['webinar'] ) );
+			$protected  = self::webinarignition_is_webinar_id_protected( $webinar_id );
+			if ( ! empty( $protected ) ) {
+				return (int) $protected;
+			}
+			if ( is_numeric( $webinar_id ) ) {
+				return (int) $webinar_id;
+			}
+		}
+		$post_id = (int) get_the_ID();
+		if ( $post_id < 1 ) {
+			$post_id = (int) get_queried_object_id();
+		}
+		if ( $post_id > 0 ) {
+			$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
+			if ( $campaign_id < 1 ) {
+				$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+			}
+			if ( $campaign_id > 0 ) {
+				return $campaign_id;
+			}
+		}
+		$query_id = (int) get_query_var( 'wi_webinar_id' );
+		if ( $query_id > 0 ) {
+			return $query_id;
+		}
+		return 0;
+	}
+
+	/**
+	 * Set campaign locale before theme outputs html lang/dir (block themes + GB reg pages).
+	 */
+	public static function webinarignition_prime_participant_html_locale_early() {
+		$webinar_id = self::wi_resolve_campaign_id_for_front_request();
+		if ( $webinar_id < 1 ) {
+			return;
+		}
+		$webinar_data = self::webinarignition_get_webinar_data( $webinar_id );
+		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			$webinar_data = get_option( 'webinarignition_campaign_' . $webinar_id );
+		}
+		if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) {
+			self::webinarignition_set_locale( $webinar_data );
+		}
+	}
+
+	/**
+	 * Block themes may hardcode html lang; sync lang/dir on documentElement early in head.
+	 */
+	public static function webinarignition_participant_html_lang_dir_early_print() {
+		$locale = self::$wi_participant_html_locale;
+		if ( '' === $locale ) {
+		 return;
+		}
+		$lang = self::webinarignition_get_participant_html_lang_attr( $locale );
+		$dir  = self::webinarignition_locale_is_rtl( $locale ) ? 'rtl' : 'ltr';
+		echo '<script>document.documentElement.setAttribute("lang",' . wp_json_encode( $lang ) . ');document.documentElement.setAttribute("dir",' . wp_json_encode( $dir ) . ');</script>' . "\n";
+	}
+
+	/**
+	 * Prefer campaign locale over site / Accept-Language on participant pages.
+	 *
+	 * @param string $locale Default locale.
+	 * @return string
+	 */
+	public static function webinarignition_filter_determine_locale_for_participant( $locale ) {
+		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
+			return self::$wi_forced_admin_dashboard_locale;
+		}
+		if ( '' !== self::$wi_participant_html_locale ) {
+			return self::$wi_participant_html_locale;
+		}
+		return $locale;
+	}
+
+	/**
+	 * Clear participant html locale at end of request.
+	 */
+	public static function webinarignition_clear_participant_html_locale() {
+		self::$wi_participant_html_locale = '';
+	}
 }
+add_filter( 'language_attributes', array( 'WebinarignitionManager', 'webinarignition_filter_participant_language_attributes' ), 20 );
+add_filter( 'determine_locale', array( 'WebinarignitionManager', 'webinarignition_filter_determine_locale_for_participant' ), 999 );
+add_filter( 'load_translation_file', array( 'WebinarignitionManager', 'webinarignition_filter_admin_dashboard_translation_file' ), 999, 3 );
+add_action( 'template_redirect', array( 'WebinarignitionManager', 'webinarignition_prime_participant_html_locale_early' ), 100 );
+add_action( 'wp_head', array( 'WebinarignitionManager', 'webinarignition_participant_html_lang_dir_early_print' ), 0 );
+add_action( 'shutdown', array( 'WebinarignitionManager', 'webinarignition_clear_participant_html_locale' ), 9999 );

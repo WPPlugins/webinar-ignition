@@ -103,16 +103,101 @@ if ( ! function_exists( 'wi_maybe_auto_open_webinar_room' ) ) {
 			$cur = is_object( $webinar_data ) && isset( $webinar_data->webinar_switch ) ? (string) $webinar_data->webinar_switch : '';
 			return array( 'success' => true, 'opened' => ( 'live' === $cur ), 'current' => $cur );
 		}
+		$old_switch = $sw_now;
 		$webinar_data->webinar_switch = 'live';
 		update_option( $option_key, $webinar_data );
 		update_option( 'webinarignition_auto_opened_' . $webinar_id, time(), false );
 		update_option( 'webinarignition_auto_opened_source_' . $webinar_id, sanitize_key( $source ), false );
 		set_transient( 'wi_auto_live_opened_' . $webinar_id, 1, 30 * MINUTE_IN_SECONDS );
+		if ( 'live' !== $old_switch && function_exists( 'wi_usage_insights_on_live_started' ) ) {
+			wi_usage_insights_on_live_started( $webinar_id, $old_switch );
+		}
 		if ( function_exists( 'wi_node_push_master_switch_signal' ) ) {
 			wi_node_push_master_switch_signal( $webinar_id, 'live' );
 		}
 		delete_option( $mutex );
 		return array( 'success' => true, 'opened' => true, 'current' => 'live' );
+	}
+}
+
+if ( ! function_exists( 'wi_auto_open_due_index' ) ) {
+	/**
+	 * @return array<int,int> campaign_id => start_unix
+	 */
+	function wi_auto_open_due_index() {
+		$index = get_option( 'wi_auto_open_due_index', array() );
+		if ( ! is_array( $index ) ) {
+			return array();
+		}
+		$clean = array();
+		foreach ( $index as $campaign_id => $target ) {
+			$campaign_id = absint( $campaign_id );
+			$target      = (int) $target;
+			if ( $campaign_id > 0 && $target > 0 ) {
+				$clean[ $campaign_id ] = $target;
+			}
+		}
+		return $clean;
+	}
+}
+
+if ( ! function_exists( 'wi_auto_open_save_due_index' ) ) {
+	/**
+	 * @param array<int,int> $index campaign_id => start_unix
+	 */
+	function wi_auto_open_save_due_index( $index ) {
+		$clean = array();
+		foreach ( (array) $index as $campaign_id => $target ) {
+			$campaign_id = absint( $campaign_id );
+			$target      = (int) $target;
+			if ( $campaign_id > 0 && $target > 0 ) {
+				$clean[ $campaign_id ] = $target;
+			}
+		}
+		if ( empty( $clean ) ) {
+			delete_option( 'wi_auto_open_due_index' );
+			return;
+		}
+		update_option( 'wi_auto_open_due_index', $clean, false );
+	}
+}
+
+if ( ! function_exists( 'wi_auto_open_set_due_index_for_campaign' ) ) {
+	/**
+	 * @param int $webinar_id Campaign id.
+	 * @param int $target     Start unix timestamp.
+	 */
+	function wi_auto_open_set_due_index_for_campaign( $webinar_id, $target ) {
+		$webinar_id = absint( $webinar_id );
+		$target     = (int) $target;
+		if ( $webinar_id <= 0 || $target <= 0 ) {
+			return;
+		}
+		$index = wi_auto_open_due_index();
+		if ( time() < $target + ( 15 * MINUTE_IN_SECONDS ) ) {
+			$index[ $webinar_id ] = $target;
+		} else {
+			unset( $index[ $webinar_id ] );
+		}
+		wi_auto_open_save_due_index( $index );
+	}
+}
+
+if ( ! function_exists( 'wi_auto_open_forget_due_index_campaign' ) ) {
+	/**
+	 * @param int $webinar_id Campaign id.
+	 */
+	function wi_auto_open_forget_due_index_campaign( $webinar_id ) {
+		$webinar_id = absint( $webinar_id );
+		if ( $webinar_id <= 0 ) {
+			return;
+		}
+		$index = wi_auto_open_due_index();
+		if ( ! isset( $index[ $webinar_id ] ) ) {
+			return;
+		}
+		unset( $index[ $webinar_id ] );
+		wi_auto_open_save_due_index( $index );
 	}
 }
 
@@ -130,19 +215,43 @@ if ( ! function_exists( 'wi_schedule_auto_open_cron_for_campaign' ) ) {
 		}
 		$webinar_data = get_option( 'webinarignition_campaign_' . $webinar_id );
 		if ( ! is_object( $webinar_data ) || ! wi_ty_auto_open_enabled( $webinar_data ) ) {
+			wi_auto_open_forget_due_index_campaign( $webinar_id );
 			return;
 		}
 		if ( ! class_exists( 'WiEventSchedule' ) ) {
+			wi_auto_open_forget_due_index_campaign( $webinar_id );
 			return;
 		}
 		$anchor = WiEventSchedule::ty_countdown_anchor_unix( $webinar_data, null );
 		if ( ! is_array( $anchor ) || empty( $anchor['target'] ) ) {
+			wi_auto_open_forget_due_index_campaign( $webinar_id );
 			return;
 		}
+		wi_auto_open_set_due_index_for_campaign( $webinar_id, (int) $anchor['target'] );
 		$when = (int) $anchor['target'] + 15;
 		if ( $when > time() ) {
 			wp_schedule_single_event( $when, 'wi_auto_open_room_cron', array( $webinar_id ) );
 		}
+	}
+}
+
+if ( ! function_exists( 'wi_auto_open_campaign_ids' ) ) {
+	/**
+	 * @return int[]
+	 */
+	function wi_auto_open_campaign_ids() {
+		global $wpdb;
+		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", 'webinarignition_campaign_%' ) );
+		if ( empty( $rows ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( $rows as $option_name ) {
+			if ( preg_match( '/^webinarignition_campaign_(\d+)$/', (string) $option_name, $m ) ) {
+				$ids[] = (int) $m[1];
+			}
+		}
+		return array_values( array_unique( array_filter( $ids ) ) );
 	}
 }
 
@@ -218,6 +327,47 @@ add_action(
 );
 
 add_action(
+	'template_redirect',
+	function () {
+		if ( is_admin() || ! is_singular() ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_request_live_webinar_query_flags_active' ) || ! wi_request_live_webinar_query_flags_active() ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_current_user_can_live_host_controls' ) || ! wi_current_user_can_live_host_controls() ) {
+			return;
+		}
+		$post_id = get_queried_object_id();
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		$webinar_id = (int) get_query_var( 'webinar_id' );
+		if ( $webinar_id <= 0 ) {
+			$webinar_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+		}
+		if ( $webinar_id <= 0 ) {
+			$webinar_id = (int) get_post_meta( $post_id, 'webinarignition_webinar_id', true );
+		}
+		if ( $webinar_id <= 0 && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
+			$webinar_id = wi_ty_resolve_campaign_id_for_post( $post_id );
+		}
+		if ( $webinar_id <= 0 ) {
+			return;
+		}
+		$webinar_data = get_option( 'webinarignition_campaign_' . $webinar_id );
+		if ( ! is_object( $webinar_data ) || ! wi_ty_auto_open_enabled( $webinar_data ) ) {
+			return;
+		}
+		if ( 'countdown' !== (string) ( $webinar_data->webinar_switch ?? '' ) && '' !== (string) ( $webinar_data->webinar_switch ?? '' ) ) {
+			return;
+		}
+		wi_maybe_auto_open_webinar_room( $webinar_id, 'host_preview' );
+	},
+	24
+);
+
+add_action(
 	'updated_option',
 	function ( $option, $old_value, $value ) {
 		if ( 0 !== strpos( (string) $option, 'webinarignition_campaign_' ) ) {
@@ -240,4 +390,59 @@ add_action(
 		}
 	},
 	5
+);
+
+add_action(
+	'init',
+	function () {
+		if ( ! defined( 'WEBINARIGNITION_VERSION' ) ) {
+			return;
+		}
+		$version = (string) WEBINARIGNITION_VERSION;
+		if ( $version === (string) get_option( 'wi_auto_open_armed_version', '' ) ) {
+			return;
+		}
+		foreach ( wi_auto_open_campaign_ids() as $webinar_id ) {
+			wi_schedule_auto_open_cron_for_campaign( $webinar_id );
+		}
+		update_option( 'wi_auto_open_armed_version', $version, false );
+	},
+	20
+);
+
+add_action(
+	'init',
+	function () {
+		if ( get_transient( 'wi_auto_open_selfheal_tick' ) ) {
+			return;
+		}
+		set_transient( 'wi_auto_open_selfheal_tick', 1, MINUTE_IN_SECONDS );
+		$index = wi_auto_open_due_index();
+		if ( empty( $index ) ) {
+			return;
+		}
+		$now     = time();
+		$changed = false;
+		foreach ( $index as $webinar_id => $target ) {
+			$webinar_id = absint( $webinar_id );
+			$target     = (int) $target;
+			if ( $webinar_id <= 0 || $target <= 0 || $now >= $target + ( 15 * MINUTE_IN_SECONDS ) ) {
+				unset( $index[ $webinar_id ] );
+				$changed = true;
+				continue;
+			}
+			if ( $now < $target ) {
+				continue;
+			}
+			$result = wi_maybe_auto_open_webinar_room( $webinar_id, 'selfheal' );
+			if ( ! empty( $result['opened'] ) || ( isset( $result['current'] ) && 'countdown' !== (string) $result['current'] && '' !== (string) $result['current'] ) ) {
+				unset( $index[ $webinar_id ] );
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			wi_auto_open_save_due_index( $index );
+		}
+	},
+	21
 );

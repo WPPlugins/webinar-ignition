@@ -376,12 +376,13 @@ function wi_mail_tester_check_rate_limit( $webinar_id ) {
 		$cooldown = wi_mail_tester_cooldown_seconds( $wid );
 		if ( $elapsed < $cooldown ) {
 			$wait = $cooldown - $elapsed;
+			$webinar_data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $wid ) : null;
 			return new WP_Error(
 				'wi_mt_rate_limit',
 				sprintf(
 					/* translators: %s: human-readable wait time */
 					__( 'Spam score was checked recently — try again in %s.', 'webinar-ignition' ),
-					human_time_diff( time(), time() + $wait )
+					WebinarignitionManager::webinarignition_human_time_diff( time(), time() + $wait, $webinar_data )
 				)
 			);
 		}
@@ -697,7 +698,9 @@ function wi_mail_tester_build_webinar_sample_email( $webinar_id ) {
 		$body = '<p>' . esc_html__( 'WebinarIgnition Mail-Tester sample message.', 'webinar-ignition' ) . '</p>';
 	}
 
-	$subject = str_replace( '{TITLE}', $webinar_data->webinarURLName2 ?? '', $subject );
+	$wi_mt_time_format = ! empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' );
+	$wi_mt_date_plain  = trim( wp_strip_all_tags( webinarignition_get_localized_date( $webinar_data ) . ' ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $wi_mt_time_format, $webinar_data->webinar_timezone, false, true ) ) );
+	$subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, 0, $subject, array( 'date_plain' => $wi_mt_date_plain ) );
 	$body    = str_replace( '{FIRSTNAME}', 'Mail', $body );
 	$body    = str_replace( '{LEAD_NAME}', 'Tester', $body );
 

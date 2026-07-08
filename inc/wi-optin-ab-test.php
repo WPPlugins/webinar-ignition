@@ -1,0 +1,753 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+
+if ( ! function_exists( 'wi_optin_ab_is_disabled' ) ) {
+	function wi_optin_ab_is_disabled() {
+		return defined( 'WI_OPTIN_AB_DISABLED' ) && WI_OPTIN_AB_DISABLED;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_variants' ) ) {
+	function wi_optin_ab_variants() {
+		$variants = array( 'current', 'default', 'tobias', 'kreativ', 'proof', 'quick', 'anchor', 'coupon', 'suggestive', 'weiter', 'inklusive' );
+		return array_values( array_intersect( (array) apply_filters( 'wi_optin_ab_variants', $variants ), $variants ) );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_preview_variant' ) ) {
+	function wi_optin_ab_preview_variant() {
+		if ( ! is_admin() || ! current_user_can( 'manage_options' ) || empty( $_GET['wi_optin_ab_variant'] ) ) {
+			return '';
+		}
+
+		$variant = sanitize_key( wp_unslash( $_GET['wi_optin_ab_variant'] ) );
+		return in_array( $variant, wi_optin_ab_variants(), true ) ? $variant : '';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_get_variant' ) ) {
+	function wi_optin_ab_get_variant() {
+		$preview_variant = wi_optin_ab_preview_variant();
+		if ( '' !== $preview_variant ) {
+			return $preview_variant;
+		}
+
+		$variants = wi_optin_ab_variants();
+		if ( empty( $variants ) ) {
+			return 'current';
+		}
+
+		$stored = sanitize_key( (string) get_option( 'wi_optin_ab_variant', '' ) );
+		if ( in_array( $stored, $variants, true ) ) {
+			return $stored;
+		}
+
+		$variant = $variants[ wp_rand( 0, count( $variants ) - 1 ) ];
+		update_option( 'wi_optin_ab_variant', $variant, false );
+		return $variant;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_iid' ) ) {
+	function wi_optin_ab_iid() {
+		$iid = sanitize_text_field( (string) get_option( 'wi_optin_ab_iid', '' ) );
+		if ( '' !== $iid ) {
+			return $iid;
+		}
+
+		$iid = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : md5( wp_rand() . microtime( true ) );
+		add_option( 'wi_optin_ab_iid', $iid, '', false );
+		return $iid;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_endpoint' ) ) {
+	function wi_optin_ab_endpoint() {
+		$endpoint = defined( 'WI_OPTIN_AB_ENDPOINT' ) ? WI_OPTIN_AB_ENDPOINT : 'https://webinarignition.com/wp-json/wi-ab/v1/hit';
+		return esc_url_raw( (string) apply_filters( 'wi_optin_ab_endpoint', $endpoint ) );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_token' ) ) {
+	function wi_optin_ab_token( $variant, $outcome, $iid, $placement ) {
+		$salt = defined( 'WI_OPTIN_AB_TOKEN_SALT' ) ? WI_OPTIN_AB_TOKEN_SALT : 'wi-optin-ab-v1';
+		return hash_hmac( 'sha256', implode( '|', array( $variant, $outcome, $iid, $placement ) ), $salt );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_mode' ) ) {
+	function wi_optin_ab_mode() {
+		if ( function_exists( 'wi_optin_preview_mode' ) ) {
+			$preview = wi_optin_preview_mode();
+			if ( $preview ) {
+				return $preview;
+			}
+		}
+
+		if ( function_exists( 'webinarignition_fs' ) ) {
+			$fs = webinarignition_fs();
+			if ( is_object( $fs ) && method_exists( $fs, 'is_plugin_update' ) && $fs->is_plugin_update() ) {
+				return 'update';
+			}
+		}
+
+		return 'fresh';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_placement' ) ) {
+	function wi_optin_ab_placement() {
+		if ( ! empty( $_GET['wi_optin_preview'] ) ) {
+			return 'preview';
+		}
+
+		$fs_action = isset( $_GET['fs_action'] ) ? sanitize_key( wp_unslash( $_GET['fs_action'] ) ) : '';
+		if ( false !== strpos( $fs_action, '_reconnect' ) ) {
+			return 'menu_reask';
+		}
+
+		return 'update' === wi_optin_ab_mode() ? 'update' : 'activation';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_should_track' ) ) {
+	function wi_optin_ab_should_track() {
+		if ( wi_optin_ab_is_disabled() || ! is_admin() ) {
+			return false;
+		}
+
+		if ( ! empty( $_GET['wi_optin_preview'] ) && empty( $_GET['wi_optin_ab_track_preview'] ) ) {
+			return false;
+		}
+
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_payload' ) ) {
+	function wi_optin_ab_payload( $outcome, $decision_ms = 0 ) {
+		$variant   = wi_optin_ab_get_variant();
+		$iid       = wi_optin_ab_iid();
+		$placement = wi_optin_ab_placement();
+		$outcome   = sanitize_key( $outcome );
+
+		$payload = array(
+			'v'   => $variant,
+			'o'   => $outcome,
+			'm'   => wi_optin_ab_mode(),
+			'p'   => $placement,
+			'pv'  => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '',
+			'iid' => $iid,
+			'lc'  => function_exists( 'determine_locale' ) ? determine_locale() : get_locale(),
+			't'   => wi_optin_ab_token( $variant, $outcome, $iid, $placement ),
+		);
+
+		if ( $decision_ms > 0 ) {
+			$payload['dt'] = absint( $decision_ms );
+		}
+
+		return $payload;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_send_server' ) ) {
+	function wi_optin_ab_send_server( $outcome ) {
+		if ( ! wi_optin_ab_should_track() ) {
+			return;
+		}
+
+		$endpoint = wi_optin_ab_endpoint();
+		if ( '' === $endpoint ) {
+			return;
+		}
+
+		wp_remote_post(
+			$endpoint,
+			array(
+				'timeout'  => 3,
+				'blocking' => false,
+				'headers'  => array( 'Content-Type' => 'application/json' ),
+				'body'     => wp_json_encode( wi_optin_ab_payload( $outcome ) ),
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_shell' ) ) {
+	function wi_optin_ab_build_shell( $headline_line_1, $headline_line_2, $body ) {
+		$head_html = esc_html( $headline_line_1 );
+		if ( '' !== (string) $headline_line_2 ) {
+			$head_html .= '<br>' . esc_html( $headline_line_2 );
+		}
+		return
+			'<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">'
+				. '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">'
+					. $head_html
+				. '</strong>'
+				. $body
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_shell_quote' ) ) {
+	function wi_optin_ab_build_shell_quote( $quote, $attribution, $body ) {
+		return
+			'<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">'
+				. '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">'
+					. '<span class="wi-optin-quote" style="display:block;font-weight:700;">' . esc_html( $quote ) . '</span>'
+					. '<span class="wi-optin-attribution" style="display:block;margin-top:8px;font-size:13px;line-height:1.5;font-weight:400;color:#646970;">' . esc_html( $attribution ) . '</span>'
+				. '</strong>'
+				. $body
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_tobias_body' ) ) {
+	function wi_optin_ab_build_tobias_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'Say yes, and someone who has built on WordPress since 2014 stands quietly behind you:', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'A clear first step, so you never wonder where to begin', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Your whole setup walked through together, built exactly the way you need it', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Live every week, bring your screen, we go through the tech side by side', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Quiet updates in the background, so your big day never breaks', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Honest tips and tricks, and an offer only when it truly moves you forward', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, and the right help reaches you at the right moment. You can walk away whenever you want.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so every tip fits the way you really work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_tobias_message' ) ) {
+	function wi_optin_ab_build_tobias_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'With the WebinarIgnition update, you now have a strong partner at your side.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Your webinar, your creativity.', 'admin_marketing', 'webinar-ignition' ),
+			'update' === $mode ? _x( 'You design your webinar, we sit beside you if something snags.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Our part: everything that brings you live.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_tobias_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_kreativ_body' ) ) {
+	function wi_optin_ab_build_kreativ_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'One yes, and someone who has worked with WordPress since 2014 is on your side, whether you are just starting out or leveling up something creative.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, shares a little anonymous usage data, and you can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_kreativ_message' ) ) {
+	function wi_optin_ab_build_kreativ_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'New tools, your way. We sit beside you if something snags.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Your webinar, your way. We sit beside you if something snags.', 'admin_marketing', 'webinar-ignition' ),
+			'',
+			wi_optin_ab_build_kreativ_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_proof_body' ) ) {
+	function wi_optin_ab_build_proof_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( "I have built on WordPress since 2014, so you don't have to learn it the hard way:", 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'Felix went live to 600 people in German and English at once, we built it together', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( "Viktor in Spain has run press-launch webinars in eight languages for over four years, presenting a bike maker's new models season after season", 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Your webinar can run just as smoothly, whatever the size, whatever the language', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Live help every week, plus quiet updates so nothing breaks on the day', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'Say yes, and you put that experience on your side.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, and the right help reaches you at the right moment. Leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so every tip fits how you really work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_proof_message' ) ) {
+	function wi_optin_ab_build_proof_message( $mode ) {
+		if ( 'update' === $mode ) {
+			return wi_optin_ab_build_shell(
+				_x( 'WebinarIgnition is now easier and faster.', 'admin_marketing', 'webinar-ignition' ),
+				_x( 'That experience is now on your side.', 'admin_marketing', 'webinar-ignition' ),
+				wi_optin_ab_build_proof_body()
+			);
+		}
+
+		return wi_optin_ab_build_shell_quote(
+			_x( '600 people. Two languages. 100 live questions, and finally I could stay calm, because it just works.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'Felix from Hamburg', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_proof_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_quick_body' ) ) {
+	function wi_optin_ab_build_quick_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'One yes, and someone who has worked with WordPress since 2014 walks the setup through with you, step by step, so you go live without the tech getting in the way.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, shares a little anonymous usage data, you can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_quick_message' ) ) {
+	function wi_optin_ab_build_quick_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'Your next webinar goes live this week.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Your first webinar goes live this week.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'I am your safety anchor.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_quick_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_anchor_body' ) ) {
+	function wi_optin_ab_build_anchor_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( "I've worked with WordPress since 2014, and behind everything I do is a weekly live masterclass. Say yes, and you are in:", 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'A weekly live session, beginner or pro, strong on content or shaky on tech, every level is welcome', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Come with a half-finished idea and a dozen questions, or just watch quietly until you are ready', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'When your webinar finally stands, we look at it together, what works and what to fix in twenty minutes', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Content, tech, and the nerves before you go live, we get there as a community, not a sales call', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Security and feature updates, so nothing quietly breaks before your big day', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'Say yes, and you get the help, not just the plugin.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, so the right help reaches you at the right moment. You can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so the help really fits how you work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_anchor_message' ) ) {
+	function wi_optin_ab_build_anchor_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'WebinarIgnition is now easier and faster.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Your webinar goes live on your own site, with your name on it.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'Each week you sit with other hosts at the same stage as you.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_anchor_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_coupon_body' ) ) {
+	function wi_optin_ab_build_coupon_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( "I've worked with WordPress since 2014, and I'd rather help you than push you. Say yes, and you get:", 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'A fair starter discount, just reply and ask, I hand it to you personally, no hoops', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'A weekly live masterclass, beginner or pro, content, tech, and the nerves before you go live', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Your setup walked through with you, the way you actually need it', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Security and feature updates, so nothing quietly breaks before your big day', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'Say yes, and the discount is one short message away.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, so the right help reaches you at the right moment. You can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so the help really fits how you work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_coupon_message' ) ) {
+	function wi_optin_ab_build_coupon_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'WebinarIgnition is now easier and faster.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Your webinar goes live on your own site.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'Say yes, and just ask me for a fair starter discount.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_coupon_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_suggestive_body' ) ) {
+	function wi_optin_ab_build_suggestive_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'Say yes, and someone who has built on WordPress since 2014 helps your webinar turn visitors into customers:', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'Faster, from idea to a finished webinar in minutes, not weeks', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Easier, the tech runs in the background, you persuade and it sells', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Better results, more sign-ups, more people stay until the offer, more customers at the end', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'A weekly live session whenever you need help', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Security and feature updates, so nothing breaks quietly on the big day', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, so the right help reaches you at the right moment. You can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so the help really fits how you work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_suggestive_message' ) ) {
+	function wi_optin_ab_build_suggestive_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'WebinarIgnition is now easier and faster.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Turn website visitors into customers, faster, easier, and with better results, using webinars.', 'admin_marketing', 'webinar-ignition' ),
+			'update' === $mode ? _x( 'Say yes, and get the most out of your visitors.', 'admin_marketing', 'webinar-ignition' ) : _x( 'Say yes, and the right help reaches you exactly when you need it.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_suggestive_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_inklusive_body' ) ) {
+	function wi_optin_ab_build_inklusive_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'Say yes, and someone who has built on WordPress since 2014 stands behind you:', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-left:4px; line-height:2;">'
+				. '✅ ' . esc_html_x( 'Weekly live sessions, bring your questions, we set it up together', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Your setup walked through with you, built the way you actually need it', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Short, well-timed tips, exactly what matters before your next webinar', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Security and feature updates, so nothing quietly breaks on the big day', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+				. '✅ ' . esc_html_x( 'Honest offers, only when they truly move you forward', 'admin_marketing', 'webinar-ignition' ) . '<br>'
+			. '</span>'
+			. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'One click connects your site, so the right help reaches you at the right moment. You can leave anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">'
+				. esc_html_x( 'A little anonymous usage data comes along, so the help really fits how you work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_inklusive_message' ) ) {
+	function wi_optin_ab_build_inklusive_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			'update' === $mode ? _x( 'WebinarIgnition is now easier and faster.', 'admin_marketing', 'webinar-ignition' ) : _x( 'If you want to use WebinarIgnition more easily and more successfully, use my included support.', 'admin_marketing', 'webinar-ignition' ),
+			'update' === $mode ? _x( 'Use my included support.', 'admin_marketing', 'webinar-ignition' ) : '',
+			wi_optin_ab_build_inklusive_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
+	function wi_optin_ab_render_connect_message( $message, $mode ) {
+		if ( wi_optin_ab_is_disabled() ) {
+			return 'update' === $mode && function_exists( 'wi_build_connect_message_on_update' )
+				? wi_build_connect_message_on_update()
+				: ( function_exists( 'wi_build_connect_message' ) ? wi_build_connect_message() : $message );
+		}
+
+		$variant = wi_optin_ab_get_variant();
+		if ( 'default' === $variant ) {
+			return $message;
+		}
+		if ( 'tobias' === $variant ) {
+			return wi_optin_ab_build_tobias_message( $mode );
+		}
+		if ( 'kreativ' === $variant ) {
+			return wi_optin_ab_build_kreativ_message( $mode );
+		}
+		if ( 'proof' === $variant ) {
+			return wi_optin_ab_build_proof_message( $mode );
+		}
+		if ( 'quick' === $variant ) {
+			return wi_optin_ab_build_quick_message( $mode );
+		}
+		if ( 'anchor' === $variant ) {
+			return wi_optin_ab_build_anchor_message( $mode );
+		}
+		if ( 'coupon' === $variant ) {
+			return wi_optin_ab_build_coupon_message( $mode );
+		}
+		if ( 'suggestive' === $variant ) {
+			return wi_optin_ab_build_suggestive_message( $mode );
+		}
+		// 'weiter' reuses the suggestive copy; only the connect button changes (low-friction "Weiter").
+		if ( 'weiter' === $variant ) {
+			return wi_optin_ab_build_suggestive_message( $mode );
+		}
+		if ( 'inklusive' === $variant ) {
+			return wi_optin_ab_build_inklusive_message( $mode );
+		}
+
+		return 'update' === $mode && function_exists( 'wi_build_connect_message_on_update' )
+			? wi_build_connect_message_on_update()
+			: ( function_exists( 'wi_build_connect_message' ) ? wi_build_connect_message() : $message );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_buttons' ) ) {
+	function wi_optin_ab_buttons( $variant = null ) {
+		if ( null === $variant ) {
+			$variant = wi_optin_ab_get_variant();
+		}
+
+		$map = array(
+			'current' => array(
+				'connect' => _x( '👉 Yes, I\'m in', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll figure the tech out alone', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'tobias'  => array(
+				'connect' => _x( '👉 Yes, take the tech off my plate', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll handle the tech alone', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'kreativ' => array(
+				'connect' => _x( '👉 Yes, please', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll do the tech myself', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'proof'   => array(
+				'connect' => _x( '👉 Yes, put that experience on my side', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll learn it the hard way', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'quick'   => array(
+				'connect' => _x( '👉 Yes, I\'ll take the anchor', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, maybe later', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'anchor'  => array(
+				'connect' => _x( '👉 Yes, let me into the masterclass', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll go it alone', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'coupon'  => array(
+				'connect' => _x( '👉 Yes, and send my discount', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll skip the discount', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'suggestive' => array(
+				'connect' => _x( '👉 Yes, turn visitors into customers', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, not right now', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'weiter'  => array(
+				'connect' => _x( '👉 Continue', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, not right now', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'inklusive' => array(
+				'connect' => _x( '👉 Yes, I\'ll use the included support', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'No thanks, I\'ll do it alone', 'admin_marketing', 'webinar-ignition' ),
+			),
+		);
+
+		return isset( $map[ $variant ] ) ? $map[ $variant ] : array();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_template_config' ) ) {
+	function wi_optin_ab_template_config() {
+		$base   = wi_optin_ab_payload( 'impression' );
+		$tokens = array();
+		foreach ( array( 'impression', 'skip', 'connect' ) as $outcome ) {
+			$tokens[ $outcome ] = wi_optin_ab_token( $base['v'], $outcome, $base['iid'], $base['p'] );
+		}
+
+		unset( $base['o'], $base['t'] );
+
+		return array(
+			'endpoint' => wi_optin_ab_endpoint(),
+			'base'     => $base,
+			'tokens'   => $tokens,
+			'delay'    => defined( 'WI_OPTIN_AB_IMPRESSION_DELAY_MS' ) ? absint( WI_OPTIN_AB_IMPRESSION_DELAY_MS ) : 30000,
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_inject_connect_template' ) ) {
+	function wi_optin_ab_inject_connect_template( $html ) {
+		if ( ! wi_optin_ab_should_track() ) {
+			return $html;
+		}
+
+		$config = wi_optin_ab_template_config();
+		if ( empty( $config['endpoint'] ) ) {
+			return $html;
+		}
+
+		$script = '<script id="wi-optin-ab-beacon">(function(){'
+			. 'var cfg=' . wp_json_encode( $config ) . ';'
+			. 'if(!cfg||!cfg.endpoint||!cfg.base||!cfg.tokens){return;}'
+			. 'var root=document.getElementById("fs_connect");'
+			. 'if(!root||root.className.indexOf("require-license-key")!==-1){return;}'
+			. 'var opened=Date.now(),sent={},delay=parseInt(cfg.delay,10)||30000,remaining=delay,timer=null,visibleSince=Date.now();'
+			. 'function payload(outcome){var p={};Object.keys(cfg.base).forEach(function(k){p[k]=cfg.base[k];});p.o=outcome;p.t=cfg.tokens[outcome]||"";if(outcome==="skip"||outcome==="connect"){p.dt=Math.max(0,Date.now()-opened);}return p;}'
+			. 'function send(outcome){if(sent[outcome]){return;}sent[outcome]=true;var body=JSON.stringify(payload(outcome));if(navigator.sendBeacon){try{navigator.sendBeacon(cfg.endpoint,new Blob([body],{type:"application/json"}));return;}catch(e){}}if(window.fetch){try{fetch(cfg.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true,credentials:"omit"});}catch(e){}}}'
+			. 'function impression(){send("impression");}'
+			. 'function startTimer(){if(sent.impression){return;}visibleSince=Date.now();timer=window.setTimeout(impression,remaining);}'
+			. 'function stopTimer(){if(timer){window.clearTimeout(timer);timer=null;}remaining=Math.max(0,remaining-(Date.now()-visibleSince));}'
+			. 'document.addEventListener("visibilitychange",function(){if(document.hidden){stopTimer();}else{startTimer();}});'
+			. 'root.addEventListener("click",function(e){var skip=e.target&&e.target.closest?e.target.closest("#skip_activation"):null;if(skip){impression();send("skip");}},true);'
+			. 'root.addEventListener("submit",function(e){var form=e.target;if(form&&form.closest&&form.closest("#fs_connect .fs-actions")){impression();send("connect");}},true);'
+			. 'startTimer();'
+		. '})();</script>';
+
+		return $html . $script;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_track_freemius_connected' ) ) {
+	function wi_optin_ab_track_freemius_connected() {
+		wi_optin_ab_send_server( 'connect' );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_register_freemius_hooks' ) ) {
+	function wi_optin_ab_register_freemius_hooks() {
+		static $registered = false;
+		if ( $registered || ! function_exists( 'webinarignition_fs' ) ) {
+			return;
+		}
+
+		$registered = true;
+		webinarignition_fs()->add_filter( 'templates/connect.php', 'wi_optin_ab_inject_connect_template', 10, 1 );
+		webinarignition_fs()->add_action( 'after_account_connection', 'wi_optin_ab_track_freemius_connected', 20, 2 );
+	}
+}
+
+add_action( 'webinarignition_fs_loaded', 'wi_optin_ab_register_freemius_hooks' );
+add_action( 'init', 'wi_optin_ab_register_freemius_hooks', 25 );
+
+if ( ! function_exists( 'wi_optin_ab_preview_box_request' ) ) {
+	function wi_optin_ab_preview_box_request() {
+		if ( ! is_admin() || ! current_user_can( 'manage_options' ) || empty( $_GET['wi_optin_preview_box'] ) ) {
+			return false;
+		}
+
+		return function_exists( 'wi_optin_preview_mode' ) ? wi_optin_preview_mode() : false;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_freemius_default_message' ) ) {
+	/**
+	 * Reproduces the genuine Freemius default opt-in message that ships in every SDK
+	 * (see vendor/freemius/templates/connect.php). Returns '' if the SDK text helpers
+	 * are unavailable, so the caller can fall back.
+	 */
+	function wi_optin_ab_freemius_default_message( $mode ) {
+		if ( ! function_exists( 'fs_text_inline' ) || ! function_exists( 'webinarignition_fs' ) ) {
+			return '';
+		}
+		$fs = webinarignition_fs();
+		if ( ! is_object( $fs ) ) {
+			return '';
+		}
+		$slug   = 'webinar-ignition';
+		$module = method_exists( $fs, 'get_module_label' ) ? $fs->get_module_label( true ) : 'plugin';
+
+		if ( 'update' === $mode ) {
+			$body  = esc_html( sprintf( fs_text_inline( 'We have introduced this opt-in so you never miss an important update and help us make the %s more compatible with your site and better at doing what you need it to.', 'connect-message_on-update_why' ), $module ) );
+			$body .= '<br><br>' . esc_html( fs_text_inline( 'Opt in to get email notifications for security & feature updates, educational content, and occasional offers, and to share some basic WordPress environment info.', 'connect-message_on-update', $slug ) );
+		} else {
+			$body = esc_html( sprintf( fs_text_inline( 'Opt in to get email notifications for security & feature updates, educational content, and occasional offers, and to share some basic WordPress environment info. This will help us make the %s more compatible with your site and better at doing what you need it to.', 'connect-message', $slug ), $module ) );
+		}
+
+		return $body;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_default_preview_message' ) ) {
+	function wi_optin_ab_default_preview_message( $mode ) {
+		$greeting = '';
+		if ( function_exists( 'fs_text_x_inline' ) ) {
+			$user       = wp_get_current_user();
+			$first_name = $user ? ( $user->first_name ? $user->first_name : $user->display_name ) : '';
+			$greeting   = sprintf( fs_text_x_inline( 'Hey %s,', 'greeting', 'hey-x', 'webinar-ignition' ), $first_name );
+		}
+		if ( '' === $greeting ) {
+			$greeting = 'update' === $mode ? __( 'Thanks for updating WebinarIgnition.', 'webinar-ignition' ) : __( 'Hey there,', 'webinar-ignition' );
+		}
+
+		$freemius_body = wi_optin_ab_freemius_default_message( $mode );
+		if ( '' === $freemius_body ) {
+			if ( 'update' === $mode ) {
+				$freemius_body = esc_html_x( 'We introduced this opt-in so you never miss an important update and can help us improve WebinarIgnition. Opt in to get email notifications for security and feature updates, educational content, and occasional offers, and to share some basic WordPress environment info. This will help you improve compatibility with your website and focus on what you need for a successful webinar.', 'admin_marketing', 'webinar-ignition' );
+			} else {
+				$freemius_body = esc_html_x( 'Opt in to get email notifications for security and feature updates, educational content, and occasional offers, and to share some basic WordPress environment info. This will help you improve compatibility with your website and focus on what you need for a successful webinar.', 'admin_marketing', 'webinar-ignition' );
+			}
+		}
+
+		return
+			'<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">'
+				. '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html( $greeting ) . '</strong>'
+				. '<span style="display:block;">' . $freemius_body . '</span>'
+				. '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">'
+					. esc_html__( 'This is the genuine Freemius default text, shown here as the neutral control. On the real connect screen Freemius also lists the standard permissions (security & feature updates, non-sensitive diagnostic data).', 'webinar-ignition' )
+				. '</span>'
+			. '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_render_preview_box' ) ) {
+	function wi_optin_ab_render_preview_box() {
+		$mode = wi_optin_ab_preview_box_request();
+		if ( ! $mode ) {
+			return;
+		}
+
+		$variant = wi_optin_ab_get_variant();
+		$message = 'default' === $variant ? wi_optin_ab_default_preview_message( $mode ) : wi_optin_ab_render_connect_message( '', $mode );
+		$buttons = wi_optin_ab_buttons( $variant );
+		if ( empty( $buttons ) ) {
+			$buttons = array(
+				'connect' => __( 'Allow & Continue', 'webinar-ignition' ),
+				'skip'    => __( 'Skip', 'webinar-ignition' ),
+			);
+		}
+
+		global $title, $hook_suffix, $parent_file;
+		$title       = __( 'WI Opt-in Preview', 'webinar-ignition' );
+		$hook_suffix = 'toplevel_page_webinarignition-dashboard';
+		$parent_file = 'webinarignition-dashboard';
+		require_once ABSPATH . 'wp-admin/admin-header.php';
+		?>
+		<div class="wrap wi-optin-preview-box-wrap">
+			<h1><?php esc_html_e( 'WI Opt-in Preview', 'webinar-ignition' ); ?></h1>
+			<p><?php esc_html_e( 'Safe preview only. No Freemius status is changed, no opt-in is sent, and preview tracking stays off.', 'webinar-ignition' ); ?></p>
+			<div id="fs_connect" class="wi-optin-preview-box">
+				<div class="wi-optin-preview-card">
+					<div class="wi-optin-preview-icon">WI</div>
+					<?php echo wp_kses_post( $message ); ?>
+					<div class="wi-optin-preview-actions">
+						<a class="wi-optin-preview-skip" href="#" onclick="return false;"><?php echo esc_html( $buttons['skip'] ); ?></a>
+						<a class="button button-primary button-hero wi-optin-preview-connect" href="#" onclick="return false;"><?php echo esc_html( $buttons['connect'] ); ?></a>
+					</div>
+					<p class="description wi-optin-preview-note"><?php esc_html_e( 'Preview buttons are disabled on purpose.', 'webinar-ignition' ); ?></p>
+				</div>
+			</div>
+		</div>
+		<style>
+			.wi-optin-preview-box{max-width:760px;margin:24px 0 0;background:#f0f0f1;padding:30px}
+			.wi-optin-preview-card{background:#fff;border:1px solid #dcdcde;box-shadow:0 1px 2px rgba(0,0,0,.08);padding:34px 38px;text-align:left}
+			.wi-optin-preview-icon{width:72px;height:72px;border-radius:50%;background:#2271b1;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;margin:-68px auto 24px;border:4px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+			.wi-optin-preview-actions{display:flex;gap:16px;align-items:center;justify-content:flex-end;border-top:1px solid #dcdcde;margin:28px -38px 0;padding:18px 38px 0}
+			.wi-optin-preview-actions .wi-optin-preview-skip{color:#999;font-size:.9em;text-decoration:underline}
+			.wi-optin-preview-actions .wi-optin-preview-connect{font-weight:700;background:#1a7f37;border-color:#15692e;color:#fff;text-shadow:none}
+			.wi-optin-preview-actions .wi-optin-preview-connect:hover,.wi-optin-preview-actions .wi-optin-preview-connect:focus{background:#15692e;border-color:#115424;color:#fff}
+			.wi-optin-preview-note{text-align:center;margin:12px 0 0}
+			@media (max-width:600px){.wi-optin-preview-box{padding:18px}.wi-optin-preview-card{padding:28px 20px}.wi-optin-preview-actions{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px;flex-direction:column-reverse;align-items:stretch}.wi-optin-preview-actions .wi-optin-preview-connect{display:block;text-align:center}.wi-optin-preview-actions .wi-optin-preview-skip{text-align:center}}
+		</style>
+		<?php
+		require_once ABSPATH . 'wp-admin/admin-footer.php';
+		exit;
+	}
+}
+add_action( 'admin_init', 'wi_optin_ab_render_preview_box', 1 );

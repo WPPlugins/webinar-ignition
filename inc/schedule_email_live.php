@@ -78,12 +78,6 @@ if ( ! isset( $campaignID ) ) {
 	$webinar_utc      = trim( webinarignition_get_time_tz( $time, $time_format, $webinar_timezone, true, $timeonly ) );
 
 	for ( $num = 5; $num >= 1; $num-- ) {
-		if ( $num == 5 || $num == 4 ) {
-			$live_video_data = isset( $webinar_data->webinar_live_video ) ? $webinar_data->webinar_live_video : '';
-			if ( $live_video_data == '' ) {
-				continue;
-			}
-		}
 		$webinar_timestamp   = null;
 		$notification_date   = '';
 		$notif_ts            = null;
@@ -97,6 +91,9 @@ if ( ! isset( $campaignID ) ) {
 			}
 			if ( $dt_notif instanceof DateTimeImmutable ) {
 				$notif_ts = $dt_notif->getTimestamp();
+				if ( function_exists( 'wi_mail_notif_slot_notif_ts' ) ) {
+					$notif_ts = wi_mail_notif_slot_notif_ts( $webinar_data, $num );
+				}
 			}
 		}
 		$wi_self_heal_changed = false;
@@ -110,7 +107,7 @@ if ( ! isset( $campaignID ) ) {
 			isset( $webinar_data->{'email_notiff_' . $num} )
 			&& $webinar_data->{'email_notiff_' . $num} != 'off'
 			&& isset( $webinar_data->{"email_notiff_status_{$num}"} )
-			&& ! in_array( (string) $webinar_data->{"email_notiff_status_{$num}"}, array( 'sent', 'skipped' ), true )
+			&& ! wi_mail_notif_is_terminal_status( (string) $webinar_data->{"email_notiff_status_{$num}"} )
 			&& null !== $notif_ts
 			&& (
 				( 3 === (int) $num && $time >= ( $notif_ts - wi_live_email_adaptive_offset_sec( $campaignID ) ) )

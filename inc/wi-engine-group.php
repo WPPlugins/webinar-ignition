@@ -10,6 +10,10 @@
  * Modes under 'hc': legacy, hc_sc_custom
  * Modes under 'gb': gutenberg, gb_sc_custom, gb_high_capacity
  *
+ * Admin settings scope (P22): use wi_is_hc() / wi_is_gb() for which settings
+ * groups render and save. wi_get_page_mode() is page render routing only — do
+ * not use it to re-enable HC registration accordions on GB campaigns.
+ *
  * @package WebinarIgnition
  */
 

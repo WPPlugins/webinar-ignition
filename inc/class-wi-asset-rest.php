@@ -33,7 +33,7 @@ final class WI_Asset_Rest {
 	 */
 	public static function after_rest_insert( $post, $request, $creating ) {
 		unset( $request, $creating );
-		if ( $post instanceof WP_Post && class_exists( 'WI_Save_Scanner' ) ) {
+		if ( $post instanceof WP_Post && class_exists( 'WI_Save_Scanner' ) && ( ! function_exists( 'wi_save_dispatcher_post_is_relevant' ) || wi_save_dispatcher_post_is_relevant( (int) $post->ID, $post ) ) ) {
 			WI_Save_Scanner::scan_post( (int) $post->ID );
 		}
 	}

@@ -79,6 +79,7 @@ if ($show_main_cta) {
 ?>
 <div class="timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr($align_class); ?>" id="wi-cta-default-overlay" style="display:none;<?php echo esc_attr($max_width . $align_style); ?> <?php echo ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . floatval( $cta_transparency_single ) . ') !important;' : ''; ?>" data-cta-index="default">
     <div id="overlayOrderBTNCopy" style="color:#212529; font-size:initial;">
+    <?php include WEBINARIGNITION_PATH . 'inc/lp/partials/wi-cta-iframe-loading.php'; ?>
         <?php
         if ($show_main_cta) {
 	        include WEBINARIGNITION_PATH . 'inc/lp/partials/print_cta.php';

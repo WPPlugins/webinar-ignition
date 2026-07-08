@@ -59,28 +59,28 @@ class WI_AI_Generator {
 			array(
 				'ajax_url' => admin_url( 'admin-ajax.php' ),
 				'nonce'    => wp_create_nonce( 'wi_ai_generator_nonce' ),
-				'fillFieldsmsg'    => __('Please fill all fields', 'webinar-ignition'),
-				'sessionExpiredmsg' => __('Session expired. Please start over.', 'webinar-ignition'),
-				'generateBtnmsg'  => __('🤖 Generating...', 'webinar-ignition'),
-				'noContentmsg'  => __('❌ Error: No content was generated. Please try again.', 'webinar-ignition'),
-				'generatewebinarBtnmsg'  => __('🤖 Generate Webinar →', 'webinar-ignition'),
+				'fillFieldsmsg'    => wi_i18n_admin_ui( 'Please fill all fields' ),
+				'sessionExpiredmsg' => wi_i18n_admin_ui( 'Session expired. Please start over.' ),
+				'generateBtnmsg'  => wi_i18n_admin_ui( '🤖 Generating...' ),
+				'noContentmsg'  => wi_i18n_admin_ui( '❌ Error: No content was generated. Please try again.' ),
+				'generatewebinarBtnmsg'  => wi_i18n_admin_ui( '🤖 Generate Webinar →' ),
 				// Additional localized strings used by the script
-				'loadingmsg' => __('Loading...', 'webinar-ignition'),
-				'continueBtnmsg' => __('Continue →', 'webinar-ignition'),
-				'connectionErrorPrefix' => __('Connection error: ', 'webinar-ignition'),
-				'errorPrefix' => __('Error: ', 'webinar-ignition'),
-				'errorPrefixShort' => __('❌ ', 'webinar-ignition'),
-				'unknownErrormsg' => __('Unknown error occurred', 'webinar-ignition'),
-				'popupSuccessTitle' => __('✅ Webinar Generated Successfully!', 'webinar-ignition'),
-				'popupSuccessBody' => __('Content has been filled. Would you like to edit?', 'webinar-ignition'),
-				'popupEditBtn' => __('Edit', 'webinar-ignition'),
-				'popupNoBtn' => __('No', 'webinar-ignition'),
-				'popupCountdownPrefix' => __('Continuing in ', 'webinar-ignition'),
-				'popupCountdownSuffix' => __(' seconds...', 'webinar-ignition'),
-				'textareaSuccessTitle' => __('✅ Webinar generated successfully!', 'webinar-ignition'),
-				'textareaSuccessBody' => __('JSON content has been filled in the importcode textarea.', 'webinar-ignition'),
-				'textareaNotFoundmsg' => __('Textarea #importcode not found. Please check the page.', 'webinar-ignition'),
-				'noContentToFillmsg' => __('Error: No content available to fill the textarea.', 'webinar-ignition'),
+				'loadingmsg' => wi_i18n_admin_ui( 'Loading...' ),
+				'continueBtnmsg' => wi_i18n_admin_ui( 'Continue →' ),
+				'connectionErrorPrefix' => wi_i18n_admin_ui( 'Connection error: ' ),
+				'errorPrefix' => wi_i18n_admin_ui( 'Error: ' ),
+				'errorPrefixShort' => wi_i18n_admin_ui( '❌ ' ),
+				'unknownErrormsg' => wi_i18n_admin_ui( 'Unknown error occurred' ),
+				'popupSuccessTitle' => wi_i18n_admin_ui( '✅ Webinar Generated Successfully!' ),
+				'popupSuccessBody' => wi_i18n_admin_ui( 'Content has been filled. Would you like to edit?' ),
+				'popupEditBtn' => wi_i18n_admin_ui( 'Edit' ),
+				'popupNoBtn' => wi_i18n_admin_ui( 'No' ),
+				'popupCountdownPrefix' => wi_i18n_admin_ui( 'Continuing in ' ),
+				'popupCountdownSuffix' => wi_i18n_admin_ui( ' seconds...' ),
+				'textareaSuccessTitle' => wi_i18n_admin_ui( '✅ Webinar generated successfully!' ),
+				'textareaSuccessBody' => wi_i18n_admin_ui( 'JSON content has been filled in the importcode textarea.' ),
+				'textareaNotFoundmsg' => wi_i18n_admin_ui( 'Textarea #importcode not found. Please check the page.' ),
+				'noContentToFillmsg' => wi_i18n_admin_ui( 'Error: No content available to fill the textarea.' ),
 			)
 		);
 	}
@@ -96,8 +96,12 @@ class WI_AI_Generator {
 
 		$webinar_title   = sanitize_text_field( isset( $_POST['webinar_title'] ) ? $_POST['webinar_title'] : '' );
 		$target_audience = sanitize_text_field( isset( $_POST['target_audience'] ) ? $_POST['target_audience'] : '' );
-		$primary_goal    = sanitize_text_field( isset( $_POST['primary_goal'] ) ? $_POST['primary_goal'] : '' );
-		$webinar_type    = sanitize_text_field( isset( $_POST['webinar_type'] ) ? $_POST['webinar_type'] : 'live' );
+		$primary_goal      = sanitize_text_field( isset( $_POST['primary_goal'] ) ? $_POST['primary_goal'] : '' );
+		$webinar_type      = sanitize_text_field( isset( $_POST['webinar_type'] ) ? $_POST['webinar_type'] : 'live' );
+		$override_language = sanitize_text_field( isset( $_POST['wi_ai_language'] ) ? $_POST['wi_ai_language'] : '' );
+		if ( 'auto' === $override_language || ( '' !== $override_language && ! preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $override_language ) ) ) {
+			$override_language = '';
+		}
 
 		// Validate webinar type
 		if ( ! in_array( $webinar_type, array( 'live', 'evergreen' ), true ) ) {
@@ -107,7 +111,7 @@ class WI_AI_Generator {
 		if ( empty( $webinar_title ) || empty( $target_audience ) || empty( $primary_goal ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'All fields are required.', 'webinar-ignition' ),
+					'message' => wi_i18n_admin_ui( 'All fields are required.' ),
 				)
 			);
 		}
@@ -118,10 +122,11 @@ class WI_AI_Generator {
 		}
 
 		$wizard_session = array(
-			'webinar_title'   => $webinar_title,
-			'target_audience' => $target_audience,
-			'primary_goal'    => $primary_goal,
-			'host_name'       => $host_name,
+			'webinar_title'     => $webinar_title,
+			'target_audience'   => $target_audience,
+			'primary_goal'      => $primary_goal,
+			'host_name'         => $host_name,
+			'override_language' => $override_language,
 		);
 
 		$session_key = 'wi_wizard_' . wp_generate_uuid4();
@@ -147,7 +152,7 @@ class WI_AI_Generator {
 		if ( ! $wizard_session ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'Session expired.', 'webinar-ignition' ),
+					'message' => wi_i18n_admin_ui( 'Session expired.' ),
 				)
 			);
 		}
@@ -195,12 +200,21 @@ class WI_AI_Generator {
 		if ( isset( $ai_content['error'] ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'AI Error:', 'webinar-ignition' ) . ' ' . $ai_content['error'],
+					'message' => wi_i18n_admin_ui( 'AI Error:' ) . ' ' . $ai_content['error'],
 				)
 			);
 		}
 
 		$detected_language = isset( $ai_content['language'] ) ? $ai_content['language'] : 'en';
+		if ( ! empty( $wizard_session['override_language'] ) ) {
+			$detected_language = sanitize_text_field( $wizard_session['override_language'] );
+		}
+		$detected_language = $this->ensure_wp_language_pack( $detected_language );
+		$wizard_session['override_language'] = $detected_language;
+		$ai_content['language'] = $detected_language;
+		if ( isset( $ai_content['content'] ) && is_array( $ai_content['content'] ) ) {
+			$ai_content['content']['detected_language'] = $detected_language;
+		}
 
 		$selected_source_ids = $this->select_host_sources_pass1( $harvested_sources, $wizard_session, $detected_language );
 		$harvested_context   = $this->build_harvested_context_block( $harvested_sources, $selected_source_ids );
@@ -255,7 +269,7 @@ class WI_AI_Generator {
 		if ( ! $template ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'Template not found.', 'webinar-ignition' ),
+					'message' => wi_i18n_admin_ui( 'Template not found.' ),
 				)
 			);
 		}
@@ -275,7 +289,7 @@ class WI_AI_Generator {
 			$json_error = json_last_error_msg();
 			wp_send_json_error(
 				array(
-					'message' => __( 'Failed to generate content. Please try again.', 'webinar-ignition' ),
+					'message' => wi_i18n_admin_ui( 'Failed to generate content. Please try again.' ),
 				)
 			);
 			return;
@@ -347,12 +361,12 @@ class WI_AI_Generator {
 		if ( $front_id > 0 ) {
 			$front = get_post( $front_id );
 			if ( $front && ! empty( $front->post_content ) ) {
-				$add( __( 'Homepage', 'webinar-ignition' ), 'wp_homepage', wp_strip_all_tags( $front->post_content ), $front->post_content );
+				$add( wi_i18n_admin_ui( 'Homepage' ), 'wp_homepage', wp_strip_all_tags( $front->post_content ), $front->post_content );
 			}
 		} else {
 			$home_scrape = $this->scrape_url_content( home_url( '/' ) );
 			if ( $home_scrape ) {
-				$add( __( 'Homepage', 'webinar-ignition' ), 'wp_homepage_scrape', $home_scrape, '' );
+				$add( wi_i18n_admin_ui( 'Homepage' ), 'wp_homepage_scrape', $home_scrape, '' );
 			}
 		}
 		$comments = get_comments( array( 'status' => 'approve', 'number' => 15, 'orderby' => 'comment_date_gmt', 'order' => 'DESC' ) );
@@ -363,7 +377,7 @@ class WI_AI_Generator {
 					continue;
 				}
 				$author = isset( $comment->comment_author ) ? $comment->comment_author : '';
-				$add( $author ? $author . ' (review)' : __( 'Site review', 'webinar-ignition' ), 'wp_comment', $body . ( $author ? "\n— " . $author : '' ), '' );
+				$add( $author ? $author . ' (review)' : wi_i18n_admin_ui( 'Site review' ), 'wp_comment', $body . ( $author ? "\n— " . $author : '' ), '' );
 			}
 		}
 		global $wpdb;
@@ -387,7 +401,7 @@ class WI_AI_Generator {
 					}
 					$blob = trim( implode( "\n\n", $parts ) );
 					if ( $blob !== '' ) {
-						$add( __( 'Previous WebinarIgnition webinar', 'webinar-ignition' ), 'wi_prior_webinar', $blob, '' );
+						$add( wi_i18n_admin_ui( 'Previous WebinarIgnition webinar' ), 'wi_prior_webinar', $blob, '' );
 					}
 				}
 			}
@@ -511,10 +525,8 @@ class WI_AI_Generator {
 		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
 			return array_column( $sources, 'id' );
 		}
-		$content = trim( $body['choices'][0]['message']['content'] );
-		$content = preg_replace( '/^```json\s*/', '', $content );
-		$content = preg_replace( '/\s*```$/', '', $content );
-		$data = json_decode( $content, true );
+		$content = $body['choices'][0]['message']['content'];
+		$data    = $this->parse_perplexity_json_content( $content );
 		if ( is_array( $data ) && ! empty( $data['selected_ids'] ) ) {
 			return array_map( 'sanitize_text_field', $data['selected_ids'] );
 		}
@@ -671,7 +683,7 @@ class WI_AI_Generator {
 	}
 
 	private function wi_ai_example_suffix() {
-		return ' ' . __( '(Example — please replace)', 'webinar-ignition' );
+		return ' ' . wi_i18n_admin_ui( '(Example — please replace)' );
 	}
 
 
@@ -1045,6 +1057,134 @@ class WI_AI_Generator {
 		return $images;
 	}
 
+
+	private function strip_ai_json_fences( $raw_content ) {
+		$content = preg_replace( '/^\xEF\xBB\xBF/', '', trim( (string) $raw_content ) );
+		if ( strpos( $content, '```json' ) !== false ) {
+			$content = preg_replace( '/^```json\n?/', '', $content );
+			$content = preg_replace( '/\n?```$/', '', $content );
+		} elseif ( strpos( $content, '```' ) !== false ) {
+			$content = preg_replace( '/^```\n?/', '', $content );
+			$content = preg_replace( '/\n?```$/', '', $content );
+		}
+		return trim( $content );
+	}
+
+	private function repair_ai_json_string_literals( $content ) {
+		$len = strlen( $content );
+		$out = '';
+		$i   = 0;
+		while ( $i < $len ) {
+			$ch = $content[ $i ];
+			if ( '"' !== $ch ) {
+				$out .= $ch;
+				$i++;
+				continue;
+			}
+			$out .= '"';
+			$i++;
+			while ( $i < $len ) {
+				$c = $content[ $i ];
+				if ( '\\' === $c && $i + 1 < $len ) {
+					$out .= $c . $content[ $i + 1 ];
+					$i += 2;
+					continue;
+				}
+				if ( '"' === $c ) {
+					$out .= '"';
+					$i++;
+					break;
+				}
+				if ( "\r" === $c ) {
+					if ( $i + 1 < $len && "\n" === $content[ $i + 1 ] ) {
+						$out .= '\\n';
+						$i += 2;
+					} else {
+						$out .= '\\n';
+						$i++;
+					}
+					continue;
+				}
+				if ( "\n" === $c ) {
+					$out .= '\\n';
+					$i++;
+					continue;
+				}
+				if ( "\t" === $c ) {
+					$out .= '\\t';
+					$i++;
+					continue;
+				}
+				$ord = ord( $c );
+				if ( $ord < 32 ) {
+					$i++;
+					continue;
+				}
+				$out .= $c;
+				$i++;
+			}
+		}
+		return $out;
+	}
+
+	private function repair_ai_json_string( $content ) {
+		$fixed_content = $this->repair_ai_json_string_literals( $content );
+
+		$fixed_content = preg_replace_callback(
+			'/\"([^\"]+)\"\s+,\s*\"([^\"]+)\"\s*:\s*\"/',
+			function ( $matches ) {
+				if ( $matches[1] === $matches[2] ) {
+					return '"' . $matches[2] . '": "';
+				}
+				return '"' . $matches[1] . '", "' . $matches[2] . '": "';
+			},
+			$fixed_content
+		);
+
+		$fixed_content = preg_replace_callback(
+			'/\"([^\"]+)\"\s*:\s*\"[^\"]*\"\s*,\s*\"([^\"]+)\"\s*:\s*\"/',
+			function ( $matches ) {
+				if ( $matches[1] === $matches[2] ) {
+					return '"' . $matches[2] . '": "';
+				}
+				return $matches[0];
+			},
+			$fixed_content
+		);
+
+		$fixed_content = preg_replace( '/,\s*([}\]])/', '$1', $fixed_content );
+		$fixed_content = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $fixed_content );
+
+		return $fixed_content;
+	}
+
+	/**
+	 * Parse Perplexity model JSON content with repair fallback.
+	 *
+	 * @param string $raw_content Model message content.
+	 * @param string $log_label   Optional log label on parse failure.
+	 * @return array|null
+	 */
+	private function parse_perplexity_json_content( $raw_content, $log_label = '' ) {
+		$content = $this->strip_ai_json_fences( $raw_content );
+		$data    = json_decode( $content, true );
+		if ( is_array( $data ) ) {
+			return $data;
+		}
+
+		$fixed = $this->repair_ai_json_string( $content );
+		$data  = json_decode( $fixed, true );
+		if ( is_array( $data ) ) {
+			return $data;
+		}
+
+		if ( '' !== $log_label ) {
+			$this->log_ai_response( $log_label . '_parse_fail', substr( $fixed, -500 ) );
+		}
+
+		return null;
+	}
+
 	private function log_ai_response( $label, $raw_body ) {
 		$upload_dir = wp_upload_dir();
 		$log_file   = trailingslashit( $upload_dir['basedir'] ) . 'wi-ai-generator.log';
@@ -1056,7 +1196,7 @@ class WI_AI_Generator {
 	private function generate_webinar_content( $wizard_session, $content_from_urls = array() ) {
 		if ( ! $this->perplexity_api_key ) {
 			return array(
-				'error' => __( 'API key not configured.', 'webinar-ignition' ),
+				'error' => wi_i18n_admin_ui( 'API key not configured.' ),
 			);
 		}
 
@@ -1070,9 +1210,18 @@ class WI_AI_Generator {
 			}
 		}
 
+		$override_language      = ! empty( $wizard_session['override_language'] ) ? sanitize_text_field( $wizard_session['override_language'] ) : '';
+		$override_language_name = '' !== $override_language ? $this->get_language_name( $override_language ) : '';
+
 		$prompt  = "Your job:\n";
-		$prompt .= "- Detect the user's language ONLY from the webinar title, target audience, and goal.\n";
-		$prompt .= "- Then generate ALL content in that same language.\n";
+		if ( '' !== $override_language ) {
+			$prompt .= "- Use the selected webinar language: " . $override_language_name . " (" . $override_language . ").\n";
+			$prompt .= "- Generate ALL content in that selected language.\n";
+			$prompt .= "- Return detected_language exactly as " . $override_language . ".\n";
+		} else {
+			$prompt .= "- Detect the user's language ONLY from the webinar title, target audience, and goal.\n";
+			$prompt .= "- Then generate ALL content in that same language.\n";
+		}
 		$prompt .= "- Return ONLY valid JSON, no markdown, no explanations, no code blocks.\n\n";
 
 		$prompt .= "WEBINAR DETAILS:\n";
@@ -1230,7 +1379,7 @@ class WI_AI_Generator {
 
 		if ( is_wp_error( $response ) ) {
 			return array(
-				'error' => __( 'Network error:', 'webinar-ignition' ) . ' ' . $response->get_error_message(),
+				'error' => wi_i18n_admin_ui( 'Network error:' ) . ' ' . $response->get_error_message(),
 			);
 		}
 
@@ -1240,68 +1389,23 @@ class WI_AI_Generator {
 		$body = json_decode( $raw_body, true );
 		if ( isset( $body['error'] ) ) {
 			return array(
-				'error' => __( 'API Error:', 'webinar-ignition' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : __( 'Unknown error', 'webinar-ignition' ) ),
+				'error' => wi_i18n_admin_ui( 'API Error:' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : wi_i18n_admin_ui( 'Unknown error' ) ),
 			);
 		}
 
 		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
 			return array(
-				'error' => __( 'Invalid API response.', 'webinar-ignition' ),
+				'error' => wi_i18n_admin_ui( 'Invalid API response.' ),
 			);
 		}
 
-		$content = trim( $body['choices'][0]['message']['content'] );
-
-		// Strip fenced code blocks if present.
-		if ( strpos( $content, '```json' ) !== false ) {
-			$content = preg_replace( '/^```json\\n?/', '', $content );
-			$content = preg_replace( '/\\n?```$/', '', $content );
-		} elseif ( strpos( $content, '```' ) !== false ) {
-			$content = preg_replace( '/^```\\n?/', '', $content );
-			$content = preg_replace( '/\\n?```$/', '', $content );
-		}
-
-		$content = trim( $content );
-
-		$ai_data = json_decode( $content, true );
-
-		// Repair logic kept as in your original file…
-		if ( ! $ai_data || ! is_array( $ai_data ) ) {
-			$fixed_content = $content;
-
-			$fixed_content = preg_replace_callback(
-				'/\"([^\"]+)\"\\s+,\\s*\"([^\"]+)\"\\s*:\\s*\"/',
-				function ( $matches ) {
-					if ( $matches[1] === $matches[2] ) {
-						return '"' . $matches[2] . '": "';
-					}
-					return '"' . $matches[1] . '", "' . $matches[2] . '": "';
-				},
-				$fixed_content
+		$content = $body['choices'][0]['message']['content'];
+		$ai_data = $this->parse_perplexity_json_content( $content, 'webinar_content' );
+		if ( ! is_array( $ai_data ) ) {
+			$json_error = json_last_error_msg();
+			return array(
+				'error' => wi_i18n_admin_ui( 'AI returned invalid JSON. Error:' ) . ' ' . $json_error . '. ' . wi_i18n_admin_ui( 'Please check the log file for details.' ),
 			);
-
-			$fixed_content = preg_replace_callback(
-				'/\"([^\"]+)\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"([^\"]+)\"\\s*:\\s*\"/',
-				function ( $matches ) {
-					if ( $matches[1] === $matches[2] ) {
-						return '"' . $matches[2] . '": "';
-					}
-					return $matches[0];
-				},
-				$fixed_content
-			);
-
-			$fixed_content = preg_replace( '/,\\s*([}\\]])/', '$1', $fixed_content );
-			$fixed_content = preg_replace( '/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', '', $fixed_content );
-
-			$ai_data = json_decode( $fixed_content, true );
-
-			if ( ! $ai_data || ! is_array( $ai_data ) ) {
-				$json_error = json_last_error_msg();
-				return array(
-					'error' => __( 'AI returned invalid JSON. Error:', 'webinar-ignition' ) . ' ' . $json_error . '. ' . __( 'Please check the log file for details.', 'webinar-ignition' ),
-				);
-			}
 		}
 
 		$detected_lang = isset( $ai_data['detected_language'] ) ? $ai_data['detected_language'] : 'en';
@@ -1337,7 +1441,7 @@ class WI_AI_Generator {
 	private function generate_landing_page_content( $wizard_session, $detected_language = 'en_US', $harvested_context = '', $host_name = '' ) {
 		if ( ! $this->perplexity_api_key ) {
 			return array(
-				'error' => __( 'API key not configured.', 'webinar-ignition' ),
+				'error' => wi_i18n_admin_ui( 'API key not configured.' ),
 			);
 		}
 
@@ -1360,10 +1464,10 @@ class WI_AI_Generator {
 		$prompt .= "\n";
 
 		if ( $harvested_context !== '' ) {
-			$prompt .= "EXISTING HOST CONTENT (verbatim source of truth — copy text WORD FOR WORD when present; do NOT invent or paraphrase):\n";
+			$prompt .= "EXISTING HOST CONTENT (source material — translate into " . $lang_name . " when the source language differs):\n";
 			$prompt .= $harvested_context . "\n";
 			$prompt .= "BOUNDARIES — what you may replace:\n";
-			$prompt .= "- TEXT (About, FAQ, benefits, contact, testimonials): copy verbatim from the block above when present. Generate ONLY missing slots.\n";
+			$prompt .= "- TEXT (About, FAQ, benefits, contact, testimonials): use the block above for facts and tone, but output ONLY in " . $lang_name . ". Translate if needed; never leave English on the page when the webinar language is " . $detected_language . ".\n";
 			$prompt .= "- HOST NAME: use the provided host name verbatim for instructor_name. Do NOT invent a different host name.\n";
 			$prompt .= "- IMAGES: you do NOT choose image URLs. The system maps host/testimonial photos from the site by name and alt text. Return image_search_terms for topic imagery only (not people).\n";
 			$prompt .= "- VIDEO: do NOT invent a host video URL. Only suggest suggested_youtube_url if no host video exists (benchmark example).\n";
@@ -1380,6 +1484,14 @@ class WI_AI_Generator {
 		$prompt .= "- ONLY provide plain text content that will be inserted into existing template structures.\n";
 		$prompt .= "- The template code (HTML divs, classes, Gutenberg blocks, shortcodes) will remain unchanged.\n\n";
 
+		$prompt .= "PARTICIPANT COPY TONE (user_journey — required):\n";
+		$prompt .= "- Warm, calm, trustworthy; one clear next step per section.\n";
+		$prompt .= "- No ALL CAPS hype, no fake stats, no plugin marketing, no email-list growth spam.\n";
+		$prompt .= "- FAQ answers: how to join, reminders, mobile, replay — not WordPress or plugin features.\n";
+		$prompt .= "- Features bullets: what the attendee gets (link, reminder, calendar), not host admin tools.\n";
+		$prompt .= "- Testimonials: believable attendee quotes; mark invented authors with (Example — please replace).\n";
+		$prompt .= "- CTA buttons: sentence case, e.g. Register now — not Register Now.\n\n";
+
 		$prompt .= "JSON OUTPUT SCHEMA (example values are placeholders - provide ONLY plain text, NO HTML):\n";
 		$prompt .= '{';
 		$prompt .= '"hero_headline":"Powerful benefit-driven headline",';
@@ -1395,7 +1507,7 @@ class WI_AI_Generator {
 		$prompt .= '"instructor_achievements":["Achievement 1","Achievement 2"],';
 		$prompt .= '"webinar_includes_label":"This webinar includes (or translated equivalent)",';
 		$prompt .= '"webinar_includes":["Benefit 1","Benefit 2","Benefit 3","Benefit 4"],';
-		$prompt .= '"cta_button_text":"Register Now",';
+		$prompt .= '"cta_button_text":"Register now",';
 		$prompt .= '"faq_section_title":"Frequently Asked Questions (or translated equivalent)",';
 		$prompt .= '"faq_section_description":"Brief description of FAQ section",';
 		$prompt .= '"faq_items":[{"question":"Question 1","answer":"Answer 1"},{"question":"Question 2","answer":"Answer 2"},{"question":"Question 3","answer":"Question 3"},{"question":"Question 4","answer":"Answer 4"}],';
@@ -1428,7 +1540,11 @@ class WI_AI_Generator {
 			array(
 				'role'    => 'system',
 				'content' => 'You are a landing page copy assistant for webinars. '
-						. 'You generate persuasive copy and image search terms, always responding with valid JSON only.',
+						. 'Write warm, trustworthy participant-facing copy (user_journey tone): clear next step, no hype, no fake urgency, no industry secrets clichés, no Lorem ipsum. '
+						. 'FAQ and features must help attendees join and feel welcome — not describe the WebinarIgnition plugin. '
+						. 'Use sentence case for buttons (e.g. Register now). '
+						. 'Every string value must be in the webinar language requested in the user message — never default to English when another locale is specified. '
+						. 'Always respond with valid JSON only.',
 			),
 			array(
 				'role'    => 'user',
@@ -1457,7 +1573,7 @@ class WI_AI_Generator {
 
 		if ( is_wp_error( $response ) ) {
 			return array(
-				'error' => __( 'Network error:', 'webinar-ignition' ) . ' ' . $response->get_error_message(),
+				'error' => wi_i18n_admin_ui( 'Network error:' ) . ' ' . $response->get_error_message(),
 			);
 		}
 
@@ -1467,32 +1583,22 @@ class WI_AI_Generator {
 		$body = json_decode( $raw_body, true );
 		if ( isset( $body['error'] ) ) {
 			return array(
-				'error' => __( 'API Error:', 'webinar-ignition' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : __( 'Unknown error', 'webinar-ignition' ) ),
+				'error' => wi_i18n_admin_ui( 'API Error:' ) . ' ' . ( isset( $body['error']['message'] ) ? $body['error']['message'] : wi_i18n_admin_ui( 'Unknown error' ) ),
 			);
 		}
 
 		if ( ! isset( $body['choices'][0]['message']['content'] ) ) {
 			return array(
-				'error' => __( 'Invalid API response.', 'webinar-ignition' ),
+				'error' => wi_i18n_admin_ui( 'Invalid API response.' ),
 			);
 		}
 
-		$content = trim( $body['choices'][0]['message']['content'] );
-
-		if ( strpos( $content, '```json' ) !== false ) {
-			$content = preg_replace( '/^```json\\n?/', '', $content );
-			$content = preg_replace( '/\\n?```$/', '', $content );
-		} elseif ( strpos( $content, '```' ) !== false ) {
-			$content = preg_replace( '/^```\\n?/', '', $content );
-			$content = preg_replace( '/\\n?```$/', '', $content );
-		}
-
-		$content = trim( $content );
-
-		$lp_data = json_decode( $content, true );
-		if ( ! $lp_data || ! is_array( $lp_data ) ) {
+		$content = $body['choices'][0]['message']['content'];
+		$lp_data = $this->parse_perplexity_json_content( $content, 'landing_page' );
+		if ( ! is_array( $lp_data ) ) {
+			$json_error = json_last_error_msg();
 			return array(
-				'error' => __( 'Landing page generation failed.', 'webinar-ignition' ),
+				'error' => wi_i18n_admin_ui( 'Landing page generation failed.' ) . ' ' . $json_error,
 			);
 		}
 
@@ -2303,7 +2409,7 @@ class WI_AI_Generator {
 			$final_cta_button_text = $cta_button_text;
 		}
 		if ( $final_cta_button_text === '' ) {
-			$final_cta_button_text = __( 'Register Now', 'webinar-ignition' );
+			$final_cta_button_text = _x( 'Register now', 'user_journey', 'webinar-ignition' );
 		}
 
 		$example_suffix = $this->wi_ai_example_suffix();
@@ -2494,10 +2600,85 @@ class WI_AI_Generator {
 		return str_replace( $lp_tokens, '', $content );
 	}
 
+	private function normalize_wp_locale( $locale ) {
+		$locale = sanitize_text_field( (string) $locale );
+		if ( '' === $locale ) {
+			return '';
+		}
+
+		if ( 'en' === strtolower( $locale ) ) {
+			return 'en_US';
+		}
+
+		$installed = function_exists( 'get_available_languages' ) ? get_available_languages() : array();
+		if ( in_array( $locale, $installed, true ) ) {
+			return $locale;
+		}
+
+		$translations = array();
+		if ( function_exists( 'wp_get_available_translations' ) ) {
+			$translations = wp_get_available_translations();
+		} elseif ( defined( 'ABSPATH' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+			if ( function_exists( 'wp_get_available_translations' ) ) {
+				$translations = wp_get_available_translations();
+			}
+		}
+
+		if ( isset( $translations[ $locale ] ) ) {
+			return $locale;
+		}
+
+		$short_locale = strtolower( preg_replace( '/[_-].*$/', '', $locale ) );
+		if ( '' !== $short_locale ) {
+			if ( in_array( $short_locale, $installed, true ) || isset( $translations[ $short_locale ] ) ) {
+				return $short_locale;
+			}
+			foreach ( array_keys( $translations ) as $wp_locale ) {
+				if ( 0 === strpos( strtolower( $wp_locale ), $short_locale . '_' ) ) {
+					return $wp_locale;
+				}
+			}
+		}
+
+		return $locale;
+	}
+
+	private function ensure_wp_language_pack( $locale ) {
+		$locale = $this->normalize_wp_locale( $locale );
+		if ( '' === $locale || 'en_US' === $locale || ! defined( 'ABSPATH' ) ) {
+			return $locale;
+		}
+
+		$installed = function_exists( 'get_available_languages' ) ? get_available_languages() : array();
+		if ( in_array( $locale, $installed, true ) ) {
+			return $locale;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		if ( function_exists( 'wp_download_language_pack' ) ) {
+			wp_download_language_pack( $locale );
+		}
+
+		return $locale;
+	}
+
 	/**
 	 * Get language name from language code
 	 */
 	private function get_language_name( $language_code ) {
+		$language_code = sanitize_text_field( (string) $language_code );
+		if ( $language_code === '' ) {
+			return 'English';
+		}
+		if ( ! function_exists( 'wp_get_available_translations' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		}
+		$wp_translations = wp_get_available_translations();
+		if ( isset( $wp_translations[ $language_code ]['native_name'] ) && $wp_translations[ $language_code ]['native_name'] !== '' ) {
+			return $wp_translations[ $language_code ]['native_name'];
+		}
+		$short_code = strtolower( substr( $language_code, 0, 2 ) );
 		$lang_map = array(
 			'en' => 'English',
 			'de' => 'German',
@@ -2511,10 +2692,21 @@ class WI_AI_Generator {
 			'pt' => 'Portuguese',
 			'it' => 'Italian',
 			'nl' => 'Dutch',
+			'hu' => 'Hungarian',
+			'pl' => 'Polish',
+			'cs' => 'Czech',
+			'sk' => 'Slovak',
+			'ro' => 'Romanian',
+			'tr' => 'Turkish',
+			'sv' => 'Swedish',
+			'da' => 'Danish',
+			'nb' => 'Norwegian',
+			'fi' => 'Finnish',
 		);
-		
-		$short_code = strtolower( substr( $language_code, 0, 2 ) );
-		return isset( $lang_map[ $short_code ] ) ? $lang_map[ $short_code ] : 'English';
+		if ( isset( $lang_map[ $short_code ] ) ) {
+			return $lang_map[ $short_code ];
+		}
+		return $language_code;
 	}
 
 	private function get_language_translations( $language_code ) {

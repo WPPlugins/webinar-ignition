@@ -1,0 +1,5 @@
+/* P39b: in-place editors — layout handled by wp.editor wraps in .inputSection */
+.inputSection .wp-editor-wrap,
+.auto_action_body .wp-editor-wrap {
+	width: 100%;
+}

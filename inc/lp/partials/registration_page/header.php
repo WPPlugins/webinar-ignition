@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  */
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html <?php language_attributes(); ?>>
 <head>
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -25,9 +25,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<?php echo ! empty( $webinar_data->lp_metashare_title ) ? esc_html( $webinar_data->lp_metashare_title ) : ( ! empty( $webinar_data->webinarURLName2 ) ? esc_html( $webinar_data->webinarURLName2 ) : esc_html__( 'Webinar', 'webinar-ignition' ) ); ?>
 	</title>
 
-	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ); ?>">
+	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 
-	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html__( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ); ?>">
+	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 
 	<?php if ( ! empty( $webinar_data->ty_share_image ) ) : ?>
 		<meta property="og:image" content="<?php echo esc_url( $webinar_data->ty_share_image ); ?>" />
@@ -46,6 +46,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		 * @param string $custom_lp_css_path Dynamically generated css path.
 		 */
 		do_action( 'webinarignition/webinar_page_header', $webinar_data, $template_number, $dynamically_generated_css );
+
+		if ( ! wp_script_is( 'webinarignition_registration_js', 'enqueued' ) && class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
+			if ( function_exists( 'webinarignition_register_frontend_scripts' ) ) {
+				webinarignition_register_frontend_scripts();
+			}
+			$_wi_frontend_scripts = new Webinar_Ignition_Frontend_Scripts();
+			$_wi_frontend_scripts->webinarignition_load_registration_page_scripts( $webinar_data, $template_number, $dynamically_generated_css );
+		}
 
 		// Print any styles enqueued late by the action above (e.g. Bootstrap, WI LP styles).
 		// wp_print_styles() uses a 'done' list, so already-printed styles are never duplicated.

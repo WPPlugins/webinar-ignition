@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  */
 
 if ( 'custom' === $webinar_data->ty_ticket_webinar_option ) {
-	?><?php webinarignition_display( $webinar_data->ty_webinar_option_custom_title, __( 'Webinar Event Title', 'webinar-ignition' ) ); ?><?php
+	?><?php webinarignition_display( $webinar_data->ty_webinar_option_custom_title, _x( 'Session title', 'user_journey', 'webinar-ignition' ) ); ?><?php
 } else {
-	?><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar Event Title', 'webinar-ignition' ) ); ?><?php
+	?><?php webinarignition_display( $webinar_data->webinarURLName2, _x( 'Session title', 'user_journey', 'webinar-ignition' ) ); ?><?php
 }

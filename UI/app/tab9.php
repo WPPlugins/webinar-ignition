@@ -1,11 +1,5 @@
 <?php
 if (! defined('ABSPATH')) exit; // Exit if accessed directly
-$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-if ( ! empty( $settings_language ) ) {
-	switch_to_locale( $settings_language );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
 ?>
 <div class="tabber wi-tab-design-and-shortcodes" id="tab9" style="display: none;">
 	<div class="titleBar">
@@ -25,10 +19,9 @@ if ( ! empty( $settings_language ) ) {
 		$webinar_id = $_GET['id'];
 		$registration_pages = get_webinar_registration_pages($webinar_id);
 		$has_registration_pages = $registration_pages && !empty($registration_pages);
-		// HC/Legacy campaigns must always use the static template image picker (else branch),
-		// even if slot pages exist from older imports.
-		$_wi_cam_mode           = function_exists( 'wi_get_page_mode' ) ? wi_get_page_mode( (int) $webinar_id ) : 'legacy';
-		if ( 'legacy' === $_wi_cam_mode ) {
+		// HC/Legacy: static funnel theme picker. GB: editable registration page templates when pages exist.
+		$_wi_tab9_cid_engine = absint( $webinar_id );
+		if ( $_wi_tab9_cid_engine > 0 && function_exists( 'wi_is_hc' ) && wi_is_hc( $_wi_tab9_cid_engine ) ) {
 			$has_registration_pages = false;
 		}
 
@@ -77,6 +70,41 @@ if ( ! empty( $settings_language ) ) {
 						<div class="inputTitleCopy text-md"><?php echo esc_html__('Registration Page Templates:', 'webinar-ignition'); ?></div>
 						<div class="inputTitleHelp"><?php echo esc_html__('Select your preferred registration page template. Click on a template to select it as your default registration page.', 'webinar-ignition'); ?></div>
 					</div>
+					<?php
+					$_wi_lp_needs_repair = function_exists( 'wi_campaign_has_json_encoded_registration_page' ) && wi_campaign_has_json_encoded_registration_page( (int) $webinar_id, $webinar_data );
+					if ( $_wi_lp_needs_repair ) :
+					?>
+					<div class="wi-lp-repair-notice" style="margin:12px 0;padding:12px 14px;background:#fff8e5;border:1px solid #f0c36d;border-radius:6px;">
+						<p style="margin:0 0 10px 0;"><?php esc_html_e( 'Registration page content looks broken (JSON-encoded). The registration form and video block may not appear until you repair the page.', 'webinar-ignition' ); ?></p>
+						<button type="button" class="button button-primary wi-repair-registration-pages-btn" data-campaign-id="<?php echo esc_attr( (int) $webinar_id ); ?>"><?php esc_html_e( 'Repair registration pages', 'webinar-ignition' ); ?></button>
+						<span class="wi-lp-repair-status" style="margin-left:10px;"></span>
+					</div>
+					<script>
+					(function($){
+						$(document).on('click', '.wi-repair-registration-pages-btn', function(){
+							var $btn = $(this), $status = $btn.siblings('.wi-lp-repair-status');
+							$btn.prop('disabled', true);
+							$status.text('<?php echo esc_js( __( 'Repairing…', 'webinar-ignition' ) ); ?>');
+							$.post(ajaxurl, {
+								action: 'wi_repair_registration_pages',
+								security: '<?php echo esc_js( wp_create_nonce( 'webinarignition_ajax_nonce' ) ); ?>',
+								campaign_id: $btn.data('campaign-id')
+							}).done(function(resp){
+								if (resp && resp.success) {
+									$status.text(resp.data.message || '<?php echo esc_js( __( 'Done.', 'webinar-ignition' ) ); ?>');
+									setTimeout(function(){ location.reload(); }, 1200);
+								} else {
+									$status.text((resp && resp.data && resp.data.message) ? resp.data.message : '<?php echo esc_js( __( 'Repair failed.', 'webinar-ignition' ) ); ?>');
+									$btn.prop('disabled', false);
+								}
+							}).fail(function(){
+								$status.text('<?php echo esc_js( __( 'Repair failed.', 'webinar-ignition' ) ); ?>');
+								$btn.prop('disabled', false);
+							});
+						});
+					})(jQuery);
+					</script>
+					<?php endif; ?>
 					
 					<div class="registration-pages-grid">
 					<?php
@@ -131,8 +159,14 @@ if ( ! empty( $settings_language ) ) {
 							</div>
 							
 							<div class="page-preview-frame-wrapper">
-								<iframe 
-									src="<?php echo esc_url($page_url_with_preview); ?>" 
+								<?php // #A309: spinner shown until the lazily-loaded preview iframe finishes. ?>
+								<div class="wi-preview-loading" aria-hidden="true">
+									<span class="wi-preview-spinner"></span>
+									<span class="wi-preview-loading-text"><?php echo esc_html__( 'Loading preview…', 'webinar-ignition' ); ?></span>
+								</div>
+								<?php // #A309: data-src instead of src — only loaded when the Appearance tab opens, muted. ?>
+								<iframe
+									data-src="<?php echo esc_url($page_url_with_preview); ?>"
 									class="page-preview-frame"
 									title="Registration Page <?php echo esc_attr($page_number); ?> Preview"
 									loading="lazy"
@@ -161,6 +195,13 @@ if ( ! empty( $settings_language ) ) {
 					<?php // GB funnel: never use HC Bootstrap takeover for wizard registration pages (A088). ?>
 					<input type="hidden" name="fe_template" id="fe_template" value="gb" class="elem" />
 					</div>
+					<style>
+						.page-preview-frame-wrapper{position:relative;}
+						.page-preview-frame-wrapper .wi-preview-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#f6f7f7;color:#50575e;font:13px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;z-index:2;}
+						.page-preview-frame-wrapper.wi-preview-loaded .wi-preview-loading{display:none;}
+						.wi-preview-spinner{width:26px;height:26px;border:3px solid #c3c4c7;border-top-color:#2271b1;border-radius:50%;animation:wiPreviewSpin .8s linear infinite;}
+						@keyframes wiPreviewSpin{to{transform:rotate(360deg);}}
+					</style>
 					<script>
 						document.addEventListener("DOMContentLoaded", () => {
 							const iframes = document.querySelectorAll(".page-preview-frame");
@@ -214,8 +255,6 @@ if ( ! empty( $settings_language ) ) {
 									} else if (retryCount < maxRetries) {
 										// Neither button nor video found yet, retry
 										setTimeout(() => muteVideoInIframe(iframe, retryCount + 1), 500);
-									} else {
-										console.warn("Could not find mute button or video player in:", iframe.src);
 									}
 								} catch (err) {
 									if (retryCount < maxRetries) {
@@ -227,22 +266,54 @@ if ( ! empty( $settings_language ) ) {
 								}
 							}
 
-							// Process each iframe when it loads
-							iframes.forEach(iframe => {
-								iframe.addEventListener("load", () => {
-									// Wait a bit for the page to fully initialize, then try to mute
-									setTimeout(() => {
-										muteVideoInIframe(iframe);
-									}, 1000); // Initial delay to let scripts load
+							// #A309: lazy-load the registration template previews only when the Appearance
+							// tab (tab9) opens, show a spinner until loaded, and keep them muted so an
+							// autoplay video does not blast sound 3x on every dashboard load.
+							function wiMuteAllMedia(frame){
+								try{
+									var d = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+									if(!d){ return; }
+									d.querySelectorAll("video,audio").forEach(function(m){ try{ m.muted=true; m.volume=0; }catch(e){} });
+								}catch(e){}
+							}
+							function wiLoadRegPreviews(){
+								document.querySelectorAll(".page-preview-frame[data-src]").forEach(function(f){
+									if(f.getAttribute("src")){ return; }
+									var src=f.getAttribute("data-src");
+									if(!src){ return; }
+									var done=false;
+									var markLoaded=function(force){
+										if(done){ return; }
+										if(!force){
+											var ready=false;
+											try{ var d=f.contentDocument; ready = !!( d && d.readyState==="complete" && d.location && d.location.href && d.location.href!=="about:blank" ); }catch(e){ ready=true; }
+											if(!ready){ return; }
+										}
+										done=true;
+										var w=f.closest(".page-preview-frame-wrapper");
+										if(w){ w.classList.add("wi-preview-loaded"); }
+										wiMuteAllMedia(f);
+										window.setTimeout(function(){ muteVideoInIframe(f); }, 200);
+									};
+									var muteTimer=window.setInterval(function(){ wiMuteAllMedia(f); markLoaded(false); }, 80);
+									window.setTimeout(function(){ window.clearInterval(muteTimer); markLoaded(true); }, 6000);
+									f.addEventListener("load", function(){ markLoaded(false); });
+									f.setAttribute("src", src);
 								});
-								
-								// Also try immediately if iframe is already loaded
-								if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
-									setTimeout(() => {
-										muteVideoInIframe(iframe);
-									}, 1000);
-								}
-							});
+							}
+							window.wiLoadRegPreviews = wiLoadRegPreviews;
+							// Load previews whenever the Appearance tab (#tab9) becomes visible — covers
+							// nav-item click, last-tab restore and programmatic shows. Idempotent: already
+							// loaded iframes are skipped.
+							var wiT9=document.getElementById("tab9");
+							if(wiT9){
+								var wiT9Check=function(){ if(window.getComputedStyle(wiT9).display!=="none"){ wiLoadRegPreviews(); } };
+								wiT9Check();
+								try{
+									var wiT9Obs=new MutationObserver(wiT9Check);
+									wiT9Obs.observe(wiT9, { attributes:true, attributeFilter:["style","class"] });
+								}catch(e){}
+							}
 						});
 					</script>
 				</div>
@@ -305,115 +376,7 @@ if ( ! empty( $settings_language ) ) {
 				<?php endif; ?>
 			<?php endif; ?>
 
-			<?php
-			// Show webinar template selection for both cases
-			$webinar_template_selected = ! empty($webinar_data->webinar_template) ? $webinar_data->webinar_template : 'modern';
-			$wi_hcr_version_selected = '';
-			if ( 'gb_high_capacity' === $webinar_template_selected ) {
-				$wi_hcr_version_selected = ! empty( $webinar_data->hcr_room_version ) ? $webinar_data->hcr_room_version : 'legacy';
-			}
-			// Composite slug for UI selection state (matches dsData values).
-			$wi_room_ui_selected = $webinar_template_selected;
-			if ( 'gb_high_capacity' === $webinar_template_selected && in_array( $wi_hcr_version_selected, array( 'new', 'legacy' ), true ) ) {
-				$wi_room_ui_selected = 'gb_high_capacity_' . $wi_hcr_version_selected;
-			}
-
-			$webinar_templates = array(
-				'classic' => array(
-					'preview' => $sitePath . 'images/webip-classic.png',
-					'label'   => __( 'Classic / Old room', 'webinar-ignition' ),
-					'help'    => __( 'Legacy grey room. Kept for existing webinars.', 'webinar-ignition' ),
-				),
-				'modern' => array(
-					'preview' => $sitePath . 'images/webip-modern.png',
-					'label'   => __( 'Modern room', 'webinar-ignition' ),
-					'help'    => __( 'Current modern room with overlay/sidebar behavior.', 'webinar-ignition' ),
-				),
-			);
-
-			if ( defined( 'WI_SHOW_HCR_ROOMS' ) && WI_SHOW_HCR_ROOMS ) {
-				$webinar_templates['gb_high_capacity_legacy'] = array(
-					'preview' => $sitePath . 'images/webip-classic.png',
-					'label'   => __( 'HCR Legacy Room', 'webinar-ignition' ),
-					'help'    => __( 'Legacy HCR room (webinar-modern.js based). For testing/migration.', 'webinar-ignition' ),
-					'badge'   => __( 'Staging only', 'webinar-ignition' ),
-				);
-				$webinar_templates['gb_high_capacity_new'] = array(
-					'preview' => $sitePath . 'images/webip-modern.png',
-					'label'   => __( 'HCR Room (Final)', 'webinar-ignition' ),
-					'help'    => __( 'Isolated HCR renderer. Target for 600+ attendee webinars.', 'webinar-ignition' ),
-					'badge'   => __( 'Recommended', 'webinar-ignition' ),
-				);
-			}
-
-				?>
-				<div class="editSection flex flex-col px-20 py-25 bg-white mt-7">
-					<div class="inputTitle" style="float: none;width: 100%;margin-bottom: 25px;">
-						<div class="inputTitleCopy text-md"><?php echo esc_html__('Webinar Page Layout: ', 'webinar-ignition'); ?></div>
-						<div class="inputTitleHelp"><?php echo esc_html__('You can choose between the styles below. This is for the webinar page and replay page...', 'webinar-ignition'); ?></div>
-					</div>
-
-
-					<div class="wi-wrap">
-						<?php
-						foreach ( $webinar_templates as $slug => $item ) {
-							$is_hcr_card = ( 0 === strpos( $slug, 'gb_high_capacity' ) );
-							$is_selected = ( $slug === $wi_room_ui_selected );
-						?>
-							<div
-								class="dub_select_image ds_webinar_template<?php echo $is_selected ? ' dub_select_image_selected' : ''; ?><?php echo $is_hcr_card ? ' wi-high-capacity-gb-room-option' : ''; ?>"
-								dsData="<?php echo esc_attr( $slug ); ?>"
-								dsID="webinar_template"
-								title="<?php echo esc_attr( $item['help'] ); ?>"
-								style="position:relative;vertical-align:top;max-width:230px;">
-								<?php if ( ! empty( $item['badge'] ) ) : ?>
-									<span style="position:absolute;top:8px;left:8px;z-index:2;background:#1d7f46;color:#fff;font-size:10px;font-weight:700;padding:3px 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.02em;"><?php echo esc_html( $item['badge'] ); ?></span>
-								<?php endif; ?>
-								<img src="<?php echo esc_url( $item['preview'] ); ?>" />
-								<div style="padding:7px 8px 4px;font-weight:700;line-height:1.25;color:#222;background:#fff;"><?php echo esc_html( $item['label'] ); ?></div>
-								<div style="padding:0 8px 8px;font-size:11px;line-height:1.25;color:#555;background:#fff;"><?php echo esc_html( $item['help'] ); ?></div>
-							</div>
-						<?php } ?>
-					</div>
-
-					<br clear="all" />
-
-					<input type="hidden" class="elem" name="webinar_template" id="webinar_template" value="<?php echo esc_attr( $webinar_template_selected ); ?>" />
-					<input type="hidden" class="elem" name="hcr_room_version" id="hcr_room_version" value="<?php echo esc_attr( $wi_hcr_version_selected ); ?>" />
-					<?php
-					$wi_hc_gb_page_id = ! empty( $webinar_data->high_capacity_gb_room_page ) ? absint( $webinar_data->high_capacity_gb_room_page ) : ( ! empty( $webinar_data->custom_webinar_page ) ? absint( $webinar_data->custom_webinar_page ) : 0 );
-					if ( $wi_hc_gb_page_id > 0 && 'page' === get_post_type( $wi_hc_gb_page_id ) ) :
-						$wi_hc_edit_url = get_edit_post_link( $wi_hc_gb_page_id, '' );
-						$wi_hc_view_url = get_permalink( $wi_hc_gb_page_id );
-						$wi_hcr_video_mode = function_exists( 'wi_get_effective_video_integration_for_display' )
-							? wi_get_effective_video_integration_for_display( $webinar_data )
-							: ( isset( $webinar_data->video_integration ) ? (string) $webinar_data->video_integration : '' );
-						$wi_hcr_video_status = '';
-						if ( '100_ms_integration' === $wi_hcr_video_mode || 'video_sdk' === $wi_hcr_video_mode ) {
-							$wi_hcr_room_id      = ! empty( $webinar_data->hunderedms_template_room_id ) ? (string) $webinar_data->hunderedms_template_room_id : '';
-							$wi_hcr_video_status = $wi_hcr_room_id
-								? sprintf( esc_html__( 'Video source: 100ms room linked (%s).', 'webinar-ignition' ), esc_html( $wi_hcr_room_id ) )
-								: esc_html__( 'Video source: 100ms selected, but no room id is linked yet.', 'webinar-ignition' );
-						} else {
-							$wi_hcr_embed_source = ! empty( $webinar_data->webinar_live_video ) ? trim( (string) $webinar_data->webinar_live_video ) : '';
-							$wi_hcr_video_status = '' !== $wi_hcr_embed_source
-								? esc_html__( 'Video source: embedded/video URL is set.', 'webinar-ignition' )
-								: esc_html__( 'Video source: missing - add it in Webinar Settings before using this room live.', 'webinar-ignition' );
-						}
-						?>
-						<div class="wi-high-capacity-gb-room-links" style="margin-top:12px;padding:10px 12px;background:#f0f8f3;border-left:4px solid #1d7f46;">
-							<strong><?php esc_html_e( 'HCR GB room page', 'webinar-ignition' ); ?></strong>
-							<p style="margin:6px 0 0;"><?php esc_html_e( 'This editable Gutenberg page contains the webinar video + CTA sidebar shortcode.', 'webinar-ignition' ); ?></p>
-							<p style="margin:6px 0 0;font-weight:600;"><?php echo esc_html( $wi_hcr_video_status ); ?></p>
-							<p style="margin:8px 0 0;">
-								<?php if ( $wi_hc_edit_url ) : ?><a class="button button-primary" href="<?php echo esc_url( $wi_hc_edit_url ); ?>" target="_blank"><?php esc_html_e( 'Edit Gutenberg room page', 'webinar-ignition' ); ?></a><?php endif; ?>
-								<?php if ( $wi_hc_view_url ) : ?><a class="button" href="<?php echo esc_url( $wi_hc_view_url ); ?>" target="_blank"><?php esc_html_e( 'View room page', 'webinar-ignition' ); ?></a><?php endif; ?>
-							</p>
-						</div>
-					<?php elseif ( defined( 'WI_SHOW_HCR_ROOMS' ) && WI_SHOW_HCR_ROOMS ) : ?>
-						<p class="description wi-high-capacity-gb-room-pending" style="margin-top:10px;"><?php esc_html_e( 'Select HCR GB Room and save once to create the editable Gutenberg room page.', 'webinar-ignition' ); ?></p>
-					<?php endif; ?>
-				</div>
+			<input type="hidden" class="elem" name="webinar_template" id="webinar_template" value="modern" />
 		</div>
 
 
@@ -546,7 +509,7 @@ if ( ! empty( $settings_language ) ) {
 
 
 			foreach ($custom_templates as $tpl_id => $tpl_data) {
-				if ( 'custom_thankyou_page' === $tpl_id && $_wi_tab9_cid > 0 && function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $_wi_tab9_cid ) ) {
+				if ( 'custom_thankyou_page' === $tpl_id && $_wi_tab9_cid > 0 && function_exists( 'wi_is_hc' ) && wi_is_hc( $_wi_tab9_cid ) ) {
 					continue;
 				}
 				$tpl_selected_data = ! empty($webinar_data->{$tpl_id}) ? $webinar_data->{$tpl_id} : '';
@@ -584,10 +547,5 @@ if ( ! empty( $settings_language ) ) {
 </div>
 
 
-
-<?php if (! empty($webinar_data->webinar_lang)) {
-	restore_previous_locale();
-} //end if
-?>
 
 </div>

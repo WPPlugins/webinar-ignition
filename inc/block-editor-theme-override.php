@@ -60,8 +60,8 @@ class WebinarIgnition_Theme_Manager {
         // Cache management
         add_action( 'init',        [ self::class, 'build_frontend_paths_cache' ] );
         add_action( 'init',        [ self::class, 'backfill_sc_page_flags' ] );
-        add_action( 'save_post',   [ self::class, 'scan_post_for_wi_shortcodes' ], 5 );
-        add_action( 'save_post',   [ self::class, 'update_webinar_paths_cache' ] );
+        wi_register_save_surface( array( 'surface' => 'any', 'priority' => 5, 'callback' => array( self::class, 'scan_post_for_wi_shortcodes' ) ) );
+        wi_register_save_surface( array( 'surface' => 'any', 'priority' => 10, 'callback' => array( self::class, 'update_webinar_paths_cache' ) ) );
         add_action( 'delete_post', [ self::class, 'purge_webinar_paths_cache' ] );
         add_action( 'admin_init',  [ self::class, 'ensure_template_in_db' ] );
 
@@ -533,7 +533,7 @@ class WebinarIgnition_Theme_Manager {
             return;
         }
 
-        $path = rtrim( parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+        $path = rtrim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
         $wi_q = self::get_wi_page_id_from_public_query_vars();
         if ( $path === '' && $wi_q <= 0 ) {
             return;
@@ -594,7 +594,7 @@ class WebinarIgnition_Theme_Manager {
         $should = self::should_override();
 
         if ( ! $should && ! is_admin() ) {
-            $current_path = rtrim( parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+            $current_path = rtrim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
             $cached_paths = get_option( 'webinarignition_frontend_paths', [] );
 
             if ( ! empty( $cached_paths ) && in_array( $current_path, $cached_paths, true ) ) {
@@ -670,7 +670,7 @@ class WebinarIgnition_Theme_Manager {
         }
 
         foreach ( $results as $row ) {
-            $permalink_path = rtrim( parse_url( get_permalink( (int) $row->ID ), PHP_URL_PATH ), '/' );
+            $permalink_path = rtrim( wp_parse_url( get_permalink( (int) $row->ID ), PHP_URL_PATH ), '/' );
             if ( $permalink_path === $path ) {
                 return (int) $row->ID;
             }
@@ -1277,7 +1277,7 @@ class WebinarIgnition_Theme_Manager {
         }
 
         if ( isset( $_GET['preview'] ) && (string) $_GET['preview'] !== '' ) {
-            $path = rtrim( parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+            $path = rtrim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
             $pid  = self::get_wi_page_id_for_path( $path );
             if ( $pid ) {
                 return $pid;
@@ -1328,7 +1328,7 @@ class WebinarIgnition_Theme_Manager {
         if ( wp_is_post_revision( $post_id ) ) return;
 
         $paths = get_option( 'webinarignition_frontend_paths', [] );
-        $path  = rtrim( parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+        $path  = rtrim( wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
 
         if ( self::is_wi_managed_page( $post_id ) ) {
             if ( ! in_array( $path, $paths, true ) ) {
@@ -1343,7 +1343,7 @@ class WebinarIgnition_Theme_Manager {
 
     public static function purge_webinar_paths_cache( $post_id ) {
         $paths = get_option( 'webinarignition_frontend_paths', [] );
-        $path  = rtrim( parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+        $path  = rtrim( wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
         $paths = array_filter( $paths, fn( $p ) => $p !== $path );
         update_option( 'webinarignition_frontend_paths', array_values( $paths ) );
     }
@@ -1358,7 +1358,9 @@ class WebinarIgnition_Theme_Manager {
          * One posts↔postmeta join with OR on keys — avoids WP_Query OR-EXISTS (4× postmeta JOIN)
          * which trips max_statement_time on large dummy_postmeta tables (#A128).
          */
-        $sql = "SELECT DISTINCT p.ID
+        $ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT p.ID
 			FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
 			WHERE p.post_type = 'page'
@@ -1366,10 +1368,7 @@ class WebinarIgnition_Theme_Manager {
 			AND (
 				pm.meta_key IN ( %s, %s, %s )
 				OR ( pm.meta_key = %s AND pm.meta_value = %s )
-			)";
-        $ids = $wpdb->get_col(
-            $wpdb->prepare(
-                $sql,
+			)",
                 'webinarignition_page',
                 'webinarignitionx_webinar_id',
                 'webinarignition_webinar_id',
@@ -1386,7 +1385,7 @@ class WebinarIgnition_Theme_Manager {
         foreach ( $ids as $post_id ) {
             $post_id = (int) $post_id;
             if ( $post_id > 0 ) {
-                $paths[] = rtrim( parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+                $paths[] = rtrim( wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
             }
         }
 
@@ -2120,26 +2119,9 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             return;
         }
         $done = true;
-        wp_register_style( 'wi-gb-sc-compact-footer', false, [], false );
+        wp_register_style( 'wi-gb-sc-compact-footer', false, [], WEBINARIGNITION_VERSION );
         wp_enqueue_style( 'wi-gb-sc-compact-footer' );
         wp_add_inline_style( 'wi-gb-sc-compact-footer', $compact_css );
-        // #region agent log
-        if ( function_exists( 'wp_json_encode' ) ) {
-            $wi_dbg = array(
-                'sessionId'    => '0bd2cb',
-                'hypothesisId' => 'H550',
-                'runId'        => 'php-footer-compact',
-                'location'     => 'block-editor-theme-override.php:enqueue_gb_sc_custom_compact_in_footer',
-                'message'      => 'compact inline style enqueued',
-                'data'         => array(
-                    'scope_has_countdown_host' => ( false !== strpos( $compact_css, '.wi-ty-countdown-host' ) ),
-                    'css_len'                  => strlen( $compact_css ),
-                ),
-                'timestamp'    => (int) round( microtime( true ) * 1000 ),
-            );
-            @file_put_contents( sys_get_temp_dir() . '/wi-debug-0bd2cb.log', wp_json_encode( $wi_dbg ) . "\n", FILE_APPEND );
-        }
-        // #endregion
     }
 
     /**
@@ -2212,7 +2194,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             return;
         }
 
-        wp_register_style( 'wi-scoped-styles', false, [], false );
+        wp_register_style( 'wi-scoped-styles', false, [], WEBINARIGNITION_VERSION );
         wp_enqueue_style( 'wi-scoped-styles' );
         if ( $bridge_css !== '' ) {
             wp_add_inline_style( 'wi-scoped-styles', $bridge_css );
@@ -2610,7 +2592,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         if ( $css === '' ) {
             return;
         }
-        wp_register_style( 'wi-scoped-styles', false, [], false );
+        wp_register_style( 'wi-scoped-styles', false, [], WEBINARIGNITION_VERSION );
         wp_enqueue_style( 'wi-scoped-styles' );
         wp_add_inline_style( 'wi-scoped-styles', $css );
     }

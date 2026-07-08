@@ -1,5 +1,22 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_arm_admin_webinar_dashboard_locale', 1 );
+add_filter( 'plugin_locale', array( 'WebinarignitionManager', 'webinarignition_filter_admin_dashboard_plugin_locale' ), 100, 2 );
+
+function wi_arm_admin_webinar_dashboard_locale() {
+	if ( empty( $_GET['id'] ) || ! class_exists( 'WebinarignitionManager' ) ) {
+		return;
+	}
+	$id = absint( $_GET['id'] );
+	if ( $id < 1 ) {
+		return;
+	}
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+	if ( ! empty( $webinar_data ) ) {
+		WebinarignitionManager::webinarignition_arm_admin_dashboard_locale( $webinar_data );
+	}
+}
+
 add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts' );
 function webinarignition_enqueue_admin_scripts( $hook ) {
 	// Stand down on non-WI admin screens + third-party editors (Thrive Architect, Elementor, Divi…).
@@ -35,40 +52,51 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 			wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), '2.2.9' );
 	endif;
 
-	wp_enqueue_media();
+	$wi_use_lite_editor = function_exists( 'wi_editor_host_prefers_lite' ) && wi_editor_host_prefers_lite();
+	$wi_dashboard_without_editor_stack = (
+		'toplevel_page_webinarignition-dashboard' === $current_screen->base
+		&& ( $wi_use_lite_editor || ( ! isset( $_GET['wi_editor'] ) || '1' !== sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) ) )
+	);
+	if ( ! $wi_dashboard_without_editor_stack || $wi_use_lite_editor ) {
+		wp_enqueue_media();
+	}
 
 	if ( isset( $_GET['id'] ) ) {
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $_GET['id'] );
-		if ( ! empty( $webinar_data->webinar_lang ) ) {
-			$applang = $webinar_data->webinar_lang;
-			switch_to_locale( $applang );
-			unload_textdomain( 'webinar-ignition' );
-			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+		if ( ! empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			WebinarignitionManager::webinarignition_arm_admin_dashboard_locale( $webinar_data );
 		}
 	}
 
 	if ( $current_screen->base === 'toplevel_page_webinarignition-dashboard' ) :
 		// <head> css
-		wp_enqueue_style( 'google-font', '//fonts.googleapis.com/css?family=Source+Sans+Pro:400,600', array(), WEBINARIGNITION_VERSION, true );
+		// #A302 perf: load the Google font non-render-blocking (media=print + onload swap, see
+		// webinarignition_async_google_font) and add display=swap so admin text paints immediately
+		// with the system fallback instead of waiting ~1.5s for the font round-trip.
+		wp_enqueue_style( 'google-font', 'https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,600&display=swap', array(), WEBINARIGNITION_VERSION );
 		wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), wi_asset_version( 'css/webinarignition-admin.css' ) );
-		wp_enqueue_script( 'wp-color-picker' );
-		wp_enqueue_style( 'wp-color-picker' );
-
-		wp_add_inline_script(
-			'wp-color-picker',
-			'jQuery( function() {		         
-                    jQuery( ".cp-picker" ).wpColorPicker({
-                        clear: function() {
-                            jQuery(this).prev().find(\'.cp-picker\').val( \'transparent\' );
-                        }
-                    }); 
-		        } );'
+		$wi_tab = isset( $_GET['wi_tab'] ) ? sanitize_key( wp_unslash( $_GET['wi_tab'] ) ) : '';
+		$wi_needs_color_picker = (
+			isset( $_GET['create'] )
+			|| in_array( $wi_tab, array( 'tab2', 'tab6' ), true )
+			|| ( isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) )
 		);
-		wp_enqueue_editor();
+		if ( $wi_needs_color_picker ) {
+			wp_enqueue_script( 'wp-color-picker' );
+			wp_enqueue_style( 'wp-color-picker' );
+		}
+		if ( ! $wi_dashboard_without_editor_stack ) {
+			wp_enqueue_editor();
+		}
+		if ( $wi_use_lite_editor && 'toplevel_page_webinarignition-dashboard' !== $current_screen->base ) {
+			if ( function_exists( 'wi_enqueue_shared_editor' ) ) {
+				wi_enqueue_shared_editor();
+			}
+		}
 		// Enqueueing Moment.js for date and time management
-		wp_enqueue_script( 'webinarignition_moment', WEBINARIGNITION_URL . 'inc/js/moment/moment-with-locales.min.js', array(), WEBINARIGNITION_VERSION, false );
+		wp_enqueue_script( 'webinarignition_moment', WEBINARIGNITION_URL . 'inc/js/moment/moment-with-locales.min.js', array(), WEBINARIGNITION_VERSION, true );
 		// Enqueueing Moment-Timezone.js for time zone management
-		wp_enqueue_script( 'webinarignition_moment_tz', WEBINARIGNITION_URL . 'inc/js/moment/moment-timezone-with-data-10-year-range.min.js', array(), WEBINARIGNITION_VERSION, false );
+		wp_enqueue_script( 'webinarignition_moment_tz', WEBINARIGNITION_URL . 'inc/js/moment/moment-timezone-with-data-10-year-range.min.js', array( 'webinarignition_moment' ), WEBINARIGNITION_VERSION, true );
 		// Enqueueing custom JavaScript for admin functionality
 
 		$privacy_policy_link    = get_privacy_policy_url();
@@ -78,8 +106,55 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 
 	endif;
 
-	if ( ! empty( $webinar_data ) && ! empty( $webinar_data->webinar_lang ) ) {
-		restore_previous_locale(); }
+	if ( ! empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) && '' === WebinarignitionManager::webinarignition_get_forced_admin_dashboard_locale() ) {
+		WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+	}
+}
+
+// #A302 perf: make the WI admin Google font non-render-blocking. Loading it as media="print" and
+// swapping to media="all" on load keeps the font off the critical rendering path so it no longer
+// delays first paint of the dashboard editor.
+if ( ! function_exists( 'webinarignition_async_google_font' ) ) {
+	function webinarignition_async_google_font( $tag, $handle, $href, $media ) {
+		if ( 'google-font' !== $handle ) {
+			return $tag;
+		}
+		return str_replace( "media='all'", "media='print' onload=\"this.media='all'\"", $tag );
+	}
+	add_filter( 'style_loader_tag', 'webinarignition_async_google_font', 10, 4 );
+}
+
+add_action( 'admin_enqueue_scripts', 'webinarignition_dequeue_dashboard_block_ui_stack', 1000 );
+function webinarignition_dequeue_dashboard_block_ui_stack() {
+	$current_screen = get_current_screen();
+	if (
+		! $current_screen instanceof WP_Screen
+		|| 'toplevel_page_webinarignition-dashboard' !== $current_screen->base
+		|| ( isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) )
+	) {
+		return;
+	}
+
+	foreach ( array( 'wp-core-commands', 'wp-commands', 'wp-components', 'wp-notices', 'wp-core-data', 'wp-data', 'wp-element', 'react-jsx-runtime', 'react-dom', 'react' ) as $handle ) {
+		wp_dequeue_script( $handle );
+	}
+	foreach ( array( 'wp-components', 'wp-commands' ) as $handle ) {
+		wp_dequeue_style( $handle );
+	}
+}
+
+add_action( 'admin_enqueue_scripts', 'webinarignition_dequeue_dashboard_advanced_iframe_stack', 1001 );
+function webinarignition_dequeue_dashboard_advanced_iframe_stack() {
+	$current_screen = get_current_screen();
+	if (
+		! $current_screen instanceof WP_Screen
+		|| 'toplevel_page_webinarignition-dashboard' !== $current_screen->base
+	) {
+		return;
+	}
+
+	wp_dequeue_script( 'ai-js' );
+	wp_dequeue_script( 'ai-external-js' );
 }
 
 

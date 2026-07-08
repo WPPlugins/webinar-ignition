@@ -30,6 +30,81 @@ if ( ! function_exists( 'wi_is_wi_page' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_tawk_is_webinar_room_surface' ) ) {
+	/**
+	 * Live/replay room surfaces where the sidebar toggle sits mid-right (40vh).
+	 *
+	 * @return bool
+	 */
+	function wi_tawk_is_webinar_room_surface() {
+		$page = (string) get_query_var( 'webinarignition_page' );
+		if ( in_array( $page, array( 'webinar', 'replay_custom', 'preview-replay', 'replay_page' ), true ) ) {
+			return true;
+		}
+		if ( isset( $_GET['watch_type'] ) ) {
+			$watch = sanitize_key( wp_unslash( (string) $_GET['watch_type'] ) );
+			if ( in_array( $watch, array( 'live', 'replay' ), true ) ) {
+				return true;
+			}
+		}
+		if ( isset( $_GET['live'] ) && ( isset( $_GET['webinar'] ) || isset( $_GET['webinarignition'] ) ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_tawk_room_widget_nudge_css' ) ) {
+	/**
+	 * Live/replay room: shift site-wide Tawk side-tab up 3cm (sidebar toggle at 40vh).
+	 *
+	 * @return string
+	 */
+	function wi_tawk_room_widget_nudge_css() {
+		return 'body.webinar_page #tawk-min-container,body.webinar_page .tawk-min-container,body.webinar_page #tawk-bubble-container{top:calc(50% - 3cm)!important;transform:translateY(-50%)!important}';
+	}
+}
+
+if ( ! function_exists( 'wi_maybe_add_tawk_room_widget_nudge_css' ) ) {
+	/**
+	 * @param string $style_handle Enqueued WI stylesheet handle.
+	 * @return void
+	 */
+	function wi_maybe_add_tawk_room_widget_nudge_css( $style_handle ) {
+		if ( ! wi_tawk_is_webinar_room_surface() ) {
+			return;
+		}
+		wp_add_inline_style( $style_handle, wi_tawk_room_widget_nudge_css() );
+	}
+}
+
+if ( ! function_exists( 'wi_print_tawk_room_widget_nudge_script' ) ) {
+	/**
+	 * Site-wide tawk.to plugin loads async and can override head CSS; nudge for all visitors.
+	 *
+	 * @return void
+	 */
+	function wi_print_tawk_room_widget_nudge_script() {
+		if ( is_admin() || ! wi_tawk_is_webinar_room_surface() ) {
+			return;
+		}
+		if ( wi_should_suppress_tawk_on_embed_surface() ) {
+			return;
+		}
+		echo '<!-- WI Tawk room nudge (all visitors) -->' . "\n";
+		echo '<script type="text/javascript">' . "\n";
+		echo 'window.Tawk_API=window.Tawk_API||{};' . "\n";
+		echo 'Tawk_API.customStyle={visibility:{desktop:{position:"cr",xOffset:0,yOffset:-113},mobile:{position:"cr",xOffset:0,yOffset:-113}}};' . "\n";
+		echo 'function wiTawkNudgeRoomWidget(){var nodes=document.querySelectorAll("#tawk-min-container,.tawk-min-container,#tawk-bubble-container");for(var i=0;i<nodes.length;i++){var el=nodes[i],cs=window.getComputedStyle(el);if(cs.top&&cs.top.indexOf("50")!==-1){el.style.setProperty("top","calc(50% - 3cm)","important");el.style.setProperty("transform","translateY(-50%)","important");}else{el.style.setProperty("margin-top","-3cm","important");}}}' . "\n";
+		echo 'var wiTawkPrevOnLoad=Tawk_API.onLoad;' . "\n";
+		echo 'Tawk_API.onLoad=function(){if(typeof wiTawkPrevOnLoad==="function"){try{wiTawkPrevOnLoad();}catch(e0){}}try{wiTawkNudgeRoomWidget();}catch(eNudge){}};' . "\n";
+		echo '[0,1200,3500,8000,15000].forEach(function(ms){window.setTimeout(function(){try{wiTawkNudgeRoomWidget();}catch(ePoll){}},ms);});' . "\n";
+		echo '</script>' . "\n";
+	}
+
+	add_action( 'wp_footer', 'wi_print_tawk_room_widget_nudge_script', 5 );
+}
+
 if ( ! function_exists( 'wi_tawk_is_hidden_by_user' ) ) {
 	/**
 	 * Cookie set by the hide pill (24h or forever).
@@ -43,6 +118,45 @@ if ( ! function_exists( 'wi_tawk_is_hidden_by_user' ) ) {
 		$val = sanitize_key( wp_unslash( (string) $_COOKIE['wi_tawk_hide'] ) );
 		return ( '24h' === $val || 'forever' === $val );
 	}
+}
+
+if ( ! function_exists( 'wi_should_suppress_tawk_on_embed_surface' ) ) {
+	/**
+	 * Skip Tawk.to on Advanced iFrame CTA temp pages and other iframe embed loads.
+	 *
+	 * @return bool
+	 */
+	function wi_should_suppress_tawk_on_embed_surface() {
+		if ( function_exists( 'wi_is_advanced_iframe_cta_embed_page' ) && wi_is_advanced_iframe_cta_embed_page() ) {
+			return true;
+		}
+		if ( isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) {
+			$dest = strtolower( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) );
+			if ( 'iframe' === $dest ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_suppress_third_party_tawk_on_cta_embed' ) ) {
+	/**
+	 * Prevent the site-wide tawkto-live-chat plugin from loading inside CTA iframes.
+	 *
+	 * @return void
+	 */
+	function wi_suppress_third_party_tawk_on_cta_embed() {
+		if ( ! wi_should_suppress_tawk_on_embed_surface() ) {
+			return;
+		}
+		global $tawkto;
+		if ( isset( $tawkto ) && is_object( $tawkto ) ) {
+			remove_action( 'wp_footer', array( $tawkto, 'print_embed_code' ) );
+		}
+	}
+
+	add_action( 'template_redirect', 'wi_suppress_third_party_tawk_on_cta_embed', 20 );
 }
 
 if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
@@ -69,15 +183,31 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 			return;
 		}
 
+		if ( wi_should_suppress_tawk_on_embed_surface() ) {
+			return;
+		}
+
 		$embed_url = 'https://embed.tawk.to/60041d64a9a34e36b96d49b5/1es8166a2';
 
 		$label_toggle  = esc_html__( 'Webinar Support-Chat ausblenden', 'webinar-ignition' );
 		$label_24h     = esc_html__( 'Für 24 Stunden', 'webinar-ignition' );
 		$label_forever = esc_html__( 'Für immer', 'webinar-ignition' );
+		$label_support = esc_html__( 'Open support', 'webinar-ignition' );
+
+		$support_url = 'https://webinarignition.tawk.help/';
+
+		$wi_tawk_orange       = '#ff7000';
+		$wi_tawk_orange_hover = '#e56600';
+		$wi_tawk_orange_text  = '#ffffff';
+
+		$nudge_room_widget = ! is_admin() && wi_tawk_is_webinar_room_surface();
 
 		echo '<!-- WI Tawk.to (admin-only) -->' . "\n";
 		echo '<script type="text/javascript">' . "\n";
 		echo 'var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();' . "\n";
+		if ( $nudge_room_widget ) {
+			echo 'Tawk_API.customStyle={visibility:{desktop:{position:"cr",xOffset:0,yOffset:-113},mobile:{position:"cr",xOffset:0,yOffset:-113}}};' . "\n";
+		}
 		echo '(function(){' . "\n";
 		echo 'var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];' . "\n";
 		echo 's1.async=true;' . "\n";
@@ -88,18 +218,41 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 		echo '</script>' . "\n";
 
 		echo '<div id="wi-tawk-hide" class="wi-tawk-hide-pill" style="position:fixed;z-index:2147483646;right:12px;font:13px/1.35 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif">';
-		echo '<button type="button" class="wi-tawk-hide-toggle" data-wi-tawk-toggle style="background:#fff;border:1px solid #c3c4c7;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);color:#1d2327">' . esc_html( $label_toggle ) . ' <span aria-hidden="true">▾</span></button>';
+		echo '<button type="button" class="wi-tawk-hide-toggle" data-wi-tawk-toggle style="background:' . esc_attr( $wi_tawk_orange ) . ';border:1px solid ' . esc_attr( $wi_tawk_orange_hover ) . ';border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12);color:' . esc_attr( $wi_tawk_orange_text ) . '">' . esc_html( $label_toggle ) . ' <span aria-hidden="true">▾</span></button>';
 		echo '<div data-wi-tawk-menu hidden class="wi-tawk-hide-menu" style="margin-top:6px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:4px;display:none;flex-direction:column;min-width:180px">';
 		echo '<button type="button" data-wi-tawk-hide="24h" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . esc_html( $label_24h ) . '</button>';
 		echo '<button type="button" data-wi-tawk-hide="forever" class="wi-tawk-hide-opt" style="text-align:left;background:transparent;border:0;padding:9px 12px;cursor:pointer;border-radius:6px;color:#1d2327;width:100%">' . esc_html( $label_forever ) . '</button>';
-		echo '</div></div>' . "\n";
-		echo '<style>.wi-tawk-hide-opt:hover{background:#f0f0f1!important}.wi-tawk-hide-pill{top:12px} body.admin-bar .wi-tawk-hide-pill,body.wp-admin .wi-tawk-hide-pill{top:calc(32px + 1cm)}</style>' . "\n";
+		echo '</div>';
+		echo '<a data-wi-tawk-fallback hidden href="' . esc_url( $support_url ) . '" target="_blank" rel="noopener" style="display:none;margin-top:6px;background:' . esc_attr( $wi_tawk_orange ) . ';border:1px solid ' . esc_attr( $wi_tawk_orange_hover ) . ';border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px rgba(0,0,0,.12);color:' . esc_attr( $wi_tawk_orange_text ) . ';text-decoration:none">' . esc_html( $label_support ) . '</a>';
+		echo '</div>' . "\n";
+		echo '<style>.wi-tawk-hide-toggle:hover{background:' . esc_attr( $wi_tawk_orange_hover ) . '!important}.wi-tawk-hide-opt:hover{background:#f0f0f1!important}.wi-tawk-hide-pill{top:12px} body.admin-bar .wi-tawk-hide-pill,body.wp-admin .wi-tawk-hide-pill{top:calc(32px + 1cm)}';
+		if ( $nudge_room_widget ) {
+			echo ' ' . wi_tawk_room_widget_nudge_css();
+		}
+		echo '</style>' . "\n";
 		echo '<script type="text/javascript">' . "\n";
 		echo '(function(){' . "\n";
 		echo 'var root=document.getElementById("wi-tawk-hide");' . "\n";
 		echo 'if(!root)return;' . "\n";
 		echo 'var menu=root.querySelector("[data-wi-tawk-menu]");' . "\n";
 		echo 'var toggle=root.querySelector("[data-wi-tawk-toggle]");' . "\n";
+		echo 'var fallback=root.querySelector("[data-wi-tawk-fallback]");' . "\n";
+		echo 'var wiTawkOrangeDefault=' . wp_json_encode( $wi_tawk_orange ) . ';' . "\n";
+		echo 'var wiTawkOrangeHoverDefault=' . wp_json_encode( $wi_tawk_orange_hover ) . ';' . "\n";
+		echo 'function wiTawkRgbToHex(rgb){if(!rgb||rgb.indexOf("rgb")!==0){return rgb||"";}var p=rgb.replace(/[^0-9,]/g,"").split(",");if(p.length<3){return"";}var h=function(n){var x=parseInt(n,10).toString(16);return x.length===1?"0"+x:x;};return"#"+h(p[0])+h(p[1])+h(p[2]);}' . "\n";
+		echo 'function wiTawkDarkenHex(hex,amt){if(!hex||hex.charAt(0)!=="#"){return hex;}var c=hex.slice(1);if(c.length===3){c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];}var n=parseInt(c,16);if(isNaN(n)){return hex;}var r=Math.max(0,(n>>16)-amt),g=Math.max(0,((n>>8)&255)-amt),b=Math.max(0,(n&255)-amt);return"#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}' . "\n";
+		echo 'function wiTawkApplyPillColor(bg){if(!bg){return;}var pill=root.querySelector(".wi-tawk-hide-toggle");var fb=root.querySelector("[data-wi-tawk-fallback]");var hover=wiTawkDarkenHex(bg,18)||wiTawkOrangeHoverDefault;[pill,fb].forEach(function(el){if(!el){return;}el.style.background=bg;el.style.borderColor=hover;el.style.color="#ffffff";});}' . "\n";
+		echo 'function wiTawkSyncPillColor(){var selectors=["#tawk-bubble-container .tawk-button","#tawk-bubble-container",".tawk-min-container .tawk-button",".tawk-min-container",".tawk-button-circle",".tawk-button"];var bg="";for(var s=0;s<selectors.length&&!bg;s++){var nodes=document.querySelectorAll(selectors[s]);for(var i=0;i<nodes.length;i++){var cs=window.getComputedStyle(nodes[i]);var c=cs&&cs.backgroundColor?wiTawkRgbToHex(cs.backgroundColor):"";if(c&&c!=="#000000"&&c!=="#ffffff"){bg=c;break;}}}wiTawkApplyPillColor(bg||wiTawkOrangeDefault);}' . "\n";
+		echo 'wiTawkSyncPillColor();window.setTimeout(wiTawkSyncPillColor,1200);window.setTimeout(wiTawkSyncPillColor,3500);' . "\n";
+		echo 'var fallbackTimer=window.setTimeout(function(){if(fallback&&!(window.Tawk_API&&typeof Tawk_API.hideWidget==="function")){fallback.removeAttribute("hidden");fallback.style.display="inline-block";}},7000);' . "\n";
+		echo 'window.Tawk_API=window.Tawk_API||{};' . "\n";
+		echo 'var prevOnLoad=Tawk_API.onLoad;' . "\n";
+		echo 'function wiTawkNudgeRoomWidget(){var nodes=document.querySelectorAll("#tawk-min-container,.tawk-min-container,#tawk-bubble-container");for(var i=0;i<nodes.length;i++){var el=nodes[i],cs=window.getComputedStyle(el);if(cs.top&&cs.top.indexOf("50")!==-1){el.style.setProperty("top","calc(50% - 3cm)","important");el.style.setProperty("transform","translateY(-50%)","important");}else{el.style.setProperty("margin-top","-3cm","important");}}}' . "\n";
+		echo 'Tawk_API.onLoad=function(){if(typeof prevOnLoad==="function"){try{prevOnLoad();}catch(e0){}}if(fallbackTimer){window.clearTimeout(fallbackTimer);}if(fallback){fallback.setAttribute("hidden","hidden");fallback.style.display="none";}try{wiTawkSyncPillColor();}catch(eColor){}';
+		if ( $nudge_room_widget ) {
+			echo 'try{wiTawkNudgeRoomWidget();}catch(eNudge){}';
+		}
+		echo '};' . "\n";
 		echo 'if(toggle&&menu){toggle.addEventListener("click",function(e){e.preventDefault();var open=menu.hasAttribute("hidden");if(open){menu.removeAttribute("hidden");menu.style.display="flex";}else{menu.setAttribute("hidden","hidden");menu.style.display="none";}});}' . "\n";
 		echo 'function wiTawkApplyHide(mode){' . "\n";
 		echo 'var maxAge=(mode==="forever")?(60*60*24*3650):(60*60*24);' . "\n";

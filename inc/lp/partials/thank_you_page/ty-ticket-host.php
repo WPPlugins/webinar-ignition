@@ -28,9 +28,9 @@ $uid    = wp_unique_id( $prefix );
 			<img src="<?php echo esc_url($assets . 'images/host-mic.png'); ?>" />
 		</div>
 		<div class="tyTicketInfoCopy">
-			<b><?php webinarignition_display( $webinar_data->ty_ticket_host, __( 'Host', 'webinar-ignition' ) ); ?></b>
+			<b><?php webinarignition_display( $webinar_data->ty_ticket_host, _x( 'Host', 'user_journey', 'webinar-ignition' ) ); ?></b>
 			<div class="tyTicketInfoNewHeadline">
-				<?php webinarignition_display( $webinar_data->ty_webinar_option_custom_host, __( 'Your Name Here', 'webinar-ignition' ) ); ?>
+				<?php webinarignition_display( $webinar_data->ty_webinar_option_custom_host, _x( 'Your host name', 'user_journey', 'webinar-ignition' ) ); ?>
 			</div>
 		</div>
 		<?php
@@ -40,9 +40,9 @@ $uid    = wp_unique_id( $prefix );
 			<img src="<?php echo esc_url($assets . 'images/host-mic.png'); ?>" />
 		</div>
 		<div class="tyTicketInfoCopy">
-			<b><?php esc_html_e( 'Host', 'webinar-ignition' ); ?>:</b>
+			<b><?php echo esc_html_x( 'Host', 'user_journey', 'webinar-ignition' ); ?>:</b>
 			<div class="tyTicketInfoNewHeadline">
-				<?php webinarignition_display( $webinar_data->webinar_host, __( 'Host name', 'webinar-ignition' ) ); ?>
+				<?php webinarignition_display( $webinar_data->webinar_host, _x( 'Your host', 'user_journey', 'webinar-ignition' ) ); ?>
 			</div>
 		</div>
 		<?php

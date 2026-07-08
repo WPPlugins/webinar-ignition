@@ -65,19 +65,21 @@ function webinarignition_dashboard() {
             wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $_wi_first ) );
             exit;
         }
-        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars=1' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
         exit;
     }
     $create = ( isset( $_GET['create'] ) ? sanitize_text_field( wp_unslash( $_GET['create'] ) ) : null );
     // Sanitize as plain text
-    $webinars = ( isset( $_GET['webinars'] ) ? sanitize_textarea_field( wp_unslash( $_GET['webinars'] ) ) : null );
-    // For larger text
+    if ( isset( $_GET['webinars'] ) && !isset( $_GET['id'] ) && !isset( $_GET['create'] ) ) {
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
+        exit;
+    }
     if ( $id > 0 ) {
         global $wpdb;
         $_wi_table = $wpdb->prefix . 'webinarignition';
         $_wi_row_id = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$_wi_table} WHERE ID = %d LIMIT 1", $id ) );
         if ( !$_wi_row_id ) {
-            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
             exit;
         }
     }
@@ -85,6 +87,13 @@ function webinarignition_dashboard() {
     // --------------------------------------------------------------------------------------
     webinarIgnition_dbug();
     // --------------------------------------------------------------------------------------
+    $wi_dashboard_locale_webinar = null;
+    if ( $id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+        $wi_dashboard_locale_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+        if ( !empty( $wi_dashboard_locale_webinar ) ) {
+            WebinarignitionManager::webinarignition_arm_admin_dashboard_locale( $wi_dashboard_locale_webinar );
+        }
+    }
     // Universal Variables
     $sitePath = WEBINARIGNITION_URL;
     // UI FRAMEWORK
@@ -113,9 +122,18 @@ function webinarignition_dashboard() {
     $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
     $statusCheck->name = '';
     $webinarignition_dashboard_link = admin_url( '?page=webinarignition-dashboard' );
+    $wi_is_webinars_list_view = 0 === $id && !isset( $create );
+    $wi_show_freemius_account = false;
+    if ( webinarignition_fs()->is__premium_only() && function_exists( 'webinarignition_fs' ) && !webinarignition_fs()->is_pending_activation() && webinarignition_fs()->is_registered() ) {
+        $wi_show_freemius_account = $statusCheck && !empty( $statusCheck->account_url );
+    }
+    $wi_show_manage_license = $statusCheck && !(empty( $statusCheck ) || '' === $statusCheck->switch || !empty( $statusCheck->is_fs ) || empty( $statusCheck->keyused ));
+    $wi_success_rail_partial = ( defined( 'WEBINARIGNITION_PATH' ) ? WEBINARIGNITION_PATH . 'UI/partials/webinars-success-rail.php' : '' );
     ?>
 	<div id="mWrapper">
-		<div id="mHeader" style="background-color: #353337;">
+		<div id="mHeader"<?php 
+    echo ( $wi_is_webinars_list_view ? ' class="wi-header--webinars-list"' : '' );
+    ?> style="background-color: #353337;">
 			<div id="mLogo">
 				<div class="webinar_logo_license_cont">
 					<div class="mLogoIMG">
@@ -130,11 +148,10 @@ function webinarignition_dashboard() {
 
 					<?php 
     ?>
-					
+
 				</div>
 				<?php 
-    if ( $statusCheck && (empty( $statusCheck ) || $statusCheck->switch == '' || !empty( $statusCheck->is_fs ) || empty( $statusCheck->keyused )) ) {
-    } else {
+    if ( $wi_show_manage_license ) {
         $is_freemius_not_registered = !empty( $statusCheck->reconnect_url ) && !$statusCheck->is_registered;
         if ( $is_freemius_not_registered ) {
             ?>
@@ -174,22 +191,49 @@ function webinarignition_dashboard() {
         esc_html_e( 'Manage license', 'webinar-ignition' );
         ?>
 						</button>
-						<?php 
+				<?php 
     }
-    //end if
     ?>
 				<div class="wi-head-btns-wrap">
-
 				<?php 
+    if ( $wi_show_freemius_account ) {
+        ?>
+						<a href="<?php 
+        echo esc_url( $statusCheck->account_url );
+        ?>" class="btn btn-primary mSupport" title="<?php 
+        esc_html_e( 'License bought after 01/2021', 'webinar-ignition' );
+        ?>">
+							<i class="icon-user" style="margin-right: 5px;"></i>
+							Freemius <?php 
+        esc_html_e( 'Account', 'webinar-ignition' );
+        ?>
+						</a>
+				<?php 
+    }
     ?>
-
 				<a href="<?php 
     echo esc_url( get_admin_url() . 'admin.php?page=webinarignition_support' );
     ?>" class="btn btn-primary mSupport"><i class="icon-question-sign" style="margin-right: 5px;"></i> <?php 
     esc_html_e( 'Solution Center', 'webinar-ignition' );
     ?></a>
 				</div>
+				<?php 
+    if ( $wi_show_manage_license ) {
+        ?>
 			</div>
+				<?php 
+    }
+    ?>
+			</div>
+			<?php 
+    if ( $wi_is_webinars_list_view && $wi_success_rail_partial && is_readable( $wi_success_rail_partial ) ) {
+        ?>
+				<?php 
+        include $wi_success_rail_partial;
+        ?>
+			<?php 
+    }
+    ?>
 		</div>
 
 		<div id="container">
@@ -199,15 +243,16 @@ function webinarignition_dashboard() {
         include 'editapp.php';
     } elseif ( isset( $create ) ) {
         include 'create.php';
-    } elseif ( isset( $webinars ) ) {
-        include 'webinars-list.php';
     } else {
-        include 'dash.php';
+        include 'webinars-list.php';
     }
     ?>
 
 		</div>
 	</div>
 	<?php 
+    if ( !empty( $wi_dashboard_locale_webinar ) ) {
+        WebinarignitionManager::webinarignition_restore_locale( $wi_dashboard_locale_webinar );
+    }
     // END
 }

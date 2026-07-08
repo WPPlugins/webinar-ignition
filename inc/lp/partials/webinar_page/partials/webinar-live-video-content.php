@@ -81,7 +81,7 @@ if ( isset( $webinar_data->webinar_video_type_toggle ) && $webinar_data->webinar
                     <div class="youtube-mute-controls" data-wi-youtube-player-id="' . esc_attr( $unique_id ) . '" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; display: flex; align-items: center; justify-content: center; pointer-events: none;">
                         <div class="loading-indicator" style="display: none; color: white; font-size: 18px; margin-bottom: 20px; pointer-events: none;">Loading...</div>
                         <button type="button" class="mute-unmute-btn button addedArrow wiButton wiButton-block wiButton-lg wi-fse-primary-cta wp-block-button__link" id="btn-' . $unique_id . '" style="display: none; pointer-events: auto;">
-                            <span class="mute-icon">Audio On</span>
+                            <span class="mute-icon">' . esc_html__( 'Click for sound', 'webinar-ignition' ) . '</span>
                         </button>
                         <button type="button" class="unmute-btn wi-youtube-mute-fab" id="unmute-btn-' . $unique_id . '" style="display: none; pointer-events: auto;">
                             <span class="unmute-icon"><img src="' . esc_url( $assets . 'images/mute.svg' ) . '" alt="" /></span>

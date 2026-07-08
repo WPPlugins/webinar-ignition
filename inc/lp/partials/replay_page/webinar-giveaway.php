@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 $prefix = 'webinarInfo-';
 $uid = wp_unique_id( $prefix );
 
-if ( 'hide' !== trim($webinar_data->webinar_giveaway_toggle) ) {
+if ( wi_webinar_giveaway_is_visible( $webinar_data ) ) {
 	?>
 	<div id="<?php echo esc_attr( $uid ); ?>" class="webinarQA webinarGivaway webinarGivaway-<?php echo esc_attr( $webinarId ); ?>">
 		<div class="webinarTopBar">

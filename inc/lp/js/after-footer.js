@@ -130,6 +130,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (String((window.webinarData && window.webinarData.webinarSwitch) || '').toLowerCase() !== 'live') {
                             return;
                         }
+                        if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search)) {
+                            return;
+                        }
                         var urls = (window.webinarData && window.webinarData.masterSwitchUrls) || {};
                         var target = urls.live || '';
                         if (target && window.location.href.replace(/\/$/, '') !== target.replace(/\/$/, '')) {
@@ -265,7 +268,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	function wiTyApplyMasterSwitchLive() {
 		var onTySurface = /[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search);
-		if (onTySurface && !wiTyAutoOpenEnabled()) {
+		if (onTySurface) {
 			$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
 			$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
 			if ($('#webinarBTNNN').length) {

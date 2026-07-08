@@ -24,7 +24,7 @@ if ( ! function_exists( 'wi_theme_can_render_gb_content' ) ) {
 			$cached = 'fse';
 			return $cached;
 		}
-		if ( function_exists( 'wp_theme_has_theme_json' ) && wp_theme_has_theme_json() ) {
+		if ( function_exists( 'wp_theme_has_theme_json' ) && call_user_func( 'wp_theme_has_theme_json' ) ) {
 			$cached = 'classic_gb';
 			return $cached;
 		}
@@ -513,37 +513,7 @@ if ( ! function_exists( 'wi_campaign_hcr_room_descriptor' ) ) {
 	 * @return array{ has_hcr: bool, page_id: int, renderer: string }
 	 */
 	function wi_campaign_hcr_room_descriptor( $campaign_id ) {
-		$campaign_id = (int) $campaign_id;
-		$empty       = array( 'has_hcr' => false, 'page_id' => 0, 'renderer' => 'legacy' );
-		if ( $campaign_id <= 0 ) {
-			return $empty;
-		}
-		$transient_key = 'wi_hcr_desc_' . $campaign_id;
-		$cached        = get_transient( $transient_key );
-		if ( is_array( $cached ) ) {
-			return $cached;
-		}
-		$pages = get_posts( array( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			'post_type'   => 'page',
-			'post_status' => 'any',
-			'fields'      => 'ids',
-			'numberposts' => 1,
-			'meta_query'  => array(
-				array( 'key' => '_wi_high_capacity_gb_room', 'value' => '1' ),
-				array( 'key' => '_wi_high_capacity_gb_campaign_id', 'value' => (string) $campaign_id, 'compare' => '=' ),
-			),
-		) );
-		if ( empty( $pages ) ) {
-			set_transient( $transient_key, $empty, 5 * MINUTE_IN_SECONDS );
-			return $empty;
-		}
-		$page_id  = (int) $pages[0];
-		$renderer = function_exists( 'wi_hcr_resolve_room_version' )
-			? wi_hcr_resolve_room_version( $page_id, $campaign_id )
-			: (string) get_option( 'webinarignition_hcr_room_version', 'legacy' );
-		$result = array( 'has_hcr' => true, 'page_id' => $page_id, 'renderer' => $renderer );
-		set_transient( $transient_key, $result, 5 * MINUTE_IN_SECONDS );
-		return $result;
+		return array( 'has_hcr' => false, 'page_id' => 0, 'renderer' => 'legacy' );
 	}
 }
 
@@ -581,13 +551,6 @@ if ( ! function_exists( 'wi_admin_campaign_type_badge_label' ) ) {
 		$custom_sc_suffix = $has_custom_sc ? ' + ' . __( 'Custom SC', 'webinar-ignition' ) : '';
 
 		if ( 'gb' === $type ) {
-			$hcr = wi_campaign_hcr_room_descriptor( $campaign_id );
-			if ( ! empty( $hcr['has_hcr'] ) ) {
-				$hcr_label = ( 'new' === $hcr['renderer'] )
-					? __( 'HCR', 'webinar-ignition' )
-					: __( 'HCR Legacy', 'webinar-ignition' );
-				return __( 'GB', 'webinar-ignition' ) . $custom_sc_suffix . ' + ' . $hcr_label;
-			}
 			return __( 'GB', 'webinar-ignition' ) . $custom_sc_suffix;
 		}
 
@@ -700,6 +663,19 @@ if ( ! function_exists( 'wi_post_is_linked_wi_campaign_page' ) ) {
 		if ( $post_id <= 0 ) {
 			return false;
 		}
+		$gb_room_cid = (int) get_post_meta( $post_id, '_wi_gb_modern_room_edit_page', true );
+		if ( $gb_room_cid > 0 && ( empty( $candidates ) || in_array( $gb_room_cid, $candidates, true ) ) ) {
+			return true;
+		}
+		if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
+			$hcr_cid = (int) get_post_meta( $post_id, '_wi_high_capacity_gb_campaign_id', true );
+			if ( $hcr_cid < 1 ) {
+				$hcr_cid = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+			}
+			if ( $hcr_cid > 0 && ( empty( $candidates ) || in_array( $hcr_cid, $candidates, true ) ) ) {
+				return true;
+			}
+		}
 		global $wpdb;
 		$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
@@ -717,6 +693,9 @@ if ( ! function_exists( 'wi_post_is_linked_wi_campaign_page' ) ) {
 				continue;
 			}
 			if ( wi_campaign_data_links_post_id( $data, $post_id ) ) {
+				return true;
+			}
+			if ( function_exists( 'wi_post_is_linked_thankyou_for_campaign' ) && wi_post_is_linked_thankyou_for_campaign( $post_id, $data ) ) {
 				return true;
 			}
 		}

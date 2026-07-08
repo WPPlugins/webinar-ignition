@@ -1,10 +1,10 @@
 === WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
 Contributors: Tobias_Conrad, Freemius
 Tags: live webinar, meeting, webinar, webinar registration, video conference, evergreen webinar
-Requires at least: 5.0
+Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.13.68
+Stable tag: 4.15.93
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -328,6 +328,76 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
+= 4.15 — July 2026 =
+
+**4.13.68 → 4.15.93** — One modern live room for everyone, reminder status you can trust in admin, and a calmer path from signup through email to the room.
+
+= Why this release (and why stay on the latest version) =
+
+**What's in it for you:** We do not only fix code in the abstract. We run your funnel on the hosting stacks real customers use.
+
+* **Multiserver journey testing** — Each release line is checked on five common stacks before we call it ready: Cloudways (Nginx-Apache mix), classic Apache, LiteSpeed and OpenLiteSpeed, Microsoft IIS and ASP.NET, and WordPress.com-style Nginx hosting. Registration, thank-you, calendar links, notifications, plugin install and upload, export, and the live room should feel the same on your server, not only on ours.
+* **Fixes land in the current version** — Lead export, CTAs, reminders, and room behavior improve in the latest release first. If something still works on an older build but breaks on yours, updating is usually the fastest way to get the fix that is already shipped.
+* **Your funnel in the foreground** — We care about the path your attendees take: sign up, confirm, add to calendar, join, buy. Tell us where that path sticks on the **latest** version and we can reproduce it, fix it, and ship it in the next update.
+
+= Update with us =
+
+**Hand in hand:** Update to the latest version, then talk to us.
+
+We are here for questions, ideas, and concrete funnel feedback through the built-in chat in the WebinarIgnition admin ([joinwi.com](https://joinwi.com)). When you run the current release, we test the same build you run, respond faster, and can turn your input into the next update. The version you stay on is the version we can improve together.
+
+= Before you go live =
+
+* **Modern live room only** — The legacy hardcoded room is gone. Every attendee lands in the same modern room you preview from admin.
+* **Admin preview matches the room** — Hardcoded-campaign preview opens the modern room so what you rehearse is what attendees see.
+* **Open. Edit. Publish.** — Published/Draft shows right away. Jump between webinar tabs before the heavy dashboard scripts finish loading.
+* **Editors when you click, not before** — Rich-text fields load on the tab you open, so routine edits feel lighter.
+* **TinyMCE when you expect it** — Email and CTA editors open reliably when you click into content tabs.
+* **Drafts that save faster** — Shortcode registration pages publish before linking, with clear saving feedback on link buttons.
+* **Setup that guides, not nags** — Readiness stays green. Optional yellow tips recommend page cache and clearer mail checks as your audience grows.
+* **AI content stays production-safe** — Staging and localhost URLs are stripped when you save AI-generated pages; safer JSON handling in the AI wizard.
+* **CSV import** — Respects your canonical sender settings on import.
+* **Webinar list opens cleanly** — Default list URL without confusing query parameters.
+
+= In the live room =
+
+**Works automatically. Nothing to reconfigure.**
+
+* **Room for more attendees** — Offers and interactions load leaner so you can grow past small test groups without the page stuttering when you drop a CTA.
+* **Every offer feels 1:1** — Registration data flows into live CTAs. Names and custom fields appear inside offers, not only in emails.
+* **CTA stack** — Sidebar and overlay CTAs stay usable on desktop and mobile without fighting the player layout.
+* **Questions do not get lost** — Two-way Q&A, chat refresh without a full reload, brand-colored bubbles, and a roomier chat area.
+* **Live console cleanup** — Delete-message and CTA controls behave reliably; fewer console errors during your webinar.
+* **Debug noise removed** — Localhost debug ingest no longer loads in the participant live room.
+* **Mobile sidebar that behaves** — Evergreen checkout toggles stay on the edge thumbs expect, on phones and desktop alike.
+* **Video and sound when it matters** — Clearer unmute behavior on embedded streams and block-theme thank-you pages.
+
+= After signup, mail and follow-up =
+
+* **Thank-you and calendar after signup** — Registration sends attendees to the confirmation page with working Add to calendar links when the webinar is in countdown. Google Calendar and download links stay visible until the host goes live.
+* **Confirmation email timing** — Mail Tab 8 explains when the five-minute live window skips the confirmation email, so you know what attendees receive.
+* **Confirmation email delivery** — Sign-up confirmation sends reliably on Apache, IIS, LiteSpeed, Cloudways, and WordPress.com-style hosting. Works automatically after update.
+* **Reminder sends on schedule** — Auto-Cron and an optional one-minute WI cron in setup preflight help automated reminders go out without manual server setup.
+* **Live reminder slots 4 and 5** — Same predictable rules as slots 1–3; only the offset differs (+1 hour / +1 day).
+* **Reminder timing** — Evergreen and live reminders skip only when someone registers after the slot send time (plus grace), not by calendar day alone. Custom date/time offsets behave predictably.
+* **Evergreen reminders for new leads** — New leads are included in automated reminder sends again, even when lead status was still empty at signup.
+* **Reminder status you can trust** — Tab 8 shows **Queued**, **Sent**, or **Failed** per slot (with a clear reason when something did not send). Preflight and wave stats follow the same delivery-first model.
+* **Know why mail failed** — Preflight separates delivery problems from sender-identity mismatches, so you fix the right thing first.
+* **Right time in every inbox** — Evergreen signup timezone, thank-you display, and reminder mail dates stay in sync with what people registered for.
+* **Mail queue keeps moving** — Reminder scheduling runs more reliably in the background without manual babysitting.
+
+**Check:** Send one test reminder after updating and confirm Tab 8 shows **Sent** when your mail plugin delivered — and that the join button and date look right for your next webinar.
+
+= Peace of mind =
+
+* **Install and update on your stack** — Plugin upload and replace through wp-admin is verified on Apache, IIS, LiteSpeed, Cloudways, and WordPress.com-style hosting before each release line ships.
+* **Registration and thank-you polish** — Footer, thank-you, and hardcoded notices render consistently across builders and block themes.
+* **Renotify banner** — Hides when there are zero leads to re-notify.
+* **Test URLs do not go live** — AI import keeps private and staging links off production registration pages.
+* **Checkout links stay clean** — Empty coupon fragments no longer clutter CTA checkout iframes.
+* **Cleaner admin screens** — Settings, webhooks, and general settings open without PHP notices in the way.
+* **Update without surprises** — WordPress.org quality standards, security hardening, and an updated Freemius SDK under the hood. Works automatically.
+
 = 4.13.18 - 4.13.68, 15 June 2026 =
 
 **4.13.17 → 4.13.68** — Evergreen registration and the live room work more smoothly on phones and under load. Fixed and delayed evergreen dates show clearly, instant registrations reach the right page faster, and sidebar offers stay usable in the Modern room.
@@ -533,7 +603,19 @@ Thanks for using WebinarIgnition!
 
 == UPGRADE NOTICE ==
 
+= 4.15.15 =
+
+Live reminder slots 4 and 5 now follow the same timing rules as slots 1–3. Works automatically after update.
+
+= 4.15.13 =
+
+Reminder skips now follow your offset and registration time only — not same-day rules. Evergreen cron includes new leads again. Works automatically after update.
+
+= 4.15 =
+
+Modern live room only, clearer reminder status in Mail Tab 8 (Queued / Sent / Failed), live-room and mail fixes since 4.13.68. After updating, run one registration → thank-you → join test and check Tab 8 on your next webinar. No settings changes required.
+
 = 4.13.68 =
 
-Evergreen fixed/delayed registration, mobile live-room sidebar offers, and instant-access routing are more reliable. Update for a smoother participant journey — no settings changes required.
+Evergreen fixed/delayed registration, mobile live-room sidebar offers, and instant-access routing are more reliable. Update for a smoother participant journey. No settings changes required.
 

@@ -142,6 +142,9 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 
 							</div>
 						</div>
+						<button type="button" id="wi-videojs-mute-toggle" class="wi-videojs-mute-toggle" style="display:none;" aria-pressed="false" aria-label="<?php 
+        echo esc_attr__( 'Mute webinar audio', 'webinar-ignition' );
+        ?>"></button>
 						<div class="autoWebinarLoading"
 							style="z-index: 888888; background-color: rgba(0, 0, 0, 0.8); width: 100%; position:absolute; display: none">
 

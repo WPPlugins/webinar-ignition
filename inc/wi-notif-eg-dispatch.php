@@ -257,7 +257,21 @@ function wi_notif_eg_dispatch_chunk_handler( $args ) {
 				break;
 			}
 		}
-		if ( null === $slot_ts || $lead_now < $slot_ts - $early_s ) {
+		if ( null === $slot_ts ) {
+			continue;
+		}
+		$live_ts = null;
+		$live_val = $lead->date_picked_and_live ?? '';
+		if ( '' !== trim( (string) $live_val ) ) {
+			foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $fmt ) {
+				$dt_live = DateTimeImmutable::createFromFormat( $fmt, trim( (string) $live_val ), $dtz );
+				if ( $dt_live instanceof DateTimeImmutable ) {
+					$live_ts = $dt_live->getTimestamp();
+					break;
+				}
+			}
+		}
+		if ( $lead_now < $slot_ts - $early_s ) {
 			continue;
 		}
 		if ( in_array( (string) ( $lead->{$check_col} ?? '' ), array( 'sent', 'skipped' ), true ) ) {

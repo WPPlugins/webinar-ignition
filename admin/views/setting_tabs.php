@@ -4,7 +4,7 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 $tab = sanitize_text_field( filter_input( INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS ) );
-$active_tab = $tab ?? 'general';
+$active_tab = ( is_string( $tab ) && '' !== $tab ? $tab : 'general' );
 $tab_url = add_query_arg( 'page', 'webinarignition_settings', admin_url( 'admin.php' ) );
 $site_url = get_site_url();
 $statusCheck = new stdClass();

@@ -554,7 +554,7 @@ function wi_setup_checklist_preflight_hint_html( $webinar_id ) {
 	$pct_span    = '<span id="wi-setup-preflight-pct" data-wi-preflight-threshold="' . esc_attr( (string) $threshold ) . '">' . esc_html( $pct_display ) . '</span>';
 	return sprintf(
 		/* translators: 1: preflight threshold (e.g. 90%), 2: current preflight percentage (may include HTML span). */
-		__( 'Preflight needs to be over %1$s to complete this step. At the moment it is %2$s.', 'webinar-ignition' ),
+		_x( 'Get Preflight above %1$s so mail and reminders are ready — right now it is %2$s.', 'admin_marketing', 'webinar-ignition' ),
 		'90%',
 		$pct_span
 	);
@@ -728,13 +728,13 @@ function wi_setup_checklist_live_demo_links() {
 function wi_setup_checklist_live_webinars_hint_html() {
 	$links = wi_setup_checklist_live_demo_links();
 	if ( count( $links ) < 2 ) {
-		return esc_html__( 'Ask questions, get solutions and ideas — join our live webinars anytime.', 'webinar-ignition' );
+		return esc_html_x( 'Ask questions, get solutions and ideas — join our live webinars anytime.', 'admin_marketing', 'webinar-ignition' );
 	}
 	$en_link = '<a href="' . esc_url( $links[0]['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $links[0]['label'] ) . '</a>';
 	$de_link = '<a href="' . esc_url( $links[1]['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $links[1]['label'] ) . '</a>';
 	$html    = sprintf(
 		/* translators: 1: Thursday English link, 2: Wednesday German link */
-		__( 'Ask questions, get solutions and ideas — join our live webinars anytime: %1$s, %2$s.', 'webinar-ignition' ),
+		_x( 'Ask questions, get solutions and ideas — join our live webinars anytime: %1$s, %2$s.', 'admin_marketing', 'webinar-ignition' ),
 		$en_link,
 		$de_link
 	);
@@ -758,13 +758,13 @@ function wi_setup_checklist_live_webinars_hint_html() {
 function wi_setup_checklist_complete_live_hint_html() {
 	$links = wi_setup_checklist_live_demo_links();
 	if ( count( $links ) < 2 ) {
-		return esc_html__( 'Share your webinar live and get first leads. — join our live webinars anytime.', 'webinar-ignition' );
+		return esc_html_x( 'Share your webinar live and get first leads. — join our live webinars anytime.', 'admin_marketing', 'webinar-ignition' );
 	}
 	$en_link = '<a href="' . esc_url( $links[0]['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $links[0]['label'] ) . '</a>';
 	$de_link = '<a href="' . esc_url( $links[1]['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $links[1]['label'] ) . '</a>';
 	$html    = sprintf(
 		/* translators: 1: Thursday English link, 2: Wednesday German link */
-		__( 'Share your webinar live and get first leads. — join our live webinars anytime: %1$s, %2$s.', 'webinar-ignition' ),
+		_x( 'Share your webinar live and get first leads. — join our live webinars anytime: %1$s, %2$s.', 'admin_marketing', 'webinar-ignition' ),
 		$en_link,
 		$de_link
 	);
@@ -927,13 +927,15 @@ function wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_da
 	}
 
 	$saved = 0;
-	if ( function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
-		$saved = (int) wi_get_default_registration_page_id_for_campaign( $webinar_id );
-	} else {
-		$saved = isset( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
+	if ( isset( $webinar_data->default_registration_page ) ) {
+		$saved = absint( $webinar_data->default_registration_page );
 		if ( $saved > 0 && 'page' !== get_post_type( $saved ) ) {
 			$saved = 0;
 		}
+	} elseif ( function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
+		$saved = (int) wi_get_default_registration_page_id_for_campaign( $webinar_id );
+	} else {
+		$saved = 0;
 	}
 
 	if ( null === $allowed_page_ids ) {
@@ -947,8 +949,11 @@ function wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_da
 		$template_active = wi_get_registration_template_active_ids( $webinar_id, $webinar_data );
 		if ( ! empty( $template_active ) ) {
 			if ( ! empty( $allowed_page_ids ) ) {
+				$template_ids          = wi_get_registration_template_page_ids( $webinar_id, $webinar_data );
+				$non_template_allowed = array_values( array_diff( $allowed_page_ids, $template_ids ) );
 				$intersect = array_values( array_intersect( $allowed_page_ids, $template_active ) );
 				$allowed_page_ids = ! empty( $intersect ) ? $intersect : $template_active;
+				$allowed_page_ids = array_values( array_unique( array_merge( $allowed_page_ids, $non_template_allowed ) ) );
 			} else {
 				$allowed_page_ids = $template_active;
 			}
@@ -993,14 +998,21 @@ function wi_sync_registration_templates_selection( $webinar_id, $active_ids, $de
 	if ( empty( $template_ids ) ) {
 		return $webinar_data;
 	}
+	$existing = isset( $webinar_data->custom_registration_page )
+		? array_values( array_filter( array_map( 'absint', (array) $webinar_data->custom_registration_page ) ) )
+		: array();
+	$non_template = array_values( array_diff( $existing, $template_ids ) );
+	if ( function_exists( 'wi_campaign_filter_registration_selection_page_ids' ) ) {
+		$non_template = wi_campaign_filter_registration_selection_page_ids( $non_template );
+	}
 	$active_ids = array_values( array_intersect( array_map( 'absint', (array) $active_ids ), $template_ids ) );
 	if ( empty( $active_ids ) ) {
 		$active_ids = array( (int) end( $template_ids ) );
 	}
 	$default_page_id = absint( $default_page_id );
-	if ( $default_page_id <= 0 || ! in_array( $default_page_id, $active_ids, true ) ) {
+	if ( $default_page_id <= 0 || ( ! in_array( $default_page_id, $active_ids, true ) && ! in_array( $default_page_id, $non_template, true ) ) ) {
 		$saved_default = isset( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
-		$default_page_id = ( $saved_default > 0 && in_array( $saved_default, $active_ids, true ) ) ? $saved_default : ( function_exists( 'wi_pick_last_campaign_registration_page_id' ) ? wi_pick_last_campaign_registration_page_id( $active_ids, $webinar_id ) : (int) end( $active_ids ) );
+		$default_page_id = ( $saved_default > 0 && ( in_array( $saved_default, $active_ids, true ) || in_array( $saved_default, $non_template, true ) ) ) ? $saved_default : ( function_exists( 'wi_pick_last_campaign_registration_page_id' ) ? wi_pick_last_campaign_registration_page_id( $active_ids, $webinar_id ) : (int) end( $active_ids ) );
 	}
 	foreach ( $template_ids as $page_id ) {
 		$new_status = in_array( $page_id, $active_ids, true ) ? 'publish' : 'draft';
@@ -1012,13 +1024,6 @@ function wi_sync_registration_templates_selection( $webinar_id, $active_ids, $de
 				)
 			);
 		}
-	}
-	$existing = isset( $webinar_data->custom_registration_page )
-		? array_values( array_filter( array_map( 'absint', (array) $webinar_data->custom_registration_page ) ) )
-		: array();
-	$non_template = array_values( array_diff( $existing, $template_ids ) );
-	if ( function_exists( 'wi_campaign_filter_registration_selection_page_ids' ) ) {
-		$non_template = wi_campaign_filter_registration_selection_page_ids( $non_template );
 	}
 	$webinar_data->custom_registration_page  = array_values( array_unique( array_merge( $non_template, $active_ids ) ) );
 	$webinar_data->default_registration_page = (string) $default_page_id;
@@ -1143,7 +1148,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		array(
 			'id'          => 'registration',
 			'label'       => __( 'Registration pages reviewed', 'webinar-ignition' ),
-			'hint'        => __( 'Check which templates stay live (you can use one, two, or all three). Pick one default fallback page for wrong links or late arrivals.', 'webinar-ignition' ),
+			'hint'        => _x( 'Pick which registration pages stay live and one fallback for broken links — a quick check saves confusion on launch day.', 'admin_marketing', 'webinar-ignition' ),
 			'group'       => 'required',
 			'done'        => ! empty( $manual_done['registration'] ),
 			'auto_done'   => wi_setup_checklist_item_auto_done( 'registration', $webinar_data ),
@@ -1161,7 +1166,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		array(
 			'id'      => 'thankyou',
 			'label'   => __( 'Thank-you page reviewed', 'webinar-ignition' ),
-			'hint'    => __( 'Check the confirmation message and links after someone signs up.', 'webinar-ignition' ),
+			'hint'    => _x( 'Open your thank-you page once as if you had just signed up — you will see whether the message and links feel clear and welcoming.', 'admin_marketing', 'webinar-ignition' ),
 			'group'   => 'required',
 			'done'    => ! empty( $manual_done['thankyou'] ),
 			'auto_done' => wi_setup_checklist_item_auto_done( 'thankyou', $webinar_data ),
@@ -1170,7 +1175,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		array(
 			'id'        => 'video',
 			'label'     => __( 'Video or live room set up', 'webinar-ignition' ),
-			'hint'      => __( 'Add your recording or connect your live stream — starter placeholders do not count as done.', 'webinar-ignition' ),
+			'hint'      => _x( 'Upload your recording or connect your live stream — placeholders do not count; your participants need real content to trust you.', 'admin_marketing', 'webinar-ignition' ),
 			'group'     => 'required',
 			'done'            => ! empty( $manual_done['video'] ),
 			'auto_done'       => wi_setup_checklist_item_auto_done( 'video', $webinar_data ),
@@ -1186,7 +1191,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		array(
 			'id'        => 'emails',
 			'label'     => __( 'Reminder emails reviewed', 'webinar-ignition' ),
-			'hint'      => __( 'Read each reminder — default text is generic until you personalize it.', 'webinar-ignition' ),
+			'hint'      => _x( 'Skim each reminder email — a few personal words make them feel trustworthy before the first real sign-ups arrive.', 'admin_marketing', 'webinar-ignition' ),
 			'group'     => 'required',
 			'done'      => ! empty( $manual_done['emails'] ),
 			'auto_done' => wi_setup_checklist_item_auto_done( 'emails', $webinar_data ),
@@ -1201,7 +1206,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		array(
 			'id'                   => 'lead_transfer',
 			'label'                => __( 'Lead transfer setup and reviewed (optional)', 'webinar-ignition' ),
-			'hint'                 => __( 'Configure webhooks and/or HTML subscription code first (buttons below). Best setup: webhooks only — leave the AR form URL empty so participants never wait on redirect.', 'webinar-ignition' ),
+			'hint'                 => _x( 'Set up webhooks or HTML subscription first (buttons below). Webhooks-only is smoothest — leave the AR redirect empty so participants never wait on a slow redirect.', 'admin_marketing', 'webinar-ignition' ),
 			'group'                => 'optional',
 			'done'                 => ! empty( $manual_done['lead_transfer'] ),
 			'auto_done'            => wi_setup_checklist_item_auto_done( 'lead_transfer', $webinar_data ),
@@ -1239,7 +1244,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 	$items[] = array(
 			'id'          => 'participant_journey',
 			'label'       => wi_setup_checklist_participant_journey_label( $webinar_data ),
-			'hint'        => __( 'After lead transfer setup: use a private/incognito window, register as a test participant, and walk through sign-up → thank-you (and the join link if you run live). Then confirm each sub-step below.', 'webinar-ignition' ),
+			'hint'        => _x( 'After lead transfer: open a private window, sign up with a test email, and walk sign-up → thank-you (and the join link if live). Five minutes now saves stress on launch day.', 'admin_marketing', 'webinar-ignition' ),
 			'hint_tip'    => __( 'Right-click the button and select “Open link in private window”.', 'webinar-ignition' ),
 			'group'       => 'required',
 			'done'        => ! empty( $manual_done['participant_journey'] ),
@@ -1277,12 +1282,12 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 	if ( 'registration' === $item['id'] && ! empty( $item['reg_pages'] ) ) {
 		$wi_item_class .= ' wi-setup-checklist__item--registration';
 	}
-	$wi_setup_li_attrs = '';
+	$wi_setup_preflight_auto_state = '';
 	if ( 'preflight' === $item['id'] ) {
-		$wi_setup_li_attrs = ' data-wi-preflight-auto-state="' . esc_attr( wi_setup_checklist_preflight_auto_state( $webinar_id ) ) . '"';
+		$wi_setup_preflight_auto_state = wi_setup_checklist_preflight_auto_state( $webinar_id );
 	}
 	?>
-	<li class="<?php echo esc_attr( $wi_item_class ); ?>" data-wi-setup-step="<?php echo esc_attr( $item['id'] ); ?>" data-wi-setup-group="<?php echo esc_attr( $group ); ?>"<?php echo $wi_setup_li_attrs; ?>>
+	<li class="<?php echo esc_attr( $wi_item_class ); ?>" data-wi-setup-step="<?php echo esc_attr( $item['id'] ); ?>" data-wi-setup-group="<?php echo esc_attr( $group ); ?>"<?php echo '' !== $wi_setup_preflight_auto_state ? ' data-wi-preflight-auto-state="' . esc_attr( $wi_setup_preflight_auto_state ) . '"' : ''; ?>>
 		<?php
 		$wi_preflight_cb_disabled = ( 'preflight' === $item['id'] && empty( $manual_done['preflight'] ) && ! wi_setup_checklist_preflight_is_done( $webinar_id ) );
 		?>
@@ -1465,22 +1470,22 @@ function wi_render_setup_checklist( $webinar_id, $webinar_data, $data = null ) {
 				?>
 			</ol>
 			<div class="wi-setup-checklist__spread-tease"<?php echo $is_complete ? ' hidden' : ''; ?>>
-				<p class="wi-setup-checklist__spread-tease-lead"><?php esc_html_e( 'Option to spread your webinar when you reach 100%.', 'webinar-ignition' ); ?></p>
+				<p class="wi-setup-checklist__spread-tease-lead"><?php echo esc_html_x( 'Option to spread your webinar when you reach 100%.', 'admin_marketing', 'webinar-ignition' ); ?></p>
 				<h4 class="wi-setup-checklist__spread-title"><?php esc_html_e( 'Experience WebinarIgnition live', 'webinar-ignition' ); ?></h4>
-				<p class="wi-setup-checklist__spread-tease-hint"><?php echo wi_setup_checklist_live_webinars_hint_html(); ?></p>
+				<p class="wi-setup-checklist__spread-tease-hint"><?php echo wp_kses_post( wi_setup_checklist_live_webinars_hint_html() ); ?></p>
 			</div>
 		</div>
 		<div class="wi-setup-checklist__spread-complete"<?php echo $is_complete ? '' : ' hidden'; ?>>
 			<p class="wi-setup-checklist__spread-success"><?php echo esc_html( wi_setup_checklist_complete_success_message() ); ?></p>
 			<h4 class="wi-setup-checklist__spread-title"><?php esc_html_e( 'Share your registration link', 'webinar-ignition' ); ?></h4>
-			<p class="wi-setup-checklist__spread-hint"><?php esc_html_e( 'Share it on social media, in your email marketing, straight from your mail program, or link it on your website.', 'webinar-ignition' ); ?></p>
+			<p class="wi-setup-checklist__spread-hint"><?php echo esc_html_x( 'Share it on social media, in your email marketing, from your mail program, or link it on your website.', 'admin_marketing', 'webinar-ignition' ); ?></p>
 			<?php if ( '' !== $reg_share_url ) : ?>
 				<div class="wi-setup-checklist__spread-url-row">
 					<input type="text" class="wi-setup-checklist__spread-url regular-text" readonly value="<?php echo esc_attr( $reg_share_url ); ?>" />
 					<button type="button" class="button wi-setup-checklist__spread-copy"><?php esc_html_e( 'Copy link', 'webinar-ignition' ); ?></button>
 				</div>
 			<?php endif; ?>
-			<p class="wi-setup-checklist__spread-hint wi-setup-checklist__spread-hint--links wi-setup-checklist__spread-hint--complete-live"><?php echo wi_setup_checklist_complete_live_hint_html(); ?></p>
+			<p class="wi-setup-checklist__spread-hint wi-setup-checklist__spread-hint--links wi-setup-checklist__spread-hint--complete-live"><?php echo wp_kses_post( wi_setup_checklist_complete_live_hint_html() ); ?></p>
 		</div>
 	</div>
 	<?php

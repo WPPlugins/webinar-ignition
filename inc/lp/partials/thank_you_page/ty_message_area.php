@@ -202,8 +202,8 @@ style="text-align: center;">
 			</style>
 
 			<div id="wi_ctaVideo">
-				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerUnmute"><?php echo esc_html( apply_filters( 'wi_cta_video_unmute_text', __( 'Audio On', 'webinar-ignition' ) ) ); ?></button>
-				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerReplay" style="display:none;"><?php echo esc_html( __( 'Play again', 'webinar-ignition' ) ); ?></button>
+				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerUnmute"><?php echo esc_html( apply_filters( 'wi_cta_video_unmute_text', _x('Audio On', 'user_journey', 'webinar-ignition') ) ); ?></button>
+				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerReplay" style="display:none;"><?php echo esc_html( _x('Play again', 'user_journey', 'webinar-ignition') ); ?></button>
 				<button class="wi_videoPlayerMute"><img src="<?php echo esc_url( $assets . 'images/mute.svg' ); ?>" /></button>
 				<video id="wi_ctaVideoPlayer" class="video-js vjs-default-skin wi_videoPlayer" disablePictureInPicture oncontextmenu="return false;">
 					<source src="<?php echo esc_url( $video_source ); ?>" type='video/mp4'/>
@@ -231,7 +231,7 @@ style="text-align: center;">
 			<?php
 			webinarignition_display(
 				$wi_ty_cta_html_message,
-				__( '<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information.</p>', 'webinar-ignition' )
+				_x('<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information.</p>', 'user_journey', 'webinar-ignition')
 			);
 			?>
 		</div>
@@ -239,7 +239,7 @@ style="text-align: center;">
 	} elseif ( 'html' === $webinar_data->ty_cta_type || $webinar_data->ty_cta_type == '' ) {
 		webinarignition_display(
 			$wi_ty_cta_html_message,
-			__( '<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information.</p>', 'webinar-ignition' )
+			_x('<h3>Looking Forward To Seeing You</h3><p>An email is being sent to you with all the information.</p>', 'user_journey', 'webinar-ignition')
 		);
 	} elseif ( 'image' === $webinar_data->ty_cta_type ) {
 		echo "<img src='";

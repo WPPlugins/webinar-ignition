@@ -29,7 +29,7 @@ $wi_pro_notice_context_message = '';
 if ( 'cta_embed_removed' === $wi_pro_notice['context'] ) {
 	$wi_pro_notice_context_message = apply_filters(
 		'webinarignition_pro_notice_cta_embed_removed_message',
-		__( 'Please change CTA content or upgrade to display embedded content.', 'webinar-ignition' )
+		wi_i18n_admin_marketing( 'Please change CTA content or upgrade to display embedded content.' )
 	);
 }
 ?>
@@ -39,17 +39,17 @@ if ( 'cta_embed_removed' === $wi_pro_notice['context'] ) {
 			<img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/logo-avatar.png' ); ?>" alt="Unlock potential">
 			<div class="ultimate-below-container">
 				<div class="ultimate-lock-text-cont"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/padlock.png' ); ?>" /></div>
-				<div class="ultimate-text-container"><?php esc_html_e( 'Ultimate Plus', 'webinar-ignition' ); ?></div>
+				<div class="ultimate-text-container"><?php echo esc_html_x( 'Ultimate Plus', 'admin_marketing', 'webinar-ignition' ); ?></div>
 			</div>
 		</div>
 		<div class="ultimate-content">
 			<?php if ( '' !== $wi_pro_notice_context_message ) : ?>
 				<p class="wi-pro-notice-context"><?php echo esc_html( $wi_pro_notice_context_message ); ?></p>
 			<?php endif; ?>
-			<h2><?php esc_html_e( 'Upgrade to Ultimate Version and Unleash Your Potential', 'webinar-ignition' ); ?></h2>
-			<p><?php esc_html_e( 'Get the features you are missing to collect, see, send leads, cut alignment and to create paid webinars and much more!', 'webinar-ignition' ); ?></p>
+			<h2><?php echo esc_html_x( 'Upgrade to Ultimate Version and Unleash Your Potential', 'admin_marketing', 'webinar-ignition' ); ?></h2>
+			<p><?php echo esc_html_x( 'Get the features you are missing to collect, see, send leads, cut alignment and to create paid webinars and much more!', 'admin_marketing', 'webinar-ignition' ); ?></p>
 			</br>
-			<a href="<?php echo esc_url( $upgrade_link ); ?>" class="ultimate-button"><?php echo esc_html__( 'Start free trial here', 'webinar-ignition' ); ?> <img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/padlock.png' ); ?>" /></a>
+			<a href="<?php echo esc_url( $upgrade_link ); ?>" class="ultimate-button"><?php echo esc_html_x( 'Start free trial here', 'admin_marketing', 'webinar-ignition' ); ?> <img src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/padlock.png' ); ?>" /></a>
 		</div>
 	</div>
 </div>

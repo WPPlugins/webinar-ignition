@@ -73,7 +73,7 @@ if (! empty($is_list)) {
 
 
 			<p class="text-base text-light">
-				<?php echo esc_html__('Lead Name', 'webinar-ignition'); ?>: <?php echo esc_html__('John Doe', 'webinar-ignition'); ?>
+				<?php echo esc_html__('Lead Name', 'webinar-ignition'); ?>: <?php echo esc_html_x( 'Alex Example', 'user_journey', 'webinar-ignition' ); ?>
 			</p>
 
 

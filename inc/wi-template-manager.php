@@ -769,109 +769,39 @@ get_footer();
 }
 
 /**
- * Default block markup for page-high-capacity-wi-room (theme file + wp_template sibling to registration template).
+ * Canonical webinar slug used for live/replay join (main campaign post or custom_webinar_page).
  *
- * Post content owns headings, WI shortcodes, and `[webinarignition_footer]`; the template wraps `post-content` only.
- *
- * @return string
+ * @param int $post_id    Page ID.
+ * @param int $webinar_id Campaign id when already known.
+ * @return bool
  */
-function webinarignition_get_high_capacity_gb_room_template_markup() {
-	return '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
-<main class="wp-block-group" style="margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} /-->
-</main>
-<!-- /wp:group -->';
-}
-
-/**
- * Create the High-Capacity GB live-room page template in the active theme (block HTML or classic PHP).
- *
- * @return bool True on success or existing correct file.
- */
-function webinarignition_create_high_capacity_gb_room_template() {
-	$theme          = wp_get_theme();
-	$theme_dir      = $theme->get_stylesheet_directory();
-	$is_block_theme = wp_is_block_theme();
-
-	// Theme switch: recreate when missing on disk after flag was set earlier.
-	if ( $is_block_theme ) {
-		$template_dir  = $theme_dir . '/templates';
-		$template_file = $template_dir . '/page-high-capacity-wi-room.html';
-		$expected      = $template_file;
-	} else {
-		$template_dir  = $theme_dir;
-		$template_file = $template_dir . '/page-high-capacity-wi-room.php';
-		$expected      = $template_file;
-	}
-
-	if ( file_exists( $expected ) ) {
-		update_option( 'webinarignition_hc_gb_room_tpl_file_created', true );
-		return true;
-	}
-
-	if ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' ) && webinarignition_page_template_offer_denied_for_active_theme() ) {
+function webinarignition_post_is_canonical_webinar_room_page( $post_id, $webinar_id = 0 ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
 		return false;
 	}
-
-	if ( $is_block_theme && ! file_exists( $template_dir ) ) {
-		wp_mkdir_p( $template_dir );
+	if ( get_post_meta( $post_id, 'webinarignition_thank_you_page', true ) ) {
+		return false;
 	}
-
-	$block_template_content = function_exists( 'webinarignition_get_high_capacity_gb_room_template_markup' )
-		? webinarignition_get_high_capacity_gb_room_template_markup()
-		: '<!-- wp:post-content /-->';
-
-	$classic_template_content = "<?php\n/**\n * Template Name: WebinarIgnition HCR Room\n * Template Post Type: page\n *\n * Minimal shell for WI HCR Gutenberg/live room pages — header/footer stay theme-owned.\n *\n * @package WebinarIgnition\n */\n\nif ( ! defined( \'ABSPATH\' ) ) {\n\texit;\n}\n\nget_header();\n?>\n<main id=\"wi-high-capacity-wi-room\" class=\"wi-high-capacity-wi-room\">\n<?php\nif ( have_posts() ) {\n\twhile ( have_posts() ) {\n\t\tthe_post();\n\t\tthe_content();\n\t}\n}\n?>\n</main>\n<?php\nget_footer();\n";
-
-	$content      = $is_block_theme ? $block_template_content : $classic_template_content;
-	$file_written = false;
-	if ( is_writable( $template_dir ) || ( ! file_exists( $template_dir ) && wp_mkdir_p( $template_dir ) ) ) {
-		if ( false !== file_put_contents( $template_file, $content ) ) {
-			$file_written = true;
+	if ( $webinar_id < 1 ) {
+		$webinar_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+		if ( $webinar_id < 1 ) {
+			$webinar_id = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
 		}
 	}
-
-	if ( $file_written ) {
-		update_option( 'webinarignition_hc_gb_room_tpl_file_created', true );
-		return true;
-	}
-
-	return false;
-}
-
-/**
- * _wp_page_template meta value for the High-Capacity WI room shell.
- *
- * @return string Template slug basename or stylesheet-prefixed classic_gb slug / .php variant.
- */
-function webinarignition_get_high_capacity_gb_room_template_name() {
-	if ( wp_is_block_theme() ) {
-		return 'page-high-capacity-wi-room';
-	}
-	if ( function_exists( 'wi_theme_can_render_gb_content' ) && 'classic_gb' === wi_theme_can_render_gb_content() ) {
-		$stylesheet = get_stylesheet();
-		if ( ! $stylesheet ) {
-			$stylesheet = get_template();
-		}
-		return $stylesheet . '//page-high-capacity-wi-room';
-	}
-	return 'page-high-capacity-wi-room.php';
-}
-
-/**
- * Assign the HC GB room WI template meta when the theme allows it.
- *
- * @param int $page_id Page ID.
- * @return bool Meta updated successfully.
- */
-function webinarignition_set_high_capacity_gb_room_page_template( $page_id ) {
-	$page_id = (int) $page_id;
-	if ( $page_id <= 0 ) {
+	if ( $webinar_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
 		return false;
 	}
-	if ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' ) && webinarignition_page_template_offer_denied_for_active_theme() ) {
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! is_object( $webinar_data ) ) {
 		return false;
 	}
-	return (bool) update_post_meta( $page_id, '_wp_page_template', webinarignition_get_high_capacity_gb_room_template_name() );
+	$webinar_post_id    = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
+	$wi_webinar_page_id = (int) WebinarignitionManager::webinarignition_get_webinar_page_id( $webinar_data, 'webinar' );
+	if ( $wi_webinar_page_id < 1 ) {
+		$wi_webinar_page_id = $webinar_post_id;
+	}
+	return $post_id === $webinar_post_id || $post_id === $wi_webinar_page_id;
 }
 
 
@@ -1121,14 +1051,6 @@ function webinarignition_add_template_to_list( $templates, $theme = null, $post 
 		return $templates;
 	}
 
-	if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
-		if ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' ) && webinarignition_page_template_offer_denied_for_active_theme() ) {
-			return $templates;
-		}
-		$templates[ webinarignition_get_high_capacity_gb_room_template_name() ] = __( 'WebinarIgnition HCR Room', 'webinar-ignition' );
-		return $templates;
-	}
-
 	if ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' ) && webinarignition_page_template_offer_denied_for_active_theme() ) {
 		return $templates;
 	}
@@ -1143,7 +1065,7 @@ function webinarignition_add_template_to_list( $templates, $theme = null, $post 
 }
 
 // Hook into page save to ensure template is set
-add_action( 'save_post_page', 'webinarignition_ensure_registration_template', 20, 2 );
+wi_register_save_surface( array( 'surfaces' => array( 'funnel', 'reg', 'ty' ), 'priority' => 20, 'callback' => 'webinarignition_ensure_registration_template' ) );
 
 // Filter template selection for registration pages
 add_filter( 'page_template', 'webinarignition_default_template_for_registration', 10, 2 );
@@ -1172,8 +1094,11 @@ function webinarignition_is_fse_wi_landing_context( $post_id ) {
 	if ( ! wp_is_block_theme() ) {
 		return false;
 	}
-	// High-capacity WI room pages use their own WI template slug — not registration landing shell.
+	// Legacy HCR room pages: not WI registration landing shell.
 	if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
+		return false;
+	}
+	if ( false !== strpos( (string) get_page_template_slug( $post_id ), 'page-high-capacity-wi-room' ) ) {
 		return false;
 	}
 
@@ -1404,9 +1329,12 @@ function webinarignition_repair_registration_footer_template_json() {
 
 	if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
 		$path = get_stylesheet_directory() . '/templates/page-webinar-registration.html';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- One-time block-theme template repair under active stylesheet.
 		if ( is_readable( $path ) && is_writable( $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents
 			$raw = file_get_contents( $path );
 			if ( is_string( $raw ) && strpos( $raw, $bad ) !== false ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 				file_put_contents( $path, str_replace( $bad, $good, $raw ) );
 			}
 		}
@@ -1457,7 +1385,9 @@ function webinarignition_repair_registration_template_min_heights() {
 
 	if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
 		$path = get_stylesheet_directory() . '/templates/page-webinar-registration.html';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- One-time block-theme template repair under active stylesheet.
 		if ( is_readable( $path ) && is_writable( $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents
 			$raw = file_get_contents( $path );
 			if ( is_string( $raw ) && $raw !== '' ) {
 				$new = str_replace(
@@ -1466,6 +1396,7 @@ function webinarignition_repair_registration_template_min_heights() {
 					$raw
 				);
 				if ( $new !== $raw ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 					file_put_contents( $path, $new );
 				}
 			}
@@ -1723,6 +1654,33 @@ if ( ! function_exists( 'wi_live_over_strip_footer_when_opening_page_editor' ) )
 }
 add_action( 'load-post.php', 'wi_live_over_strip_footer_when_opening_page_editor', 5 );
 
+
+if ( ! function_exists( 'webinarignition_https_template_asset_urls' ) ) {
+	/**
+	 * Existing block pages can contain absolute HTTP URLs copied from older template markup.
+	 * Keep the repair render-only and scoped to WI template assets to avoid touching user content.
+	 *
+	 * @param string $content Page content.
+	 * @return string
+	 */
+	function webinarignition_https_template_asset_urls( $content ) {
+		if ( '' === $content || false === strpos( $content, '/templates/template_assets/' ) ) {
+			return $content;
+		}
+		if ( 'https' !== wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ) && ! is_ssl() ) {
+			return $content;
+		}
+
+		$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		if ( empty( $host ) ) {
+			return $content;
+		}
+
+		$pattern = '#http://(' . preg_quote( $host, '#' ) . ')(/wp-content/plugins/(?:webinarignition-premium|webinar-ignition|webinarignition)/templates/template_assets/[^\s"\'<>]+)#i';
+		return preg_replace( $pattern, 'https://$1$2', $content );
+	}
+}
+add_filter( 'the_content', 'webinarignition_https_template_asset_urls', 8 );
 
 add_action( 'wp', 'webinarignition_repair_footer_template_json_on_wi_landing', -1 );
 

@@ -1,8 +1,5 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-if ( ! empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
-	WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-}
 ?>
 <div class="tabber wi-notifications-tab" id="tab8" style="display: none;">
 
@@ -40,6 +37,12 @@ global $current_user;
 
 		<p><?php esc_html_e( 'Here you can manage the notification emails & txt for the webinar...', 'webinar-ignition' ); ?></p>
 	</div>
+
+	<?php
+	if ( function_exists( 'wi_webinar_sandbox_render_tab8_panel' ) && ! empty( $input_get['id'] ) ) {
+		wi_webinar_sandbox_render_tab8_panel( $webinar_data, absint( $input_get['id'] ) );
+	}
+	?>
 
 	<?php if ( ! webinarignition_is_auto( $webinar_data ) ) : ?>
 	<div id="wi-mail-notif-tab8-config" class="wi-mail-notif-tab8-config" hidden
@@ -89,7 +92,8 @@ global $current_user;
 						$webinar_data->email_signup_body,
 						esc_html__( 'Body', 'webinar-ignition' ),
 						'email_signup_body',
-						esc_html__( 'This your email body copy...', 'webinar-ignition' )
+						esc_html__( 'This your email body copy...', 'webinar-ignition' ),
+						'mail-body'
 					);
 
 					if ( ! property_exists( $webinar_data, 'templates_version' ) ) {
@@ -163,7 +167,8 @@ global $current_user;
 								$local_email_signup_footer,
 								esc_html__( 'Footer', 'webinar-ignition' ),
 								'local_email_signup_footer',
-								esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+								esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+								'mail-footer-local'
 							);
 
 							?>
@@ -220,6 +225,13 @@ global $current_user;
 						' {HOST}: -  ' . esc_html__( 'Webinar Host:', 'webinar-ignition' )
 					);
 
+					if ( ! webinarignition_is_auto( $webinar_data ) ) {
+						webinarignition_display_info(
+							esc_html__( 'Live registration timing', 'webinar-ignition' ),
+							esc_html__( 'If someone registers within 5 minutes of live start, this confirmation email is skipped and only the live-start email is sent. To receive a confirmation email, registration must happen at least 6 minutes before live start.', 'webinar-ignition' )
+						);
+					}
+
 					?>
 
 		</div>
@@ -239,7 +251,7 @@ global $current_user;
 			$_wi_eg_badge_class = 'wi-eg-notif-badge wi-eg-notif-badge--per-lead';
 		}
 		echo '<div class="' . esc_attr( $_wi_eg_badge_class ) . '" style="margin:0 0 16px;padding:8px 12px;border-radius:4px;font-size:13px;background:' . ( 'fixed' === $_wi_eg_schedule_type ? '#e8f4fd' : '#f0f8ee' ) . ';border-left:4px solid ' . ( 'fixed' === $_wi_eg_schedule_type ? '#2196F3' : '#4CAF50' ) . ';">';
-		echo '<strong>' . esc_html__( 'Reminder Timing:', 'webinar-ignition' ) . '</strong> ' . $_wi_eg_badge_label;
+		echo '<strong>' . esc_html__( 'Reminder Timing:', 'webinar-ignition' ) . '</strong> ' . esc_html( $_wi_eg_badge_label );
 		echo '</div>';
 	}
 	?>
@@ -287,7 +299,8 @@ global $current_user;
 				$webinar_data->email_notiff_body_1,
 				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_1',
-				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
+				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' ),
+				'mail-body'
 			);
 
 
@@ -358,7 +371,8 @@ global $current_user;
 							$local_notiff_1_footer,
 							esc_html__( 'Email Notification #1 Footer', 'webinar-ignition' ),
 							'local_notiff_1_footer',
-							esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+							esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>
@@ -468,7 +482,8 @@ global $current_user;
 				$webinar_data->email_notiff_body_2,
 				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_2',
-				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
+				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' ),
+				'mail-body'
 			);
 
 			if ( ! property_exists( $webinar_data, 'templates_version' ) ) {
@@ -539,7 +554,8 @@ global $current_user;
 							$local_notiff_2_footer,
 							esc_html__( 'Email Notification #2 Footer', 'webinar-ignition' ),
 							'local_notiff_2_footer',
-							esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+							esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>
@@ -647,12 +663,20 @@ global $current_user;
 				var wid = <?php echo (int) $webinar_data->id; ?>;
 				var nonce = '<?php echo esc_js( wp_create_nonce( "webinarignition_ajax_nonce" ) ); ?>';
 				var ajaxUrl = typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php';
-				var fd = new FormData();
-				fd.append('action', 'wi_preflight_check');
-				fd.append('security', nonce);
-				fd.append('webinar_id', wid);
+				var hasRun = false;
+				function tabVisible() {
+					var tab = document.getElementById('tab8');
+					return !tab || window.getComputedStyle(tab).display !== 'none';
+				}
+				function runTimingCheck() {
+					if (hasRun || !tabVisible()) { return; }
+					hasRun = true;
+					var fd = new FormData();
+					fd.append('action', 'wi_preflight_check');
+					fd.append('security', nonce);
+					fd.append('webinar_id', wid);
 
-				fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+					fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
 					.then(function(r){ return r.json(); })
 					.then(function(resp){
 						if (!resp.success) return;
@@ -701,6 +725,20 @@ global $current_user;
 								+ (mode === 'early' ? '<div style="margin-top:4px;font-size:12px;color:#718096;">💡 <?php echo esc_js( __( 'Tip: With a faster mail service (MailHawk, Postmark, Amazon SES), you can send closer to start time.', 'webinar-ignition' ) ); ?></div>' : '');
 						}
 					});
+				}
+				document.addEventListener('DOMContentLoaded', function(){
+					var requestedTab = '';
+					try { requestedTab = new URLSearchParams(window.location.search).get('wi_tab') || ''; } catch(e) {}
+					if (!requestedTab || requestedTab === 'tab8') { setTimeout(runTimingCheck, 150); }
+					setTimeout(function(){
+						var tabEl = document.getElementById('tab8');
+						var watch = function(){ runTimingCheck(); };
+						watch();
+						if (tabEl && 'MutationObserver' in window) {
+							new MutationObserver(watch).observe(tabEl, { attributes:true, attributeFilter:['style','class'] });
+						}
+					}, 500);
+				});
 			})();
 			</script>
 			<?php endif; ?>
@@ -719,7 +757,8 @@ global $current_user;
 				$webinar_data->email_notiff_body_3,
 				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_3',
-				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
+				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' ),
+				'mail-body'
 			);
 
 			if ( ! property_exists( $webinar_data, 'templates_version' ) ) {
@@ -787,7 +826,8 @@ global $current_user;
 							$local_notiff_3_footer,
 							esc_html__( 'Email Notification #3 Footer', 'webinar-ignition' ),
 							'local_notiff_3_footer',
-							esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+							esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>
@@ -929,7 +969,8 @@ global $current_user;
 				$webinar_data->email_notiff_body_4,
 				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_4',
-				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
+				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' ),
+				'mail-body'
 			);
 
 
@@ -999,7 +1040,8 @@ global $current_user;
 							$local_notiff_4_footer,
 							esc_html__( 'Email Notification #4 Footer', 'webinar-ignition' ),
 							'local_notiff_4_footer',
-							esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+							esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>
@@ -1109,7 +1151,8 @@ global $current_user;
 				$webinar_data->email_notiff_body_5,
 				esc_html__( 'Body', 'webinar-ignition' ),
 				'email_notiff_body_5',
-				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' )
+				esc_html__( 'This your email that is sent out. Formatted with HTML...', 'webinar-ignition' ),
+				'mail-body'
 			);
 
 
@@ -1179,7 +1222,8 @@ global $current_user;
 							$local_notiff_5_footer,
 							esc_html__( 'Email Notification #5 Footer', 'webinar-ignition' ),
 							'local_notiff_5_footer',
-							esc_html__( 'Your footer for this email only...', 'webinar-ignition' )
+							esc_html__( 'Your footer for this email only...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>
@@ -1420,7 +1464,8 @@ global $current_user;
 						$qstn_notification_email_body,
 						esc_html__( 'Email Body', 'webinar-ignition' ),
 						'qstn_notification_email_body',
-						esc_html__( 'Notification email body copy...', 'webinar-ignition' )
+						esc_html__( 'Notification email body copy...', 'webinar-ignition' ),
+						'mail-body'
 					);
 
 					$default_answer_email_body = '<p>' . esc_html__( 'Hi', 'webinar-ignition' ) . ' {ATTENDEE},</p><p>' . esc_html__( 'The answer to your question:', 'webinar-ignition' ) . '</p><p>"{QUESTION}"</p><p>{ANSWER} </p><p>' . esc_html__( 'Thank you and best regards,', 'webinar-ignition' ) . '</p><p>{SUPPORTNAME}</p>';
@@ -1432,7 +1477,8 @@ global $current_user;
 						$qstn_answer_email_body,
 						esc_html__( 'Answer Body', 'webinar-ignition' ),
 						'qstn_answer_email_body',
-						esc_html__( 'Answer email body copy...', 'webinar-ignition' )
+						esc_html__( 'Answer email body copy...', 'webinar-ignition' ),
+						'mail-body'
 					);
 
 
@@ -1469,7 +1515,8 @@ global $current_user;
 							$qstn_answer_email_footer,
 							esc_html__( 'Answer Email Footer Copy', 'webinar-ignition' ),
 							'qstn_answer_email_footer',
-							esc_html__( 'Answer email footer copy...', 'webinar-ignition' )
+							esc_html__( 'Answer email footer copy...', 'webinar-ignition' ),
+							'mail-footer-local'
 						);
 
 						?>

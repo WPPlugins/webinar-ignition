@@ -22,7 +22,12 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 }
 ?>
  
-<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap" data-wi-type="live" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>"
+<?php
+$_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists( 'WebinarignitionManager' ) )
+	? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang )
+	: (string) $webinar_data->webinar_lang;
+?>
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap" data-wi-type="live" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_live_dates_lang ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {

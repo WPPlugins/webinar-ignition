@@ -67,14 +67,22 @@ class WiCalendarExport {
 		}
 
 		$service = ( 'ics' === $service ) ? 'ics' : 'google';
-		$is_auto = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar );
-		if ( 'google' === $service ) {
-			$key = $is_auto ? 'googlecalendarA' : 'googlecalendar';
-		} else {
-			$key = $is_auto ? 'icsA' : 'ics';
+		$calendar_webinar = $webinar;
+		if ( '' !== $lid && function_exists( 'wi_lead_lookup_campaign_by_lid' ) ) {
+			static $wi_lid_campaign_cache = array();
+			if ( ! array_key_exists( $lid, $wi_lid_campaign_cache ) ) {
+				$wi_lid_campaign_cache[ $lid ] = wi_lead_lookup_campaign_by_lid( $lid );
+			}
+			$wi_lid_campaign = $wi_lid_campaign_cache[ $lid ];
+			if ( is_object( $wi_lid_campaign ) ) {
+				if ( is_object( $wi_lid_campaign->webinar_data ) ) {
+					$calendar_webinar = $wi_lid_campaign->webinar_data;
+				}
+			}
 		}
+		$key = ( 'google' === $service ) ? 'googlecalendar' : 'ics';
 
-		$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar, 'webinar' );
+		$base_url = WebinarignitionManager::webinarignition_get_permalink( $calendar_webinar, 'webinar' );
 		$url      = add_query_arg(
 			array(
 				$key => '1',
@@ -127,6 +135,13 @@ class WiCalendarExport {
 		$lead_tz = isset( $lead->lead_timezone ) ? trim( (string) $lead->lead_timezone ) : '';
 		if ( '' !== $lead_tz && self::is_valid_timezone_candidate( $lead_tz ) ) {
 			return WiEventSchedule::normalize_tz( $lead_tz );
+		}
+		$gdpr_tz = '';
+		if ( isset( $lead->gdpr_data ) && preg_match( '/(?:^|;)\s*tz=([^;]+)/i', (string) $lead->gdpr_data, $wi_gdpr_tz_match ) ) {
+			$gdpr_tz = rawurldecode( trim( (string) $wi_gdpr_tz_match[1] ) );
+		}
+		if ( '' !== $gdpr_tz && self::is_valid_timezone_candidate( $gdpr_tz ) ) {
+			return WiEventSchedule::normalize_tz( $gdpr_tz );
 		}
 		$browser_field = isset( $lead->lead_browser_and_os ) ? trim( (string) $lead->lead_browser_and_os ) : '';
 		if ( '' !== $browser_field && self::is_valid_timezone_candidate( $browser_field ) ) {
@@ -207,7 +222,7 @@ class WiCalendarExport {
 			$parts[] = wp_trim_words( $desc_plain, 50, '…' );
 		}
 
-		return implode( "\n", $parts );
+		return implode( "\n\n", $parts );
 	}
 
 
@@ -286,13 +301,13 @@ class WiCalendarExport {
 		$desc_plain = wp_strip_all_tags(
 			is_object( $webinar ) && ! empty( $webinar->webinar_desc )
 				? $webinar->webinar_desc
-				: __( 'What will be covered...', 'webinar-ignition' )
+				: _x( 'What you will take away from this live session.', 'user_journey', 'webinar-ignition' )
 		);
 		$description  = self::format_description( $webinar, $title, $desc_plain );
 		if ( class_exists( 'WiEventSchedule' ) && $lead_obj ) {
 			$wi_sched = WiEventSchedule::format_datetime_parts_for_lead( $webinar, $lead_obj );
 			if ( ! empty( $wi_sched['date'] ) && ! empty( $wi_sched['time'] ) ) {
-				$description .= "\n" . sprintf(
+				$description .= "\n\n" . sprintf(
 					__( 'Scheduled: %1$s at %2$s (%3$s)', 'webinar-ignition' ),
 					$wi_sched['date'],
 					$wi_sched['time'],
@@ -301,6 +316,9 @@ class WiCalendarExport {
 			}
 		}
 		$location_url = '' !== $join_url ? esc_url_raw( $join_url ) : self::resolve_join_url( $webinar, $lead_id );
+		if ( '' !== $location_url && '#' !== $location_url ) {
+			$description .= "\n\n" . __( 'Join webinar', 'webinar-ignition' ) . "\n" . $location_url;
+		}
 		$uid          = self::build_uid( $start_utc, $lead_id, $campaign_id );
 		$organizer_cn = self::resolve_host_name( $webinar );
 		$organizer_mailto = function_exists( 'wi_mail_get_from_email' )

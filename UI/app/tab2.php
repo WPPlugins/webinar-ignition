@@ -4,15 +4,12 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-if ( !empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
-    WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-}
 /**
  * @var $webinar_data
  */
 $is_too_late_lockout_enabled = WebinarignitionPowerups::webinarignition_is_too_late_lockout_enabled( $webinar_data );
-$webinar_template = ( !empty( $webinar_data->webinar_template ) ? esc_html( $webinar_data->webinar_template ) : 'modern' );
-$wi_use_modern_webinar_admin_ui = in_array( $webinar_template, array('modern', 'gb_high_capacity'), true );
+$webinar_template = 'modern';
+$wi_use_modern_webinar_admin_ui = true;
 $print_cta_cast = wp_kses_post( __( 'This is the copy that is shown above the main CTA button... <br> WP by default does not allow the use of iframes in the editor. We managed a workaround in the Ultimate Plus license.', 'webinar-ignition' ) . '<a href="' . esc_url( WEBINARIGNITION_UPGRADE_LINK ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get license here.', 'webinar-ignition' ) . '</a>' );
 $_wi_t2_preview_obj = ( !empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data );
 $webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $_wi_t2_preview_obj, ( !empty( $data->postID ) ? (int) $data->postID : 0 ) ) : '' );
@@ -256,9 +253,6 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         esc_html__( 'This is the text that is shown above the video as it loads...', 'webinar-ignition' ),
         esc_html__( 'Ex. Please Wait - Webinar Is Loading...', 'webinar-ignition' )
     );
-    // switch_to_locale( $webinar_data->webinar_lang );
-    // unload_textdomain( 'webinar-ignition' );
-    // load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
     webinarignition_display_option(
         $input_get['id'],
         $webinar_data->webinar_live_overlay,
@@ -267,10 +261,6 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         __( "Choose whether or not to disable Video/Stream player's left and right click functionality on the live page. Enabling this option will prevent users from being able to click any of the player controls.<br>NB: This feature won't work with ZOOM since users may need to sign in. As CTAs are above Video/Stream they will be clickable anyway.", 'webinar-ignition' ),
         esc_html__( 'enabled', 'webinar-ignition' ) . ' [1], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [0]'
     );
-    restore_previous_locale();
-    // switch_to_locale( $webinar_data->webinar_lang );
-    // unload_textdomain( 'webinar-ignition' );
-    // load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
     webinarignition_display_option(
         $input_get['id'],
         $webinar_data->webinar_show_videojs_controls,
@@ -758,7 +748,8 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         $webinar_data->auto_action_copy,
         esc_html__( 'CTA Headline Copy', 'webinar-ignition' ),
         'auto_action_copy',
-        $print_cta_cast
+        $print_cta_cast,
+        'cta'
     );
     if ( class_exists( 'advancediFrame' ) ) {
         $no_option_label = esc_html__( 'No', 'webinar-ignition' );
@@ -1012,7 +1003,8 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
                 ( isset( $additional_autoaction['auto_action_copy'] ) ? $additional_autoaction['auto_action_copy'] : '' ),
                 esc_html__( 'CTA Headline Copy', 'webinar-ignition' ),
                 'additional-autoaction__auto_action_copy__' . $index,
-                $print_cta_cast
+                $print_cta_cast,
+                'cta'
             );
             if ( class_exists( 'advancediFrame' ) ) {
                 $no_option_label = esc_html__( 'No', 'webinar-ignition' );
@@ -1238,7 +1230,8 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         $latecomer_registration_copy,
         esc_html__( 'Registration Page Text', 'webinar-ignition' ),
         'latecomer_registration_copy',
-        esc_html__( 'If you choose to redirect users to the registration page, you can choose to add some text giving users more information...', 'webinar-ignition' )
+        esc_html__( 'If you choose to redirect users to the registration page, you can choose to add some text giving users more information...', 'webinar-ignition' ),
+        'content'
     );
     ?>
 				</div>
@@ -1464,7 +1457,8 @@ webinarignition_display_wpeditor(
     $webinar_data->webinar_qa_title,
     esc_html__( 'Q / A Headline Copy', 'webinar-ignition' ),
     'webinar_qa_title',
-    esc_html__( 'This is the copy shown above the QA System (under the webinar video)', 'webinar-ignition' )
+    esc_html__( 'This is the copy shown above the QA System (under the webinar video)', 'webinar-ignition' ),
+    'content'
 );
 if ( WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
     $webinar_qa_type = ( !empty( $webinar_data->webinar_qa ) ? $webinar_data->webinar_qa : 'chat' );
@@ -1592,7 +1586,8 @@ webinarignition_display_wpeditor(
     $webinar_data->webinar_qa_thankyou,
     esc_html__( 'Thank You Copy', 'webinar-ignition' ),
     'webinar_qa_thankyou',
-    esc_html__( 'This is the copy that is shown when they submit a question, shows for a 20 seconds, then QA re apears..', 'webinar-ignition' )
+    esc_html__( 'This is the copy that is shown when they submit a question, shows for a 20 seconds, then QA re apears..', 'webinar-ignition' ),
+    'content'
 );
 ?>
 	</div>
@@ -1840,7 +1835,8 @@ webinarignition_display_wpeditor(
     $webinar_data->webinar_giveaway,
     esc_html__( 'Give Away Copy', 'webinar-ignition' ),
     'webinar_giveaway',
-    esc_html__( 'Copy for the give away, can anything you want here...', 'webinar-ignition' )
+    esc_html__( 'Copy for the give away, can anything you want here...', 'webinar-ignition' ),
+    'content'
 );
 webinarignition_display_info( esc_html__( 'Note: Give Away', 'webinar-ignition' ), esc_html__( 'Giving people a gift for coming to the webinar is a great way to get people to join the Webinar. You can give away a report, a checklist, or something else of great value...', 'webinar-ignition' ) );
 ?>

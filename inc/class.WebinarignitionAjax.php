@@ -150,6 +150,11 @@ class WebinarignitionAjax {
     }
 
     public static function webinarignition_submit_chat_question() {
+        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
+            self::error_response( array(
+                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Invalid security token.', 'webinar-ignition' ),
+            ) );
+        }
         $app_id = ( isset( $_POST['app_id'] ) ? sanitize_text_field( $_POST['app_id'] ) : null );
         $name = ( isset( $_POST['name'] ) ? sanitize_text_field( $_POST['name'] ) : null );
         $email = ( isset( $_POST['email'] ) ? sanitize_text_field( $_POST['email'] ) : null );
@@ -247,18 +252,6 @@ class WebinarignitionAjax {
                 'message' => __( 'Please open the webinar from your personal registration link (check your confirmation email) or register again.', 'webinar-ignition' ),
             ) );
         }
-        // #region agent log
-        if ( function_exists( 'wi_qa_debug_log' ) ) {
-            wi_qa_debug_log( 'WebinarignitionAjax::webinarignition_submit_chat_question', array(
-                'hypothesisId' => 'H-synthetic',
-                'runId'        => 'pre-verify',
-                'lead_len'     => strlen( (string) $lead ),
-                'email_ok'     => !empty( $email ) && (is_email( $email ) || function_exists( 'wi_qa_is_synthetic_attendee_email' ) && wi_qa_is_synthetic_attendee_email( $email )),
-                'synthetic'    => function_exists( 'wi_qa_is_synthetic_attendee_email' ) && wi_qa_is_synthetic_attendee_email( $email ),
-                'name_ok'      => !empty( $name ),
-            ) );
-        }
-        // #endregion
         if ( empty( $name ) ) {
             self::error_response( array(
                 'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
@@ -317,6 +310,8 @@ class WebinarignitionAjax {
         );
         if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lead ) ) {
             $data['attr1'] = strtolower( trim( (string) $lead ) );
+        } elseif ( function_exists( 'wi_host_preview_lid' ) && function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) && wi_host_preview_lid() === trim( (string) $lead ) ) {
+            $data['attr1'] = wi_host_preview_lid();
         }
         $sanitized_webinar_time = ( function_exists( 'wi_sanitize_question_webinar_time_minutes' ) ? wi_sanitize_question_webinar_time_minutes( $webinarTime ) : null );
         if ( null !== $sanitized_webinar_time ) {
@@ -350,6 +345,17 @@ class WebinarignitionAjax {
             'AND status IN ("deleted")',
             ( isset( $data['attr1'] ) ? $data['attr1'] : '' )
         );
+        if ( function_exists( 'wi_node_push_questions_signal' ) ) {
+            $extra = array();
+            if ( !empty( $data['attr1'] ) && function_exists( 'wi_qa_participant_lead_hash_for_node' ) ) {
+                $lead_hash = wi_qa_participant_lead_hash_for_node( $data['attr1'] );
+                if ( '' !== $lead_hash ) {
+                    $extra['scope'] = 'lead';
+                    $extra['lead_hash'] = $lead_hash;
+                }
+            }
+            wi_node_push_questions_signal( $app_id, $extra );
+        }
         self::webinarignition_success_response( array(
             'chat_messages'         => $chat_messages,
             'chat_messages_deleted' => $chat_messages_deleted,
@@ -487,6 +493,12 @@ class WebinarignitionAjax {
         if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
             wp_send_json_error( [
                 'message' => 'Invalid security token',
+            ], 403 );
+            exit;
+        }
+        if ( !current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [
+                'message' => 'Insufficient permissions',
             ], 403 );
             exit;
         }
@@ -780,29 +792,42 @@ class WebinarignitionAjax {
             ], 403 );
             exit;
         }
-        if ( is_user_logged_in() && current_user_can( 'administrator' ) ) {
-            wp_send_json( array(
-                'status' => false,
-            ) );
+        $webinar_id = absint( $_POST['id'] ?? 0 );
+        if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+            $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+            if ( !empty( $webinar_data ) ) {
+                WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+            }
+        } elseif ( !empty( $_POST['current_locale'] ) && function_exists( 'switch_to_locale' ) ) {
+            switch_to_locale( sanitize_text_field( wp_unslash( $_POST['current_locale'] ) ) );
+            if ( class_exists( 'WebinarignitionManager' ) ) {
+                $mo_file = WebinarignitionManager::webinarignition_get_mofile_for_locale( determine_locale() );
+                if ( '' !== $mo_file ) {
+                    unload_textdomain( 'webinar-ignition', true );
+                    load_textdomain( 'webinar-ignition', $mo_file );
+                }
+            }
         }
         $email = ( !empty( $_POST['email'] ) ? sanitize_email( $_POST['email'] ) : false );
-        $allowed_user = ( !empty( $_POST['user_allowed'] ) ? sanitize_email( $_POST['user_allowed'] ) : false );
         if ( !$email ) {
-            wp_send_json( array(
-                'status' => true,
-            ) );
-        }
-        $user = get_user_by( 'email', $email );
-        $admin = $user && !in_array( 'subscriber', $user->roles, true );
-        if ( !$admin ) {
             wp_send_json( array(
                 'status' => false,
             ) );
-        } else {
-            wp_send_json( array(
-                'status' => true,
-            ) );
         }
+        if ( function_exists( 'wi_mail_email_domain_check' ) ) {
+            $wi_email_domain = wi_mail_email_domain_check( $email );
+            if ( is_array( $wi_email_domain ) && empty( $wi_email_domain['valid'] ) ) {
+                wp_send_json( array(
+                    'status'      => false,
+                    'email_valid' => false,
+                    'reason'      => ( isset( $wi_email_domain['reason'] ) ? $wi_email_domain['reason'] : 'invalid_domain' ),
+                    'message'     => ( isset( $wi_email_domain['message'] ) ? $wi_email_domain['message'] : __( 'Please use a real email address for your webinar access.', 'webinar-ignition' ) ),
+                ) );
+            }
+        }
+        wp_send_json( array(
+            'status' => false,
+        ) );
     }
 
     public static function webinarignition_send_email_verification_code() {
@@ -816,8 +841,18 @@ class WebinarignitionAjax {
         $current_locale = ( isset( $_POST['current_locale'] ) ? sanitize_text_field( $_POST['current_locale'] ) : null );
         $input_email = ( isset( $_POST['email'] ) ? sanitize_email( $_POST['email'] ) : null );
         $app_id = ( isset( $_POST['id'] ) ? sanitize_text_field( $_POST['id'] ) : null );
-        if ( $current_locale ) {
-            switch_to_locale( $current_locale );
+        if ( $app_id && class_exists( 'WebinarignitionManager' ) ) {
+            $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( absint( $app_id ) );
+            if ( !empty( $webinar_data ) ) {
+                WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+            }
+        } elseif ( $current_locale && class_exists( 'WebinarignitionManager' ) ) {
+            $wi_locale_stub = (object) array(
+                'webinar_lang'      => $current_locale,
+                'settings_language' => 'no',
+                'id'                => 0,
+            );
+            WebinarignitionManager::webinarignition_set_locale( $wi_locale_stub );
         }
         if ( empty( $input_email ) || empty( $app_id ) ) {
             self::error_response( array(
@@ -868,8 +903,20 @@ class WebinarignitionAjax {
         }
         $input_email = ( isset( $_POST['email'] ) ? sanitize_email( $_POST['email'] ) : null );
         $get_code = ( isset( $_POST['code'] ) ? sanitize_text_field( $_POST['code'] ) : null );
-        $skipVerifyEmail = ( isset( $_POST['skipVerifyEmail'] ) ? $_POST['skipVerifyEmail'] : null );
+        $webinar_id = ( isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0 );
+        $webinar_data = ( $webinar_id > 0 ? WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id ) : null );
+        $skipVerifyEmail = ( isset( $_POST['skipVerifyEmail'] ) ? wp_validate_boolean( wp_unslash( $_POST['skipVerifyEmail'] ) ) : false );
         if ( $skipVerifyEmail ) {
+            $can_skip_email_verification = current_user_can( 'manage_options' );
+            if ( !$can_skip_email_verification && is_object( $webinar_data ) && function_exists( 'webinarignition_is_email_verification_enabled' ) ) {
+                $can_skip_email_verification = !webinarignition_is_email_verification_enabled( $webinar_data );
+            }
+            if ( !$can_skip_email_verification ) {
+                wp_send_json_error( [
+                    'message' => 'Email verification is required',
+                ], 403 );
+                exit;
+            }
             echo wp_json_encode( array(
                 'verified' => 1,
                 'status'   => 'success',
@@ -929,7 +976,6 @@ add_action( 'wp_ajax_nopriv_webinarignition_load_chat_messages', array('Webinari
 add_action( 'wp_ajax_webinarignition_load_chat_messages', array('WebinarignitionAjax', 'webinarignition_load_chat_messages') );
 add_action( 'wp_ajax_nopriv_webinarignition_refresh_chat_messages', array('WebinarignitionAjax', 'webinarignition_refresh_chat_messages') );
 add_action( 'wp_ajax_webinarignition_refresh_chat_messages', array('WebinarignitionAjax', 'webinarignition_refresh_chat_messages') );
-add_action( 'wp_ajax_nopriv_webinarignition_activate_freemius', array('WebinarignitionAjax', 'webinarignition_activate_freemius') );
 add_action( 'wp_ajax_webinarignition_activate_freemius', array('WebinarignitionAjax', 'webinarignition_activate_freemius') );
 add_action( 'wp_ajax_nopriv_webinarignition_track_is_live', array('WebinarignitionAjax', 'webinarignition_track_is_live') );
 add_action( 'wp_ajax_webinarignition_track_is_live', array('WebinarignitionAjax', 'webinarignition_track_is_live') );

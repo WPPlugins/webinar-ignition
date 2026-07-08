@@ -426,6 +426,9 @@ esc_html_e( 'No', 'webinar-ignition' );
 esc_html_e( 'Yes', 'webinar-ignition' );
 ?></option>
 							</select>
+							<p class="createTitleCopy2"><?php 
+esc_html_e( 'Legacy option: keep only if you intentionally want webinar settings in your WordPress site language instead of the webinar language.', 'webinar-ignition' );
+?></p>
 						</div>
 
 						<input type="hidden" name="site_default_language" id="site_default_language" value="<?php 

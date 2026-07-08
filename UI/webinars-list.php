@@ -59,7 +59,7 @@ if ( function_exists( 'wi_get_fallback_pages_without_sc' ) && current_user_can( 
 	$count_no_sc   = is_array( $wi_no_sc_list ) ? count( $wi_no_sc_list ) : 0;
 }
 
-$wi_list_base = admin_url( 'admin.php?page=webinarignition-dashboard&webinars' );
+$wi_list_base = admin_url( 'admin.php?page=webinarignition-dashboard' );
 $wi_create_url = admin_url( 'admin.php?page=webinarignition-dashboard&create' );
 
 $show_tabs = ( $count_all + $count_unlinked + $count_no_sc ) > 0;
@@ -135,18 +135,6 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 		<?php endif; ?>
 	</ul>
 	<?php endif; ?>
-	<?php if ( current_user_can( 'manage_options' ) ) : ?>
-	<div class="wi-webinars-admin-toolbar__tools">
-		<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars&wi_sc_revalidate_unlinked=1' ), 'wi_sc_revalidate_unlinked' ) ); ?>">
-			<?php esc_html_e( 'Re-check unlinked shortcode list vs. campaigns', 'webinar-ignition' ); ?>
-		</a>
-		<span class="wi-webinars-admin-toolbar__tools-sep" aria-hidden="true"> · </span>
-		<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars&wi_sc_full_rescan_unlinked=1' ), 'wi_sc_full_rescan_unlinked' ) ); ?>"
-			onclick="return confirm(<?php echo wp_json_encode( __( 'Scan every WordPress page for WI shortcodes? This can take a while on large sites.', 'webinar-ignition' ) ); ?>);">
-			<?php esc_html_e( 'Full shortcode scan (rebuild index)', 'webinar-ignition' ); ?>
-		</a>
-	</div>
-	<?php endif; ?>
 	</div>
 </div>
 
@@ -155,22 +143,6 @@ if ( file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
 	<span class="wi-webinars-page-heading__text"><?php esc_html_e( 'MANAGE ALL OF YOUR WEBINARS:', 'webinar-ignition' ); ?></span>
 </div>
 
-<?php
-$wi_sc_link_summary_visible = ( $count_unlinked > 0 || $count_no_sc > 0 )
-	&& in_array( $wi_view, array( 'all', 'unlinked', 'no_sc' ), true );
-?>
-<?php if ( $wi_sc_link_summary_visible ) : ?>
-<div class="notice notice-warning" style="margin:12px 0 16px;max-width:960px;padding:12px 14px;">
-	<p style="margin:0;line-height:1.55;">
-		<?php
-		esc_html_e(
-			'WebinarIgnition detected shortcode or linking problems for 1–5 linked page(s) across your webinars. Open the Webinars list to review details and fix actions.',
-			'webinar-ignition'
-		);
-		?>
-	</p>
-</div>
-<?php endif; ?>
 <?php if ( in_array( $wi_view, array( 'all', 'unlinked' ), true ) && $count_unlinked > 0 && function_exists( 'wi_sc_unlinked_pages_admin_notice' ) && current_user_can( 'manage_options' ) ) : ?>
 	<?php wi_sc_unlinked_pages_admin_notice( array() ); ?>
 <?php endif; ?>

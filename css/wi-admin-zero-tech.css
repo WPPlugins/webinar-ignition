@@ -53,6 +53,10 @@ body.wi-admin-advanced-mode-off .wi-admin-advanced{display:none!important}
 .wi-reg-pages-panel__pick{font-size:12px;color:#50575e}
 .wi-reg-pages-panel__actions{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .wi-reg-pages-panel__note{margin:8px 0 0;font-size:12px;color:#50575e;min-height:1.2em}
+.wi-reg-default-save-note--saving{color:#50575e}
+.wi-reg-default-save-note--ok{color:#00a32a;font-weight:600}
+.wi-reg-default-save-note--error{color:#b32d2e;font-weight:600}
+.wi_selected_pages_links_container.is-saving .wi_selected_pages_links{opacity:.65;pointer-events:none}
 .wi-reg-pages-panel.is-saving{opacity:.65;pointer-events:none}
 .wi-setup-checklist__badge{display:inline-block;margin-top:6px;padding:2px 8px;font-size:11px;font-weight:600;border-radius:4px;line-height:1.4}
 .wi-setup-checklist__badge--ok{color:#1e4620;background:#edfaef;border:1px solid #46b450}

@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 <!-- /wp:shortcode -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Lorem ipsum dolor sit amet', 'webinar-ignition'); ?></strong>, <?php echo esc_html__('consectetur adipiscing elit', 'webinar-ignition'); ?>. <?php echo esc_html__('Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua', 'webinar-ignition'); ?>. <?php echo esc_html__('Ut enim ad minim veniam', 'webinar-ignition'); ?>, <?php echo esc_html__('quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat', 'webinar-ignition'); ?>. <strong><?php echo esc_html__('Duis aute irure dolor', 'webinar-ignition'); ?></strong> <?php echo esc_html__('in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur', 'webinar-ignition'); ?>. </p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Live and interactive — register below for your personal link and a reminder before we start.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>

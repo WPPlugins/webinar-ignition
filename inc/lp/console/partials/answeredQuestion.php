@@ -118,7 +118,7 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 		<?php endif; ?>
 
 		<?php
-		if ( ! webinarignition_is_auto( $webinar_data ) && 'chat' === trim($webinar_data->webinar_qa) && WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
+		if ( 'chat' === trim($webinar_data->webinar_qa) && WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
 			?>
 
 			<div class="questionBlockIcons qbi-reply">

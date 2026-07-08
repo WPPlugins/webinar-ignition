@@ -1,8 +1,7 @@
-/* HCR guard: ensure WEBINARIGNITION.webinar exists before class reads it at startup.
-   Reads webinar_id + webinar_switch from .wi-hcr (data-webinar-id / data-webinar-switch). */
+/* Modern room guard: ensure WEBINARIGNITION.webinar exists before class reads it at startup. */
 (function(){
   if(!window.WEBINARIGNITION)window.WEBINARIGNITION={};
-  var _el=document.querySelector('.wi-hcr[data-webinar-id]')||document.querySelector('[data-webinar-id]');
+  var _el=document.querySelector('body#webinarignition [data-webinar-id]')||document.querySelector('[data-webinar-id]');
   var _wid=_el?parseInt(_el.getAttribute('data-webinar-id'),10)||0:0;
   var _swRaw=_el?_el.getAttribute('data-webinar-switch'):null;
   var _sw=(_swRaw!=null&&String(_swRaw).trim()!=='')?String(_swRaw).trim():'live';
@@ -989,7 +988,7 @@
             }
             const css =
                 '#wi-node-relay-info-tip.wi-node-relay-info-tip{' +
-                'display:none!important;position:absolute!important;left:0!important;' +
+                'display:none!important;position:absolute!important;right:0!important;left:auto!important;' +
                 'top:100%!important;margin-top:8px!important;bottom:auto!important;z-index:12050!important;' +
                 'min-width:268px!important;max-width:min(340px,calc(100vw - 32px))!important;padding:10px 12px!important;' +
                 'background:#1e1e1e!important;color:#eee!important;font-size:12px!important;' +
@@ -997,8 +996,9 @@
                 'box-shadow:0 6px 20px rgba(0,0,0,0.35)!important;text-align:left!important;' +
                 'max-height:min(70vh,420px)!important;overflow-y:auto!important;' +
                 '}' +
-                '.wi-node-relay-hover-target:hover #wi-node-relay-info-tip.wi-node-relay-info-tip,' +
-                '.wi-node-relay-hover-target:focus-within #wi-node-relay-info-tip.wi-node-relay-info-tip{' +
+                '.wi-node-relay-info-btn:hover + #wi-node-relay-info-tip.wi-node-relay-info-tip,' +
+                '.wi-node-relay-info-btn:focus + #wi-node-relay-info-tip.wi-node-relay-info-tip,' +
+                '#wi-node-relay-info-tip.wi-node-relay-info-tip:hover{' +
                 'display:block!important;' +
                 '}' +
                 '.wi-node-relay-info-btn.wi-node-relay-state-ok{background:#2e7d32!important;color:#fff!important;border-color:#1b5e20!important;' +
@@ -1113,12 +1113,12 @@
                         });
                     }
                 };
-                $hoverTarget.on('mouseenter', refreshTipFromServer);
-                $hoverTarget.on('focusin', function () {
+                $ibtn.on('mouseenter', refreshTipFromServer);
+                $ibtn.on('focusin', function () {
                     $ibtn.attr('aria-expanded', 'true');
                     refreshTipFromServer();
                 });
-                $hoverTarget.on('focusout', function () {
+                $ibtn.on('focusout', function () {
                     $ibtn.attr('aria-expanded', 'false');
                 });
             }
@@ -1541,9 +1541,16 @@
                         $(href).removeClass('wi-qa-tab-hidden');
                     }
                 });
+                const $sidebar = $('#webinarSidebar');
+                if ($sidebar[0]) {
+                    $sidebar[0].style.removeProperty('display');
+                    $sidebar[0].style.removeProperty('height');
+                    $sidebar[0].style.removeProperty('min-height');
+                    $sidebar[0].style.removeProperty('overflow');
+                }
                 $('#webinarSidebar').addClass('wi-col-lg-3').removeClass('wi-hcr-sidebar-empty');
-                $('#webinarVideo').addClass('wi-col-lg-9');
-                $('.sidebar-toggle-container').addClass('sidebar-visible');
+                $('#webinarVideo').addClass('wi-col-lg-9').removeClass('wi-col-lg-12');
+                $('.sidebar-toggle-container').removeClass('showOnVideo').addClass('sidebar-visible');
                 const $activeVisibleTab = $('#webinarTabs li:visible a.active').filter(function () {
                     return !$(this).closest('li').hasClass('wi-qa-tab-hidden');
                 }).first();

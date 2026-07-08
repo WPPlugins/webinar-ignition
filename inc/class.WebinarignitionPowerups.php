@@ -57,10 +57,6 @@ class WebinarignitionPowerups {
     }
 
     public static function webinarignition_is_two_way_qa_enabled( $webinar_data ) {
-        $type = ( webinarignition_is_auto( $webinar_data ) ? 'auto' : 'live' );
-        if ( 'auto' === $type ) {
-            return false;
-        }
         return self::webinarignition_is_powerups_enabled( $webinar_data );
     }
 

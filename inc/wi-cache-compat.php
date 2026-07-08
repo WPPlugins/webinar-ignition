@@ -140,7 +140,9 @@ if ( ! function_exists( 'wi_litespeed_js_excludes' ) ) {
 			// Core registration + live room bootstrap.
 			'webinarignition_registration_js',
 			'webinarignition_webinar_modern_js',
+			'webinarignition_frontend_js',
 			'webinarignition-frontend-js',
+			'webinarignition_countdown_js',
 			'webinarignition_after_footer_js',
 			// Video.js — must load before WI player init.
 			'video-js',
@@ -149,6 +151,9 @@ if ( ! function_exists( 'wi_litespeed_js_excludes' ) ) {
 			// Plugin URL fragment as substring match (covers both free + premium slug).
 			'plugins/webinar-ignition/',
 			'plugins/webinarignition-premium/',
+			// Inline bootstrap objects (registration + live data) printed with the handles above.
+			'wiRegistrationCampaigns',
+			'webinarData',
 			// admin-ajax must never be deferred on participant pages.
 			'admin-ajax.php',
 		);
@@ -159,6 +164,11 @@ if ( ! function_exists( 'wi_litespeed_js_excludes' ) ) {
 
 add_filter( 'litespeed_optimize_js_excludes', 'wi_litespeed_js_excludes' );
 add_filter( 'litespeed_optm_js_defer_exc',    'wi_litespeed_js_excludes' );
+// "Delay JS Loading Until User Interaction" (LSCWP) queues every WI script and
+// loads them one by one only after the first interaction — that leaves the
+// registration button, countdown and live CTAs dead for real participants for
+// several seconds. Participant journey outranks JS-delay perf, so exclude WI JS.
+add_filter( 'litespeed_optm_js_delay_exc',    'wi_litespeed_js_excludes' );
 add_filter( 'litespeed_optm_gm_js_exc',       'wi_litespeed_js_excludes' );
 
 // ─────────────────────────────────────────────────────────────────────────────

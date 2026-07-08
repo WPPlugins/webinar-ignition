@@ -81,6 +81,7 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 	</style>
 	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="Test_Class_HOLA additional_autoaction_item timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr( $align_class ); ?>" style="z-index:-1; <?php echo esc_attr( $max_width );?> <?php echo esc_attr( $align_style ); ?>">
 		<div class="wig_overlayOrderBTNCopy hola" id="overlayOrderBTNCopy_<?php echo absint( $index ); ?>">
+		<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/wi-cta-iframe-loading.php'; ?>
 			<?php
 			// Advanced Iframe detection for evergreen overlay CTAs
 			if ( ! function_exists( 'is_plugin_active' ) ) {

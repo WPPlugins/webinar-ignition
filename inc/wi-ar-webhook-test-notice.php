@@ -77,12 +77,12 @@ if ( ! function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
 			</p>
 			<p style="margin: 0; font-size: 12px; color: #666;">
 				<?php
-				printf(
+				echo wp_kses_post( sprintf(
 					/* translators: 1: AR-URL, 2: matched webhook URL */
-					esc_html__( 'AR-URL: %1$s — matches webhook URL: %2$s', 'webinar-ignition' ),
-					'<code>' . $ar_url_display . '</code>',
-					'<code>' . $first_match . '</code>'
-				);
+					__( 'AR-URL: %1$s — matches webhook URL: %2$s', 'webinar-ignition' ),
+					'<code>' . esc_html( $ar_url_display ) . '</code>',
+					'<code>' . esc_html( $first_match ) . '</code>'
+				) );
 				?>
 			</p>
 		</div>

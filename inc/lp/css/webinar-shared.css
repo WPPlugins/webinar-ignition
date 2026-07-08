@@ -1,51 +1,107 @@
 #chatQA {
-    padding: 5px;
+    padding: 12px;
     margin-bottom: 15px;
     border: 1px solid #ddd;
     border-radius: 5px;
+    background: rgba(255, 255, 255, 0.35);
+    box-sizing: border-box;
 }
 
 #chatQAMessages {
-    min-height: 150px;
+    min-height: 220px;
     height: 350px;
+    padding: 4px;
     overflow-y: auto;
+    box-sizing: border-box;
 }
 
 #webinarTabsContent .wi-live-qa-pane.active,
 #webinarTabsContent .wi-live-qa-pane.active .webinarExtraBlock,
-#webinarTabsContent .wi-live-qa-pane.active #chatQArea {
+#webinarTabsContent .wi-live-qa-pane.active #chatQArea,
+#webinarSidebar .wi-tab-pane.active:has(#chatQA),
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) .webinarExtraBlock,
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQArea,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA),
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) .webinarExtraBlock,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQArea,
+#webinarSidebar .wi-live-qa-pane.active,
+#webinarSidebar .wi-live-qa-pane.active .webinarExtraBlock,
+#webinarSidebar .wi-live-qa-pane.active #chatQArea,
+#webinarSidebarSlot .wi-live-qa-pane.active,
+#webinarSidebarSlot .wi-live-qa-pane.active .webinarExtraBlock,
+#webinarSidebarSlot .wi-live-qa-pane.active #chatQArea {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
 #webinarTabsContent .wi-live-qa-pane.active,
-#webinarTabsContent .wi-live-qa-pane.active .webinarExtraBlock {
+#webinarTabsContent .wi-live-qa-pane.active .webinarExtraBlock,
+#webinarSidebar .wi-tab-pane.active:has(#chatQA),
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) .webinarExtraBlock,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA),
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) .webinarExtraBlock,
+#webinarSidebar .wi-live-qa-pane.active,
+#webinarSidebar .wi-live-qa-pane.active .webinarExtraBlock,
+#webinarSidebarSlot .wi-live-qa-pane.active,
+#webinarSidebarSlot .wi-live-qa-pane.active .webinarExtraBlock {
     height: 100%;
 }
 
-#webinarTabsContent .wi-live-qa-pane.active #chatQArea {
+#webinarTabsContent .wi-live-qa-pane.active #chatQArea,
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQArea,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQArea,
+#webinarSidebar .wi-live-qa-pane.active #chatQArea,
+#webinarSidebarSlot .wi-live-qa-pane.active #chatQArea {
     height: 100%;
 }
 
 #webinarTabsContent .wi-live-qa-pane.active #chatQA {
     flex: 1 1 auto;
     min-height: 0;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
+}
+
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQA,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQA,
+#webinarSidebar .wi-live-qa-pane.active #chatQA,
+#webinarSidebarSlot .wi-live-qa-pane.active #chatQA {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 #webinarTabsContent .wi-live-qa-pane.active #chatQAMessages {
-    height: 100%;
+    height: auto;
     /* Flex default min-height:auto prevents shrinking — chat grew with every message and page scroll won trackpad (#A727). */
     min-height: 0;
+    flex: 1 1 auto;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
 }
 
-#webinarTabsContent .wi-live-qa-pane.active #chatQASubmit {
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQAMessages,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQAMessages,
+#webinarSidebar .wi-live-qa-pane.active #chatQAMessages,
+#webinarSidebarSlot .wi-live-qa-pane.active #chatQAMessages {
+    min-height: 0;
+    flex: 1 1 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+#webinarTabsContent .wi-live-qa-pane.active #chatQASubmit,
+#webinarSidebar .wi-tab-pane.active:has(#chatQA) #chatQASubmit,
+#webinarSidebarSlot .wi-tab-pane.active:has(#chatQA) #chatQASubmit,
+#webinarSidebar .wi-live-qa-pane.active #chatQASubmit,
+#webinarSidebarSlot .wi-live-qa-pane.active #chatQASubmit {
     flex: 0 0 auto;
-    margin-top: auto;
+    margin-top: 0;
 }
 
 #chatQAMessages .wi_msg_container {
@@ -66,6 +122,15 @@
     max-width: 85%;
     background-color: #eee;
     font-size: 14px!important;
+    -webkit-text-fill-color: currentColor;
+}
+
+#chatQAMessages .wi_msg_container .wi_msg :where(p, span, div, a, strong, em, b, i, font) {
+    color: inherit;
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
 }
 
 #chatQAMessages .wi_msg_container .wi_msg h1,

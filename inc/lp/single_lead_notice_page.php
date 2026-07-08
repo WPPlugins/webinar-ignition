@@ -11,7 +11,7 @@
 	<!-- META INFO -->
 	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
-	__( 'Join this webinar May 4th and discover industry secrets!', 'webinar-ignition' ) ); ?>">
+	_x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
 	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>

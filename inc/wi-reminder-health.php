@@ -2,12 +2,11 @@
 /**
  * WI Reminder Health — Evergreen & AS queue checks for preflight.
  *
- * Adds two extra preflight items via the 'wi_preflight_extra_items' filter:
+ * Adds extra preflight items via the 'wi_preflight_extra_items' filter:
  *  1. AS-queue health (failed jobs, lib availability).
- *  2. Evergreen reminder slots due in the next 72 h.
+ *  2. Evergreen reminder slots due in the next 72 h (wi_reminder_health_item_evergreen_slots).
  *
- * Also registers an admin_notices callback that surfaces a red score when
- * a webinar is within 24 h.
+ * Per-webinar readiness (mail, reminders, timing) lives in the Tab 1 Readiness widget only.
  *
  * @package WebinarIgnition
  */
@@ -226,112 +225,6 @@ function wi_reminder_health_score( $webinar_id ) {
 	}
 	return 'unknown';
 }
-
-/**
- * Show an admin_notices banner when any upcoming webinar has a red health score.
- *
- * Reads from the cached wi_preflight_history option (written after each preflight AJAX check)
- * instead of running wi_preflight_compute() live — cost: 1 get_option() < 1 ms on every admin page.
- *
- * Fires on all admin pages; dismissible per-session via transient (6 h).
- */
-function wi_reminder_health_admin_notice() {
-	if ( ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-
-	$dismissed_key = 'wi_rh_notice_dismissed_' . get_current_user_id();
-	if ( get_transient( $dismissed_key ) ) {
-		return;
-	}
-
-	// Read cached scores — written by wi_preflight_save_history() after each preflight AJAX run.
-	// Cost: 1 get_option(). No wi_preflight_compute() call on every admin page.
-	$history = get_option( 'wi_preflight_history', array() );
-	if ( ! is_array( $history ) || empty( $history ) ) {
-		return;
-	}
-
-	$now       = time();
-	$horizon   = $now + DAY_IN_SECONDS;
-	$red_items = array();
-
-	// Group history by webinar_id — keep only the most recent entry per webinar.
-	$latest_by_wid = array();
-	foreach ( $history as $entry ) {
-		$wid = isset( $entry['webinar_id'] ) ? (int) $entry['webinar_id'] : 0;
-		if ( $wid > 0 ) {
-			$latest_by_wid[ $wid ] = $entry;
-		}
-	}
-
-	foreach ( $latest_by_wid as $wid => $entry ) {
-		if ( ( $entry['overall'] ?? '' ) !== 'red' ) {
-			continue;
-		}
-
-		// Only surface notice if the check was recent (< 12 h) so stale red scores don't linger.
-		$entry_ts = isset( $entry['ts'] ) ? (int) $entry['ts'] : 0;
-		if ( $entry_ts < $now - 12 * HOUR_IN_SECONDS ) {
-			continue;
-		}
-
-		$url         = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $wid );
-		$red_items[] = '<a href="' . esc_url( $url ) . '">#' . (int) $wid . '</a>';
-	}
-
-	if ( empty( $red_items ) ) {
-		return;
-	}
-
-	$dismiss_url = wp_nonce_url(
-		add_query_arg( 'wi_rh_dismiss', '1' ),
-		'wi_rh_dismiss'
-	);
-	?>
-	<div class="notice notice-error is-dismissible wi-rh-notice">
-		<p>
-			<strong><?php esc_html_e( 'WebinarIgnition:', 'webinar-ignition' ); ?></strong>
-			<?php
-			echo wp_kses(
-				sprintf(
-					_n(
-						'Reminder delivery check failed for %s — action required before the webinar.',
-						'Reminder delivery checks failed for %s — action required before these webinars.',
-						count( $red_items ),
-						'webinar-ignition'
-					),
-					implode( ', ', $red_items )
-				),
-				array( 'a' => array( 'href' => array() ) )
-			);
-			?>
-			&nbsp;<a href="<?php echo esc_url( $dismiss_url ); ?>"><?php esc_html_e( 'Dismiss for session', 'webinar-ignition' ); ?></a>
-		</p>
-	</div>
-	<?php
-}
-add_action( 'admin_notices', 'wi_reminder_health_admin_notice' );
-
-/**
- * Handle dismiss action — sets a 6-hour transient.
- */
-function wi_reminder_health_handle_dismiss() {
-	if ( ! isset( $_GET['wi_rh_dismiss'] ) ) {
-		return;
-	}
-	if ( ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-	$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ) : '';
-	if ( ! wp_verify_nonce( $nonce, 'wi_rh_dismiss' ) ) {
-		return;
-	}
-	set_transient( 'wi_rh_notice_dismissed_' . get_current_user_id(), 1, 6 * HOUR_IN_SECONDS );
-	wp_safe_redirect( remove_query_arg( array( 'wi_rh_dismiss', '_wpnonce' ) ) );
-	exit;
-}
-add_action( 'admin_init', 'wi_reminder_health_handle_dismiss' );
 
 /**
  * Diagnostic dump for a single webinar — safe for Tab-1 "technical details" toggle.

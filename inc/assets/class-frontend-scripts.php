@@ -44,6 +44,23 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
         }
 
         function add_data_jetpack_boost_tag( $src, $handle ) {
+            if ( function_exists( 'wi_is_wi_participant_page' ) && wi_is_wi_participant_page() ) {
+                $no_optimize_handles = array(
+                    'jquery',
+                    'jquery-core',
+                    'moment',
+                    'webinarignition_luxon_js',
+                    'wi_evergreen_dates_js',
+                    'webinarignition_registration_js',
+                    'webinarignition_frontend_js',
+                    'webinarignition_after_footer_js',
+                    'webinarignition_countdown_js',
+                    'webinarignition-frontend'
+                );
+                if ( in_array( $handle, $no_optimize_handles, true ) && false === strpos( $src, ' data-no-optimize=' ) ) {
+                    return str_replace( ' src', ' data-no-optimize="1" data-no-defer="1" src', $src );
+                }
+            }
             if ( 'auto_register' !== get_query_var( 'webinarignition_page' ) ) {
                 return $src;
             }
@@ -65,6 +82,25 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             }
             global $post;
             $webinar_page = get_query_var( 'webinarignition_page' );
+            $wi_frontend_locale_webinar = null;
+            if ( !is_admin() && class_exists( 'WebinarignitionManager' ) ) {
+                $wi_frontend_locale_webinar_id = absint( get_query_var( 'webinar_id' ) );
+                if ( $wi_frontend_locale_webinar_id < 1 && is_singular( 'page' ) ) {
+                    $wi_frontend_locale_webinar_id = (int) get_post_meta( (int) get_queried_object_id(), 'webinarignitionx_webinar_id', true );
+                }
+                if ( $wi_frontend_locale_webinar_id < 1 && is_singular( 'page' ) ) {
+                    $wi_frontend_locale_webinar_id = (int) get_post_meta( (int) get_queried_object_id(), 'webinarignitionx_meta_box_select', true );
+                }
+                if ( $wi_frontend_locale_webinar_id < 1 && is_singular( 'page' ) && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
+                    $wi_frontend_locale_webinar_id = (int) wi_ty_resolve_campaign_id_for_post( (int) get_queried_object_id() );
+                }
+                if ( $wi_frontend_locale_webinar_id > 0 ) {
+                    $wi_frontend_locale_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $wi_frontend_locale_webinar_id );
+                    if ( !empty( $wi_frontend_locale_webinar ) ) {
+                        WebinarignitionManager::webinarignition_set_locale( $wi_frontend_locale_webinar );
+                    }
+                }
+            }
             // Grid assets: vendor WI_GRID registers/enqueues wi-grid + wi-grid-js  -  no duplicate webinar-grid.js stack here.
             // if ( empty( $webinar_page ) && ! webinarignition_is_webinar_common_page() ) {
             // 	return;
@@ -80,6 +116,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data = array(
                 'translations' => array(
                     'verify_email'                         => esc_html__( 'Please enter a valid email address', 'webinar-ignition' ),
+                    'email_required'                       => esc_html__( 'Email required', 'webinar-ignition' ),
+                    'email_real_access'                    => esc_html__( 'Please use a real email address for your webinar access.', 'webinar-ignition' ),
+                    'disposable_email_message'             => esc_html__( 'Please use a real email address. Temporary email services are not allowed.', 'webinar-ignition' ),
                     'bot_submission'                       => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
                     'answer_sent_successfully'             => esc_html__( 'Your answer was successfully sent', 'webinar-ignition' ),
                     'something_went_wrong'                 => esc_html__( 'Something went wrong', 'webinar-ignition' ),
@@ -119,6 +158,40 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'live_room_chat_on'                    => esc_html__( 'Chat: on', 'webinar-ignition' ),
                     'live_room_chat_off'                   => esc_html__( 'Chat: off', 'webinar-ignition' ),
                     'master_switch_status_saved'           => esc_html__( 'Status updated and saved', 'webinar-ignition' ),
+                    'webinar_status'                       => esc_html__( 'Webinar status', 'webinar-ignition' ),
+                    'statusCountdown'                      => esc_html__( 'Countdown', 'webinar-ignition' ),
+                    'statusLive'                           => esc_html__( 'Live', 'webinar-ignition' ),
+                    'statusReplay'                         => esc_html__( 'Replay', 'webinar-ignition' ),
+                    'statusClosed'                         => esc_html__( 'Closed', 'webinar-ignition' ),
+                    'status_countdown'                     => esc_html__( 'Countdown', 'webinar-ignition' ),
+                    'status_live'                          => esc_html__( 'Live', 'webinar-ignition' ),
+                    'status_replay'                        => esc_html__( 'Replay', 'webinar-ignition' ),
+                    'status_closed'                        => esc_html__( 'Closed', 'webinar-ignition' ),
+                    'room_switcher'                        => esc_html__( 'Room switcher', 'webinar-ignition' ),
+                    'rooms_on'                             => esc_html__( 'Rooms: on', 'webinar-ignition' ),
+                    'rooms_off'                            => esc_html__( 'Rooms: off', 'webinar-ignition' ),
+                    'wait_host'                            => esc_html__( 'Wait until the host open the webinar.', 'webinar-ignition' ),
+                    'relay_status'                         => esc_html__( 'Relay status', 'webinar-ignition' ),
+                    'realtime_relay_node'                  => esc_html__( 'Realtime relay (Node)', 'webinar-ignition' ),
+                    'relay_site_node_push'                 => esc_html__( 'Site → Node push', 'webinar-ignition' ),
+                    'relay_socket_http_tick'               => esc_html__( 'Active (socket + HTTP tick to Node)', 'webinar-ignition' ),
+                    'relay_http_tick'                      => esc_html__( 'Active (HTTP tick to Node; socket not connected)', 'webinar-ignition' ),
+                    'relay_off_no_tick'                    => esc_html__( 'Off (no HTTP tick to Node)', 'webinar-ignition' ),
+                    'relay_browser_connection'             => esc_html__( 'Browser connection', 'webinar-ignition' ),
+                    'relay_last_questions'                 => esc_html__( 'Last Q&A tick sent to Node (this site)', 'webinar-ignition' ),
+                    'relay_last_cta'                       => esc_html__( 'Last CTA notify sent to Node (this site)', 'webinar-ignition' ),
+                    'relay_last_inbound'                   => esc_html__( 'Last push received in this tab', 'webinar-ignition' ),
+                    'relay_third_party_off'                => esc_html__( 'Third-party relay disabled — WordPress polling only.', 'webinar-ignition' ),
+                    'relay_socket_active'                  => esc_html__( 'Socket active', 'webinar-ignition' ),
+                    'relay_polling'                        => esc_html__( 'Polling (no socket)', 'webinar-ignition' ),
+                    'relay_disconnected'                   => esc_html__( 'Disconnected', 'webinar-ignition' ),
+                    'relay_connecting'                     => esc_html__( 'Connecting…', 'webinar-ignition' ),
+                    'relay_reconnecting'                   => esc_html__( 'Reconnecting…', 'webinar-ignition' ),
+                    'relay_failed'                         => esc_html__( 'Connection failed', 'webinar-ignition' ),
+                    'relay_idle'                           => esc_html__( 'Idle', 'webinar-ignition' ),
+                    'relay_state_ok'                       => esc_html__( 'Node relay active', 'webinar-ignition' ),
+                    'relay_state_bad'                      => esc_html__( 'Node relay problem', 'webinar-ignition' ),
+                    'tz_label'                             => esc_html__( 'TZ:', 'webinar-ignition' ),
                 ),
                 'assets'       => array(
                     'watermark' => esc_url( WEBINARIGNITION_URL . 'images/watermark-webinar.png' ),
@@ -131,9 +204,15 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $needs_wp_editor_stack = !$this->wi_minimal_sc_bundle && isset( $_GET['console'] );
             $should_load_live_cta_frontend = false;
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
+            if ( $webinar_id < 1 && is_singular( 'page' ) && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
+                $webinar_id = (int) wi_ty_resolve_campaign_id_for_post( (int) get_queried_object_id() );
+            }
             $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
             $applang = ( isset( $webinar->webinar_lang ) ? $webinar->webinar_lang : '' );
             if ( $webinar ) {
+                if ( empty( $webinar->ar_fields_order ) || !is_array( $webinar->ar_fields_order ) ) {
+                    $webinar->ar_fields_order = array('ar_email', 'ar_name');
+                }
                 foreach ( $webinar->ar_fields_order as $_field ) {
                     switch ( $_field ) {
                         case 'ar_name':
@@ -295,7 +374,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $is_console_url = isset( $_GET['console'] );
             $is_live_watch_url = (isset( $_GET['webinar'] ) || isset( $_GET['live'] )) && isset( $_GET['lid'] );
             $should_load_live_cta_frontend = $is_live_watch_url && !($is_webinar_page || $is_alt_webinar_page) && (isset( $_GET['preview'] ) || isset( $_GET['watch_type'] ));
-            if ( function_exists( 'wi_is_hc_ty_wait_on_live_deep_link' ) && wi_is_hc_ty_wait_on_live_deep_link( $webinar ) ) {
+            if ( function_exists( 'wi_is_ty_wait_on_live_deep_link' ) && wi_is_ty_wait_on_live_deep_link( $webinar ) ) {
                 $should_load_live_cta_frontend = false;
             }
             if ( $is_console_url ) {
@@ -307,6 +386,25 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['is_user_registered'] = $is_user_registered;
             $localizeable_data['is_webinar_page'] = $is_webinar_page;
             $localizeable_data['is_alt_webinar_page'] = $is_alt_webinar_page;
+            if ( $should_load_live_cta_frontend && $webinar && !empty( $webinar->id ) ) {
+                if ( function_exists( 'wi_get_live_cta_inline_seed_for_lead' ) ) {
+                    $localizeable_data = array_merge( $localizeable_data, wi_get_live_cta_inline_seed_for_lead( $webinar, $lead_id, null ) );
+                }
+                if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' ) ) {
+                    $fabs = array();
+                    if ( current_user_can( 'edit_theme_options' ) && class_exists( 'WebinarIgnition_Theme_Manager' ) ) {
+                        $fabs['styles_url'] = WebinarIgnition_Theme_Manager::get_wi_site_editor_styles_url();
+                        $fabs['styles_label'] = __( 'Edit colours (Site Editor → Styles)', 'webinar-ignition' );
+                    }
+                    if ( current_user_can( 'manage_options' ) ) {
+                        $fabs['settings_url'] = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar->id ) );
+                        $fabs['settings_label'] = __( 'Webinar settings', 'webinar-ignition' );
+                    }
+                    if ( !empty( $fabs ) ) {
+                        $localizeable_data['wi_live_admin_fabs'] = $fabs;
+                    }
+                }
+            }
             if ( $this->wi_minimal_sc_bundle ) {
                 $frontend_dependencies = array('jquery');
             } elseif ( $needs_wp_editor_stack ) {
@@ -593,6 +691,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             }
             $this->webinarignition_load_webinar_page_scripts();
             do_action( 'webinarignition_after_frontend_scripts' );
+            if ( !empty( $wi_frontend_locale_webinar ) ) {
+                WebinarignitionManager::webinarignition_restore_locale( $wi_frontend_locale_webinar );
+            }
         }
 
         public function webinarignition_load_registration_page_scripts( $webinar_data, $template_number, $dynamically_generated_css ) {
@@ -681,6 +782,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 WEBINARIGNITION_VERSION,
                 'all'
             );
+            wp_enqueue_style( 'webinarignition-webinar-closed' );
             wp_enqueue_script( 'webinarignition-webinar-closed' );
         }
 
@@ -735,6 +837,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     break;
                 case 'preview_auto_thankyou':
                     $this->webinarignition_load_thank_you_page_inline_scripts();
+                    break;
+                case 'closed':
+                    $this->webinarignition_load_webinar_closed_page_header_scripts( null );
                     break;
                 default:
             }

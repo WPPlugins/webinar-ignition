@@ -1076,7 +1076,9 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 					? wi_webinar_admin_dashboard_preview_url( $webinar_data )
 					: '';
 			} else if ($id === 'custom_replay_page') {
-				$selected_url = add_query_arg(array(
+				$selected_url = function_exists( 'wi_replay_admin_dashboard_preview_url' )
+					? wi_replay_admin_dashboard_preview_url( $webinar_data, (int) $default_webinar_page_id, '[lead_id]' )
+					: add_query_arg(array(
 					'replay' => '',
 					'lid' => '[lead_id]',
 					'preview' => 'true',
@@ -1300,8 +1302,8 @@ function webinarignition_display_webinar_tabs_section($webinar_data)
 									),
 								);
 
-								wp_editor(stripcslashes($tab_content), $txt_id, $settings);
 								?>
+								<textarea class="wi-lazy-wpeditor" id="<?php echo esc_attr( $txt_id ); ?>" name="<?php echo esc_attr( $txt_name ); ?>" data-wi-lazy-editor="1" data-wi-editor-profile="content" style="width:100%;height:250px;"><?php echo esc_textarea( stripcslashes( $tab_content ) ); ?></textarea>
 							</div>
 							<br clear="left">
 						</div>

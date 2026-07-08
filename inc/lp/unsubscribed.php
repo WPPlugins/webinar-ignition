@@ -4,18 +4,20 @@
 <head>
 
 	<!-- META INFO -->
-	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?></title>
+	<title><?php webinarignition_display( $webinar_data->webinarURLName2, _x( 'Webinar', 'user_journey', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
-	__( 'Join this webinar May 4th and discover industry secrets!', 'webinar-ignition' ) ); ?>">
+	_x( 'You are unsubscribed from reminders for this session.', 'user_journey', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
-	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?>"/>
+	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, _x( 'Webinar', 'user_journey', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>
 
 	<?php require 'css/webinar_css.php'; ?>
 
-	<?php wp_head(); ?>
 	<?php
-		do_action( 'webinarignition_webinar_closed_before_head', $webinar_data );	?>
+		do_action( 'webinarignition_webinar_closed_before_head', $webinar_data );
+	?>
+
+	<?php wp_head(); ?>
 
 </head>
 <body class="webinar_closed">
@@ -69,9 +71,9 @@
 					<div class="webinarWrapper container">
 						<!-- unsubscribe WEBINAR -->
 						<div id="closed" class="webinarExtraBlock2">
-							<div> <strong><?php echo esc_html__('Webinar Title:', 'webinar-ignition'); ?></strong> <?php echo esc_html($webinar_data->webinarURLName2); ?>
+							<div> <strong><?php echo esc_html_x( 'Webinar Title:', 'user_journey', 'webinar-ignition' ); ?></strong> <?php echo esc_html($webinar_data->webinarURLName2); ?>
 								<span style="margin: 0 10px;">|</span>
-								<strong><?php echo esc_html__('Webinar Host:', 'webinar-ignition'); ?></strong> <?php echo esc_html($webinar_data->webinar_host); ?>	
+								<strong><?php echo esc_html_x( 'Webinar Host:', 'user_journey', 'webinar-ignition' ); ?></strong> <?php echo esc_html($webinar_data->webinar_host); ?>	
 							</div>
 							<?php
 							webinarignition_display($webinar_data->replay_closed, '<h1>');
@@ -79,7 +81,7 @@
 							// Translators: %s is the registration URL for resubscribing.
 								sprintf(
 							        /* translators: %s is the registration URL for resubscribing. */
-									__('You are unsubscribed from next webinar notification. <br> Resubscribe by <a href="%s">registering again</a>.', 'webinar-ignition'),
+									_x( 'You are unsubscribed from next webinar notification. <br> Resubscribe by <a href="%s">registering again</a>.', 'user_journey', 'webinar-ignition' ),
 									esc_url($registration_url)
 								)
 							);
@@ -113,9 +115,9 @@
 					<div class="webinarWrapper container">
 						<!-- unsubscribe WEBINAR -->
 						<div id="closed" class="webinarExtraBlock2">
-							<div> <strong><?php echo esc_html__('Webinar Title:', 'webinar-ignition'); ?></strong> <?php echo esc_html($webinar_data->webinarURLName2); ?>
+							<div> <strong><?php echo esc_html_x( 'Webinar Title:', 'user_journey', 'webinar-ignition' ); ?></strong> <?php echo esc_html($webinar_data->webinarURLName2); ?>
 								<span style="margin: 0 10px;">|</span>
-								<strong><?php echo esc_html__('Webinar Host:', 'webinar-ignition'); ?></strong> <?php echo esc_html($webinar_data->webinar_host); ?>	
+								<strong><?php echo esc_html_x( 'Webinar Host:', 'user_journey', 'webinar-ignition' ); ?></strong> <?php echo esc_html($webinar_data->webinar_host); ?>	
 							</div>
 							<?php
 							webinarignition_display($webinar_data->replay_closed, '<h1>');
@@ -123,7 +125,7 @@
 							// Translators: %s is the registration URL for resubscribing.
 								sprintf(
 							        /* translators: %s is the registration URL for resubscribing. */
-									__('You are unsubscribed from all webinar notification. <br> Resubscribe by <a href="%s">registering again</a>.', 'webinar-ignition'),
+									_x( 'You are unsubscribed from all webinar notification. <br> Resubscribe by <a href="%s">registering again</a>.', 'user_journey', 'webinar-ignition' ),
 									esc_url($registration_url)
 								)
 							);

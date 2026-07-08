@@ -20,7 +20,7 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 		$show = false;
 	}
 
-	if ( ! empty( $webinar_tabs_setting['type'] ) && 'giveaway_tab' === $webinar_tabs_setting['type'] && 'hide' === trim($webinar_data->webinar_giveaway_toggle) ) {
+	if ( ! empty( $webinar_tabs_setting['type'] ) && 'giveaway_tab' === $webinar_tabs_setting['type'] && ! wi_webinar_giveaway_is_visible( $webinar_data ) ) {
 		$show = false;
 	}
 
@@ -72,7 +72,7 @@ if ( ! count( $webinar_aside ) ) {
 		);
 	}
 
-	if ( 'hide' !== trim($webinar_data->webinar_giveaway_toggle) ) {
+	if ( wi_webinar_giveaway_is_visible( $webinar_data ) ) {
 		$tab_content = webinarignition_get_webinar_giveaway_compact( $webinar_data );
 		$tab_name    = ! empty( $webinar_data->webinar_giveaway_title ) ? $webinar_data->webinar_giveaway_title : __( 'Giveaway', 'webinar-ignition' );
 		$tab_id      = 'tab-' . sha1( 'giveaway' . $tab_content );
@@ -235,7 +235,9 @@ if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) >
 									}
 									?>
 									<div class="wi-tab-pane action_item" style="position:initial;" id="wi-cta-<?php echo absint( $index ); ?>" data-max-width="<?php echo esc_attr( $max_width ); ?>">
+										<div class="timedUnderArea tabContented">
 										<div id="orderBTNCopy_<?php echo absint( $index ); ?>">
+										<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/wi-cta-iframe-loading.php'; ?>
 											<?php
 											include WEBINARIGNITION_PATH . 'inc/lp/partials/print_cta.php';
 											?>
@@ -276,6 +278,7 @@ if ( count( $webinar_aside ) > 0 || count( $webinar_cta_by_position['outer'] ) >
 													<?php webinarignition_display( $single_action['auto_action_btn_copy'], __( 'Click Here To Grab Your Copy Now', 'webinar-ignition' ) ); ?>
 												</a>
 											<?php endif ?>
+										</div>
 										</div>
 									</div>
 									<?php

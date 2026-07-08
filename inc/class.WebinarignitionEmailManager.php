@@ -128,6 +128,31 @@ class WebinarignitionEmailManager {
 		return $email_body;
 	}
 
+	/**
+	 * Replace placeholders in plain email fields (subject, heading, preview).
+	 *
+	 * @param object $webinar_data Campaign data.
+	 * @param int    $lead_id      Lead ID.
+	 * @param string $field_text   Field content.
+	 * @param array  $args         Optional. date_plain, additional_params.
+	 * @return string
+	 */
+	public static function webinarignition_replace_email_field_placeholders( $webinar_data, $lead_id, $field_text, $args = array() ) {
+		if ( ! is_string( $field_text ) || '' === $field_text ) {
+			return (string) $field_text;
+		}
+		if ( ! is_array( $args ) ) {
+			$args = array();
+		}
+		$date_plain = isset( $args['date_plain'] ) ? (string) $args['date_plain'] : '';
+		if ( '' !== $date_plain ) {
+			$field_text = str_replace( '{DATE}', $date_plain, $field_text );
+		}
+		$additional_params = isset( $args['additional_params'] ) ? $args['additional_params'] : '';
+		$field_text        = self::webinarignition_replace_email_body_placeholders( $webinar_data, $lead_id, $field_text, $additional_params, $args );
+		return trim( wp_strip_all_tags( $field_text ) );
+	}
+
 	public static function webinarignition_get_email_head() {
 		ob_start();
 		?><!DOCTYPE html>
@@ -295,14 +320,14 @@ function generate_ics_file( $event_data ) {
 
         global $wpdb;
         $table_db_name = $wpdb->prefix . 'webinarignition';
-        $webinar_id    = intval( $results->wi_webinar_id_resend_mail );
+        $webinar_id    = WiCalendarExport::campaign_id_from_webinar( $results );
         $data = $wpdb->get_row(
             $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE `id` = %d", $webinar_id ),
             OBJECT
         );
 
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
-        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
+        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: _x( 'What you will take away from this live session.', 'user_journey', 'webinar-ignition' ) );
 
         $url = class_exists( 'WiCalendarExport' )
             ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )
@@ -329,14 +354,14 @@ function generate_ics_file( $event_data ) {
 
         global $wpdb;
         $table_db_name = $wpdb->prefix . 'webinarignition';
-        $webinar_id    = intval( $results->wi_webinar_id_resend_mail );
+        $webinar_id    = WiCalendarExport::campaign_id_from_webinar( $results );
         $data = $wpdb->get_row(
             $wpdb->prepare( "SELECT * FROM `{$table_db_name}` WHERE `id` = %d", $webinar_id ),
             OBJECT
         );
 
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
-        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
+        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: _x( 'What you will take away from this live session.', 'user_journey', 'webinar-ignition' ) );
 
         $url = class_exists( 'WiCalendarExport' )
             ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )
@@ -390,7 +415,7 @@ function generate_ics_file( $event_data ) {
         }
 
         $webinar_title = sanitize_text_field( $results->webinarURLName2 ?: __( 'Webinar Title', 'webinar-ignition' ) );
-        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: __( 'What will be covered...', 'webinar-ignition' ) );
+        $desc          = wp_strip_all_tags( $results->webinar_desc     ?: _x( 'What you will take away from this live session.', 'user_journey', 'webinar-ignition' ) );
 
         $url = class_exists( 'WiCalendarExport' )
             ? WiCalendarExport::resolve_join_url( $results, (string) $lead_id )

@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 if ( ! empty( $webinar_data->ty_share_toggle ) && 'none' !== $webinar_data->ty_share_toggle ) {
 	?>
 	<div class="cpUnderHeadline wiOptinHeadline1">
-		<?php webinarignition_display( $webinar_data->ty_step2_headline, __( 'Step #2: Share & Unlock Reward...', 'webinar-ignition' ) ); ?>
+		<?php webinarignition_display( $webinar_data->ty_step2_headline, esc_html_x( 'Optional: share and unlock a bonus', 'user_journey', 'webinar-ignition' ) ); ?>
 	</div>
 
 	<div class="cpUnderCopy">
@@ -51,7 +51,7 @@ if ( ! empty( $webinar_data->ty_share_toggle ) && 'none' !== $webinar_data->ty_s
 					<?php
 					webinarignition_display(
 						$webinar_data->ty_share_intro,
-						__( '<h4>Share This Webinar & Unlock Free Report</h4><p>Simply share the webinar on any of the social networks above, and you will get instant access to this report...</p>', 'webinar-ignition' )
+						_x( '<h4>Know someone who would enjoy this?</h4><p>Share the session — when your host set up a bonus, you will see it here after sharing.</p>', 'user_journey', 'webinar-ignition' )
 					);
 					?>
 				</div>
@@ -59,7 +59,7 @@ if ( ! empty( $webinar_data->ty_share_toggle ) && 'none' !== $webinar_data->ty_s
 					<?php
 					webinarignition_display(
 						$webinar_data->ty_share_reveal,
-						__( '<h4>Congrats! Reward Unlocked</h4><p>Here is the text that would be shown when they unlock a reward...</p>', 'webinar-ignition' )
+						_x( '<h4>Thank you for sharing</h4><p>Here is your bonus from your host. Enjoy — and we will see you at the session.</p>', 'user_journey', 'webinar-ignition' )
 					);
 					?>
 				</div>

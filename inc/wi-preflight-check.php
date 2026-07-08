@@ -87,14 +87,14 @@ function wi_preflight_mail_benchmark_ui_meta() {
 	if ( $measured_at < 1 ) {
 		return array(
 			'measured_at'        => 0,
-			'last_checked_human' => __( 'Email speed not measured yet — click Refresh to run a one-time test (sends one test email to your administrator profile email when you are logged in as a site admin, otherwise to the site admin email).', 'webinar-ignition' ),
+			'last_checked_human' => wi_i18n_admin_marketing( 'Email speed not measured yet — click Refresh to run a one-time test (sends one test email to your administrator profile email when you are logged in as a site admin, otherwise to the site admin email).' ),
 		);
 	}
 
 	$last_checked_human = sprintf(
-		/* translators: %s: human-readable time span from human_time_diff() (follows the site/user locale). */
+		/* translators: %s: human-readable time span (webinar locale when armed). */
 		__( 'Mail speed measured %s ago.', 'webinar-ignition' ),
-		human_time_diff( $measured_at, time() )
+		WebinarignitionManager::webinarignition_human_time_diff( $measured_at, time() )
 	);
 
 	return array(
@@ -171,6 +171,26 @@ function wi_preflight_mail_delivery_settings_url( $slug ) {
 	return admin_url( 'options-general.php' );
 }
 
+function wi_preflight_plugin_active_by_slug( $slugs ) {
+	if ( ! function_exists( 'is_plugin_active' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	foreach ( (array) $slugs as $slug ) {
+		if ( is_plugin_active( $slug ) ) {
+			return true;
+		}
+	}
+	if ( is_multisite() ) {
+		$network = get_site_option( 'active_sitewide_plugins', array() );
+		foreach ( (array) $slugs as $slug ) {
+			if ( is_array( $network ) && isset( $network[ $slug ] ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 function wi_preflight_detect_mail_delivery_plugin() {
 	$map = array(
 		'suremails/suremails.php'       => 'SureMail',
@@ -223,6 +243,77 @@ function wi_preflight_detect_mail_delivery_plugin() {
 		'label' => '',
 		'slug'  => '',
 	);
+}
+
+function wi_preflight_detect_bounce_management() {
+	$groundhogg_url = 'https://www.groundhogg.io/aff/487/';
+	if ( function_exists( 'Groundhogg\\get_contactdata' ) || class_exists( 'Groundhogg\\Contact' ) || wi_preflight_plugin_active_by_slug( array( 'groundhogg/groundhogg.php' ) ) ) {
+		return array(
+			'status'       => 'green',
+			'label'        => 'Groundhogg',
+			'message'      => __( 'Bounce management detected: Groundhogg can receive provider feedback and WI can sync bounced contacts.', 'webinar-ignition' ),
+			'action_url'   => admin_url( 'admin.php?page=gh_settings&tab=email' ),
+			'action_label' => __( 'Open Groundhogg email settings', 'webinar-ignition' ),
+		);
+	}
+	if ( class_exists( 'FluentCrm\App\App' ) || wi_preflight_plugin_active_by_slug( array( 'fluent-crm/fluent-crm.php', 'fluent-crm-pro/fluent-crm-pro.php' ) ) ) {
+		return array(
+			'status'  => 'green',
+			'label'   => 'FluentCRM',
+			'message' => __( 'CRM bounce management detected. WI can use this as the bounce source when an adapter is enabled.', 'webinar-ignition' ),
+		);
+	}
+
+	$recent = get_option( 'wi_mail_suremail_recent_failure_signals', array() );
+	if ( is_array( $recent ) ) {
+		$cutoff = time() - HOUR_IN_SECONDS;
+		$recent = array_values( array_filter( $recent, function ( $event ) use ( $cutoff ) {
+			return is_array( $event ) && ! empty( $event['ts'] ) && (int) $event['ts'] >= $cutoff;
+		} ) );
+		if ( count( $recent ) >= 3 ) {
+			return array(
+				'status'  => 'red',
+				'label'   => 'SureMail',
+				'message' => __( 'Multiple recent SureMail send failures detected. Check provider credentials, quota, and connection health before sending reminders.', 'webinar-ignition' ),
+			);
+		}
+	}
+
+	if ( function_exists( 'wi_preflight_suremail_is_active' ) && wi_preflight_suremail_is_active() ) {
+		return array(
+			'status'         => 'yellow',
+			'label'          => 'SureMail',
+			'message'        => wi_i18n_admin_marketing( 'SureMail is active for sending. For bounce/reputation handling, connect a provider or CRM that receives bounce feedback, such as Groundhogg with AWS SES/SNS.' ),
+			'action_url'     => admin_url( 'options-general.php?page=suremail#/connections' ),
+			'action_label'   => __( 'Open SureMail connections', 'webinar-ignition' ),
+			'action_url_2'   => $groundhogg_url,
+			'action_label_2' => __( 'Learn about Groundhogg', 'webinar-ignition' ),
+		);
+	}
+
+	return array(
+		'status'         => 'yellow',
+		'label'          => '',
+		'message'        => wi_i18n_admin_marketing( 'No bounce-management source detected. Sending may work, but WI cannot confirm post-delivery bounces unless a CRM/provider feedback handler is connected.' ),
+		'action_url'     => $groundhogg_url,
+		'action_label'   => __( 'Learn about Groundhogg', 'webinar-ignition' ),
+	);
+}
+
+function wi_preflight_item_bounce_management() {
+	$state = wi_preflight_detect_bounce_management();
+	$item  = array(
+		'key'     => 'bounce_management',
+		'status'  => isset( $state['status'] ) ? $state['status'] : 'yellow',
+		'message' => isset( $state['message'] ) ? $state['message'] : '',
+		'value'   => isset( $state['label'] ) ? $state['label'] : '',
+	);
+	foreach ( array( 'action_url', 'action_label', 'action_url_2', 'action_label_2' ) as $key ) {
+		if ( ! empty( $state[ $key ] ) ) {
+			$item[ $key ] = $state[ $key ];
+		}
+	}
+	return $item;
 }
 
 /**
@@ -342,7 +433,7 @@ function wi_preflight_item_smtp_plugin_recommendation() {
 	return array(
 		'key'          => 'smtp_plugin',
 		'status'       => 'yellow',
-		'message'      => __( 'No dedicated mail plugin detected — wp_mail() uses your host default. Emails will still be sent. For better deliverability with webinar blasts we recommend SureMail (Amazon SES / Brevo).', 'webinar-ignition' ),
+		'message'      => wi_i18n_admin_marketing( 'No dedicated mail plugin detected — wp_mail() uses your host default. Emails will still be sent. For better deliverability with webinar blasts we recommend SureMail (Amazon SES / Brevo).' ),
 		'action'       => __( 'Install SureMail', 'webinar-ignition' ),
 		'action_url'   => $suremail_install_url,
 		'action_label' => __( 'Install SureMail (free)', 'webinar-ignition' ),
@@ -380,7 +471,7 @@ function wi_preflight_item_mail_sendability() {
 	);
 
 	$mail_delivery = wi_preflight_detect_mail_delivery_plugin();
-	$retest_only_keys = array( 'needs_retest_from_changed', 'needs_retest_timing' );
+	$retest_only_keys = array( 'needs_retest_from_changed', 'needs_retest_timing', 'needs_retest_infra' );
 	if ( in_array( $key, $retest_only_keys, true ) ) {
 		if ( is_array( $mail_delivery ) && ! empty( $mail_delivery['found'] ) && ! empty( $mail_delivery['settings_url'] ) ) {
 			$item['action_url']   = (string) $mail_delivery['settings_url'];
@@ -427,7 +518,7 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 	if ( null === $score ) {
 		if ( is_array( $stored ) && isset( $stored['valid_score'] ) && false === $stored['valid_score'] ) {
 			$when_ts = ! empty( $stored['measured_at'] ) ? (int) $stored['measured_at'] : ( ! empty( $stored['stored_at'] ) ? (int) $stored['stored_at'] : 0 );
-			$when    = $when_ts ? human_time_diff( $when_ts, time() ) : '';
+			$when    = $when_ts ? WebinarignitionManager::webinarignition_human_time_diff( $when_ts, time() ) : '';
 			$msg     = __( 'Spam score: not available — the last check did not return a result.', 'webinar-ignition' );
 			if ( $when ) {
 				$msg .= ' ' . sprintf( __( '(tried %s ago — run Check spam score below to try again)', 'webinar-ignition' ), $when );
@@ -458,7 +549,7 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 		$status = isset( $stored['row_status'] ) ? $stored['row_status'] : wi_mail_tester_score_status( $score );
 	}
 	$when_ts  = ! empty( $stored['measured_at'] ) ? (int) $stored['measured_at'] : ( ! empty( $stored['stored_at'] ) ? (int) $stored['stored_at'] : 0 );
-	$when     = $when_ts ? human_time_diff( $when_ts, time() ) : '';
+	$when     = $when_ts ? WebinarignitionManager::webinarignition_human_time_diff( $when_ts, time() ) : '';
 	$view_url = function_exists( 'wi_mail_tester_stored_view_url' ) ? wi_mail_tester_stored_view_url( $stored ) : '';
 
 	$score_label = sprintf( __( 'Spam score: %.1f/10', 'webinar-ignition' ), $score );
@@ -512,9 +603,9 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 	}
 	if ( isset( $item['status'] ) && in_array( $item['status'], array( 'yellow', 'red' ), true ) && ! empty( $item['tests_remaining'] ) ) {
 		$item['bad_score_steps'] = array(
-			__( 'Test 1: Open the report and fix issues (SPF, DKIM, From address, content).', 'webinar-ignition' ),
-			__( 'Test 2: Run again to verify your fixes worked.', 'webinar-ignition' ),
-			__( 'Test 3: Reserve test — DNS changes can take a few hours. Tip: use this test later today.', 'webinar-ignition' ),
+			wi_i18n_admin_marketing( 'Test 1: Open the report and fix issues (SPF, DKIM, From address, content).' ),
+			wi_i18n_admin_marketing( 'Test 2: Run again to verify your fixes worked.' ),
+			wi_i18n_admin_marketing( 'Test 3: Reserve test — DNS changes can take a few hours. Tip: use this test later today.' ),
 		);
 	}
 	return wi_preflight_tag_item( $item );
@@ -540,12 +631,12 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	if ( class_exists( 'WebinarignitionManager' ) ) {
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $wid );
 		if ( is_object( $webinar_data ) ) {
-			WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+			WebinarignitionManager::webinarignition_arm_admin_dashboard_locale( $webinar_data );
 			$locale_active = true;
 		}
 	}
 	$locale_key = ( is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) )
-		? WebinarignitionManager::webinarignition_get_webinar_locale( $webinar_data )
+		? WebinarignitionManager::webinarignition_get_admin_webinar_locale( $webinar_data )
 		: '';
 	$cache_key = 'wi_preflight_' . $wid . ( '' !== $locale_key ? '_' . sanitize_key( $locale_key ) : '' );
 
@@ -572,13 +663,29 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	$items[] = wi_preflight_item_participants( $participants );
 
 	$email_rate = wi_preflight_estimate_email_rate( (bool) $force );
+	if ( $force && function_exists( 'wi_mail_throughput_run_ladder' ) ) {
+		wi_mail_throughput_run_ladder( true );
+	}
 	$items[] = wi_preflight_item_email_rate( $email_rate, $participants );
 
 	$items[] = wi_preflight_tag_item( wi_preflight_item_mail_sendability() );
+	$items[] = wi_preflight_tag_item( wi_preflight_item_bounce_management() );
 
-
-	if ( function_exists( 'wi_preflight_item_mail_cron' ) ) {
+	if ( function_exists( 'wi_preflight_item_mail_server_cron' ) ) {
+		$items[] = wi_preflight_item_mail_server_cron();
+	} elseif ( function_exists( 'wi_preflight_item_mail_impulse' ) ) {
+		$items[] = wi_preflight_item_mail_impulse();
+	} elseif ( function_exists( 'wi_preflight_item_mail_cron' ) ) {
 		$items[] = wi_preflight_item_mail_cron();
+	}
+	if ( function_exists( 'wi_preflight_item_mail_wi_scope' ) ) {
+		$items[] = wi_preflight_item_mail_wi_scope();
+	}
+	if ( function_exists( 'wi_preflight_item_upcoming_wi_mail_load' ) ) {
+		$items[] = wi_preflight_item_upcoming_wi_mail_load();
+	}
+	if ( function_exists( 'wi_preflight_item_mail_throughput_tier' ) ) {
+		$items[] = wi_preflight_item_mail_throughput_tier();
 	}
 	$items[] = wi_preflight_tag_item( wi_preflight_item_mail_sender() );
 	$items[] = wi_preflight_item_spam_score( $wid );
@@ -611,6 +718,13 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	$items[] = wi_preflight_item_node_health();
 
 	$items[] = wi_preflight_item_server_capacity( $participants );
+
+	$items[] = wi_preflight_tag_item( wi_preflight_item_cache_scaling() );
+
+	$litespeed_delay_item = wi_preflight_item_litespeed_js_delay();
+	if ( is_array( $litespeed_delay_item ) ) {
+		$items[] = wi_preflight_tag_item( $litespeed_delay_item );
+	}
 
 	$items[] = wi_preflight_item_historical( $wid, $participants );
 
@@ -781,7 +895,7 @@ function wi_preflight_item_mail_wave( $webinar_id, $webinar_data, $num, $wave, $
 		$msg .= ' ' . sprintf(
 			/* translators: %s: human time diff. */
 			__( 'Last activity %s ago.', 'webinar-ignition' ),
-			human_time_diff( $ended, time() )
+			WebinarignitionManager::webinarignition_human_time_diff( $ended, time() )
 		);
 	}
 	$details_lines = array();
@@ -937,7 +1051,7 @@ function wi_preflight_estimate_email_rate( $force = false ) {
 	if ( ! $sent || $elapsed < 0.001 ) {
 		if ( $force && function_exists( 'wi_mail_health_mark_delivery_failed' ) ) {
 			wi_mail_health_mark_delivery_failed(
-				__( 'Mail sending failed on Readiness refresh — your server could not send the benchmark test email. Install SureMail (or another SMTP plugin) and connect real SMTP before webinar reminders go out.', 'webinar-ignition' )
+				wi_i18n_admin_marketing( 'Mail sending failed on Readiness refresh — your server could not send the benchmark test email. Install SureMail (or another SMTP plugin) and connect real SMTP before webinar reminders go out.' )
 			);
 		}
 		wi_preflight_store_mail_benchmark( 0.0, $fp_now, time(), false );
@@ -955,7 +1069,7 @@ function wi_preflight_item_email_rate( $rate, $participants ) {
 			return array(
 				'key'     => 'email_rate',
 				'status'  => 'red',
-				'message' => __( 'Email speed not measured — click Refresh to run a one-time test.', 'webinar-ignition' ),
+				'message' => wi_i18n_admin_marketing( 'Email speed not measured — click Refresh to run a one-time test.' ),
 				'value'   => 0,
 			);
 		}
@@ -970,7 +1084,7 @@ function wi_preflight_item_email_rate( $rate, $participants ) {
 	$time_for_all = $participants > 0 ? $participants / $rate : 0;
 	$status = 'green';
 	$msg = sprintf(
-		__( '%.1f emails/sec — all %d participants notified in ~%s', 'webinar-ignition' ),
+		__( '%1$.1f emails/sec — all %2$d participants notified in ~%3$s', 'webinar-ignition' ),
 		$rate,
 		$participants,
 		wi_preflight_format_duration( $time_for_all )
@@ -978,11 +1092,11 @@ function wi_preflight_item_email_rate( $rate, $participants ) {
 
 	if ( $time_for_all > 600 ) {
 		$status = 'yellow';
-		$msg .= ' — ' . __( 'consider a faster mail service for large audiences', 'webinar-ignition' );
+		$msg .= ' — ' . wi_i18n_admin_marketing( 'consider a faster mail service for large audiences' );
 	}
 	if ( $time_for_all > 900 ) {
 		$status = 'red';
-		$msg .= ' — ' . __( 'recommend MailHawk, Postmark, or Amazon SES', 'webinar-ignition' );
+		$msg .= ' — ' . wi_i18n_admin_marketing( 'recommend MailHawk, Postmark, or Amazon SES' );
 	}
 
 	return array( 'key' => 'email_rate', 'status' => $status, 'message' => $msg, 'value' => round( $rate, 2 ) );
@@ -1006,7 +1120,7 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 			return array(
 				'key'     => '15min_reminder',
 				'status'  => 'yellow',
-				'message' => __( '15-min reminder enabled — email speed not measured yet. Click Refresh to measure.', 'webinar-ignition' ),
+				'message' => wi_i18n_admin_marketing( '15-min reminder enabled — email speed not measured yet. Click Refresh to measure.' ),
 				'value'   => 'unmeasured',
 			);
 		}
@@ -1026,7 +1140,7 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 			'key'     => '15min_reminder',
 			'status'  => 'green',
 			'message' => sprintf(
-				__( '15-min reminder: all %d emails sent in ~%s — fits within window', 'webinar-ignition' ),
+				__( '15-min reminder: all %1$d emails sent in ~%2$s — fits within window', 'webinar-ignition' ),
 				$participants,
 				wi_preflight_format_duration( $time_needed )
 			),
@@ -1046,12 +1160,12 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 		'key'     => '15min_reminder',
 		'status'  => 'red',
 		'message' => sprintf(
-			__( '15-min reminder auto-disabled: sending %d emails would take ~%s (exceeds 14-min window). Use MailHawk/Postmark/SES for faster delivery.', 'webinar-ignition' ),
+			__( '15-min reminder auto-disabled: sending %1$d emails would take ~%2$s (exceeds 14-min window). Use MailHawk/Postmark/SES for faster delivery.', 'webinar-ignition' ),
 			$participants,
 			wi_preflight_format_duration( $time_needed )
 		),
 		'value'   => 'auto_disabled',
-		'action'  => __( 'Switch to a mass-mail service like MailHawk, Postmark, or Amazon SES for reliable delivery at scale.', 'webinar-ignition' ),
+		'action'  => wi_i18n_admin_marketing( 'Switch to a mass-mail service like MailHawk, Postmark, or Amazon SES for reliable delivery at scale.' ),
 	);
 }
 
@@ -1071,11 +1185,13 @@ function wi_preflight_item_node_health() {
 			'status'  => 'yellow',
 			'message' => __( 'Node relay disabled — WordPress polling only (higher server load at scale)', 'webinar-ignition' ),
 			'value'   => 'disabled',
+			'details' => __( 'Live webinars need Node for real-time chat and master switch.', 'webinar-ignition' ),
 		);
 	}
 
-	$health_url = wi_node_get_base_url() . '/health';
-	$response = wp_remote_get( $health_url, array( 'timeout' => 5 ) );
+	$response = function_exists( 'wi_node_remote_health_get' )
+		? wi_node_remote_health_get( 5 )
+		: wp_remote_get( wi_node_get_base_url() . '/health', array( 'timeout' => 5 ) );
 
 	if ( is_wp_error( $response ) ) {
 		return array(
@@ -1083,6 +1199,7 @@ function wi_preflight_item_node_health() {
 			'status'  => 'red',
 			'message' => sprintf( __( 'Node relay unreachable: %s', 'webinar-ignition' ), $response->get_error_message() ),
 			'value'   => 'unreachable',
+			'details' => __( 'Live webinars need Node for real-time. Check relay URL and firewall.', 'webinar-ignition' ),
 		);
 	}
 
@@ -1093,6 +1210,7 @@ function wi_preflight_item_node_health() {
 			'status'  => 'red',
 			'message' => sprintf( __( 'Node relay returned HTTP %d', 'webinar-ignition' ), $code ),
 			'value'   => 'error',
+			'details' => __( 'Live webinars need Node for real-time. Check relay URL and firewall.', 'webinar-ignition' ),
 		);
 	}
 
@@ -1101,6 +1219,7 @@ function wi_preflight_item_node_health() {
 		'status'  => 'green',
 		'message' => __( 'Node relay is healthy — real-time updates active', 'webinar-ignition' ),
 		'value'   => 'ok',
+		'details' => __( 'Live infrastructure: chat, Q&A, and master switch use Node when enabled.', 'webinar-ignition' ),
 	);
 }
 
@@ -1122,7 +1241,7 @@ function wi_preflight_item_server_capacity( $participants ) {
 
 	$status = 'green';
 	$msg = sprintf(
-		__( 'Server capacity: ~%d req/s, needed for %d participants: ~%.1f req/s', 'webinar-ignition' ),
+		__( 'Server capacity: ~%1$d req/s, needed for %2$d participants: ~%3$.1f req/s', 'webinar-ignition' ),
 		$server_rps,
 		$participants,
 		$needed_rps
@@ -1138,6 +1257,171 @@ function wi_preflight_item_server_capacity( $participants ) {
 	}
 
 	return array( 'key' => 'server_capacity', 'status' => $status, 'message' => $msg, 'value' => round( $needed_rps, 1 ) );
+}
+
+/**
+ * Detect an active full-page cache plugin (page caching, not JS optimizers).
+ *
+ * @return array{found:bool,label:string,slug:string}
+ */
+function wi_preflight_detect_page_cache_plugin() {
+	$map = array(
+		'litespeed-cache/litespeed-cache.php' => 'LiteSpeed Cache',
+		'wp-rocket/wp-rocket.php'             => 'WP Rocket',
+		'w3-total-cache/w3-total-cache.php'   => 'W3 Total Cache',
+		'wp-super-cache/wp-cache.php'         => 'WP Super Cache',
+		'wp-fastest-cache/wpFastestCache.php' => 'WP Fastest Cache',
+		'cache-enabler/cache-enabler.php'     => 'Cache Enabler',
+		'breeze/breeze.php'                   => 'Breeze',
+		'sg-cachepress/sg-cachepress.php'     => 'SiteGround Optimizer',
+		'nitropack/main.php'                  => 'NitroPack',
+		'wp-optimize/wp-optimize.php'         => 'WP-Optimize',
+	);
+	foreach ( $map as $slug => $label ) {
+		if ( wi_preflight_plugin_active_by_slug( array( $slug ) ) ) {
+			return array(
+				'found' => true,
+				'label' => $label,
+				'slug'  => $slug,
+			);
+		}
+	}
+	return array(
+		'found' => false,
+		'label' => '',
+		'slug'  => '',
+	);
+}
+
+/**
+ * Best-effort web server stack for page-cache plugin recommendations.
+ *
+ * LiteSpeed Cache is tuned for LiteSpeed/OpenLiteSpeed; other stacks get a
+ * broadly compatible plugin suggestion (WP Fastest Cache).
+ *
+ * @return string litespeed|iis|generic
+ */
+function wi_preflight_detect_web_server_stack() {
+	$software = isset( $_SERVER['SERVER_SOFTWARE'] ) ? strtolower( (string) wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ) : '';
+	if ( '' !== $software ) {
+		if ( false !== strpos( $software, 'litespeed' ) || false !== strpos( $software, 'openlitespeed' ) ) {
+			return 'litespeed';
+		}
+		if ( false !== strpos( $software, 'microsoft-iis' ) || preg_match( '/\biis\b/', $software ) ) {
+			return 'iis';
+		}
+	}
+	foreach ( array( 'X-LSCACHE', 'HTTP_X_LSCACHE' ) as $header ) {
+		if ( ! empty( $_SERVER[ $header ] ) ) {
+			return 'litespeed';
+		}
+	}
+	return 'generic';
+}
+
+/**
+ * Recommended free page-cache plugin for this server stack.
+ *
+ * @return array{slug:string,name:string,install_search:string,wporg_url:string}
+ */
+function wi_preflight_recommend_page_cache_plugin() {
+	if ( 'litespeed' === wi_preflight_detect_web_server_stack() ) {
+		return array(
+			'slug'           => 'litespeed-cache/litespeed-cache.php',
+			'name'           => 'LiteSpeed Cache',
+			'install_search' => 'litespeed cache',
+			'wporg_url'      => 'https://wordpress.org/plugins/litespeed-cache/',
+		);
+	}
+	return array(
+		'slug'           => 'wp-fastest-cache/wpFastestCache.php',
+		'name'           => 'WP Fastest Cache',
+		'install_search' => 'wp fastest cache',
+		'wporg_url'      => 'https://wordpress.org/plugins/wp-fastest-cache/',
+	);
+}
+
+/**
+ * Preflight row: page-cache scaling status. Positive when a cache plugin is
+ * active (WebinarIgnition is cache-friendly — good for large audiences); yellow
+ * advisory when none is found (does not reduce readiness score). Never blocks readiness.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_cache_scaling() {
+	$detected = wi_preflight_detect_page_cache_plugin();
+
+	if ( ! empty( $detected['found'] ) ) {
+		return array(
+			'key'     => 'cache_scaling',
+			'status'  => 'green',
+			'message' => sprintf(
+				/* translators: %s: page cache plugin name */
+				wi_i18n_admin_marketing( 'Page cache active (%s). WebinarIgnition registration and grid pages are cache-friendly, so hundreds to thousands of visitors can open them with almost no server load. Personalized pages (thank-you, live room, replay) and returning participants bypass the cache automatically, and the page cache is refreshed for you whenever you change a webinar\'s date, time, timezone, or status.' ),
+				$detected['label']
+			),
+			'value'   => $detected['label'],
+		);
+	}
+
+	$rec = wi_preflight_recommend_page_cache_plugin();
+	$stack = wi_preflight_detect_web_server_stack();
+	if ( 'litespeed' === $stack ) {
+		$message = wi_i18n_admin_marketing( 'No full-page cache plugin detected. WebinarIgnition runs fine without one today. Your server uses LiteSpeed — for larger audiences or modest hosting, LiteSpeed Cache keeps registration and grid pages fast under load, and WebinarIgnition is built to work with it safely.' );
+	} elseif ( 'iis' === $stack ) {
+		$message = wi_i18n_admin_marketing( 'No full-page cache plugin detected. WebinarIgnition runs fine without one today. On IIS hosting, a full-page cache helps when more people register at once — WP Fastest Cache is a widely compatible free option, and WebinarIgnition is built to work with it safely.' );
+	} else {
+		$message = wi_i18n_admin_marketing( 'No full-page cache plugin detected. WebinarIgnition runs fine without one today. If your audience grows or your host is modest, a full-page cache keeps registration and grid pages fast under load — WP Fastest Cache is a widely compatible free option, and WebinarIgnition is built to work with it safely.' );
+	}
+	$install_url = admin_url( 'plugin-install.php?s=' . rawurlencode( $rec['install_search'] ) . '&tab=search&type=term' );
+
+	return array(
+		'key'            => 'cache_scaling',
+		'status'         => 'yellow',
+		'message'        => $message,
+		'value'          => 'none',
+		'action_url'     => $install_url,
+		'action_label'   => sprintf(
+			/* translators: %s: page cache plugin name */
+			__( 'Install %s (free)', 'webinar-ignition' ),
+			$rec['name']
+		),
+		'action_url_2'   => $rec['wporg_url'],
+		'action_label_2' => sprintf(
+			/* translators: %s: page cache plugin name */
+			__( '%s on WordPress.org', 'webinar-ignition' ),
+			$rec['name']
+		),
+	);
+}
+
+/**
+ * Preflight row: LiteSpeed "Delay JS" advisory (yellow, never blocks readiness).
+ *
+ * LiteSpeed Cache can delay all JS until the first user interaction. That would
+ * leave the registration button, countdown and live CTAs dead for several
+ * seconds for real participants. WebinarIgnition automatically excludes its
+ * participant scripts from LiteSpeed delay/defer/combine (see wi-cache-compat.php).
+ * This row only reminds the host to verify on a real registration page.
+ *
+ * Returns null on non-LiteSpeed stacks so the row simply does not appear.
+ *
+ * @return array<string,mixed>|null
+ */
+function wi_preflight_item_litespeed_js_delay() {
+	$litespeed_active = wi_preflight_plugin_active_by_slug( array( 'litespeed-cache/litespeed-cache.php' ) )
+		|| 'litespeed' === wi_preflight_detect_web_server_stack();
+
+	if ( ! $litespeed_active ) {
+		return null;
+	}
+
+	return array(
+		'key'     => 'litespeed_js_delay',
+		'status'  => 'yellow',
+		'message' => __( 'LiteSpeed detected. If "Delay JS Until User Interaction" is on, WebinarIgnition automatically keeps its participant scripts (registration button, countdown, live CTAs) out of the delay so they work immediately. Please open a real registration page and confirm the register button and countdown respond right away.', 'webinar-ignition' ),
+		'value'   => 'auto_excluded',
+	);
 }
 
 function wi_preflight_item_historical( $webinar_id, $current_participants ) {
@@ -1156,7 +1440,7 @@ function wi_preflight_item_historical( $webinar_id, $current_participants ) {
 	$last_ok    = isset( $last['overall'] ) && 'green' === $last['overall'];
 
 	$msg = sprintf(
-		__( 'Last webinar: %d participants (%s). Current: %d participants.', 'webinar-ignition' ),
+		__( 'Last webinar: %1$d participants (%2$s). Current: %3$d participants.', 'webinar-ignition' ),
 		$last_count,
 		$last_ok ? __( 'all green', 'webinar-ignition' ) : __( 'had issues', 'webinar-ignition' ),
 		$current_participants
@@ -1328,11 +1612,11 @@ function wi_preflight_format_duration( $seconds ) {
 	$minutes = floor( $seconds / 60 );
 	$secs    = (int) ( $seconds - $minutes * 60 );
 	if ( $minutes < 60 ) {
-		return sprintf( __( '%d min %d sec', 'webinar-ignition' ), $minutes, $secs );
+		return sprintf( __( '%1$d min %2$d sec', 'webinar-ignition' ), $minutes, $secs );
 	}
 	$hours = floor( $minutes / 60 );
 	$mins  = (int) ( $minutes - $hours * 60 );
-	return sprintf( __( '%d h %d min', 'webinar-ignition' ), $hours, $mins );
+	return sprintf( __( '%1$d h %2$d min', 'webinar-ignition' ), $hours, $mins );
 }
 
 function wi_ajax_preflight_check_callback() {
@@ -1447,14 +1731,24 @@ function wi_preflight_item_group( $key ) {
 		'plugin_version'  => array( 'group' => 'software', 'group_order' => 0, 'group_label' => __( 'WebinarIgnition', 'webinar-ignition' ) ),
 		'participants'    => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'historical'      => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'cache_scaling'   => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'litespeed_js_delay' => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'email_rate'      => array( 'group' => 'mail_speed', 'group_order' => 4, 'group_label' => __( 'Mail speed', 'webinar-ignition' ) ),
 		'15min_reminder'  => array( 'group' => 'mail_speed', 'group_order' => 4, 'group_label' => __( 'Mail speed', 'webinar-ignition' ) ),
 		'mail_sendability' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'bounce_management' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_server_cron' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_impulse'    => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_impulse_source' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_wi_scope'   => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_upcoming_load' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_throughput_tier' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_cron'       => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'spam_score'      => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_wave_day'   => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_wave_hour'  => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_sender'     => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'node_relay'      => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'node_health'     => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'server_capacity' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 	);
@@ -1610,21 +1904,28 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 	if ( '' !== $wave_info ) { $_wi_slot_disabled_msg .= ' — ' . $wave_info; }
 	return array( 'key' => 'notif_slot_' . $num, 'status' => 'green', 'message' => $_wi_slot_disabled_msg, 'value' => 'off' );
 	}
-	$status = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+	$raw_status = isset( $webinar_data->{"email_notiff_status_{$num}"} ) ? (string) $webinar_data->{"email_notiff_status_{$num}"} : 'queued';
+	$status = function_exists( 'wi_mail_notif_normalize_stored_status' ) ? wi_mail_notif_normalize_stored_status( $raw_status ) : $raw_status;
+	if ( function_exists( 'wi_mail_notif_slot_has_delivery' ) && wi_mail_notif_slot_has_delivery( $webinar_data, $num ) ) {
+		$status = 'sent';
+	}
 	$due    = function_exists( 'wi_mail_notif_live_count_due_leads' )
 		? wi_mail_notif_live_count_due_leads( $webinar_id, $webinar_data, $num, 72 )
 		: 0;
 	$threshold = (int) apply_filters( 'wi_live_bulk_mail_stagger_threshold', 80, absint( $webinar_id ), $num );
 	$st     = 'green';
 	$value  = $status;
+	if ( '' !== $wave_info && 'sent' !== $status ) {
+		$wave_info = '';
+	}
 	if ( function_exists( 'wi_mail_notif_admin_delivery_status' ) ) {
 		$wi_delivery = wi_mail_notif_admin_delivery_status( $webinar_data, $num );
 		$head        = ! empty( $wi_delivery['lines'][0] ) ? $wi_delivery['lines'][0] : sprintf( __( 'Status: %s', 'webinar-ignition' ), ucfirst( $status ) );
 		$msg         = sprintf( '%s [%s] — %s', $label, $wi_delivery['mode_label'], $head );
 		if ( '' !== $wave_info ) { $msg .= ' | ' . $wave_info; }
-		if ( 'warn' === $wi_delivery['phase'] ) {
+		if ( 'warn' === $wi_delivery['phase'] || 'failed' === $wi_delivery['phase'] ) {
 			$st = 'yellow';
-		} elseif ( 'skipped' === $wi_delivery['phase'] ) {
+		} elseif ( 'sent' === $wi_delivery['phase'] ) {
 			$st = 'green';
 		}
 	} else {
@@ -1638,7 +1939,7 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 			$st = 'yellow';
 			$msg .= ' — ' . sprintf( __( 'wave queue recommended (≥ %d)', 'webinar-ignition' ), $threshold );
 		}
-	} elseif ( function_exists( 'wi_mail_notif_live_slot_in_lookahead' ) && wi_mail_notif_live_slot_in_lookahead( $webinar_data, $num, 72 ) && ! in_array( $status, array( 'sent', 'skipped' ), true ) ) {
+	} elseif ( function_exists( 'wi_mail_notif_live_slot_in_lookahead' ) && wi_mail_notif_live_slot_in_lookahead( $webinar_data, $num, 72 ) && ! in_array( $status, array( 'sent', 'failed' ), true ) ) {
 		$msg .= ' — ' . __( 'no leads due in 72 h', 'webinar-ignition' );
 		$value = 'due:0';
 	}

@@ -67,7 +67,7 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 					return function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $row, $webinar_data ) : $row;
 				}
 			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WI lead table from fixed prefix slug.
 			$row = $wpdb->get_row(
 				$wpdb->prepare(
 					'SELECT * FROM `' . $table . '` WHERE app_id = %d AND hash_ID = %s LIMIT 1',
@@ -80,7 +80,7 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 				return function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $row, $webinar_data ) : $row;
 			}
 			// SHA1 legacy fallback (old registration path).
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WI lead table from fixed prefix slug.
 			$row = $wpdb->get_row(
 				$wpdb->prepare(
 					'SELECT * FROM `' . $table . '` WHERE app_id = %d AND SHA1(CONCAT(app_id, email)) = %s LIMIT 1',
@@ -94,7 +94,7 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 
 		// Branch 2: numeric lead ID — ID only, NEVER hash_ID.
 		if ( ctype_digit( $raw ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WI lead table from fixed prefix slug.
 			$row = $wpdb->get_row(
 				$wpdb->prepare(
 					'SELECT * FROM `' . $table . '` WHERE app_id = %d AND ID = %d LIMIT 1',

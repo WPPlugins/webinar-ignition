@@ -233,6 +233,9 @@ function wi_mail_batch_run_due_in_request() {
 	$hook  = 'wi_mail_batch_process_live';
 	$ran   = 0;
 	$limit = (int) apply_filters( 'wi_mail_batch_due_per_cron', 3 );
+	if ( function_exists( 'wi_mail_site_send_budget_per_pulse' ) ) {
+		$limit = min( $limit, wi_mail_site_send_budget_per_pulse() );
+	}
 
 	foreach ( $crons as $timestamp => $hooks ) {
 		if ( $timestamp > $now || empty( $hooks[ $hook ] ) ) {

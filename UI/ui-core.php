@@ -543,6 +543,7 @@ function webinarignition_display_option(
     foreach ( $items as $item ) {
         $item = explode( '[', $item );
         $item[0] = trim( $item[0] );
+        $item[1] = ( isset( $item[1] ) ? $item[1] : '' );
         $item[1] = str_replace( ']', '', $item[1] );
         $item1Class = 'option-' . str_replace( ' ', '_', $item[1] );
         if ( $data == '' && $i == '0' ) {
@@ -696,17 +697,11 @@ function webinarignition_display_wpeditor_media(
     $data,
     $title,
     $id,
-    $help
+    $help,
+    $profile = 'content'
 ) {
-    // $id = htmlspecialchars(stripcslashes($results->$id));
-    $settings = array(
-        'wpautop' => false,
-        'teeny'   => false,
-        'tinymce' => array(
-            'height' => '250',
-        ),
-    );
     // Output HTML
+    $profile = ( function_exists( 'wi_editor_sanitize_profile' ) ? wi_editor_sanitize_profile( $profile ) : 'content' );
     ?>
 
 	<div class="editSection">
@@ -722,8 +717,17 @@ function webinarignition_display_wpeditor_media(
 
 		<div class="inputSection">
 			<?php 
-    wp_editor( stripcslashes( $data ), $id, $settings );
+    // #A302 perf: plain textarea; wiSharedEditor binds one slot per tab (P39).
     ?>
+			<textarea class="wi-lazy-wpeditor" id="<?php 
+    echo esc_attr( $id );
+    ?>" name="<?php 
+    echo esc_attr( $id );
+    ?>" data-wi-lazy-editor="1" data-wi-editor-profile="<?php 
+    echo esc_attr( $profile );
+    ?>" style="width:100%;height:250px;"><?php 
+    echo esc_textarea( stripcslashes( $data ) );
+    ?></textarea>
 		</div>
 		<br clear="left" >
 
@@ -737,14 +741,16 @@ function webinarignition_display_wpeditor(
     $data,
     $title,
     $id,
-    $help
+    $help,
+    $profile = 'content'
 ) {
     return webinarignition_display_wpeditor_media(
         $num,
         $data,
         $title,
         $id,
-        $help
+        $help,
+        $profile
     );
 }
 
@@ -830,8 +836,14 @@ function webinarignition_display_stripe_stuff(
 			<div style="display:none;">
 				<?php 
     $data = $data ?? '';
-    wp_editor( stripcslashes( $data ), $id, $settings );
     ?>
+				<textarea class="wi-lazy-wpeditor" id="<?php 
+    echo esc_attr( $id );
+    ?>" name="<?php 
+    echo esc_attr( $id );
+    ?>" data-wi-lazy-editor="1" style="width:100%;height:250px;"><?php 
+    echo esc_textarea( stripcslashes( $data ) );
+    ?></textarea>
 				<div style="float:right; margin-top: 10px; margin-bottom:15px;" class='launch_media_lib grey-btn ' photoBox='<?php 
     echo esc_attr( $id );
     ?>' ><?php 

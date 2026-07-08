@@ -185,7 +185,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         if ( $wi_auto_open_show ) {
             ?>
 					<p class="description" style="color:#0a7;"><em><?php 
-            echo esc_html( sprintf( __( 'Auto-geöffnet %s (%s)', 'webinar-ignition' ), wp_date( $wi_auto_opened_fmt, $wi_auto_opened_at, $wi_auto_opened_dtz ), ( $wi_auto_opened_src ? $wi_auto_opened_src : 'system' ) ) );
+            echo esc_html( sprintf( __( 'Auto-geöffnet %1$s (%2$s)', 'webinar-ignition' ), wp_date( $wi_auto_opened_fmt, $wi_auto_opened_at, $wi_auto_opened_dtz ), ( $wi_auto_opened_src ? $wi_auto_opened_src : 'system' ) ) );
             ?></em></p>
 				<?php 
         }
@@ -269,13 +269,15 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( wp_create_nonce( "webinarignition_ajax_nonce" ) );
     ?>';
 		var ajaxUrl = typeof webinarignition_ajax !== 'undefined' ? webinarignition_ajax.ajaxurl : (typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php');
-		var statusColors = { green: '#28a745', yellow: '#ffc107', red: '#dc3545' };
+		var statusColors = { green: '#28a745', yellow: '#ffc107', red: '#dc3545', gray: '#868e96' };
 		var statusLabels = { green: '<?php 
     echo esc_js( __( 'Ready', 'webinar-ignition' ) );
     ?>', yellow: '<?php 
     echo esc_js( __( 'Check Recommended', 'webinar-ignition' ) );
     ?>', red: '<?php 
     echo esc_js( __( 'Action Required', 'webinar-ignition' ) );
+    ?>', gray: '<?php 
+    echo esc_js( __( 'Checking…', 'webinar-ignition' ) );
     ?>' };
 		var wiPreflightMailConfirmSecs = 60;
 			var wiMailTestLastError = '';
@@ -284,6 +286,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 		var wiPreflightMailSendabilityGreen = false;
 		var wiPreflightAfterMailConfirm = false;
 		var wiPreflightLastSpamViewUrl = '';
+		var wiPreflightHasRun = false;
 		var wiPreflightI18n = {
 			pollFailed: '<?php 
     echo esc_js( __( 'Poll failed', 'webinar-ignition' ) );
@@ -359,9 +362,60 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     ?>',
 			mailStepsSpeedNext: '<?php 
     echo esc_js( __( 'Step 3 — Email speed check: run the check below.', 'webinar-ignition' ) );
+    ?>',
+			cronVerify: '<?php 
+    echo esc_js( __( 'Check server cron', 'webinar-ignition' ) );
+    ?>',
+			cronVerifyActive: '<?php 
+    echo esc_js( __( 'Checking server cron…', 'webinar-ignition' ) );
+    ?>',
+			cronVerifyFailed: '<?php 
+    echo esc_js( __( 'Could not start server cron check.', 'webinar-ignition' ) );
+    ?>',
+			cronEnableWi: '<?php 
+    echo esc_js( __( 'Enable WI 1-min cron', 'webinar-ignition' ) );
+    ?>',
+			cronHostSetup: '<?php 
+    echo esc_js( __( 'Host cron setup', 'webinar-ignition' ) );
+    ?>',
+			cronDriverLabel: '<?php 
+    echo esc_js( __( 'Use for WI mail timing', 'webinar-ignition' ) );
     ?>'
 		};
-		var icons = { green: '✅', yellow: '⚠️', red: '🔴' };
+		var icons = { green: '✅', yellow: '⚠️', red: '🔴', gray: '⏳' };
+		var wiPreflightCronVerifyTimer = null;
+		var wiPreflightCronVerifyTickTimer = null;
+		var wiPreflightCronVerifyStartedAt = 0;
+		var wiPreflightCronVerifyMaxSec = 360;
+		var wiPreflightCronDetailsOpen = false;
+		var wiPreflightKeepCronSettingsOpen = false;
+		var wiPreflightSavedOpen = { groups: {}, itemDetails: {} };
+
+		function wiPreflightCaptureOpenState() {
+			var box = document.getElementById('wi-preflight-items');
+			if (!box) { return; }
+			box.querySelectorAll('details.wi-preflight-group[data-wi-group-id]').forEach(function(el) {
+				wiPreflightSavedOpen.groups[el.getAttribute('data-wi-group-id')] = el.open;
+			});
+			box.querySelectorAll('details[data-wi-detail-key]').forEach(function(el) {
+				wiPreflightSavedOpen.itemDetails[el.getAttribute('data-wi-detail-key')] = el.open;
+			});
+		}
+
+		function wiPreflightKeepSettingsOpen(groupId) {
+			groupId = groupId || 'mail_system';
+			wiPreflightKeepMailOpen = true;
+			wiPreflightKeepCronSettingsOpen = true;
+			wiPreflightCronDetailsOpen = true;
+			wiPreflightSavedOpen.groups[groupId] = true;
+			if (groupId === 'mail_system') {
+				wiPreflightSavedOpen.itemDetails.mail_server_cron = true;
+			}
+		}
+
+		function wiPreflightCronKeepSettingsOpen() {
+			wiPreflightKeepSettingsOpen('mail_system');
+		}
 
 
 		function wiMailTestResumeCountdown() {
@@ -448,6 +502,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 		}
 
 		function runCheck(force) {
+			wiPreflightCaptureOpenState();
 			var btn = document.getElementById('wi-preflight-refresh');
 			if (btn) btn.disabled = true;
 
@@ -503,17 +558,27 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 						});
 						Object.keys(groups).forEach(function(gid) {
 							groups[gid].collapsed = groups[gid].redCount === 0;
+							if (wiPreflightSavedOpen.groups[gid]) { groups[gid].collapsed = false; }
 							if (wiPreflightKeepMailOpen && gid === 'mail_system') { groups[gid].collapsed = false; }
+							if (wiPreflightKeepCronSettingsOpen && gid === 'mail_system') { groups[gid].collapsed = false; }
 						});
 						var sorted = Object.keys(groups).sort(function(a, b) { return (groups[a].order || 99) - (groups[b].order || 99); });
 						var html = '';
 						sorted.forEach(function(gid) {
 							var g = groups[gid];
-							html += '<details class="wi-preflight-group" style="margin:0 0 10px;"' + (g.collapsed ? '' : ' open') + '>';
+							html += '<details class="wi-preflight-group" data-wi-group-id="' + wiPreflightEsc(gid) + '" style="margin:0 0 10px;"' + (g.collapsed ? '' : ' open') + '>';
 							html += '<summary style="cursor:pointer;font-weight:600;font-size:14px;color:#343a40;">' + wiPreflightEsc(wiPreflightGroupSummary(g)) + '</summary>';
 							html += '<div style="display:block;margin-top:6px;padding-left:4px;">';
 							g.items.forEach(function(item) {
 								var body = item.message_html || wiPreflightEsc(item.message);
+								if (item.key === 'mail_server_cron' && item.cron_verify_active) {
+									var hintHtml = '';
+									if (item.message_html) {
+										var hintIdx = item.message_html.indexOf('<span class="wi-preflight-info-tip"');
+										if (hintIdx !== -1) { hintHtml = item.message_html.substring(hintIdx); }
+									}
+									body = '<span class="wi-cron-verify-status">' + wiPreflightEsc(item.message) + '</span>' + hintHtml;
+								}
 								if (item.key === 'spam_score' && item.message_html) {
 									body = item.message_html;
 								} else if (item.key === 'spam_score' && item.view_url && item.tested_label) {
@@ -541,6 +606,44 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 									line += '<div class="wi-mailtest-status" style="margin-top:4px;font-size:11px;color:#495057;"></div>';
 									line += '</div>';
 								}
+								if (item.cron_verify) {
+									var _cvDisabled = item.cron_verify_active ? ' disabled' : '';
+									line += ' <button type="button" class="button button-small wi-cron-verify"' + _cvDisabled + ' style="font-size:11px;margin-left:6px;">' + wiPreflightEsc(item.cron_verify_active ? wiPreflightI18n.cronVerifyActive : wiPreflightI18n.cronVerify) + '</button>';
+								}
+								if (item.cron_enable_wi) {
+									line += ' <button type="button" class="button button-small wi-cron-enable-wi" style="font-size:11px;margin-left:6px;">' + wiPreflightEsc(wiPreflightI18n.cronEnableWi) + '</button>';
+								}
+								if (item.cron_triggers && item.cron_triggers.length) {
+									line += '<div class="wi-cron-triggers" style="margin:6px 0 0 22px;font-size:11px;line-height:1.55;color:#495057;">';
+									item.cron_triggers.forEach(function(tr) {
+										line += '<div style="margin-bottom:2px;">' + (icons[tr.status] || icons.green) + ' <strong>' + wiPreflightEsc(tr.label) + ':</strong> ' + wiPreflightEsc(tr.text) + '</div>';
+									});
+									if (item.cron_trigger_note) {
+										line += '<div style="margin-top:4px;color:#868e96;">' + wiPreflightEsc(item.cron_trigger_note) + '</div>';
+									}
+									line += '</div>';
+								}
+								if (item.cron_driver_switch && item.cron_driver_switch.options && item.cron_driver_switch.options.length) {
+									line += '<div class="wi-cron-driver-switch" style="margin:8px 0 0 22px;font-size:11px;color:#495057;">';
+									line += wiPreflightEsc(item.cron_driver_switch.label || wiPreflightI18n.cronDriverLabel) + ': ';
+									line += '<select class="wi-cron-driver-select" style="font-size:11px;max-width:100%;margin-top:4px;display:block;">';
+									item.cron_driver_switch.options.forEach(function(opt) {
+										var optLabel = opt.label + ' — ' + (opt.speed || '');
+										line += '<option value="' + wiPreflightEsc(opt.value) + '"' + (item.cron_driver_switch.current === opt.value ? ' selected' : '') + '>' + wiPreflightEsc(optLabel) + '</option>';
+									});
+									line += '</select></div>';
+								}
+								if (item.cron_host_examples && item.cron_host_examples.length) {
+									line += '<details style="margin:4px 0 0 22px;"><summary style="cursor:pointer;font-size:11px;color:#495057;">' + wiPreflightEsc(wiPreflightI18n.cronHostSetup) + '</summary>';
+									line += '<div class="wi-cron-host-examples" style="margin-top:6px;">';
+									item.cron_host_examples.forEach(function(ex) {
+										line += '<div class="wi-cron-host-example" style="margin-bottom:4px;padding:6px 8px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:3px;">';
+										line += '<div style="font-size:10px;font-weight:600;color:#868e96;margin-bottom:2px;">' + wiPreflightEsc(ex.label) + '</div>';
+										line += '<code style="display:block;font-size:10px;line-height:1.45;color:#1d2327;white-space:pre-wrap;word-break:break-all;">' + wiPreflightEsc(ex.line) + '</code>';
+										line += '</div>';
+									});
+									line += '</div></details>';
+								}
 								if (item.tests_remaining > 0 && item.bad_score_steps && item.bad_score_steps.length) {
 									line += '<ol style="margin:6px 0 0 20px;font-size:11px;color:#495057;">';
 									item.bad_score_steps.forEach(function(step, idx) {
@@ -549,9 +652,23 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 									line += '</ol>';
 								}
 								if (item.details) {
-									line += '<details style="margin:4px 0 0 18px;"><summary style="cursor:pointer;">' + wiPreflightEsc('<?php 
+									var detailKey = item.key || '';
+									var detailWasOpen = wiPreflightSavedOpen.itemDetails[detailKey] || false;
+									if (item.key === 'mail_server_cron') {
+										var cronDetailsOpen = (item.cron_verify_active || wiPreflightCronDetailsOpen || wiPreflightKeepCronSettingsOpen || detailWasOpen) ? ' open' : '';
+										line += '<details data-wi-detail-key="' + wiPreflightEsc(detailKey) + '"' + cronDetailsOpen + ' style="margin:4px 0 0 18px;"><summary style="cursor:pointer;font-size:11px;color:#495057;">' + wiPreflightEsc('<?php 
+    echo esc_js( __( 'Technical details', 'webinar-ignition' ) );
+    ?>') + '</summary>';
+										line += '<div style="margin:4px 0 0;font-size:11px;line-height:1.5;color:#495057;">';
+										item.details.split('\n').forEach(function(dl){
+											if (dl) { line += '<div>' + wiPreflightEsc(dl) + '</div>'; }
+										});
+										line += '</div></details>';
+									} else {
+										line += '<details data-wi-detail-key="' + wiPreflightEsc(detailKey) + '"' + (detailWasOpen ? ' open' : '') + ' style="margin:4px 0 0 18px;"><summary style="cursor:pointer;">' + wiPreflightEsc('<?php 
     echo esc_js( __( 'Technical details', 'webinar-ignition' ) );
     ?>') + '</summary><pre style="white-space:pre-wrap;margin:6px 0 0;font-size:11px;">' + wiPreflightEsc(item.details) + '</pre></details>';
+									}
 								}
 								line += '</div>';
 								html += line;
@@ -562,11 +679,17 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 					}
 					if (d.items) {
 						d.items.forEach(function(item) {
+							if (item.key === 'mail_server_cron' && item.cron_verify_active) {
+								wiPreflightKeepSettingsOpen('mail_system');
+								var startedMs = item.verify_started_at ? (item.verify_started_at * 1000) : (Date.now() - ((item.verify_elapsed || 0) * 1000));
+								wiPreflightCronVerifyStartTick(startedMs, item.verify_max || 360);
+								wiPreflightCronVerifyResume(5000);
+							}
 							if (item.key === 'mail_sendability' && item.health_key && (item.health_key === 'needs_retest_from_changed')) {
-								wiPreflightKeepMailOpen = true;
+								wiPreflightKeepSettingsOpen('mail_system');
 							}
 							if (item.key === 'spam_score' && item.status === 'red' && (item.value == null || item.value === '')) {
-								wiPreflightKeepMailOpen = true;
+								wiPreflightKeepSettingsOpen('mail_system');
 							}
 						});
 					}
@@ -591,6 +714,18 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 					if (btn) btn.disabled = false;
 				})
 				.catch(function(){ if (btn) btn.disabled = false; });
+		}
+
+		function wiPreflightTabVisible() {
+			var tab = document.getElementById('tab1');
+			return !tab || window.getComputedStyle(tab).display !== 'none';
+		}
+
+		function wiPreflightRunOnce(force) {
+			if (!force && wiPreflightHasRun) { return; }
+			if (!force && !wiPreflightTabVisible()) { return; }
+			wiPreflightHasRun = true;
+			runCheck(!!force);
 		}
 
 
@@ -799,6 +934,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 		function runSpamScore() {
 			wiSpamPollDone = false;
 			wiSpamStatusLocked = false;
+			wiPreflightKeepSettingsOpen('mail_system');
 			var sb = document.getElementById('wi-preflight-spam-score');
 			if (!wiPreflightMailSendabilityGreen) {
 				setSpamStatus(wiPreflightI18n.verifyMailFirst, true);
@@ -866,6 +1002,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 		}
 
 		function wiMailTestSend(wrap) {
+			wiPreflightKeepSettingsOpen('mail_system');
 			var sendBtn = wrap.querySelector('.wi-mailtest-send');
 			var confirmBtn = wrap.querySelector('.wi-mailtest-confirm');
 			var statusEl = wrap.querySelector('.wi-mailtest-status');
@@ -915,7 +1052,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 				.then(function(r){ return r.json(); })
 				.then(function(){
 					wiPreflightAfterMailConfirm = true;
-					wiPreflightKeepMailOpen = true;
+					wiPreflightKeepSettingsOpen('mail_system');
 					var mailGroup = document.querySelector('#wi-preflight-items .wi-preflight-group');
 					var allGroups = document.querySelectorAll('#wi-preflight-items .wi-preflight-group');
 					allGroups.forEach(function(g){
@@ -957,9 +1094,133 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 				});
 		}
 
+		function wiPreflightCronVerifyFormatElapsed(sec) {
+			sec = Math.max(0, Math.floor(sec));
+			var m = Math.floor(sec / 60);
+			var s = sec % 60;
+			return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+		}
+
+		function wiPreflightCronVerifyTick() {
+			if (!wiPreflightCronVerifyStartedAt) { return; }
+			var elapsed = Math.floor((Date.now() - wiPreflightCronVerifyStartedAt) / 1000);
+			var max = wiPreflightCronVerifyMaxSec || 360;
+			var label = wiPreflightI18n.cronVerifyActive + ' ' + wiPreflightCronVerifyFormatElapsed(elapsed) + ' / ' + wiPreflightCronVerifyFormatElapsed(max);
+			document.querySelectorAll('.wi-cron-verify-status').forEach(function(el){ el.textContent = label; });
+		}
+
+		function wiPreflightCronVerifyStartTick(startedAtMs, maxSec) {
+			wiPreflightCronVerifyStartedAt = startedAtMs;
+			wiPreflightCronVerifyMaxSec = maxSec || 360;
+			if (wiPreflightCronVerifyTickTimer) { clearInterval(wiPreflightCronVerifyTickTimer); }
+			wiPreflightCronVerifyTickTimer = setInterval(wiPreflightCronVerifyTick, 1000);
+			wiPreflightCronVerifyTick();
+		}
+
+		function wiPreflightCronVerifyStopTick() {
+			if (wiPreflightCronVerifyTickTimer) {
+				clearInterval(wiPreflightCronVerifyTickTimer);
+				wiPreflightCronVerifyTickTimer = null;
+			}
+			wiPreflightCronVerifyStartedAt = 0;
+		}
+
+		function wiPreflightCronVerifyPoll() {
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_verify_poll');
+			fd.append('security', nonce);
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					if (!resp.success || !resp.data) { return; }
+					if (resp.data.done) {
+						wiPreflightCronVerifyStopTick();
+						if (wiPreflightCronVerifyTimer) { clearTimeout(wiPreflightCronVerifyTimer); wiPreflightCronVerifyTimer = null; }
+						wiPreflightKeepSettingsOpen('mail_system');
+						runCheck(false);
+						return;
+					}
+					if (typeof resp.data.started_at === 'number') {
+						wiPreflightCronVerifyStartTick(resp.data.started_at * 1000, resp.data.max || 360);
+					}
+					wiPreflightCronVerifyResume(5000);
+				})
+				.catch(function(){ wiPreflightCronVerifyResume(5000); });
+		}
+
+		function wiPreflightCronVerifyResume(delayMs) {
+			if (wiPreflightCronVerifyTimer) { clearTimeout(wiPreflightCronVerifyTimer); }
+			wiPreflightCronVerifyTimer = setTimeout(function(){
+				wiPreflightCronVerifyPoll();
+			}, delayMs || 5000);
+		}
+
+		function wiPreflightCronVerifyStart(btn) {
+			if (btn) { btn.disabled = true; }
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_verify_start');
+			fd.append('security', nonce);
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					if (!resp.success) {
+						if (btn) { btn.disabled = false; }
+						return;
+					}
+					wiPreflightKeepSettingsOpen('mail_system');
+					runCheck(false);
+					wiPreflightCronVerifyResume(5000);
+				})
+				.catch(function(){ if (btn) { btn.disabled = false; } });
+		}
+
+		function wiPreflightCronEnableWi(btn) {
+			if (btn) { btn.disabled = true; }
+			wiPreflightCronKeepSettingsOpen();
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_enable_wi');
+			fd.append('security', nonce);
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					if (!resp.success && btn) { btn.disabled = false; return; }
+					runCheck(false);
+				})
+				.catch(function(){ if (btn) { btn.disabled = false; } });
+		}
+
+		function wiPreflightCronHostHint(selectEl) {
+			if (!selectEl) { return; }
+			wiPreflightCronKeepSettingsOpen();
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_host_hint');
+			fd.append('security', nonce);
+			fd.append('host', selectEl.value || 'generic');
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){ if (resp.success) { runCheck(false); } });
+		}
+
+		function wiPreflightCronDriver(selectEl) {
+			if (!selectEl) { return; }
+			wiPreflightCronKeepSettingsOpen();
+			selectEl.disabled = true;
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_driver');
+			fd.append('security', nonce);
+			fd.append('driver', selectEl.value || 'external');
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					selectEl.disabled = false;
+					if (resp.success) { runCheck(false); }
+				})
+				.catch(function(){ selectEl.disabled = false; });
+		}
+
 		document.addEventListener('DOMContentLoaded', function(){
 			var btn = document.getElementById('wi-preflight-refresh');
-			if (btn) btn.addEventListener('click', function(){ runCheck(true); });
+			if (btn) btn.addEventListener('click', function(){ wiPreflightRunOnce(true); });
 			var spamBtn = document.getElementById('wi-preflight-spam-score');
 			if (spamBtn) spamBtn.addEventListener('click', runSpamScore);
 			var itemsBox = document.getElementById('wi-preflight-items');
@@ -971,9 +1232,52 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 				} else if (t && t.classList && t.classList.contains('wi-mailtest-confirm')) {
 					var w2 = t.closest('.wi-mailtest-wrap');
 					if (w2) wiMailTestConfirm(w2);
+				} else if (t && t.classList && t.classList.contains('wi-cron-verify') && !t.disabled) {
+					wiPreflightCronVerifyStart(t);
+				} else if (t && t.classList && t.classList.contains('wi-cron-enable-wi')) {
+					wiPreflightCronEnableWi(t);
 				}
 			});
-			if (nonce) runCheck(false);
+			if (itemsBox) itemsBox.addEventListener('change', function(e){
+				var t = e.target;
+				if (t && t.classList && t.classList.contains('wi-cron-host-select')) {
+					wiPreflightCronHostHint(t);
+				} else if (t && t.classList && t.classList.contains('wi-cron-driver-select')) {
+					wiPreflightCronDriver(t);
+				}
+			});
+			if (itemsBox) itemsBox.addEventListener('toggle', function(e){
+				var t = e.target;
+				if (!t || t.tagName !== 'DETAILS') { return; }
+				var gid = t.getAttribute('data-wi-group-id');
+				if (gid) { wiPreflightSavedOpen.groups[gid] = t.open; }
+				var dk = t.getAttribute('data-wi-detail-key');
+				if (dk) { wiPreflightSavedOpen.itemDetails[dk] = t.open; }
+			}, true);
+			setTimeout(function(){
+				var tabEl = document.getElementById('tab1');
+				var watch = function(){ if (wiPreflightTabVisible()) { wiPreflightRunOnce(false); } };
+				watch();
+				if (tabEl && 'MutationObserver' in window) {
+					new MutationObserver(watch).observe(tabEl, { attributes:true, attributeFilter:['style','class'] });
+				}
+			}, 500);
+			// #A303 perf: don't auto-run the preflight while the page is still loading the editor/
+			// admin JS bundle. Tab switching must feel instant; the preflight (usually green) can
+			// finish a bit later and only needs to raise the alarm when something is red.
+			if (nonce) {
+				var wiKickPreflight = function(){
+					var requestedTab = '';
+					try { requestedTab = new URLSearchParams(window.location.search).get('wi_tab') || ''; } catch(e) {}
+					if (requestedTab && requestedTab !== 'tab1') { return; }
+					wiPreflightRunOnce(false);
+				};
+				if ('requestIdleCallback' in window) {
+					requestIdleCallback(wiKickPreflight, { timeout: 4000 });
+				} else {
+					setTimeout(wiKickPreflight, 2000);
+				}
+			}
 		});
 	})();
 	</script>
@@ -1046,9 +1350,17 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 					<p class="wi-desc"><?php 
     esc_html_e( 'Use the link in emails. Replace NAME/EMAIL with placeholder e.g. %Subscriber:CustomFieldFirstName% %Subscriber:EmailAddress%', 'webinar-ignition' );
     ?></p>
+					<?php 
+    $_wi_auto_reg_url = add_query_arg( array(
+        'register-now' => '',
+        'n'            => 'NAME',
+        'e'            => 'EMAIL',
+        'readonly'     => 'true',
+    ), $_reg_share_url );
+    ?>
 					<input onclick="this.select()" type="text" id="auto_registration_page-shareUrl-1" class="inputField inputFieldDash wi-input"
 						value="<?php 
-    echo esc_url( webinarignition_fixPerma( $data->postID ) . 'register-now&n=NAME&e=EMAIL&readonly=true' );
+    echo esc_url( $_wi_auto_reg_url );
     ?>">
 				</div>
 			<?php 
@@ -1061,10 +1373,19 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 					<p class="wi-desc"><?php 
     esc_html_e( 'Use the link in emails. Replace NAME/EMAIL with placeholder e.g. %Subscriber:CustomFieldFirstName% %Subscriber:EmailAddress%', 'webinar-ignition' );
     ?></p>
+					<?php 
+    $_wi_one_click_url = add_query_arg( array(
+        'register-now' => '',
+        'n'            => 'NAME',
+        'e'            => 'EMAIL',
+        'readonly'     => 'true',
+        'login'        => 'true',
+    ), $_reg_share_url );
+    ?>
 					<input onclick="this.select()" type="text" id="auto_registration_page-shareUrl-2" class="inputField inputFieldDash wi-input"
 						value="<?php 
-    echo esc_url( webinarignition_fixPerma( $data->postID ) );
-    ?>register-now&n=NAME&e=EMAIL&readonly=true&login=true">
+    echo esc_url( $_wi_one_click_url );
+    ?>">
 				</div>
 			<?php 
 }
@@ -1360,11 +1681,11 @@ if ( !empty( $webinar_preview_url ) ) {
 // Get Total & Uniques
 $getTotal_replay = $data->total_replay;
 $getTotal_replay = explode( '%%', $getTotal_replay );
-$replay_preview_url = wi_admin_safe_preview_url( $data->postID, array(
+$replay_preview_url = ( function_exists( 'wi_replay_admin_dashboard_preview_url' ) ? wi_replay_admin_dashboard_preview_url( $webinar_data, ( !empty( $data->postID ) ? (int) $data->postID : 0 ), '11111' ) : wi_admin_safe_preview_url( $data->postID, array(
     'replay'  => '',
     'lid'     => '11111',
     'preview' => 'true',
-) );
+) ) );
 ?>
 		<a
 			href="<?php 
@@ -1485,30 +1806,36 @@ esc_html_e( 'The core settings for your webinar event...', 'webinar-ignition' );
 
 			<?php 
 $wi_renotify_campaign_id = ( isset( $webinar_data->id ) ? absint( $webinar_data->id ) : 0 );
-if ( $wi_renotify_campaign_id > 0 && function_exists( 'wi_mail_notif_renotify_pending_transient_key' ) && get_transient( wi_mail_notif_renotify_pending_transient_key( $wi_renotify_campaign_id ) ) && function_exists( 'wi_mail_notif_count_renotify_leads' ) ) {
-    $wi_renotify_lead_count = wi_mail_notif_count_renotify_leads( $wi_renotify_campaign_id );
-    ?>
+if ( $wi_renotify_campaign_id > 0 && function_exists( 'wi_mail_notif_renotify_ui_lead_count' ) ) {
+    $wi_renotify_lead_count = wi_mail_notif_renotify_ui_lead_count( $wi_renotify_campaign_id );
+    if ( $wi_renotify_lead_count > 0 ) {
+        $wi_renotify_strings = ( function_exists( 'wi_mail_notif_get_renotify_banner_strings' ) ? wi_mail_notif_get_renotify_banner_strings( $wi_renotify_campaign_id, (int) $wi_renotify_lead_count ) : array(
+            'renotify_message' => __( 'Event time changed. Reminders are not yet re-sent.', 'webinar-ignition' ),
+            'renotify_button'  => sprintf( 
+                /* translators: %d: registrant count. */
+                __( 'Send re-notification to %d registrants now', 'webinar-ignition' ),
+                (int) $wi_renotify_lead_count
+             ),
+        ) );
+        ?>
 				<div id="wi-renotify-pending-banner" class="wi-renotify-pending-banner" style="margin:12px 0;padding:12px 16px;background:#fff8e5;border:1px solid #e6c200;border-radius:4px;">
 					<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#1d2327;"><?php 
-    esc_html_e( 'Event time changed. Reminders are not yet re-sent.', 'webinar-ignition' );
-    ?></p>
-					<button type="button" class="button button-primary" id="wi-send-event-renotify"
+        echo esc_html( $wi_renotify_strings['renotify_message'] );
+        ?></p>
+					<button type="button" class="button button-primary wi-renotify-send-btn" id="wi-send-event-renotify"
 						data-campaign-id="<?php 
-    echo esc_attr( (string) $wi_renotify_campaign_id );
-    ?>"
+        echo esc_attr( (string) $wi_renotify_campaign_id );
+        ?>"
 						data-lead-count="<?php 
-    echo esc_attr( (string) $wi_renotify_lead_count );
-    ?>">
+        echo esc_attr( (string) $wi_renotify_lead_count );
+        ?>">
 						<?php 
-    echo esc_html( sprintf( 
-        /* translators: %d: registrant count. */
-        __( 'Send re-notification to %d registrants now', 'webinar-ignition' ),
-        (int) $wi_renotify_lead_count
-     ) );
-    ?>
+        echo esc_html( $wi_renotify_strings['renotify_button'] );
+        ?>
 					</button>
 				</div>
 				<?php 
+    }
 }
 if ( $wi_renotify_campaign_id > 0 && function_exists( 'wi_mail_notif_pop_admin_notices' ) ) {
     foreach ( wi_mail_notif_pop_admin_notices( $wi_renotify_campaign_id ) as $wi_notice_line ) {
@@ -1987,6 +2314,7 @@ if ( !empty( $pages ) ) {
         }
         ?>
 						</div>
+						<p class="wi-reg-default-save-note wi-reg-pages-panel__note" aria-live="polite"></p>
 					</div>
 				<?php 
     }

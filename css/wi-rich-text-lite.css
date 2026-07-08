@@ -1,0 +1,37 @@
+.wi-rtl-wrap.wi-rtl-html {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.wi-rtl-placeholder-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+
+.wi-rtl-placeholder-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.wi-rtl-placeholder {
+	min-height: 30px;
+	min-width: 200px;
+	font-size: 13px;
+}
+
+.wi-rtl-textarea {
+	width: 100%;
+	min-height: 250px;
+	font-family: Consolas, Monaco, monospace;
+	font-size: 13px;
+}
+
+.wi-rtl-wrap .wi-rtl-wysiwyg-mount,
+.wi-rtl-wrap .wi-rtl-media-btn,
+.wi-rtl-wrap .wi-rtl-wysiwyg {
+	display: none !important;
+}

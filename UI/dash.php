@@ -189,7 +189,7 @@ esc_html_e( 'Create a New Webinar', 'webinar-ignition' );
 ?>
 		</a>
 		<a class="blue-btn-2 btn newWebinarBTN" href="<?php 
-echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
 ?>" style="margin-right: 10px;">
 			<?php 
 esc_html_e( 'Show All Webinars', 'webinar-ignition' );

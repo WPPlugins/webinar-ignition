@@ -55,7 +55,7 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 	<div class="webinarURLHeadline">
 		<i class="icon-bookmark" style="margin-right: 10px;"></i>
 		<?php
-			$url_message = __( 'Webinar URL:', 'webinar-ignition' );
+			$url_message = _x( 'Your join link:', 'user_journey', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_headline, $url_message );
 		?>
 	</div>
@@ -72,7 +72,7 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 
 	<div class="webinarURLHeadline2">
 		<?php
-			$save_bkmrk_msg = __( 'Bookmark this URL so you can get access to the webinar.', 'webinar-ignition' );
+			$save_bkmrk_msg = _x( 'Bookmark this page so you can find your link easily on the day.', 'user_journey', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_subheadline, $save_bkmrk_msg );
 		?>
 	</div>

@@ -73,6 +73,7 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_signup' ) ) {
 			array( $type, (int) $lead_id, (int) $webinar_id ),
 			'wi-lead-mail'
 		);
+		wi_lead_mail_async_run_queue_after_enqueue();
 		return true;
 	}
 }
@@ -100,6 +101,7 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_admin_notice' ) ) {
 			array( $type, (int) $lead_id, (int) $webinar_id ),
 			'wi-lead-mail'
 		);
+		wi_lead_mail_async_run_queue_after_enqueue();
 		return true;
 	}
 }
@@ -173,6 +175,7 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_eg_slot' ) ) {
 			'wi-lead-mail'
 		);
 		set_transient( wi_lead_mail_async_eg_slot_queued_transient_key( $lead_id, $slot_num ), 1, 15 * MINUTE_IN_SECONDS );
+		wi_lead_mail_async_run_queue_after_enqueue();
 		return true;
 	}
 }
@@ -272,6 +275,83 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_live_notif' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' ) ) {
+
+	/**
+	 * Transient key for finalize defer attempts (per campaign + slot).
+	 *
+	 * @param int $webinar_id Campaign ID.
+	 * @param int $num        Notification number.
+	 * @return string
+	 */
+	function wi_lead_mail_async_live_notif_finalize_defer_key( $webinar_id, $num ) {
+		return 'wi_lnf_def_' . absint( $webinar_id ) . '_' . absint( $num );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_count_pending_live_notif' ) ) {
+
+	/**
+	 * Count pending/in-progress per-lead live notification AS jobs for one slot.
+	 *
+	 * @param int $webinar_id Campaign ID.
+	 * @param int $num        Notification number.
+	 * @return int
+	 */
+	function wi_lead_mail_async_count_pending_live_notif( $webinar_id, $num ) {
+		global $wpdb;
+		$webinar_id = (int) $webinar_id;
+		$num        = (int) $num;
+		if ( $webinar_id < 1 || $num < 1 ) {
+			return 0;
+		}
+		$table = $wpdb->prefix . 'actionscheduler_actions';
+		$args_prefix = '[' . $num . ',%';
+		$args_suffix = ',' . $webinar_id . ']';
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE hook = 'wi_send_live_notif' AND status IN ('pending','in-progress') AND args LIKE %s AND args LIKE %s",
+				$wpdb->esc_like( $args_prefix ) . '%',
+				'%' . $wpdb->esc_like( $args_suffix )
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_reschedule_live_notif_finalize' ) ) {
+
+	/**
+	 * Defer slot finalization until per-lead sends finish.
+	 *
+	 * @param int $num        Notification number.
+	 * @param int $webinar_id Campaign ID.
+	 * @param int $delay_sec  Seconds until retry.
+	 * @return bool
+	 */
+	function wi_lead_mail_async_reschedule_live_notif_finalize( $num, $webinar_id, $delay_sec = 15 ) {
+		if ( ! function_exists( 'as_schedule_single_action' ) ) {
+			return false;
+		}
+		$num        = (int) $num;
+		$webinar_id = (int) $webinar_id;
+		$delay_sec  = max( 5, (int) $delay_sec );
+		if ( $num < 1 || $webinar_id < 1 ) {
+			return false;
+		}
+		$args = array( $num, $webinar_id );
+		if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( 'wi_live_notif_finalize', $args, 'wi-lead-mail' ) ) {
+			return true;
+		}
+		as_schedule_single_action(
+			time() + $delay_sec,
+			'wi_live_notif_finalize',
+			$args,
+			'wi-lead-mail'
+		);
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wi_lead_mail_async_schedule_live_notif_finalize' ) ) {
 
 	/**
@@ -292,6 +372,16 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_live_notif_finalize' ) ) {
 		}
 		$args = array( $num, $webinar_id );
 		if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( 'wi_live_notif_finalize', $args, 'wi-lead-mail' ) ) {
+			return true;
+		}
+		$delay_sec = (int) apply_filters( 'wi_live_notif_finalize_delay_sec', 45, $webinar_id, $num );
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action(
+				time() + max( 15, $delay_sec ),
+				'wi_live_notif_finalize',
+				$args,
+				'wi-lead-mail'
+			);
 			return true;
 		}
 		as_enqueue_async_action(
@@ -351,7 +441,14 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 		if ( $queued > 0 && function_exists( 'wi_lead_mail_async_schedule_live_notif_finalize' ) ) {
 			wi_lead_mail_async_schedule_live_notif_finalize( $num, $app_id );
 		}
-		return $queued > 0;
+		if ( $queued > 0 ) {
+			wi_lead_mail_async_run_queue_after_enqueue();
+			return true;
+		}
+		if ( function_exists( 'wi_mail_release_live_notif_claim' ) ) {
+			wi_mail_release_live_notif_claim( $app_id, $num );
+		}
+		return false;
 	}
 }
 
@@ -377,27 +474,6 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
 		}
 		$is_lead_protected          = wi_is_lead_id_protected();
-
-		if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( 'yes' === $webinar_data->use_new_email_signup_template ) ) ) {
-				// use new templates
-				$webinar_data->emailheading     = $webinar_data->email_signup_heading;
-				$webinar_data->emailpreview     = $webinar_data->email_signup_preview;
-				$webinar_data->bodyContent      = $webinar_data->email_signup_body;
-				$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ) ? $webinar_data->local_email_signup_footer : '';
-
-				$email      = new WI_Emails();
-				$emailBody  = $email->webinarignition_build_email( $webinar_data );
-		} else {
-				// This is an old webinar, created before this version
-				$emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
-				$emailBody = $emailHead;
-				$emailBody .= $webinar_data->email_signup_body;
-				$emailBody .= '</html>';
-		}
-		$localized_date = webinarignition_get_localized_date( $webinar_data);
-
-		$timeonly = true;
-		// Replace
 		if ( $is_lead_protected ) {
 				$ics_lid = $hash_ID;
 		} else {
@@ -424,33 +500,59 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 				?>
 		</a>
 		<?php
-		$webinar_email_timezone = class_exists( 'WiCalendarExport' )
+		$localized_date = webinarignition_get_localized_date( $webinar_data);
+		$converted_time = '';
+		$localized_date  = is_string( $localized_date ) ? $localized_date : '';
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			$wi_live_parts = WiEventSchedule::participant_event_context( $webinar_data, $leadInfo, null, $time_format );
+			$converted_time = isset( $wi_live_parts['time'] ) ? (string) $wi_live_parts['time'] : '';
+			$localized_date  = isset( $wi_live_parts['date'] ) && '' !== (string) $wi_live_parts['date'] ? (string) $wi_live_parts['date'] : $localized_date;
+		}
+		if ( '' === $converted_time ) {
+			$webinar_email_timezone = class_exists( 'WiCalendarExport' )
 				? WiCalendarExport::resolve_lead_tz( $leadInfo )
 				: ( ! empty( $leadInfo->lead_timezone ) ? $leadInfo->lead_timezone : ( ! empty( $leadInfo->lead_browser_and_os ) ? $leadInfo->lead_browser_and_os : $webinar_data->webinar_timezone ) );
-		if ( class_exists( 'WiEventSchedule' ) ) {
+			if ( class_exists( 'WiEventSchedule' ) ) {
 				$webinar_email_timezone = WiEventSchedule::normalize_tz( $webinar_email_timezone );
+			}
+			$converted_time = webinarignition_get_time_tz( $webinar_data->webinar_start_time, $time_format, $webinar_email_timezone, false, true );
 		}
-		$original_time = $webinar_data->webinar_start_time; // e.g., '2025-05-07 15:00:00'
-		$original_timezone = new DateTimeZone($webinar_data->webinar_timezone); // e.g., 'Asia/Riyadh'
-		$target_timezone = new DateTimeZone($webinar_email_timezone); // e.g., 'Asia/Karachi'
-		
-		// Create DateTime object in original timezone
-		$date = new DateTime($original_time, $original_timezone);
-		
-		// Convert to target timezone
-		$date->setTimezone($target_timezone);
-		
-		// Format using provided format
-		$converted_time = $date->format($time_format);
-						
 		$wi_calendar_url = ob_get_clean();
 		$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
 		$duration_txt     = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
 		$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
-		$emailBody = str_replace( '{DATE}', $localized_date . ' ' . webinarignition_get_time_tz( $converted_time, $time_format, $webinar_email_timezone, false, $timeonly ) . $wi_date_duration_tz . '<br>' . $wi_calendar_url, $emailBody );
+		$wi_signup_subject_date = trim( wp_strip_all_tags( $localized_date . ' ' . $converted_time ) );
+		$wi_signup_preview_date = trim( wp_strip_all_tags( $localized_date . ' ' . $converted_time . wp_strip_all_tags( $wi_date_duration_tz ) ) );
+		$wi_field_subject_args  = array( 'date_plain' => $wi_signup_subject_date );
+		$wi_field_preview_args  = array( 'date_plain' => $wi_signup_preview_date );
+
+		if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( 'yes' === $webinar_data->use_new_email_signup_template ) ) ) {
+				// use new templates
+				$webinar_data->emailheading     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_heading, $wi_field_preview_args );
+				$webinar_data->emailpreview     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_preview, $wi_field_preview_args );
+				$webinar_data->bodyContent      = $webinar_data->email_signup_body;
+				$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ) ? $webinar_data->local_email_signup_footer : '';
+
+				$email      = new WI_Emails();
+				$emailBody  = $email->webinarignition_build_email( $webinar_data );
+		} else {
+				// This is an old webinar, created before this version
+				$emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
+				$emailBody = $emailHead;
+				$emailBody .= $webinar_data->email_signup_body;
+				$emailBody .= '</html>';
+		}
+		$emailBody = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $localized_date . ' ' . $converted_time . $wi_date_duration_tz, $wi_calendar_url, $leadInfo, $webinar_data ), $emailBody );
 		$send_mail = true;
 		// Format current datetime
-		$current_datetime = new DateTime('now', new DateTimeZone($webinar_data->webinar_timezone));
+		$wi_live_timezone = ! empty( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : wp_timezone_string();
+		if ( class_exists( 'WiEventSchedule' ) ) {
+				$wi_live_timezone = WiEventSchedule::normalize_tz( $wi_live_timezone );
+		}
+		if ( '' === $wi_live_timezone ) {
+				$wi_live_timezone = 'UTC';
+		}
+		$current_datetime = new DateTime('now', new DateTimeZone($wi_live_timezone));
 		$webinar_datetime = null;
 		$webinar_ts       = false;
 		if ( class_exists( 'WiEventSchedule' ) ) {
@@ -463,13 +565,13 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 				$webinar_datetime = DateTime::createFromFormat(
 						'm-d-Y h:i A',
 						$webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time,
-						new DateTimeZone($webinar_data->webinar_timezone)
+						new DateTimeZone($wi_live_timezone)
 				);
 				if ( ! $webinar_datetime ) {
 						$webinar_datetime = DateTime::createFromFormat(
 								'm-d-Y H:i',
 								$webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time,
-								new DateTimeZone($webinar_data->webinar_timezone)
+								new DateTimeZone($wi_live_timezone)
 						);
 				}
 				if ( $webinar_datetime instanceof DateTimeInterface ) {
@@ -477,14 +579,6 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 				}
 		}
 
-		// Calculate difference in seconds (only when we can resolve the live instant).
-		if ( false !== $webinar_ts ) {
-				$diff_in_seconds = $webinar_ts - (int) $current_datetime->format( 'U' );
-				// If webinar is within 5 minutes, use current datetime
-				if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
-						$send_mail = false;
-				}
-		}
 		// Add Unsubscribe Text
 		$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
 		<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
@@ -499,7 +593,7 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 		}		
 		
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $emailBody );
-		$email_signup_sbj = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $webinar_data->email_signup_sbj );
+		$email_signup_sbj = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_sbj, $wi_field_subject_args );
 		
 		$event_data = [
 				'id'				  		=> $ics_lid,
@@ -572,6 +666,13 @@ if($send_mail){
 		}
 		$time_format = $webinar_data->time_format;
 		$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
+		$wi_eg_timezone = ! empty( $leadInfo->lead_timezone ) ? (string) $leadInfo->lead_timezone : wp_timezone_string();
+		if ( class_exists( 'WiEventSchedule' ) ) {
+				$wi_eg_timezone = WiEventSchedule::normalize_tz( $wi_eg_timezone );
+		}
+		if ( '' === $wi_eg_timezone ) {
+				$wi_eg_timezone = 'UTC';
+		}
 		$hash_ID = $leadInfo->hash_ID;
 		if ( ! empty( $webinar_data->webinar_lang ) ) {
 			$applang = $webinar_data->webinar_lang;
@@ -596,23 +697,6 @@ if($send_mail){
 		} else {
 				WebinarIgnition_Logs::add( __( 'Sending user sign-up email', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
 
-				if ( ! empty( $webinar_data->templates_version ) || ( isset( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) ) {
-						// Use new templates
-						$webinar_data->emailheading     = $webinar_data->email_signup_heading;
-						$webinar_data->emailpreview     = $webinar_data->email_signup_preview;
-						$webinar_data->bodyContent      = $webinar_data->email_signup_body;
-						$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ) ? $webinar_data->local_email_signup_footer : '';
-
-						$email      = new WI_Emails();
-						$emailBody  = $email->webinarignition_build_email( $webinar_data );
-				} else {
-						$emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
-						$emailBody = $emailHead;
-						$emailBody .= $webinar_data->email_signup_body;
-				}
-
-				$email_signup_sbj = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $webinar_data->email_signup_sbj );
-
 				if ( ! isset( $webinar_data->webinar_permalink ) ) {
 						$webinar_data->webinar_permalink = WebinarignitionManager::wi_ensure_absolute_email_url(
 								WebinarignitionManager::webinarignition_get_permalink( $webinar_id, 'webinar' )
@@ -634,6 +718,34 @@ if($send_mail){
 				if ( isset( $date ) && ! empty( $date ) ) {
 						$translated_date = webinarignition_get_translated_date( sanitize_text_field( $date ), 'Y-m-d', $date_format );
 				}
+				$wi_eg_subject_date = ( 'yes' === $instant )
+					? ( empty( $webinar_data->auto_translate_instant ) ? __( 'Watch Replay', 'webinar-ignition' ) : (string) $webinar_data->auto_translate_instant )
+					: trim( wp_strip_all_tags( $translated_date . ' ' . ( isset( $time ) ? webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, true ) : '' ) ) );
+				$wi_eg_preview_date = $wi_eg_subject_date;
+				if ( 'yes' !== $instant ) {
+						$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
+						$duration_txt     = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
+						$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
+						$wi_eg_preview_date = trim( wp_strip_all_tags( $translated_date . ' ' . ( isset( $time ) ? webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, true ) : '' ) . wp_strip_all_tags( $wi_date_duration_tz ) ) );
+				}
+				$wi_eg_field_subject_args = array( 'date_plain' => $wi_eg_subject_date );
+				$wi_eg_field_preview_args = array( 'date_plain' => $wi_eg_preview_date );
+
+				if ( ! empty( $webinar_data->templates_version ) || ( isset( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) ) {
+						// Use new templates
+						$webinar_data->emailheading     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_heading, $wi_eg_field_preview_args );
+						$webinar_data->emailpreview     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_preview, $wi_eg_field_preview_args );
+						$webinar_data->bodyContent      = $webinar_data->email_signup_body;
+						$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ) ? $webinar_data->local_email_signup_footer : '';
+
+						$email      = new WI_Emails();
+						$emailBody  = $email->webinarignition_build_email( $webinar_data );
+				} else {
+						$emailHead = WebinarignitionEmailManager::webinarignition_get_email_head();
+						$emailBody = $emailHead;
+						$emailBody .= $webinar_data->email_signup_body;
+				}
+
 				$wi_calendar_base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
 				$googleCalendarURL = add_query_arg(
 										array(
@@ -667,30 +779,36 @@ if($send_mail){
 						}
 				} else {
 						$timeonly = true;
-						$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
-						$duration_txt     = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
-						$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
-						$emailBody = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( $time, $time_format, $leadInfo->lead_timezone, false, $timeonly ) . $wi_date_duration_tz . '<br>' . $wi_calendar_url, $emailBody );
+						if ( ! isset( $webinar_duration ) ) {
+							$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
+						}
+						if ( ! isset( $duration_txt ) ) {
+							$duration_txt = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
+						}
+						if ( ! isset( $wi_date_duration_tz ) ) {
+							$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
+						}
+						$emailBody = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $translated_date . ' ' . webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, $timeonly ) . $wi_date_duration_tz, $wi_calendar_url, $leadInfo, $webinar_data ), $emailBody );
 						// Format current datetime
-						$current_datetime = new DateTime('now', new DateTimeZone($leadInfo->lead_timezone));
+						$current_datetime = new DateTime('now', new DateTimeZone($wi_eg_timezone));
 						$webinar_datetime = DateTime::createFromFormat(
 								'd-Y-m H:i',
 								$date . ' ' . $time,
-								new DateTimeZone($leadInfo->lead_timezone)
+								new DateTimeZone($wi_eg_timezone)
 						);
 						if(!$webinar_datetime){
 								$webinar_datetime = DateTime::createFromFormat(
 										'Y-d-m H:i',
 										$date . ' ' . $time,
-										new DateTimeZone($leadInfo->lead_timezone)
+										new DateTimeZone($wi_eg_timezone)
 								);
 						}
-						// Calculate difference in seconds
-						$diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
+						if ( $webinar_datetime instanceof DateTimeInterface ) {
+								$diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
 
-						// If webinar is within 5 minutes, use current datetime
-						if ($diff_in_seconds <= 300 && $diff_in_seconds > 0) {
-								$send_mail = false;
+								if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
+										$send_mail = false;
+								}
 						}
 				}
 				
@@ -730,10 +848,12 @@ $watch_type = 'live';
 				}
 				
 				$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $emailBody, $additional_email_query_params );
+				$wi_eg_field_subject_args['additional_params'] = $additional_email_query_params;
+				$email_signup_sbj = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_sbj, $wi_eg_field_subject_args );
 				$attachments = [$ics_file];
 				if($send_mail){
 						try {
-								if ( ! wp_mail( $leadInfo->email, $email_signup_sbj, $emailBody, $headers, $attachments ) ) {
+								if ( ! wi_mail_wp_send_tracked( (int) $leadInfo->ID, 'evergreen', 'registration', $leadInfo->email, $email_signup_sbj, $emailBody, $headers, $attachments, $leadInfo ) ) {
 										WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->lemail}", $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
 								} else {
 										WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
@@ -831,6 +951,38 @@ if ( ! function_exists( 'wi_lead_mail_async_run_live_notif_finalize' ) ) {
 		$webinar_id = (int) $webinar_id;
 		if ( $webinar_id < 1 || $num < 1 ) {
 			return;
+		}
+		$pending = function_exists( 'wi_lead_mail_async_count_pending_live_notif' )
+			? wi_lead_mail_async_count_pending_live_notif( $webinar_id, $num )
+			: 0;
+		$defer_key = function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' )
+			? wi_lead_mail_async_live_notif_finalize_defer_key( $webinar_id, $num )
+			: '';
+		$attempt   = '' !== $defer_key ? (int) get_transient( $defer_key ) : 0;
+		$max_retry = (int) apply_filters( 'wi_live_notif_finalize_max_defer', 30, $webinar_id, $num );
+		$tally_key = function_exists( 'wi_mail_notif_tally_option_key' ) ? wi_mail_notif_tally_option_key( $webinar_id, $num ) : '';
+		$tally_row = '' !== $tally_key ? get_option( $tally_key, array() ) : array();
+		$sent_ok   = is_array( $tally_row ) && isset( $tally_row['sent_ok'] ) ? (int) $tally_row['sent_ok'] : 0;
+		if ( $pending > 0 && $attempt < $max_retry ) {
+			if ( '' !== $defer_key ) {
+				set_transient( $defer_key, $attempt + 1, 20 * MINUTE_IN_SECONDS );
+			}
+			if ( function_exists( 'wi_lead_mail_async_reschedule_live_notif_finalize' ) ) {
+				wi_lead_mail_async_reschedule_live_notif_finalize( $num, $webinar_id, 15 );
+			}
+			return;
+		}
+		if ( 0 === $sent_ok && $attempt < 3 ) {
+			if ( '' !== $defer_key ) {
+				set_transient( $defer_key, $attempt + 1, 20 * MINUTE_IN_SECONDS );
+			}
+			if ( function_exists( 'wi_lead_mail_async_reschedule_live_notif_finalize' ) ) {
+				wi_lead_mail_async_reschedule_live_notif_finalize( $num, $webinar_id, 10 );
+			}
+			return;
+		}
+		if ( '' !== $defer_key ) {
+			delete_transient( $defer_key );
 		}
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 		if ( function_exists( 'wi_mail_wave_end_live' ) && ( 1 === $num || 2 === $num ) ) {
@@ -976,6 +1128,116 @@ if ( ! function_exists( 'wi_lead_mail_async_run_queue_once' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_mail_async_health_status' ) ) {
+
+	/**
+	 * Current WI mail queue status for admin diagnostics.
+	 *
+	 * @return array<string,int|string>
+	 */
+	function wi_lead_mail_async_health_status() {
+		$status = array(
+			'ts'      => time(),
+			'pending' => 0,
+			'failed'  => 0,
+			'group'   => 'wi-lead-mail',
+		);
+		if ( function_exists( 'as_get_scheduled_actions' ) && class_exists( 'ActionScheduler_Store' ) ) {
+			$pending = as_get_scheduled_actions(
+				array(
+					'group'    => 'wi-lead-mail',
+					'status'   => ActionScheduler_Store::STATUS_PENDING,
+					'per_page' => 25,
+				),
+				'ids'
+			);
+			$failed = as_get_scheduled_actions(
+				array(
+					'group'    => 'wi-lead-mail',
+					'status'   => ActionScheduler_Store::STATUS_FAILED,
+					'per_page' => 25,
+				),
+				'ids'
+			);
+			$status['pending'] = is_array( $pending ) ? count( $pending ) : 0;
+			$status['failed']  = is_array( $failed ) ? count( $failed ) : 0;
+		}
+		return $status;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_record_health_status' ) ) {
+
+	/**
+	 * Store the current WI mail queue status for admin/preflight surfaces.
+	 *
+	 * @return array<string,int|string>
+	 */
+	function wi_lead_mail_async_record_health_status() {
+		$status = wi_lead_mail_async_health_status();
+		update_option( 'wi_lead_mail_async_health_status', $status, false );
+		return $status;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_schedule_health_action' ) ) {
+
+	/**
+	 * Schedule a recurring queue-health action, WooCommerce-style.
+	 *
+	 * @return void
+	 */
+	function wi_lead_mail_async_schedule_health_action() {
+		if ( ! wi_lead_mail_async_should_defer() || ! function_exists( 'as_schedule_recurring_action' ) ) {
+			return;
+		}
+		if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( 'wi_lead_mail_queue_health', array(), 'wi-lead-mail' ) ) {
+			return;
+		}
+		as_schedule_recurring_action( time() + 5 * MINUTE_IN_SECONDS, 5 * MINUTE_IN_SECONDS, 'wi_lead_mail_queue_health', array(), 'wi-lead-mail' );
+	}
+}
+add_action( 'action_scheduler_init', 'wi_lead_mail_async_schedule_health_action' );
+
+if ( ! function_exists( 'wi_lead_mail_async_run_health_action' ) ) {
+
+	/**
+	 * Recurring health action: record status and nudge the AS runner once.
+	 *
+	 * @return void
+	 */
+	function wi_lead_mail_async_run_health_action() {
+		$status = wi_lead_mail_async_record_health_status();
+		if ( ! empty( $status['pending'] ) ) {
+			wi_lead_mail_async_run_queue_after_enqueue();
+		}
+	}
+}
+add_action( 'wi_lead_mail_queue_health', 'wi_lead_mail_async_run_health_action' );
+
+if ( ! function_exists( 'wi_lead_mail_async_run_queue_after_enqueue' ) ) {
+
+	/**
+	 * Drain one AS batch after WI queued mail when host loopback/cron is unreliable.
+	 *
+	 * @return void
+	 */
+	function wi_lead_mail_async_run_queue_after_enqueue() {
+		static $ran = false;
+
+		if ( $ran || ! apply_filters( 'wi_lead_mail_async_run_queue_after_enqueue', true ) ) {
+			return;
+		}
+		if ( get_transient( 'wi_lead_mail_async_queue_drain_lock' ) ) {
+			return;
+		}
+		$ran = true;
+		set_transient( 'wi_lead_mail_async_queue_drain_lock', 1, MINUTE_IN_SECONDS );
+		wi_lead_mail_async_run_queue_once();
+		wi_lead_mail_async_record_health_status();
+	}
+}
+
 if ( ! function_exists( 'wi_lead_mail_admin_notice_is_pending' ) ) {
 
 	/**
@@ -1072,3 +1334,65 @@ if ( ! function_exists( 'wi_lead_mail_async_run_admin_notice' ) ) {
 	}
 }
 add_action( 'wi_send_admin_registration_notice', 'wi_lead_mail_async_run_admin_notice', 10, 3 );
+
+if ( ! function_exists( 'wi_mail_heartbeat_due' ) ) {
+
+	/**
+	 * Whether the WI notification cron or AS mail queue has due work right now.
+	 *
+	 * Cheap pre-check before the heartbeat takes the per-interval lock and runs.
+	 *
+	 * @param int $now Current UNIX time.
+	 * @return bool
+	 */
+	function wi_mail_heartbeat_due( $now ) {
+		if ( function_exists( 'wp_next_scheduled' ) ) {
+			$next = wp_next_scheduled( 'webinarignition_cron_hook' );
+			if ( $next && $next <= $now ) {
+				return true;
+			}
+		}
+		if ( function_exists( 'as_get_scheduled_actions' ) && function_exists( 'as_get_datetime_object' ) && class_exists( 'ActionScheduler_Store' ) ) {
+			$due = as_get_scheduled_actions(
+				array(
+					'group'        => 'wi-lead-mail',
+					'status'       => ActionScheduler_Store::STATUS_PENDING,
+					'date'         => as_get_datetime_object( $now ),
+					'date_compare' => '<=',
+					'per_page'     => 1,
+				),
+				'ids'
+			);
+			if ( ! empty( $due ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_mail_traffic_heartbeat' ) ) {
+
+	/**
+	 * Server-agnostic mail heartbeat: drive the WI notification cron + AS mail queue
+	 * from inbound traffic when the host has no system cron / blocked loopback.
+	 *
+	 * WooCommerce/WP-standard pattern: run due work in-process, throttled and bounded.
+	 * No-op on hosts where a real cron already keeps the queue empty (e.g. Cloudways).
+	 *
+	 * @return void
+	 */
+	function wi_mail_traffic_heartbeat() {
+		if ( ! apply_filters( 'wi_mail_heartbeat_enabled', true ) ) {
+			return;
+		}
+		if ( ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return;
+		}
+		if ( function_exists( 'wi_mail_pulse_run' ) ) {
+			wi_mail_pulse_run( 'traffic' );
+		}
+	}
+}
+add_action( 'template_redirect', 'wi_mail_traffic_heartbeat', 99 );
+add_action( 'admin_init', 'wi_mail_traffic_heartbeat', 99 );

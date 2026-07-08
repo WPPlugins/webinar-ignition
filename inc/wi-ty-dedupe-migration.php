@@ -189,8 +189,8 @@ if ( ! function_exists( 'wi_ty_dedupe_admin_notice' ) ) {
 		printf(
 			/* translators: 1: TY count, 2: closed count */
 			esc_html__( 'WebinarIgnition: Moved %1$d duplicate Thank You and %2$d duplicate Closed pages to Trash.', 'webinar-ignition' ),
-			$ty,
-			$closed
+			(int) $ty,
+			(int) $closed
 		);
 		echo ' <a href="' . esc_url( $trash_url ) . '">' . esc_html__( 'View trash', 'webinar-ignition' ) . '</a>';
 		echo '</p></div>';

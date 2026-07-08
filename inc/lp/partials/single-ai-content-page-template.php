@@ -6,6 +6,7 @@ Template Post Type: ai_content_page
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+show_admin_bar( false );
 wp_head();
 the_content();
 ?>

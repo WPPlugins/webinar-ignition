@@ -504,6 +504,21 @@ body.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video {
 	background-color: transparent !important;
 }
 
+body.wi-ty-gb-page .ctaArea,
+body.wi-ty-gb-page .ticketCalendarArea {
+	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+}
+
+body.wi-ty-gb-page .ctaArea h1,
+body.wi-ty-gb-page .ctaArea h2,
+body.wi-ty-gb-page .ctaArea h3,
+body.wi-ty-gb-page .ticketCalendarArea .wiOptinHeadline1,
+body.wi-ty-gb-page .ticketCalendarArea .optinHeadline12 {
+	color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))))) !important;
+	-webkit-text-fill-color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))))) !important;
+}
+
 body.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video .wi_ty_cta_message_below {
 	background: transparent none !important;
 	background-color: transparent !important;
@@ -516,14 +531,9 @@ body.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video .wi_ty_cta_message_below
 	color: inherit !important;
 }
 
-/*
- * Legacy CP thank-you (page-thankyou_cp) rendered inside the GB FSE shell: right column is often a
- * white card while --wi-fse-body-text / --wp--preset--color--contrast follow global “dark preset” ink
- * (near-white) — message below the video vanishes. Force readable copy (matches HC white card intent).
- */
 body.page-thankyou_cp.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video .wi_ty_cta_message_below {
-	color: #1d2327 !important;
-	-webkit-text-fill-color: #1d2327 !important;
+	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
 }
 body.page-thankyou_cp.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video .wi_ty_cta_message_below h3,
 body.page-thankyou_cp.wi-ty-gb-page .wi-ty-gb__col--right .ctaArea.video .wi_ty_cta_message_below p,
@@ -973,6 +983,8 @@ body.wi-ty-gb-page .thankyou-page-container .eventDate .dateHeadline,
 body.wi-ty-gb-page .wi-ty-gb__col--left .eventDate .dateSubHeadline,
 body.wi-ty-gb-page .thankyou-page-container .eventDate .dateSubHeadline {
 	font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
+	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
 }
 
 body.wi-ty-gb-page .wi-ty-gb__col--left .tyTicketWebinar .tyTicketInfoCopy,
@@ -996,7 +1008,8 @@ body.wi-ty-gb-page .thankyou-page-container .tyTicketHost .tyTicketInfoCopy > b 
 	display: block;
 	margin: 0 0 0.2rem;
 	opacity: 1;
-	color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1b4332));
+	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
 }
 
 body.wi-ty-gb-page .wi-ty-gb__col--left .tyTicketWebinar .tyTicketInfoNewHeadline,
@@ -1008,7 +1021,8 @@ body.wi-ty-gb-page .thankyou-page-container .tyTicketHost .tyTicketInfoNewHeadli
 	line-height: 1.35 !important;
 	font-weight: 700;
 	margin: 0 !important;
-	color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1b4332));
+	color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))))) !important;
+	-webkit-text-fill-color: var(--wi-heading-color, var(--wi-fse-heading-text, var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))))) !important;
 }
 
 /* Webinar URL row: same 72px tile as ticket rows (bookmark is FA glyph, not .ticketInfoIcon). */
@@ -1053,6 +1067,8 @@ body.wi-ty-gb-page .thankyou-page-container .webinarURLHeadline2 {
 	font-size: 1.1rem;
 	line-height: 1.35;
 	font-weight: 400;
+	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
+	-webkit-text-fill-color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
 }
 
 /*

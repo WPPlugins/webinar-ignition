@@ -1,11 +1,5 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-if ( ! empty( $settings_language ) ) {
-	switch_to_locale( $settings_language );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
 ?>
 <div class="tabber" id="tab5" style="display: none;">
 
@@ -18,11 +12,10 @@ if ( ! empty( $settings_language ) ) {
 	</div>
 
 	<?php
-	$replay_preview_url  = add_query_arg( array(
-		'replay' => '',
-		'lid' => '[lead_id]',
-		'preview' => 'true',
-	), get_the_permalink( $data->postID ) );
+	$_wi_t5_preview_obj   = ! empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data;
+	$replay_preview_url   = function_exists( 'wi_replay_admin_dashboard_preview_url' )
+		? wi_replay_admin_dashboard_preview_url( $_wi_t5_preview_obj, ! empty( $data->postID ) ? (int) $data->postID : 0, '[lead_id]' )
+		: '';
 	$wi_replay_has_embed  = isset( $webinar_data->replay_video ) && '' !== trim( (string) $webinar_data->replay_video );
 	$wi_replay_needs_data = __( 'Needs a recording added in replay-tab', 'webinar-ignition' );
 	?>
@@ -221,8 +214,9 @@ webinarignition_display_edit_toggle(
 				$webinar_data->replay_order_html,
 				esc_html__( 'Custom HTML Copy', 'webinar-ignition' ),
 				'replay_order_html',
-				esc_html__( 'This is custom html you can have for the timed area which will show under the replay...', 'webinar-ignition' )
-			);
+				esc_html__( 'This is custom html you can have for the timed area which will show under the replay...', 'webinar-ignition' ),
+			'content'
+		);
 			?>
 		</div>
 		<?php
@@ -270,8 +264,9 @@ webinarignition_display_edit_toggle(
 		$webinar_data->replay_closed,
 		esc_html__( 'Webinar Closed Copy', 'webinar-ignition' ),
 		'replay_closed',
-		esc_html__( 'This is the copy that is displayed when the countdown reaches zero, or when you select webinar closed in the main webinar control...', 'webinar-ignition' )
-	);
+		esc_html__( 'This is the copy that is displayed when the countdown reaches zero, or when you select webinar closed in the main webinar control...', 'webinar-ignition' ),
+			'content'
+		);
 	?>
 </div>
 

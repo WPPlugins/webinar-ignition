@@ -33,18 +33,7 @@ if ( empty( $answer_initial ) ) {
 
 				<div class="form-group">
 					<label for="answer<?php echo esc_attr( $form_id ); ?>Text"><?php esc_html_e( 'Your Answer', 'webinar-ignition' ); ?></label>
-					<!-- <textarea name="answerText" class="form-control" id="answer<?php 
-					// echo esc_attr( $form_id ); ?>Text" rows="3"></textarea> -->
-					<?php 
-						$settings = array(
-							'textarea_name' => 'answerText',
-							'textarea_rows' => 10,
-							'media_buttons' => true,
-							'teeny'        => false,
-							'quicktags'    => true,
-						);
-						wp_editor( '', 'answer' . esc_attr( $form_id ) . 'Text', $settings );
-					?>
+					<textarea name="answerText" class="form-control wi-console-answer-text" id="answer<?php echo esc_attr( $form_id ); ?>Text" rows="8" style="width:100%;min-height:160px;"></textarea>
 				</div>
 
 				<button type="submit" class="btn btn-primary">
@@ -59,12 +48,15 @@ if ( empty( $answer_initial ) ) {
 					$webinar_data->webinar_qa = 'we';
 				}
 
-				if ( webinarignition_is_auto( $webinar_data ) || ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
+				if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_data ) ) {
 					$send_answer_via_email = 'on';
 					$always_email          = true;
 				}
 
 				if ( ! empty( $always_email ) || 'chat' !== trim($webinar_data->webinar_qa) ) {
+					$send_answer_via_email = 'on';
+				}
+				if ( 'chat' === trim( $webinar_data->webinar_qa ) ) {
 					$send_answer_via_email = 'on';
 				}
 				?>

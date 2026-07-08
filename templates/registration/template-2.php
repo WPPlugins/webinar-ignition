@@ -5,11 +5,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 ?>
 <!-- wp:group {"align":"full","style":{"border":{"radius":"0px","width":"0px","style":"none"},"dimensions":{"minHeight":"100vh"},"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
 <div class="wp-block-group alignfull" style="border-style:none;border-width:0px;border-radius:0px;min-height:100vh;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:paragraph {"align":"center","className":"is-style-text-display","style":{"typography":{"fontSize":"3.5rem"}}} -->
-<p class="has-text-align-center is-style-text-display" style="font-size:3.5rem"><strong><?php echo esc_html__('Marketing & Sales with Webinars:', 'webinar-ignition'); ?><br><?php echo esc_html__('Simple & effective with AI &; Psychology', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-center is-style-text-display" style="font-size:3.5rem"><strong><?php echo esc_html_x( 'Your live session starts here', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:heading {"textAlign":"center","level":3} -->
-<h3 class="wp-block-heading has-text-align-center"><?php echo esc_html__('Your shortcut to a profitable marketing and sales system.', 'webinar-ignition'); ?><br><?php echo esc_html__('Without stress. Without guesswork. Without cheap sales tactics.', 'webinar-ignition'); ?></h3>
+<h3 class="wp-block-heading has-text-align-center"><?php echo esc_html_x( 'Register once — we send your link and a reminder so you can show up relaxed.', 'user_journey', 'webinar-ignition' ); ?></h3>
 <!-- /wp:heading -->
 
 <!-- wp:columns {"className":"wi-register-page-wrapper","style":{"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"},"blockGap":{"top":"0","left":"var:preset|spacing|30"}},"border":{"color":"#f2f2f2","width":"1px","radius":"15px"}},"backgroundColor":"accent-2"} -->
@@ -39,11 +39,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <!-- wp:column {"verticalAlignment":"center","width":"93%","style":{"spacing":{"padding":{"bottom":"var:preset|spacing|40","top":"0"}}}} -->
 <div class="wp-block-column is-vertically-aligned-center" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--40);flex-basis:93%"><!-- wp:heading {"className":"is-style-default","style":{"spacing":{"padding":{"top":"0px","bottom":"0px","left":"0px","right":"0px"}}},"backgroundColor":"accent-2","fontSize":"large"} -->
-<h2 class="wp-block-heading is-style-default has-accent-2-background-color has-background has-large-font-size" style="padding-top:0px;padding-right:0px;padding-bottom:0px;padding-left:0px"><?php echo esc_html__('John Doe', 'webinar-ignition'); ?></h2>
+<h2 class="wp-block-heading is-style-default has-accent-2-background-color has-background has-large-font-size" style="padding-top:0px;padding-right:0px;padding-bottom:0px;padding-left:0px"><?php echo esc_html_x( 'Your host', 'user_journey', 'webinar-ignition' ); ?></h2>
 <!-- /wp:heading -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Lorem ipsum dolor sit amet', 'webinar-ignition'); ?></strong>, <?php echo esc_html__('consectetur adipiscing elit', 'webinar-ignition'); ?>. <?php echo esc_html__('Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua', 'webinar-ignition'); ?>. <?php echo esc_html__('Ut enim ad minim veniam', 'webinar-ignition'); ?>, <?php echo esc_html__('quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat', 'webinar-ignition'); ?>. <strong><?php echo esc_html__('Duis aute irure dolor', 'webinar-ignition'); ?></strong> <?php echo esc_html__('in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur', 'webinar-ignition'); ?>. </p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Share a short intro about yourself and what participants can expect — warm, clear, and in your own voice.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>

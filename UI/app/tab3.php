@@ -4,15 +4,6 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-if ( !function_exists( 'wi_get_page_mode' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
-    require_once WEBINARIGNITION_PATH . 'inc/lp/wi-router.php';
-}
-$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
-if ( !empty( $settings_language ) ) {
-    switch_to_locale( $settings_language );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
 ?>
 <div class="tabber wi-tab-register" id="tab3" style="display: none;">
 
@@ -88,16 +79,9 @@ foreach ( $wi_tab3_defaults as $wi_tab3_key => $wi_tab3_default ) {
         $webinar_data->{$wi_tab3_key} = $wi_tab3_default;
     }
 }
-// GB (reduced settings): gutenberg and all GB SC modes suppress legacy template columns.
+// GB: registration pages are edited in WordPress — hide HC Bootstrap LP design/copy accordions.
 $webinar_id = absint( $input_get['id'] );
-$_wi_t3_mode = ( function_exists( 'wi_get_page_mode' ) ? wi_get_page_mode( $webinar_id ) : 'legacy' );
-$wi_hide_legacy_registration_settings = 'gutenberg' === $_wi_t3_mode || function_exists( 'wi_is_gb_sc_mode' ) && wi_is_gb_sc_mode( $_wi_t3_mode );
-// Legacy HC Bootstrap LP campaigns (often pre-2026) can be mis-classified as 'gutenberg' by
-// inference rules. Always keep the full HC settings UI for HC campaigns so existing customers
-// can edit their landing pages.
-if ( $wi_hide_legacy_registration_settings && function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( (int) $webinar_id ) ) {
-    $wi_hide_legacy_registration_settings = false;
-}
+$wi_hide_legacy_registration_settings = function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_id );
 ?>
 
 	</div>
@@ -418,7 +402,8 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         $webinar_data->auto_timezone_user_specific_name,
         esc_html__( 'Your Timezone translation', 'webinar-ignition' ),
         'auto_timezone_user_specific_name',
-        esc_html__( 'Translate "Your Timezone" text into your language.', 'webinar-ignition' )
+        esc_html__( 'Translate "Your Timezone" text into your language.', 'webinar-ignition' ),
+        'content'
     );
     ?>
 				</div>
@@ -457,9 +442,6 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 if ( !$wi_hide_legacy_registration_settings ) {
     ?>
 	<?php 
-    switch_to_locale( $webinar_data->webinar_lang );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
     if ( webinarignition_is_auto( $webinar_data ) ) {
         webinarignition_display_edit_toggle(
             'edit-sign',
@@ -706,7 +688,8 @@ if ( !$wi_hide_legacy_registration_settings ) {
         $webinar_data->lp_main_headline,
         esc_html__( 'Main Headline', 'webinar-ignition' ),
         'lp_main_headline',
-        esc_html__( 'This appears above the main optin area. This should really get people excited for your event, so they really want to be there...', 'webinar-ignition' )
+        esc_html__( 'This appears above the main optin area. This should really get people excited for your event, so they really want to be there...', 'webinar-ignition' ),
+        'content'
     );
     ?>
 	</div>
@@ -898,7 +881,8 @@ if ( !$wi_hide_legacy_registration_settings ) {
         $webinar_data->lp_sales_copy,
         esc_html__( 'Main Sales Copy', 'webinar-ignition' ),
         'lp_sales_copy',
-        esc_html__( 'This is the main sales copy that is shown under the CTA area and sales headline. This is where you can explain all the finer details about the webinar...', 'webinar-ignition' )
+        esc_html__( 'This is the main sales copy that is shown under the CTA area and sales headline. This is where you can explain all the finer details about the webinar...', 'webinar-ignition' ),
+        'content'
     );
     ?>
 <div class="wi-banner-wrap">
@@ -930,7 +914,8 @@ if ( !$wi_hide_legacy_registration_settings ) {
         $webinar_data->lp_optin_headline,
         esc_html__( 'Optin Headline', 'webinar-ignition' ),
         'lp_optin_headline',
-        esc_html__( 'This is shown on the right hand side of the page above the webinar date...', 'webinar-ignition' )
+        esc_html__( 'This is shown on the right hand side of the page above the webinar date...', 'webinar-ignition' ),
+        'content'
     );
     ?>
 	</div>
@@ -2284,7 +2269,7 @@ esc_html_e( 'Save & Test AR Integration', 'webinar-ignition' );
 				<span class="wi-ar-test-status" id="wi_test_server_status">
 					<?php 
 // A258 — show relative time ("3 mins ago") instead of UTC stamp.
-$wi_server_ago = ( $wi_server_at > 0 ? human_time_diff( $wi_server_at, time() ) : '' );
+$wi_server_ago = ( $wi_server_at > 0 ? WebinarignitionManager::webinarignition_human_time_diff( $wi_server_at, time() ) : '' );
 if ( '1' === $wi_server_ok && $wi_server_at > 0 ) {
     /* translators: 1: human-readable time difference, 2: HTTP status snippet */
     printf( esc_html__( 'Last tested: %1$s ago — %2$s', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
@@ -2343,7 +2328,7 @@ esc_html_e( 'Save & Test AR Integration', 'webinar-ignition' );
 				<span class="wi-ar-test-status" id="wi_test_iframe_status">
 					<?php 
 // A258 — same relative format as server card.
-$wi_iframe_ago = ( $wi_iframe_at > 0 ? human_time_diff( $wi_iframe_at, time() ) : '' );
+$wi_iframe_ago = ( $wi_iframe_at > 0 ? WebinarignitionManager::webinarignition_human_time_diff( $wi_iframe_at, time() ) : '' );
 if ( '1' === $wi_iframe_ok && $wi_iframe_at > 0 ) {
     /* translators: %s: human-readable time difference */
     printf( esc_html__( 'Last tested: %s ago', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
@@ -2381,7 +2366,7 @@ esc_html_e( 'No &#10007;', 'webinar-ignition' );
 // A263 — Site-level ESP host hint (provider memory, not per form URL).
 if ( $wi_esp_site_pref && !empty( $wi_esp_host ) && !empty( $wi_esp_site_pref['mode'] ) ) {
     $wi_pref_mode_label = ( 'server' === $wi_esp_site_pref['mode'] ? esc_html__( 'Server (fast)', 'webinar-ignition' ) : esc_html__( 'Iframe (browser)', 'webinar-ignition' ) );
-    $wi_pref_ago = ( !empty( $wi_esp_site_pref['verified_at'] ) ? human_time_diff( (int) $wi_esp_site_pref['verified_at'], time() ) : '' );
+    $wi_pref_ago = ( !empty( $wi_esp_site_pref['verified_at'] ) ? WebinarignitionManager::webinarignition_human_time_diff( (int) $wi_esp_site_pref['verified_at'], time() ) : '' );
     ?>
 			<div class="wi-ar-esp-site-hint" id="wi_ar_esp_site_hint">
 				<?php 
@@ -2482,7 +2467,7 @@ esc_html_e( 'server (fast, AS retry queue, iframe fallback)', 'webinar-ignition'
 $wi_last_send = ( function_exists( 'wi_get_ar_last_lead_sent_at' ) ? wi_get_ar_last_lead_sent_at( (int) $webinar_data->id, $webinar_data ) : (( isset( $webinar_data->ar_last_lead_sent_at ) ? (int) $webinar_data->ar_last_lead_sent_at : 0 )) );
 if ( $wi_last_send > 0 ) {
     /* translators: %s: human-readable time difference, e.g. "3 hours" */
-    printf( esc_html__( 'Last send: %s ago', 'webinar-ignition' ), esc_html( human_time_diff( $wi_last_send, time() ) ) );
+    printf( esc_html__( 'Last send: %s ago', 'webinar-ignition' ), esc_html( WebinarignitionManager::webinarignition_human_time_diff( $wi_last_send, time() ) ) );
 } else {
     esc_html_e( 'Last send: never', 'webinar-ignition' );
 }
@@ -2562,7 +2547,8 @@ webinarignition_display_wpeditor(
     $webinar_data->lp_optin_closed,
     esc_html__( 'Optin Closed Message', 'webinar-ignition' ),
     'lp_optin_closed',
-    esc_html__( 'This is message displayed when the webinar registration is closed.', 'webinar-ignition' )
+    esc_html__( 'This is message displayed when the webinar registration is closed.', 'webinar-ignition' ),
+    'content'
 );
 webinarignition_display_option(
     $input_get['id'],

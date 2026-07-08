@@ -260,14 +260,11 @@ function wi_usage_insights_dashboard_context() {
 	if ( isset( $_GET['create'] ) ) {
 		return 'create';
 	}
-	if ( isset( $_GET['webinars'] ) ) {
-		return 'list';
-	}
 	if ( isset( $_GET['id'] ) ) {
 		return 'edit';
 	}
 
-	return 'home';
+	return 'list';
 }
 
 /**

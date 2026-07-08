@@ -1,6 +1,25 @@
 
 (function ($) {
-    var ajaxurl = wiJsObj.ajaxurl;
+    var wiSharedObj = (typeof wiJsObj !== 'undefined') ? wiJsObj : {};
+
+    function wiSharedData() {
+        return window.webinarData || window.WEBINARIGNITION || {};
+    }
+
+    function wiSharedAjaxUrl() {
+        var data = wiSharedData();
+        return wiSharedObj.ajaxurl || data.ajaxurl || data.ajax_url || window.ajaxurl || '/wp-admin/admin-ajax.php';
+    }
+
+    function wiSharedNonce() {
+        var data = wiSharedData();
+        return wiSharedObj.ajax_nonce || data.nonce || data.ajax_nonce || data.security || '';
+    }
+
+    function wiSharedLang() {
+        var data = wiSharedData();
+        return wiSharedObj.webinar_lang || data.webinar_lang || '';
+    }
 
     var chatStarted = false;
     var chatBlocked = false;
@@ -47,7 +66,7 @@
             var data = {
                 action: 'webinarignition_submit_chat_question',
                 app_id: app_id,
-                security: wiJsObj.ajax_nonce,
+                security: wiSharedNonce(),
                 name: name,
                 email: email,
                 question: question,
@@ -120,7 +139,7 @@
             email: email,
             lead: $('#leadID').val() || chatQArea.data('lead') || '',
             host_view: hostView ? '1' : '0',
-            security: wiJsObj.ajax_nonce
+            security: wiSharedNonce()
         }, function(response) {
             wiChatInitialLoadDone = true;
             if (response.chat_messages && response.chat_messages.length) {
@@ -129,14 +148,21 @@
                 });
 
                 scrollChatToBottom();
+            }
 
+            if (chatHasParticipantIdentity(chatQArea)) {
                 chatStarted = true;
             }
 
             scrollChatToBottom();
             scheduleChatRefresh(getNextChatRefreshDelay());
+            wiApplyChatBubblePaint();
         }, function(response) {
             wiChatInitialLoadDone = true;
+            if (chatHasParticipantIdentity(chatQArea)) {
+                chatStarted = true;
+            }
+            scheduleChatRefresh(getNextChatRefreshDelay());
             console.log(response);
         });
     }
@@ -174,11 +200,25 @@
             (status.isConnected || status.state === 'authenticated');
     }
 
+    function chatHasParticipantIdentity(chatQArea) {
+        if (!chatQArea || !chatQArea.length) {
+            return false;
+        }
+
+        var lead = String(chatQArea.data('lead') || '').trim();
+        if (lead.length >= 20) {
+            return true;
+        }
+
+        var email = String(chatQArea.data('email') || '').trim();
+        return email.length > 0 && email.indexOf('@') > 0;
+    }
+
     function getNextChatRefreshDelay() {
         var basePeriod = getChatBasePeriod();
 
         if (isNodeChatHealthy()) {
-            return Math.max(chatNodeHeartbeatMs, basePeriod * 15);
+            return Math.min(basePeriod * 3, 10000);
         }
 
         if (isNodeRelayEnabled()) {
@@ -221,7 +261,7 @@
             email: chatQArea.data('email'),
             lead: $('#leadID').val() || chatQArea.data('lead') || '',
             host_view: hostView ? '1' : '0',
-            security: wiJsObj.ajax_nonce
+            security: wiSharedNonce()
         };
         var last_message = getLastMessageId();
 
@@ -310,7 +350,7 @@
     function ajaxRequest(data, cb, cbError) {
         $.ajax({
             type: 'post',
-            url: ajaxurl,
+            url: wiSharedAjaxUrl(),
             data: data,
             success: function (response) {
                 var decoded;
@@ -379,7 +419,7 @@
                         }
                     }
                 } else {
-                    alert(wiJsObj.someWrong);
+                    alert(wiSharedObj.someWrong || 'Something went wrong');
                 }
             }
         });
@@ -398,7 +438,7 @@
     }
 
     /**
-     * Q&A chat bubbles: tint = same RGB as #chatQuestion CTA fill at 30% opacity (not a separate hex).
+     * Q&A chat bubbles follow the visible submit CTA, including FSE/theme button variables.
      * Falls back to #chatQAMessages data-wimsg-* when submit is absent (e.g. non-chat layouts).
      */
     function wiChatBubblePaintFromSubmit() {
@@ -409,22 +449,54 @@
             return { bg: fallbackBg, color: fallbackColor };
         }
         var cs = window.getComputedStyle(submit);
-        var raw = cs.backgroundColor;
+        var readVar = function (name) {
+            var value = cs.getPropertyValue(name);
+            return value ? String(value).trim() : '';
+        };
+        var raw = cs.backgroundColor || readVar('--wi-cta-bg') || readVar('--wi-fse-cta-fill') || readVar('--wi-fse-p');
         if (!raw || raw === 'transparent' || raw === 'rgba(0, 0, 0, 0)') {
             raw = cs.getPropertyValue('background-color');
         }
-        var m = String(raw || '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/);
-        if (!m) {
+        if (!raw || String(raw).indexOf('var(') !== -1) {
+            raw = readVar('--wi-cta-bg') || readVar('--wi-fse-cta-fill') || readVar('--wi-fse-p');
+        }
+        var labelColor = readVar('--wi-cta-color') || readVar('--wi-fse-cta-text') || readVar('--wi-fse-c') || cs.color || fallbackColor;
+        if (!raw) {
             return { bg: fallbackBg, color: fallbackColor };
         }
-        var r = Math.round(parseFloat(m[1]));
-        var g = Math.round(parseFloat(m[2]));
-        var b = Math.round(parseFloat(m[3]));
-        var labelColor = cs.color || fallbackColor;
         return {
-            bg: 'rgba(' + r + ',' + g + ',' + b + ',0.3)',
+            bg: raw,
             color: labelColor || fallbackColor
         };
+    }
+
+    function wiApplyChatBubblePaint() {
+        var paint = wiChatBubblePaintFromSubmit();
+        var answerBgColor = paint.bg || $('#chatQAMessages').data('wimsg-bg');
+        var answerTextColor = paint.color || $('#chatQAMessages').data('wimsg-color');
+
+        if (!answerBgColor && !answerTextColor) {
+            return;
+        }
+
+        $('#chatQAMessages .wi_msg').each(function () {
+            if (answerBgColor) {
+                this.style.setProperty('background-color', answerBgColor, 'important');
+            }
+            if (answerTextColor) {
+                this.style.setProperty('color', answerTextColor, 'important');
+                this.style.setProperty('-webkit-text-fill-color', answerTextColor, 'important');
+            }
+            $(this).find('*').each(function () {
+                if (answerTextColor) {
+                    this.style.setProperty('color', answerTextColor, 'important');
+                    this.style.setProperty('-webkit-text-fill-color', answerTextColor, 'important');
+                }
+                this.style.setProperty('background-image', 'none', 'important');
+                this.style.setProperty('-webkit-background-clip', 'border-box', 'important');
+                this.style.setProperty('background-clip', 'border-box', 'important');
+            });
+        });
     }
 
 
@@ -446,7 +518,7 @@
         var iso = message.created_utc || '';
         if (iso && window.WiRegistrantTz && typeof WiRegistrantTz.formatInstantForTz === 'function') {
             var tz = wiChatDisplayTimezone();
-            var locale = (typeof wiJsObj !== 'undefined' && wiJsObj.webinar_lang) ? wiJsObj.webinar_lang : '';
+            var locale = wiSharedLang();
             if (tz) {
                 var formatted = WiRegistrantTz.formatInstantForTz(iso, tz, locale);
                 if (formatted) {
@@ -505,20 +577,7 @@
             html += '</div>';
 
         messages_container.append(html);
-        var paint = wiChatBubblePaintFromSubmit();
-        var answerBgColor = paint.bg || $('#chatQAMessages').data('wimsg-bg');
-        var answerTextColor = paint.color || $('#chatQAMessages').data('wimsg-color');
-
-        // Apply styles dynamically to the chat messages
-        $('#chatQAMessages .wi_msg').css({
-            'background-color': answerBgColor,
-            'color': answerTextColor
-        });
-
-        $('#chatQAMessages .wi_msg_outgoing .wi_msg').css({
-            'background-color': answerBgColor,
-            'color': answerTextColor
-        });
+        wiApplyChatBubblePaint();
 
     }
 
@@ -531,7 +590,10 @@
      */
     $(document.body).on('wi_node_questions_tick', function (e, payload) {
         var chatQArea = $('#chatQArea');
-        if (!chatQArea.length || !chatStarted) {
+        if (!chatQArea.length || !$('#chatQAMessages').length) {
+            return;
+        }
+        if (!chatStarted && !chatHasParticipantIdentity(chatQArea)) {
             return;
         }
         var app_id = chatQArea.data('app_id');

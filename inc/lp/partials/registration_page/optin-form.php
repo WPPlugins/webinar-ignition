@@ -15,7 +15,7 @@ if ( !defined( 'ABSPATH' ) ) {
 
 <?php 
 if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webinar_switch ) {
-    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html__( 'Registration is closed for this webinar.', 'webinar-ignition' ) );
+    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now — contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
 } elseif ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
     ?>
 			
@@ -39,7 +39,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
         ?>>
 				<div>
 					<?php 
-        webinarignition_display( $webinar_data->paid_headline, "<h5 style='text-align: center;'>" . __( 'Join The Webinar', 'webinar-ignition' ) . '<br>' . __( 'Order Your Spot Now!', 'webinar-ignition' ) . '</h5>' );
+        webinarignition_display( $webinar_data->paid_headline, "<h5 style='text-align: center;'>" . esc_html_x( 'Reserve your spot', 'user_journey', 'webinar-ignition' ) . '<br>' . esc_html_x( 'Secure checkout to join live', 'user_journey', 'webinar-ignition' ) . '</h5>' );
         ?>
 					<p class="payment-errors" style="color: #EE3B3B; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
 					<p class="payment-success" style="color: #659D32; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
@@ -128,7 +128,7 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
             ?>
 						; border: 1px solid rgba(0, 0, 0, 0.5) !important;">
 						<?php 
-            webinarignition_display( ( 'stripe' === $webinar_data->paid_button_type ? $webinar_data->stripe_paid_btn_copy : $webinar_data->paypal_paid_btn_copy ), __( 'Order Webinar Now', 'webinar-ignition' ) );
+            webinarignition_display( ( 'stripe' === $webinar_data->paid_button_type ? $webinar_data->stripe_paid_btn_copy : $webinar_data->paypal_paid_btn_copy ), _x( 'Complete checkout to join', 'user_journey', 'webinar-ignition' ) );
             ?>
 						</a>
 					<?php 

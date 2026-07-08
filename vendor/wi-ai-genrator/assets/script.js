@@ -13,6 +13,7 @@ jQuery(document).ready(function($) {
         const goal = $('#primary_goal').val().trim();
         const title = $('#webinar_title').val().trim();
         const hostName = $('#host_name').val().trim();
+        const aiLanguage = $('#wi_ai_language').val() || '';
 
         // Validation
         if (!title || !audience || !goal) {
@@ -34,6 +35,7 @@ jQuery(document).ready(function($) {
                 primary_goal: goal,
 				webinar_title: title,
                 host_name: hostName,
+                wi_ai_language: aiLanguage,
                 nonce: wiAiGen.nonce
             },
             success: function(response) {

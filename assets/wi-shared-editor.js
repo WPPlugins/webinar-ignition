@@ -1,0 +1,424 @@
+/**
+ * WI lazy profiled editors — in-place wp.editor per field (P39b).
+ */
+(function (window, document, $) {
+	'use strict';
+
+	function usesHtmlFallback() {
+		if (window.wiEditorHostUseHtmlFallback && window.wiEditorHostUseHtmlFallback()) {
+			return true;
+		}
+		if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
+			return true;
+		}
+		return false;
+	}
+
+	function getProfileConfig(profile) {
+		var mergeItems = window.WEBINARIGNITION && window.WEBINARIGNITION.custom_dropdown_items
+			? window.WEBINARIGNITION.custom_dropdown_items
+			: null;
+		var base = {
+			height: 250,
+			wpautop: false,
+			quicktags: true,
+			mediaButtons: true,
+			teeny: false,
+			placeholders: true,
+			custom_dropdown_items: mergeItems
+		};
+		if (profile === 'footer' || profile === 'mail-footer-local') {
+			return $.extend({}, base, {
+				teeny: true,
+				mediaButtons: false,
+				height: 150,
+				toolbar1: 'bold,italic,underline,link,unlink',
+				toolbar2: ''
+			});
+		}
+		if (profile === 'cta') {
+			return $.extend({}, base, {
+				teeny: false,
+				height: 200,
+				wpautop: false,
+				toolbar1: 'formatselect custom_dropdown | bold italic | bullist numlist | blockquote | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv',
+				toolbar2: 'alignjustify forecolor underline strikethrough hr | pastetext removeformat charmap | outdent indent | undo redo | wp_help'
+			});
+		}
+		if (profile === 'mail-body') {
+			return $.extend({}, base, {
+				toolbar1: 'formatselect custom_dropdown | bold italic | bullist numlist | blockquote | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv',
+				toolbar2: 'alignjustify forecolor underline strikethrough hr | pastetext removeformat charmap | outdent indent | undo redo | wp_help'
+			});
+		}
+		return $.extend({}, base, {
+			toolbar1: 'formatselect custom_dropdown | bold italic | bullist numlist | blockquote wp_more | alignleft aligncenter alignright | link unlink | fullscreen | wp_adv',
+			toolbar2: 'alignjustify forecolor underline strikethrough hr | pastetext removeformat charmap | outdent indent | undo redo | wp_help'
+		});
+	}
+
+	function setupPlaceholderButton(editor, setting) {
+		var dynamicValues = [];
+		if (setting) {
+			if (typeof setting === 'string') {
+				try { dynamicValues = JSON.parse(setting); } catch (e) {}
+			} else if (Array.isArray(setting)) {
+				dynamicValues = setting;
+			} else if (typeof setting === 'object') {
+				dynamicValues = Object.keys(setting).map(function (k) { return setting[k]; });
+			}
+		}
+		if (!dynamicValues.length) {
+			dynamicValues = [
+				{ text: 'Webinar HTML link', value: '{LINK}' },
+				{ text: 'Webinar URL', value: '{WEBINARURL}' },
+				{ text: 'Date', value: '{DATE}' },
+				{ text: 'Title', value: '{TITLE}' },
+				{ text: 'Full Name', value: '{FULLNAME}' },
+				{ text: 'Email Address', value: '{EMAIL}' }
+			];
+		}
+		editor.addButton('custom_dropdown', {
+			type: 'listbox',
+			text: 'Insert Placeholder',
+			icon: false,
+			onselect: function () {
+				editor.insertContent(this.value());
+				this.value(null);
+			},
+			values: dynamicValues
+		});
+	}
+
+	function cleanupTabSlots(tabId) {
+		var tab = document.getElementById(tabId);
+		if (!tab) {
+			return;
+		}
+		$(tab).find('.wi-shared-editor-slot').remove();
+		var legacyMount = document.getElementById('wi-shared-editor-mount');
+		if (legacyMount) {
+			if (typeof wp !== 'undefined' && wp.editor && typeof wp.editor.remove === 'function') {
+				try { wp.editor.remove('wi-shared-editor-mount'); } catch (removeErr) {}
+			}
+			var legacyWrap = legacyMount.closest('.wi-shared-editor-slot');
+			if (legacyWrap) {
+				legacyWrap.remove();
+			}
+		}
+		$(tab).find('textarea.wi-lazy-wpeditor').removeClass('wi-shared-source-active');
+	}
+
+	function buildCoreExternalPlugins(baseUrl, pluginsCsv) {
+		var external = {};
+		if (!baseUrl || !pluginsCsv) {
+			return external;
+		}
+		var base = String(baseUrl).replace(/\/$/, '');
+		String(pluginsCsv).split(/[\s,]+/).forEach(function (slug) {
+			if (!slug) {
+				return;
+			}
+			external[slug] = base + '/plugins/' + slug + '/plugin.js';
+		});
+		return external;
+	}
+
+	function isEmptyEditorHtml(html) {
+		if (html == null) {
+			return true;
+		}
+		var s = String(html).replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+		return !s;
+	}
+
+	function applyWpcomTinyMceCorePaths(tinymceCfg, pluginsCsv) {
+		if (!window.wiTinymceCorePaths || !window.wiTinymceCorePaths.base_url) {
+			return;
+		}
+		var base = window.wiTinymceCorePaths.base_url;
+		if (window.tinyMCEPreInit) {
+			window.tinyMCEPreInit.baseURL = base;
+		}
+		if (typeof tinymce !== 'undefined' && tinymce) {
+			tinymce.baseURL = base;
+		}
+		tinymceCfg.baseURL = base;
+		if (window.wiTinymceCorePaths.skin_url) {
+			tinymceCfg.skin_url = window.wiTinymceCorePaths.skin_url;
+		}
+		if (window.wiTinymceCorePaths.theme_url) {
+			tinymceCfg.theme_url = window.wiTinymceCorePaths.theme_url;
+		}
+		tinymceCfg.external_plugins = buildCoreExternalPlugins(base, pluginsCsv);
+	}
+
+	function initField(textareaId, options) {
+		options = options || {};
+		var ta = typeof textareaId === 'string' ? document.getElementById(textareaId) : textareaId;
+		if (!ta || !ta.id) {
+			return false;
+		}
+		if (ta.getAttribute('data-wi-editor-inited') === '1') {
+			return true;
+		}
+		var profile = options.profile || ta.getAttribute('data-wi-editor-profile') || 'content';
+		if (profile === 'plain') {
+			return false;
+		}
+
+		if (usesHtmlFallback() || profile === 'html-fallback') {
+			if (window.wiRichTextLite && typeof window.wiRichTextLite.init === 'function') {
+				window.wiRichTextLite.init(ta.id, {
+					profile: profile,
+					placeholderItems: options.placeholderItems,
+					placeholders: options.placeholders !== false
+				});
+				ta.setAttribute('data-wi-editor-inited', '1');
+				return true;
+			}
+			return false;
+		}
+
+		if (typeof wp === 'undefined' || !wp.editor || typeof wp.editor.initialize !== 'function') {
+			return false;
+		}
+
+		var snapshot = ta.value;
+		try { wp.editor.remove(ta.id); } catch (removeErr) {}
+		if (snapshot && isEmptyEditorHtml(ta.value)) {
+			ta.value = snapshot;
+		}
+
+		var cfg = getProfileConfig(profile);
+		var pluginList = 'charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview';
+		var tinymceCfg = {
+			height: cfg.height,
+			teeny: cfg.teeny,
+			wpautop: cfg.wpautop,
+			plugins: pluginList,
+			toolbar1: cfg.toolbar1,
+			toolbar2: cfg.toolbar2,
+			custom_dropdown_items: cfg.custom_dropdown_items,
+			setup: function (editor) {
+				if (cfg.placeholders) {
+					setupPlaceholderButton(editor, editor.settings.custom_dropdown_items);
+				}
+			}
+		};
+		applyWpcomTinyMceCorePaths(tinymceCfg, pluginList);
+		wp.editor.initialize(ta.id, {
+			tinymce: tinymceCfg,
+			quicktags: cfg.quicktags,
+			mediaButtons: cfg.mediaButtons
+		});
+		ta.setAttribute('data-wi-editor-inited', '1');
+		if (snapshot && !isEmptyEditorHtml(snapshot)) {
+			window.setTimeout(function () {
+				if (isEmptyEditorHtml(ta.value)) {
+					ta.value = snapshot;
+				}
+				if (typeof tinymce !== 'undefined') {
+					var ed = tinymce.get(ta.id);
+					if (ed && isEmptyEditorHtml(ed.getContent())) {
+						try { ed.setContent(snapshot); } catch (setErr) {}
+					}
+				}
+			}, 50);
+		}
+		return true;
+	}
+
+	function initInContainer(container) {
+		var root = typeof container === 'string' ? document.getElementById(container) : container;
+		if (!root) {
+			return 0;
+		}
+		var count = 0;
+		$(root).find('textarea.wi-lazy-wpeditor').each(function () {
+			if (!this.id || this.getAttribute('data-wi-editor-profile') === 'plain') {
+				return;
+			}
+			if (initField(this.id)) {
+				count++;
+			}
+		});
+		return count;
+	}
+
+	function initVisibleInTab(tabId) {
+		var count = 0;
+		$('#' + tabId).find('.we_edit_area:visible').each(function () {
+			count += initInContainer(this);
+		});
+		return count;
+	}
+
+	function setupTab(tabId) {
+		cleanupTabSlots(tabId);
+		var $tab = $('#' + tabId);
+		if (!$tab.length) {
+			return;
+		}
+		initVisibleInTab(tabId);
+		$tab.off('click.wiSharedEditor').on('click.wiSharedEditor', '.editableSectionHeading:not(.editableSectionHeadingDASH)', function () {
+			var sectionId = $(this).attr('editSection') || $(this).attr('editsection');
+			if (!sectionId) {
+				return;
+			}
+			window.setTimeout(function () {
+				var panel = document.getElementById(sectionId);
+				if (panel && $(panel).is(':visible')) {
+					initInContainer(panel);
+				}
+			}, 350);
+		});
+		$tab.on('click.wiSharedEditor', '.additional_auto_action_item .accordion-toggle, .auto_action_head', function () {
+			var $block = $(this).closest('.additional_auto_action_item');
+			window.setTimeout(function () {
+				if ($block.length && $block.find('.auto_action_body').is(':visible')) {
+					initInContainer($block.get(0));
+				}
+			}, 350);
+		});
+	}
+
+	function syncAll() {
+		if (typeof tinymce !== 'undefined' && tinymce.editors && tinymce.editors.length) {
+			tinymce.editors.forEach(function (ed) {
+				if (ed && typeof ed.save === 'function') {
+					try { ed.save(); } catch (saveErr) {}
+				}
+			});
+		}
+		$('textarea.wi-lazy-wpeditor[data-wi-editor-inited="1"]').each(function () {
+			var id = this.id;
+			if (!id || this.getAttribute('data-wi-rtl-inited') === '1') {
+				return;
+			}
+			if (typeof wp !== 'undefined' && wp.editor && typeof wp.editor.save === 'function') {
+				try { wp.editor.save(id); } catch (saveErr) {}
+			}
+		});
+		if (window.wiRichTextLite && typeof window.wiRichTextLite.syncAll === 'function') {
+			window.wiRichTextLite.syncAll();
+		}
+	}
+
+	function getContent(textareaId) {
+		var ta = document.getElementById(textareaId);
+		if (!ta) {
+			return '';
+		}
+		if (ta.getAttribute('data-wi-rtl-inited') === '1' && window.wiRichTextLite) {
+			return window.wiRichTextLite.getContent(textareaId) || '';
+		}
+		if (typeof tinymce !== 'undefined') {
+			var ed = tinymce.get(textareaId);
+			if (ed) {
+				try {
+					if (!ed.isHidden()) {
+						return ed.getContent() || '';
+					}
+					ed.save();
+				} catch (tinyErr) {}
+			}
+		}
+		if (ta.getAttribute('data-wi-editor-inited') === '1' && typeof wp !== 'undefined' && wp.editor && typeof wp.editor.save === 'function') {
+			try { wp.editor.save(textareaId); } catch (saveErr) {}
+		}
+		if (ta.getAttribute('data-wi-editor-inited') === '1' && typeof wp !== 'undefined' && wp.editor && typeof wp.editor.getContent === 'function') {
+			try {
+				return wp.editor.getContent(textareaId) || ta.value || '';
+			} catch (getErr) {}
+		}
+		return ta.value || '';
+	}
+
+	function setContent(textareaId, html) {
+		var ta = document.getElementById(textareaId);
+		if (!ta) {
+			return;
+		}
+		if (ta.getAttribute('data-wi-editor-inited') === '1' && typeof wp !== 'undefined' && wp.editor && typeof wp.editor.setContent === 'function') {
+			try {
+				wp.editor.setContent(textareaId, html == null ? '' : html);
+				return;
+			} catch (setErr) {}
+		}
+		if (window.wiRichTextLite) {
+			window.wiRichTextLite.setContent(textareaId, html);
+		}
+		ta.value = html == null ? '' : html;
+	}
+
+	function insertAtTextareaCursor(textarea, text) {
+		if (!textarea || !text) {
+			return false;
+		}
+		var start = textarea.selectionStart;
+		var end = textarea.selectionEnd;
+		var val = textarea.value || '';
+		if (typeof start === 'number' && typeof end === 'number') {
+			textarea.value = val.slice(0, start) + text + val.slice(end);
+			textarea.selectionStart = textarea.selectionEnd = start + text.length;
+		} else {
+			textarea.value = val + text;
+		}
+		try {
+			textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		} catch (evtErr) {}
+		try {
+			textarea.dispatchEvent(new Event('change', { bubbles: true }));
+		} catch (evtErr) {}
+		textarea.focus();
+		return true;
+	}
+
+	function insertAtCursor(textareaId, text) {
+		if (!text) {
+			return false;
+		}
+		var ta = document.getElementById(textareaId);
+		if (!ta) {
+			return false;
+		}
+		if (ta.getAttribute('data-wi-rtl-inited') === '1' && window.wiRichTextLite && typeof window.wiRichTextLite.insertAtCursor === 'function') {
+			window.wiRichTextLite.insertAtCursor(textareaId, text);
+			return true;
+		}
+		if (typeof tinymce !== 'undefined') {
+			var ed = tinymce.get(textareaId);
+			if (ed) {
+				try {
+					if (!ed.isHidden()) {
+						ed.focus();
+						ed.insertContent(text);
+						return true;
+					}
+					ed.save();
+				} catch (tinyErr) {}
+			}
+		}
+		if (insertAtTextareaCursor(ta, text)) {
+			return true;
+		}
+		setContent(textareaId, getContent(textareaId) + text);
+		return true;
+	}
+
+	window.wiSharedEditor = {
+		initField: initField,
+		initInContainer: initInContainer,
+		initVisibleInTab: initVisibleInTab,
+		setupTab: setupTab,
+		cleanupTabSlots: cleanupTabSlots,
+		syncAll: syncAll,
+		getContent: getContent,
+		setContent: setContent,
+		insertAtCursor: insertAtCursor,
+		getProfileConfig: getProfileConfig,
+		mount: setupTab,
+		bind: initField
+	};
+})(window, document, jQuery);

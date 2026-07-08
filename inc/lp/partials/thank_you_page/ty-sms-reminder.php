@@ -20,7 +20,7 @@ if ( ! empty( $webinar_data->txt_area ) && 'on' === $webinar_data->txt_area ) {
 				<?php
 				webinarignition_display(
 					$webinar_data->txt_headline,
-					__( 'Get A SMS Reminder', 'webinar-ignition' )
+					_x( 'Get a text reminder', 'user_journey', 'webinar-ignition' )
 				);
 				?>
 					</div>
@@ -31,7 +31,7 @@ if ( ! empty( $webinar_data->txt_area ) && 'on' === $webinar_data->txt_area ) {
 					<?php
 					webinarignition_display(
 						isset( $webinar_data->txt_subheadline ) ? $webinar_data->txt_subheadline : '',
-						__( 'Text Message 1 Hour Before Event...', 'webinar-ignition' )
+						_x( 'We will text you one hour before we go live.', 'user_journey', 'webinar-ignition' )
 					);
 					?>
 					</div>

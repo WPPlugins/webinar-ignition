@@ -16,7 +16,9 @@ final class WI_Save_Scanner {
 	 * @return void
 	 */
 	public static function init() {
-		add_action( 'save_post', array( __CLASS__, 'on_save_post' ), 25, 2 );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'filter_local_private_urls' ), 25, 2 );
+		add_filter( 'the_content', array( __CLASS__, 'filter_render_local_private_urls' ), 12 );
+		wi_register_save_surface( array( 'surface' => 'any', 'priority' => 25, 'callback' => array( __CLASS__, 'on_save_post' ) ) );
 		add_action( 'webinar_saved', array( __CLASS__, 'on_webinar_saved' ), 30, 2 );
 		add_action( 'after_switch_theme', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
 		add_action( 'activated_plugin', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
@@ -69,6 +71,56 @@ final class WI_Save_Scanner {
 		if ( class_exists( 'WI_Asset_Gate' ) ) {
 			WI_Asset_Gate::bust_cache();
 		}
+	}
+
+
+	/**
+	 * Prevent WI-created participant pages from storing local/private asset URLs.
+	 *
+	 * @param array $data    Sanitized post data.
+	 * @param array $postarr Raw post array.
+	 * @return array
+	 */
+	public static function filter_local_private_urls( $data, $postarr ) {
+		unset( $postarr );
+		if ( empty( $data['post_content'] ) || empty( $data['post_type'] ) || ! in_array( $data['post_type'], array( 'page', 'post', 'wp_block' ), true ) ) {
+			return $data;
+		}
+		$content = (string) $data['post_content'];
+		if ( false === stripos( $content, 'webinarignition' ) && false === stripos( $content, 'wi_' ) ) {
+			return $data;
+		}
+		$clean = self::strip_local_private_urls( $content );
+		if ( $clean !== $content ) {
+			$data['post_content'] = $clean;
+			set_transient( 'wi_local_private_url_stripped_notice', time(), MINUTE_IN_SECONDS );
+		}
+		return $data;
+	}
+
+
+	/**
+	 * Strip already-saved local/private URLs before WI participant content renders.
+	 *
+	 * @param string $content Rendered content.
+	 * @return string
+	 */
+	public static function filter_render_local_private_urls( $content ) {
+		if ( ! is_string( $content ) || '' === $content ) {
+			return $content;
+		}
+		if ( false === stripos( $content, 'webinarignition' ) && false === stripos( $content, 'wi_' ) ) {
+			return $content;
+		}
+		return self::strip_local_private_urls( $content );
+	}
+
+	/**
+	 * @param string $content Raw content.
+	 * @return string
+	 */
+	private static function strip_local_private_urls( $content ) {
+		return preg_replace( '#https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|[^/\s"\']+\.local)([^\s"\'<>)]*)?#i', '', (string) $content );
 	}
 
 	/**

@@ -1,7 +1,7 @@
 <?php
 /**
- * Freemius in-dashboard checkout: use ?licenses= (hosted-checkout model), not ?pricing_id=.
- * Fixes "Invalid pricing id" when pricing_id is stale or mismatched (e.g. tier4a VIP plan 34906).
+ * Freemius embedded checkout deep-links: strip empty coupon, sanitize currency/billing_cycle,
+ * and honor the URL currency (Freemius pricing.php otherwise defaults to 'usd').
  *
  * @package WebinarIgnition
  */
@@ -10,70 +10,102 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-add_action( 'admin_init', 'wi_freemius_maybe_sync_plans_on_pricing_page', 4 );
-add_action( 'admin_init', 'wi_freemius_checkout_normalize_to_licenses_param', 5 );
+add_action( 'admin_init', 'wi_freemius_checkout_normalize_query_params', 3 );
+add_filter( 'default_currency', 'wi_freemius_default_currency_from_request', 10, 1 );
 
 /**
- * Refresh Freemius plan pricing cache after dashboard plan edits (throttled).
+ * @return bool
  */
-function wi_freemius_maybe_sync_plans_on_pricing_page() {
+function wi_freemius_is_pricing_admin_page() {
 	if ( ! is_admin() ) {
-		return;
+		return false;
 	}
-
 	$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-	if ( 'webinarignition-dashboard-pricing' !== $page ) {
-		return;
-	}
-
-	if ( get_transient( 'wi_fs_plans_synced' ) ) {
-		return;
-	}
-
-	if ( function_exists( 'webinarignition_fs' ) ) {
-		$fs = webinarignition_fs();
-		if (
-			is_object( $fs )
-			&& method_exists( $fs, '_sync_plans' )
-			&& method_exists( $fs, 'is_registered' )
-			&& $fs->is_registered()
-		) {
-			$fs->_sync_plans();
-			set_transient( 'wi_fs_plans_synced', 1, HOUR_IN_SECONDS );
-		}
-	}
+	return 'webinarignition-dashboard-pricing' === $page;
 }
 
 /**
- * Redirect checkout deep-links from pricing_id to licenses (matches checkout.freemius.com/.../licenses/N/).
+ * Currency codes are validated/priced by Freemius itself (checkout.freemius.com); we only
+ * need to pass through a clean lowercase code, not maintain our own currency whitelist.
+ *
+ * @param string $currency Currency code.
+ * @return string|null
  */
-function wi_freemius_checkout_normalize_to_licenses_param() {
-	if ( ! is_admin() || empty( $_GET['checkout'] ) || empty( $_GET['pricing_id'] ) ) {
-		return;
-	}
+function wi_freemius_sanitize_checkout_currency( $currency ) {
+	$currency = strtolower( sanitize_text_field( (string) $currency ) );
+	return ( '' !== $currency && preg_match( '/^[a-z]{3}$/', $currency ) ) ? $currency : null;
+}
 
-	$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-	if ( 'webinarignition-dashboard-pricing' !== $page ) {
-		return;
-	}
+/**
+ * @param string $billing_cycle Billing cycle slug.
+ * @return string|null
+ */
+function wi_freemius_sanitize_checkout_billing_cycle( $billing_cycle ) {
+	$allowed = array( 'monthly', 'annual', 'lifetime' );
+	$billing_cycle = strtolower( sanitize_text_field( (string) $billing_cycle ) );
+	return in_array( $billing_cycle, $allowed, true ) ? $billing_cycle : null;
+}
 
-	$pricing_id = absint( $_GET['pricing_id'] );
-	if ( $pricing_id < 1 ) {
-		return;
+/**
+ * Freemius pricing.php overwrites $_GET currency with default_currency filter — honor deep-link currency.
+ *
+ * @param string $currency Default currency from Freemius.
+ * @return string
+ */
+function wi_freemius_default_currency_from_request( $currency ) {
+	if ( ! wi_freemius_is_pricing_admin_page() || empty( $_GET['currency'] ) ) {
+		return $currency;
 	}
+	$from_request = wi_freemius_sanitize_checkout_currency( wp_unslash( $_GET['currency'] ) );
+	return null !== $from_request ? $from_request : $currency;
+}
 
-	$licenses = 0;
-	if ( isset( $_GET['licenses'] ) && '' !== (string) wp_unslash( $_GET['licenses'] ) ) {
-		$licenses = absint( $_GET['licenses'] );
-	}
-	if ( $licenses < 1 ) {
-		$from_cache = wi_freemius_pricing_licenses_from_cache( $pricing_id );
-		$licenses   = ( null !== $from_cache && $from_cache > 0 ) ? $from_cache : 1;
+/**
+ * Normalize embedded checkout deep-links: strip empty coupon, invalid currency/cycle, plan_name slug.
+ */
+function wi_freemius_checkout_normalize_query_params() {
+	if ( ! wi_freemius_is_pricing_admin_page() || empty( $_GET['checkout'] ) ) {
+		return;
 	}
 
 	$redirect_args = wp_unslash( $_GET );
-	unset( $redirect_args['pricing_id'] );
-	$redirect_args['licenses'] = (string) $licenses;
+	$needs_redirect = false;
+
+	if ( isset( $redirect_args['plan_name'] ) ) {
+		unset( $redirect_args['plan_name'] );
+		$needs_redirect = true;
+	}
+
+	if ( isset( $redirect_args['coupon'] ) && '' === trim( (string) $redirect_args['coupon'] ) ) {
+		unset( $redirect_args['coupon'] );
+		$needs_redirect = true;
+	} elseif ( ! empty( $redirect_args['coupon'] ) ) {
+		$redirect_args['coupon'] = sanitize_text_field( (string) $redirect_args['coupon'] );
+	}
+
+	if ( ! empty( $redirect_args['currency'] ) ) {
+		$currency = wi_freemius_sanitize_checkout_currency( $redirect_args['currency'] );
+		if ( null === $currency ) {
+			unset( $redirect_args['currency'] );
+			$needs_redirect = true;
+		} else {
+			$redirect_args['currency'] = $currency;
+		}
+	}
+
+	if ( ! empty( $redirect_args['billing_cycle'] ) ) {
+		$billing_cycle = wi_freemius_sanitize_checkout_billing_cycle( $redirect_args['billing_cycle'] );
+		if ( null === $billing_cycle ) {
+			unset( $redirect_args['billing_cycle'] );
+			$needs_redirect = true;
+		} else {
+			$redirect_args['billing_cycle'] = $billing_cycle;
+		}
+	}
+
+	if ( ! $needs_redirect ) {
+		return;
+	}
 
 	$clean = array();
 	foreach ( $redirect_args as $key => $value ) {
@@ -85,54 +117,4 @@ function wi_freemius_checkout_normalize_to_licenses_param() {
 
 	wp_safe_redirect( add_query_arg( $clean, admin_url( 'admin.php' ) ) );
 	exit;
-}
-
-/**
- * @param int $pricing_id Freemius pricing row id.
- * @return int|null License count for that pricing row, or null if unknown.
- */
-function wi_freemius_pricing_licenses_from_cache( $pricing_id ) {
-	static $map = null;
-
-	$pricing_id = absint( $pricing_id );
-	if ( $pricing_id < 1 ) {
-		return null;
-	}
-
-	if ( null === $map ) {
-		$map   = array();
-		$cache = get_option( 'fs_api_cache' );
-		if ( ! empty( $cache ) ) {
-			wi_freemius_walk_pricing_cache( $cache, $map );
-		}
-	}
-
-	return isset( $map[ $pricing_id ] ) ? (int) $map[ $pricing_id ] : null;
-}
-
-/**
- * @param mixed $data fs_api_cache subtree.
- * @param array $map  pricing_id => licenses (by reference).
- */
-function wi_freemius_walk_pricing_cache( $data, array &$map ) {
-	if ( is_object( $data ) ) {
-		if ( ! empty( $data->pricing ) && is_array( $data->pricing ) ) {
-			foreach ( $data->pricing as $pricing ) {
-				$pricing = (object) $pricing;
-				if ( ! empty( $pricing->id ) && isset( $pricing->licenses ) ) {
-					$map[ (int) $pricing->id ] = (int) $pricing->licenses;
-				}
-			}
-		}
-		foreach ( get_object_vars( $data ) as $child ) {
-			wi_freemius_walk_pricing_cache( $child, $map );
-		}
-		return;
-	}
-
-	if ( is_array( $data ) ) {
-		foreach ( $data as $child ) {
-			wi_freemius_walk_pricing_cache( $child, $map );
-		}
-	}
 }

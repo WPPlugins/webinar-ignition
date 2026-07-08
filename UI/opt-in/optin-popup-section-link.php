@@ -156,10 +156,10 @@ if ( webinarignition_fs()->is_anonymous() ) {
 <?php endif; ?>
 
 <?php if ($is_pending_activation && wp_validate_boolean($is_pending_activation)) : ?>
-	<?php if (get_option('wi_optin_confirmed', false) === false) : ?>
-		<?php
+	<?php
 		$current_dash_user = wp_get_current_user();
-		$admin_email  = ($current_dash_user instanceof WP_User) ? $current_dash_user->user_email : null;
+		$admin_email_raw  = ($current_dash_user instanceof WP_User) ? $current_dash_user->user_email : null;
+		$wi_fs_resend_message = function_exists( 'wi_freemius_resend_confirmation_message' ) ? wi_freemius_resend_confirmation_message( $admin_email_raw ) : '';
 		?>
 		<div class="webinar_dashboard_box_design">
 
@@ -169,7 +169,7 @@ if ( webinarignition_fs()->is_anonymous() ) {
 
 
 					<?php
-					$admin_email = esc_html($admin_email);
+					$admin_email = esc_html($admin_email_raw);
 
 					$message = sprintf(
 						/* translators: %s: Admin email address */
@@ -181,6 +181,20 @@ if ( webinarignition_fs()->is_anonymous() ) {
 					?>
 				</a>
 
+				<?php if ( ! empty( $wi_fs_resend_message ) ) : ?>
+					<p class="wi-fs-resend-message" style="margin:10px 0 0;">
+						<?php echo wp_kses_post( $wi_fs_resend_message ); ?>
+					</p>
+				<?php endif; ?>
+
+				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" style="margin:10px 0 0;">
+					<input type="hidden" name="action" value="wi_freemius_resend_confirmation">
+					<?php wp_nonce_field( 'wi_freemius_resend_confirmation' ); ?>
+					<button type="submit" class="btn btn-orange popup-btn-opt-in wi-i-confirmed" style="border:0;cursor:pointer;">
+						<?php esc_html_e( 'Resend confirmation email', 'webinar-ignition' ); ?>
+					</button>
+				</form>
+
 				<p class="btn btn-orange popup-btn-opt-in wi-i-confirmed">
 					<a href="<?php echo esc_attr(add_query_arg('i_confirmed', 'true', admin_url('admin.php?page=webinarignition-dashboard'))); ?>">
 						<!-- work77 -->
@@ -189,7 +203,6 @@ if ( webinarignition_fs()->is_anonymous() ) {
 				</p>
 			</div>
 		</div>
-	<?php endif; ?>
 
 	<?php if (get_option('wi_optin_confirmed', false) === true && get_option('wi_support_confirmed', false) === false) : ?>
 		<div class="webinar_dashboard_box_design">

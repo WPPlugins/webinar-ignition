@@ -69,7 +69,7 @@ if ( !function_exists( 'webinarignition_get_webinar_giveaway_compact' ) ) {
         extract( webinarignition_get_global_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        if ( 'hide' !== trim( $webinar_data->webinar_giveaway_toggle ) ) {
+        if ( wi_webinar_giveaway_is_visible( $webinar_data ) ) {
             webinarignition_display( $webinar_data->webinar_giveaway, '<h4>' . __( 'Your Awesome Free Gift', 'webinar-ignition' ) . '</h4><p>' . __( 'You can download this awesome report made you...', 'webinar-ignition' ) . '</p><p>[ ' . __( 'DOWNLOAD HERE', 'webinar-ignition' ) . ']</p>' );
         } else {
             echo '';
@@ -800,9 +800,7 @@ if ( !function_exists( 'webinarignition_get_lp_optin_form_compact' ) ) {
 if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
     function webinarignition_generate_optin_form(  $webinar_data, $display = false  ) {
         $html = webinarignition_get_lp_block_template( $webinar_data, 'optin-form-generate.php' );
-        switch_to_locale( $webinar_data->webinar_lang );
-        unload_textdomain( 'webinar-ignition' );
-        load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+        WebinarignitionManager::webinarignition_set_locale( $webinar_data );
         if ( !$display ) {
             return $html;
         }
@@ -1672,8 +1670,16 @@ if ( !function_exists( 'webinarignition_get_lp_live_event_dates' ) ) {
         }
         $prefix = 'eventDate-';
         $uid = wp_unique_id( $prefix );
-        $date_format = ( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' ) );
+        $date_format = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' ) : (( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' ) )) );
         $time_format = ( isset( $webinar_data->time_format ) ? $webinar_data->time_format : '' );
+        $_wi_locale_switched = false;
+        $_wi_display_locale = ( !empty( $webinar_data->webinar_lang ) ? ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang ) : '' );
+        if ( '' !== $_wi_display_locale && class_exists( 'WebinarignitionManager' ) ) {
+            WebinarignitionManager::webinarignition_set_locale( $webinar_data );
+            $_wi_locale_switched = true;
+        } elseif ( '' !== $_wi_display_locale && function_exists( 'switch_to_locale' ) ) {
+            $_wi_locale_switched = switch_to_locale( $_wi_display_locale );
+        }
         // Kernel-first: use WiEventSchedule for DST-correct, self-healing date parsing.
         $webinarDateObject = null;
         $wi_kernel_iana = '';
@@ -1709,6 +1715,11 @@ if ( !function_exists( 'webinarignition_get_lp_live_event_dates' ) ) {
             }
         }
         $html = ob_get_clean();
+        if ( $_wi_locale_switched && class_exists( 'WebinarignitionManager' ) ) {
+            WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+        } elseif ( $_wi_locale_switched ) {
+            restore_previous_locale();
+        }
         if ( !$display ) {
             return $html;
         }
@@ -2625,7 +2636,7 @@ if ( !function_exists( 'webinarignition_get_timezone_inline' ) ) {
         ?>
 		<span class="wi-timezone-inline">
 			<?php 
-        echo esc_html( $webinar_data->webinar_timezone );
+        echo esc_html( $autoTimeTZ );
         ?>
 		</span>
 		<?php 
@@ -2802,6 +2813,20 @@ if ( !function_exists( 'webinarignition_get_ty_templates_vars' ) ) {
          */
         extract( $webinarignition_ty_templates_vars );
         //phpcs:ignore
+        $wi_ty_is_preview = ( class_exists( 'WiEventSchedule' ) && method_exists( 'WiEventSchedule', 'is_preview_display_context' ) ? WiEventSchedule::is_preview_display_context() : !empty( $is_preview ) );
+        if ( !$wi_ty_is_preview && (empty( $lead ) || !is_object( $lead ) || isset( $lead->ID ) && '11111' === (string) $lead->ID) && !empty( $leadinfo ) && is_object( $leadinfo ) ) {
+            $lead = $leadinfo;
+        }
+        if ( !$wi_ty_is_preview && (empty( $lead ) || !is_object( $lead ) || isset( $lead->ID ) && '11111' === (string) $lead->ID) && function_exists( 'webinarignition_get_lead_info' ) && !empty( $input_get['lid'] ) ) {
+            $wi_ty_req_lid = trim( rawurldecode( sanitize_text_field( wp_unslash( $input_get['lid'] ) ) ) );
+            if ( '' !== $wi_ty_req_lid && 0 !== strcasecmp( $wi_ty_req_lid, '[lead_id]' ) ) {
+                $wi_ty_req_lead = webinarignition_get_lead_info( $wi_ty_req_lid, $webinar_data );
+                if ( is_object( $wi_ty_req_lead ) ) {
+                    $lead = $wi_ty_req_lead;
+                    $webinarignition_ty_templates_vars['lead'] = $lead;
+                }
+            }
+        }
         if ( !isset( $webinarignition_ty_templates_vars['instantTest'] ) ) {
             $instantTest = '';
             if ( $isAuto && !empty( $lead ) && !empty( $lead->trk8 ) && 'yes' === $lead->trk8 ) {
@@ -2817,14 +2842,57 @@ if ( !function_exists( 'webinarignition_get_ty_templates_vars' ) ) {
                 $liveEventMonth = webinarignition_event_month( $webinar_data, $lead );
                 $liveEventDateDigit = webinarignition_event_day( $webinar_data, $lead );
                 $autoTZ = false;
+                $autoTimeTZ = '';
+                if ( class_exists( 'WiEventSchedule' ) && method_exists( 'WiEventSchedule', 'event_display_context' ) ) {
+                    $wi_participant_time = WiEventSchedule::event_display_context(
+                        $webinar_data,
+                        $lead,
+                        $wi_ty_is_preview,
+                        $date_format,
+                        $webinar_data->time_format
+                    );
+                    if ( !empty( $wi_participant_time['date'] ) ) {
+                        $autoDate_format = (string) $wi_participant_time['date'];
+                    }
+                    if ( !empty( $wi_participant_time['time'] ) ) {
+                        $autoTime = (string) $wi_participant_time['time'];
+                        $autoTimeNoTZ = $autoTime;
+                    }
+                    $autoTimeTZ = ( isset( $wi_participant_time['iana'] ) ? (string) $wi_participant_time['iana'] : '' );
+                }
                 $webinarignition_ty_templates_vars['autoTimeNoTZ'] = $autoTimeNoTZ;
+                $webinarignition_ty_templates_vars['autoTimeTZ'] = $autoTimeTZ;
             } else {
-                // Live webinar: Tab1 parity via WiEventSchedule (wp_date + webinar formats).
-                if ( class_exists( 'WiEventSchedule' ) ) {
+                // Live webinar: preview uses webinar time, participants use their lead timezone.
+                if ( class_exists( 'WiEventSchedule' ) && method_exists( 'WiEventSchedule', 'event_display_context' ) ) {
+                    $wi_participant_time = WiEventSchedule::event_display_context(
+                        $webinar_data,
+                        $lead,
+                        $wi_ty_is_preview,
+                        $date_format,
+                        $webinar_data->time_format
+                    );
+                    $autoDate_format = ( isset( $wi_participant_time['date'] ) ? (string) $wi_participant_time['date'] : '' );
+                    $autoTime = ( isset( $wi_participant_time['time'] ) ? (string) $wi_participant_time['time'] : '' );
+                    $autoTimeNoTZ = $autoTime;
+                    $autoTimeTZ = ( isset( $wi_participant_time['iana'] ) ? (string) $wi_participant_time['iana'] : '' );
+                    $wi_tz_safe = ( !empty( $wi_participant_time['iana'] ) ? (string) $wi_participant_time['iana'] : wi_sanitize_php_timezone_identifier( ( isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : '' ) ) );
+                } elseif ( class_exists( 'WiEventSchedule' ) ) {
                     $autoDate_format = WiEventSchedule::get_live_date_formatted( $webinar_data, $date_format );
                     $append_tz = !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz;
                     $autoTime = WiEventSchedule::get_live_time_formatted( $webinar_data, null, $append_tz );
                     $autoTimeNoTZ = WiEventSchedule::get_live_time_formatted( $webinar_data, null, false );
+                    $time_format = $webinar_data->time_format;
+                    $autoTime_format = ( !empty( $webinar_data->webinar_start_time ) ? $webinar_data->webinar_start_time : '00:00' );
+                    $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
+                    $wi_tz_safe = wi_sanitize_php_timezone_identifier( ( isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : '' ) );
+                    $autoTimeTZ = webinarignition_get_time_tz(
+                        $autoTime_format,
+                        $time_format,
+                        $wi_tz_safe,
+                        true,
+                        $timeonly
+                    );
                 } else {
                     $autoDate_format = webinarignition_get_translated_date( $webinar_data->webinar_date, 'm-d-Y', $date_format );
                     $time_format = $webinar_data->time_format;
@@ -2845,18 +2913,14 @@ if ( !function_exists( 'webinarignition_get_ty_templates_vars' ) ) {
                         false,
                         $timeonly
                     );
+                    $autoTimeTZ = webinarignition_get_time_tz(
+                        $autoTime_format,
+                        $time_format,
+                        $wi_tz_safe,
+                        true,
+                        $timeonly
+                    );
                 }
-                $time_format = $webinar_data->time_format;
-                $autoTime_format = ( !empty( $webinar_data->webinar_start_time ) ? $webinar_data->webinar_start_time : '00:00' );
-                $timeonly = ( empty( $webinar_data->display_tz ) || !empty( $webinar_data->display_tz ) && 'yes' === $webinar_data->display_tz ? false : true );
-                $wi_tz_safe = wi_sanitize_php_timezone_identifier( ( isset( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : '' ) );
-                $autoTimeTZ = webinarignition_get_time_tz(
-                    $autoTime_format,
-                    $time_format,
-                    $wi_tz_safe,
-                    true,
-                    $timeonly
-                );
                 $webinarignition_ty_templates_vars['autoTimeNoTZ'] = $autoTimeNoTZ;
                 $webinarignition_ty_templates_vars['autoTimeTZ'] = $autoTimeTZ;
                 $dtz = new DateTimeZone($wi_tz_safe);
@@ -3874,151 +3938,31 @@ if ( !function_exists( 'wi_extract_shortcode_safe_document_body' ) ) {
 }
 if ( !function_exists( 'webinarignition_get_webinar_video_cta_sidebar_combine' ) ) {
     function webinarignition_get_webinar_video_cta_sidebar_combine(  $webinar_data, $display = false  ) {
-        // ── Shortcode-level access gate ────────────────────────────────────────────────
-        // Guard the HCR live room against unauthenticated/unregistered access.
-        // Admin, valid wi_wcx cookie, or a lid that resolves to a real lead → allow.
-        // Everyone else: redirect to the registration page so the shortcode never renders.
-        if ( !headers_sent() ) {
-            $_wi_hcr_cid = ( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 );
-            $_wi_hcr_is_admin = current_user_can( 'edit_posts' );
-            $_wi_hcr_is_preview = isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) && $_wi_hcr_is_admin;
-            $_wi_hcr_has_cookie = false;
-            if ( !$_wi_hcr_is_admin && $_wi_hcr_cid > 0 && function_exists( 'wi_webinar_cookie_get_participant' ) ) {
-                $_wi_hcr_cp = wi_webinar_cookie_get_participant( $_wi_hcr_cid );
-                $_wi_hcr_has_cookie = !empty( $_wi_hcr_cp ) && !empty( $_wi_hcr_cp->ID );
-            }
-            $_wi_hcr_has_lid = false;
-            if ( !$_wi_hcr_is_admin && !$_wi_hcr_has_cookie && $_wi_hcr_cid > 0 ) {
-                $_wi_lid_raw = ( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '' );
-                $_wi_lid_norm = trim( rawurldecode( $_wi_lid_raw ) );
-                if ( '' !== $_wi_lid_norm && 0 !== strcasecmp( $_wi_lid_norm, '[lead_id]' ) ) {
-                    $_wi_hcr_lead = ( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $_wi_lid_raw, $webinar_data, false ) : null );
-                    $_wi_hcr_has_lid = !empty( $_wi_hcr_lead ) && is_object( $_wi_hcr_lead );
+        if ( !is_admin() && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() && !isset( $_GET['confirmed'] ) && !isset( $_GET['thankyou'] ) ) {
+            if ( function_exists( 'wi_try_standalone_modern_room_funnel_for_post' ) && function_exists( 'wi_resolve_live_join_flow_post_id' ) ) {
+                $_wi_room_post_id = wi_resolve_live_join_flow_post_id();
+                if ( $_wi_room_post_id > 0 ) {
+                    wi_try_standalone_modern_room_funnel_for_post( $_wi_room_post_id );
                 }
             }
-            if ( !$_wi_hcr_is_admin && !$_wi_hcr_is_preview && !$_wi_hcr_has_cookie && !$_wi_hcr_has_lid ) {
-                // No valid session — redirect to the admin-selected custom/fallback registration page.
-                // Prefer wi_get_default_registration_page_id_for_campaign (honours custom fallback setting).
-                $_wi_hcr_reg_url = '';
-                if ( $_wi_hcr_cid > 0 ) {
-                    $_wi_hcr_fallback_id = ( function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ? wi_get_default_registration_page_id_for_campaign( $_wi_hcr_cid ) : 0 );
-                    if ( $_wi_hcr_fallback_id > 0 ) {
-                        $_wi_hcr_reg_url = get_permalink( $_wi_hcr_fallback_id );
-                    } elseif ( class_exists( 'WebinarignitionManager' ) ) {
-                        $_wi_hcr_reg_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
-                    }
-                }
-                if ( !$display ) {
-                    if ( !empty( $_wi_hcr_reg_url ) ) {
-                        wp_safe_redirect( esc_url_raw( $_wi_hcr_reg_url ) );
-                        exit;
-                    }
-                    return '';
-                    // No reg URL — return empty shortcode output.
-                }
-                if ( !empty( $_wi_hcr_reg_url ) ) {
-                    wp_safe_redirect( esc_url_raw( $_wi_hcr_reg_url ) );
-                    exit;
-                }
-                return;
+            if ( !$display ) {
+                return '';
+            }
+            return;
+        }
+        $html = '';
+        if ( is_admin() && current_user_can( 'edit_posts' ) && is_object( $webinar_data ) && function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
+            $preview_url = wi_webinar_admin_dashboard_preview_url( $webinar_data );
+            if ( '' !== $preview_url ) {
+                $html = '<p class="wi-notice">' . esc_html__( 'The webinar room uses the Modern Room on the registration URL with live join parameters.', 'webinar-ignition' ) . ' <a href="' . esc_url( $preview_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open room preview', 'webinar-ignition' ) . '</a></p>';
             }
         }
-        // ── End shortcode-level access gate ────────────────────────────────────────────
-        set_query_var( 'webinarignition_page', 'webinar' );
-        set_query_var( 'webinar_data', $webinar_data );
-        $fragment = ( function_exists( 'webinarignition_get_webinar_block_template' ) ? webinarignition_get_webinar_block_template( $webinar_data, 'webinar-video-cta-sidebar.php' ) : '' );
-        $webinar_title = ( !empty( $webinar_data->webinarURLName2 ) ? (string) $webinar_data->webinarURLName2 : (( !empty( $webinar_data->webinar_desc ) ? (string) $webinar_data->webinar_desc : __( 'Webinar', 'webinar-ignition' ) )) );
-        $host_name = ( !empty( $webinar_data->webinar_host ) ? (string) $webinar_data->webinar_host : '' );
-        $video_mode = ( function_exists( 'wi_get_effective_video_integration_for_display' ) ? wi_get_effective_video_integration_for_display( $webinar_data ) : (( isset( $webinar_data->video_integration ) ? (string) $webinar_data->video_integration : '' )) );
-        $can_control = ( function_exists( 'wi_current_user_can_live_host_controls' ) ? wi_current_user_can_live_host_controls() : current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' ) );
-        $hide_admin_bar = get_option( 'webinarignition_hide_top_admin_bar', 1 );
-        $toolbar = '<div id="webinarHeader" class="wi-hcr-room-header">' . '<div class="webinar-modern-header-container">' . '<div class="webinar-modern-title-container"><div class="wi-h4 wi-mm-0">' . esc_html( $webinar_title ) . '</div></div>' . '<div class="webinar-host-name-container"><div class="wi-h4 wi-mm-0">' . esc_html( $host_name ) . '</div></div>' . '</div>' . (( $can_control ? '<div id="cta-toggle-parent-container"></div>' : '' )) . '</div>' . '<input id="admin-bar-hidden" type="hidden" value="' . esc_attr( $hide_admin_bar ) . '">' . '<input id="is-user-admin" type="hidden" value="' . esc_attr( ( $can_control ? '1' : '0' ) ) . '">' . '<input id="wi-video-integration" type="hidden" value="' . esc_attr( $video_mode ) . '">';
-        $_wi_sc_cta_scripts = '';
-        if ( $can_control && function_exists( 'wi_enqueue_live_host_cta_frontend_assets' ) ) {
-            $_wi_sc_lead_id = '';
-            $_wi_sc_leadinfo = null;
-            $_wi_sc_lid_raw = ( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '' );
-            if ( '' !== $_wi_sc_lid_raw && function_exists( 'wi_resolve_participant_lead' ) ) {
-                $_wi_sc_leadinfo = wi_resolve_participant_lead( $_wi_sc_lid_raw, $webinar_data, true );
-                if ( is_object( $_wi_sc_leadinfo ) && !empty( $_wi_sc_leadinfo->ID ) ) {
-                    $_wi_sc_lead_id = $_wi_sc_leadinfo->ID;
-                }
-            }
-            wi_enqueue_live_host_cta_frontend_assets(
-                $webinar_data,
-                $_wi_sc_lead_id,
-                'webinar',
-                $_wi_sc_leadinfo
-            );
-            // WPBakery/VC can render this block after wp_print_footer_scripts; print CTA stack inline for hosts.
-            if ( did_action( 'wp_print_footer_scripts' ) && function_exists( 'wp_print_scripts' ) ) {
-                ob_start();
-                wp_print_scripts( array(
-                    'jquery',
-                    'socket-io',
-                    'webinarignition_webinar_cta_js',
-                    'webinarignition_webinar_cta_live_frontend_js'
-                ) );
-                $_wi_sc_cta_scripts = ob_get_clean();
-            }
-        }
-        // Wrap video fragment in #webinarVideo so webinarignition-cta-live-frontend.js can inject
-        // the sidebar after it (JS checks for #webinarVideo, not .webinarVideo class).
-        $video_col = '<div id="webinarVideo" class="webinarVideo wi-hcr-video-col">' . $fragment . '</div>';
-        // Inline style: use the webinar's registration button color for the 100ms join button.
-        // Prefer webinar_modern_background_color when explicitly set (not the gray default),
-        // fall back to webinar_live_bgcolor, then a safe WI accent color.
-        $_wi_hcr_bg_modern = ( !empty( $webinar_data->webinar_modern_background_color ) ? trim( (string) $webinar_data->webinar_modern_background_color ) : '' );
-        $_wi_hcr_bg_live = ( !empty( $webinar_data->webinar_live_bgcolor ) ? trim( (string) $webinar_data->webinar_live_bgcolor ) : '' );
-        // '#ced4da' is the gray default — skip it and prefer a more prominent colour.
-        $_wi_hcr_btn_bg = ( '' !== $_wi_hcr_bg_modern && '#ced4da' !== strtolower( $_wi_hcr_bg_modern ) ? $_wi_hcr_bg_modern : (( '' !== $_wi_hcr_bg_live ? $_wi_hcr_bg_live : '' )) );
-        $_wi_hcr_btn_color_inline = '';
-        if ( '' !== $_wi_hcr_btn_bg ) {
-            $_wi_hcr_btn_text = ( function_exists( 'webinarignition_get_text_color_from_bg_color' ) ? webinarignition_get_text_color_from_bg_color( $_wi_hcr_btn_bg ) : '#ffffff' );
-            $_wi_hcr_btn_color_inline = '<style id="wi-hcr-btn-color">.wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton{background-color:' . esc_attr( $_wi_hcr_btn_bg ) . '!important;border-color:' . esc_attr( $_wi_hcr_btn_bg ) . '!important;color:' . esc_attr( $_wi_hcr_btn_text ) . '!important}.wi-high-capacity-gb-shortcode-shell #vidBox .wi-hms-join-btn.wiButton:hover{background-color:' . esc_attr( $_wi_hcr_btn_bg ) . '!important;color:' . esc_attr( $_wi_hcr_btn_text ) . '!important}</style>';
-        }
-        // Pre-render Q&A sidebar so JS finds #webinarSidebar with li.wi-live-qa-sidebar,
-        // which triggers the Chat-toggle in the admin CTA bar. JS prepends its CTA tabs.
-        $_wi_hcr_sidebar = '';
-        if ( function_exists( 'webinarignition_get_webinar_qa' ) && isset( $webinar_data->webinar_qa ) && 'hide' !== trim( (string) $webinar_data->webinar_qa ) ) {
-            $_wi_qa_id = 'tab-wi-hcr-qa';
-            $_wi_qa_title = ( !empty( $webinar_data->webinar_qa_section_title ) ? esc_html( (string) $webinar_data->webinar_qa_section_title ) : esc_html__( 'Q&A', 'webinar-ignition' ) );
-            $_wi_qa_content = webinarignition_get_webinar_qa( $webinar_data, false );
-            // Q&A tab starts ACTIVE so sidebar is immediately visible (CTA JS activates first
-            // CTA tab once it loads via AJAX ~5 s later). 100ms: applyLiveQaDefaultVisibility
-            // re-hides it when needed; YT/embed: stays visible.
-            // Check stored Q&A visibility so the tab is pre-hidden when the admin turned Chat off.
-            // This eliminates the visual flash on first render before JS can apply wi-qa-tab-hidden.
-            $_wi_qa_stored = get_option( 'webinarignition_live_qa_visible_' . (int) $webinar_data->id, null );
-            $_wi_qa_prerender_hidden = null !== $_wi_qa_stored && 0 === (int) $_wi_qa_stored;
-            $_wi_qa_li_class = 'wi-nav-item nav-item wi-live-qa-sidebar active' . (( $_wi_qa_prerender_hidden ? ' wi-qa-tab-hidden' : '' ));
-            $_wi_qa_pane_class = 'wi-tab-pane wi-live-qa-pane active' . (( $_wi_qa_prerender_hidden ? ' wi-qa-tab-hidden' : '' ));
-            $_wi_hcr_sidebar = '<aside id="webinarSidebar" class="wi-col-12 wi-col-lg-3">' . '<div class="wi-col-12">' . '<ul class="wi-nav wi-nav-tabs wi-bg-light wi-px-1 wi-pt-1" id="webinarTabs" role="tablist">' . '<li class="' . esc_attr( $_wi_qa_li_class ) . '">' . '<a class="wi-nav-link nav-link active" id="' . esc_attr( $_wi_qa_id ) . '-tab" data-toggle="tab"' . ' href="#' . esc_attr( $_wi_qa_id ) . '" role="tab"' . ' aria-controls="' . esc_attr( $_wi_qa_id ) . '" aria-selected="true">' . $_wi_qa_title . '</a></li></ul>' . '<div id="webinarTabsContent"><div class="webinarTabsContent-inner"><div class="wi-tab-content">' . '<div class="' . esc_attr( $_wi_qa_pane_class ) . '" id="' . esc_attr( $_wi_qa_id ) . '">' . (static function ( $qa_html ) {
-                // wp_kses_post strips <input type="hidden"> which are needed for Q&A submission
-                // (#leadID, #optName, #optEmail). Extend allowlist for these form elements only.
-                $allowed = array_merge( wp_kses_allowed_html( 'post' ), array(
-                    'input' => array(
-                        'type'        => true,
-                        'id'          => true,
-                        'name'        => true,
-                        'class'       => true,
-                        'value'       => true,
-                        'placeholder' => true,
-                        'style'       => true,
-                        'data-*'      => true,
-                        'aria-*'      => true,
-                    ),
-                ) );
-                return wp_kses( do_shortcode( $qa_html ), $allowed );
-                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            })( (string) $_wi_qa_content ) . '</div></div></div></div></div></aside>';
-        }
-        $html = $_wi_hcr_btn_color_inline . $_wi_sc_cta_scripts . '<div class="webinar_video_cta_sidebar_combine wi-high-capacity-gb-shortcode-shell">' . $toolbar . '<div class="wi-hcr-content-row wi-row wi-g-0">' . $video_col . $_wi_hcr_sidebar . '</div></div>';
         if ( !$display ) {
             return $html;
         }
-        echo wp_kses_post( $html );
-        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        if ( '' !== $html ) {
+            echo wp_kses_post( $html );
+        }
     }
 
 }
@@ -4535,70 +4479,75 @@ if ( !function_exists( 'webinarignition_get_global_templates_vars' ) ) {
         if ( empty( $pluginName ) ) {
             $webinarignition_global_templates_vars['pluginName'] = 'webinarignition';
         }
-        if ( !isset( $leadId ) || !isset( $lead ) ) {
-            $wi_host_preview_lead = ( function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null );
-            if ( is_object( $wi_host_preview_lead ) ) {
-                $lead = $wi_host_preview_lead;
-                $leadId = ( !empty( $wi_host_preview_lead->hash_ID ) ? (string) $wi_host_preview_lead->hash_ID : '11111' );
-            } elseif ( !empty( $is_preview ) ) {
-                $lead = WebinarignitionPowerupsShortcodes::webinarignition_get_dummy_lead( $webinar_data );
-                $leadId = $lead->ID;
-            } else {
-                $lead = false;
-                $leadId = '';
-                if ( !empty( $input_get['lid'] ) ) {
-                    $_wi_raw_lid = sanitize_text_field( wp_unslash( $input_get['lid'] ) );
-                    $_wi_norm_lid = trim( rawurldecode( $_wi_raw_lid ) );
-                    if ( '' !== $_wi_norm_lid && 0 !== strcasecmp( $_wi_norm_lid, '[lead_id]' ) ) {
-                        $leadId = $_wi_raw_lid;
-                    }
-                }
-                $wi_ty_lookup_email = '';
-                if ( !empty( $input_get['email'] ) ) {
-                    $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['email'] ) );
-                } elseif ( !empty( $input_get['mail'] ) ) {
-                    $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['mail'] ) );
-                } elseif ( !empty( $input_get['e'] ) ) {
-                    $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['e'] ) );
-                }
-                if ( '' === (string) $leadId && $wi_ty_lookup_email ) {
-                    $is_lead_protected = wi_is_lead_id_protected();
-                    $getLiveIDByEmail = webinarignition_live_get_lead_by_email( $webinarId, $wi_ty_lookup_email, $is_lead_protected );
-                    $leadId = ( isset( $getLiveIDByEmail->ID ) ? $getLiveIDByEmail->ID : '' );
-                }
-                if ( '' === (string) $leadId && !empty( $_COOKIE['we-trk-' . $webinarId] ) ) {
-                    $leadId = sanitize_text_field( wp_unslash( $_COOKIE['we-trk-' . $webinarId] ) );
-                }
-                // wi_wcx_{id} cookie is set by wi_webinar_cookie_set() during registration (wi-webinar-access-cookie.php).
-                // HCR room pages may be visited without ?lid= in the URL, so fall back to this cookie.
-                if ( '' === (string) $leadId && function_exists( 'wi_webinar_cookie_get_participant' ) ) {
-                    $_wi_cookie_part = wi_webinar_cookie_get_participant( (int) $webinarId );
-                    if ( !empty( $_wi_cookie_part ) && !empty( $_wi_cookie_part->ID ) && function_exists( 'webinarignition_get_lead_info' ) ) {
-                        $_wi_cookie_lead = webinarignition_get_lead_info( (string) $_wi_cookie_part->ID, $webinar_data, false );
-                        if ( is_object( $_wi_cookie_lead ) && !empty( $_wi_cookie_lead->hash_ID ) ) {
-                            $leadId = (string) $_wi_cookie_lead->hash_ID;
-                        } else {
-                            $leadId = (string) $_wi_cookie_part->ID;
-                        }
-                    } elseif ( !empty( $_wi_cookie_part ) && !empty( $_wi_cookie_part->ID ) ) {
-                        $leadId = (string) $_wi_cookie_part->ID;
-                    }
-                }
-                if ( !empty( $leadId ) ) {
-                    if ( function_exists( 'wi_resolve_participant_lead' ) && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( trim( (string) $leadId ) ) ) {
-                        $lead = wi_resolve_participant_lead( $leadId, $webinar_data, true );
-                    } else {
-                        $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );
-                        if ( is_object( $lead ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
-                            $lead = wi_hydrate_lead_row_for_display( $lead, $webinar_data );
-                        }
-                    }
-                    if ( is_object( $lead ) && !empty( $lead->hash_ID ) ) {
-                        $leadId = (string) $lead->hash_ID;
-                    }
+        $_wi_has_request_lid = false;
+        if ( !empty( $input_get['lid'] ) ) {
+            $_wi_req_norm_lid = trim( rawurldecode( sanitize_text_field( wp_unslash( $input_get['lid'] ) ) ) );
+            $_wi_has_request_lid = '' !== $_wi_req_norm_lid && 0 !== strcasecmp( $_wi_req_norm_lid, '[lead_id]' );
+        }
+        if ( !isset( $leadId ) || !isset( $lead ) || $_wi_has_request_lid && (!is_object( $lead ) || isset( $lead->ID ) && '11111' === (string) $lead->ID) ) {
+            $lead = false;
+            $leadId = '';
+            if ( !empty( $input_get['lid'] ) ) {
+                $_wi_raw_lid = sanitize_text_field( wp_unslash( $input_get['lid'] ) );
+                $_wi_norm_lid = trim( rawurldecode( $_wi_raw_lid ) );
+                if ( '' !== $_wi_norm_lid && 0 !== strcasecmp( $_wi_norm_lid, '[lead_id]' ) ) {
+                    $leadId = $_wi_raw_lid;
                 }
             }
-            //end if
+            $wi_ty_lookup_email = '';
+            if ( !empty( $input_get['email'] ) ) {
+                $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['email'] ) );
+            } elseif ( !empty( $input_get['mail'] ) ) {
+                $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['mail'] ) );
+            } elseif ( !empty( $input_get['e'] ) ) {
+                $wi_ty_lookup_email = sanitize_email( wp_unslash( $input_get['e'] ) );
+            }
+            if ( '' === (string) $leadId && $wi_ty_lookup_email ) {
+                $is_lead_protected = wi_is_lead_id_protected();
+                $getLiveIDByEmail = webinarignition_live_get_lead_by_email( $webinarId, $wi_ty_lookup_email, $is_lead_protected );
+                $leadId = ( isset( $getLiveIDByEmail->ID ) ? $getLiveIDByEmail->ID : '' );
+            }
+            if ( '' === (string) $leadId && empty( $is_preview ) && !empty( $_COOKIE['we-trk-' . $webinarId] ) ) {
+                $leadId = sanitize_text_field( wp_unslash( $_COOKIE['we-trk-' . $webinarId] ) );
+            }
+            // wi_wcx_{id} cookie is set by wi_webinar_cookie_set() during registration (wi-webinar-access-cookie.php).
+            // HCR room pages may be visited without ?lid= in the URL, so fall back to this cookie.
+            if ( '' === (string) $leadId && empty( $is_preview ) && function_exists( 'wi_webinar_cookie_get_participant' ) ) {
+                $_wi_cookie_part = wi_webinar_cookie_get_participant( (int) $webinarId );
+                if ( !empty( $_wi_cookie_part ) && !empty( $_wi_cookie_part->ID ) && function_exists( 'webinarignition_get_lead_info' ) ) {
+                    $_wi_cookie_lead = webinarignition_get_lead_info( (string) $_wi_cookie_part->ID, $webinar_data, false );
+                    if ( is_object( $_wi_cookie_lead ) && !empty( $_wi_cookie_lead->hash_ID ) ) {
+                        $leadId = (string) $_wi_cookie_lead->hash_ID;
+                    } else {
+                        $leadId = (string) $_wi_cookie_part->ID;
+                    }
+                } elseif ( !empty( $_wi_cookie_part ) && !empty( $_wi_cookie_part->ID ) ) {
+                    $leadId = (string) $_wi_cookie_part->ID;
+                }
+            }
+            if ( !empty( $leadId ) ) {
+                if ( function_exists( 'wi_resolve_participant_lead' ) && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( trim( (string) $leadId ) ) ) {
+                    $lead = wi_resolve_participant_lead( $leadId, $webinar_data, true );
+                } else {
+                    $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );
+                    if ( is_object( $lead ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+                        $lead = wi_hydrate_lead_row_for_display( $lead, $webinar_data );
+                    }
+                }
+                if ( is_object( $lead ) && !empty( $lead->hash_ID ) ) {
+                    $leadId = (string) $lead->hash_ID;
+                }
+            }
+            if ( !is_object( $lead ) ) {
+                $wi_host_preview_lead = ( function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null );
+                if ( is_object( $wi_host_preview_lead ) ) {
+                    $lead = $wi_host_preview_lead;
+                    $leadId = ( !empty( $wi_host_preview_lead->hash_ID ) ? (string) $wi_host_preview_lead->hash_ID : '11111' );
+                } elseif ( !empty( $is_preview ) ) {
+                    $lead = WebinarignitionPowerupsShortcodes::webinarignition_get_dummy_lead( $webinar_data );
+                    $leadId = $lead->ID;
+                }
+            }
             $webinarignition_global_templates_vars['leadId'] = $leadId;
             $webinarignition_global_templates_vars['lead'] = $lead;
         }
@@ -4632,7 +4581,7 @@ if ( !function_exists( 'webinarignition_get_lead_status' ) ) {
         }
         if ( webinarignition_is_auto( $webinar_data ) ) {
             // Get lead status from the URL when pre-viewing
-            if ( WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+            if ( WebinarignitionManager::webinarignition_url_is_preview_page() || is_object( $lead ) && empty( $lead->date_picked_and_live ) && function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() && current_user_can( 'edit_posts' ) ) {
                 $lead_status = 'countdown';
                 if ( !empty( filter_input( INPUT_GET, 'countdown', FILTER_UNSAFE_RAW ) ) ) {
                     $lead_status = 'countdown';
@@ -4656,6 +4605,9 @@ if ( !function_exists( 'webinarignition_get_lead_status' ) ) {
                     $webinar_timezone = $webinar_timezone;
                 }
                 $webinar_timezone = wi_sanitize_php_timezone_identifier( $webinar_timezone );
+                if ( empty( $lead->date_picked_and_live ) ) {
+                    return $lead_status;
+                }
                 $datetime_lead = date_create( $lead->date_picked_and_live, new DateTimeZone($webinar_timezone) );
                 $video_length_in_minutes = absint( $webinar_data->auto_video_length );
                 if ( empty( $video_length_in_minutes ) ) {
@@ -4677,7 +4629,7 @@ if ( !function_exists( 'webinarignition_get_lead_status' ) ) {
                     $lead_live_started = $datetime_now->getTimestamp() > $lead_live_start_ts;
                     $lead_live_ended = $datetime_now->getTimestamp() > $lead_live_end_ts;
                     $lead_replay_ended = $datetime_now->getTimestamp() > $lead_replay_end_ts;
-                    if ( $lead_replay_ended || 'watched' === $lead->lead_status ) {
+                    if ( $lead_replay_ended || isset( $lead->lead_status ) && 'watched' === $lead->lead_status ) {
                         $lead_status = 'closed';
                     } elseif ( $lead_live_ended ) {
                         $lead_status = 'replay';

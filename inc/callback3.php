@@ -276,6 +276,10 @@ function webinarignition_get_questions() {
 	}
 
 	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! ( function_exists( 'webinarignition_ajax_current_user_can_live_console' ) && webinarignition_ajax_current_user_can_live_console( $webinar_data ) ) ) {
+		wp_send_json_error( array( 'message' => 'Insufficient permissions' ), 403 );
+		exit;
+	}
 
 	$table_db_name = WebinarignitionQA::webinarignition_get_table();
 
@@ -390,6 +394,15 @@ $answerAttendeeHtml = ( empty( $questionsActive->attr4 ) || $questionsActive->at
 		if ( 'done' === $question->status ) {
 			$questionsDone[] = $question;
 		}
+	}
+
+	if ( ! empty( $questionsDone ) ) {
+		usort(
+			$questionsDone,
+			function( $a, $b ) {
+				return (int) $b->ID - (int) $a->ID;
+			}
+		);
 	}
 
 	foreach ( $questionsDone as $question ) {

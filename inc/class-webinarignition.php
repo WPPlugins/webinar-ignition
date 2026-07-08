@@ -4,6 +4,9 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+if ( defined( 'WEBINARIGNITION_PATH' ) && is_readable( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' ) ) {
+    require_once WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php';
+}
 /**
  * WebinarIgnition setup
  *
@@ -89,12 +92,11 @@ final class WebinarIgnition {
         );
         webinarignition_fs()->add_filter( 'after_skip_url', array($this, 'fs_after_connect_skip_url_cb') );
         webinarignition_fs()->add_filter( 'after_connect_url', array($this, 'fs_after_connect_skip_url_cb') );
-        add_action(
-            'save_post_page',
-            array($this, 'webinarignition_update_webinarignition_data'),
-            100,
-            2
-        );
+        wi_register_save_surface( array(
+            'surface'  => 'funnel',
+            'priority' => 100,
+            'callback' => array($this, 'webinarignition_update_webinarignition_data'),
+        ) );
         // Register WI post type.
         add_action( 'init', array($this, 'webinarignition_register_post_types') );
         add_action(
@@ -339,6 +341,9 @@ final class WebinarIgnition {
     public function webinarignition_update_webinarignition_data( $post_id, $post ) {
         global $wpdb;
         $table_name = $wpdb->prefix . 'webinarignition';
+        if ( $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $table_name ) ) !== $table_name ) {
+            return;
+        }
         $webinars = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_name} WHERE postID = %d", $post_id ) );
         if ( empty( $webinars ) ) {
             return;
@@ -512,16 +517,12 @@ final class WebinarIgnition {
         if ( 'webinar-ignition' !== $domain ) {
             return $locale;
         }
-        $site_lang = get_user_locale();
-        $de_lang_list = array(
-            'de_CH_informal',
-            'de_DE_formal',
-            'de_AT',
-            'de_CH',
-            'de_DE'
+        $de_lang_map = array(
+            'de_AT' => 'de_DE',
+            'de_CH' => 'de_DE',
         );
-        if ( in_array( $site_lang, $de_lang_list, true ) ) {
-            return 'de_DE';
+        if ( isset( $de_lang_map[$locale] ) ) {
+            return $de_lang_map[$locale];
         }
         return $locale;
     }
@@ -631,17 +632,20 @@ final class WebinarIgnition {
             } );
         }
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php';
+        require_once WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-asset-guard.php';
         WI_Asset_Gate::init();
         WI_Asset_Guard::init();
+        WI_Save_Dispatcher::init();
         WI_Save_Scanner::init();
         WI_Asset_Rest::init();
         require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-assets-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-builder-context.php';
         include_once WEBINARIGNITION_PATH . 'inc/class-webinar-ignition-helper.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-registration-content-decode.php';
         include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-license-gate.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-live-watch-limits.php';
@@ -722,6 +726,7 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/Helpers/class-wi-plugin-version.php';
         // Short-lived webinar access cookie (opt-in alternative to wp_insert_user auto-login).
         include_once WEBINARIGNITION_PATH . 'inc/wi-webinar-access-cookie.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-site-participant-session.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
         // Node.js relay helpers (CTA URLs, minimal Q&A tick — no PII).
         include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
@@ -752,13 +757,7 @@ final class WebinarIgnition {
         // Page Link:
         include_once WEBINARIGNITION_PATH . 'inc/page_link.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-templates-functions.php';
-        // HCR Isolated Module — version resolver, admin toggle UI, router, renderer, assets.
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-version-resolver.php';
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-admin.php';
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-router.php';
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/wi-hcr-youtube-aspect.php';
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-renderer.php';
-        include_once WEBINARIGNITION_PATH . 'inc/hcr/class-wi-hcr-assets.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-room-modern-only-migration.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-general-functions.php';
         // Tawk.to support chat (admin-only; WI admin + WI frontend surfaces).
         include_once WEBINARIGNITION_PATH . 'inc/wi-support-chat.php';

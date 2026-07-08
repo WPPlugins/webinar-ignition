@@ -26,12 +26,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 function wi_mail_wp_send_tracked( $lead_id, $lead_table, $mail_type, $to, $subject, $message, $headers = array(), $attachments = array(), $lead_row = null ) {
 	$lead_id = absint( $lead_id );
 
+	if ( $lead_id > 0 && function_exists( 'wi_mail_is_blocked_recipient_domain' ) && wi_mail_is_blocked_recipient_domain( $to ) && function_exists( 'wi_mail_set_bounced' ) ) {
+		wi_mail_set_bounced( $lead_id, $lead_table, 'hard', 'Blocked recipient domain', 1, $mail_type );
+		return false;
+	}
+
 	if ( $lead_row && function_exists( 'wi_mail_should_send_to_lead' ) && ! wi_mail_should_send_to_lead( $lead_row ) ) {
 		return false;
 	}
 
 	if ( $lead_id > 0 && function_exists( 'wi_mail_track_send' ) ) {
 		wi_mail_track_send( $lead_id, $lead_table, $mail_type );
+	}
+
+	$subject = trim( (string) $subject );
+	$message = (string) $message;
+	if ( '' === $subject ) {
+		$subject = ( false !== strpos( (string) $mail_type, 'notif_' ) )
+			? __( 'Webinar reminder', 'webinar-ignition' )
+			: __( 'Webinar registration confirmed', 'webinar-ignition' );
+	}
+	$wi_message_text = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $message ) ) );
+	if ( '' === $wi_message_text || ( strlen( $wi_message_text ) < 80 && false !== stripos( $wi_message_text, 'unsubscribe' ) ) ) {
+		$message = '<p>' . esc_html__( 'You are registered for the webinar. Please keep this email for your webinar details and calendar attachment.', 'webinar-ignition' ) . '</p>' . $message;
 	}
 
 	$ok = empty( $attachments )
@@ -41,6 +58,23 @@ function wi_mail_wp_send_tracked( $lead_id, $lead_table, $mail_type, $to, $subje
 	if ( function_exists( 'wi_mail_health_record_send_result' ) ) {
 		wi_mail_health_record_send_result( $ok );
 	}
+
+	if ( ! get_transient( 'wi_mail_send_proof_write_throttle' ) ) {
+		update_option(
+			'wi_mail_last_send_proof',
+			array(
+				'time'      => time(),
+				'lead_id'   => $lead_id,
+				'table'     => sanitize_key( (string) $lead_table ),
+				'mail_type' => sanitize_key( (string) $mail_type ),
+				'to_hash'   => hash( 'sha256', strtolower( (string) $to ) ),
+				'ok'        => (bool) $ok,
+			),
+			false
+		);
+		set_transient( 'wi_mail_send_proof_write_throttle', 1, 30 );
+	}
+	do_action( 'wi_mail_send_proof_recorded', $ok, $lead_id, $lead_table, $mail_type );
 
 	if ( $lead_id > 0 ) {
 		if ( function_exists( 'wi_mail_clear_send_context' ) ) {
@@ -249,6 +283,10 @@ function wi_mail_read_delivery_connection_identity_wp_mail_smtp() {
 /**
  * Read FluentSMTP active connection sender identity.
  *
+ * FluentSMTP stores the actual sender fields (sender_email, force_from_email, …)
+ * one level deeper under connections[*].provider_settings, not on the connection
+ * entry itself. Force flags are the string 'yes' (not a PHP bool).
+ *
  * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
  */
 function wi_mail_read_delivery_connection_identity_fluentsmtp() {
@@ -269,17 +307,32 @@ function wi_mail_read_delivery_connection_identity_fluentsmtp() {
 	if ( ! is_array( $c ) ) {
 		return null;
 	}
-	$email = sanitize_email( (string) ( $c['sender_email'] ?? $c['from_email'] ?? '' ) );
+	$ps = ( ! empty( $c['provider_settings'] ) && is_array( $c['provider_settings'] ) ) ? $c['provider_settings'] : $c;
+
+	$email = sanitize_email( (string) ( $ps['sender_email'] ?? $ps['from_email'] ?? '' ) );
 	if ( '' === $email ) {
 		return null;
 	}
 	return array(
 		'email'        => $email,
-		'name'         => sanitize_text_field( (string) ( $c['sender_name'] ?? $c['from_name'] ?? '' ) ),
-		'reply_to'     => sanitize_email( (string) ( $c['reply_to'] ?? '' ) ),
-		'forced_email' => ! empty( $c['force_from_email'] ) || ! empty( $c['force_from'] ),
-		'forced_name'  => ! empty( $c['force_from_name'] ),
+		'name'         => sanitize_text_field( (string) ( $ps['sender_name'] ?? $ps['from_name'] ?? '' ) ),
+		'reply_to'     => sanitize_email( (string) ( $ps['reply_to'] ?? '' ) ),
+		'forced_email' => wi_mail_fluentsmtp_flag_is_yes( $ps['force_from_email'] ?? null ),
+		'forced_name'  => wi_mail_fluentsmtp_flag_is_yes( $ps['force_from_name'] ?? null ),
 	);
+}
+
+/**
+ * FluentSMTP stores boolean-like toggles as the string 'yes'/'no', not PHP bools.
+ *
+ * @param mixed $value Raw stored value.
+ * @return bool
+ */
+function wi_mail_fluentsmtp_flag_is_yes( $value ) {
+	if ( is_bool( $value ) ) {
+		return $value;
+	}
+	return 'yes' === $value || '1' === $value || 1 === $value;
 }
 
 /**
@@ -689,14 +742,17 @@ function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data =
 		$webinar_data->{"email_notiff_sent_at_{$num}"}    = time();
 		$webinar_data->{"email_notiff_sent_count_{$num}"} = $sent_ok;
 		$webinar_data->{"email_notiff_status_{$num}"}     = 'sent';
+		if ( function_exists( 'wi_mail_notif_fail_reason_key' ) ) {
+			$webinar_data->{ wi_mail_notif_fail_reason_key( $num ) } = '';
+		}
 		if ( function_exists( 'wi_mail_live_notif_fingerprint' ) ) {
 			$webinar_data->{"email_notiff_sent_fingerprint_{$num}"} = wi_mail_live_notif_fingerprint( $webinar_data, $num );
 		}
 	} elseif ( $sent_fail > 0 ) {
 		$webinar_data->{"email_notiff_last_error_{$num}"} = $last_error;
-		// Keep queued so cron/admin can retry — do not mark sent without deliveries.
-		if ( ! isset( $webinar_data->{"email_notiff_status_{$num}"} ) || 'sent' === $webinar_data->{"email_notiff_status_{$num}"} ) {
-			$webinar_data->{"email_notiff_status_{$num}"} = 'queued';
+		$webinar_data->{"email_notiff_status_{$num}"}     = 'failed';
+		if ( function_exists( 'wi_mail_notif_fail_reason_key' ) ) {
+			$webinar_data->{ wi_mail_notif_fail_reason_key( $num ) } = 'error';
 		}
 	}
 

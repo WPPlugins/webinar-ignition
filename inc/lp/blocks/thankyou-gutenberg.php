@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	if ( empty( $webinar_data->meta_desc_ty ) ) {
 		$wi_ty_meta_desc = ! empty( $webinar_data->lp_metashare_desc )
 			? (string) $webinar_data->lp_metashare_desc
-			: __( 'Join this webinar and discover industry secrets!', 'webinar-ignition' );
+			: _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' );
 	} else {
 		$wi_ty_meta_desc = (string) $webinar_data->meta_desc_ty;
 	}

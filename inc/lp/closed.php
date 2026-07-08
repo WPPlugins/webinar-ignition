@@ -6,17 +6,18 @@
 	<!-- META INFO -->
 	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
-	__( 'Join this webinar May 4th and discover industry secrets!', 'webinar-ignition' ) ); ?>">
+	_x( 'Registration for this session is closed. Thank you for your interest.', 'user_journey', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
 	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>
 
 	<?php require 'css/webinar_css.php'; ?>
 
-	<?php wp_head(); ?>
 	<?php
 		do_action( 'webinarignition_webinar_closed_before_head', $webinar_data );
 	?>
+
+	<?php wp_head(); ?>
 
 </head>
 <body class="webinar_closed">

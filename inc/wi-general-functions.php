@@ -41,9 +41,20 @@ if ( ! function_exists( 'wi_get_publish_page_by_exact_title' ) ) {
 		if ( ! is_string( $title ) || '' === trim( $title ) ) {
 			return null;
 		}
-		$page = get_page_by_title( $title, OBJECT, 'page' );
-		if ( $page instanceof WP_Post && 'publish' === $page->post_status ) {
-			return $page;
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'page',
+				'title'                  => $title,
+				'post_status'            => 'publish',
+				'posts_per_page'         => 1,
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => false,
+			)
+		);
+		if ( ! empty( $query->post ) && $query->post instanceof WP_Post ) {
+			return $query->post;
 		}
 		return null;
 	}
@@ -144,7 +155,11 @@ if ( ! function_exists( 'wi_cta_content_should_skip_wpautop' ) ) {
 		if ( preg_match( '/\[advanced_iframe[^>]*src=[\'"]https:\/\/checkout\.freemius\.com\//i', $html ) ) {
 			return true;
 		}
-		return (bool) preg_match( '/<(p|div|h[1-6]|ul|ol|li|table|blockquote|figure|span|br)[\s>\/]/i', $html );
+		if ( preg_match( '/<(p|div|h[1-6]|ul|ol|li|table|blockquote|figure|span|br)[\s>\/]/i', $html ) ) {
+			return true;
+		}
+		// TinyMCE / Code tab HTML: never run wpautop again (preserves paragraphs and line breaks).
+		return (bool) preg_match( '/<[a-z][a-z0-9]*[\s>\/]/i', $html );
 	}
 }
 
@@ -208,6 +223,82 @@ if ( ! function_exists( 'wi_cta_needs_advanced_iframe_wrapper' ) ) {
 			return true;
 		}
 		return (bool) preg_match( '/(youtube\.com|youtu\.be|vimeo\.com|wistia\.|calendly\.com|checkout\.freemius\.com|tawk\.to|embed\.tawk\.to)/i', $html );
+	}
+}
+
+if ( ! function_exists( 'wi_is_advanced_iframe_cta_embed_page' ) ) {
+	/**
+	 * Advanced iFrame temp page created for live CTA isolation (src=page).
+	 *
+	 * @param int $post_id Optional post ID.
+	 * @return bool
+	 */
+	function wi_is_advanced_iframe_cta_embed_page( $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 ) {
+			$post_id = (int) get_queried_object_id();
+		}
+		if ( $post_id <= 0 && is_singular() ) {
+			$post_id = (int) get_the_ID();
+		}
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+		if ( 'ai_content_page' === get_post_type( $post_id ) ) {
+			return true;
+		}
+		$slug = (string) get_post_field( 'post_name', $post_id );
+		return ( '' !== $slug && 0 === strpos( $slug, 'iframe-wi-cta-' ) );
+	}
+}
+
+if ( ! function_exists( 'wi_live_cta_shortcode_render_depth' ) ) {
+	function wi_live_cta_shortcode_render_depth( $delta = 0 ) {
+		static $depth = 0;
+		if ( $delta > 0 ) {
+			$depth += (int) $delta;
+		} elseif ( $delta < 0 && $depth > 0 ) {
+			$depth += (int) $delta;
+		}
+		return $depth;
+	}
+
+	function wi_live_cta_shortcode_render_push() {
+		wi_live_cta_shortcode_render_depth( 1 );
+	}
+
+	function wi_live_cta_shortcode_render_pop() {
+		wi_live_cta_shortcode_render_depth( -1 );
+	}
+
+	function wi_live_cta_shortcode_render_active() {
+		return wi_live_cta_shortcode_render_depth() > 0;
+	}
+}
+
+if ( ! function_exists( 'wi_should_allow_hc_webinar_block_shortcode' ) ) {
+	/**
+	 * HC campaigns normally hide [wi_webinar_block] except on explicit SC custom pages
+	 * or live CTA iframe embed surfaces.
+	 *
+	 * @param int $post_id Frontend post ID.
+	 * @return bool
+	 */
+	function wi_should_allow_hc_webinar_block_shortcode( $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 && is_singular() ) {
+			$post_id = (int) get_the_ID();
+		}
+		if ( $post_id > 0 ) {
+			$mode = (string) get_post_meta( $post_id, '_wi_page_mode', true );
+			if ( in_array( $mode, array( 'gb_sc_custom', 'hc_sc_custom' ), true ) ) {
+				return true;
+			}
+		}
+		if ( function_exists( 'wi_is_advanced_iframe_cta_embed_page' ) && wi_is_advanced_iframe_cta_embed_page( $post_id ) ) {
+			return true;
+		}
+		return function_exists( 'wi_live_cta_shortcode_render_active' ) && wi_live_cta_shortcode_render_active();
 	}
 }
 
@@ -277,8 +368,6 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 			'iframe_content_id'            => 'body',
 			'iframe_content_styles'        => 'background-color: white',
 			'iframe_content_css'           => '',
-			'iframe_hide_elements'		   => '#wpadminbar',
-			'iframe_hide_elements_onload'  => 'true',
 		);
 
 		$user_defined_attrs = array();
@@ -310,7 +399,9 @@ if ( ! function_exists( 'webinarignition_get_cta_aiframe_sc' ) ) {
 		}
 
 		$cta_aiframe_final_sc .= ']';
-		$cta_aiframe_final_sc .= '<style>' . $cta_aiframe_defaults['iframe_content_css'] . '</style>';
+		if ( ! empty( $cta_aiframe_defaults['iframe_content_css'] ) ) {
+			$cta_aiframe_final_sc .= '<style>' . $cta_aiframe_defaults['iframe_content_css'] . '</style>';
+		}
 		// $cta_aiframe_final_sc = '[advanced_iframe use_shortcode_attributes_only="true" src="page" width="300" height="300" id="'. $aiframe_id . '" onload_resize="true" onload_scroll_top="iframe" hide_page_until_loaded="true" iframe_content_id="body" iframe_content_styles="background-color: rgba(255, 255, 255, 0.00);" iframe_hide_elements="header,nav,aside,footer,#wpadminbar"]';
 
 		return $cta_aiframe_final_sc;

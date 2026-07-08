@@ -876,6 +876,9 @@
 							}
 					}
 					function redirectFromMasterSwitchStatus(status) {
+							if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search)) {
+								return;
+							}
 							var normalized = String(status || '').toLowerCase();
 							var urls = webinarData.masterSwitchUrls || {};
 							var target = urls[normalized] || (normalized === 'live' ? (webinarData.liveUrl || $("#webbyURL").val() || $("#webinarBTNNN").attr('href') || '') : '');

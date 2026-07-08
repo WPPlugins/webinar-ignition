@@ -156,7 +156,6 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 		$body = '';
 
 	$Subject  = $webinar_data->{'email_notiff_sbj_' . $num};
-	$Subject  = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $Subject );
 	if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( $webinar_data->use_new_email_signup_template == 'yes' ) ) ) {
 
 		// use new templates
@@ -242,8 +241,8 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 		$bdy = str_replace( '{FIRSTNAME}', $lead->name, $bdy );
 		$additional_params = ( ( $webinar_data->paid_status == 'paid' ) ? md5( $webinar_data->paid_code ) : '' );
 		$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
-								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
-								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe next webinar', 'user_journey', 'webinar-ignition' ) . '</a> | 
+								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe all these webinars', 'user_journey', 'webinar-ignition' ) . '</a>
 							</p>';
 		
 		$webinarignition_unsubscribe_links					= absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );
@@ -275,7 +274,7 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 					<?php
 					webinarignition_display(
 						$webinar_data->ty_calendar_google,
-						__( 'Add to Google Calendar', 'webinar-ignition' )
+						_x( 'Add to Google Calendar', 'user_journey', 'webinar-ignition' )
 					);
 					?>
 				</a>
@@ -321,10 +320,12 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 				? WiEventSchedule::format_for_lead_tz( $webinar_data, $webinar_email_timezone )
 				: ( $translated_date . ' ' . $webinar_data->webinar_start_time );
 			$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $lead, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
-			$bdy = str_replace( '{DATE}', $wi_email_datetime . $wi_date_duration_tz . '<br>' . $wi_calendar_url, $bdy );
+			$bdy = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $wi_email_datetime . $wi_date_duration_tz, $wi_calendar_url ), $bdy );
+			$wi_subject_date = trim( wp_strip_all_tags( $wi_email_datetime . wp_strip_all_tags( $wi_date_duration_tz ) ) );
+			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date ) );
 			$wi_stagger_before_send();
 			try {
-				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $Subject, $bdy, $headers, $attachments, $lead ) ) {
+				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $lead_subject, $bdy, $headers, $attachments, $lead ) ) {
 					if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
 						wi_mail_wave_live_fail();
 					}
@@ -369,9 +370,11 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 			}else{
 				$bdy = str_replace( '{DATE}', $wi_email_datetime, $bdy );
 			}
+			$wi_subject_date = trim( wp_strip_all_tags( $wi_email_datetime ) );
+			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date ) );
 			$wi_stagger_before_send();
 			try {
-				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $Subject, $bdy, $headers, array(), $lead ) ) {
+				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $lead_subject, $bdy, $headers, array(), $lead ) ) {
 					if ( function_exists( 'wi_mail_wave_live_fail' ) ) {
 						wi_mail_wave_live_fail();
 					}
@@ -614,14 +617,14 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 		<?php
 		webinarignition_display(
 			$webinar_data->ty_calendar_google,
-			__( 'Add to Google Calendar', 'webinar-ignition' )
+			_x( 'Add to Google Calendar', 'user_journey', 'webinar-ignition' )
 		);
 		?>
 	</a>
 	<?php
 	$wi_calendar_url = ob_get_clean();
 	if($num == 2 || $num == 1){
-		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ).' '.$wi_calendar_url, $getBodyEmail );
+		$getBodyEmail = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $wi_calendar_url ), $getBodyEmail );
 	}else{
 		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
 	}
@@ -630,7 +633,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 
 	$getSBJ   = 'email_notiff_sbj_' . $num;
 	$Subject  = $webinar_data->$getSBJ;
-	$Subject  = str_replace( '{TITLE}', $webinar_data->webinarURLName2, $Subject );
+	$wi_eg_notif_date_plain = trim( wp_strip_all_tags( $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ) ) );
 	$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
 	$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
 	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_next_header_url );
@@ -650,6 +653,8 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	$additional_params .= "&watch_type={$watch_type}";
 	$additional_params .= ( ( $webinar_data->paid_status == 'paid' ) ? '&' . md5( $webinar_data->paid_code ) : '' );
 
+	$Subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $LEADID, $Subject, array( 'date_plain' => $wi_eg_notif_date_plain, 'additional_params' => $additional_params ) );
+
 	
 	$event_data = [
 		'id'		  	=> $ics_lid,
@@ -666,8 +671,8 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	}
 	// Add Unsubscribe Text
 	$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
-	<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe next webinar', 'webinar-ignition' ) . '</a> | 
-	<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . __( 'Unsubscribe all these webinars', 'webinar-ignition' ) . '</a>
+	<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe next webinar', 'user_journey', 'webinar-ignition' ) . '</a> | 
+	<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe all these webinars', 'user_journey', 'webinar-ignition' ) . '</a>
 	</p>';
 
 	$webinarignition_unsubscribe_links					= absint( get_option( 'webinarignition_unsubscribe_links', 1 ) );

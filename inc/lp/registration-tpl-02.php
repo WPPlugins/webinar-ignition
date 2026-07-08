@@ -50,7 +50,7 @@
 						<!-- BAR AREA -->
 						<div class="innerHeadline addedArrow" style="background-color: <?php echo esc_attr( empty( $webinar_data->lp_sales_headline_color ) ? '#0496AC' : $webinar_data->lp_sales_headline_color ); ?>;">
 							<span>
-								<?php webinarignition_display( $webinar_data->lp_sales_headline, __( 'What will be covered...', 'webinar-ignition' ) ); ?>
+								<?php webinarignition_display( $webinar_data->lp_sales_headline, _x( 'What you will take away', 'user_journey', 'webinar-ignition' ) ); ?>
 							</span>
 						</div>
 						<!--/.innerHeadline-->

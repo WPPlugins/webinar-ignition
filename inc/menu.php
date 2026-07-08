@@ -120,11 +120,29 @@ function webinarignition_get_pending_notifications_count(  $menu_item = "all"  )
     return $notif_count;
 }
 
+function wi_redirect_legacy_webinars_dashboard_param() {
+    if ( !current_user_can( 'edit_posts' ) ) {
+        return;
+    }
+    if ( empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] ) {
+        return;
+    }
+    if ( !isset( $_GET['webinars'] ) ) {
+        return;
+    }
+    if ( isset( $_GET['id'] ) || isset( $_GET['create'] ) ) {
+        return;
+    }
+    wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
+    exit;
+}
+
+add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_redirect_legacy_webinars_dashboard_param', 0 );
 function wi_redirect_missing_campaign_dashboard() {
     if ( !current_user_can( 'edit_posts' ) ) {
         return;
     }
-    if ( isset( $_GET['webinars'] ) || isset( $_GET['create'] ) ) {
+    if ( isset( $_GET['create'] ) ) {
         return;
     }
     $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
@@ -135,7 +153,7 @@ function wi_redirect_missing_campaign_dashboard() {
     $table = $wpdb->prefix . 'webinarignition';
     $exists = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$table} WHERE ID = %d LIMIT 1", $id ) );
     if ( !$exists ) {
-        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&webinars' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
         exit;
     }
 }
@@ -254,7 +272,7 @@ function webinarignition_admin_menu() {
         __( 'Webinars', 'webinar-ignition' ),
         __( 'Webinars', 'webinar-ignition' ),
         'manage_options',
-        'webinarignition-dashboard&webinars',
+        'webinarignition-dashboard',
         'webinarignition_dashboard'
     );
     add_submenu_page(
@@ -381,16 +399,35 @@ if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
  * @return string
  */
 function wi_admin_body_class_webinars_list(  $classes  ) {
-    if ( !is_admin() || !isset( $_GET['page'] ) || !array_key_exists( 'webinars', $_GET ) ) {
+    if ( !is_admin() || !isset( $_GET['page'] ) ) {
         return $classes;
     }
     if ( 'webinarignition-dashboard' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+        return $classes;
+    }
+    if ( isset( $_GET['id'] ) || isset( $_GET['create'] ) ) {
         return $classes;
     }
     return $classes . ' wi-admin-webinars-list';
 }
 
 add_filter( 'admin_body_class', 'wi_admin_body_class_webinars_list' );
+if ( !function_exists( 'wi_settings_submenu_include_general_tab' ) ) {
+    function wi_settings_submenu_include_general_tab() {
+        global $submenu;
+        if ( empty( $submenu['webinarignition-dashboard'] ) ) {
+            return;
+        }
+        foreach ( $submenu['webinarignition-dashboard'] as $idx => $item ) {
+            if ( isset( $item[2] ) && 'webinarignition_settings' === $item[2] ) {
+                $submenu['webinarignition-dashboard'][$idx][2] = 'admin.php?page=webinarignition_settings&tab=general';
+                break;
+            }
+        }
+    }
+
+    add_action( 'admin_menu', 'wi_settings_submenu_include_general_tab', 999 );
+}
 // KB for new integration
 add_action( 'admin_head', 'webinarignition_modify_submenu_link' );
 function webinarignition_modify_submenu_link() {
@@ -405,6 +442,10 @@ function webinarignition_modify_submenu_link() {
 				const menuupgrade = document.querySelector("a[href='admin.php?page=webinarignition-dashboard-pricing']");
 				if (menuupgrade) {
 					menuupgrade.setAttribute("href", "admin.php?page=webinarignition-dashboard-pricing&trial=paid"); // Set external link
+				}
+				const menuSettings = document.querySelector("a[href='admin.php?page=webinarignition_settings']");
+				if (menuSettings) {
+					menuSettings.setAttribute("href", "admin.php?page=webinarignition_settings&tab=general");
 				}
 			});
 		</script>
@@ -594,13 +635,8 @@ function webinarignition_display_general_settings_tab() {
             $post_webinarignition_auto_login_password_email = 0;
         }
         update_option( 'webinarignition_auto_login_password_email', $post_webinarignition_auto_login_password_email );
-        // Cookie-based webinar access session (opt-in; see inc/wi-webinar-access-cookie.php).
-        $post_webinarignition_use_webinar_cookie = absint( filter_input( INPUT_POST, 'webinarignition_use_webinar_cookie' ) );
-        if ( 0 === $post_webinarignition_registration_auto_login ) {
-            // Only meaningful when auto-login itself is enabled.
-            $post_webinarignition_use_webinar_cookie = 0;
-        }
-        update_option( 'webinarignition_use_webinar_cookie', $post_webinarignition_use_webinar_cookie );
+        // Cookie-based participant session is always on (see inc/wi-webinar-access-cookie.php).
+        update_option( 'webinarignition_use_webinar_cookie', 1 );
         $post_webinarignition_hide_top_admin_bar = absint( filter_input( INPUT_POST, 'webinarignition_hide_top_admin_bar' ) );
         update_option( 'webinarignition_hide_top_admin_bar', $post_webinarignition_hide_top_admin_bar );
         $webinarignition_enable_third_party_server = ( isset( $_POST['webinarignition_enable_third_party_server'] ) ? absint( $_POST['webinarignition_enable_third_party_server'] ) : 0 );
@@ -642,11 +678,10 @@ function webinarignition_display_general_settings_tab() {
         $all_webinars = array_reverse( $webinars );
         $latest_webinar_id = $all_webinars[0]['ID'];
         $latest_webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $latest_webinar_id );
-        if ( $latest_webinar_data && !isset( $latest_webinar_data->webinar_permalink ) ) {
-            $latest_webinar_data->webinar_permalink = WebinarignitionManager::webinarignition_get_permalink( $latest_webinar_data, 'webinar' );
+        $latest_webinar_permalink = '';
+        if ( $latest_webinar_data ) {
+            $latest_webinar_permalink = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $latest_webinar_data ) : add_query_arg( 'preview', 'true', WebinarignitionManager::webinarignition_get_permalink( $latest_webinar_data, 'webinar' ) ) );
         }
-        $latest_webinar_permalink = $latest_webinar_data->webinar_permalink;
-        $latest_webinar_permalink = add_query_arg( 'preview', 'true', $latest_webinar_permalink );
     }
     wp_enqueue_script( 'wp-color-picker' );
     $wi_email_live_preview_html = ( function_exists( 'wi_email_template_preview_render' ) ? wi_email_template_preview_render() : '' );

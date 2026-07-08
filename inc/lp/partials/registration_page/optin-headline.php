@@ -15,9 +15,13 @@ $input_get = [
 ?>
 <div class="optinHeadline wiOptinHeadline <?php echo esc_attr( $uid ); ?>">
 		<?php
-		switch_to_locale( $webinar_data->webinar_lang );
+		$_wi_part_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
+		switch_to_locale( $_wi_part_locale );
 		unload_textdomain( 'webinar-ignition' );
-		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+		$_wi_part_mo = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_mofile_for_locale( $_wi_part_locale ) : WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $_wi_part_locale . '.mo';
+		if ( $_wi_part_mo && is_readable( $_wi_part_mo ) ) {
+			load_textdomain( 'webinar-ignition', $_wi_part_mo );
+		}
 		ob_start();
 
 		if ( ( ! empty( $webinar_data->latecomer ) ) && ( ! empty( $webinar_data->latecomer_registration_copy ) ) ) { ?>
@@ -25,15 +29,15 @@ $input_get = [
 		<?php } else { 
 			
 			?>
-		<div class="optinHeadline1 wiOptinHeadline1"><?php echo esc_html__( 'RESERVE YOUR SPOT!', 'webinar-ignition' ); ?></div>
-		<div class="optinHeadline2 wiOptinHeadline2"><?php echo esc_html__( 'WEBINAR REGISTRATION', 'webinar-ignition' ); ?></div>
+		<div class="optinHeadline1 wiOptinHeadline1"><?php echo esc_html_x( 'Save your seat', 'user_journey', 'webinar-ignition' ); ?></div>
+		<div class="optinHeadline2 wiOptinHeadline2"><?php echo esc_html_x( 'Webinar registration', 'user_journey', 'webinar-ignition' ); ?></div>
 		<?php }
 
 		if ( isset( $input_get['payment'] ) && 'success' === $input_get['payment'] ) {
 			?>
-			<div class="optinHeadline2 wiOptinHeadline2"><?php echo esc_html__( 'Payment Success!', 'webinar-ignition' ); ?></div>
+			<div class="optinHeadline2 wiOptinHeadline2"><?php echo esc_html_x( 'Payment received', 'user_journey', 'webinar-ignition' ); ?></div>
 			<p>
-				<?php echo esc_html__( 'Please finalize your registration by filling out the form below:', 'webinar-ignition' ); ?>
+				<?php echo esc_html_x( 'One more step — fill in the form below to complete your registration.', 'user_journey', 'webinar-ignition' ); ?>
 			</p>
 			<?php
 		}

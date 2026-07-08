@@ -129,6 +129,15 @@
 		});
 	}
 
+	function isConfirmedThankYouRequest() {
+		try {
+			var params = new URLSearchParams(window.location.search);
+			return params.has('confirmed') || params.has('thankyou');
+		} catch (e) {
+			return false;
+		}
+	}
+
 	function buildFallbackUrl(status) {
 		var normalized = String(status || '').toLowerCase();
 		var current = new URL(window.location.href);
@@ -152,6 +161,9 @@
 
 	function redirectForStatus(status) {
 		if (isPreview() || isAdminLiveRoom()) {
+			return;
+		}
+		if (isConfirmedThankYouRequest()) {
 			return;
 		}
 		var normalized = String(status || '').toLowerCase();

@@ -30,10 +30,10 @@ $uid    = wp_unique_id( $prefix );
 			</div>
 			<div class="tyHeadlineTextStack">
 				<div class="optinHeadline1 wiOptinHeadline1">
-					<?php webinarignition_display( $webinar_data->ty_ticket_headline, __( 'Congratulations! You are signed up!', 'webinar-ignition' ) ); ?>
+					<?php webinarignition_display( $webinar_data->ty_ticket_headline, _x( 'You are registered — we are glad you are joining us', 'user_journey', 'webinar-ignition' ) ); ?>
 				</div>
 				<div class="optinHeadline2 wiOptinHeadline2">
-					<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, __( 'Below is all the information you need for the webinar...', 'webinar-ignition' ) ); ?>
+					<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, _x( 'Everything you need is below — save your link and add the date to your calendar.', 'user_journey', 'webinar-ignition' ) ); ?>
 				</div>
 			</div>
 		</div>

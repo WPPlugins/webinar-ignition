@@ -716,6 +716,26 @@ if ( ! function_exists( 'wi_post_is_thankyou_surface' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_post_is_linked_thankyou_for_campaign' ) ) {
+	/**
+	 * True when this page is already the thank-you surface for the campaign (admin hints / unlinked index).
+	 *
+	 * @param int    $post_id      Page ID.
+	 * @param object $webinar_data Campaign object.
+	 * @return bool
+	 */
+	function wi_post_is_linked_thankyou_for_campaign( $post_id, $webinar_data ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
+			return false;
+		}
+		if ( function_exists( 'wi_post_is_thankyou_surface' ) && wi_post_is_thankyou_surface( $post_id, $webinar_data ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'wi_get_campaign_default_gb_thankyou_page_id' ) ) {
 	/**
 	 * Auto-created GB thank-you page (webinarignition_thank_you_page meta), not a custom SC slot.
@@ -1301,6 +1321,13 @@ if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) )
 			return;
 		}
 		$lead = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		if ( ( ! is_object( $lead ) || ! isset( $lead->trk8 ) || 'yes' !== (string) $lead->trk8 ) && function_exists( 'wi_lead_lookup_campaign_by_lid' ) ) {
+			$wi_lid_campaign = wi_lead_lookup_campaign_by_lid( $lid );
+			if ( is_object( $wi_lid_campaign ) && ! empty( $wi_lid_campaign->is_auto ) && is_object( $wi_lid_campaign->lead ) && isset( $wi_lid_campaign->lead->trk8 ) && 'yes' === (string) $wi_lid_campaign->lead->trk8 && is_object( $wi_lid_campaign->webinar_data ) ) {
+				$lead         = $wi_lid_campaign->lead;
+				$webinar_data = $wi_lid_campaign->webinar_data;
+			}
+		}
 		if ( ! is_object( $lead ) || ! isset( $lead->trk8 ) || 'yes' !== (string) $lead->trk8 ) {
 			return;
 		}
@@ -1546,5 +1573,5 @@ if ( ! function_exists( 'wi_ty_maybe_clear_countdown_notice_on_page_save' ) ) {
 			}
 		}
 	}
-	add_action( 'save_post', 'wi_ty_maybe_clear_countdown_notice_on_page_save', 35 );
+	wi_register_save_surface( array( 'surfaces' => array( 'funnel', 'ty' ), 'priority' => 35, 'callback' => 'wi_ty_maybe_clear_countdown_notice_on_page_save' ) );
 }

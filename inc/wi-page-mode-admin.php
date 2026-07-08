@@ -599,7 +599,7 @@ function wi_sc_detect_on_save_post( $post_id, $post, $update ) {
 	// respected on the frontend. Default (native) rendering applies only when the template
 	// meta is empty or 'default' — see inject_registration_template() for the bypass logic.
 }
-add_action( 'save_post', 'wi_sc_detect_on_save_post', 20, 3 );
+wi_register_save_surface( array( 'surfaces' => array( 'shortcode', 'reg', 'ty' ), 'priority' => 20, 'callback' => 'wi_sc_detect_on_save_post' ) );
 
 /**
  * Link a page to a campaign (registration or thank-you). Shared by AJAX and bulk tools.
@@ -618,6 +618,12 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 	}
 	if ( 'page' !== get_post_type( $page_id ) ) {
 		return new WP_Error( 'wi_not_page', __( 'Not a page.', 'webinar-ignition' ) );
+	}
+	if ( ! wi_sc_unlinked_link_supported_for_campaign( $page_id, $campaign_id ) ) {
+		return new WP_Error(
+			'wi_hc_no_custom_ty',
+			__( 'HardCoded webinars use the built-in thank-you URL. A custom thank-you page cannot be linked.', 'webinar-ignition' )
+		);
 	}
 
 	// Bulk attach: same campaign may be updated many times — object cache / alloptions can serve stale rows.
@@ -1218,6 +1224,20 @@ function wi_ajax_sc_link_page_to_campaign() {
 	$campaign_id  = isset( $_POST['campaign_id'] ) ? (int) $_POST['campaign_id'] : 0;
 	$page_type    = isset( $_POST['page_type'] ) ? sanitize_text_field( wp_unslash( $_POST['page_type'] ) ) : '';
 	$set_default  = ! empty( $_POST['set_default'] ) && '1' === (string) $_POST['set_default'];
+	$publish_first = ! empty( $_POST['publish_first'] ) && '1' === (string) $_POST['publish_first'];
+
+	if ( $publish_first ) {
+		if ( ! current_user_can( 'publish_pages' ) || ! current_user_can( 'edit_page', $page_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to publish this page.', 'webinar-ignition' ) ), 403 );
+		}
+		$publish_result = wp_update_post( array(
+			'ID'          => $page_id,
+			'post_status' => 'publish',
+		), true );
+		if ( is_wp_error( $publish_result ) ) {
+			wp_send_json_error( array( 'message' => $publish_result->get_error_message() ) );
+		}
+	}
 
 	$result = wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $set_default );
 	if ( is_wp_error( $result ) ) {
@@ -1520,9 +1540,12 @@ function wi_sc_filter_still_unlinked_live_entries( array $entries, ?array $campa
 			if ( ! is_object( $cdata ) ) {
 				continue;
 			}
-			$linked = function_exists( 'wi_campaign_data_links_post_id' ) && wi_campaign_data_links_post_id( $cdata, $pid );
+			$linked = function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $pid, array( $cid ) );
 			// Linked + published: hidden. Draft/trash/etc. stay visible so dead campaign links or restore work is obvious.
 			if ( $linked && $surface_ok ) {
+				continue;
+			}
+			if ( ! wi_sc_unlinked_link_supported_for_campaign( $pid, $cid ) ) {
 				continue;
 			}
 			$still_unlinked[] = $camp;
@@ -1568,7 +1591,36 @@ function wi_sc_bulk_detect_link_page_type( $post_id, $campaign_id ) {
 }
 
 /**
- * AJAX: bulk-link all pages that have exactly one unlinked campaign (after live validation).
+ * Whether unlinked-SC connect/bulk attach can link this page to this campaign.
+ * HC campaigns have no custom thank-you page (TY stays on ?thankyou at the main permalink).
+ *
+ * @param int $post_id     Page ID.
+ * @param int $campaign_id Campaign ID.
+ * @return bool
+ */
+function wi_sc_unlinked_link_supported_for_campaign( $post_id, $campaign_id ) {
+	$post_id     = (int) $post_id;
+	$campaign_id = (int) $campaign_id;
+	if ( $post_id <= 0 || $campaign_id <= 0 ) {
+		return false;
+	}
+	if ( ! function_exists( 'wi_is_hc' ) || ! wi_is_hc( $campaign_id ) ) {
+		return true;
+	}
+	if ( 'thankyou' === wi_sc_bulk_detect_link_page_type( $post_id, $campaign_id ) ) {
+		return false;
+	}
+	$surfaces = get_post_meta( $post_id, '_wi_surfaces', true );
+	if ( is_array( $surfaces ) && in_array( 'ty', $surfaces, true ) ) {
+		return false;
+	}
+	if ( (int) get_post_meta( $post_id, 'webinarignition_thank_you_page', true ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
  *
  * @return void
  */
@@ -1899,6 +1951,12 @@ function wi_rescan_all_pages_for_unlinked_shortcodes() {
 			if ( isset( $linked_map[ $cid ][ $pid ] ) ) {
 				continue;
 			}
+			if ( function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $pid, array( $cid ) ) ) {
+				continue;
+			}
+			if ( ! wi_sc_unlinked_link_supported_for_campaign( $pid, $cid ) ) {
+				continue;
+			}
 			if ( ! isset( $campaign_titles[ $cid ] ) ) {
 				continue; // campaign does not exist
 			}
@@ -1972,8 +2030,11 @@ function wi_update_unlinked_sc_pages_for_post( $post_id ) {
 			if ( ! is_object( $data ) ) {
 				continue; // campaign does not exist
 			}
-			// "Linked" = any funnel slot on the campaign (incl. custom_webinar_page / live room).
-			if ( function_exists( 'wi_campaign_data_links_post_id' ) && wi_campaign_data_links_post_id( $data, $post_id ) ) {
+			// Linked = funnel slot on campaign, TY alias, GB Modern Room editor shell, or HSR room page.
+			if ( function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $post_id, array( $cid ) ) ) {
+				continue;
+			}
+			if ( ! wi_sc_unlinked_link_supported_for_campaign( $post_id, $cid ) ) {
 				continue;
 			}
 			$title    = ! empty( $data->webinarURLName2 ) ? (string) $data->webinarURLName2
@@ -1994,7 +2055,7 @@ function wi_update_unlinked_sc_pages_for_post( $post_id ) {
 	update_option( 'wi_unlinked_sc_pages', $stored, false );
 	wi_unlinked_sc_invalidate_live_fresh();
 }
-add_action( 'save_post_page', 'wi_update_unlinked_sc_pages_for_post', 30 );
+wi_register_save_surface( array( 'surfaces' => array( 'shortcode', 'reg', 'ty' ), 'priority' => 30, 'callback' => 'wi_update_unlinked_sc_pages_for_post' ) );
 
 /**
  * Remove a page from the unlinked SC index when it is permanently deleted.
@@ -2040,99 +2101,6 @@ function wi_unlinked_sc_on_deleted_option( $option ) {
 }
 
 /**
- * Manual "re-check" from webinar list: run link validation once (no full site scan).
- *
- * @return void
- */
-function wi_sc_handle_webinars_revalidate_unlinked_request() {
-	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-	if ( empty( $_GET['webinars'] ) || empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] ) {
-		return;
-	}
-	if ( empty( $_GET['wi_sc_revalidate_unlinked'] ) ) {
-		return;
-	}
-	check_admin_referer( 'wi_sc_revalidate_unlinked' );
-	wi_unlinked_sc_invalidate_live_fresh();
-	wi_sc_bust_campaign_objects_map();
-	$redirect = wp_get_referer();
-	if ( ! $redirect ) {
-		$redirect = admin_url( 'admin.php?page=webinarignition-dashboard&webinars' );
-	}
-	wp_safe_redirect( remove_query_arg( array( 'wi_sc_revalidate_unlinked', '_wpnonce' ), $redirect ) );
-	exit;
-}
-add_action( 'admin_init', 'wi_sc_handle_webinars_revalidate_unlinked_request', 1 );
-
-/**
- * Optional full-site rebuild of the unlinked shortcode index (heavy — user-initiated only).
- *
- * @return void
- */
-function wi_sc_handle_webinars_full_rescan_unlinked_request() {
-	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-	if ( empty( $_GET['webinars'] ) || empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] ) {
-		return;
-	}
-	if ( empty( $_GET['wi_sc_full_rescan_unlinked'] ) ) {
-		return;
-	}
-	check_admin_referer( 'wi_sc_full_rescan_unlinked' );
-	if ( function_exists( 'wi_rescan_all_pages_for_unlinked_shortcodes' ) ) {
-		wi_sc_bust_campaign_objects_map();
-		wi_rescan_all_pages_for_unlinked_shortcodes();
-	}
-	$redirect = wp_get_referer();
-	if ( ! $redirect ) {
-		$redirect = admin_url( 'admin.php?page=webinarignition-dashboard&webinars' );
-	}
-	wp_safe_redirect( remove_query_arg( array( 'wi_sc_full_rescan_unlinked', '_wpnonce' ), $redirect ) );
-	exit;
-}
-add_action( 'admin_init', 'wi_sc_handle_webinars_full_rescan_unlinked_request', 2 );
-
-/**
- * Rebuild WI asset page index + shortcode meta for all linked / indexed posts (user-initiated, can be slow).
- *
- * @return void
- */
-function wi_handle_asset_gate_full_rescan_request() {
-	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-	if ( empty( $_GET['webinars'] ) || empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] ) {
-		return;
-	}
-	if ( empty( $_GET['wi_asset_full_rescan'] ) ) {
-		return;
-	}
-	check_admin_referer( 'wi_asset_full_rescan' );
-	$n = 0;
-	if ( class_exists( 'WI_Save_Scanner' ) ) {
-		$n = WI_Save_Scanner::rescan_all_asset_pages();
-	}
-	set_transient(
-		'wi_asset_full_rescan_done_notice',
-		array(
-			'count' => (int) $n,
-			'time'  => time(),
-		),
-		2 * MINUTE_IN_SECONDS
-	);
-	$redirect = wp_get_referer();
-	if ( ! $redirect ) {
-		$redirect = admin_url( 'admin.php?page=webinarignition-dashboard&webinars' );
-	}
-	wp_safe_redirect( remove_query_arg( array( 'wi_asset_full_rescan', '_wpnonce' ), $redirect ) );
-	exit;
-}
-add_action( 'admin_init', 'wi_handle_asset_gate_full_rescan_request', 2 );
-
-/**
  * After saving a webinar: show that linked funnel pages were re-scanned for the asset gate.
  *
  * @return void
@@ -2150,7 +2118,7 @@ function wi_webinar_saved_asset_scan_admin_notice() {
 	}
 	delete_transient( 'wi_webinar_saved_asset_scan_notice' );
 	$pages = (int) $data['pages'];
-	$list_url     = admin_url( 'admin.php?page=webinarignition-dashboard&webinars' );
+	$list_url     = admin_url( 'admin.php?page=webinarignition-dashboard' );
 	printf(
 		'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
 		wp_kses_post(
@@ -2165,38 +2133,6 @@ function wi_webinar_saved_asset_scan_admin_notice() {
 	);
 }
 add_action( 'admin_notices', 'wi_webinar_saved_asset_scan_admin_notice', 20 );
-
-/**
- * Confirm full asset index rebuild finished.
- *
- * @return void
- */
-function wi_asset_full_rescan_done_admin_notice() {
-	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
-		return;
-	}
-	$data = get_transient( 'wi_asset_full_rescan_done_notice' );
-	if ( ! is_array( $data ) ) {
-		return;
-	}
-	if ( empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] || empty( $_GET['webinars'] ) ) {
-		return;
-	}
-	delete_transient( 'wi_asset_full_rescan_done_notice' );
-	$n = isset( $data['count'] ) ? (int) $data['count'] : 0;
-	printf(
-		'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
-		esc_html(
-			sprintf(
-				/* translators: %d: number of posts scanned */
-				__( 'WebinarIgnition rebuilt the asset page index (%d posts scanned).', 'webinar-ignition' ),
-				$n
-			)
-		)
-	);
-}
-add_action( 'admin_notices', 'wi_asset_full_rescan_done_admin_notice', 21 );
-
 
 /**
  * One-time notice: legacy display_tz webinars now use automatic participant timezone.
@@ -2715,21 +2651,6 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 				<?php esc_html_e( 'Adds the page to that campaign’s shortcode registration list when exactly one campaign is still missing. If multiple campaigns appear for one page, use Connect (published) or Edit page (draft) for each row.', 'webinar-ignition' ); ?>
 			</p>
 		</div>
-		<p class="description wi-sc-unlinked-footer-links" style="margin-top:10px;">
-			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars&wi_sc_revalidate_unlinked=1' ), 'wi_sc_revalidate_unlinked' ) ); ?>">
-				<?php esc_html_e( 'Re-check this list against saved campaign links (runs once per click; normal reloads use the saved index).', 'webinar-ignition' ); ?>
-			</a>
-			&nbsp;|&nbsp;
-			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars&wi_sc_full_rescan_unlinked=1' ), 'wi_sc_full_rescan_unlinked' ) ); ?>"
-				onclick="return confirm(<?php echo wp_json_encode( __( 'Scan every WordPress page for WI shortcodes? This can take a while on large sites.', 'webinar-ignition' ) ); ?>);">
-				<?php esc_html_e( 'Full page scan (rebuild index)', 'webinar-ignition' ); ?>
-			</a>
-			&nbsp;|&nbsp;
-			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=webinarignition-dashboard&webinars&wi_asset_full_rescan=1' ), 'wi_asset_full_rescan' ) ); ?>"
-				onclick="return confirm(<?php echo wp_json_encode( __( 'Rebuild the WI asset page index (funnel + shortcode meta)? Use after upgrades or if front-end assets load incorrectly.', 'webinar-ignition' ) ); ?>);">
-				<?php esc_html_e( 'Rebuild asset gate index', 'webinar-ignition' ); ?>
-			</a>
-		</p>
 	</div>
 	<?php
 }

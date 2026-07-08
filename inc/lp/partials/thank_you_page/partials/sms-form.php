@@ -13,10 +13,10 @@ $wi_sms_btn_class  = $wi_fse_native_cta
 		class="wi_phone_number radius fieldRadius wiRegForm wiFormControl"
 		id="optPhone"
 		value="<?php echo ! empty( $lead->phone ) ? esc_html( $lead->phone ) : ''; ?>"
-		placeholder="<?php webinarignition_display( $webinar_data->txt_placeholder, __( 'Enter your phone number', 'webinar-ignition' ) ); ?>"
+		placeholder="<?php webinarignition_display( $webinar_data->txt_placeholder, _x('Enter your phone number', 'user_journey', 'webinar-ignition') ); ?>"
 	/>
 </div>
 <a href="#" id="storePhone" class="<?php echo esc_attr( $wi_sms_btn_class ); ?>">
-	<?php webinarignition_display( $webinar_data->txt_btn, __( 'Get Text Message Reminder', 'webinar-ignition' ) ); ?>
+	<?php webinarignition_display( $webinar_data->txt_btn, _x('Get Text Message Reminder', 'user_journey', 'webinar-ignition') ); ?>
 </a>
 <input type="hidden" value="<?php echo ! empty( $leadID ) ? esc_html( $leadID ) : ''; ?>" id="leadID">

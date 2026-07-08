@@ -36,11 +36,7 @@ $cta_iframe_sc = wp_kses_post( $cta_iframe_sc );
 if ( function_exists( 'wi_normalize_cta_smart_quotes' ) ) {
     $cta_content = wi_normalize_cta_smart_quotes( $cta_content );
 }
-if ( function_exists( 'wi_cta_content_should_skip_wpautop' ) && wi_cta_content_should_skip_wpautop( $cta_content ) ) {
-    $cta_content = stripcslashes( $cta_content );
-} else {
-    $cta_content = stripcslashes( wpautop( $cta_content ) );
-}
+$cta_content = stripcslashes( $cta_content );
 $site_url = get_site_url();
 $statusCheck = new stdClass();
 $statusCheck->switch = 'free';

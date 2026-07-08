@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<meta name="description" content="<?php
 	if ( empty( $webinar_data->meta_desc_webinar ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, __( 'Join this webinar and discover industry secrets!', 'webinar-ignition' ) );
+		webinarignition_display( $webinar_data->lp_metashare_desc, _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_webinar );
 	}

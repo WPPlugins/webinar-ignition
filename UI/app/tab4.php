@@ -1,10 +1,4 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly 
-$settings_language         = isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '';
-if ( ! empty( $settings_language ) ) {
-	switch_to_locale( $settings_language );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
 ?>
 <div class="tabber" id="tab4" style="display: none;">
 
@@ -201,7 +195,8 @@ webinarignition_display_edit_toggle(
 			$webinar_data->ty_cta_html,
 			esc_html__( 'CTA HTML Copy', 'webinar-ignition' ),
 			'ty_cta_html',
-			esc_html__( 'This is the copy that is shown on the right of the event ticket area...', 'webinar-ignition' )
+			esc_html__( 'This is the copy that is shown on the right of the event ticket area...', 'webinar-ignition' ),
+			'content'
 		);
 		?>
 	</div>
@@ -590,8 +585,9 @@ webinarignition_display_edit_toggle(
 		$webinar_data->ty_calendar_html,
 		esc_html__( 'Add To Calendar HTML Copy', 'webinar-ignition' ),
 		'ty_calendar_html',
-		esc_html__( 'This is the copy that is shown on the add to calendar area...', 'webinar-ignition' )
-	);
+		esc_html__( 'This is the copy that is shown on the add to calendar area...', 'webinar-ignition' ),
+			'content'
+		);
 
 	webinarignition_display_field(
 		$input_get['id'],
@@ -679,5 +675,3 @@ webinarignition_display_edit_toggle(
 </div>
 
 </div>
-<?php
-restore_previous_locale();

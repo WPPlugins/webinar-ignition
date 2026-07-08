@@ -116,32 +116,9 @@ if ( ! function_exists( 'wi_page_repair_migration_run' ) ) {
 				$option_data->postID = (string) $page_id;
 			}
 
-			// --- 3. Create HC room page ONLY if webinar_template is gb_high_capacity ---
-			$wi_mig_tpl = is_object( $option_data ) && isset( $option_data->webinar_template )
-				? sanitize_key( (string) $option_data->webinar_template )
-				: '';
-
-			$has_room = is_object( $option_data )
-				&& ! empty( $option_data->custom_webinar_page )
-				&& get_post( absint( $option_data->custom_webinar_page ) );
-
-			if ( 'gb_high_capacity' === $wi_mig_tpl && ! $has_room && function_exists( 'wi_ensure_high_capacity_gb_room_page' ) ) {
-				$webinar_obj = class_exists( 'WebinarignitionManager' )
-					? WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id )
-					: null;
-				if ( is_object( $webinar_obj ) ) {
-					$room_id = wi_ensure_high_capacity_gb_room_page( $campaign_id, $webinar_obj );
-					if ( $room_id > 0 ) {
-						$option_data = get_option( $option_name );
-						if ( is_array( $option_data ) ) {
-							$option_data = json_decode( wp_json_encode( $option_data ), false );
-						}
-						if ( is_object( $option_data ) ) {
-							$option_data->custom_webinar_page = (string) $room_id;
-							$option_data->postID = (string) $page_id;
-						}
-					}
-				}
+			// --- 3. Modern room only (no HCR room page creation) ---
+			if ( is_object( $option_data ) && function_exists( 'wi_normalize_webinar_room_template' ) ) {
+				$option_data = wi_normalize_webinar_room_template( $option_data );
 			}
 
 			// --- 4. Update permalink in campaign option ---

@@ -36,8 +36,11 @@ if ( ! defined( 'WI_MAIL_HEALTH_CONFIRM_SECONDS' ) ) {
  */
 function wi_mail_health_get() {
 	$defaults = array(
-		'last_error'            => '',
-		'error_ts'              => 0,
+		'last_error'              => '',
+		'error_ts'                => 0,
+		'last_success_ts'         => 0,
+		'last_recipient_error'    => '',
+		'last_recipient_error_ts' => 0,
 		'heuristic_ok'          => false,
 		'last_send_ms'          => -1.0,
 		'transport_hint'        => 'unknown',
@@ -257,7 +260,72 @@ function wi_mail_health_on_mail_plugin_change( $plugin ) {
 }
 
 /**
- * wp_mail_failed handler — records the last hard mail error.
+ * Recipient patterns that only ever receive WI's own diagnostic / smoke-test mail
+ * (multi-server matrix, internal preflight tests) — never real participants or leads.
+ *
+ * @return string[] PCRE patterns (with delimiters).
+ */
+function wi_mail_health_diagnostic_recipient_patterns() {
+	return (array) apply_filters(
+		'wi_mail_health_diagnostic_recipient_patterns',
+		array(
+			'/wi-smoke/i',
+			'/litespeed-matrix/i',
+			'/@webinarignition\.com$/i',
+		)
+	);
+}
+
+/**
+ * Whether a "recipients failed" mail error only names known diagnostic test
+ * addresses. A bounce for a fake smoke-test inbox is not proof that the mail
+ * system is broken for real participants.
+ *
+ * @param string $message Raw error message from wp_mail_failed.
+ * @return bool
+ */
+function wi_mail_health_is_diagnostic_recipient_failure( $message ) {
+	$message = (string) $message;
+	if ( '' === $message || ! preg_match( '/recipients?\s+failed|recipient\s+address\s+rejected/i', $message ) ) {
+		return false;
+	}
+	if ( ! preg_match_all( '/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/i', $message, $matches ) ) {
+		return false;
+	}
+	$patterns = wi_mail_health_diagnostic_recipient_patterns();
+	foreach ( $matches[0] as $email ) {
+		$is_diagnostic = false;
+		foreach ( $patterns as $pattern ) {
+			if ( preg_match( $pattern, $email ) ) {
+				$is_diagnostic = true;
+				break;
+			}
+		}
+		if ( ! $is_diagnostic ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Note a recipient-only failure (diagnostic address) without blocking Readiness.
+ *
+ * @param string $message Sanitized failure reason.
+ * @return void
+ */
+function wi_mail_health_note_recipient_failure( $message ) {
+	wi_mail_health_set(
+		array(
+			'last_recipient_error'    => $message,
+			'last_recipient_error_ts' => time(),
+		)
+	);
+}
+
+/**
+ * wp_mail_failed handler — records the last hard mail error, unless it only
+ * affects a known diagnostic recipient (WI's own smoke-test addresses).
  *
  * @param WP_Error $error Error from wp_mail.
  * @return void
@@ -271,6 +339,12 @@ function wi_mail_health_on_failed( $error ) {
 	if ( strlen( $message ) > 300 ) {
 		$message = substr( $message, 0, 300 ) . '…';
 	}
+
+	if ( wi_mail_health_is_diagnostic_recipient_failure( $message ) ) {
+		wi_mail_health_note_recipient_failure( $message );
+		return;
+	}
+
 	wi_mail_health_set(
 		array(
 			'last_error' => $message,
@@ -279,6 +353,18 @@ function wi_mail_health_on_failed( $error ) {
 	);
 }
 add_action( 'wp_mail_failed', 'wi_mail_health_on_failed', 20, 1 );
+
+/**
+ * wp_mail_succeeded handler (WP 5.9+) — clears a stale hard error once any
+ * mail actually goes out, and stamps last_success_ts (plugin-agnostic: fires
+ * for every wp_mail() call regardless of which wrapper/SMTP plugin sent it).
+ *
+ * @return void
+ */
+function wi_mail_health_on_succeeded() {
+	wi_mail_health_record_send_result( true );
+}
+add_action( 'wp_mail_succeeded', 'wi_mail_health_on_succeeded', 20, 0 );
 
 /**
  * Clear a previously recorded hard error (e.g. after a successful manual test).
@@ -355,6 +441,17 @@ function wi_mail_health_record_send_result( $ok ) {
 		if ( false !== get_transient( 'wi_mail_consec_fail' ) ) {
 			delete_transient( 'wi_mail_consec_fail' );
 		}
+		$state = wi_mail_health_get();
+		if ( '' !== $state['last_error'] ) {
+			wi_mail_health_set(
+				array(
+					'last_error'      => '',
+					'error_ts'        => 0,
+					'last_success_ts' => time(),
+				)
+			);
+			wi_mail_health_purge_preflight_cache();
+		}
 		return;
 	}
 
@@ -382,7 +479,35 @@ function wi_mail_health_record_send_result( $ok ) {
  * @return array{status:string,text:string,grayed:bool,heuristic_ok:bool,key:string}
  */
 function wi_mail_health_resolve() {
-	$state   = wi_mail_health_get();
+	$state = wi_mail_health_get();
+
+	// Self-heal: errors stored before diagnostic-recipient classification existed.
+	if ( ! empty( $state['last_error'] ) && wi_mail_health_is_diagnostic_recipient_failure( $state['last_error'] ) ) {
+		wi_mail_health_note_recipient_failure( $state['last_error'] );
+		wi_mail_health_set(
+			array(
+				'last_error' => '',
+				'error_ts'   => 0,
+			)
+		);
+		$state = wi_mail_health_get();
+	}
+
+	// Superseded: error is >24h old, no wp_mail_succeeded fired since (e.g. an SMTP
+	// plugin's own retry queue resent it outside wp_mail()), but its own delivery log
+	// shows no fresh failures either — treat the stale error as resolved.
+	if ( ! empty( $state['last_error'] ) && ( time() - (int) $state['error_ts'] ) > DAY_IN_SECONDS ) {
+		if ( empty( wi_mail_health_recent_delivery_failures() ) ) {
+			wi_mail_health_set(
+				array(
+					'last_error' => '',
+					'error_ts'   => 0,
+				)
+			);
+			$state = wi_mail_health_get();
+		}
+	}
+
 	$staging = wi_mail_health_is_staging_like();
 
 	// 2. Hard error overrides everything.
@@ -456,12 +581,14 @@ function wi_mail_health_resolve() {
 		);
 	}
 
-	// Admin-confirmed round-trip — yellow only when effective From email drifted since last confirm.
+	// Admin-confirmed round-trip — yellow only when the effective From email actually
+	// changed, or when SMTP/plugin infra changed. These get separate messaging: an
+	// infra-only change (e.g. FluentSMTP settings screen re-saved) does not invalidate
+	// the spam-score signature, so it must not fire wi_mail_effective_from_drift.
 	if ( $state['verified'] ) {
 		$effective     = function_exists( 'wi_mail_resolve_effective_from' ) ? wi_mail_resolve_effective_from() : array( 'email' => '', 'name' => '', 'reply_to' => '' );
 		$current_email = strtolower( sanitize_email( (string) $effective['email'] ) );
 		$stored_email  = strtolower( sanitize_email( (string) $state['effective_from_email'] ) );
-		$drift         = false;
 
 		if ( '' === $stored_email && '' !== $current_email ) {
 			wi_mail_health_set(
@@ -470,32 +597,20 @@ function wi_mail_health_resolve() {
 					'identity_fingerprint' => wi_mail_health_identity_fingerprint(),
 				)
 			);
-			$state         = wi_mail_health_get();
-			$stored_email  = $current_email;
+			$state        = wi_mail_health_get();
+			$stored_email = $current_email;
 		}
 
-		if ( '' !== $stored_email && '' !== $current_email && $stored_email !== $current_email ) {
-			$drift = true;
-		}
-		if ( ! $drift && ! empty( $state['needs_retest'] ) ) {
-			$reason = (string) ( $state['needs_retest_reason'] ?? '' );
-			if ( 'infra' === $reason ) {
-				$drift = true;
-			} elseif ( 'identity' === $reason ) {
-				if ( '' !== $stored_email && '' !== $current_email && $stored_email !== $current_email ) {
-					$drift = true;
-				} else {
-					wi_mail_health_set(
-						array(
-							'needs_retest'        => false,
-							'needs_retest_reason' => '',
-						)
-					);
-				}
-			}
-		}
-		if ( $drift ) {
+		$identity_drift = ( '' !== $stored_email && '' !== $current_email && $stored_email !== $current_email );
+
+		if ( $identity_drift ) {
 			wi_mail_health_maybe_fire_from_drift();
+			wi_mail_health_set(
+				array(
+					'needs_retest'        => false,
+					'needs_retest_reason' => '',
+				)
+			);
 			return array(
 				'status'       => 'yellow',
 				'text'         => __( 'Sender email changed since your last confirmed test — click Test mail sending to verify delivery.', 'webinar-ignition' ),
@@ -505,12 +620,32 @@ function wi_mail_health_resolve() {
 			);
 		}
 
+		if ( ! empty( $state['needs_retest'] ) ) {
+			$reason = (string) ( $state['needs_retest_reason'] ?? '' );
+			if ( 'infra' === $reason ) {
+				return array(
+					'status'       => 'yellow',
+					'text'         => __( 'SMTP/mail plugin settings changed — a delivery re-test is recommended. Your spam score stays valid since the sender email did not change.', 'webinar-ignition' ),
+					'grayed'       => false,
+					'heuristic_ok' => false,
+					'key'          => 'needs_retest_infra',
+				);
+			}
+			// Reason was 'identity' but the email actually matches (e.g. a reverted change) — clear the stale flag.
+			wi_mail_health_set(
+				array(
+					'needs_retest'        => false,
+					'needs_retest_reason' => '',
+				)
+			);
+		}
+
 		$text = __( 'Mail sending is verified — a test email was received and confirmed.', 'webinar-ignition' );
 		if ( ! empty( $state['verified_ts'] ) ) {
 			$text .= ' ' . sprintf(
 				/* translators: %s: human-readable time span from human_time_diff(). */
 				__( 'Last confirmed %s ago.', 'webinar-ignition' ),
-				human_time_diff( (int) $state['verified_ts'], time() )
+				WebinarignitionManager::webinarignition_human_time_diff( (int) $state['verified_ts'], time() )
 			);
 		}
 		$text .= ' ' . __( 'Re-test only when the from email address changes.', 'webinar-ignition' );
@@ -619,6 +754,7 @@ add_action( 'wp_ajax_wi_preflight_mail_test_send', 'wi_ajax_preflight_mail_test_
  */
 function wi_mail_health_purge_preflight_cache() {
 	global $wpdb;
+	delete_transient( 'wi_mail_delivery_failures_24h' );
 	$like = $wpdb->esc_like( '_transient_wi_preflight_' ) . '%';
 	$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
 	if ( is_array( $names ) ) {
@@ -716,7 +852,9 @@ add_action( 'update_option_webinarignition_email_templates_from_email', 'wi_mail
 
 
 /**
- * Mark verified mail state stale when SMTP plugin option changes.
+ * Mark verified mail state stale when an SMTP plugin option changes. Only treated as
+ * an identity change (invalidates spam score) when the effective From email itself
+ * moved; otherwise it is infra-only (re-test recommended, spam score stays valid).
  *
  * @param mixed $old_value Old option value.
  * @param mixed $new_value New option value.
@@ -726,10 +864,115 @@ function wi_mail_health_on_smtp_option_update( $old_value, $new_value ) {
 	if ( $old_value === $new_value ) {
 		return;
 	}
+	$state         = wi_mail_health_get();
+	$stored_email  = strtolower( sanitize_email( (string) $state['effective_from_email'] ) );
+	$effective     = function_exists( 'wi_mail_resolve_effective_from' ) ? wi_mail_resolve_effective_from() : array( 'email' => '' );
+	$current_email = strtolower( sanitize_email( (string) ( $effective['email'] ?? '' ) ) );
+
+	if ( '' !== $stored_email && '' !== $current_email && $stored_email !== $current_email ) {
+		wi_mail_health_mark_identity_stale();
+		return;
+	}
 	wi_mail_health_mark_infra_stale();
 }
 
 foreach ( wi_mail_health_smtp_option_keys() as $wi_smtp_opt_key ) {
 	add_action( 'update_option_' . $wi_smtp_opt_key, 'wi_mail_health_on_smtp_option_update', 10, 2 );
 }
+
+/**
+ * Recent mail delivery failures reported by SMTP/mail plugins (plugin-agnostic).
+ * Adapters hook into the 'wi_mail_delivery_recent_failures' filter and append their
+ * own log rows; diagnostic-only recipients (WI's own smoke tests) are excluded.
+ *
+ * @param int $hours Lookback window in hours.
+ * @param int $limit Max rows per adapter.
+ * @return array<int,array{recipient:string,created_at:int,source:string}>
+ */
+function wi_mail_health_recent_delivery_failures( $hours = 24, $limit = 5 ) {
+	$hours = max( 1, (int) $hours );
+	$limit = max( 1, (int) $limit );
+
+	$cache_key = 'wi_mail_delivery_failures_24h';
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+
+	$failures = (array) apply_filters( 'wi_mail_delivery_recent_failures', array(), $hours, $limit );
+	set_transient( $cache_key, $failures, 5 * MINUTE_IN_SECONDS );
+	return $failures;
+}
+
+/**
+ * Extract recipient email addresses from FluentSMTP's serialized `to` log column.
+ *
+ * @param string $raw Serialized value, e.g. serialize( array( array( 'email' => '…' ) ) ).
+ * @return string[]
+ */
+function wi_mail_health_fluentsmtp_extract_recipients( $raw ) {
+	if ( ! is_string( $raw ) || '' === $raw ) {
+		return array();
+	}
+	$data = @unserialize( $raw, array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- FluentSMTP's own log payload, not request input.
+	if ( ! is_array( $data ) ) {
+		return is_email( $raw ) ? array( $raw ) : array();
+	}
+	$emails = array();
+	foreach ( $data as $entry ) {
+		if ( is_array( $entry ) && ! empty( $entry['email'] ) ) {
+			$emails[] = (string) $entry['email'];
+		} elseif ( is_string( $entry ) && is_email( $entry ) ) {
+			$emails[] = $entry;
+		}
+	}
+	return $emails;
+}
+
+/**
+ * FluentSMTP adapter for 'wi_mail_delivery_recent_failures' — reads its own failed-log
+ * rows (table `{prefix}fsmpt_email_logs`) from the last $hours, skipping diagnostic
+ * test recipients so real delivery problems are not masked by WI's own smoke tests.
+ *
+ * @param array<int,array<string,mixed>> $failures Failures collected so far.
+ * @param int                            $hours    Lookback window in hours.
+ * @param int                            $limit    Max rows to add.
+ * @return array<int,array<string,mixed>>
+ */
+function wi_mail_health_fluentsmtp_recent_failures( $failures, $hours, $limit ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'fsmpt_email_logs';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+		return $failures;
+	}
+
+	$since = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, (int) $hours ) * HOUR_IN_SECONDS ) );
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from $wpdb->prefix, not user input; `to`/`from` need backticks (reserved words).
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT `to`, created_at FROM `{$table}` WHERE status = 'failed' AND created_at > %s ORDER BY created_at DESC LIMIT %d",
+			$since,
+			max( 1, (int) $limit )
+		)
+	);
+	if ( ! is_array( $rows ) ) {
+		return $failures;
+	}
+
+	foreach ( $rows as $row ) {
+		$recipients = wi_mail_health_fluentsmtp_extract_recipients( isset( $row->to ) ? (string) $row->to : '' );
+		foreach ( $recipients as $recipient ) {
+			if ( wi_mail_health_is_diagnostic_recipient_failure( 'recipients failed: ' . $recipient ) ) {
+				continue;
+			}
+			$failures[] = array(
+				'recipient'  => sanitize_text_field( $recipient ),
+				'created_at' => strtotime( (string) $row->created_at ),
+				'source'     => 'fluentsmtp',
+			);
+		}
+	}
+	return $failures;
+}
+add_filter( 'wi_mail_delivery_recent_failures', 'wi_mail_health_fluentsmtp_recent_failures', 10, 3 );
 

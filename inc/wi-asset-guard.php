@@ -57,7 +57,6 @@ if ( ! class_exists( 'WI_Asset_Guard' ) ) {
 			'webinarignition',
 			'wi_',
 			'wi-',
-			'webinar-hcr',
 			'socket-io',
 		);
 

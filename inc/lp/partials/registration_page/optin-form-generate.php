@@ -30,20 +30,69 @@ $webinar_user_email = '';
 $applang = $webinar_data->webinar_lang;
 global $webinarignition_shortcode_params;
 
+$wi_admin_registration_test_prefill = is_user_logged_in()
+	&& current_user_can( 'activate_plugins' )
+	&& isset( $_GET['artest'] )
+	&& '1' === (string) wp_unslash( $_GET['artest'] );
+$wi_host_profile_registration_prefill = is_user_logged_in()
+	&& function_exists( 'wi_is_host_wp_profile_cta_context' )
+	&& wi_is_host_wp_profile_cta_context( $webinar_data );
+$wi_registration_query_prefill_allowed = isset( $_GET['register-now'] ) || $wi_admin_registration_test_prefill || $wi_host_profile_registration_prefill;
 
 // Only get the required values from INPUT_GET
-if ( isset( $_GET['login'] )&& isset( $_GET['e'] ) && wp_validate_boolean( $_GET['login'] ) ) { // phpcs:ignore
-    $email = trim( sanitize_text_field( $_GET['e'] ) );
+if ( $wi_registration_query_prefill_allowed && isset( $_GET['login'] )&& isset( $_GET['e'] ) && wp_validate_boolean( $_GET['login'] ) ) { // phpcs:ignore
+    $maybe_email = trim( sanitize_text_field( wp_unslash( $_GET['e'] ) ) );
+    if ( ! function_exists( 'wi_is_cta_placeholder_literal' ) || ! wi_is_cta_placeholder_literal( $maybe_email ) ) {
+        $email = $maybe_email;
+    }
 }
 
-$webinar_user_email = ( isset( $_GET['email'] ) && ! empty( $_GET['email'] ) ) ? trim( sanitize_text_field( $_GET['email'] ) ) : '';
-$user_last_name = ( isset( $_GET['ln'] ) && ! empty( $_GET['ln'] ) ) ? trim( sanitize_text_field( $_GET['ln'] ) ) : '';
-$user_salutation = ( isset( $_GET['sal'] ) && ! empty( $_GET['sal'] ) ) ? trim( sanitize_text_field( $_GET['sal'] ) ) : '';
-$user_reason = ( isset( $_GET['r'] ) && ! empty( $_GET['r'] ) ) ? trim( sanitize_text_field( $_GET['r'] ) ) : '';
-$user_full_name = ( isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) ? trim( sanitize_text_field( $_GET['first'] ) ) : '';
+$webinar_user_email = ( $wi_registration_query_prefill_allowed && isset( $_GET['email'] ) && ! empty( $_GET['email'] ) ) ? trim( sanitize_text_field( $_GET['email'] ) ) : '';
+$user_last_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['ln'] ) && ! empty( $_GET['ln'] ) ) ? trim( sanitize_text_field( $_GET['ln'] ) ) : '';
+$user_salutation = ( $wi_registration_query_prefill_allowed && isset( $_GET['sal'] ) && ! empty( $_GET['sal'] ) ) ? trim( sanitize_text_field( $_GET['sal'] ) ) : '';
+$user_reason = ( $wi_registration_query_prefill_allowed && isset( $_GET['r'] ) && ! empty( $_GET['r'] ) ) ? trim( sanitize_text_field( $_GET['r'] ) ) : '';
+$user_full_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) ? trim( sanitize_text_field( $_GET['first'] ) ) : '';
 $user_full_name = is_email( $webinar_user_email ) ? $user_full_name : base64_decode( $user_full_name );
 $webinar_user_email = is_email( $webinar_user_email ) ? $webinar_user_email : base64_decode( $webinar_user_email );
-$user_full_name = $user_full_name != '' && isset($user_full_name) ? $user_full_name : (isset($_GET['n']) ? $_GET['n'] : '');
+$wi_maybe_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['n'] ) ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['n'] ) ) ) : '';
+if ( '' !== $wi_maybe_name && ( ! function_exists( 'wi_is_cta_placeholder_literal' ) || ! wi_is_cta_placeholder_literal( $wi_maybe_name ) ) ) {
+	$user_full_name = $wi_maybe_name;
+}
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) ) {
+	if ( wi_is_cta_placeholder_literal( $user_reason ) ) {
+		$user_reason = '';
+	}
+	if ( wi_is_cta_placeholder_literal( $webinar_user_email ) ) {
+		$webinar_user_email = '';
+	}
+}
+
+if ( function_exists( 'wi_lead_row_from_participant_session' ) ) {
+	$wi_optin_session_lead = wi_lead_row_from_participant_session( $webinar_data );
+	if ( is_object( $wi_optin_session_lead ) ) {
+		if ( '' === $webinar_user_email && ! empty( $wi_optin_session_lead->email ) ) {
+			$webinar_user_email = sanitize_email( (string) $wi_optin_session_lead->email );
+			$email              = $webinar_user_email;
+		}
+		if ( '' === $user_full_name && ! empty( $wi_optin_session_lead->name ) ) {
+			$user_full_name = sanitize_text_field( (string) $wi_optin_session_lead->name );
+		}
+		if ( function_exists( 'wi_cta_load_lead_regform_meta' ) ) {
+			$wi_optin_session_meta = wi_cta_load_lead_regform_meta( $wi_optin_session_lead, $webinar_data );
+			if ( is_array( $wi_optin_session_meta ) ) {
+				if ( '' === $user_reason && function_exists( 'wi_lead_regform_field_value' ) ) {
+					$user_reason = wi_lead_regform_field_value( $wi_optin_session_meta, 'optReason' );
+				}
+				if ( '' === $user_last_name && function_exists( 'wi_lead_regform_field_value' ) ) {
+					$user_last_name = wi_lead_regform_field_value( $wi_optin_session_meta, 'optLName' );
+				}
+				if ( '' === $user_salutation && function_exists( 'wi_lead_regform_field_value' ) ) {
+					$user_salutation = wi_lead_regform_field_value( $wi_optin_session_meta, 'optSalutation' );
+				}
+			}
+		}
+	}
+}
 
 
 $order_id = WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && 
@@ -54,7 +103,7 @@ if ( $order_id ) {
     $disable_reg_fields = true;
 	$paid_check = true;
     $user = WebinarignitionManager::webinarignition_get_user_from_wc_order_id();
-} elseif ( is_user_logged_in() ) {
+} elseif ( is_user_logged_in() && ! ( function_exists( 'wi_has_real_participant_session' ) && wi_has_real_participant_session( $webinar_data ) ) ) {
     $user = wp_get_current_user();
 }
 
@@ -145,20 +194,26 @@ if ( ! empty( $user ) ) {
 $user_first_name = $user_first_name != '' ? $user_first_name : $user_full_name;
 
 
-//applicable for logged in users
-if( is_user_logged_in() && current_user_can('activate_plugins') ) {
+// Admin-only AR tests need unique sample data; normal admin previews should match visitors.
+if( $wi_admin_registration_test_prefill ) {
 			
 
 	// Manually format date and time
 	$todays_date = wp_date( 'mdY', time() ); // Format: mmddyyyy
 	$todays_time = current_time('Hi');  // Format: 24-hour time without colon (e.g., 0000)
 
-	// Get and sanitize the website URL
-	$website_url = str_replace('http://', '', get_site_url()); // Remove http
-	$website_url = str_replace('https://', '', $website_url);  // Remove https
+	$wi_test_email_domain = 'gmail.com';
+	$wi_admin_email = get_option( 'admin_email' );
+	if ( is_email( $wi_admin_email ) ) {
+		$wi_admin_email_parts = explode( '@', $wi_admin_email );
+		$wi_admin_email_domain = strtolower( (string) end( $wi_admin_email_parts ) );
+		if ( '' !== $wi_admin_email_domain && false === strpos( $wi_admin_email_domain, 'example.' ) && ( ! function_exists( 'checkdnsrr' ) || checkdnsrr( $wi_admin_email_domain, 'MX' ) ) ) {
+			$wi_test_email_domain = $wi_admin_email_domain;
+		}
+	}
 
-	// Create a unique webinar user email using the sanitized time, date, and URL
-	$webinar_user_email = "{$todays_time}-{$todays_date}@{$website_url}";
+	// Create a unique AR-test identity without using the staging site's no-MX domain.
+	$webinar_user_email = "{$todays_time}-{$todays_date}@{$wi_test_email_domain}";
 	$user_first_name = "{$todays_time}-{$todays_date}";
 	$user_full_name = "{$todays_time}-{$todays_date}";
 } else {
@@ -169,9 +224,9 @@ $WPreadOnlyMethod = 'wp_readonly';
 if ( ! function_exists( $WPreadOnlyMethod ) ) {
     $WPreadOnlyMethod = 'readonly';
 }
-if ( isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
+if ( $wi_registration_query_prefill_allowed && isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['n'] ) );
-} elseif ( isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) {
+} elseif ( $wi_registration_query_prefill_allowed && isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['first'] ) );
 }
 ?>
@@ -187,7 +242,7 @@ if ( isset( $_GET['n'] ) && ! empty( $_GET['n'] ) ) {
 
 
 <?php
-$webinar_user_email = ( isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( sanitize_text_field( $_GET['e'] ) ) : $webinar_user_email;
+$webinar_user_email = ( $wi_registration_query_prefill_allowed && isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( sanitize_text_field( $_GET['e'] ) ) : $webinar_user_email;
 if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
     $alreadyAddedFields = array();
     $wi_showingGDPRHeading = false;
@@ -277,7 +332,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							id="optName"
 							name="optName"
 							placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter your full name', 'webinar-ignition' ) );
+								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your name', 'user_journey', 'webinar-ignition' ) );
 								echo $required ? '*' : '';
 							?>"
 							value="<?php echo esc_html( $user_full_name ); ?>" 
@@ -313,7 +368,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							id="optName" 
 							name="optName" 
 							placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_name, __( 'Enter your first name', 'webinar-ignition' ) );
+								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your first name', 'user_journey', 'webinar-ignition' ) );
 							?>"
 							value="<?php echo esc_html( $user_first_name ); ?>" 
 							autocomplete="off"
@@ -322,7 +377,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							<?php endif; ?>
 						
 						>
-						<span id="firstNameError" class="wi-error-message" role="alert" >
+						<span id="firstNameError" class="wi-error-message" role="alert" aria-live="assertive" style="display:none;">
 							<?php esc_html_e( 'First name required', 'webinar-ignition' ); ?>
 						</span>
 					</div>
@@ -1095,9 +1150,15 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 //     echo '</div>';
 // }
 if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data->lp_optin_button ) ) {
-	switch_to_locale( $webinar_data->webinar_lang );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	$wi_btn_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
+	if ( '' !== $wi_btn_locale && function_exists( 'switch_to_locale' ) ) {
+		switch_to_locale( $wi_btn_locale );
+	}
+	$wi_btn_mo = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_mofile_for_locale( $webinar_data->webinar_lang ) : '';
+	if ( '' !== $wi_btn_mo ) {
+		unload_textdomain( 'webinar-ignition', true );
+		load_textdomain( 'webinar-ignition', $wi_btn_mo );
+	}
 	// Opt-in fill: explicit dashboard color wins; else FSE uses theme primary + #6bba40 CSS fallback; legacy uses ss/lp_css fallback.
 	$btn_color_raw          = isset( $webinar_data->lp_optin_btn_color ) ? $webinar_data->lp_optin_btn_color : '';
 	$has_custom_optin_color = function_exists( 'webinarignition_lp_optin_btn_color_is_effective' )
@@ -1127,7 +1188,13 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wi-optin-submit<?php echo esc_attr( $wi_optin_fse_classes ); ?>"
 	<?php echo wp_kses_post($button_style); ?>
     <?php echo wp_kses_post($button_onmouseover); ?>
-    <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><?php echo isset($webinar_data->lp_optin_btn) ? wp_kses_post(webinarignition_display( $webinar_data->lp_optin_btn, esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ) )) : esc_html( __( 'Register For The Webinar', 'webinar-ignition' ) ); ?>
+    <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><?php
+	if ( isset( $webinar_data->lp_optin_btn ) ) {
+		webinarignition_display( $webinar_data->lp_optin_btn, esc_html( _x( 'Register now', 'user_journey', 'webinar-ignition' ) ) );
+	} else {
+		echo esc_html_x( 'Register now', 'user_journey', 'webinar-ignition' );
+	}
+	?>
     </span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
 
     <?php
@@ -1148,15 +1215,15 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 		}
 	?>
 >
-	<?php 
-		echo isset( $webinar_data->lp_optin_spam ) 
-			? wp_kses_post( 
-				webinarignition_display( 
-					$webinar_data->lp_optin_spam, 
-					esc_html__( 'Your data is safe with us', 'webinar-ignition' ) 
-				) 
-			) 
-			: esc_html__( '* Your data is safe with us *', 'webinar-ignition' ); 
+	<?php
+	if ( isset( $webinar_data->lp_optin_spam ) ) {
+		webinarignition_display(
+			$webinar_data->lp_optin_spam,
+			esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' )
+		);
+	} else {
+		esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
+	}
 	?>
 </div>
 

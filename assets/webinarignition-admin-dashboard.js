@@ -101,6 +101,37 @@ jQuery(document).ready(function ($) {
 
 		// js code here
 		let wp_nonce = WEBINARIGNITION.nonce;
+		function wiConsoleCanDeleteLeads() {
+			var $console = $('#webinarignition_console');
+			if ($console.length) {
+				var flag = $console.attr('data-can-delete-leads');
+				if (flag === 'true') {
+					return true;
+				}
+				if ($console.data('can-delete-leads') === true) {
+					return true;
+				}
+			}
+			return !!(window.WEBINARIGNITION && WEBINARIGNITION.can_delete_leads === true);
+		}
+		function wiConsoleAjaxErrorMessage(xhr, fallback) {
+			if (xhr && xhr.responseJSON && xhr.responseJSON.data) {
+				if (xhr.responseJSON.data.message) {
+					return xhr.responseJSON.data.message;
+				}
+				if (typeof xhr.responseJSON.data === 'string') {
+					return xhr.responseJSON.data;
+				}
+			}
+			return fallback || 'Something went wrong';
+		}
+		function wiConsoleLeadDeleteNonce() {
+			var $console = $('#webinarignition_console');
+			return wp_nonce
+				|| ($console.length ? $console.data('ajax-nonce') : '')
+				|| (window.WEBINARIGNITION && WEBINARIGNITION.nonce)
+				|| '';
+		}
 		let webinar_id = "";
 		var $ar_settings = $("#ar-settings");
 		var $form_builder = $("#wi-form-builder");
@@ -374,7 +405,7 @@ jQuery(document).ready(function ($) {
 			if (WEBINARIGNITION.url && WEBINARIGNITION.url.webinars_list) {
 				return WEBINARIGNITION.url.webinars_list;
 			}
-			return (WEBINARIGNITION.url.admin_page || WEBINARIGNITION.url.dashboard) + '&webinars';
+			return (WEBINARIGNITION.url.admin_page || WEBINARIGNITION.url.dashboard);
 		}
 
 		function wi_dashboardUrlAfterCreate(campaignId) {
@@ -540,26 +571,38 @@ jQuery(document).ready(function ($) {
 			// DELETE all LEAD
 			jQuery(document).ready(function($) {
 				$("#live_delete").on("click", function (e) {
-					e.preventDefault(); 
+					e.preventDefault();
+					if (!wiConsoleCanDeleteLeads()) {
+						alert(WEBINARIGNITION.translations.del_leads_admin_only || 'Only a site administrator can delete registrants. You can still import leads.');
+						return false;
+					}
+					var confirmMsg = WEBINARIGNITION.translations.del_all_leads_confirmation || 'Delete all registrants? This cannot be undone.';
+					if (!confirm(confirmMsg)) {
+						return false;
+					}
 					webinar_id = $('input[name="webinarignition_webinar_id"]').val();
 					$.ajax({
-						url: ajaxurl, 
+						url: ajaxurl,
 						type: 'POST',
+						dataType: 'json',
 						data: {
-							action: 'webinarignition_all_lead_delete', 
-							id: webinar_id
+							action: 'webinarignition_all_lead_delete',
+							id: webinar_id,
+							security: wiConsoleLeadDeleteNonce()
 						},
 						success: function(response) {
-							if(response.success){
-								alert('leads deleted successfully');
-							window.location.reload();
+							if (response && response.success) {
+								window.location.reload();
+								return;
 							}
+							var msg = (response && response.data && response.data.message) ? response.data.message : 'Something went wrong';
+							alert(msg);
 						},
-						error: function(xhr, status, error) {
-							alert('Error: ' + error);
+						error: function(xhr) {
+							alert(wiConsoleAjaxErrorMessage(xhr, 'Something went wrong'));
 						}
 					});
-			
+
 					return false;
 				});
 			});
@@ -799,13 +842,17 @@ jQuery(document).ready(function ($) {
 			}
 			// DELETE LEAD
 			$(".delete_lead").on("click", function () {
+				if (!wiConsoleCanDeleteLeads()) {
+					alert(WEBINARIGNITION.translations.del_leads_admin_only || 'Only a site administrator can delete registrants. You can still import leads.');
+					return false;
+				}
 				$ID = $(this).attr("lead_id");
 				webinar_id = $('input[name="webinarignition_webinar_id"]').val();
 				webinarignition_confirmation2($ID, webinar_id );
-	
+
 				return false;
 			});
-	
+
 			function webinarignition_confirmation2($LEAD, $webinar_id) {
 				var answer = confirm(WEBINARIGNITION.translations.delete_lead_confirm);
 				if (answer) {
@@ -813,11 +860,18 @@ jQuery(document).ready(function ($) {
 						action: "webinarignition_delete_lead",
 						id: "" + $LEAD + "",
 						webinar_id: "" + $webinar_id + "",
-						security: wp_nonce,
+						security: wiConsoleLeadDeleteNonce(),
 					};
-	
+
 					$.post(ajaxurl, data, function (results) {
-						$("#table_lead_" + $LEAD).fadeOut("fast");
+						if (results && results.success) {
+							$("#table_lead_" + $LEAD).fadeOut("fast");
+							return;
+						}
+						var msg = (results && results.data && results.data.message) ? results.data.message : 'Something went wrong';
+						alert(msg);
+					}).fail(function (xhr) {
+						alert(wiConsoleAjaxErrorMessage(xhr, 'Something went wrong'));
 					});
 				} else {
 				}
@@ -951,7 +1005,294 @@ jQuery(document).ready(function ($) {
 		// --------------------------------------------------------------------------------------
 		// fix :: global save
 		// --------------------------------------------------------------------------------------
-		window.webinarignition_saveIt = function (cbf) {
+		function wiGetTranslation(key, fallback) {
+			return (typeof WEBINARIGNITION !== "undefined" && WEBINARIGNITION.translations && WEBINARIGNITION.translations[key]) ? WEBINARIGNITION.translations[key] : fallback;
+		}
+
+		function wiSaveButtonTarget($btn) {
+			var $target = $btn.is("a") ? $btn : $btn.children("a").first();
+			return $target.length ? $target : $btn;
+		}
+
+		function wiSetSaveButtonsState(state, $source) {
+			var $buttons = $(".saveIt, .weDashSave");
+			if ($source && $source.length) {
+				$buttons = $buttons.add($source);
+			}
+			$buttons.each(function () {
+				var $btn = $(this);
+				var $target = wiSaveButtonTarget($btn);
+				if (!$btn.data("wi-save-original-html")) {
+					$btn.data("wi-save-original-html", $target.html());
+				}
+				if (state === "saving") {
+					$btn.addClass("wi-save-busy").attr("aria-busy", "true");
+					$target.html('<i class="icon-refresh wi-save-spin" aria-hidden="true"></i> ' + wiGetTranslation("save_saving", "Saving..."));
+				} else if (state === "saved") {
+					$btn.removeClass("wi-save-busy").addClass("wi-save-saved").removeAttr("aria-busy");
+					$target.html('<i class="icon-ok" aria-hidden="true"></i> ' + wiGetTranslation("save_saved", "Saved"));
+					window.setTimeout(function () {
+						wiSetSaveButtonsState("idle", $source);
+					}, 1400);
+				} else {
+					$btn.removeClass("wi-save-busy wi-save-saved").removeAttr("aria-busy");
+					if ($btn.data("wi-save-original-html")) {
+						$target.html($btn.data("wi-save-original-html"));
+					}
+				}
+			});
+		}
+
+		function wiGetPostSaveReloadTarget() {
+			var target = { tab: "tab2", section: "we_edit_webinar_video" };
+			if (typeof isLocalStorageAvailable === "function" && isLocalStorageAvailable()) {
+				var marker = wiStorageUtil.get("wi_reopen_after_save");
+				wiStorageUtil.remove("wi_reopen_after_save");
+				if (marker && typeof marker === "object") {
+					target.tab = marker.tab || target.tab;
+					target.section = marker.section || target.section;
+				}
+			}
+			return target;
+		}
+
+		function wiGetCurrentDeepLinkState() {
+			var tab = window.wiActiveTab || "";
+			if (!tab && typeof isLocalStorageAvailable === "function" && isLocalStorageAvailable()) {
+				tab = wiStorageUtil.get("wi_LastOpenedTab") || "tab1";
+			}
+			var section = "";
+			var $openHead = $(".editableSectionHeading.editableSectionHeading_open").first();
+			if ($openHead.length) {
+				section = $openHead.attr("editsection") || "";
+			}
+			if (!section && typeof isLocalStorageAvailable === "function" && isLocalStorageAvailable()) {
+				section = wiStorageUtil.get("wi_lastOpenedSection") || "";
+			}
+			return { tab: tab || "tab1", section: section };
+		}
+
+		function wiStashReopenAfterSaveFromUi() {
+			if (typeof isLocalStorageAvailable !== "function" || !isLocalStorageAvailable()) {
+				return;
+			}
+			var state = wiGetCurrentDeepLinkState();
+			if (state.tab && state.section) {
+				wiStorageUtil.set("wi_reopen_after_save", { tab: state.tab, section: state.section });
+			}
+		}
+
+		function wiValueFromName(data, name) {
+			var parts = [];
+			String(name).replace(/([^\[\]]+)/g, function (match) {
+				parts.push(match);
+			});
+			if (!parts.length) {
+				return undefined;
+			}
+			var value = data;
+			for (var i = 0; i < parts.length; i++) {
+				if (value == null || typeof value === "undefined") {
+					return undefined;
+				}
+				value = value[parts[i]];
+			}
+			return value;
+		}
+
+		function wiToHtmlDate(value) {
+			value = String(value || "");
+			var m = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+			return m ? (m[3] + "-" + m[1] + "-" + m[2]) : value;
+		}
+
+		function wiApplyMailTabAdminNotices(notices, $container) {
+			if (!notices || !notices.length) {
+				return;
+			}
+			if (!$container || !$container.length) {
+				$container = $(".weDashDateInner").first();
+			}
+			if (!$container.length) {
+				return;
+			}
+			$container.find(".wi-mail-tab-notice").remove();
+			var $anchor = $("#wi-renotify-pending-banner");
+			notices.forEach(function (line) {
+				if (!line) {
+					return;
+				}
+				var $notice = $('<div class="notice notice-info inline wi-mail-tab-notice" style="margin:10px 0;padding:10px 14px;font-size:14px;line-height:1.6;"><p style="margin:0;font-size:14px;line-height:1.6;color:#1d2327;"></p></div>');
+				$notice.find("p").text(line);
+				if ($anchor.length) {
+					$anchor.after($notice);
+					$anchor = $notice;
+				} else {
+					$container.prepend($notice);
+					$anchor = $notice;
+				}
+			});
+		}
+
+		function wiApplyRenotifyPendingBanner(saveData) {
+			var $container = $(".weDashDateInner").first();
+			if (!$container.length || !saveData) {
+				return;
+			}
+			$("#wi-renotify-pending-banner").remove();
+			if (!saveData.renotify_pending) {
+				return;
+			}
+			var leadCount = parseInt(saveData.renotify_lead_count, 10) || 0;
+			if (leadCount < 1) {
+				return;
+			}
+			var campaignId = saveData.campaign_id || (saveData.webinar && saveData.webinar.id) || "";
+			var message = saveData.renotify_message || "Event time changed. Reminders are not yet re-sent.";
+			var buttonLabel = saveData.renotify_button || ("Send re-notification to " + leadCount + " registrants now");
+			var $banner = $('<div id="wi-renotify-pending-banner" class="wi-renotify-pending-banner" style="margin:12px 0;padding:12px 16px;background:#fff8e5;border:1px solid #e6c200;border-radius:4px;"></div>');
+			$banner.append('<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#1d2327;"></p>');
+			$banner.find("p").text(message);
+			var $btn = $('<button type="button" class="button button-primary wi-renotify-send-btn" id="wi-send-event-renotify"></button>');
+			$btn.attr("data-campaign-id", campaignId);
+			$btn.attr("data-lead-count", leadCount);
+			$btn.text(buttonLabel);
+			$banner.append($btn);
+			$container.prepend($banner);
+		}
+
+		function wiApplyPostSaveAdminUi(saveData) {
+			if (!saveData || typeof saveData !== "object") {
+				return;
+			}
+			if (saveData.webinar_switch_status) {
+				var status = saveData.webinar_switch_status;
+				$("#webinar_switch").val(status);
+				$(".webinarStatus").removeClass("webinarStatusSelected");
+				$(".webinarStatus").each(function () {
+					var $el = $(this);
+					var linkStatus = $el.attr("data-wi-webinar-switch") || $el.attr("data") || "";
+					if (linkStatus === status) {
+						$el.addClass("webinarStatusSelected");
+					}
+				});
+			}
+			wiApplyRenotifyPendingBanner(saveData);
+			wiApplyMailTabAdminNotices(saveData.admin_notices);
+		}
+
+		function wiIsEmptyEditorHtml(html) {
+			if (html == null) {
+				return true;
+			}
+			var s = String(html).replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+			return !s;
+		}
+
+		function wiGetWebinarSnapshot() {
+			if (!window.WEBINARIGNITION) {
+				return null;
+			}
+			return WEBINARIGNITION.webinar || WEBINARIGNITION.webinar_record || null;
+		}
+
+		function wiGuardLazyEditorSaveValues() {
+			var snap = wiGetWebinarSnapshot();
+			if (!snap) {
+				return;
+			}
+			$("#editApp textarea.wi-lazy-wpeditor").each(function () {
+				var name = this.name || this.id;
+				if (!name) {
+					return;
+				}
+				var serverVal = wiValueFromName(snap, name);
+				if (typeof serverVal !== 'string' || wiIsEmptyEditorHtml(serverVal)) {
+					return;
+				}
+				if (!wiIsEmptyEditorHtml(this.value)) {
+					return;
+				}
+				this.value = serverVal;
+			});
+		}
+
+		function wiHydrateSavedWebinar(data) {
+			if (!data || typeof data !== "object") {
+				return;
+			}
+			$("#editApp").find("select, input, textarea").each(function () {
+				var el = this;
+				var $el = $(el);
+				var name = $el.attr("name");
+				if (!name || name === "security" || name === "action" || name === "id") {
+					return;
+				}
+				var value = wiValueFromName(data, name);
+				if (typeof value === "undefined" && name.slice(-2) === "[]") {
+					value = data[name.slice(0, -2)];
+				}
+				if (typeof value === "undefined" || (value !== null && typeof value === "object" && !Array.isArray(value))) {
+					return;
+				}
+				if (el.type === "checkbox") {
+					if (Array.isArray(value)) {
+						el.checked = value.map(String).indexOf(String(el.value)) !== -1;
+					} else {
+						el.checked = String(value) === String(el.value) || value === true || String(value) === "1" || String(value) === "yes";
+					}
+					return;
+				}
+				if (el.type === "radio") {
+					el.checked = String(value) === String(el.value);
+					return;
+				}
+				if (el.type === "date") {
+					value = wiToHtmlDate(value);
+				}
+				if ($el.is("select") && el.multiple && Array.isArray(value)) {
+					$el.val(value.map(String));
+				} else {
+					$el.val(value == null ? "" : value);
+				}
+				if (el.tagName && el.tagName.toLowerCase() === "textarea" && window.wiSharedEditor && typeof window.wiSharedEditor.setContent === "function") {
+					window.wiSharedEditor.setContent(el.id, value == null ? "" : value);
+				}
+				if (el.tagName && el.tagName.toLowerCase() === "textarea" && window.wiRichTextLite && typeof window.wiRichTextLite.setContent === "function" && el.getAttribute("data-wi-rtl-inited") === "1") {
+					window.wiRichTextLite.setContent(el.id, value == null ? "" : value);
+				} else if (el.tagName && el.tagName.toLowerCase() === "textarea" && window.tinyMCE && tinyMCE.get(el.id)) {
+					tinyMCE.get(el.id).setContent(value == null ? "" : value);
+				}
+			});
+			for (var n = 1; n <= 5; n++) {
+				$("#email_notiff_date_" + n + ", #email_notiff_time_" + n).trigger("change");
+			}
+			$("#webinar_date, #webinar_start_time").trigger("change");
+			if (typeof window.wiMailNotifTab8Refresh === "function") {
+				window.wiMailNotifTab8Refresh();
+			}
+			if (typeof window.wiLoadRegPreviews === "function" && $("#tab9").is(":visible")) {
+				$(".page-preview-frame").removeAttr("src").closest(".page-preview-frame-wrapper").removeClass("wi-preview-loaded");
+				window.wiLoadRegPreviews();
+			}
+			if (WEBINARIGNITION) {
+				WEBINARIGNITION.webinar = data;
+			}
+		}
+
+		window.webinarignition_saveIt = function (cbf, $sourceButton) {
+			if (window.wiSavingInProgress) {
+				return;
+			}
+			window.wiSavingInProgress = true;
+			wiSetSaveButtonsState("saving", $sourceButton);
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.syncAll === "function") {
+				window.wiSharedEditor.syncAll();
+			}
+			if (window.wiRichTextLite && typeof window.wiRichTextLite.syncAll === "function") {
+				window.wiRichTextLite.syncAll();
+			}
+			wiGuardLazyEditorSaveValues();
 			webinarignition_pre_save();
 
 
@@ -1028,7 +1369,8 @@ jQuery(document).ready(function ($) {
 						: "draft";
 					formData.push({ name: "webinar_status", value: webinarStatus });
 
-					$.post(ajaxurl, formData, function (data) {
+					$.post(ajaxurl, formData, null, "json")
+					.done(function (data) {
 						// fix :: dirty-forms :: sync (clean)
 						$(function () {
 							$("form").areYouSure();
@@ -1040,22 +1382,43 @@ jQuery(document).ready(function ($) {
 
 						if (typeof cbf === "function") {
 							cbf(data);
+							window.wiSavingInProgress = false;
+							wiSetSaveButtonsState("saved", $sourceButton);
 						} else {
 							window.onbeforeunload = null;
 							$(window).off("beforeunload");
 							window.onbeforeunload = function () {
 								return null; // return null to avoid pop up
 							};
-
-							location.reload();
-							/**
-							 * After saving when reload the page add an identifier 
-							 * that will help us to notice that user have clicked on the save button on webinar dashboard page.
-							 */
-							const currentUrl = new URL(window.location.href);
-							currentUrl.searchParams.set('webinar_saved', 'true');
-							window.location.href = currentUrl.toString();
+							if (data && data.success && data.data && data.data.reload_required) {
+								window.wiSavingInProgress = false;
+								wiSetSaveButtonsState("saved", $sourceButton);
+								var reloadTarget = wiGetPostSaveReloadTarget();
+								var reloadUrl = new URL(window.location.href);
+								reloadUrl.searchParams.set("wi_tab", reloadTarget.tab);
+								reloadUrl.searchParams.set("wi_section", reloadTarget.section);
+								reloadUrl.searchParams.set("wi_editor", "1");
+								window.setTimeout(function () {
+									window.location.assign(reloadUrl.toString());
+								}, 350);
+								return;
+							}
+							if (data && data.success && data.data && data.data.webinar) {
+								wiHydrateSavedWebinar(data.data.webinar);
+								wiApplyPostSaveAdminUi(data.data);
+								window.wiSavingInProgress = false;
+								wiSetSaveButtonsState("saved", $sourceButton);
+							} else {
+								window.wiSavingInProgress = false;
+								wiSetSaveButtonsState("idle", $sourceButton);
+								wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+							}
 						}
+					})
+					.fail(function () {
+						window.wiSavingInProgress = false;
+						wiSetSaveButtonsState("idle", $sourceButton);
+						wiShowMasterSwitchNotice($( ".saveIt" ).first(), wiGetTranslation("save_error", "Could not save settings."), true);
 					});
 				});
 		};
@@ -1066,13 +1429,25 @@ jQuery(document).ready(function ($) {
 		var nonce = window.WEBINARIGNITION.nonce;
 		var ajax_url = window.WEBINARIGNITION.ajax_url;
 		var webinar = window.WEBINARIGNITION.webinar_record;
+		$(document).on("click", "#wi-100ms-dedicate-shared-room", function (event) {
+			event.preventDefault();
+			if (window.wiSavingInProgress) {
+				return false;
+			}
+			$("#wi_100ms_dedicate_shared_room").val("yes");
+			if (typeof isLocalStorageAvailable === "function" && isLocalStorageAvailable()) {
+				wiStorageUtil.set("wi_reopen_after_save", { tab: "tab2", section: "we_edit_webinar_video" });
+			}
+			window.webinarignition_saveIt(null, $(this));
+			return false;
+		});
 		$( '.saveIt' ).on( 'click', function( event ) {
 			event.preventDefault();
 			if( $( this ).hasClass( 'disabled-date-time' ) ) {
 				alert(save_past_message);
 			}else{
-				var save_button = $( this );
-				webinarignition_saveIt(); 
+				wiStashReopenAfterSaveFromUi();
+				webinarignition_saveIt(null, $( this ));
 			}
 		});
 
@@ -1107,6 +1482,9 @@ jQuery(document).ready(function ($) {
 			}
 			$head.addClass('editableSectionHeading_open');
 			$head.find('.toggleIcon').removeClass('icon-chevron-down').addClass('icon-chevron-up');
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.initInContainer === "function") {
+				window.setTimeout(function () { window.wiSharedEditor.initInContainer(sectionId); }, 250);
+			}
 			if (typeof isLocalStorageAvailable === 'function' && isLocalStorageAvailable()) {
 				wiStorageUtil.set('wi_lastOpenedSection', sectionId);
 			}
@@ -1152,11 +1530,319 @@ jQuery(document).ready(function ($) {
 			}, afterMs);
 		}
 
+		// #A831b: the server only enqueues wp_enqueue_editor()/wp_enqueue_media() on the dashboard
+		function wiLoadScript(url, version) {
+			return new Promise(function (resolve, reject) {
+				if (!url) {
+					reject(new Error("missing script url"));
+					return;
+				}
+				var src = url + (version ? (url.indexOf("?") >= 0 ? "&" : "?") + "ver=" + encodeURIComponent(version) : "");
+				var existing = document.querySelector('script[src="' + src + '"]');
+				if (existing) {
+					resolve();
+					return;
+				}
+				var script = document.createElement("script");
+				script.src = src;
+				script.onload = function () { resolve(); };
+				script.onerror = function () { reject(new Error("script load failed")); };
+				document.body.appendChild(script);
+			});
+		}
+
+		function wiLoadStylesheet(url, version) {
+			return new Promise(function (resolve, reject) {
+				if (!url) {
+					reject(new Error("missing stylesheet url"));
+					return;
+				}
+				var href = url + (version ? (url.indexOf("?") >= 0 ? "&" : "?") + "ver=" + encodeURIComponent(version) : "");
+				var existing = document.querySelector('link[href="' + href + '"]');
+				if (existing) {
+					resolve();
+					return;
+				}
+				var link = document.createElement("link");
+				link.rel = "stylesheet";
+				link.href = href;
+				link.onload = function () { resolve(); };
+				link.onerror = function () { reject(new Error("stylesheet load failed")); };
+				document.head.appendChild(link);
+			});
+		}
+
+		function wiTabNeedsPickerStack(tabId) {
+			return tabId === "tab3" || tabId === "tab5" || $("#" + tabId + " .dp-date, #" + tabId + " .timepicker").length > 0;
+		}
+
+		function wiTabNeedsEditorStack(tabId) {
+			return tabId === "tab3" || tabId === "tab5" || tabId === "tab6" || tabId === "tab8";
+		}
+
+		window.wiEnsurePickerStack = function (callback) {
+			var cfg = window.wiLazyAssets || {};
+			if (typeof window.Picker !== "undefined" || cfg.needsPicker === "1") {
+				if (callback) {
+					callback();
+				}
+				return Promise.resolve();
+			}
+			if (window.wiPickerStackLoading) {
+				return window.wiPickerStackLoading.then(function () {
+					if (callback) {
+						callback();
+					}
+				});
+			}
+			var version = cfg.pickerVersion || "";
+			window.wiPickerStackLoading = wiLoadScript(cfg.pickerJs, version)
+				.then(function () { return wiLoadScript(cfg.pickerDateJs, version); })
+				.then(function () { return wiLoadScript(cfg.pickerTimeJs, version); })
+				.then(function () {
+					if (callback) {
+						callback();
+					}
+				})
+				.catch(function () {
+					window.wiPickerStackLoading = null;
+				});
+			return window.wiPickerStackLoading;
+		};
+
+		window.wiEnsureSharedEditorStack = function (callback) {
+			var cfg = window.wiLazyAssets || {};
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.setupTab === "function") {
+				if (callback) {
+					callback();
+				}
+				return Promise.resolve();
+			}
+			if (cfg.needsSharedEditor === "1") {
+				if (callback) {
+					callback();
+				}
+				return Promise.resolve();
+			}
+			if (window.wiSharedEditorStackLoading) {
+				return window.wiSharedEditorStackLoading.then(function () {
+					if (callback) {
+						callback();
+					}
+				});
+			}
+			var version = cfg.editorVersion || "";
+			window.wiSharedEditorStackLoading = wiLoadStylesheet(cfg.richTextLiteCss, version)
+				.then(function () { return wiLoadScript(cfg.richTextLiteJs, version); })
+				.then(function () { return wiLoadStylesheet(cfg.sharedEditorCss, version); })
+				.then(function () { return wiLoadScript(cfg.sharedEditorJs, version); })
+				.then(function () {
+					if (callback) {
+						callback();
+					}
+				})
+				.catch(function () {
+					window.wiSharedEditorStackLoading = null;
+				});
+			return window.wiSharedEditorStackLoading;
+		};
+
+		function wiInitColorPickersIn(tabId) {
+			var $pickers = $("#" + tabId + " .cp-picker");
+			if (!$pickers.length) {
+				return;
+			}
+			function bindPickers() {
+				$pickers.each(function () {
+					var $el = $(this);
+					if ($el.data("wi-color-inited")) {
+						return;
+					}
+					if (!$.fn.wpColorPicker) {
+						return;
+					}
+					$el.wpColorPicker({
+						clear: function () {
+							$(this).prev().find(".cp-picker").val("transparent");
+						}
+					});
+					$el.data("wi-color-inited", 1);
+				});
+			}
+			if ($.fn.wpColorPicker) {
+				bindPickers();
+				return;
+			}
+			try {
+				var url = new URL(window.location.href);
+				if (url.searchParams.get("wi_tab") === tabId) {
+					return;
+				}
+				url.searchParams.set("wi_tab", tabId);
+				window.location.assign(url.toString());
+			} catch (wiColorTabErr) {}
+		}
+
+		function wiInitPickatimeFieldsInTab(tabId) {
+			if (!wiTabNeedsPickerStack(tabId)) {
+				return;
+			}
+			window.wiEnsurePickerStack(function () {
+				if (typeof $.fn.pickatime !== "function") {
+					return;
+				}
+				var $wi_timepickers = $("#" + tabId + " .timepicker").not("[data-wi-nopickatime]");
+				if (!$wi_timepickers.length || $wi_timepickers.first().data("pickatime")) {
+					return;
+				}
+				var time_format = $wi_timepickers.data("time-format");
+				$wi_timepickers.pickatime({
+					format: time_format === "H" ? "H:i" : "h:i A",
+					formatSubmit: "hh:i A",
+					editable: true,
+					interval: 1,
+					clear: "",
+				});
+				$(document).trigger("wi:pickatime-init-done");
+			});
+		}
+
+		// when the URL already has ?wi_editor=1 (perf gate, see class-admin-scripts.php). Without
+		// that param wp.editor never becomes available, no matter how long we wait. This does a
+		// one-time reload adding the param (and the current tab) so the server sends the TinyMCE
+		// stack; afterwards wi_editor=1 stays in the URL so every further tab switch works without
+		// another reload. Guarded so we only ever reload once per page view.
+		function wiLoadEditorStackFor(tabId, sectionId) {
+			if (window.wiEditorStackReloadTriggered) {
+				return false;
+			}
+			if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
+				wiInitLiteEditorsIn(tabId);
+				return false;
+			}
+			if (typeof wp !== "undefined" && wp.editor && typeof wp.editor.initialize === "function") {
+				return false;
+			}
+			window.wiEditorStackReloadTriggered = true;
+			var reloadUrl = new URL(window.location.href);
+			reloadUrl.searchParams.set("wi_editor", "1");
+			if (tabId) {
+				reloadUrl.searchParams.set("wi_tab", tabId);
+			}
+			if (!sectionId) {
+				sectionId = wiGetCurrentDeepLinkState().section;
+			}
+			if (sectionId) {
+				reloadUrl.searchParams.set("wi_section", sectionId);
+			}
+			window.location.assign(reloadUrl.toString());
+			return true;
+		}
+
+		// #A290 hybrid: WI Rich Text Lite on WP.com / broken TinyMCE hosts.
+		function wiInitLiteEditorsIn(tabId) {
+			if (!window.wiRichTextLite || typeof window.wiRichTextLite.init !== "function") {
+				return false;
+			}
+			var items = window.wiRichTextLite.getPlaceholderItems();
+			$("#" + tabId + " textarea.wi-lazy-wpeditor").each(function () {
+				var id = this.id;
+				if (!id || this.getAttribute("data-wi-editor-inited") === "1") {
+					return;
+				}
+				this.setAttribute("data-wi-editor-inited", "1");
+				window.wiRichTextLite.init(id, { placeholderItems: items });
+			});
+			return true;
+		}
+
+		// #A302 perf: lazy-init the rich-text editors of a tab only when that tab becomes visible.
+		// The dashboard renders ~26 editors as plain textareas (class .wi-lazy-wpeditor); without
+		// this they would all be TinyMCE-initialised at page load (~5-7s). Initialising on tab-open
+		// (and only once, guarded by data-wi-editor-inited) inits visible editors instead.
+		function wiInitLazyEditorsIn(tabId, retries){
+			retries = (typeof retries === "number") ? retries : 0;
+			var $lazyEditors = $("#" + tabId + " textarea.wi-lazy-wpeditor");
+			if (!$lazyEditors.length) {
+				return;
+			}
+			function wiRunLazyEditorInit() {
+				if (window.wiSharedEditor && typeof window.wiSharedEditor.setupTab === "function") {
+					if (typeof wp === "undefined" || !wp.editor || typeof wp.editor.initialize !== "function") {
+						var wiHasEditorParam = false;
+						try {
+							wiHasEditorParam = new URL(window.location.href).searchParams.get('wi_editor') === '1';
+						} catch (wiEditorParamErr) {}
+						if (!wiHasEditorParam && retries >= 2) {
+							wiLoadEditorStackFor(tabId);
+							return;
+						}
+						var wiEditorRetryMax = wiHasEditorParam ? 60 : 12;
+						if (retries < wiEditorRetryMax) {
+							window.setTimeout(function () { wiInitLazyEditorsIn(tabId, retries + 1); }, 100);
+							return;
+						}
+						if (!wiHasEditorParam) {
+							wiLoadEditorStackFor(tabId);
+						}
+						return;
+					}
+					window.wiSharedEditor.setupTab(tabId);
+					return;
+				}
+				if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
+					wiInitLiteEditorsIn(tabId);
+					return;
+				}
+				wiLoadEditorStackFor(tabId);
+			}
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.setupTab === "function") {
+				wiRunLazyEditorInit();
+				return;
+			}
+			if (wiTabNeedsEditorStack(tabId) || $lazyEditors.length) {
+				if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
+					window.wiEnsureSharedEditorStack(wiRunLazyEditorInit);
+					return;
+				}
+				wiRunLazyEditorInit();
+				return;
+			}
+			wiInitLiteEditorsIn(tabId);
+		}
+
+		// #A303 perf: expose the lazy editor initialiser so the early (pre-bundle) tab switcher in
+		// editapp.php can hand off editor initialisation once this bundle has loaded.
+		window.wiInitLazyEditorsIn = wiInitLazyEditorsIn;
+
+		$(document).on("click", ".wi_upload_image_btn, .wi_upload_media_btn, .insert-media, .add_media", function (e) {
+			if (typeof wp !== "undefined" && wp.media) {
+				return;
+			}
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			var state = wiGetCurrentDeepLinkState();
+			wiStashReopenAfterSaveFromUi();
+			wiLoadEditorStackFor(state.tab || window.wiActiveTab || "tab1", state.section);
+			return false;
+		});
+
 		function wi_showTab(tabId){
 			$(".editItem").removeClass("editSelected");
 			$(`[tab="${tabId}"]`).addClass('editSelected');
 			$(".tabber").hide();
 			$("#" + tabId + "").show();
+			window.wiActiveTab = tabId;
+			function wiAfterTabAssets() {
+				wiInitPickatimeFieldsInTab(tabId);
+				wiInitColorPickersIn(tabId);
+				wiInitLazyEditorsIn(tabId);
+			}
+			if (wiTabNeedsPickerStack(tabId)) {
+				window.wiEnsurePickerStack(wiAfterTabAssets);
+			} else {
+				wiAfterTabAssets();
+			}
 		}
 
 		const wi_clearUrlParam = (param) =>{
@@ -1175,6 +1861,23 @@ jQuery(document).ready(function ($) {
 		const wi_ShowLastOpenedTab = () => {
 			var urlParams = new URLSearchParams(window.location.search);
 			var urlTab = urlParams.get("wi_tab");
+
+			// #A303 perf: if the user already navigated via the early (pre-bundle) tab switcher and
+			// there is no special routing param, respect that choice and just initialise its editors.
+			if (window.wiUserPickedTab && window.wiActiveTab
+				&& urlParams.get('wi_created') !== '1'
+				&& !urlTab
+				&& urlParams.get('webinar_saved') !== 'true') {
+				wi_showTab(window.wiActiveTab);
+				var urlSectionEarly = urlParams.get('wi_section');
+				if (urlSectionEarly && $('[editsection="' + urlSectionEarly + '"]').length) {
+					wi_forceOpenEditSection(urlSectionEarly);
+					wi_clearUrlParam('wi_section');
+				} else {
+					wi_lastOpenedSection();
+				}
+				return;
+			}
 
 			if (urlParams.get('wi_created') === '1') {
 				wi_showTab('tab1');
@@ -1196,7 +1899,11 @@ jQuery(document).ready(function ($) {
 			}
 
 			if (urlTab && $('[tab="' + urlTab + '"]').length) {
-				wi_showTab(urlTab);
+				if (window.wiUserPickedTab && window.wiActiveTab === urlTab) {
+					wiInitLazyEditorsIn(urlTab);
+				} else {
+					wi_showTab(urlTab);
+				}
 				var urlSection = urlParams.get('wi_section');
 				var targetSection = urlSection;
 				if (!targetSection && urlTab === 'tab3') {
@@ -1204,14 +1911,16 @@ jQuery(document).ready(function ($) {
 				}
 				if (targetSection && $('[editsection="' + targetSection + '"]').length) {
 					wi_forceOpenEditSection(targetSection);
-				} else {
+				} else if (!urlTab) {
 					wi_lastOpenedSection();
 				}
 				if (isLocalStorageAvailable()) {
 					wiStorageUtil.set("wi_LastOpenedTab", urlTab);
 				}
-				wi_clearUrlParam("wi_tab");
-				wi_clearUrlParam("wi_section");
+				window.setTimeout(function () {
+					wi_clearUrlParam("wi_tab");
+					wi_clearUrlParam("wi_section");
+				}, 0);
 			} else if (urlParams.get("webinar_saved") === "true") {
 				var lastOpenedTab = wiStorageUtil.get("wi_LastOpenedTab");
 				if (lastOpenedTab) {
@@ -1530,13 +2239,12 @@ jQuery(document).ready(function ($) {
 					campaign_id: campaignId
 				},
 				success: function (response) {
-					$("#wi-renotify-pending-banner").hide();
+					$("#wi-renotify-pending-banner").remove();
+					var doneMsg = "Re-notification started.";
 					if (response && response.data && response.data.message) {
-						alert(response.data.message);
-					} else {
-						alert("Re-notification started.");
+						doneMsg = response.data.message;
 					}
-					location.reload();
+					wiApplyMailTabAdminNotices([doneMsg]);
 				},
 				error: function () {
 					$btn.prop("disabled", false);
@@ -1629,7 +2337,7 @@ jQuery(document).ready(function ($) {
 
 		// A046: exclude HTML5 time inputs (data-wi-nopickatime=1) from pickatime init.
 		var $wi_timepickers = $(".timepicker").not('[data-wi-nopickatime]');
-		if ( $wi_timepickers.length ) {
+		if ( $wi_timepickers.length && typeof $.fn.pickatime === "function" ) {
 			var time_format = $wi_timepickers.data("time-format");
 			$wi_timepickers.pickatime({
 				format: time_format === "H" ? "H:i" : "h:i A",
@@ -1711,6 +2419,10 @@ jQuery(document).ready(function ($) {
 				}, 50);
 			}
 
+			if ($(this).hasClass('editableSectionHeading_open') && window.wiSharedEditor && typeof window.wiSharedEditor.initInContainer === "function") {
+				setTimeout(function () { window.wiSharedEditor.initInContainer(section); }, 350);
+			}
+
 			if(isLocalStorageAvailable)
 				wiStorageUtil.set("wi_lastOpenedSection", section);
 			return false;
@@ -1738,6 +2450,10 @@ jQuery(document).ready(function ($) {
 						wiTyRefreshToolbar($tySel);
 					}
 				}, 50);
+			}
+
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.initInContainer === "function") {
+				setTimeout(function () { window.wiSharedEditor.initInContainer(sectionId); }, 350);
 			}
 
 			//   $('html, body').animate({
@@ -2223,22 +2939,13 @@ jQuery(document).ready(function ($) {
 			if ($slot.length) {
 				$slot
 					.stop(true, true)
-					.css({
-						"background": isError ? "#fff4f4" : "#e9f7ef",
-						"border": isError ? "1px solid #e59a9a" : "1px solid #76c893",
-						"border-radius": "6px",
-						"color": isError ? "#8a1f1f" : "#17663a",
-						"font-size": "13px",
-						"font-weight": "600",
-						"line-height": "1.35",
-						"margin": "0 0 10px 0",
-						"padding": "9px 11px"
-					})
+					.removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error")
+					.addClass(isError ? "wi-master-switch-confirm--error" : "wi-master-switch-confirm--ok")
 					.text(message)
 					.show();
 				window.setTimeout(function () {
 					$slot.fadeOut(300, function () {
-						$slot.text("").show().css({ background: "", border: "", color: "" });
+						$slot.text("").show().removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error");
 					});
 				}, 2600);
 				return;
@@ -2247,14 +2954,7 @@ jQuery(document).ready(function ($) {
 			var $notice = $("#wi-master-switch-inline-notice");
 			if (!$notice.length) {
 				$notice = $('<div id="wi-master-switch-inline-notice" role="status" aria-live="polite"></div>');
-				$notice.css({
-					"border-radius": "6px",
-					"font-size": "13px",
-					"font-weight": "600",
-					"line-height": "1.35",
-					"margin": "0 0 10px",
-					"padding": "9px 11px"
-				});
+				$notice.addClass("wi-master-switch-confirm");
 				if ($wrap.length) {
 					$wrap.prepend($notice);
 				} else {
@@ -2263,11 +2963,8 @@ jQuery(document).ready(function ($) {
 			}
 			$notice
 				.stop(true, true)
-				.css({
-					"background": isError ? "#fff4f4" : "#e9f7ef",
-					"border": isError ? "1px solid #e59a9a" : "1px solid #76c893",
-					"color": isError ? "#8a1f1f" : "#17663a"
-				})
+				.removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error")
+				.addClass(isError ? "wi-master-switch-confirm--error" : "wi-master-switch-confirm--ok")
 				.text(message)
 				.show();
 			window.setTimeout(function () {
@@ -2298,6 +2995,48 @@ jQuery(document).ready(function ($) {
 				}
 			} );
 		}
+
+		function wiMasterSwitchApplyStatus( status ) {
+			if ( ! status ) {
+				return;
+			}
+			wiMasterSwitchRevert( status );
+		}
+
+		var wiLastMasterSwitchRefreshAt = 0;
+		function wiRefreshMasterSwitchOnFocus() {
+			if ( ! $( "#webinar_switch" ).length || ! webinar_id ) {
+				return;
+			}
+			var now = Date.now();
+			if ( now - wiLastMasterSwitchRefreshAt < 5000 ) {
+				return;
+			}
+			wiLastMasterSwitchRefreshAt = now;
+			$.post(
+				ajaxurl,
+				{
+					action: "webinarignition_get_master_switch_status",
+					id: webinar_id,
+					security: wp_nonce
+				}
+			).done(function ( response ) {
+				var status = response && response.webinar_switch_status ? response.webinar_switch_status : "";
+				if ( response && response.data && response.data.webinar_switch_status ) {
+					status = response.data.webinar_switch_status;
+				}
+				if ( status && status !== $( "#webinar_switch" ).val() ) {
+					wiMasterSwitchApplyStatus( status );
+				}
+			});
+		}
+
+		$( window ).on( "focus", wiRefreshMasterSwitchOnFocus );
+		document.addEventListener( "visibilitychange", function () {
+			if ( document.visibilityState === "visible" ) {
+				wiRefreshMasterSwitchOnFocus();
+			}
+		} );
 
 		$( ".webinarStatus" ).on( "click", function ( e ) {
 			e.preventDefault();
@@ -2515,13 +3254,14 @@ jQuery(document).ready(function ($) {
 				$(".name-fixed").hide();
 				$(".wi-date-and-time-preview-tab-wrap").hide();
 				$(".wi-input-wrap").hide();
+				$(".wi-input-wrap").has("#webinar_language").show();
 				$("#wi_tab1").hide();
 				$(".importArea").hide();
 				$(".wi-create-other-ways").show();
 
 				// hide side bar and change arrow
 				$(
-					".weDashRight, .date_formats, .time_formats, #webinar_language"
+					".weDashRight, .date_formats, .time_formats"
 				).hide();
 				$(".weCreateLeft").animate({ width: "100%" }, "fast");
 				$(".weCreateTitleIconI").removeClass("icon-arrow-right");
@@ -2586,19 +3326,21 @@ jQuery(document).ready(function ($) {
 		var tzname = tz.timezone.olson_tz;
 
 		// Get Timezone & info -- CREATION SET (auto-select TZ for new webinar)
-		var data = {
-			action: "webinarignition_get_local_tz_set",
-			security: wp_nonce,
-			tz: "" + tzname + "",
-		};
-		$.post(ajaxurl, data, function (results) {
-			$(".tzCreate").val(results);
-		});
+		if ($(".tzCreate").length) {
+			var data = {
+				action: "webinarignition_get_local_tz_set",
+				security: wp_nonce,
+				tz: "" + tzname + "",
+			};
+			$.post(ajaxurl, data, function (results) {
+				$(".tzCreate").val(results);
+			});
+		}
 
 		// Refresh the "Local time" reference for the selected event timezone.
 		function wiRefreshEventTzTime() {
 			var $ref = $(".timezoneRefZ");
-			if (!$ref.length) return;
+			if (!$ref.length || !$ref.is(":visible")) return;
 
 			var selectedTz = $("#webinar_timezone").val() || tzname;
 			var dateFormat = $ref.data("date-format") || "";
@@ -2618,10 +3360,17 @@ jQuery(document).ready(function ($) {
 		}
 
 		wiRefreshEventTzTime();
-		setInterval(wiRefreshEventTzTime, 60000);
+		setInterval(function () {
+			if ($(".timezoneRefZ").is(":visible")) {
+				wiRefreshEventTzTime();
+			}
+		}, 60000);
 
 		$(document).on("change", "#webinar_timezone", function () {
 			wiRefreshEventTzTime();
+		});
+		$(document).on("click", '[tab="tab1"]', function () {
+			setTimeout(wiRefreshEventTzTime, 150);
 		});
 
 		$(document.body).on("click", "#createAutoTime", function () {
@@ -3784,54 +4533,6 @@ jQuery(document).ready(function ($) {
 			}
 		}
 
-		$(document.body).on("change", "#webinar_template", function () {
-			var input = $(this);
-			var template = input.val();
-			var hcrInput = $("#hcr_room_version");
-
-			// Split composite HCR slugs into webinar_template + hcr_room_version.
-			if (template === "gb_high_capacity_legacy") {
-				input.val("gb_high_capacity");
-				hcrInput.val("legacy");
-				template = "gb_high_capacity";
-			} else if (template === "gb_high_capacity_new") {
-				input.val("gb_high_capacity");
-				hcrInput.val("new");
-				template = "gb_high_capacity";
-			} else {
-				hcrInput.val("");
-			}
-
-			var visible_for_classic = $(".section-visible-for-webinar-classic");
-			var visible_for_modern = $(".section-visible-for-webinar-modern");
-
-			if ("classic" === template) {
-				if (visible_for_classic.length) {
-					visible_for_classic.each(function () {
-						$(this).show();
-					});
-				}
-
-				if (visible_for_modern.length) {
-					visible_for_modern.each(function () {
-						$(this).hide();
-					});
-				}
-			} else {
-				if (visible_for_classic.length) {
-					visible_for_classic.each(function () {
-						$(this).hide();
-					});
-				}
-
-				if (visible_for_modern.length) {
-					visible_for_modern.each(function () {
-						$(this).show();
-					});
-				}
-			}
-		});
-
 		$(document.body).on("click", ".deleteAutoAction", function (e) {
 			e.preventDefault();
 
@@ -4413,7 +5114,25 @@ jQuery(document).ready(function ($) {
 		);
 
 		if ( $( '.createWrapper #applang' ).length ) {
-			$(".createWrapper #applang").on("change", doUpdateDateLocale);
+			$(".createWrapper #applang").on("change", function () {
+				var lang = $( this ).val();
+				if ( lang && $( '#wi_ai_language' ).length ) {
+					$( '#wi_ai_language' ).val( lang );
+				}
+				doUpdateDateLocale();
+			});
+			if ( $( '#wi_ai_language' ).length ) {
+				var wiCreateLang = $( '#applang' ).val();
+				if ( wiCreateLang ) {
+					$( '#wi_ai_language' ).val( wiCreateLang );
+				}
+				$( '#wi_ai_language' ).on( 'change', function () {
+					var aiLang = $( this ).val();
+					if ( aiLang ) {
+						$( '#applang' ).val( aiLang ).trigger( 'change' );
+					}
+				} );
+			}
 			var date = $('#date_format_custom').val();
 		}
 		$('#date_format_custom').on('change', function () {
@@ -4474,10 +5193,20 @@ jQuery(document).ready(function ($) {
 				U: "X",
 			};
 
-			return str
-				.split("")
-				.map((chr) => (chr in replacements ? replacements[chr] : chr))
-				.join("");
+			// #A301: honor PHP backslash escapes (e.g. Spanish "j \d\e F \d\e Y").
+			// A "\" makes the next character a literal; Moment expresses literals as [x].
+			// Without this, "\d\e" became "DD"/"zz" -> preview "30 DDzz junio DDzz 2026".
+			let out = "";
+			for (let i = 0; i < str.length; i++) {
+				let chr = str[i];
+				if (chr === "\\" && i + 1 < str.length) {
+					out += "[" + str[i + 1] + "]";
+					i++;
+					continue;
+				}
+				out += chr in replacements ? replacements[chr] : chr;
+			}
+			return out;
 		}
 
 		function doUpdateDateLocale(e) {
@@ -4872,6 +5601,15 @@ jQuery(document).ready(function ($) {
 
 			function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
+			function wiMailNotifFormat(template, values) {
+				var out = String(template || '');
+				var i;
+				for (i = 0; i < values.length; i++) {
+					out = out.replace(new RegExp('%' + (i + 1) + '\\$[sd]', 'g'), values[i]);
+				}
+				return out;
+			}
+
 			function parseLiveStart() {
 				var gmt = $cfg.attr('data-live-gmt');
 				if (gmt) {
@@ -4913,6 +5651,7 @@ jQuery(document).ready(function ($) {
 			}
 
 			function durationPartsLabel(sec) {
+				var t = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) || {};
 				sec = Math.max(0, Math.floor(sec));
 				var days = Math.floor(sec / 86400);
 				sec -= days * 86400;
@@ -4924,26 +5663,28 @@ jQuery(document).ready(function ($) {
 				}
 				var parts = [];
 				if (days) {
-					parts.push(days + ' ' + (days === 1 ? 'day' : 'days'));
+					parts.push(days + ' ' + (days === 1 ? (t.day_singular || 'day') : (t.day_plural || 'days')));
 				}
 				if (hours) {
-					parts.push(hours + ' ' + (hours === 1 ? 'hour' : 'hours'));
+					parts.push(hours + ' ' + (hours === 1 ? (t.hour_singular || 'hour') : (t.hour_plural || 'hours')));
 				}
 				if (mins) {
-					parts.push(mins + ' ' + (mins === 1 ? 'minute' : 'minutes'));
+					parts.push(mins + ' ' + (mins === 1 ? (t.minute_singular || 'minute') : (t.minute_plural || 'minutes')));
 				}
 				return parts.join(' ');
 			}
 
 			function deltaToRelativeLiveLabel(deltaMs) {
+				var t = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) || {};
 				if (Math.abs(deltaMs) <= 60000) {
-					return 'at live start';
+					return t.at_live_start || 'at live start';
 				}
 				var parts = durationPartsLabel(Math.abs(deltaMs) / 1000);
 				if (!parts) {
-					return 'at live start';
+					return t.at_live_start || 'at live start';
 				}
-				return parts + (deltaMs > 0 ? ' before live' : ' after live');
+				var dirWord = deltaMs > 0 ? (t.before || 'before') : (t.after || 'after');
+				return wiMailNotifFormat(t.offset_parts_from_live || '%1$s %2$s live', [parts, dirWord]);
 			}
 
 			function parseManualSendTime(num) {
@@ -4964,20 +5705,20 @@ jQuery(document).ready(function ($) {
 			}
 
 			function offsetTriggerLabel(num) {
+				var t = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) || {};
 				var val = parseInt($('#email_notiff_offset_value_' + num).val(), 10) || 0;
 				var unit = $('#email_notiff_offset_unit_' + num).val() || 'hour';
 				var dir = $('#email_notiff_offset_dir_' + num).val() || 'before';
 				if (dir === 'at' || val === 0) {
-					return 'at live start';
+					return t.at_live_start || 'at live start';
 				}
-				var unitWord = unit === 'day' ? (val === 1 ? 'day' : 'days') : (unit === 'min' ? (val === 1 ? 'minute' : 'minutes') : (val === 1 ? 'hour' : 'hours'));
-				if (dir === 'before') {
-					return val + ' ' + unitWord + ' before live';
-				}
-				return val + ' ' + unitWord + ' after live';
+				var unitWord = unit === 'day' ? (val === 1 ? (t.day_singular || 'day') : (t.day_plural || 'days')) : (unit === 'min' ? (val === 1 ? (t.minute_singular || 'minute') : (t.minute_plural || 'minutes')) : (val === 1 ? (t.hour_singular || 'hour') : (t.hour_plural || 'hours')));
+				var dirWord = dir === 'before' ? (t.before || 'before') : (t.after || 'after');
+				return wiMailNotifFormat(t.offset_value_from_live || '%1$d %2$s %3$s live', [String(val), unitWord, dirWord]);
 			}
 
 			function updateAccordionTitle(num) {
+				var t = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) || {};
 				num = String(num);
 				var $h = $('.editableSectionHeading[editSection="we_edit_email_signup_' + num + '"] .wi-heading');
 				if (!$h.length) {
@@ -4991,12 +5732,12 @@ jQuery(document).ready(function ($) {
 					if (live && sendManual && !isNaN(sendManual.getTime())) {
 						suffix = deltaToRelativeLiveLabel(live.getTime() - sendManual.getTime());
 					} else {
-						suffix = 'custom date and time';
+						suffix = t.custom_date_time || 'custom date and time';
 					}
 				} else {
 					suffix = offsetTriggerLabel(num);
 				}
-				$h.text('Reminder #' + num + ' — ' + suffix);
+				$h.text(wiMailNotifFormat(t.reminder_title_format || 'Reminder #%1$d — %2$s', [num, suffix]));
 			}
 
 			function updatePreview(num) {
@@ -5072,6 +5813,15 @@ jQuery(document).ready(function ($) {
 				updatePreview(String(i));
 				updateAccordionTitle(String(i));
 			}
+			window.wiMailNotifTab8Refresh = function () {
+				$('.wi-mail-notif-schedule-mode, .wi-mail-notif-offset-block').each(function () {
+					applyMode($(this));
+				});
+				for (var n = 1; n <= 5; n++) {
+					updatePreview(String(n));
+					updateAccordionTitle(String(n));
+				}
+			};
 		}());
 
 		// P9: Create flow — type cards sync with #cloneapp
@@ -5177,6 +5927,25 @@ jQuery(document).ready(function ($) {
 				return '';
 			}
 
+			function wiAppendOneClickParams(baseUrl, params) {
+				if (!baseUrl || !params) {
+					return baseUrl || '';
+				}
+				try {
+					var urlObj = new URL(decodeURI(baseUrl), window.location.origin);
+					String(params).replace(/^\?/, '').split('&').forEach(function (pair) {
+						if (!pair) {
+							return;
+						}
+						var parts = pair.split('=');
+						urlObj.searchParams.set(parts[0], parts.length > 1 ? parts.slice(1).join('=') : '');
+					});
+					return urlObj.toString();
+				} catch (err) {
+					return decodeURI(baseUrl) + (String(baseUrl).indexOf('?') === -1 ? '?' : '&') + String(params).replace(/^\?/, '');
+				}
+			}
+
 			function applyDefault(pageId) {
 				pageId = parseInt(pageId, 10);
 				if (!pageId) {
@@ -5213,10 +5982,10 @@ jQuery(document).ready(function ($) {
 					$('#custom_registration_page-shareUrl-1').val(decodeURI(url));
 					$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', url);
 					if ($('#auto_registration_page-shareUrl-1').length && typeof webinarignitionoegparama !== 'undefined') {
-						$('#auto_registration_page-shareUrl-1').val(decodeURI(url) + webinarignitionoegparama);
+						$('#auto_registration_page-shareUrl-1').val(wiAppendOneClickParams(url, webinarignitionoegparama));
 					}
 					if ($('#auto_registration_page-shareUrl-2').length && typeof webinarignitiononeclickparama !== 'undefined') {
-						$('#auto_registration_page-shareUrl-2').val(decodeURI(url) + webinarignitiononeclickparama);
+						$('#auto_registration_page-shareUrl-2').val(wiAppendOneClickParams(url, webinarignitiononeclickparama));
 					}
 				}
 			}
@@ -5265,6 +6034,33 @@ jQuery(document).ready(function ($) {
 				});
 			}
 
+			var saveNoteTimer = null;
+
+			function wiRegDefaultSetNote($noteEl, state, message) {
+				if (!$noteEl || !$noteEl.length) {
+					return;
+				}
+				$noteEl
+					.removeClass('wi-reg-default-save-note--ok wi-reg-default-save-note--error wi-reg-default-save-note--saving')
+					.text(message || '');
+				if (state === 'ok') {
+					$noteEl.addClass('wi-reg-default-save-note--ok');
+				} else if (state === 'error') {
+					$noteEl.addClass('wi-reg-default-save-note--error');
+				} else if (state === 'saving') {
+					$noteEl.addClass('wi-reg-default-save-note--saving');
+				}
+				if (saveNoteTimer) {
+					window.clearTimeout(saveNoteTimer);
+					saveNoteTimer = null;
+				}
+				if (state === 'ok') {
+					saveNoteTimer = window.setTimeout(function () {
+						wiRegDefaultSetNote($noteEl, '', '');
+					}, 3200);
+				}
+			}
+
 			function save(defaultId, activeIds, $noteEl) {
 				var webinarId = getWebinarId();
 				var nonce = getNonce();
@@ -5277,9 +6073,7 @@ jQuery(document).ready(function ($) {
 					activeIds = [defaultId];
 				}
 				if (!activeIds.length) {
-					if ($noteEl && $noteEl.length) {
-						$noteEl.text('Keep at least one template active.');
-					}
+					wiRegDefaultSetNote($noteEl, 'error', 'Keep at least one template active.');
 					return;
 				}
 				if (!defaultId) {
@@ -5287,12 +6081,14 @@ jQuery(document).ready(function ($) {
 				}
 
 				var $panel = $('#wi-reg-pages-panel');
+				var $sidebar = $('.wi_selected_pages_links_container');
 				if ($panel.length) {
 					$panel.addClass('is-saving');
 				}
-				if ($noteEl && $noteEl.length) {
-					$noteEl.text('');
+				if ($sidebar.length) {
+					$sidebar.addClass('is-saving');
 				}
+				wiRegDefaultSetNote($noteEl, 'saving', wiGetTranslation('reg_default_save_saving', 'Saving default page…'));
 
 				$.post(ajaxUrl, {
 					action: 'wi_registration_pages_usage_save',
@@ -5312,15 +6108,15 @@ jQuery(document).ready(function ($) {
 							$('#custom_registration_page-shareUrl-1').val(decodeURI(resp.data.share_url));
 							$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', resp.data.share_url);
 						}
-					} else if ($noteEl && $noteEl.length) {
-						$noteEl.text((resp && resp.data && resp.data.message) ? resp.data.message : 'Could not save registration page choice.');
+						wiRegDefaultSetNote($noteEl, 'ok', wiGetTranslation('reg_default_save_saved', 'Default registration page saved. No need to use Save & Update above.'));
+					} else {
+						wiRegDefaultSetNote($noteEl, 'error', (resp && resp.data && resp.data.message) ? resp.data.message : 'Could not save registration page choice.');
 					}
 				}).fail(function () {
-					if ($noteEl && $noteEl.length) {
-						$noteEl.text('Could not save registration page choice.');
-					}
+					wiRegDefaultSetNote($noteEl, 'error', 'Could not save registration page choice.');
 				}).always(function () {
 					$panel.removeClass('is-saving');
+					$sidebar.removeClass('is-saving');
 				});
 			}
 
@@ -5338,7 +6134,8 @@ jQuery(document).ready(function ($) {
 				save: save,
 				saveDebounced: saveDebounced,
 				collectActiveIds: collectActiveIds,
-				updatePanelRows: updatePanelRows
+				updatePanelRows: updatePanelRows,
+				setNote: wiRegDefaultSetNote
 			};
 		})();
 
@@ -5366,7 +6163,7 @@ jQuery(document).ready(function ($) {
 				var $cb = $(this);
 				if (!$cb.is(':checked') && $panel.find('.wi-reg-pages-panel__active-cb:checked').length === 0) {
 					$cb.prop('checked', true);
-					$note.text('Keep at least one template active.');
+					wiDefaultRegistrationUi.setNote($note, 'error', 'Keep at least one template active.');
 					return;
 				}
 				wiRegPagesSyncDefaultState();
@@ -5395,8 +6192,17 @@ jQuery(document).ready(function ($) {
 			if (!$container.length) {
 				return;
 			}
+			var $note = $container.find('.wi-reg-default-save-note');
 			$container.on('click', '.wi_page_link', function (e) {
 				e.stopPropagation();
+			});
+			$container.on('change', 'input[name=wi_sidebar_default_registration_page]', function () {
+				var pageId = parseInt($(this).val(), 10);
+				if (!pageId) {
+					return;
+				}
+				wiDefaultRegistrationUi.applyDefault(pageId);
+				wiDefaultRegistrationUi.saveDebounced(pageId, wiDefaultRegistrationUi.collectActiveIds(), $note);
 			});
 			$container.on('click', '.wi_webinar_preview_box', function (e) {
 				if (e.target.localName === 'a' || (e.target.localName === 'i' && e.target.className === 'icon-external-link')) {
@@ -5407,16 +6213,10 @@ jQuery(document).ready(function ($) {
 				}
 				var $box = $(this);
 				var $radio = $box.find('input[type=radio][name=wi_sidebar_default_registration_page]');
-				if (!$radio.length) {
+				if (!$radio.length || $radio.is(':checked')) {
 					return;
 				}
-				$radio.prop('checked', true);
-				var pageId = parseInt($radio.val(), 10);
-				if (!pageId) {
-					return;
-				}
-				wiDefaultRegistrationUi.applyDefault(pageId);
-				wiDefaultRegistrationUi.saveDebounced(pageId, wiDefaultRegistrationUi.collectActiveIds(), null);
+				$radio.prop('checked', true).trigger('change');
 			});
 			var $checked = $container.find('.wi_webinar_preview_box.checked input[name="wi_sidebar_default_registration_page"]');
 			if ($checked.length) {

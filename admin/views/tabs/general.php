@@ -256,7 +256,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<span class="help-block">
 			<?php esc_html_e( 'Runs WebinarIgnition’s post-registration session (thank-you / room access hooks). Leave enabled for normal funnels.', 'webinar-ignition' ); ?>
 			<br>
-			<?php esc_html_e( 'If “Use lightweight webinar cookie” below is ON, no WordPress subscriber is created for each lead — a signed cookie is used instead. If it is OFF, WI may create/log in a WP user when the visitor’s email does not exist yet.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'Registrants are remembered with signed cookies (no WordPress subscriber accounts). Returning visitors are recognized site-wide for registration prefill and webinar grid status.', 'webinar-ignition' ); ?>
 		</span>
 	</div>
 </div>
@@ -289,22 +289,6 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		</span>
 	</div>
 </div>
-<div class="form-group"
-	id="wi-use-webinar-cookie-row" <?php echo 1 !== absint( $webinarignition_registration_auto_login ) ? 'style="display: none;"' : ''; ?>>
-	<label
-		class="col-sm-3 control-label"><?php esc_html_e( 'Use lightweight webinar cookie (no WP user creation)?', 'webinar-ignition' ); ?></label>
-	<div class="col-sm-9">
-		<input type="checkbox" class="form-control"
-			id="webinarignition_use_webinar_cookie"
-			name="webinarignition_use_webinar_cookie"
-			value="1" <?php checked( 1 === absint( get_option( 'webinarignition_use_webinar_cookie', 1 ) ), true ); ?>>
-		<span class="help-block">
-			<?php esc_html_e( 'Sub-option of “Post-registration participant session” above — only applies when that box is checked. Recommended: personalize the webinar room without creating a WordPress subscriber for every lead. A signed, HttpOnly, 24-hour cookie scoped to this campaign is issued instead; name/email in the room still come from the lead record.', 'webinar-ignition' ); ?>
-			<br><em><?php esc_html_e( 'Why: prevents the public registration flow from overwriting an admin session in the same browser and keeps wp_users free of lead records (functional cookie only).', 'webinar-ignition' ); ?></em>
-		</span>
-	</div>
-</div>
-
 <div class="form-group">
 	<label class="col-sm-3 control-label"><?php esc_html_e( 'Troubleshooting', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
@@ -314,24 +298,8 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	</div>
 </div>
 
-<div class="form-group"
-	id="wi-auto-login-password-email" <?php echo 1 !== absint($webinarignition_registration_auto_login) ? 'style="display: none;"' : ''; ?>>
-	<label
-		class="col-sm-3 control-label"><?php esc_attr_e( 'Send password email to new auto-login users?', 'webinar-ignition' ); ?></label>
-	<div class="col-sm-9">
-		<input type="checkbox" class="form-control"
-			id="webinarignition_auto_login_password_email"
-			name="webinarignition_auto_login_password_email"
-			value="1" <?php checked( 1 === $webinarignition_auto_login_password_email, true ); ?>>
-		<span class="help-block">
-			<?php esc_attr_e( 'Enable to send login details/password reset emails, to new users who got logged-in for the first time.', 'webinar-ignition' ); ?>
-		</span>
-	</div>
-</div>
 <div class="form-group">
-	<label for="webinarignition_email_verification" class="col-sm-3 control-label">
-		<?php esc_html_e( 'Email verification', 'webinar-ignition' ); ?>
-	</label>
+	<label class="col-sm-3 control-label"><?php esc_html_e( 'Email verification', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<input type="checkbox" 
 		       class="form-control" 
@@ -444,7 +412,7 @@ if ( is_array( $wi_node_capacity ) ) :
 				</li>
 			</ul>
 			<p class="description" style="margin:8px 0 0;">
-				<?php esc_html_e( 'For 600+ attendee webinars, use the HCR GB room with the realtime relay enabled and keep WordPress polling as fallback/recovery only.', 'webinar-ignition' ); ?>
+				<?php esc_html_e( 'For large live webinars, keep the realtime relay enabled and use WordPress polling as fallback only.', 'webinar-ignition' ); ?>
 			</p>
 		</div>
 	</div>

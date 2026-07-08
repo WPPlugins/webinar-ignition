@@ -6,6 +6,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 <div id="phoneReveal" style="display: none;">
 	<?php webinarignition_display(
 		$webinar_data->txt_reveal,
-		__( 'Thanks! You will get a reminder before the webinar...', 'webinar-ignition' )
+		_x('Thanks! You will get a reminder before the webinar...', 'user_journey', 'webinar-ignition')
 	); ?>
 </div>

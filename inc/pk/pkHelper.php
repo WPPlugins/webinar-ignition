@@ -299,7 +299,8 @@ class PK_HELPER {
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
 
-		$this->webinarignition_send_registration_email( $emailBody, $results, $post );
+		$wi_pk_date_plain = trim( wp_strip_all_tags( $autoDate_format . ' ' . webinarignition_get_time_tz( $results->webinar_start_time, $results->time_format, $results->webinar_timezone, false, empty( $results->time_suffix ) ) ) );
+		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain );
 
 		return true;
 	}
@@ -430,14 +431,23 @@ class PK_HELPER {
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
 
-		$this->webinarignition_send_registration_email( $emailBody, $results, $post );
+		$wi_pk_date_plain = trim( wp_strip_all_tags( $email_template_date ) );
+		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain );
 
 		return true;
 	}
 
-	private function webinarignition_send_registration_email($emailBody, $results, $post) {
+	private function webinarignition_send_registration_email( $emailBody, $results, $post, $lead_id = 0, $date_plain = '' ) {
 		$headers = function_exists( 'wi_mail_default_headers' ) ? wi_mail_default_headers() : array( 'Content-Type: text/html; charset=UTF-8' );
-		if (!wp_mail($post['email'], $results->email_signup_sbj, $emailBody, $headers)) {
+		$subject = isset( $results->email_signup_sbj ) ? $results->email_signup_sbj : '';
+		if ( $lead_id > 0 && '' !== $subject ) {
+			$wi_field_args = array();
+			if ( '' !== $date_plain ) {
+				$wi_field_args['date_plain'] = $date_plain;
+			}
+			$subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $results, $lead_id, $subject, $wi_field_args );
+		}
+		if (!wp_mail($post['email'], $subject, $emailBody, $headers)) {
 			WebinarIgnition_Logs::add("Registration email could not be sent to {$post['email']}", WebinarIgnition_Logs::LIVE_EMAIL);
 		} else {
 			WebinarIgnition_Logs::add('Registration email has been sent.', $post['id'], WebinarIgnition_Logs::LIVE_EMAIL);

@@ -76,20 +76,20 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 	<?php
 	webinarignition_display(
 		$webinar_data->ty_calendar_headline,
-		__( 'Add To Your Calendar', 'webinar-ignition' )
+		_x( 'Add this to your calendar', 'user_journey', 'webinar-ignition' )
 	);
 	?>
 	</div>
 	<?php
 	webinarignition_display(
 		$webinar_data->ty_calendar_html,
-		__( '<p>If you want more reminders for the event add the event date to your calendar...</p>', 'webinar-ignition' )
+		_x( '<p>So you do not miss the start, add the event to your calendar in one click.</p>', 'user_journey', 'webinar-ignition' )
 	);
 
 	if ( $calendar_lid_missing ) :
 		?>
 		<div class="warning-text-container" style="margin-top: 20px;">
-			<p class="warning-text-ty"><?php echo esc_html__( 'Add to calendar is available after registration when your personal link is ready.', 'webinar-ignition' ); ?></p>
+			<p class="warning-text-ty"><?php echo esc_html_x( 'Calendar links appear after registration when your personal link is ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 		</div>
 		<?php
 	elseif ( $calendar_disabled ) :
@@ -99,7 +99,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				<?php
 				$preview_hint = class_exists( 'WiCalendarExport' )
 					? WiCalendarExport::calendar_preview_hint()
-					: __( "Register in incognito browser window to add to calendar.\nButtons also work in an incognito browser.", 'webinar-ignition' );
+				: _x( 'Calendar links appear after registration when your personal link is ready.', 'user_journey', 'webinar-ignition' );
 				echo wp_kses( nl2br( esc_html( $preview_hint ) ), array( 'br' => array() ) );
 				?>
 			</p>
@@ -113,13 +113,13 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_google,
-					__( 'Google Calendar', 'webinar-ignition' )
+					_x( 'Google Calendar', 'user_journey', 'webinar-ignition' )
 				);
 				?>
 			</a>
 			<a href="<?php echo esc_url( $icalendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
 				<i class="icon-calendar" aria-hidden="true"></i>
-				<?php echo esc_html__( 'Apple & Outlook (Download)', 'webinar-ignition' ); ?>
+				<?php echo esc_html_x( 'Apple and Outlook (download)', 'user_journey', 'webinar-ignition' ); ?>
 			</a>
 		</div>
 		<p class="wi-calendar-expectation" style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: #555;">
@@ -134,7 +134,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_google,
-					__( 'Google Calendar', 'webinar-ignition' )
+					_x( 'Google Calendar', 'user_journey', 'webinar-ignition' )
 				);
 				?>
 			</a>
@@ -143,7 +143,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_ical,
-					__( 'iCal / Outlook', 'webinar-ignition' )
+					_x( 'iCal / Outlook', 'user_journey', 'webinar-ignition' )
 				);
 				?>
 			</a>

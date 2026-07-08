@@ -110,7 +110,7 @@ if ( ! isset( $campaignID ) ) {
 				  AND ( {$check_col} = '' OR {$check_col} IS NULL )
 				  AND {$date_col}     <= %s
 				  AND {$date_col}     != ''
-				  AND lead_status NOT IN ('complete','attending','watched')
+				  AND ( lead_status IS NULL OR lead_status NOT IN ('complete','attending','watched') )
 				LIMIT 200",
 				$campaignID,
 				$cutoff_mysql
@@ -132,46 +132,13 @@ if ( ! isset( $campaignID ) ) {
 			}
 
 			// Gate: slot must be due (with early window for slot 3).
+			$ts_live = $wi_parse_lead_schedule_ts( $result->date_picked_and_live, $dtz );
 			if ( $now < $ts_slot - $early_s ) {
 				continue;
 			}
 
 			if ( ! $wi_eg_slot_is_pending( $result->$check_col ) ) {
 				continue;
-			}
-
-			// Slot 1 (1 day before): skip if webinar start is today (same calendar day).
-			if ( 1 === (int) $slot_num ) {
-				if ( ! isset( $result->date_picked_and_live ) ) {
-					continue;
-				}
-				$input_date = trim( $result->date_picked_and_live );
-				$date_picked = null;
-				foreach ( array( 'Y-m-d H:i', 'Y-m-d H:i:s' ) as $fmt ) {
-					$candidate = DateTimeImmutable::createFromFormat( $fmt, $input_date, $dtz );
-					if ( $candidate instanceof DateTimeImmutable ) {
-						$errs = DateTimeImmutable::getLastErrors();
-						if ( false === $errs || ( empty( $errs['warning_count'] ) && empty( $errs['error_count'] ) ) ) {
-							$date_picked = $candidate;
-							break;
-						}
-					}
-				}
-				if ( ! $date_picked ) {
-					continue;
-				}
-				$now_dt         = new DateTimeImmutable( 'now', $dtz );
-				$today_start    = $now_dt->setTime( 0, 0 );
-				if ( $today_start->format( 'm-d-Y' ) === $date_picked->format( 'm-d-Y' ) ) {
-					$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-						$wpdb->prepare(
-							"UPDATE {$table_db_name} SET date_1_day_before_check = %s WHERE id = %d",
-							'skipped',
-							$result->ID
-						)
-					);
-					continue;
-				}
 			}
 
 			// Only send if lead has confirmed opt-in.

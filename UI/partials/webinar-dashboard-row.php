@@ -17,6 +17,15 @@ $campaign_id = (int) $wi_campaign_id;
 $ID          = $campaign_id;
 
 $webinar_icon = ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && webinarignition_is_auto( $results2 ) ) ? 'refresh' : 'microphone';
+$wi_is_ai_created_webinar = false;
+if ( is_object( $results2 ) ) {
+	$wi_created_by = isset( $results2->webinar_created_by ) ? strtolower( (string) $results2->webinar_created_by ) : '';
+	$wi_is_ai_created_webinar = ( 'ai' === $wi_created_by );
+	if ( ! $wi_is_ai_created_webinar && ! empty( $results2->custom_registration_pages ) ) {
+		$wi_ai_legacy_pages = wp_json_encode( $results2->custom_registration_pages );
+		$wi_is_ai_created_webinar = ( is_string( $wi_ai_legacy_pages ) && false !== strpos( $wi_ai_legacy_pages, 'template_3' ) && false !== strpos( $wi_ai_legacy_pages, 'picsum.photos' ) && false !== strpos( $wi_ai_legacy_pages, 'wi_webinar_block' ) );
+	}
+}
 $webinar_url  = add_query_arg(
 	array(
 		'page' => 'webinarignition-dashboard',
@@ -37,7 +46,7 @@ $webinar_url  = add_query_arg(
 							<span>
 								<?php $wi_display_title = ( is_object( $results2 ) && ! empty( $results2->webinarURLName2 ) ) ? $results2->webinarURLName2 : $row->appname; ?>
 								<span class="editableSectionWebinarTitle" title="<?php echo esc_attr( $wi_display_title ); ?>"><?php echo esc_html( $wi_display_title ); ?></span>
-								<span class="editableSectionTitleSmall"><strong><?php esc_html_e( 'Created', 'webinar-ignition' ); ?>:</strong> <?php echo esc_html( $row->created ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( $campaign_id ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
+								<span class="editableSectionTitleSmall"><strong><?php echo esc_html( $wi_is_ai_created_webinar ? __( 'AI-Created', 'webinar-ignition' ) : __( 'Created', 'webinar-ignition' ) ); ?>:</strong> <?php echo esc_html( $row->created ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( $campaign_id ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
 								<?php
 								$translations = isset( $wi_dashboard_translations ) && is_array( $wi_dashboard_translations ) ? $wi_dashboard_translations : array();
 								if ( empty( $translations ) && file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {

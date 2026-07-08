@@ -27,7 +27,7 @@
 										
 									<tr id="webinarignition_email_signature">
 									<td style="padding-top:5px;">
-										<?php $email_signature = get_option( 'webinarignition_email_signature', '' ); echo wi_format_email_signature_html( $email_signature ); ?>
+										<?php $email_signature = get_option( 'webinarignition_email_signature', '' ); echo wp_kses_post( wi_format_email_signature_html( $email_signature ) ); ?>
 										</td>
 									</tr>                                        
 

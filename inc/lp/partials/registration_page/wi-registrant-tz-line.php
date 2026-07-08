@@ -19,8 +19,11 @@ if ( ! isset( $_wi_tz_duration_text ) ) {
 	}
 }
 $_wi_tz_live_reg_layout = ! empty( $_wi_tz_live_reg_layout );
+$_wi_participant_lang   = ( ! empty( $webinar_data ) && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_lang ) && class_exists( 'WebinarignitionManager' ) )
+	? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang )
+	: ( ! empty( $webinar_data ) && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '' );
 ?>
-<div class="wi-registrant-tz-line<?php echo $_wi_tz_live_reg_layout ? ' wi-registrant-tz-line--live-reg' : ''; ?>" style="display:none" aria-live="polite"<?php if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) : ?> data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>"<?php endif; ?>>
+<div class="wi-registrant-tz-line<?php echo $_wi_tz_live_reg_layout ? ' wi-registrant-tz-line--live-reg' : ''; ?>" style="display:none" aria-live="polite"<?php if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) : ?> data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_participant_lang ); ?>"<?php endif; ?>>
 	<?php if ( ! $_wi_tz_live_reg_layout && '' !== $_wi_tz_duration_text ) : ?>
 	<span class="wi-registrant-duration"><?php echo esc_html( $_wi_tz_duration_text ); ?></span>
 	<span class="wi-registrant-tz-sep" aria-hidden="true"> · </span>

@@ -2,11 +2,11 @@
 <div class="wp-block-group alignwide"><!-- wp:columns {"align":"wide"} -->
 <div class="wp-block-columns alignwide"><!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"center","className":"wi-font-bold wi-reg-hero-title","fontSize":"x-large"} -->
-<p class="has-text-align-center wi-font-bold wi-reg-hero-title has-x-large-font-size" id="jump"><strong><?php echo esc_html__('How to increase your email list in 2026?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-center wi-font-bold wi-reg-hero-title has-x-large-font-size" id="jump"><strong><?php echo esc_html_x( 'What you will take away from this live session', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center"} -->
-<p class="has-text-align-center"><?php echo esc_html__('Discover proven strategies to grow your email list faster in 2026 using high-converting webinar funnels, lead magnets, and automation tools. Learn how to attract the right audience and turn visitors into loyal subscribers with ease.', 'webinar-ignition'); ?></p>
+<p class="has-text-align-center"><?php echo esc_html_x( 'Register once. We send your personal link and a reminder so you can join relaxed.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -36,28 +36,28 @@
 <!-- /wp:image -->
 
 <!-- wp:heading {"level":1,"className":"wi-font-bold wi-sm-font-20","style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast"} -->
-<h1 class="wp-block-heading wi-font-bold wi-sm-font-20 has-contrast-color has-text-color has-link-color"><?php echo esc_html__('About The Webinar', 'webinar-ignition'); ?></h1>
+<h1 class="wp-block-heading wi-font-bold wi-sm-font-20 has-contrast-color has-text-color has-link-color"><?php echo esc_html_x( 'About this session', 'user_journey', 'webinar-ignition' ); ?></h1>
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Join the exclusive webinar', 'webinar-ignition'); ?> <strong>"<?php echo esc_html__('How to Increase Your Email List in 2026?', 'webinar-ignition'); ?>"</strong> <?php echo esc_html__('and discover the latest strategies, tools, and growth hacks that top marketers are using to build powerful email lists. Whether you\'re a beginner or an experienced business owner, this session will give you actionable insights to attract more subscribers, boost conversions, and grow your audience—fast and effectively. Don\'t miss out on what\'s working', 'webinar-ignition'); ?> <em><?php echo esc_html__('right now', 'webinar-ignition'); ?></em> <?php echo esc_html__('in 2026!', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'A live session with your host — practical, interactive, and designed so you know exactly when and how to join. Register below and we will send your personal link plus a friendly reminder before we start.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast","fontSize":"medium"} -->
-<p class="has-contrast-color has-text-color has-link-color has-medium-font-size"><strong><?php echo esc_html__('Key Learnings', 'webinar-ignition'); ?></strong></p>
+<p class="has-contrast-color has-text-color has-link-color has-medium-font-size"><strong><?php echo esc_html_x( 'What you will take away', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><?php echo esc_html__('Tools beneficial for email marketing', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Clear steps to join on the day (browser, no extra app)', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li><?php echo esc_html__('Proven Tactics to Boost Subscriber Engagement', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'The main ideas from this session, explained in plain language', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li><?php echo esc_html__('Step-by-Step Guidance for Creating High-Converting Opt-In Forms', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Space for your questions during the live session', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list --></div>
 <!-- /wp:column -->
@@ -68,7 +68,7 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast","fontSize":"large"} -->
-<p class="has-contrast-color has-text-color has-link-color has-large-font-size"><?php echo esc_html__('Instructor', 'webinar-ignition'); ?></p>
+<p class="has-contrast-color has-text-color has-link-color has-large-font-size"><?php echo esc_html_x( 'Your host', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:group {"layout":{"type":"constrained"}} -->
@@ -84,50 +84,34 @@
 
 <!-- wp:column {"width":"82%","style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column" style="flex-basis:82%"><!-- wp:paragraph {"className":"wi-font-bold","fontSize":"x-large"} -->
-<p class="wi-font-bold has-x-large-font-size"><strong><?php echo esc_html__('Sarah Mitchell', 'webinar-ignition'); ?></strong></p>
+<p class="wi-font-bold has-x-large-font-size"><strong><?php echo esc_html_x( 'Your host name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"style":{"spacing":{"margin":{"top":"0","bottom":"0","left":"0","right":"0"}}},"fontSize":"small"} -->
-<p class="has-small-font-size" style="margin-top:0;margin-right:0;margin-bottom:0;margin-left:0"><?php echo esc_html__('Senior UX Designer', 'webinar-ignition'); ?></p>
+<p class="has-small-font-size" style="margin-top:0;margin-right:0;margin-bottom:0;margin-left:0"><?php echo esc_html_x( 'Add your title here', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('This webinar includes', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'This session includes', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><?php echo esc_html__('54 Hours of Lean-Anywhere Videos', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Live session with your host', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li><?php echo esc_html__('Lifetime Learning Access', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Reminder before we go live', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li><?php echo esc_html__('Compatible with All Devices', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Join from computer, tablet, or phone', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li><?php echo esc_html__('Certified Learning Achievement', 'webinar-ignition'); ?></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><?php echo esc_html__('54 Hours of Lean-Anywhere Videos', 'webinar-ignition'); ?></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><?php echo esc_html__('Lifetime Learning Access', 'webinar-ignition'); ?></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><?php echo esc_html__('Compatible with All Devices', 'webinar-ignition'); ?></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><?php echo esc_html__('Certified Learning Achievement', 'webinar-ignition'); ?></li>
+<li><?php echo esc_html_x( 'Replay access when your host enables it', 'user_journey', 'webinar-ignition' ); ?></li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list --></div>
  <!-- /wp:column --></div>
@@ -144,21 +128,21 @@
 
 <!-- wp:column {"width":"50%"} -->
 <div class="wp-block-column" style="flex-basis:50%"><!-- wp:paragraph {"className":"wi-font-bold","style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast","fontSize":"xx-large"} -->
-<p class="wi-font-bold has-contrast-color has-text-color has-link-color has-xx-large-font-size">Tobias B.Conrad</p>
+<p class="wi-font-bold has-contrast-color has-text-color has-link-color has-xx-large-font-size"><?php echo esc_html_x( 'Your host name', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Tobias Conrad brings a rare blend of technical skill, marketing insight, and genuine care for his users. He’s committed to continuous innovation in the WordPress ecosystem—making digital tools like WebinarIgnition more powerful, flexible, and accessible for entrepreneurs worldwide.', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Share a short bio: who you are, why you host this session, and what participants can expect — warm, clear, and in your own voice.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:columns -->
 <div class="wp-block-columns"><!-- wp:column {"width":"33%"} -->
 <div class="wp-block-column" style="flex-basis:33%"><!-- wp:paragraph {"className":"is-style-default","fontSize":"xx-large"} -->
-<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html__('95%', 'webinar-ignition'); ?></strong></p>
+<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html_x( 'Live', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Reduced false positives', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Interactive session with your host', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"style":{"spacing":{"margin":{"top":"0","bottom":"0","left":"0","right":"0"}}}} -->
@@ -167,11 +151,11 @@
 
 <!-- wp:column {"width":"33%"} -->
 <div class="wp-block-column" style="flex-basis:33%"><!-- wp:paragraph {"className":"is-style-default","fontSize":"xx-large"} -->
-<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html__('10%', 'webinar-ignition'); ?></strong></p>
+<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html_x( 'Simple', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('increased net-new undetected risks', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Join from your browser — no app install', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -179,7 +163,7 @@
 <!-- wp:group {"align":"wide","style":{"spacing":{"margin":{"top":"var:preset|spacing|40","bottom":"var:preset|spacing|40"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignwide" style="margin-top:var(--wp--preset--spacing--40);margin-bottom:var(--wp--preset--spacing--40)"><!-- wp:buttons -->
 <div class="wp-block-buttons"><!-- wp:button -->
-<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html__('Register Now', 'webinar-ignition'); ?></a></div>
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html_x('Register now', 'user_journey', 'webinar-ignition'); ?></a></div>
 <!-- /wp:button --></div>
 <!-- /wp:buttons --></div>
 <!-- /wp:group --></div>
@@ -191,21 +175,21 @@
 <div class="wp-block-group alignfull" style="margin-top:var(--wp--preset--spacing--70);margin-bottom:var(--wp--preset--spacing--70);padding-top:0;padding-bottom:0"><!-- wp:columns {"align":"wide","style":{"spacing":{"padding":{"right":"var:preset|spacing|60","left":"var:preset|spacing|60","top":"var:preset|spacing|60","bottom":"var:preset|spacing|60"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--60);padding-right:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--60);padding-left:var(--wp--preset--spacing--60)"><!-- wp:column {"width":"50%"} -->
 <div class="wp-block-column" style="flex-basis:50%"><!-- wp:paragraph {"className":"wi-font-bold","style":{"elements":{"link":{"color":{"text":"var:preset|color|contrast"}}}},"textColor":"contrast","fontSize":"xx-large"} -->
-<p class="wi-font-bold has-contrast-color has-text-color has-link-color has-xx-large-font-size">Tobias B.Conrad</p>
+<p class="wi-font-bold has-contrast-color has-text-color has-link-color has-xx-large-font-size"><?php echo esc_html_x( 'Your host name', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Tobias Conrad brings a rare blend of technical skill, marketing insight, and genuine care for his users. He’s committed to continuous innovation in the WordPress ecosystem—making digital tools like WebinarIgnition more powerful, flexible, and accessible for entrepreneurs worldwide.', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Share a short bio: who you are, why you host this session, and what participants can expect — warm, clear, and in your own voice.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:columns -->
 <div class="wp-block-columns"><!-- wp:column {"width":"33%"} -->
 <div class="wp-block-column" style="flex-basis:33%"><!-- wp:paragraph {"className":"is-style-default","fontSize":"xx-large"} -->
-<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html__('95%', 'webinar-ignition'); ?></strong></p>
+<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html_x( 'Live', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('Reduced false positives', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Interactive session with your host', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"style":{"spacing":{"margin":{"top":"0","bottom":"0","left":"0","right":"0"}}}} -->
@@ -214,11 +198,11 @@
 
 <!-- wp:column {"width":"33%"} -->
 <div class="wp-block-column" style="flex-basis:33%"><!-- wp:paragraph {"className":"is-style-default","fontSize":"xx-large"} -->
-<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html__('10%', 'webinar-ignition'); ?></strong></p>
+<p class="is-style-default has-xx-large-font-size"><strong><?php echo esc_html_x( 'Simple', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><?php echo esc_html__('increased net-new undetected risks', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Join from your browser — no app install', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -226,7 +210,7 @@
 <!-- wp:group {"align":"wide","style":{"spacing":{"margin":{"top":"var:preset|spacing|40","bottom":"var:preset|spacing|40"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignwide" style="margin-top:var(--wp--preset--spacing--40);margin-bottom:var(--wp--preset--spacing--40)"><!-- wp:buttons -->
 <div class="wp-block-buttons"><!-- wp:button -->
-<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html__('Register Now', 'webinar-ignition'); ?></a></div>
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html_x('Register now', 'user_journey', 'webinar-ignition'); ?></a></div>
 <!-- /wp:button --></div>
 <!-- /wp:buttons --></div>
 <!-- /wp:group --></div>
@@ -242,11 +226,11 @@
 
 <!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"0","bottom":"0"},"margin":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70"},"blockGap":"0"}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignfull" style="margin-top:var(--wp--preset--spacing--70);margin-bottom:var(--wp--preset--spacing--70);padding-top:0;padding-bottom:0"><!-- wp:paragraph {"align":"center","className":"wi-font-bold","style":{"spacing":{"margin":{"right":"0","left":"0","top":"0","bottom":"0"}}},"fontSize":"xx-large"} -->
-<p class="has-text-align-center wi-font-bold has-xx-large-font-size" style="margin-top:0;margin-right:0;margin-bottom:0;margin-left:0"><strong>What are Webinar Registration Forms?</strong></p>
+<p class="has-text-align-center wi-font-bold has-xx-large-font-size" style="margin-top:0;margin-right:0;margin-bottom:0;margin-left:0"><strong><?php echo esc_html_x( 'What to expect when you register', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center","style":{"spacing":{"margin":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|60"}}},"fontSize":"small"} -->
-<p class="has-text-align-center has-small-font-size" style="margin-top:var(--wp--preset--spacing--20);margin-bottom:var(--wp--preset--spacing--60)"><strong>These online tools are designed to collect information from potential webinar attendees, enabling them to sign up for events. They capture essential details like names and email addresses, helping organizers to improve their marketing strategy and drive more sales.</strong></p>
+<p class="has-text-align-center has-small-font-size" style="margin-top:var(--wp--preset--spacing--20);margin-bottom:var(--wp--preset--spacing--60)"><strong><?php echo esc_html_x( 'A quick, friendly sign-up — then your personal link and reminders so you can join relaxed.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:columns {"align":"wide","style":{"spacing":{"margin":{"top":"var:preset|spacing|50"},"padding":{"top":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|60","right":"var:preset|spacing|60"}},"border":{"radius":{"topLeft":"15px","topRight":"15px"}}},"backgroundColor":"accent-5"} -->
@@ -265,7 +249,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Boost webinar sign-ups and reach new clients with gathered data&nbsp;&nbsp;', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Your personal join link by email', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -284,7 +268,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Use customizable, ready-made templates to save time', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'A reminder before we go live', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -303,7 +287,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Easily download lists of registrants', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Add the session to your calendar in one click', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -324,7 +308,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Enable only work emails for registration, if needed', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Optional SMS reminder if your host enables it', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -343,7 +327,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Design your form appearance with Registration Form Builder', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Join from any device in your browser', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -362,7 +346,7 @@
 
 <!-- wp:column -->
 <div class="wp-block-column"><!-- wp:paragraph -->
-<p><?php echo esc_html__('Collect email addresses and phone numbers', 'webinar-ignition'); ?></p>
+<p><?php echo esc_html_x( 'Name and email — only what we need to send your link', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -372,11 +356,11 @@
 
 <!-- wp:group {"align":"wide","style":{"spacing":{"margin":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignwide" style="margin-top:var(--wp--preset--spacing--70);margin-bottom:var(--wp--preset--spacing--70)"><!-- wp:paragraph {"align":"center","className":"wi-font-bold","fontSize":"x-large"} -->
-<p class="has-text-align-center wi-font-bold has-x-large-font-size"><strong><?php echo esc_html__('See What Our Satisfied Clients Have to Say About Our Link Building Services', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-center wi-font-bold has-x-large-font-size"><strong><?php echo esc_html_x( 'What past attendees say', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center","style":{"elements":{"link":{"color":{"text":"var:preset|color|accent-4"}}}},"textColor":"accent-4","fontSize":"small"} -->
-<p class="has-text-align-center has-accent-4-color has-text-color has-link-color has-small-font-size"><strong><?php echo esc_html__('These online tools are designed to collect information from potential webinar attendees, enabling them to sign up for events. They capture essential details like names and email addresses, helping organizers to improve their marketing strategy and drive more sales.', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-center has-accent-4-color has-text-color has-link-color has-small-font-size"><strong><?php echo esc_html_x( 'Replace these examples with real quotes from your audience.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:columns {"align":"wide","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"}}}} -->
@@ -386,11 +370,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column -->
 
@@ -400,11 +384,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column -->
 
@@ -414,11 +398,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -430,11 +414,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column -->
 
@@ -444,11 +428,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column -->
 
@@ -458,11 +442,11 @@
 <!-- /wp:image -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><?php echo esc_html__('WebinarIgnition made it super easy to set up my weekly live training sessions right inside WordPress. I love how customizable the templates are and how well it integrates with my email marketing tools. Support was quick and helpful too', 'webinar-ignition'); ?></p>
+<p class="has-medium-font-size"><?php echo esc_html_x( 'Clear, practical, and easy to follow. I knew exactly when to join and had my link ready.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"large"} -->
-<p class="has-large-font-size"><strong><?php echo esc_html__('Tobias B.Conrad', 'webinar-ignition'); ?></strong></p>
+<p class="has-large-font-size"><strong><?php echo esc_html_x( 'Participant name', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -474,17 +458,17 @@
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center","className":"wi-font-bold","style":{"elements":{"link":{"color":{"text":"var:preset|color|accent-4"}}}},"textColor":"accent-4","fontSize":"small"} -->
-<p class="has-text-align-center wi-font-bold has-accent-4-color has-text-color has-link-color has-small-font-size"><strong><?php echo esc_html__('These online tools are designed to collect information from potential webinar attendees, enabling them to sign up for events. They capture essential details like names and email addresses, helping organizers to improve their marketing strategy and drive more sales.', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-center wi-font-bold has-accent-4-color has-text-color has-link-color has-small-font-size"><strong><?php echo esc_html_x( 'Short answers about joining this live session.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:columns {"align":"wide","className":"wi-shadow  wi-sm-pb-50","style":{"spacing":{"blockGap":{"top":"0","left":"0"},"padding":{"right":"var:preset|spacing|50","left":"var:preset|spacing|50","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide wi-shadow wi-sm-pb-50 has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50)"><!-- wp:column {"style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"left","className":"wi-font-bold","fontSize":"large"} -->
-<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html__('Does WebinarIgnition work with Zoom, YouTube, or Vimeo?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html_x( 'How do I join the live session?', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Yes! WebinarIgnition supports embedding third-party video platforms like Zoom, YouTube Live, Vimeo, and pre-recorded videos. You can also use custom HTML embed codes from other services.', 'webinar-ignition'); ?></strong></p>
+<p class="has-medium-font-size"><strong><?php echo esc_html_x( 'After you register, we email your personal link. Open it in a recent browser on computer, tablet, or phone when the session starts.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -492,11 +476,11 @@
 <!-- wp:columns {"align":"wide","className":"wi-shadow   wi-sm-pb-50","style":{"spacing":{"blockGap":{"top":"0","left":"0"},"padding":{"right":"var:preset|spacing|50","left":"var:preset|spacing|50","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide wi-shadow wi-sm-pb-50 has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50)"><!-- wp:column {"style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"left","className":"wi-font-bold","fontSize":"large"} -->
-<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html__('Can I run evergreen (automated) webinars with this plugin?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html_x( 'Will I get a reminder?', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Absolutely. WebinarIgnition allows you to schedule', 'webinar-ignition') ?> <strong><?php echo esc_html__('automated (evergreen)', 'webinar-ignition'); ?></strong><?php echo esc_html__('webinars that simulate a live experience. You can schedule them to play at specific times or on-demand.', 'webinar-ignition'); ?></strong></p>
+<p class="has-medium-font-size"><strong><?php echo esc_html_x( 'Yes. We send a friendly email (and SMS if your host enables it) before we go live so you can join on time.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -504,11 +488,11 @@
 <!-- wp:columns {"align":"wide","className":"wi-shadow   wi-sm-pb-50","style":{"spacing":{"blockGap":{"top":"0","left":"0"},"padding":{"right":"var:preset|spacing|50","left":"var:preset|spacing|50","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide wi-shadow wi-sm-pb-50 has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50)"><!-- wp:column {"style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"left","className":"wi-font-bold","fontSize":"large"} -->
-<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html__('Is it compatible with any WordPress theme?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html_x( 'Can I watch on my phone?', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('WebinarIgnition works with most well-coded WordPress themes. However, some themes or plugins may cause conflicts. It’s recommended to test it in a staging environment or contact support if you experience layout issues.', 'webinar-ignition'); ?></strong></p>
+<p class="has-medium-font-size"><strong><?php echo esc_html_x( 'Yes. Desktop or tablet gives you the best experience. Phone works in a pinch if you have a stable connection and headphones.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -516,11 +500,11 @@
 <!-- wp:columns {"align":"wide","className":"wi-shadow   wi-sm-pb-50","style":{"spacing":{"blockGap":{"top":"0","left":"0"},"padding":{"right":"var:preset|spacing|50","left":"var:preset|spacing|50","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide wi-shadow wi-sm-pb-50 has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50)"><!-- wp:column {"style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"left","className":"wi-font-bold","fontSize":"large"} -->
-<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html__('Can I customize the webinar registration and thank-you pages?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html_x( 'Is there a replay?', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Yes. WebinarIgnition provides', 'webinar-ignition') ?><strong><?php echo esc_html__('fully customizable registration, confirmation, and live webinar pages', 'webinar-ignition') ?></strong><?php echo esc_html__('using a drag-and-drop interface or the WordPress block editor.', 'webinar-ignition'); ?></strong></p>
+<p class="has-medium-font-size"><strong><?php echo esc_html_x( 'If your host offers a replay, we will email you when it is ready. Check your confirmation message for details.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->
@@ -528,11 +512,11 @@
 <!-- wp:columns {"align":"wide","className":"wi-shadow   wi-sm-pb-50","style":{"spacing":{"blockGap":{"top":"0","left":"0"},"padding":{"right":"var:preset|spacing|50","left":"var:preset|spacing|50","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}},"border":{"radius":"15px"}},"backgroundColor":"accent-5"} -->
 <div class="wp-block-columns alignwide wi-shadow wi-sm-pb-50 has-accent-5-background-color has-background" style="border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--50)"><!-- wp:column {"style":{"spacing":{"blockGap":"0"}}} -->
 <div class="wp-block-column"><!-- wp:paragraph {"align":"left","className":"wi-font-bold","fontSize":"large"} -->
-<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html__('Does WebinarIgnition work with Zoom, YouTube, or Vimeo?', 'webinar-ignition'); ?></strong></p>
+<p class="has-text-align-left wi-font-bold has-large-font-size"><strong><?php echo esc_html_x( 'How do I join the live session?', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"fontSize":"medium"} -->
-<p class="has-medium-font-size"><strong><?php echo esc_html__('Yes! WebinarIgnition supports embedding third-party video platforms like Zoom, YouTube Live, Vimeo, and pre-recorded videos. You can also use custom HTML embed codes from other services.', 'webinar-ignition'); ?></strong></p>
+<p class="has-medium-font-size"><strong><?php echo esc_html_x( 'After you register, we email your personal link. Open it in a recent browser on computer, tablet, or phone when the session starts.', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></div>
@@ -551,16 +535,16 @@
 <!-- /wp:columns -->
 
 <!-- wp:paragraph {"align":"center","className":"wi-font-bold","fontSize":"x-large"} -->
-<p class="has-text-align-center wi-font-bold has-x-large-font-size"><?php echo esc_html__('Want to Join the webinar? ', 'webinar-ignition'); ?> <a href="#jump"><?php echo esc_html__('Signup Now', 'webinar-ignition'); ?></a></p>
+<p class="has-text-align-center wi-font-bold has-x-large-font-size"><?php echo esc_html_x( 'Ready to join?', 'user_journey', 'webinar-ignition' ); ?> <a href="#jump"><?php echo esc_html_x( 'Register now', 'user_journey', 'webinar-ignition' ); ?></a></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"align":"center"} -->
-<p class="has-text-align-center"><?php echo esc_html__('Reserve your spot today and start growing your email list like a pro in 2025! Let me know if you want a more formal, urgent, or friendly variation.', 'webinar-ignition'); ?></p>
+<p class="has-text-align-center"><?php echo esc_html_x( 'Your spot is free until capacity is reached. Register below and we will send your personal link.', 'user_journey', 'webinar-ignition' ); ?></p>
 <!-- /wp:paragraph -->
 
 <!-- wp:buttons {"layout":{"type":"flex","justifyContent":"center"}} -->
 <div class="wp-block-buttons"><!-- wp:button -->
-<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html__('Register now', 'webinar-ignition'); ?></a></div>
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#signup"><?php echo esc_html_x( 'Register now', 'user_journey', 'webinar-ignition' ); ?></a></div>
 <!-- /wp:button --></div>
 <!-- /wp:buttons --></div>
 <!-- /wp:group -->

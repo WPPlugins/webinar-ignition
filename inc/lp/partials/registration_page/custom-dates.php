@@ -51,6 +51,7 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 
 // WebinarignitionManager::webinarignition_set_locale( $webinar_data );
 ?>
+<?php echo wi_evergreen_schedule_config_script_tag( $webinar_data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON script tag is built with wp_json_encode() and escaped attributes. ?>
 <div class="eventDate <?php echo esc_attr( $uid ); ?> evergreen-Registration hola" data-wi-type="evergreen" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( (string) $webinar_data->webinar_lang ); ?>" style="<?php echo esc_attr( $inline_style ); ?>">
 
 	<div class="wiFormGroup wiFormGroup-lg">
@@ -139,10 +140,14 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 					if ( '' === $wi_time_value ) {
 						continue;
 					}
+					$wi_time_label = webinarignition_auto_custom_time( $webinar_data, $item );
+					if ( '' === trim( (string) $wi_time_label ) ) {
+						$wi_time_label = $wi_time_value;
+					}
 					printf(
 						'<option value="%s">%s</option>',
 						esc_attr( $wi_time_value ),
-						esc_html( webinarignition_auto_custom_time( $webinar_data, $item ) )
+						esc_html( $wi_time_label )
 					);
 				}
 				?>

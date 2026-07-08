@@ -61,7 +61,17 @@
 		}
 
 		var registerEmail = plain_email;
+		if (/^\{[A-Z0-9_:]+\}$/.test(String(registerEmail || '').trim()) || String(registerEmail || '').trim().toUpperCase() === 'EMAIL') {
+			registerEmail = email;
+		}
+		if (!registerEmail && email) {
+			registerEmail = email;
+		}
 		if (!wigValidateEmail(registerEmail)) {
+			if (webinar_reg_login_url) {
+				window.location.href = webinar_reg_login_url;
+				return;
+			}
 			alert(translations.verify_email);
 			return;
 		}
@@ -97,18 +107,12 @@
 			}
 			
 			function runEmailVerificationLogic() {
-				// #region agent log
-				fetch('http://127.0.0.1:7283/ingest/148f6934-e0c7-4e72-ab05-34e3b849774c',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'79c5eb'},body:JSON.stringify({sessionId:'79c5eb',location:'webinarignition-auto-register.js:runEmailVerificationLogic',message:'1click_js_enter',data:{webinar_type:webinar_type,auto_login:!!webinar_auto_login_enabeled},timestamp:Date.now(),hypothesisId:'H5'})}).catch(function(){});
-				// #endregion
 				if($('#full_name_pot').val() != '') {
 					// If honeypot field is filled, do not proceed with email verification
 					alert(translations.bot_submission);
 					return;
 				}
 				if ( webinar_auto_login_enabeled ) {
-					// #region agent log
-					fetch('http://127.0.0.1:7283/ingest/148f6934-e0c7-4e72-ab05-34e3b849774c',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'79c5eb'},body:JSON.stringify({sessionId:'79c5eb',location:'webinarignition-auto-register.js:1click_skip_verify',message:'1click_skip_verify_direct_reg',data:{email_domain:(String(email||'').split('@')[1]||'')},timestamp:Date.now(),hypothesisId:'H5'})}).catch(function(){});
-					// #endregion
 					wi_add_lead_auto_reg(ajaxurl, data);
 					return;
 				}
@@ -132,17 +136,24 @@
 						action: 'webinarignition_check_email_is_of_non_subscriber',
 						security: nonce,
 						email: data['email'],
-						user_allowed: 'subscriber',
+						id: data['id'],
 					},
 					success: function (response) {
-						if (response.status === true) {
-							sendVerificationCode();
+						if (response && response.email_valid === false) {
+							alert(response.message || 'Please use a real email address for your webinar access.');
+							return;
+						}
+						if (!email_verification_enabled) {
+							wi_add_lead_auto_reg(ajaxurl, data);
 						} else {
-							if (!email_verification_enabled) {
-								wi_add_lead_auto_reg(ajaxurl, data);
-							} else {
-								sendVerificationCode();
-							}
+							sendVerificationCode();
+						}
+					},
+					error: function () {
+						if (!email_verification_enabled) {
+							wi_add_lead_auto_reg(ajaxurl, data);
+						} else {
+							sendVerificationCode();
 						}
 					}
 				});
@@ -214,6 +225,7 @@
 				data: {
 					action: 'webinarignition_verify_user_email',
 					security: nonce,
+					id: data['id'],
 					email: data['email'],
 					code: code,
 				},

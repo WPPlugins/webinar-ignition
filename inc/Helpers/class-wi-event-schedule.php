@@ -416,7 +416,12 @@ class WiEventSchedule {
 		}
 
 		$iana = self::normalize_tz( isset( $webinar->webinar_timezone ) ? $webinar->webinar_timezone : '' );
-		return self::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
+		return self::with_webinar_locale(
+			$webinar,
+			function () use ( $dt, $date_format, $iana ) {
+				return self::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
+			}
+		);
 	}
 
 	/**
@@ -516,7 +521,12 @@ class WiEventSchedule {
 		if ( null === $dt ) {
 			return '';
 		}
-		return self::format_for_display( $dt->getTimestamp(), $format, new DateTimeZone( $tz ) );
+		return self::with_webinar_locale(
+			$webinar,
+			function () use ( $dt, $format, $tz ) {
+				return self::format_for_display( $dt->getTimestamp(), $format, new DateTimeZone( $tz ) );
+			}
+		);
 	}
 
 	/**
@@ -607,13 +617,16 @@ class WiEventSchedule {
 			return '';
 		}
 		if ( empty( $date_format ) ) {
-			$date_format = ! empty( $webinar->date_format )
-				? $webinar->date_format
-				: get_option( 'date_format', 'l, F j, Y' );
+			$date_format = self::wi_resolve_display_format( $webinar, 'date' );
 		}
 		$tz_raw = isset( $webinar->auto_timezone_fixed ) ? (string) $webinar->auto_timezone_fixed : 'UTC';
 		$iana   = self::normalize_tz( $tz_raw );
-		return self::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
+		return self::with_webinar_locale(
+			$webinar,
+			function () use ( $dt, $date_format, $iana ) {
+				return self::format_for_display( $dt->getTimestamp(), $date_format, new DateTimeZone( $iana ) );
+			}
+		);
 	}
 
 	/**
@@ -628,13 +641,8 @@ class WiEventSchedule {
 		if ( null === $dt ) {
 			return '';
 		}
-		if ( empty( $time_format ) ) {
-			$time_format = ! empty( $webinar->time_format )
-				? $webinar->time_format
-				: get_option( 'time_format', 'H:i' );
-		}
-		if ( in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
-			$time_format = get_option( 'time_format', 'H:i' );
+		if ( empty( $time_format ) || in_array( $time_format, array( '12hour', '24hour' ), true ) ) {
+			$time_format = self::wi_resolve_display_format( $webinar, 'time' );
 		}
 		$tz_raw = isset( $webinar->auto_timezone_fixed ) ? (string) $webinar->auto_timezone_fixed : 'UTC';
 		$iana   = self::normalize_tz( $tz_raw );
@@ -678,6 +686,15 @@ class WiEventSchedule {
 	 * @return array{date_format: string, time_format: string}
 	 */
 	public static function resolve_admin_format( array $post ) {
+		// A305: locale for locale-correct empty-format fallback (webinar language,
+		// not settings_language which may carry 'yes'/'no' in some create flows).
+		$wi_admin_locale = '';
+		foreach ( array( 'webinar_lang', 'applang', 'settings_language' ) as $wi_lc_key ) {
+			if ( ! empty( $post[ $wi_lc_key ] ) && preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', (string) $post[ $wi_lc_key ] ) ) {
+				$wi_admin_locale = (string) $post[ $wi_lc_key ];
+				break;
+			}
+		}
 		// --- Date format ---
 		// A066: __WI_CUSTOM__ sentinel means the custom text field governs; any other value is a preset.
 		// Priority: if sentinel -> date_format_custom text; if preset radio -> preset value; fallbacks follow.
@@ -699,7 +716,7 @@ class WiEventSchedule {
 		}
 
 		if ( '' === $date_fmt ) {
-			$date_fmt = get_option( 'date_format', 'F j, Y' );
+			$date_fmt = self::wi_locale_default_format( 'date', $wi_admin_locale );
 		}
 
 		// Remove duplicate leading weekday tokens (legacy saves with repeated prefixes).
@@ -726,13 +743,13 @@ class WiEventSchedule {
 		}
 
 		// --- Time format ---
-		// Priority: custom text > selected Radio > saved time_format > WP default.
+		// Priority: selected Radio > custom text > saved time_format > WP default.
 		$time_fmt = '';
 
-		if ( ! empty( $post['time_format_custom'] ) ) {
-			$time_fmt = $post['time_format_custom'];
-		} elseif ( ! empty( $post['time_format'] ) ) {
+		if ( ! empty( $post['time_format'] ) ) {
 			$time_fmt = $post['time_format'];
+		} elseif ( ! empty( $post['time_format_custom'] ) ) {
+			$time_fmt = $post['time_format_custom'];
 		}
 
 		// Normalise legacy shorthand values that used to be stored.
@@ -741,7 +758,7 @@ class WiEventSchedule {
 		}
 
 		if ( empty( $time_fmt ) ) {
-			$time_fmt = get_option( 'time_format', 'H:i' );
+			$time_fmt = self::wi_locale_default_format( 'time', $wi_admin_locale );
 		}
 
 		return array(
@@ -983,6 +1000,52 @@ class WiEventSchedule {
 	}
 
 	/**
+	 * Locale-correct default date/time format string (A305 — central fallback).
+	 *
+	 * Mirrors the Tab6 preset logic: WordPress core's own translation of the
+	 * "F j, Y" / "g:i a" msgids in the target locale yields the regionally
+	 * correct, properly escaped format (es: "j \d\e F \d\e Y", de: "j. F Y",
+	 * 24h "H:i" where the locale uses it). Every display + save path funnels its
+	 * empty-format fallback through here so a webinar whose own format is still
+	 * empty never drops back to the bare (often English) site option.
+	 *
+	 * @param string $type   'date' or 'time'.
+	 * @param string $locale Target locale e.g. 'es_ES'. Empty / non-locale = site option.
+	 * @return string PHP date format string (never empty).
+	 */
+	public static function wi_locale_default_format( string $type, string $locale = '' ): string {
+		$is_time = ( 'time' === $type );
+		$msgid   = $is_time ? 'g:i a' : 'F j, Y';
+		$site    = $is_time ? get_option( 'time_format', 'H:i' ) : get_option( 'date_format', 'F j, Y' );
+		$hard    = $is_time ? 'H:i' : 'F j, Y';
+
+		// Only switch when it looks like a real locale (es, es_ES). Some flows
+		// store 'yes'/'no' in settings_language — those must never switch locale.
+		if ( '' === $locale || ! preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) || ! function_exists( 'switch_to_locale' ) ) {
+			return '' !== (string) $site ? (string) $site : $hard;
+		}
+
+		$switched = switch_to_locale( $locale );
+		// Read unconditionally — switch_to_locale() returns false when the locale
+		// is already active, but the core translations are loaded either way.
+		$fmt = $is_time ? __( 'g:i a', 'default' ) : __( 'F j, Y', 'default' ); // 'default' (core) domain — locale-aware date format.
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+		if ( '' === (string) $fmt ) {
+			$fmt = '' !== (string) $site ? (string) $site : $hard;
+		}
+		if ( 'en' !== strtolower( substr( $locale, 0, 2 ) ) ) {
+			if ( ! $is_time && in_array( (string) $fmt, array( 'F j, Y', 'l F j, Y' ), true ) ) {
+				$fmt = 'j F Y';
+			} elseif ( $is_time && 'g:i a' === (string) $fmt ) {
+				$fmt = 'H:i';
+			}
+		}
+		return (string) $fmt;
+	}
+
+	/**
 	 * Resolve participant-facing date or time format from webinar settings.
 	 *
 	 * @param object $webinar Campaign data object.
@@ -990,8 +1053,16 @@ class WiEventSchedule {
 	 * @return string PHP date format string.
 	 */
 	public static function wi_resolve_display_format( $webinar, string $type ): string {
+		$locale = '';
+		if ( $webinar && is_object( $webinar ) ) {
+			if ( ! empty( $webinar->webinar_lang ) ) {
+				$locale = (string) $webinar->webinar_lang;
+			} elseif ( ! empty( $webinar->settings_language ) ) {
+				$locale = (string) $webinar->settings_language;
+			}
+		}
 		if ( ! $webinar || ! is_object( $webinar ) ) {
-			return 'date' === $type ? get_option( 'date_format', 'F j, Y' ) : get_option( 'time_format', 'H:i' );
+			return self::wi_locale_default_format( $type, $locale );
 		}
 		if ( 'date' === $type ) {
 			$fmt = ! empty( $webinar->date_format ) ? $webinar->date_format : '';
@@ -1001,11 +1072,18 @@ class WiEventSchedule {
 			if ( '' === $fmt && ! empty( $webinar->date_format_custom ) ) {
 				$fmt = $webinar->date_format_custom;
 			}
-			return '' !== $fmt ? $fmt : get_option( 'date_format', 'F j, Y' );
+			// Never let the Tab6 sentinel leak out as a literal format.
+			if ( '__WI_CUSTOM__' === $fmt ) {
+				$fmt = '';
+			}
+			if ( '' !== $fmt && preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) && 'en' !== strtolower( substr( $locale, 0, 2 ) ) && in_array( $fmt, array( 'F j, Y', 'l F j, Y' ), true ) ) {
+				$fmt = '';
+			}
+			return '' !== $fmt ? $fmt : self::wi_locale_default_format( 'date', $locale );
 		}
 		$fmt = ! empty( $webinar->time_format ) ? $webinar->time_format : '';
-		if ( '' === $fmt || in_array( $fmt, array( '12hour', '24hour', 'i' ), true ) ) {
-			$fmt = get_option( 'time_format', 'H:i' );
+		if ( '' === $fmt || in_array( $fmt, array( '12hour', '24hour', 'i' ), true ) || ( preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) && 'en' !== strtolower( substr( $locale, 0, 2 ) ) && 'g:i a' === $fmt ) ) {
+			$fmt = self::wi_locale_default_format( 'time', $locale );
 		}
 		return $fmt;
 	}
@@ -1021,10 +1099,19 @@ class WiEventSchedule {
 		$switched = false;
 		$locale   = '';
 		if ( $webinar && is_object( $webinar ) && ! empty( $webinar->webinar_lang ) ) {
-			$locale   = (string) $webinar->webinar_lang;
-			$switched = (bool) switch_to_locale( $locale );
-			unload_textdomain( 'webinar-ignition' );
-			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $locale . '.mo' );
+			$locale = class_exists( 'WebinarignitionManager' )
+				? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar->webinar_lang )
+				: (string) $webinar->webinar_lang;
+			if ( function_exists( 'switch_to_locale' ) && get_locale() !== $locale ) {
+				$switched = (bool) switch_to_locale( $locale );
+			}
+			$mo_file = class_exists( 'WebinarignitionManager' )
+				? WebinarignitionManager::webinarignition_get_mofile_for_locale( $locale )
+				: WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $locale . '.mo';
+			if ( '' !== $mo_file ) {
+				unload_textdomain( 'webinar-ignition', true );
+				load_textdomain( 'webinar-ignition', $mo_file );
+			}
 		}
 		$result = (string) call_user_func( $cb );
 		if ( $switched ) {
@@ -1042,10 +1129,30 @@ class WiEventSchedule {
 	 */
 	public static function display_tz_for_lead( $webinar, $lead = null ): DateTimeZone {
 		$iana = '';
-		if ( class_exists( 'WiCalendarExport' ) && ! empty( $lead ) ) {
-			$iana = WiCalendarExport::resolve_lead_tz( $lead );
+		if ( ! empty( $lead ) ) {
+			$candidates = array();
+			if ( isset( $lead->lead_timezone ) ) {
+				$candidates[] = (string) $lead->lead_timezone;
+			}
+			if ( isset( $lead->gdpr_data ) && preg_match( '/(?:^|;)\s*tz=([^;]+)/i', (string) $lead->gdpr_data, $wi_gdpr_tz_match ) ) {
+				$candidates[] = rawurldecode( trim( (string) $wi_gdpr_tz_match[1] ) );
+			}
+			if ( isset( $lead->lead_browser_and_os ) ) {
+				$candidates[] = (string) $lead->lead_browser_and_os;
+			}
+			foreach ( $candidates as $candidate ) {
+				$candidate = trim( (string) $candidate );
+				if ( '' === $candidate ) {
+					continue;
+				}
+				if ( class_exists( 'WiCalendarExport' ) && ! WiCalendarExport::is_valid_timezone_candidate( $candidate ) ) {
+					continue;
+				}
+				$iana = self::normalize_tz( $candidate );
+				break;
+			}
 		}
-		if ( '' === $iana || 'UTC' === $iana ) {
+		if ( '' === $iana ) {
 			$iana = self::normalize_tz( isset( $webinar->webinar_timezone ) ? $webinar->webinar_timezone : '' );
 		}
 		return new DateTimeZone( $iana );
@@ -1124,12 +1231,121 @@ class WiEventSchedule {
 	 * @return array{date:string,time:string,iana:string}
 	 */
 	public static function format_datetime_parts_for_lead( $webinar, $lead = null ): array {
-		$tz_obj = self::display_tz_for_lead( $webinar, $lead );
+		$context = self::participant_event_context( $webinar, $lead );
 		return array(
-			'date' => self::format_date_for_lead( $webinar, $lead ),
-			'time' => self::format_time_for_lead( $webinar, $lead ),
-			'iana' => $tz_obj->getName(),
+			'date' => $context['date'],
+			'time' => $context['time'],
+			'iana' => $context['iana'],
 		);
+	}
+
+	/**
+	 * Admin previews show the webinar wall clock; real participant views show the lead timezone.
+	 *
+	 * @return bool
+	 */
+	public static function is_preview_display_context(): bool {
+		if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+			return true;
+		}
+		$lid = '';
+		if ( isset( $_GET['lid'] ) ) {
+			$lid = trim( rawurldecode( sanitize_text_field( wp_unslash( $_GET['lid'] ) ) ) );
+		}
+		if ( '11111' === $lid || 0 === strcasecmp( $lid, '[lead_id]' ) ) {
+			return true;
+		}
+		$page = function_exists( 'get_query_var' ) ? (string) get_query_var( 'webinarignition_page' ) : '';
+		return in_array( $page, array( 'preview_auto_thankyou', 'preview-replay' ), true );
+	}
+
+	/**
+	 * Webinar timezone used for display when no real participant choice should apply.
+	 *
+	 * @param object $webinar Campaign data object.
+	 * @return DateTimeZone
+	 */
+	public static function webinar_display_tz( $webinar ): DateTimeZone {
+		$tz = '';
+		if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar ) ) {
+			foreach ( array( 'auto_timezone_custom', 'auto_timezone_fixed', 'auto_timezone_delayed', 'webinar_timezone' ) as $field ) {
+				if ( isset( $webinar->$field ) && '' !== trim( (string) $webinar->$field ) ) {
+					$tz = (string) $webinar->$field;
+					break;
+				}
+			}
+		} elseif ( isset( $webinar->webinar_timezone ) ) {
+			$tz = (string) $webinar->webinar_timezone;
+		}
+		return new DateTimeZone( self::normalize_tz( $tz ) );
+	}
+
+	/**
+	 * Shared event display context for preview and participant surfaces.
+	 *
+	 * @param object      $webinar      Campaign data object.
+	 * @param object|null $lead         Lead row.
+	 * @param bool|null   $is_preview   True = admin preview / webinar time. False = participant / lead time.
+	 * @param string|null $date_format  PHP date format; null = webinar setting or WP default.
+	 * @param string|null $time_format  PHP time format; null = webinar setting or WP default.
+	 * @return array{ts:int|null,date:string,time:string,datetime:string,iana:string,webinar_iana:string,tz_differs:bool,is_preview:bool}
+	 */
+	public static function event_display_context( $webinar, $lead = null, $is_preview = null, $date_format = null, $time_format = null ): array {
+		if ( null === $is_preview ) {
+			$is_preview = self::is_preview_display_context();
+		}
+		$display_tz   = $is_preview ? self::webinar_display_tz( $webinar ) : self::display_tz_for_lead( $webinar, $lead );
+		$display_iana = $display_tz->getName();
+		$webinar_iana = self::webinar_display_tz( $webinar )->getName();
+		$ts           = self::participant_event_ts( $webinar, $is_preview ? null : $lead );
+
+		if ( empty( $date_format ) ) {
+			$date_format = self::wi_resolve_display_format( $webinar, 'date' );
+		}
+		if ( empty( $time_format ) ) {
+			$time_format = self::wi_resolve_display_format( $webinar, 'time' );
+		}
+
+		$date = $ts ? self::format_for_display( $ts, $date_format, $display_tz ) : '';
+		$time = $ts ? self::format_for_display( $ts, $time_format, $display_tz ) : '';
+
+		return array(
+			'ts'           => $ts,
+			'date'         => $date,
+			'time'         => $time,
+			'datetime'     => trim( $date . ' ' . $time ),
+			'iana'         => $display_iana,
+			'webinar_iana' => $webinar_iana,
+			'tz_differs'   => ( ! $is_preview && $display_iana !== $webinar_iana ),
+			'is_preview'   => (bool) $is_preview,
+		);
+	}
+
+	/**
+	 * Shared participant event context for TY, mail, and calendar surfaces.
+	 *
+	 * @param object      $webinar      Campaign data object.
+	 * @param object|null $lead         Lead row.
+	 * @param string|null $date_format  PHP date format; null = webinar setting or WP default.
+	 * @param string|null $time_format  PHP time format; null = webinar setting or WP default.
+	 * @return array{ts:int|null,date:string,time:string,datetime:string,iana:string,webinar_iana:string,tz_differs:bool,is_preview:bool}
+	 */
+	public static function participant_event_context( $webinar, $lead = null, $date_format = null, $time_format = null ): array {
+		return self::event_display_context( $webinar, $lead, false, $date_format, $time_format );
+	}
+
+	/**
+	 * Formatted participant date/time for TY and mail.
+	 *
+	 * @param object      $webinar      Campaign data object.
+	 * @param object|null $lead         Lead row.
+	 * @param string|null $date_format  PHP date format; null = webinar setting or WP default.
+	 * @param string|null $time_format  PHP time format; null = webinar setting or WP default.
+	 * @return string
+	 */
+	public static function format_datetime_for_lead( $webinar, $lead = null, $date_format = null, $time_format = null ) {
+		$context = self::participant_event_context( $webinar, $lead, $date_format, $time_format );
+		return $context['datetime'];
 	}
 
 	/**
@@ -1340,4 +1556,10 @@ class WiEventSchedule {
 		return $date . ', ' . $time;
 	}
 
+}
+
+if ( ! function_exists( 'wi_event_display_is_preview' ) ) {
+	function wi_event_display_is_preview() {
+		return class_exists( 'WiEventSchedule' ) && WiEventSchedule::is_preview_display_context();
+	}
 }

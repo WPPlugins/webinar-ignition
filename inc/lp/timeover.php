@@ -15,7 +15,7 @@ webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar
 ?></title>
 	<meta name="description" content="
 	<?php 
-webinarignition_display( $webinar_data->webinar_desc, __( 'Join this webinar May 4th and discover industry secrets!', 'webinar-ignition' ) );
+webinarignition_display( $webinar_data->webinar_desc, _x( 'Registration for this session has ended.', 'user_journey', 'webinar-ignition' ) );
 ?>
 	">
 	<!-- SOCIAL INFO -->
@@ -46,6 +46,10 @@ if ( isset( $webinar_data->custom_replay_css ) && !empty( $webinar_data->custom_
 }
 ?>
 	</style>
+
+	<?php 
+do_action( 'webinarignition_webinar_closed_before_head', $webinar_data );
+?>
 
 	<?php 
 wp_head();

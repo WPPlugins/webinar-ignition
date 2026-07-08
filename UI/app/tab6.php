@@ -20,15 +20,6 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-// switch_to_locale( $webinar_data->webinar_lang );
-// unload_textdomain( 'webinar-ignition' );
-// load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
-$settings_language = ( isset( $webinar_data->settings_language ) ? $webinar_data->settings_language : '' );
-if ( !empty( $settings_language ) ) {
-    switch_to_locale( $settings_language );
-    unload_textdomain( 'webinar-ignition' );
-    load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $settings_language . '.mo' );
-}
 ?>
 <div class="tabber" id="tab6" style="display: none;">
 
@@ -723,7 +714,8 @@ webinarignition_display_wpeditor_media(
     esc_html__( 'Footer Area Content', 'webinar-ignition' ),
     'live_console_footer_area_content',
     /* translators: %s placeholder is used to display the current year in the footer. */
-    sprintf( esc_html__( 'Add some HTML content on the bottom of your live console page. Use %s placeholder if you want to show current year in your footer.', 'webinar-ignition' ), '{{currentYear}}' )
+    sprintf( esc_html__( 'Add some HTML content on the bottom of your live console page. Use %s placeholder if you want to show current year in your footer.', 'webinar-ignition' ), '{{currentYear}}' ),
+    'content'
 );
 webinarignition_display_textarea(
     $input_get['id'],
