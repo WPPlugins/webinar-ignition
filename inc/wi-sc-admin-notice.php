@@ -24,7 +24,7 @@ function wi_sc_admin_notice_enqueue_block_editor() {
 	if ( ! current_user_can( 'edit_page', $post_id ) ) {
 		return;
 	}
-	if ( ! function_exists( 'wi_post_has_wi_shortcode_for_notice' ) || ! wi_post_has_wi_shortcode_for_notice( $post_id ) ) {
+	if ( ! function_exists( 'wi_post_has_linkable_wi_shortcode_for_notice' ) || ! wi_post_has_linkable_wi_shortcode_for_notice( $post_id ) ) {
 		return;
 	}
 	$raw      = (string) get_post_field( 'post_content', $post_id );
@@ -58,7 +58,7 @@ function wi_sc_admin_notice_frontend_banner() {
 		return;
 	}
 	$post_id = (int) get_queried_object_id();
-	if ( $post_id <= 0 || ! function_exists( 'wi_post_has_wi_shortcode_for_notice' ) || ! wi_post_has_wi_shortcode_for_notice( $post_id ) ) {
+	if ( $post_id <= 0 || ! function_exists( 'wi_post_has_linkable_wi_shortcode_for_notice' ) || ! wi_post_has_linkable_wi_shortcode_for_notice( $post_id ) ) {
 		return;
 	}
 	$raw     = (string) get_post_field( 'post_content', $post_id );

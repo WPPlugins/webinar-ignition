@@ -362,6 +362,27 @@ class WebinarignitionPowerupsShortcodes {
 		);
 	}
 
+	/**
+	 * True when a `[wi_webinar_block]` host should flow inline (global_* and *_inline blocks).
+	 *
+	 * @param string $block Shortcode block key.
+	 * @return bool
+	 */
+	public static function wi_sc_block_is_inline_host( $block ) {
+		$block = sanitize_key( (string) $block );
+		if ( '' === $block ) {
+			return false;
+		}
+		if ( strlen( $block ) > 7 && '_inline' === substr( $block, -7 ) ) {
+			return true;
+		}
+		$map = self::webinarignition_get_available_shortcodes();
+		if ( ! empty( $map[ $block ]['page'] ) && 'global' === $map[ $block ]['page'] ) {
+			return true;
+		}
+		return false;
+	}
+
 	public static function webinarignition_get_available_templates() {
 		return array(
 			'custom_registration_page' => array(
@@ -849,7 +870,7 @@ class WebinarignitionPowerupsShortcodes {
 			&& class_exists( 'WebinarIgnition_Theme_Manager' )
 			&& is_callable( array( 'WebinarIgnition_Theme_Manager', 'post_should_use_minimal_sc_form_assets' ) )
 			&& WebinarIgnition_Theme_Manager::post_should_use_minimal_sc_form_assets( $_sc_page_id );
-		if ( $_sc_wrap ) {
+		if ( $_sc_wrap && ! self::wi_sc_block_is_inline_host( $block ) ) {
 			if ( class_exists( 'WebinarIgnition_Theme_Manager' )
 				&& is_callable( array( 'WebinarIgnition_Theme_Manager', 'mark_gb_sc_custom_needs_footer_compact' ) ) ) {
 				WebinarIgnition_Theme_Manager::mark_gb_sc_custom_needs_footer_compact();
@@ -878,8 +899,8 @@ class WebinarignitionPowerupsShortcodes {
 		// Admin hint: show per shortcode for reg_* / ty_* when page is not yet linked to that campaign.
 		// Flag is set per campaign-ID so multiple unlinked shortcodes each get their own hint box.
 		$_sc_block_page = $shortcode_settings['page'] ?? '';
-		$_is_reg_or_ty  = in_array( $_sc_block_page, array( 'registration', 'thankyou' ), true );
-		if ( $_is_reg_or_ty && is_singular() && current_user_can( 'edit_posts' ) && ! is_admin() ) {
+		$_show_sc_link_hint = function_exists( 'wi_sc_block_triggers_link_campaign_hint' ) && wi_sc_block_triggers_link_campaign_hint( $block );
+		if ( $_show_sc_link_hint && is_singular() && current_user_can( 'edit_posts' ) && ! is_admin() ) {
 			global $wi_sc_admin_hint_shown;
 			if ( ! is_array( $wi_sc_admin_hint_shown ) ) {
 				$wi_sc_admin_hint_shown = array();
@@ -1160,6 +1181,8 @@ document.addEventListener('click',function(e){
 			btn.removeAttribute('aria-busy');
 			btn.innerHTML='<i class=\"icon-ok\" aria-hidden=\"true\"></i> " . esc_js( __( 'Saved', 'webinar-ignition' ) ) . "';
 			if(msg){msg.style.color='#198754';msg.textContent='" . esc_js( __( 'Linked! Reload to confirm.', 'webinar-ignition' ) ) . "';}
+			try{window.dispatchEvent(new CustomEvent('wi-sc-page-linked',{detail:{pageId:parseInt(btn.dataset.pageId,10)||0,campaignId:parseInt(btn.dataset.campaignId,10)||0}}));}catch(ex){}
+			try{localStorage.setItem('wi-sc-page-linked',JSON.stringify({pageId:parseInt(btn.dataset.pageId,10)||0,campaignId:parseInt(btn.dataset.campaignId,10)||0,t:Date.now()}));}catch(ex2){}
 		}else{
 			if(msg){msg.style.color='#c00';msg.textContent=(d.data&&d.data.message)||'" . esc_js( __( 'Error. Please try again.', 'webinar-ignition' ) ) . "';}
 			btn.classList.remove('is-saving');

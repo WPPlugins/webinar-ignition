@@ -49,7 +49,7 @@ if (!defined('ABSPATH')) exit;
                     $wi_ai_all_wp_languages    = array_keys( wp_get_available_translations() );
                     ?>
                     <select id="wi_ai_language" class="wi-form-input">
-                        <option value=""><?php echo esc_html( wi_i18n_admin_ui( 'Auto-detect from webinar text' ) ); ?></option>
+                        <option value="" selected><?php echo esc_html( wi_i18n_admin_ui( 'Auto-detect from webinar text' ) ); ?></option>
                         <optgroup label="<?php echo esc_attr( wi_i18n_admin_ui( 'Fully Translated' ) ); ?>">
                             <?php foreach ( $wi_ai_available_languages as $language ) : ?>
                                 <option value="<?php echo esc_attr( $language ); ?>">
@@ -79,7 +79,7 @@ if (!defined('ABSPATH')) exit;
             <div id="wi-step-2" class="wi-step" style="display: none;">
                 <h2><?php echo esc_html( wi_i18n_admin_ui( 'Step 2 of 2: Content Sources (Optional)' ) ); ?></h2>
                 <p class="wi-step-description"><?php echo esc_html( wi_i18n_admin_ui( 'Share your website & social media so AI can match your tone & style' ) ); ?></p>
-                <p class="wi-step-description wi-harvest-hint"><?php echo esc_html( wi_i18n_admin_ui( 'We automatically search your WordPress pages, homepage, past webinars, and any URL you add for matching About, testimonials, FAQ, benefits, contact, and video content — nothing extra required.' ) ); ?></p>
+                <p class="wi-step-description wi-harvest-hint"><?php echo esc_html( wi_i18n_admin_ui( 'We automatically search your WordPress pages, homepage, past webinars, and any URL you add for matching About, testimonials, FAQ, benefits, contact, and video content. nothing extra required.' ) ); ?></p>
 				<div class="wi-form-group">
                     <label for="webinar_type"><?php echo esc_html( wi_i18n_admin_ui( 'Webinar Type' ) ); ?></label>
                     <select id="webinar_type" class="wi-form-input">
@@ -107,6 +107,49 @@ if (!defined('ABSPATH')) exit;
                 </div>
 
                 <div id="wi-success-message" style="display: none; margin-top: 20px; padding: 15px; background-color: #d4edda; border-radius: 6px; color: #155724;"></div>
+            </div>
+
+            <!-- =================== STEP 3: PUBLISH PATH =================== -->
+            <?php
+            $wi_publish_path_ref = function_exists( 'wi_get_host_latest_ai_gutenberg_webinar_reference' )
+                ? wi_get_host_latest_ai_gutenberg_webinar_reference()
+                : null;
+            $wi_publish_path_recommend_builtin = empty( $wi_publish_path_ref );
+            ?>
+            <div id="wi-step-3" class="wi-step" style="display: none;" data-wi-recommend-builtin="<?php echo $wi_publish_path_recommend_builtin ? '1' : '0'; ?>">
+                <h2><?php echo esc_html( wi_i18n_admin_ui( 'How do you want to publish registration?' ) ); ?></h2>
+                <p class="wi-step-description"><?php
+                if ( $wi_publish_path_recommend_builtin ) {
+                    echo esc_html( wi_i18n_admin_ui( 'Built-in registration pages are the fastest way to go live. You can switch to your page builder on your next webinar.' ) );
+                } else {
+                    echo esc_html( wi_i18n_admin_ui( 'Both paths work for registration. Built-in is fastest; your page builder gives you full layout control.' ) );
+                }
+                ?></p>
+                <div class="wi-publish-path-cards">
+                    <label class="wi-publish-path-card<?php echo $wi_publish_path_recommend_builtin ? ' is-selected' : ''; ?>" data-wi-publish-path="standard">
+                        <input type="radio" name="wi_publish_path" value="standard"<?php echo $wi_publish_path_recommend_builtin ? ' checked="checked"' : ''; ?> />
+                        <?php if ( $wi_publish_path_recommend_builtin ) : ?>
+                        <span class="wi-publish-path-card__badge"><?php echo esc_html( wi_i18n_admin_ui( 'Recommended' ) ); ?></span>
+                        <?php endif; ?>
+                        <span class="wi-publish-path-card__title"><?php echo esc_html( wi_i18n_admin_ui( 'Use WI built-in pages' ) ); ?></span>
+                        <span class="wi-publish-path-card__body"><?php
+                        if ( $wi_publish_path_recommend_builtin ) {
+                            echo esc_html( wi_i18n_admin_ui( 'Fastest way to go live, tested on every host. We create your registration pages for you (thank-you included).' ) );
+                        } else {
+                            echo esc_html( wi_i18n_admin_ui( 'Fastest way to go live. Same registration blocks as your previous AI webinars.' ) );
+                        }
+                        ?></span>
+                    </label>
+                    <label class="wi-publish-path-card" data-wi-publish-path="page_builder">
+                        <input type="radio" name="wi_publish_path" value="page_builder" />
+                        <span class="wi-publish-path-card__title"><?php echo esc_html( wi_i18n_admin_ui( 'Build in my page builder' ) ); ?></span>
+                        <span class="wi-publish-path-card__body"><?php echo esc_html( wi_i18n_admin_ui( 'Paste WI shortcodes in Elementor, Divi, or similar for registration. Your thank-you page is still created for you.' ) ); ?></span>
+                        <span id="wi-publish-path-reference" class="wi-publish-path-card__ref" style="display:none;"></span>
+                    </label>
+                </div>
+                <button id="wi-btn-publish-continue" type="button" class="wi-btn wi-btn-primary wi-btn-lg"<?php echo $wi_publish_path_recommend_builtin ? '' : ' disabled="disabled"'; ?>>
+                    <?php echo esc_html( wi_i18n_admin_ui( 'Continue and create webinar' ) ); ?>
+                </button>
             </div>
         </div>
 
@@ -274,6 +317,69 @@ if (!defined('ABSPATH')) exit;
     @keyframes spin {
         0% { transform: rotate(0deg); }
         100% { transform: rotate(360deg); }
+    }
+
+
+    .wi-publish-path-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .wi-publish-path-card {
+        display: block;
+        border: 2px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 14px 16px;
+        cursor: pointer;
+        position: relative;
+    }
+
+    .wi-publish-path-card.is-selected {
+        border-color: #2196F3;
+        background: #f3f9ff;
+    }
+
+    .wi-publish-path-card input[type="radio"] {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .wi-publish-path-card__badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #1565C0;
+        margin-bottom: 6px;
+    }
+
+    .wi-publish-path-card__title {
+        display: block;
+        font-weight: 700;
+        font-size: 15px;
+        color: #222;
+        margin-bottom: 6px;
+    }
+
+    .wi-publish-path-card__body {
+        display: block;
+        font-size: 13px;
+        color: #555;
+        line-height: 1.45;
+    }
+
+    .wi-publish-path-card__ref {
+        display: block;
+        margin-top: 10px;
+        font-size: 12px;
+    }
+
+    .wi-publish-path-card__ref a {
+        color: #1976D2;
     }
 
     @media (max-width: 600px) {

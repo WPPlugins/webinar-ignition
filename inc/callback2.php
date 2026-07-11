@@ -612,12 +612,19 @@ function webinarignition_create_callback() {
     // GB registration pages: AI (ailive, aievergreen), imports / numeric clones (below), and
     // manual webinars (new, auto) so classic themes (e.g. Astra) always get WI shortcode content,
     // template meta, and linked default/custom registration page IDs on initial create.
+    $wi_ai_page_output_path = 'standard';
+    if ( in_array( $clone, array('ailive', 'aievergreen'), true ) && function_exists( 'wi_sanitize_ai_page_output_path' ) ) {
+        $wi_ai_page_output_path = wi_sanitize_ai_page_output_path( ( isset( $_POST['wi_page_output_path'] ) ? wp_unslash( $_POST['wi_page_output_path'] ) : 'standard' ) );
+    }
     $create_gb_pages = in_array( $clone, [
         'ailive',
         'aievergreen',
         'new',
         'auto'
     ], true );
+    if ( in_array( $clone, array('ailive', 'aievergreen'), true ) && 'page_builder' === $wi_ai_page_output_path ) {
+        $create_gb_pages = false;
+    }
     if ( !$create_gb_pages && 'import' === $clone ) {
         // Import: create GB pages only when the source campaign has GB registration page data.
         $_imp_crp_check = ( isset( $webinar_imported->custom_registration_pages ) ? (array) $webinar_imported->custom_registration_pages : [] );
@@ -1381,6 +1388,26 @@ function webinarignition_create_callback() {
         }
         $webinar->campaign_type = 'gb';
         $webinar->webinar_created_by = 'ai';
+        $webinar->wi_page_output_path = $wi_ai_page_output_path;
+        if ( 'page_builder' === $wi_ai_page_output_path ) {
+            $webinar->custom_registration_page = array();
+            $webinar->default_registration_page = '';
+            if ( isset( $webinar->custom_registration_pages ) ) {
+                foreach ( (array) $webinar->custom_registration_pages as $_wi_crp_slot ) {
+                    if ( is_object( $_wi_crp_slot ) ) {
+                        $_wi_crp_slot->page_id = '';
+                    } elseif ( is_array( $_wi_crp_slot ) ) {
+                        $_wi_crp_slot['page_id'] = '';
+                    }
+                }
+            }
+            if ( function_exists( 'wi_get_host_latest_ai_gutenberg_webinar_reference' ) ) {
+                $_wi_ref = wi_get_host_latest_ai_gutenberg_webinar_reference( $campaignID );
+                if ( is_array( $_wi_ref ) && !empty( $_wi_ref['id'] ) ) {
+                    $webinar->wi_reference_webinar_id = (string) absint( $_wi_ref['id'] );
+                }
+            }
+        }
         $webinar = $wi_apply_new_global_streaming_defaults( $webinar );
         if ( function_exists( 'wi_webinarignition_apply_default_cta_to_ai_imported_webinar' ) ) {
             wi_webinarignition_apply_default_cta_to_ai_imported_webinar( $webinar, $clone );
@@ -1410,15 +1437,26 @@ function webinarignition_create_callback() {
         if ( function_exists( 'wi_webinarignition_ensure_giveaway_hidden_by_default' ) ) {
             $webinar = wi_webinarignition_ensure_giveaway_hidden_by_default( $webinar );
         }
+        if ( class_exists( 'WiEventSchedule' ) ) {
+            $webinar = WiEventSchedule::wi_sync_stored_formats_from_locale( $webinar );
+        }
         update_option( 'webinarignition_campaign_' . $campaignID, $webinar );
         if ( function_exists( 'wi_campaign_type_sync_after_campaign_save' ) ) {
             wi_campaign_type_sync_after_campaign_save( $campaignID );
         }
         if ( function_exists( 'wi_apply_campaign_page_mode' ) && function_exists( 'wi_page_mode_from_import_object' ) ) {
-            $wi_import_mode = wi_page_mode_from_import_object( $webinar );
-            $wi_linked_for_mode = array_filter( array_map( 'intval', $all_registration_page_ids ) );
-            if ( !empty( $created_thank_you_page_id ) ) {
-                $wi_linked_for_mode[] = (int) $created_thank_you_page_id;
+            if ( 'page_builder' === $wi_ai_page_output_path ) {
+                $wi_import_mode = 'gb_sc_custom';
+                $wi_linked_for_mode = array();
+                if ( !empty( $created_thank_you_page_id ) ) {
+                    $wi_linked_for_mode[] = (int) $created_thank_you_page_id;
+                }
+            } else {
+                $wi_import_mode = wi_page_mode_from_import_object( $webinar );
+                $wi_linked_for_mode = array_filter( array_map( 'intval', $all_registration_page_ids ) );
+                if ( !empty( $created_thank_you_page_id ) ) {
+                    $wi_linked_for_mode[] = (int) $created_thank_you_page_id;
+                }
             }
             wi_apply_campaign_page_mode( $campaignID, $wi_import_mode, $wi_linked_for_mode );
         }

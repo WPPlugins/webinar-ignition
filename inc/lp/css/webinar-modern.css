@@ -9631,21 +9631,26 @@ body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicket
 }
 
 /* Native FSE TY: webinar/host — match .dateHeadline / .dateSubHeadline scale + family. */body.wi-wb-registration-landing .thankyou-page-container .tyTicketWebinar .tyTicketInfoCopy > b,
-body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoCopy > b{
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoCopy > b,
+body.wi-wb-registration-landing .tyTicketWebinar .tyTicketInfoCopy > b,
+body.wi-wb-registration-landing .tyTicketHost .tyTicketInfoCopy > b{
   font-family: inherit;
   font-size: 1.1rem;
   font-weight: 600;
   line-height: 1.35;
-  display: block;
-  margin: 0 0 0.2rem;
+  display: inline;
+  margin: 0 0.35em 0 0;
   opacity: 1;
   color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1d2327));
 }body.wi-wb-registration-landing .thankyou-page-container .tyTicketWebinar .tyTicketInfoNewHeadline,
-body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoNewHeadline{
+body.wi-wb-registration-landing .thankyou-page-container .tyTicketHost .tyTicketInfoNewHeadline,
+body.wi-wb-registration-landing .tyTicketWebinar .tyTicketInfoNewHeadline,
+body.wi-wb-registration-landing .tyTicketHost .tyTicketInfoNewHeadline{
   font-family: var(--wp--preset--font-family--heading, var(--wp--preset--font-family--body, inherit));
   font-size: 1.12rem !important;
   line-height: 1.35 !important;
   font-weight: 700;
+  display: inline;
   margin: 0 !important;
   color: var(--wp--preset--color--contrast, var(--wi-fse-body-text, #1d2327));
 }body.wi-wb-registration-landing .thankyou-page-container .webinarURLArea,

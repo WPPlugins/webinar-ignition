@@ -1586,3 +1586,39 @@ if ( ! function_exists( 'wi_render_wi_shortcode_block_editor_placeholder' ) ) {
 	}
 	add_filter( 'render_block', 'wi_render_wi_shortcode_block_editor_placeholder', 10, 2 );
 }
+
+if ( ! function_exists( 'wi_site_has_third_party_page_builder' ) ) {
+	/**
+	 * Whether a layout page builder (not core Gutenberg alone) is active.
+	 *
+	 * @return bool
+	 */
+	function wi_site_has_third_party_page_builder() {
+		static $cached = null;
+		if ( null !== $cached ) {
+			return $cached;
+		}
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$plugins = array(
+			'elementor/elementor.php',
+			'divi-builder/divi-builder.php',
+			'js_composer/js_composer.php',
+			'beaver-builder-lite-version/fl-builder.php',
+			'beaver-builder/fl-builder.php',
+			'thrive-visual-editor/thrive-visual-editor.php',
+			'oxygen/functions.php',
+			'breakdance/plugin.php',
+			'bricks/bricks.php',
+		);
+		foreach ( $plugins as $plugin ) {
+			if ( is_plugin_active( $plugin ) ) {
+				$cached = true;
+				return true;
+			}
+		}
+		$cached = false;
+		return false;
+	}
+}

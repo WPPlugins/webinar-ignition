@@ -117,6 +117,74 @@ function wi_usage_insights_webhook_url() {
 }
 
 /**
+ * Campaign profile for Groundhogg (last webinar state).
+ *
+ * @param int $campaign_id Campaign ID.
+ * @return array<string, mixed>
+ */
+function wi_usage_insights_campaign_profile( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$profile     = array(
+		'wi_webinar_type'     => '',
+		'wi_page_layout'      => 'unknown',
+		'wi_site_has_builder' => ( function_exists( 'wi_site_has_third_party_page_builder' ) && wi_site_has_third_party_page_builder() ) ? 1 : 0,
+	);
+
+	if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+		return $profile;
+	}
+
+	$data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+	if ( ! is_object( $data ) ) {
+		return $profile;
+	}
+
+	$is_evergreen = false;
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $data ) ) {
+		$is_evergreen = true;
+	} else {
+		$camtype = isset( $data->camtype ) ? sanitize_key( (string) $data->camtype ) : '';
+		$is_evergreen = in_array( $camtype, array( 'auto', 'aievergreen' ), true );
+	}
+	$profile['wi_webinar_type'] = $is_evergreen ? 'evergreen' : 'live';
+
+	$page_ids = array();
+	if ( ! empty( $data->custom_registration_page ) ) {
+		$page_ids = array_merge( $page_ids, array_map( 'absint', (array) $data->custom_registration_page ) );
+	}
+	if ( ! empty( $data->custom_thankyou_page ) ) {
+		$page_ids = array_merge( $page_ids, array_map( 'absint', (array) $data->custom_thankyou_page ) );
+	}
+	$page_ids = array_values( array_unique( array_filter( $page_ids ) ) );
+
+	$modes = array();
+	foreach ( $page_ids as $pid ) {
+		$mode = sanitize_key( (string) get_post_meta( $pid, '_wi_page_mode', true ) );
+		if ( '' === $mode ) {
+			$mode = 'unknown';
+		}
+		$modes[] = $mode;
+	}
+
+	if ( empty( $modes ) ) {
+		$profile['wi_page_layout'] = 'native_gb';
+	} elseif ( 1 === count( array_unique( $modes ) ) ) {
+		$mode = $modes[0];
+		if ( 'gb_sc_custom' === $mode ) {
+			$profile['wi_page_layout'] = 'shortcode_custom';
+		} elseif ( in_array( $mode, array( 'gutenberg', 'gb_native' ), true ) ) {
+			$profile['wi_page_layout'] = 'native_gb';
+		} else {
+			$profile['wi_page_layout'] = $mode;
+		}
+	} else {
+		$profile['wi_page_layout'] = 'mixed';
+	}
+
+	return $profile;
+}
+
+/**
  * Send a usage insight event (queues into session batch by default).
  *
  * @param string $event Event name.
@@ -203,6 +271,9 @@ function wi_usage_insights_send_immediate( $event, array $props = array() ) {
 		if ( isset( $checklist_row['preflight_score'] ) && null !== $checklist_row['preflight_score'] ) {
 			$payload['wi_preflight_score'] = absint( $checklist_row['preflight_score'] );
 		}
+	}
+	if ( ! empty( $payload['wi_campaign_id'] ) && function_exists( 'wi_usage_insights_campaign_profile' ) ) {
+		$payload = array_merge( $payload, wi_usage_insights_campaign_profile( (int) $payload['wi_campaign_id'] ) );
 	}
 	if ( ! empty( $payload['context'] ) ) {
 		$payload['wi_context'] = sanitize_key( (string) $payload['context'] );

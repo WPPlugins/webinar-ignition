@@ -123,6 +123,31 @@ function wi_campaign_touch_admin_saved_at( $webinar_id ) {
 }
 
 /**
+ * Dashboard URL that opens Tab1 and scrolls to the setup checklist (page-builder return path).
+ *
+ * @param int    $webinar_id Webinar ID.
+ * @param string $setup_step Optional checklist step id (e.g. registration).
+ * @return string
+ */
+function wi_dashboard_setup_checklist_url( $webinar_id, $setup_step = 'registration' ) {
+	$webinar_id = absint( $webinar_id );
+	if ( $webinar_id < 1 ) {
+		return admin_url( 'admin.php?page=webinarignition-dashboard' );
+	}
+	$args = array(
+		'page'               => 'webinarignition-dashboard',
+		'id'                 => $webinar_id,
+		'wi_tab'             => 'tab1',
+		'wi_setup_checklist' => '1',
+	);
+	$setup_step = sanitize_key( (string) $setup_step );
+	if ( '' !== $setup_step ) {
+		$args['wi_setup_step'] = $setup_step;
+	}
+	return add_query_arg( $args, admin_url( 'admin.php' ) );
+}
+
+/**
  * @param int $webinar_id Webinar ID.
  * @return array<string, bool>
  */
@@ -815,7 +840,7 @@ function wi_setup_checklist_set_manual_done( $webinar_id, $step_id, $done ) {
 }
 
 /**
- * WI registration pages linked to a campaign (Template 1–3).
+ * WI registration pages linked to a campaign (Template 1–3 + custom / page-builder).
  *
  * @param int $webinar_id Webinar ID.
  * @return WP_Post[]
@@ -825,35 +850,101 @@ function wi_get_campaign_registration_page_posts( $webinar_id ) {
 	if ( $webinar_id <= 0 ) {
 		return array();
 	}
+	$pages = array();
+	$seen  = array();
+
+	$template_pages = array();
 	if ( function_exists( 'get_webinar_registration_pages' ) ) {
-		$pages = get_webinar_registration_pages( $webinar_id );
-		if ( is_array( $pages ) && ! empty( $pages ) ) {
-			return $pages;
+		$template_pages = get_webinar_registration_pages( $webinar_id );
+	}
+	if ( empty( $template_pages ) ) {
+		$template_pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'posts_per_page' => -1,
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+				'meta_query'     => array(
+					'relation' => 'AND',
+					array(
+						'key'   => 'webinarignitionx_webinar_id',
+						'value' => $webinar_id,
+						'type'  => 'NUMERIC',
+					),
+					array(
+						'key'     => 'webinarignition_registration_page_number',
+						'compare' => 'EXISTS',
+					),
+				),
+				'orderby'        => 'meta_value_num',
+				'meta_key'       => 'webinarignition_registration_page_number',
+				'order'          => 'ASC',
+			)
+		);
+	}
+	foreach ( (array) $template_pages as $page ) {
+		if ( ! ( $page instanceof WP_Post ) ) {
+			continue;
+		}
+		$pid = (int) $page->ID;
+		if ( isset( $seen[ $pid ] ) ) {
+			continue;
+		}
+		$pages[]       = $page;
+		$seen[ $pid ] = true;
+	}
+
+	$custom_ids = array();
+	if ( class_exists( 'WebinarignitionManager' ) ) {
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		if ( is_object( $webinar_data ) && ! empty( $webinar_data->custom_registration_page ) ) {
+			$custom_ids = array_values( array_filter( array_map( 'absint', (array) $webinar_data->custom_registration_page ) ) );
 		}
 	}
-	$pages = get_posts(
+	foreach ( $custom_ids as $page_id ) {
+		$page_id = absint( $page_id );
+		if ( $page_id < 1 || isset( $seen[ $page_id ] ) ) {
+			continue;
+		}
+		$page = get_post( $page_id );
+		if ( $page instanceof WP_Post && 'page' === $page->post_type ) {
+			$pages[]            = $page;
+			$seen[ $page_id ] = true;
+		}
+	}
+
+	$linked_pages = get_posts(
 		array(
 			'post_type'      => 'page',
 			'posts_per_page' => -1,
 			'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
 			'meta_query'     => array(
-				'relation' => 'AND',
 				array(
 					'key'   => 'webinarignitionx_webinar_id',
 					'value' => $webinar_id,
 					'type'  => 'NUMERIC',
 				),
-				array(
-					'key'     => 'webinarignition_registration_page_number',
-					'compare' => 'EXISTS',
-				),
 			),
-			'orderby'        => 'meta_value_num',
-			'meta_key'       => 'webinarignition_registration_page_number',
-			'order'          => 'ASC',
 		)
 	);
-	return is_array( $pages ) ? $pages : array();
+	foreach ( (array) $linked_pages as $page ) {
+		if ( ! ( $page instanceof WP_Post ) ) {
+			continue;
+		}
+		$pid = (int) $page->ID;
+		if ( isset( $seen[ $pid ] ) ) {
+			continue;
+		}
+		if ( 'yes' === (string) get_post_meta( $pid, 'webinarignition_thank_you_page', true ) ) {
+			continue;
+		}
+		if ( (int) get_post_meta( $pid, 'webinarignition_registration_page_number', true ) > 0 ) {
+			continue;
+		}
+		$pages[]       = $page;
+		$seen[ $pid ] = true;
+	}
+
+	return $pages;
 }
 
 /**
@@ -1144,6 +1235,29 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 		);
 	}
 
+	$reg_actions = array(
+		array(
+			'label'   => __( 'Registration settings', 'webinar-ignition' ),
+			'url'     => $base_admin . '&wi_tab=tab1',
+			'tab'     => 'tab1',
+			'scroll'  => '#wi-reg-pages-panel',
+		),
+	);
+	if ( '' !== $reg_edit ) {
+		$reg_actions[] = array(
+			'label'    => __( 'Edit', 'webinar-ignition' ),
+			'url'      => $reg_edit,
+			'external' => true,
+		);
+	}
+	if ( '' !== $reg_view ) {
+		$reg_actions[] = array(
+			'label'    => __( 'Preview', 'webinar-ignition' ),
+			'url'      => $reg_view,
+			'external' => true,
+		);
+	}
+
 	$items = array(
 		array(
 			'id'          => 'registration',
@@ -1158,7 +1272,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 			'edit_url'    => $reg_edit,
 			'view_url'    => $reg_view,
 			'edit_label'  => __( 'Edit page', 'webinar-ignition' ),
-			'cta'         => __( 'Registration settings', 'webinar-ignition' ),
+			'actions'     => $reg_actions,
 			'reg_pages'    => $reg_rows,
 			'reg_active'   => $reg_active,
 			'reg_default'  => $reg_default,

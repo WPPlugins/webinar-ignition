@@ -339,6 +339,69 @@ if ( ! function_exists( 'wi_post_has_wi_shortcode_for_notice' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_sc_block_triggers_link_campaign_hint' ) ) {
+	/**
+	 * Blocks that show the live "Link to campaign" admin hint (actionable for hosts).
+	 *
+	 * @param string $block wi_webinar_block block key.
+	 * @return bool
+	 */
+	function wi_sc_block_triggers_link_campaign_hint( $block ) {
+		$block = sanitize_key( (string) $block );
+		return in_array( $block, array( 'reg_optin_section', 'reg_optin_form', 'reg_optin_form_compact', 'ty_countdown' ), true );
+	}
+}
+
+if ( ! function_exists( 'wi_post_content_has_linkable_wi_shortcode' ) ) {
+	/**
+	 * Whether markup contains registration-form or TY countdown shortcodes (link-campaign actionable).
+	 *
+	 * @param string $raw Post or builder markup.
+	 * @return bool
+	 */
+	function wi_post_content_has_linkable_wi_shortcode( $raw ) {
+		$raw = (string) $raw;
+		if ( '' === $raw ) {
+			return false;
+		}
+		if ( preg_match( '/\[\s*webinarignition_ty_countdown\b/i', $raw ) ) {
+			return true;
+		}
+		if ( preg_match( '/\[\s*wi_webinar_block\b.*?\bblock=["\'](?:reg_optin_section|reg_optin_form|reg_optin_form_compact|ty_countdown)["\']/is', $raw ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_post_has_linkable_wi_shortcode_for_notice' ) ) {
+	/**
+	 * Editor/frontend notice: only when hosts can use Link to campaign on the live page.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function wi_post_has_linkable_wi_shortcode_for_notice( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+		$chunks = array( (string) get_post_field( 'post_content', $post_id ) );
+		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'collect_markup_source_strings' ) ) ) {
+			$extra = WebinarIgnition_Theme_Manager::collect_markup_source_strings( $post_id );
+			if ( is_array( $extra ) && ! empty( $extra ) ) {
+				$chunks = array_merge( $chunks, $extra );
+			}
+		}
+		foreach ( $chunks as $blob ) {
+			if ( wi_post_content_has_linkable_wi_shortcode( $blob ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'wi_campaign_data_collect_linked_page_ids' ) ) {
 	/**
 	 * All WordPress page IDs explicitly tied to a campaign funnel (registration, TY, live room, countdown, etc.).

@@ -87,17 +87,18 @@ if ( !function_exists( 'webinarignition_get_lead_name' ) ) {
     function webinarignition_get_lead_name(  $webinar_data, $display = false  ) {
         extract( webinarignition_get_global_templates_vars( $webinar_data ) );
         //phpcs:ignore
-        ob_start();
-        if ( !empty( $leadinfo->name ) ) {
-            echo esc_html( $leadinfo->name );
-        } else {
-            echo '';
-        }
-        $html = ob_get_clean();
+        $_wi_preview = !empty( $is_preview );
+        $html = ( function_exists( 'wi_global_lead_shortcode_field_value' ) ? wi_global_lead_shortcode_field_value(
+            $webinar_data,
+            ( isset( $leadinfo ) ? $leadinfo : null ),
+            'name',
+            $_wi_preview
+        ) : '' );
         if ( !$display ) {
             return $html;
         }
-        echo esc_html( $html );
+        echo $html;
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
     }
 
 }
@@ -105,17 +106,18 @@ if ( !function_exists( 'webinarignition_get_lead_email' ) ) {
     function webinarignition_get_lead_email(  $webinar_data, $display = false  ) {
         extract( webinarignition_get_global_templates_vars( $webinar_data ) );
         //phpcs:ignore
-        ob_start();
-        if ( !empty( $leadinfo->email ) && (!function_exists( 'wi_qa_is_synthetic_attendee_email' ) || !wi_qa_is_synthetic_attendee_email( $leadinfo->email )) ) {
-            echo esc_html( $leadinfo->email );
-        } else {
-            echo '';
-        }
-        $html = ob_get_clean();
+        $_wi_preview = !empty( $is_preview );
+        $html = ( function_exists( 'wi_global_lead_shortcode_field_value' ) ? wi_global_lead_shortcode_field_value(
+            $webinar_data,
+            ( isset( $leadinfo ) ? $leadinfo : null ),
+            'email',
+            $_wi_preview
+        ) : '' );
         if ( !$display ) {
             return $html;
         }
-        echo esc_html( $html );
+        echo $html;
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
     }
 
 }

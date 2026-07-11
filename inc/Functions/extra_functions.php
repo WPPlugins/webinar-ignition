@@ -2735,6 +2735,119 @@ function wi_host_wp_profile_lead_for_cta( $webinar_data = null ) {
 }
 
 /**
+ * True when a lead row is a stored registrant (not host-preview / dummy 11111).
+ *
+ * @param object|null $leadinfo Lead row.
+ * @return bool
+ */
+function wi_global_lead_shortcode_is_real_lead_row( $leadinfo ) {
+	if ( ! is_object( $leadinfo ) ) {
+		return false;
+	}
+	if ( ! empty( $leadinfo->wi_host_preview ) ) {
+		return false;
+	}
+	$hash = ! empty( $leadinfo->hash_ID ) ? trim( (string) $leadinfo->hash_ID ) : '';
+	if ( '' !== $hash && '11111' !== $hash && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $hash ) ) {
+		return true;
+	}
+	$id = isset( $leadinfo->ID ) ? trim( (string) $leadinfo->ID ) : '';
+	if ( '' !== $id && '11111' !== $id && is_numeric( $id ) && (int) $id > 0 ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Lead row for global_lead_* shortcodes: real session, CTA host profile, or logged-in editor.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @param object|false|null $leadinfo  From global template vars.
+ * @param bool        $is_preview    Admin preview page (keep dummy lead).
+ * @return object|null
+ */
+function wi_global_lead_shortcode_resolved_lead( $webinar_data, $leadinfo, $is_preview = false ) {
+	if ( $is_preview && is_object( $leadinfo ) ) {
+		return $leadinfo;
+	}
+
+	if ( function_exists( 'wi_has_real_participant_session' ) && wi_has_real_participant_session( $webinar_data ) ) {
+		if ( function_exists( 'wi_lead_row_from_participant_session' ) ) {
+			$session_lead = wi_lead_row_from_participant_session( $webinar_data );
+			if ( is_object( $session_lead ) ) {
+				return $session_lead;
+			}
+		}
+		if ( is_object( $leadinfo ) && wi_global_lead_shortcode_is_real_lead_row( $leadinfo ) ) {
+			return $leadinfo;
+		}
+	}
+
+	if ( is_object( $leadinfo ) && wi_global_lead_shortcode_is_real_lead_row( $leadinfo ) ) {
+		return $leadinfo;
+	}
+
+	if ( is_object( $leadinfo ) && ! empty( $leadinfo->wi_host_preview ) ) {
+		return $leadinfo;
+	}
+
+	if ( function_exists( 'wi_host_wp_profile_lead_for_cta' ) ) {
+		$cta_lead = wi_host_wp_profile_lead_for_cta( $webinar_data );
+		if ( is_object( $cta_lead ) ) {
+			return $cta_lead;
+		}
+	}
+
+	if ( function_exists( 'wi_has_real_participant_session' ) && wi_has_real_participant_session( $webinar_data ) ) {
+		return null;
+	}
+
+	if ( function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls() ) {
+		if ( function_exists( 'wi_synthetic_lead_from_current_wp_user' ) ) {
+			$admin_lead = wi_synthetic_lead_from_current_wp_user();
+			if ( is_object( $admin_lead ) ) {
+				return $admin_lead;
+			}
+		}
+	}
+
+	return null;
+}
+
+/**
+ * Guest placeholder for global lead shortcodes without a registrant session.
+ *
+ * @return string Escaped HTML.
+ */
+function wi_global_lead_shortcode_guest_placeholder() {
+	return esc_html_x( 'Visible after registration', 'user_journey', 'webinar-ignition' );
+}
+
+/**
+ * Display value for global_lead_name / global_lead_email shortcodes.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @param object|false|null $leadinfo  From global template vars.
+ * @param string      $field         name|email.
+ * @param bool        $is_preview    Admin preview page.
+ * @return string Escaped HTML.
+ */
+function wi_global_lead_shortcode_field_value( $webinar_data, $leadinfo, $field, $is_preview = false ) {
+	$field = ( 'email' === $field ) ? 'email' : 'name';
+	$lead  = wi_global_lead_shortcode_resolved_lead( $webinar_data, $leadinfo, $is_preview );
+	if ( is_object( $lead ) ) {
+		if ( 'email' === $field ) {
+			if ( ! empty( $lead->email ) && ( ! function_exists( 'wi_qa_is_synthetic_attendee_email' ) || ! wi_qa_is_synthetic_attendee_email( $lead->email ) ) ) {
+				return esc_html( (string) $lead->email );
+			}
+		} elseif ( ! empty( $lead->name ) ) {
+			return esc_html( (string) $lead->name );
+		}
+	}
+	return wi_global_lead_shortcode_guest_placeholder();
+}
+
+/**
  * Synthetic lead row from logged-in host WP profile (preview / host_view).
  *
  * @param object|null $webinar_data Campaign row.

@@ -390,7 +390,10 @@ jQuery(document).ready(function ($) {
 				wi_show_day: wi_show_day,
 				day_string: day_string,
 			};
-		
+			if ( $cloneapp === 'ailive' || $cloneapp === 'aievergreen' ) {
+				data.wi_page_output_path = $( '#wi_page_output_path' ).val() || 'standard';
+			}
+
 			$.post(ajaxurl, data, function (response_data) {
 				window.location = wi_dashboardUrlAfterCreate(response_data);
 			});
@@ -415,6 +418,13 @@ jQuery(document).ready(function ($) {
 					? WEBINARIGNITION.translations.create_failed
 					: 'Webinar could not be created. Please check that the database tables exist and try again.');
 				return wi_webinarsListUrl();
+			}
+			var path = ($('#wi_page_output_path').val() || 'standard');
+			if (path === 'page_builder') {
+				var base = (typeof ajaxurl !== 'undefined' && ajaxurl)
+					? ajaxurl.replace(/admin-ajax\.php.*$/, '')
+					: '/wp-admin/';
+				return base + 'post-new.php?post_type=page&wi_campaign_id=' + id;
 			}
 			return WEBINARIGNITION.url.dashboard + id + '&wi_created=1';
 		}
@@ -450,7 +460,7 @@ jQuery(document).ready(function ($) {
 			});
 		}
 
-		function wi_scrollToSetupChecklistSlow(doneCb) {
+		function wi_scrollToSetupChecklistSlow(doneCb, stepId) {
 			var $target = $('#wi-setup-checklist');
 			if (!$target.length) {
 				if (typeof doneCb === 'function') {
@@ -461,6 +471,12 @@ jQuery(document).ready(function ($) {
 			if ($target.hasClass('is-collapsed')) {
 				$target.removeClass('is-collapsed');
 				$target.find('.wi-setup-checklist__toggle').attr('aria-expanded', 'true');
+			}
+			if (stepId) {
+				var $step = $target.find('[data-wi-setup-step="' + stepId + '"]');
+				if ($step.length) {
+					$target = $step;
+				}
 			}
 			window.setTimeout(function () {
 				var top = $target.offset().top - 90;
@@ -1866,6 +1882,7 @@ jQuery(document).ready(function ($) {
 			// there is no special routing param, respect that choice and just initialise its editors.
 			if (window.wiUserPickedTab && window.wiActiveTab
 				&& urlParams.get('wi_created') !== '1'
+				&& urlParams.get('wi_setup_checklist') !== '1'
 				&& !urlTab
 				&& urlParams.get('webinar_saved') !== 'true') {
 				wi_showTab(window.wiActiveTab);
@@ -1876,6 +1893,21 @@ jQuery(document).ready(function ($) {
 				} else {
 					wi_lastOpenedSection();
 				}
+				return;
+			}
+
+			if (urlParams.get('wi_setup_checklist') === '1') {
+				wi_showTab('tab1');
+				$('[tab="tab1"]').addClass('editSelected');
+				if (typeof isLocalStorageAvailable === 'function' && isLocalStorageAvailable()) {
+					wiStorageUtil.set('wi_LastOpenedTab', 'tab1');
+				}
+				var setupStep = urlParams.get('wi_setup_step') || 'registration';
+				window.setTimeout(function () {
+					wi_scrollToSetupChecklistSlow(null, setupStep);
+				}, 400);
+				wi_clearUrlParam('wi_setup_checklist');
+				wi_clearUrlParam('wi_setup_step');
 				return;
 			}
 
@@ -3254,10 +3286,14 @@ jQuery(document).ready(function ($) {
 				$(".name-fixed").hide();
 				$(".wi-date-and-time-preview-tab-wrap").hide();
 				$(".wi-input-wrap").hide();
-				$(".wi-input-wrap").has("#webinar_language").show();
+				if ( $( '#wi-step-2' ).is( ':visible' ) || $( '#wi-step-3' ).is( ':visible' ) ) {
+					$( '.wi-create-other-ways, .wi-create-more-options' ).hide();
+				} else {
+					$( '.wi-create-other-ways, .wi-create-more-options' ).show();
+				}
+				$( '#wi-create-new-webinar-btn-wrap' ).hide();
 				$("#wi_tab1").hide();
 				$(".importArea").hide();
-				$(".wi-create-other-ways").show();
 
 				// hide side bar and change arrow
 				$(
@@ -5115,17 +5151,10 @@ jQuery(document).ready(function ($) {
 
 		if ( $( '.createWrapper #applang' ).length ) {
 			$(".createWrapper #applang").on("change", function () {
-				var lang = $( this ).val();
-				if ( lang && $( '#wi_ai_language' ).length ) {
-					$( '#wi_ai_language' ).val( lang );
-				}
 				doUpdateDateLocale();
 			});
 			if ( $( '#wi_ai_language' ).length ) {
-				var wiCreateLang = $( '#applang' ).val();
-				if ( wiCreateLang ) {
-					$( '#wi_ai_language' ).val( wiCreateLang );
-				}
+				$( '#wi_ai_language' ).val( '' );
 				$( '#wi_ai_language' ).on( 'change', function () {
 					var aiLang = $( this ).val();
 					if ( aiLang ) {

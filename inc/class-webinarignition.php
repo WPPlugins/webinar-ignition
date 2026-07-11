@@ -644,6 +644,9 @@ final class WebinarIgnition {
         require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/class-assets-manager.php';
         require_once WEBINARIGNITION_PATH . 'inc/wi-builder-context.php';
+        if ( is_admin() ) {
+            require_once WEBINARIGNITION_PATH . 'inc/wi-builder-panel.php';
+        }
         include_once WEBINARIGNITION_PATH . 'inc/class-webinar-ignition-helper.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-registration-content-decode.php';
         include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
@@ -663,6 +666,7 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionEmailManager.php';
         // Page-mode helpers (must load before migrations so wi_auto_classify_registration_pages is available).
         include_once WEBINARIGNITION_PATH . 'inc/wi-page-mode-admin.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-ai-publish-path.php';
         // #468 — Register `wi_*` campaign post meta with field-aware sanitize
         // callbacks so HTML body / preview fields survive hardened-host
         // nohtml_kses on the option->meta mirror.

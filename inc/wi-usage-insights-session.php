@@ -453,6 +453,10 @@ function wi_usage_insights_session_flush( $user_id, array $session, $flush_reaso
 		'checklist'               => $checklist,
 	);
 
+	if ( $primary_campaign_id > 0 && function_exists( 'wi_usage_insights_campaign_profile' ) ) {
+		$payload = array_merge( $payload, wi_usage_insights_campaign_profile( $primary_campaign_id ) );
+	}
+
 	wp_remote_post(
 		$url,
 		array(

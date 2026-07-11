@@ -29,9 +29,9 @@ $uid = wp_unique_id( $prefix );
 		</div>
 			<div class="tyTicketInfoCopy">
 				<b><?php webinarignition_display( $webinar_data->ty_ticket_webinar, _x( 'Webinar', 'user_journey', 'webinar-ignition' ) ); ?></b>
-				<div class="tyTicketInfoNewHeadline">
+				<span class="tyTicketInfoNewHeadline">
 					<?php webinarignition_display( $webinar_data->ty_webinar_option_custom_title, _x( 'Session title', 'user_journey', 'webinar-ignition' ) ); ?>
-				</div>
+				</span>
 			</div>
 		<?php
 	} else {
@@ -41,9 +41,9 @@ $uid = wp_unique_id( $prefix );
 		</div>
 		<div class="tyTicketInfoCopy">
 			<b><?php echo esc_html_x( 'Session', 'user_journey', 'webinar-ignition' ); ?>:</b>
-			<div class="tyTicketInfoNewHeadline">
+			<span class="tyTicketInfoNewHeadline">
 				<?php webinarignition_display( $webinar_data->webinarURLName2, _x( 'Session title', 'user_journey', 'webinar-ignition' ) ); ?>
-			</div>
+			</span>
 		</div>
 
 		<?php

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-08 01:19+0000\n"
+"POT-Creation-Date: 2026-07-08 21:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: \n"
@@ -94,669 +94,803 @@ msgid ""
 "Webinar grid is currently unavailable. Contact administrator for assistance."
 msgstr ""
 
-#: tab1.php:28 UI/app/tab1.php:28
-msgid "Overview — your webinar at a glance"
+#: wi-builder-panel.php:43 inc/wi-builder-panel.php:143
+msgid "Title (top)"
 msgstr ""
 
-#: tab1.php:35 UI/app/tab1.php:35
+#: wi-builder-panel.php:44 inc/wi-builder-panel.php:144
+msgid "Full width above the two columns"
+msgstr ""
+
+#: wi-builder-panel.php:49 inc/wi-builder-panel.php:149
+msgid "Left column"
+msgstr ""
+
+#: wi-builder-panel.php:50 inc/wi-builder-panel.php:150
+msgid "Ticket, date, host, countdown, join link"
+msgstr ""
+
+#: wi-builder-panel.php:59 inc/wi-builder-panel.php:159
+msgid "Right column"
+msgstr ""
+
+#: wi-builder-panel.php:60 inc/wi-builder-panel.php:160
+msgid "Message area and calendar reminders"
+msgstr ""
+
+#: wi-builder-panel.php:66 inc/wi-builder-panel.php:166
+msgid "Global & lead"
+msgstr ""
+
+#: wi-builder-panel.php:67 inc/wi-builder-panel.php:167
+msgid "After registration — lead placeholders on thank-you only"
+msgstr ""
+
+#: wi-builder-panel.php:79 inc/wi-builder-panel.php:179 UI/editapp.php:266
+#: UI/editapp.php:269
+msgid "Video"
+msgstr ""
+
+#: wi-builder-panel.php:80 inc/wi-builder-panel.php:180
+msgid "Registration page video block"
+msgstr ""
+
+#: wi-builder-panel.php:85 inc/wi-builder-panel.php:185
+msgid "Registration stack"
+msgstr ""
+
+#: wi-builder-panel.php:86 inc/wi-builder-panel.php:186
+msgid "Full opt-in section (form + dates)"
+msgstr ""
+
+#: wi-builder-panel.php:91 inc/wi-builder-panel.php:191 UI/app/tab8.php:168
+msgid "Footer"
+msgstr ""
+
+#: wi-builder-panel.php:92 inc/wi-builder-panel.php:192
+msgid "WebinarIgnition footer shortcode"
+msgstr ""
+
+#. %d: campaign ID
+#: wi-builder-panel.php:129 inc/wi-builder-panel.php:229
+msgid "Webinar #%d"
+msgstr ""
+
+#: wi-builder-panel.php:399 inc/wi-builder-panel.php:531
+msgid "Select a webinar to preview."
+msgstr ""
+
+#: wi-builder-panel.php:424 inc/wi-builder-panel.php:557
+msgid "Nothing to preview yet."
+msgstr ""
+
+#: wi-builder-panel.php:518 inc/wi-builder-panel.php:75
+msgid "WI Shortcodes"
+msgstr ""
+
+#: wi-builder-panel.php:519 inc/wi-builder-panel.php:76
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1023 UI/editapp.php:254
+msgid "Registration"
+msgstr ""
+
+#: wi-builder-panel.php:520 inc/wi-builder-panel.php:77
+msgid "Thank-you"
+msgstr ""
+
+#: wi-builder-panel.php:521 inc/wi-page-mode-admin.php:3234
+#: inc/wi-page-mode-admin.php:3239 inc/wi-page-mode-admin.php:3243
+#: inc/wi-builder-panel.php:78
+msgid "Copy"
+msgstr ""
+
+#: wi-builder-panel.php:522 inc/wi-builder-panel.php:79
+msgid "Copy selection"
+msgstr ""
+
+#: wi-builder-panel.php:523 inc/wi-builder-panel.php:80
+msgid "Copied"
+msgstr ""
+
+#: wi-builder-panel.php:524 inc/wi-builder-panel.php:81
+#: admin/views/tabs/email-templates.php:298
+#: admin/views/tabs/email-templates.php:337
+msgid "Live preview"
+msgstr ""
+
+#: wi-builder-panel.php:525 inc/wi-builder-panel.php:82
+msgid "This page is locked to another surface. Reset in Advanced."
+msgstr ""
+
+#: wi-builder-panel.php:526 inc/wi-builder-panel.php:83
+msgid "Reset surface lock"
+msgstr ""
+
+#: wi-builder-panel.php:527 inc/wi-builder-panel.php:84 UI/editapp.php:287
+msgid "Advanced"
+msgstr ""
+
+#: wi-builder-panel.php:528 inc/class-webinarignition.php:273 inc/menu.php:544
+#: inc/wi-builder-panel.php:85 inc/Functions/extra_functions.php:1310
+#: inc/lp/closed.php:7 inc/lp/closed.php:11 inc/lp/timeover.php:7
+#: inc/lp/timeover.php:17 inc/lp/webinar-modern.php:183
+#: inc/lp/thankyou_cp.php:19 inc/lp/webinar-modern-test.php:18
+#: inc/lp/thankyou_cp_preview.php:30 inc/lp/single_lead_notice_page.php:12
+#: inc/lp/single_lead_notice_page.php:16 UI/app/tab4.php:358
+#: inc/lp/console/index.php:116 inc/lp/blocks/thankyou-gutenberg-preview.php:36
+#: inc/lp/blocks/thankyou-gutenberg.php:24
+#: inc/lp/partials/registration_page/header.php:25
+#: inc/lp/blocks/thankyou/thankyou-gutenberg.php:34
+msgid "Webinar"
+msgstr ""
+
+#: wi-builder-panel.php:529 inc/wi-builder-panel.php:86 UI/app/tab9.php:165
+msgid "Loading preview…"
+msgstr ""
+
+#: wi-builder-panel.php:530 inc/wi-builder-panel.php:87
+msgid "Preview failed. Check the shortcode syntax."
+msgstr ""
+
+#: wi-builder-panel.php:531 inc/wi-builder-panel.php:88
+#: admin/views/tabs/email-templates.php:334
+#: admin/views/tabs/email-templates.php:338
+msgid "Close preview"
+msgstr ""
+
+#: wi-builder-panel.php:532 inc/wi-builder-panel.php:89
+msgid "Collapse"
+msgstr ""
+
+#: wi-builder-panel.php:533 inc/wi-builder-panel.php:90
+msgid "Expand"
+msgstr ""
+
+#: wi-frontend-functions.php:755 wi-frontend-functions.php:5324
+#: inc/wi-frontend-functions.php:755 inc/wi-frontend-functions.php:5324
+msgid "You need to have the correct privileges to access this page."
+msgstr ""
+
+#: wi-frontend-functions.php:814 inc/block-editor-theme-override.php:3494
+#: inc/wi-frontend-functions.php:814 inc/lp/thankyou_cp.php:55
+#: inc/lp/thankyou_cp.php:56 inc/assets/class-frontend-scripts.php:416
+msgid "Edit colours (Site Editor → Styles)"
+msgstr ""
+
+#: wi-frontend-functions.php:818 inc/block-editor-theme-override.php:3520
+#: inc/wi-frontend-functions.php:818 inc/lp/thankyou_cp.php:61
+#: inc/lp/thankyou_cp.php:62 inc/assets/class-frontend-scripts.php:420
+#: inc/lp/partials/registration_page/optin-section.php:29
+#: inc/lp/partials/registration_page/optin-section.php:29
+#: inc/lp/partials/registration_page/optin-section.php:30
+msgid "Webinar settings"
+msgstr ""
+
+#: wi-frontend-functions.php:908 wi-frontend-functions.php:7122
+#: inc/wi-frontend-functions.php:908 inc/wi-frontend-functions.php:7122
+#: inc/assets/class-frontend-scripts.php:154
+msgid "Higher Plan Needed!"
+msgstr ""
+
+#: wi-frontend-functions.php:909 wi-frontend-functions.php:7123
+#: inc/wi-frontend-functions.php:909 inc/wi-frontend-functions.php:7123
+#: inc/assets/class-frontend-scripts.php:155
 msgid ""
-"Finish the steps below, then share your registration link. Use the host "
-"panel during the live event."
+"Multiple CTA controls are available in higher plan. Upgrade to unlock all "
+"CTA features and enhance your webinar experience."
 msgstr ""
 
-#: tab1.php:35 UI/app/tab1.php:35
+#: wi-frontend-functions.php:910 wi-frontend-functions.php:7124
+#: inc/wi-frontend-functions.php:910 inc/wi-frontend-functions.php:7124
+#: inc/assets/class-frontend-scripts.php:156
+msgid "Upgrade"
+msgstr ""
+
+#: wi-frontend-functions.php:911 wi-frontend-functions.php:7125
+#: inc/wi-frontend-functions.php:911 inc/wi-frontend-functions.php:7125
+#: inc/assets/class-frontend-scripts.php:157
+msgid "Maybe Later"
+msgstr ""
+
+#: wi-frontend-functions.php:912 wi-frontend-functions.php:7126
+#: inc/wi-frontend-functions.php:912 inc/wi-frontend-functions.php:7126
+#: inc/assets/class-frontend-scripts.php:158
+msgid "Room chat"
+msgstr ""
+
+#: wi-frontend-functions.php:913 wi-frontend-functions.php:7127
+#: inc/wi-frontend-functions.php:913 inc/wi-frontend-functions.php:7127
+#: inc/assets/class-frontend-scripts.php:159
+msgid "Chat: on"
+msgstr ""
+
+#: wi-frontend-functions.php:914 wi-frontend-functions.php:7128
+#: inc/wi-frontend-functions.php:914 inc/wi-frontend-functions.php:7128
+#: inc/assets/class-frontend-scripts.php:160
+msgid "Chat: off"
+msgstr ""
+
+#: wi-frontend-functions.php:915 wi-frontend-functions.php:7129
+#: inc/callback3.php:440 inc/wi-frontend-functions.php:915
+#: inc/wi-frontend-functions.php:7129 inc/Functions/extra_functions.php:2861
+#: inc/lp/console/question.php:56
+msgid "Chat: Off"
+msgstr ""
+
+#: wi-frontend-functions.php:916 wi-frontend-functions.php:7130
+#: inc/wi-frontend-functions.php:916 inc/wi-frontend-functions.php:7130
+#: inc/Functions/extra_functions.php:2878
+msgid "Chat: ON"
+msgstr ""
+
+#: wi-frontend-functions.php:917 wi-frontend-functions.php:7131
+#: inc/wi-frontend-functions.php:917 inc/wi-frontend-functions.php:7131
+#: inc/Functions/extra_functions.php:2871
+msgid "Chat: ON&Show"
+msgstr ""
+
+#: wi-frontend-functions.php:918 wi-frontend-functions.php:7132
+#: inc/wi-frontend-functions.php:918 inc/wi-frontend-functions.php:7132
+msgid "Chat Q&A not selected"
+msgstr ""
+
+#: wi-frontend-functions.php:919 wi-frontend-functions.php:7133
+#: inc/wi-frontend-functions.php:919 inc/wi-frontend-functions.php:7133
+msgid "Chat Q&A selected"
+msgstr ""
+
+#: wi-frontend-functions.php:920 wi-frontend-functions.php:7134
+#: inc/wi-frontend-functions.php:920 inc/wi-frontend-functions.php:7134
+msgid "Chat enabled in room"
+msgstr ""
+
+#: wi-frontend-functions.php:4014 inc/wi-frontend-functions.php:4014
+msgid "WebinarIgnition Multi-Theme:"
+msgstr ""
+
+#. %1$s: theme name, %2$s: current theme name.
+#: wi-frontend-functions.php:4018 inc/wi-frontend-functions.php:4018
+#, php-format
 msgid ""
-"Share your registration link and use the host panel during the live event."
+"This registration page uses the %1$s theme for optimal design. Your site "
+"theme (%2$s) remains unchanged."
 msgstr ""
 
-#: tab1.php:48 UI/app/tab1.php:48
-msgid "Open host panel"
+#: wi-frontend-functions.php:4147 inc/wi-frontend-functions.php:4147
+msgid "Edit Site"
 msgstr ""
 
-#: tab1.php:64 UI/app/tab5.php:20 UI/app/tab1.php:64 inc/lp/console/dash.php:57
-msgid "Needs a recording added in replay-tab"
+#. Name of the plugin
+#: wi-frontend-functions.php:4279 inc/class-webinarignition.php:284
+#: inc/class-webinarignition.php:285 inc/wi-frontend-functions.php:4279
+#: inc/wi-preflight-check.php:1731 UI/editapp.php:105 UI/editapp.php:148
+msgid "WebinarIgnition"
 msgstr ""
 
-#: tab1.php:72 UI/app/tab1.php:72
-msgid "Webinar status:"
+#: wi-frontend-functions.php:4281 inc/wi-frontend-functions.php:4281
+msgid ""
+"Edit this page in the WordPress editor only (block or classic). Visual "
+"builders (Divi, Elementor, etc.) are disabled here because they conflict "
+"with WI registration templates and [wi_webinar_block] shortcodes. For a full "
+"Divi/Elementor layout, create a separate page, set the campaign to SC Custom "
+"mode, and paste the registration shortcode there."
 msgstr ""
 
-#: tab1.php:74 UI/app/tab1.php:74
-msgid "Switch between countdown, live, replay, or closed — saves instantly."
+#: wi-frontend-functions.php:4288 inc/wi-frontend-functions.php:4288
+msgid "You were redirected from a front-end builder URL."
 msgstr ""
 
-#: tab1.php:91 inc/assets/class-frontend-scripts.php:164
-#: inc/assets/class-frontend-scripts.php:168 UI/app/tab1.php:91
-#: inc/lp/console/dash.php:62
-msgid "Countdown"
+#: wi-frontend-functions.php:4313 inc/wi-frontend-functions.php:4313
+msgid ""
+"This WebinarIgnition funnel page is not edited with Divi or other visual "
+"builders. Use blocks and [wi_webinar_block] shortcodes below."
 msgstr ""
 
-#: tab1.php:97 inc/wi-admin-zero-tech.php:1372
-#: inc/assets/class-frontend-scripts.php:165
-#: inc/assets/class-frontend-scripts.php:169 UI/app/tab1.php:97
-#: inc/lp/console/dash.php:63
-msgid "Live"
+#: wi-frontend-functions.php:4334 inc/wi-frontend-functions.php:4334
+msgid "Multi-Theme Settings"
 msgstr ""
 
-#: tab1.php:113 inc/class.WebinarignitionPowerupsShortcodes.php:2002
+#: wi-frontend-functions.php:4341 inc/wi-frontend-functions.php:4341
+msgid "Enable Multi-Theme for Registration Pages"
+msgstr ""
+
+#: wi-frontend-functions.php:4349 inc/wi-frontend-functions.php:4349
+msgid ""
+"Configure how registration pages handle theme switching for optimal design."
+msgstr ""
+
+#: wi-frontend-functions.php:4355 inc/wi-frontend-functions.php:4355
+msgid ""
+"When enabled, registration pages will automatically use the Twenty Twenty-"
+"Five theme (or best available alternative) for optimal design, while your "
+"main site theme remains unchanged."
+msgstr ""
+
+#: wi-frontend-functions.php:6809
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1684
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2388
+#: inc/wi-frontend-functions.php:6809
+msgid "Years"
+msgstr ""
+
+#: wi-frontend-functions.php:6810
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1685
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2389
+#: inc/wi-frontend-functions.php:6810
+msgid "Months"
+msgstr ""
+
+#: wi-frontend-functions.php:6811
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1686
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2390
+#: inc/wi-frontend-functions.php:6811
+msgid "Weeks"
+msgstr ""
+
+#: wi-frontend-functions.php:6812
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1687
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2391
+#: inc/wi-mail-notification-schedule.php:205
+#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6812
+msgid "Days"
+msgstr ""
+
+#: wi-frontend-functions.php:6813
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1688
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2392
+#: inc/wi-mail-notification-schedule.php:205
+#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6813
+msgid "Hours"
+msgstr ""
+
+#: wi-frontend-functions.php:6814
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1689
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2393
+#: inc/wi-mail-notification-schedule.php:205
+#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6814
+msgid "Minutes"
+msgstr ""
+
+#: wi-frontend-functions.php:6815
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1690
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2394
+#: inc/wi-frontend-functions.php:6815
+msgid "Seconds"
+msgstr ""
+
+#: wi-frontend-functions.php:6818
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1694
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2398
+#: inc/wi-frontend-functions.php:6818
+msgid "Year"
+msgstr ""
+
+#: wi-frontend-functions.php:6819
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1695
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2399
+#: inc/wi-frontend-functions.php:6819
+msgid "Month"
+msgstr ""
+
+#: wi-frontend-functions.php:6820
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1696
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2400
+#: inc/wi-frontend-functions.php:6820
+msgid "Week"
+msgstr ""
+
+#: wi-frontend-functions.php:6821
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1697
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2401
+#: inc/wi-frontend-functions.php:6821
+msgid "Day"
+msgstr ""
+
+#: wi-frontend-functions.php:6822
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1698
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2402
+#: inc/wi-frontend-functions.php:6822
+msgid "Hour"
+msgstr ""
+
+#: wi-frontend-functions.php:6823
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1699
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2403
+#: inc/wi-frontend-functions.php:6823
+msgid "Minute"
+msgstr ""
+
+#: wi-frontend-functions.php:6824
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1700
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2404
+#: inc/wi-frontend-functions.php:6824
+msgid "Second"
+msgstr ""
+
+#: wi-frontend-functions.php:6852
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1511
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1877
+#: inc/wi-frontend-functions.php:6852
+msgid "Webinar Is In Progress"
+msgstr ""
+
+#. Inline confirmation after changing webinar status (Countdown/Live/Replay/Closed)
+#: wi-frontend-functions.php:7136 inc/wi-frontend-functions.php:7136
+#: inc/assets/class-frontend-scripts.php:162
+#: inc/assets/class-admin-scripts.php:514
+msgid "Status updated and saved"
+msgstr ""
+
+#: wi-frontend-functions.php:7387 wi-frontend-functions.php:8000
+#: inc/class.WebinarignitionPowerupsShortcodes.php:1999
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2715
+#: inc/wi-frontend-functions.php:7387 inc/wi-frontend-functions.php:8000
+msgid "Video Player"
+msgstr ""
+
+#: wi-frontend-functions.php:7388 wi-frontend-functions.php:8001
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2000
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2716
+#: inc/wi-frontend-functions.php:7388 inc/wi-frontend-functions.php:8001
+msgid "Play"
+msgstr ""
+
+#: wi-frontend-functions.php:7389 wi-frontend-functions.php:8002
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2001
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2717
+#: inc/wi-frontend-functions.php:7389 inc/wi-frontend-functions.php:8002
+msgid "Pause"
+msgstr ""
+
+#: wi-frontend-functions.php:7390 wi-frontend-functions.php:8003
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2002
 #: inc/class.WebinarignitionPowerupsShortcodes.php:2718
-#: inc/wi-frontend-functions.php:7408 inc/wi-frontend-functions.php:8021
+#: inc/wi-frontend-functions.php:7390 inc/wi-frontend-functions.php:8003
 #: UI/editapp.php:277 inc/assets/class-frontend-scripts.php:166
 #: inc/assets/class-frontend-scripts.php:170 UI/app/tab1.php:113
 #: inc/lp/console/dash.php:65
 msgid "Replay"
 msgstr ""
 
-#: tab1.php:119 inc/wi-template-manager.php:635
-#: inc/assets/class-frontend-scripts.php:167
-#: inc/assets/class-frontend-scripts.php:171 UI/app/tab1.php:119
-#: inc/lp/console/dash.php:66
-msgid "Closed"
+#: wi-frontend-functions.php:7391 wi-frontend-functions.php:8004
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2003
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2719
+#: inc/wi-frontend-functions.php:7391 inc/wi-frontend-functions.php:8004
+msgid "Current Time"
 msgstr ""
 
-#: tab1.php:156 UI/app/tab1.php:156
-msgid "Open the webinar room automatically at start time"
+#: wi-frontend-functions.php:7392 wi-frontend-functions.php:8005
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2004
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2720
+#: inc/wi-frontend-functions.php:7392 inc/wi-frontend-functions.php:8005
+msgid "Duration"
 msgstr ""
 
-#: tab1.php:158 UI/app/tab1.php:158
+#: wi-frontend-functions.php:7393 wi-frontend-functions.php:8006
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2005
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2721
+#: inc/wi-frontend-functions.php:7393 inc/wi-frontend-functions.php:8006
+msgid "Remaining Time"
+msgstr ""
+
+#: wi-frontend-functions.php:7394 wi-frontend-functions.php:8007
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2006
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2722
+#: inc/wi-frontend-functions.php:7394 inc/wi-frontend-functions.php:8007
+msgid "LIVE"
+msgstr ""
+
+#: wi-frontend-functions.php:7395 wi-frontend-functions.php:8008
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2007
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2723
+#: inc/wi-frontend-functions.php:7395 inc/wi-frontend-functions.php:8008
+msgid "Seek to live, currently behind live"
+msgstr ""
+
+#: wi-frontend-functions.php:7396 wi-frontend-functions.php:8009
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2008
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2724
+#: inc/wi-frontend-functions.php:7396 inc/wi-frontend-functions.php:8009
+msgid "Seek to live, currently playing live"
+msgstr ""
+
+#: wi-frontend-functions.php:7397 wi-frontend-functions.php:8010
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2009
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2725
+#: inc/wi-frontend-functions.php:7397 inc/wi-frontend-functions.php:8010
+msgid "Loaded"
+msgstr ""
+
+#: wi-frontend-functions.php:7398 wi-frontend-functions.php:8011
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2010
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2726
+#: inc/wi-frontend-functions.php:7398 inc/wi-frontend-functions.php:8011
+msgid "Progress"
+msgstr ""
+
+#: wi-frontend-functions.php:7399 wi-frontend-functions.php:8012
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2011
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2727
+#: inc/wi-frontend-functions.php:7399 inc/wi-frontend-functions.php:8012
+msgid "Fullscreen"
+msgstr ""
+
+#: wi-frontend-functions.php:7400 wi-frontend-functions.php:8013
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2012
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2728
+#: inc/wi-frontend-functions.php:7400 inc/wi-frontend-functions.php:8013
+msgid "Exit Fullscreen"
+msgstr ""
+
+#: wi-frontend-functions.php:7401 wi-frontend-functions.php:8014
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2013
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2729
+#: inc/wi-frontend-functions.php:7401 inc/wi-frontend-functions.php:8014
+msgid "Mute"
+msgstr ""
+
+#: wi-frontend-functions.php:7402 wi-frontend-functions.php:8015
+#: inc/wi-frontend-templates-functions.php:295
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2014
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2730
+#: inc/wi-frontend-functions.php:7402 inc/wi-frontend-functions.php:8015
+msgid "Audio On"
+msgstr ""
+
+#: wi-frontend-functions.php:7403 wi-frontend-functions.php:8016
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2015
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2731
+#: inc/wi-frontend-functions.php:7403 inc/wi-frontend-functions.php:8016
+msgid "Audio Player"
+msgstr ""
+
+#: wi-frontend-functions.php:7404 wi-frontend-functions.php:8017
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2016
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2732
+#: inc/wi-frontend-functions.php:7404 inc/wi-frontend-functions.php:8017
+msgid "Caption Settings Dialog"
+msgstr ""
+
+#: wi-frontend-functions.php:7405 wi-frontend-functions.php:7434
+#: wi-frontend-functions.php:8018 wi-frontend-functions.php:8047
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2017
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2046
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2733
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2762
+#: inc/wi-frontend-functions.php:7405 inc/wi-frontend-functions.php:7434
+#: inc/wi-frontend-functions.php:8018 inc/wi-frontend-functions.php:8047
+#: inc/lp/console/air.php:98
+msgid "Close"
+msgstr ""
+
+#: wi-frontend-functions.php:7406 wi-frontend-functions.php:8019
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2018
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2734
+#: inc/wi-frontend-functions.php:7406 inc/wi-frontend-functions.php:8019
+msgid "Descriptions"
+msgstr ""
+
+#: wi-frontend-functions.php:7407 wi-frontend-functions.php:8020
+#: inc/wi-email-theme-colors.php:381
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2019
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2735
+#: inc/wi-frontend-functions.php:7407 inc/wi-frontend-functions.php:8020
+#: inc/lp/console/air.php:254
+msgid "Text"
+msgstr ""
+
+#: wi-frontend-functions.php:7408 wi-frontend-functions.php:8021
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2020
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2736
+#: inc/wi-frontend-functions.php:7408 inc/wi-frontend-functions.php:8021
+msgid "White"
+msgstr ""
+
+#: wi-frontend-functions.php:7409 wi-frontend-functions.php:8022
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2021
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2737
+#: inc/wi-frontend-functions.php:7409 inc/wi-frontend-functions.php:8022
+msgid "Black"
+msgstr ""
+
+#: wi-frontend-functions.php:7410 wi-frontend-functions.php:8023
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2022
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2738
+#: inc/wi-frontend-functions.php:7410 inc/wi-frontend-functions.php:8023
+msgid "Red"
+msgstr ""
+
+#: wi-frontend-functions.php:7411 wi-frontend-functions.php:8024
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2023
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2739
+#: inc/wi-frontend-functions.php:7411 inc/wi-frontend-functions.php:8024
+#: UI/app/tab3.php:1542 UI/app/tab3.php:1553
+msgid "Green"
+msgstr ""
+
+#: wi-frontend-functions.php:7412 wi-frontend-functions.php:8025
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2024
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2740
+#: inc/wi-frontend-functions.php:7412 inc/wi-frontend-functions.php:8025
+#: UI/app/tab3.php:1543 UI/app/tab3.php:1554
+msgid "Blue"
+msgstr ""
+
+#: wi-frontend-functions.php:7413 wi-frontend-functions.php:8026
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2025
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2741
+#: inc/wi-frontend-functions.php:7413 inc/wi-frontend-functions.php:8026
+msgid "Yellow"
+msgstr ""
+
+#: wi-frontend-functions.php:7414 wi-frontend-functions.php:8027
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2026
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2742
+#: inc/wi-frontend-functions.php:7414 inc/wi-frontend-functions.php:8027
+msgid "Magenta"
+msgstr ""
+
+#: wi-frontend-functions.php:7415 wi-frontend-functions.php:8028
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2027
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2743
+#: inc/wi-frontend-functions.php:7415 inc/wi-frontend-functions.php:8028
+msgid "Cyan"
+msgstr ""
+
+#: wi-frontend-functions.php:7416 wi-frontend-functions.php:8029
+#: inc/wi-email-theme-colors.php:382
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2028
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2744
+#: inc/wi-frontend-functions.php:7416 inc/wi-frontend-functions.php:8029
+msgid "Background"
+msgstr ""
+
+#: wi-frontend-functions.php:7417 wi-frontend-functions.php:8030
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2029
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2745
+#: inc/wi-frontend-functions.php:7417 inc/wi-frontend-functions.php:8030
+msgid "Window"
+msgstr ""
+
+#: wi-frontend-functions.php:7418 wi-frontend-functions.php:8031
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2030
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2746
+#: inc/wi-frontend-functions.php:7418 inc/wi-frontend-functions.php:8031
+msgid "Opacity"
+msgstr ""
+
+#: wi-frontend-functions.php:7419 wi-frontend-functions.php:8032
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2031
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2747
+#: inc/wi-frontend-functions.php:7419 inc/wi-frontend-functions.php:8032
+msgid "Slider"
+msgstr ""
+
+#: wi-frontend-functions.php:7420 wi-frontend-functions.php:8033
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2032
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2748
+#: inc/wi-frontend-functions.php:7420 inc/wi-frontend-functions.php:8033
+msgid "Volume Level"
+msgstr ""
+
+#: wi-frontend-functions.php:7421 wi-frontend-functions.php:8034
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2033
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2749
+#: inc/wi-frontend-functions.php:7421 inc/wi-frontend-functions.php:8034
+msgid "Subtitles"
+msgstr ""
+
+#: wi-frontend-functions.php:7422 wi-frontend-functions.php:8035
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2034
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2750
+#: inc/wi-frontend-functions.php:7422 inc/wi-frontend-functions.php:8035
+msgid "Captions"
+msgstr ""
+
+#: wi-frontend-functions.php:7423 wi-frontend-functions.php:8036
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2035
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2751
+#: inc/wi-frontend-functions.php:7423 inc/wi-frontend-functions.php:8036
+msgid "Chapters"
+msgstr ""
+
+#: wi-frontend-functions.php:7424 wi-frontend-functions.php:8037
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2036
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2752
+#: inc/wi-frontend-functions.php:7424 inc/wi-frontend-functions.php:8037
+msgid "Close Modal Dialog"
+msgstr ""
+
+#: wi-frontend-functions.php:7425 wi-frontend-functions.php:8038
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2037
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2753
+#: inc/wi-frontend-functions.php:7425 inc/wi-frontend-functions.php:8038
+msgid "Descriptions off"
+msgstr ""
+
+#: wi-frontend-functions.php:7426 wi-frontend-functions.php:8039
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2038
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2754
+#: inc/wi-frontend-functions.php:7426 inc/wi-frontend-functions.php:8039
+msgid "Captions off"
+msgstr ""
+
+#: wi-frontend-functions.php:7427 wi-frontend-functions.php:8040
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2039
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2755
+#: inc/wi-frontend-functions.php:7427 inc/wi-frontend-functions.php:8040
+msgid "Audio Track"
+msgstr ""
+
+#: wi-frontend-functions.php:7428 wi-frontend-functions.php:8041
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2040
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2756
+#: inc/wi-frontend-functions.php:7428 inc/wi-frontend-functions.php:8041
+msgid "You aborted the media playback"
+msgstr ""
+
+#: wi-frontend-functions.php:7429 wi-frontend-functions.php:8042
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2041
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2757
+#: inc/wi-frontend-functions.php:7429 inc/wi-frontend-functions.php:8042
+msgid "A network error caused the media download to fail part-way."
+msgstr ""
+
+#: wi-frontend-functions.php:7430 wi-frontend-functions.php:8043
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2042
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2758
+#: inc/wi-frontend-functions.php:7430 inc/wi-frontend-functions.php:8043
 msgid ""
-"If you forget, we can switch to live for you during the first 15 minutes "
-"after start."
+"The media could not be loaded, either because the server or network failed "
+"or because the format is not supported."
 msgstr ""
 
-#: tab1.php:160 UI/app/tab1.php:160
+#: wi-frontend-functions.php:7431 wi-frontend-functions.php:8044
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2043
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2759
+#: inc/wi-frontend-functions.php:7431 inc/wi-frontend-functions.php:8044
+msgid "No compatible source was found for this media."
+msgstr ""
+
+#: wi-frontend-functions.php:7432 wi-frontend-functions.php:8045
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2044
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2760
+#: inc/wi-frontend-functions.php:7432 inc/wi-frontend-functions.php:8045
+msgid "The media is encrypted and we do not have the keys to decrypt it."
+msgstr ""
+
+#: wi-frontend-functions.php:7433 wi-frontend-functions.php:8046
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2045
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2761
+#: inc/wi-frontend-functions.php:7433 inc/wi-frontend-functions.php:8046
+msgid "Play Video"
+msgstr ""
+
+#: wi-frontend-functions.php:7474 wi-frontend-functions.php:8321
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2294
+#: inc/class.WebinarignitionPowerupsShortcodes.php:2792
+#: inc/wi-frontend-functions.php:7474 inc/wi-frontend-functions.php:8321
+#: inc/assets/class-frontend-scripts.php:125
+#: inc/assets/class-admin-scripts.php:355
+msgid "Something went wrong"
+msgstr ""
+
+#: wi-frontend-functions.php:7720 inc/wi-frontend-functions.php:7720
+#: inc/assets/class-frontend-scripts.php:175
+msgid "Wait until the host open the webinar."
+msgstr ""
+
+#: wi-frontend-functions.php:8409 inc/wi-frontend-functions.php:8409
+msgid "Full Name, E-mail, Created, Status, Question, Answer"
+msgstr ""
+
+#. %s: post title.
+#: wi-frontend-functions.php:10472 inc/wi-frontend-functions.php:10472
 #, php-format
-msgid "Auto-geöffnet %1$s (%2$s)"
+msgid "Edit \"%s\" in Site Editor"
 msgstr ""
 
-#: tab1.php:186 UI/app/tab1.php:186
-msgid "Ready to go live?"
-msgstr ""
-
-#: tab1.php:187 inc/assets/class-frontend-scripts.php:142 UI/app/tab1.php:187
-msgid "Loading..."
-msgstr ""
-
-#: tab1.php:194 UI/app/tab1.php:194
-msgid "Email quality check"
-msgstr ""
-
-#: tab1.php:197 UI/app/tab1.php:197
-msgid ""
-"Optional. The spam score is shared across all webinars (one sending address)."
-" Good scores: about one check per day. Below 8/10 you get up to 3 follow-up "
-"tests (15 min apart). Changing From/Reply-To resets the burst."
-msgstr ""
-
-#: tab1.php:201 UI/app/tab1.php:201
-msgid "Email speed check"
-msgstr ""
-
-#: tab1.php:204 UI/app/tab1.php:204
-msgid ""
-"Check re-runs all checks and sends one test email to measure mail speed "
-"again."
-msgstr ""
-
-#: tab1.php:215 UI/app/tab1.php:215
-msgid "Ready"
-msgstr ""
-
-#: tab1.php:215 UI/app/tab1.php:215
-msgid "Check Recommended"
-msgstr ""
-
-#: tab1.php:215 UI/app/tab1.php:215
-msgid "Action Required"
-msgstr ""
-
-#: tab1.php:215 UI/app/tab1.php:215
-msgid "Checking…"
-msgstr ""
-
-#: tab1.php:225 UI/app/tab1.php:225
-msgid "Poll failed"
-msgstr ""
-
-#: tab1.php:226 UI/app/tab1.php:226
-msgid "Waiting for Mail-Tester…"
-msgstr ""
-
-#: tab1.php:227 UI/app/tab1.php:227
-msgid "Spam score not available"
-msgstr ""
-
-#: tab1.php:228 UI/app/tab1.php:228
-msgid "Spam score:"
-msgstr ""
-
-#: tab1.php:229 UI/app/tab1.php:229
-msgid "No score yet"
-msgstr ""
-
-#: tab1.php:230 UI/app/tab1.php:230
-msgid "Timeout — mail delivery took too long. Try again in a few minutes."
-msgstr ""
-
-#: tab1.php:231 UI/app/tab1.php:231
-msgid "Sending test email to Mail-Tester…"
-msgstr ""
-
-#: tab1.php:232 UI/app/tab1.php:232
-msgid "Could not start test"
-msgstr ""
-
-#: tab1.php:233 UI/app/tab1.php:233
-msgid "Checking Mail-Tester in"
-msgstr ""
-
-#: tab1.php:234 UI/app/tab1.php:234
-msgid "Test mail sending"
-msgstr ""
-
-#: tab1.php:235 UI/app/tab1.php:235
-msgid "Checks if this server can successfully send emails."
-msgstr ""
-
-#: tab1.php:236 UI/app/tab1.php:236
-msgid "Sending test email…"
-msgstr ""
-
-#. %s: recipient email address
-#: tab1.php:237 inc/wi-mail-health.php:742 UI/app/tab1.php:237
-#, php-format
-msgid "Email sent to %s"
-msgstr ""
-
-#: tab1.php:238 UI/app/tab1.php:238
-msgid "I received the email"
-msgstr ""
-
-#: tab1.php:239 UI/app/tab1.php:239
-msgid "Saving…"
-msgstr ""
-
-#: tab1.php:240 UI/app/tab1.php:240
-msgid "Could not send the test email."
-msgstr ""
-
-#: tab1.php:241 UI/app/tab1.php:241
-#, php-format
-msgid "Confirm within %s"
-msgstr ""
-
-#: tab1.php:242 UI/app/tab1.php:242
-msgid ""
-"Time's up — did you receive the test mail? Click \"I received it\" to "
-"confirm."
-msgstr ""
-
-#: tab1.php:243 inc/wi-preflight-check.php:569 UI/app/tab1.php:243
-msgid "Open live report"
-msgstr ""
-
-#: tab1.php:244 UI/app/tab1.php:244
-msgid "Please verify email sending first (green) before running a spam test."
-msgstr ""
-
-#: tab1.php:245 UI/app/tab1.php:245
-msgid ""
-"No score yet — Mail-Tester is still processing. Open the live report or try "
-"again in a minute."
-msgstr ""
-
-#: tab1.php:246 UI/app/tab1.php:246
-msgid "Mail setup requires three steps."
-msgstr ""
-
-#: tab1.php:247 UI/app/tab1.php:247
-msgid "Step 1 — Test mail sending: done."
-msgstr ""
-
-#: tab1.php:248 UI/app/tab1.php:248
-msgid "Step 2 — Email quality check: run the check below."
-msgstr ""
-
-#: tab1.php:249 UI/app/tab1.php:249
-msgid "Step 3 — Email speed check: run the check below."
-msgstr ""
-
-#: tab1.php:250 UI/app/tab1.php:250
-msgid "Check server cron"
-msgstr ""
-
-#: tab1.php:251 inc/wi-mail-cron-status.php:1219 UI/app/tab1.php:251
-msgid "Checking server cron…"
-msgstr ""
-
-#: tab1.php:252 UI/app/tab1.php:252
-msgid "Could not start server cron check."
-msgstr ""
-
-#: tab1.php:253 UI/app/tab1.php:253
-msgid "Enable WI 1-min cron"
-msgstr ""
-
-#: tab1.php:254
-msgid "Host cron hint"
-msgstr ""
-
-#: tab1.php:255
-msgid "None"
-msgstr ""
-
-#: tab1.php:256 inc/wi-mail-cron-status.php:119
-msgid "Cloudways"
-msgstr ""
-
-#: tab1.php:257 inc/wi-mail-cron-status.php:120
-msgid "cPanel"
-msgstr ""
-
-#: tab1.php:258 inc/wi-mail-cron-status.php:121
-msgid "Generic"
-msgstr ""
-
-#: tab1.php:434 UI/app/tab1.php:462
-msgid "Open"
-msgstr ""
-
-#: tab1.php:438 UI/app/tab1.php:466
-msgid "More info"
-msgstr ""
-
-#: tab1.php:491 tab1.php:498 UI/app/tab1.php:527 UI/app/tab1.php:534
-msgid "Technical details"
-msgstr ""
-
-#: tab1.php:1089 UI/app/tab1.php:1153
-msgid "Your Webinar URL"
-msgstr ""
-
-#: tab1.php:1094 UI/app/tab1.php:1158
-msgid "This is the URL for your live webinar you can share with your audience."
-msgstr ""
-
-#: tab1.php:1096 UI/app/tab1.php:1160
-msgid ""
-"This is the URL for your evergreen webinar you can share with your audience."
-msgstr ""
-
-#: tab1.php:1107 UI/app/tab1.php:1171
-msgid "Registration Page URL:"
-msgstr ""
-
-#: tab1.php:1137 UI/app/tab1.php:1201
-msgid "Autofill Registration URL:"
-msgstr ""
-
-#: tab1.php:1138 tab1.php:1158 UI/app/tab1.php:1202 UI/app/tab1.php:1222
-msgid ""
-"Use the link in emails. Replace NAME/EMAIL with placeholder e.g. %Subscriber:"
-"CustomFieldFirstName% %Subscriber:EmailAddress%"
-msgstr ""
-
-#: tab1.php:1157 UI/app/tab1.php:1221
-msgid "One Click Registration URL:"
-msgstr ""
-
-#: tab1.php:1186 UI/app/tab1.php:1250
-msgid "Total Views"
-msgstr ""
-
-#: tab1.php:1186 UI/app/tab1.php:1250
-msgid "Unique Views"
-msgstr ""
-
-#: tab1.php:1210 UI/app/tab1.php:1274
-msgid "View Registration Page"
-msgstr ""
-
-#: tab1.php:1240 tab1.php:1343 tab1.php:1383 tab1.php:1420 UI/app/tab1.php:1304
-#: UI/app/tab1.php:1407 UI/app/tab1.php:1447 UI/app/tab1.php:1484
-msgid "Page created"
-msgstr ""
-
-#: tab1.php:1242 tab1.php:1345 tab1.php:1385 tab1.php:1422 UI/app/tab1.php:1306
-#: UI/app/tab1.php:1409 UI/app/tab1.php:1449 UI/app/tab1.php:1486
-msgid "Page not created yet"
-msgstr ""
-
-#: tab1.php:1313 UI/app/tab1.php:1377
-msgid "View Thank You Page"
-msgstr ""
-
-#: tab1.php:1379 UI/ui-com2.php:671 UI/app/tab1.php:1443
-msgid "Preview Webinar Page"
-msgstr ""
-
-#: tab1.php:1417 UI/ui-com2.php:674 UI/app/tab1.php:1481
-msgid "Preview Replay Page"
-msgstr ""
-
-#: tab1.php:1436 UI/create.php:657 UI/app/tab1.php:1500
-msgid "Reference"
-msgstr ""
-
-#: tab1.php:1437 UI/create.php:659 UI/app/tab1.php:1501
-msgid "Local time:"
-msgstr ""
-
-#: tab1.php:1457 UI/app/tab1.php:1521
-msgid "Notice:"
-msgstr ""
-
-#: tab1.php:1457 UI/app/tab1.php:1521
-msgid ""
-"The previews above are for the Thank You Page, Webinar & Replay are just "
-"previews. They change depending  on the time & date chosen by the lead..."
-msgstr ""
-
-#: tab1.php:1471 UI/app/tab1.php:1535
-msgid "Webinar Event Info"
-msgstr ""
-
-#: tab1.php:1473 UI/app/tab1.php:1537
-msgid "The core settings for your webinar event..."
-msgstr ""
-
-#: tab1.php:1492 inc/wi-mail-notification-schedule.php:1542
-#: UI/app/tab1.php:1556
-msgid "Event time changed. Reminders are not yet re-sent."
-msgstr ""
-
-#. %d: registrant count.
-#: tab1.php:1495 inc/wi-mail-notification-schedule.php:1545
-#: UI/app/tab1.php:1559
-msgid "Send re-notification to %d registrants now"
-msgstr ""
-
-#: tab1.php:1520 inc/class.WebinarignitionEmailManager.php:329
-#: inc/class.WebinarignitionEmailManager.php:363
-#: inc/class.WebinarignitionEmailManager.php:417
-#: inc/Helpers/class-wi-calendar-export.php:299
-#: UI/shortcodes_descriptions/global-lead-name.php:33 UI/app/tab2.php:146
-#: UI/app/tab1.php:1584 UI/app/tab3.php:1413 UI/app/tab3.php:1753
-#: inc/lp/console/dash.php:40
-msgid "Webinar Title"
-msgstr ""
-
-#: tab1.php:1551 UI/app/tab1.php:1615
-msgid "Webinar Language"
-msgstr ""
-
-#: tab1.php:1556 UI/app/tab1.php:1620
-msgid "auto set"
-msgstr ""
-
-#: tab1.php:1564 UI/app/tab1.php:1628
-msgid "Webinar Host(s)"
-msgstr ""
-
-#: tab1.php:1584 UI/app/tab1.php:1648
-msgid "Event Date"
-msgstr ""
-
-#: tab1.php:1624 UI/app/tab1.php:1688
-msgid "Event Time"
-msgstr ""
-
-#: tab1.php:1653 UI/app/tab1.php:1717
-msgid "Event Duration"
-msgstr ""
-
-#: tab1.php:1665 UI/app/tab1.php:1729
-msgid "Event Timezone"
-msgstr ""
-
-#: tab1.php:1746 UI/app/tab1.php:1810
-msgid "Please use the new!"
-msgstr ""
-
-#: tab1.php:1746 tab1.php:1748 tab1.php:1751 UI/create.php:463
-#: UI/create.php:495 UI/app/tab1.php:1810 UI/app/tab1.php:1812
-#: UI/app/tab1.php:1815
-msgid "Read more"
-msgstr ""
-
-#: tab1.php:1758 UI/app/tab1.php:1822
-msgid "Registration Shortcode"
-msgstr ""
-
-#: tab1.php:1766 UI/create.php:99 UI/ui-com2.php:1640
-#: UI/shortcodes_descriptions/ty-ticket-date.php:24
-#: UI/shortcodes_descriptions/ty-ticket-date.php:44
-#: UI/shortcodes_descriptions/ty-ticket-date.php:65
-#: UI/shortcodes_descriptions/ty-ticket-date.php:84
-#: UI/shortcodes_descriptions/reg-video-area.php:17
-#: UI/shortcodes_descriptions/ty-ticket-host.php:24
-#: UI/shortcodes_descriptions/ty-ticket-host.php:30
-#: UI/shortcodes_descriptions/ty-webinar-url.php:18
-#: UI/shortcodes_descriptions/ty-webinar-url.php:37
-#: UI/shortcodes_descriptions/countdown-headline.php:28
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta.php:16
-#: UI/shortcodes_descriptions/global-lead-email.php:19
-#: UI/shortcodes_descriptions/countdown-signup.php:19
-#: UI/shortcodes_descriptions/ty-share-gift.php:17
-#: UI/shortcodes_descriptions/ty-share-gift.php:32
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
-#: UI/shortcodes_descriptions/webinar-cta.php:16
-#: UI/shortcodes_descriptions/countdown-counter.php:16
-#: UI/shortcodes_descriptions/ty-headline.php:26
-#: UI/shortcodes_descriptions/reg-banner.php:25
-#: UI/shortcodes_descriptions/reg-banner.php:40
-#: UI/shortcodes_descriptions/ty-countdown.php:18
-#: UI/shortcodes_descriptions/replay-info.php:17
-#: UI/shortcodes_descriptions/replay-main-headline.php:17
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
-#: UI/shortcodes_descriptions/global-lead-name.php:29
-#: UI/shortcodes_descriptions/global-lead-name.php:41
-#: UI/shortcodes_descriptions/global-lead-name.php:50
-#: UI/shortcodes_descriptions/global-lead-name.php:69
-#: UI/shortcodes_descriptions/global-lead-name.php:83
-#: UI/shortcodes_descriptions/global-lead-name.php:93
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
-#: UI/shortcodes_descriptions/countdown-main-headline.php:21
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:21
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:42
-#: UI/shortcodes_descriptions/webinar-qa.php:19
-#: UI/shortcodes_descriptions/replay-cta.php:16
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
-#: UI/shortcodes_descriptions/ty-message-area.php:18
-#: UI/shortcodes_descriptions/webinar-giveaway.php:17
-#: UI/shortcodes_descriptions/sidebar.php:17
-#: UI/shortcodes_descriptions/webinar-info.php:19
-#: UI/shortcodes_descriptions/reg-optin-form.php:42
-#: UI/shortcodes_descriptions/reg-optin-form.php:59
-#: UI/shortcodes_descriptions/reg-optin-form.php:71
-#: UI/shortcodes_descriptions/reg-optin-form.php:87
-#: UI/shortcodes_descriptions/reg-optin-form.php:100
-#: UI/shortcodes_descriptions/reg-optin-form.php:115
-#: UI/shortcodes_descriptions/reg-optin-form.php:123
-#: UI/shortcodes_descriptions/reg-optin-form.php:130
-#: UI/shortcodes_descriptions/replay-giveaway.php:16
-#: UI/shortcodes_descriptions/replay-video.php:19 UI/app/tab2.php:688
-#: UI/app/tab2.php:988 UI/app/tab2.php:1288 UI/app/tab1.php:1830
-#: inc/lp/console/air.php:142
-msgid "copy"
-msgstr ""
-
-#: tab1.php:1767 UI/shortcodes_descriptions/ty-ticket-date.php:25
-#: UI/shortcodes_descriptions/ty-ticket-date.php:45
-#: UI/shortcodes_descriptions/ty-ticket-date.php:66
-#: UI/shortcodes_descriptions/ty-ticket-date.php:85
-#: UI/shortcodes_descriptions/ty-ticket-host.php:25
-#: UI/shortcodes_descriptions/ty-ticket-host.php:31
-#: UI/shortcodes_descriptions/ty-webinar-url.php:19
-#: UI/shortcodes_descriptions/ty-webinar-url.php:38
-#: UI/shortcodes_descriptions/countdown-headline.php:29
-#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
-#: UI/shortcodes_descriptions/webinar-video-cta.php:17
-#: UI/shortcodes_descriptions/global-lead-email.php:20
-#: UI/shortcodes_descriptions/countdown-signup.php:20
-#: UI/shortcodes_descriptions/ty-share-gift.php:18
-#: UI/shortcodes_descriptions/ty-share-gift.php:33
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
-#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
-#: UI/shortcodes_descriptions/webinar-cta.php:17
-#: UI/shortcodes_descriptions/countdown-counter.php:17
-#: UI/shortcodes_descriptions/ty-headline.php:27
-#: UI/shortcodes_descriptions/ty-countdown.php:19
-#: UI/shortcodes_descriptions/replay-info.php:18
-#: UI/shortcodes_descriptions/replay-main-headline.php:18
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
-#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
-#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
-#: UI/shortcodes_descriptions/countdown-main-headline.php:22
-#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
-#: UI/shortcodes_descriptions/webinar-qa.php:20
-#: UI/shortcodes_descriptions/replay-cta.php:17
-#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
-#: UI/shortcodes_descriptions/ty-message-area.php:19
-#: UI/shortcodes_descriptions/webinar-giveaway.php:18
-#: UI/shortcodes_descriptions/sidebar.php:18
-#: UI/shortcodes_descriptions/webinar-info.php:20
-#: UI/shortcodes_descriptions/replay-giveaway.php:17
-#: UI/shortcodes_descriptions/replay-video.php:20 UI/app/tab1.php:1831
-msgid "Copied. Input into your content!"
-msgstr ""
-
-#: tab1.php:1835 UI/app/tab1.php:1899
-msgid "GB generated page content"
-msgstr ""
-
-#: tab1.php:1838 UI/app/tab1.php:1902
-msgid "WI page template selected"
-msgstr ""
-
-#: tab1.php:1840 UI/app/tab1.php:1904
-msgid "Theme/default page template selected"
-msgstr ""
-
-#: tab1.php:1843 UI/app/tab1.php:1907
-msgid "Custom shortcode/content mode"
-msgstr ""
-
-#: tab1.php:1846 UI/app/tab1.php:1910
-msgid "Builder-owned page runtime"
-msgstr ""
-
-#: tab1.php:1856 UI/app/tab1.php:1920
-msgid ""
-"If you are using multiple registration pages, select the default "
-"registration page below."
-msgstr ""
-
-#: tab1.php:1857 UI/app/tab1.php:1921
-msgid "(HC, GB, Custom SC)"
-msgstr ""
-
-#: tab1.php:1871 inc/wi-theme-capability.php:478
-#: inc/wi-theme-capability.php:503 inc/wi-theme-capability.php:530
-#: inc/wi-theme-capability.php:558 inc/lp/wi-router.php:1134
-#: inc/lp/wi-router.php:1140 inc/lp/wi-router.php:1144 UI/app/tab1.php:1935
-msgid "HC"
-msgstr ""
-
-#: tab1.php:1874 inc/wi-page-mode-admin.php:2979 UI/ui-com2.php:1002
-#: UI/app/tab1.php:1938
-msgid ""
-"This page is selected for registration but has no WebinarIgnition shortcode "
-"(and is not a WI-created registration page). It cannot be used as the "
-"default fallback. Open the editor and insert the registration shortcode, "
-"then save."
-msgstr ""
-
-#: tab1.php:1890 UI/app/tab1.php:1954
-msgid "Registration page structure"
-msgstr ""
-
-#: tab1.php:1905 inc/wi-page-mode-admin.php:2986 UI/app/tab1.php:1969
-msgid "Missing shortcode — click for details"
-msgstr ""
-
-#: tab1.php:1911 inc/wi-admin-zero-tech.php:1141
-#: inc/wi-admin-zero-tech.php:1385 UI/ui-com2.php:766 UI/ui-com2.php:805
-#: UI/app/tab1.php:1975 UI/app/tab9.php:156 UI/app/tab8.php:517
-#: UI/app/tab8.php:792 UI/app/tab8.php:1005 UI/app/tab8.php:1188
-#: admin/views/tabs/email-templates.php:331
-msgid "Preview"
-msgstr ""
-
-#: tab1.php:1925 UI/app/tab1.php:1989
-msgid ""
-"If you are using the shortcode, select the page where you are using it. The "
-"default registration page will be replaced!"
-msgstr ""
-
-#: tab1.php:1927 UI/app/tab1.php:1991
-msgid "-- Select Registration Page(s) --"
-msgstr ""
-
-#: tab1.php:2062 UI/app/tab1.php:2126
-msgid "Manage Your Leads"
-msgstr ""
-
-#: tab1.php:2062 UI/app/tab1.php:2126
-msgid "Total Leads:"
-msgstr ""
-
-#: tab1.php:2077 inc/assets/class-admin-scripts.php:72 UI/app/tab1.php:2141
-#: inc/lp/partials/registration_page/optin-form-generate.php:323
-msgid "Full Name"
-msgstr ""
-
-#: tab1.php:2078 inc/assets/class-admin-scripts.php:86 UI/app/tab1.php:2142
-msgid "Email Address"
-msgstr ""
-
-#: tab1.php:2079 inc/wi-lead-mail-async.php:1105 UI/app/tab1.php:2143
-#: UI/app/tab3.php:1387
-#: inc/lp/partials/registration_page/optin-form-generate.php:616
-msgid "Phone"
-msgstr ""
-
-#: tab1.php:2080 UI/app/tab1.php:2144
-msgid "Sign Up Date"
-msgstr ""
-
-#: tab1.php:2081 admin/class-webinarignition-admin-webhooks-list-table.php:122
-#: UI/ui-com2.php:1314 UI/ui-com2.php:1403 UI/ui-com2.php:1501
-#: UI/ui-com2.php:1505 UI/ui-com2.php:1644 UI/ui-core.php:259
-#: UI/app/tab2.php:692 UI/app/tab2.php:1292 UI/app/tab1.php:2145
-#: inc/lp/console/air.php:145 inc/lp/console/lead.php:200
-msgid "delete"
-msgstr ""
-
-#: tab1.php:2113 UI/app/tab1.php:2177
-msgid "Delete This Campaign"
-msgstr ""
-
-#: tab1.php:2121 UI/app/tab1.php:2185
-msgid "Export Campaign"
-msgstr ""
-
-#: tab1.php:2129 UI/app/tab1.php:2193
-msgid "Reset View Stats"
-msgstr ""
-
-#: tab1.php:2136 UI/app/tab1.php:2200
-msgid "Export Campaign Code:"
-msgstr ""
-
-#: tab1.php:2141 UI/app/tab1.php:2205
-msgid ""
-"Copy & paste this code to the target website: Open the WebinarIgniton "
-"Dashboard, click the \"Create a new webinar\" button, select \"Import "
-"campaign\" from the drop-down menu, paste the code and click \"Create new "
-"webinar\"."
+#: wi-frontend-functions.php:10473 inc/wi-frontend-functions.php:10473
+msgid "Site Editor"
 msgstr ""
 
 #: templates/free-plan-popup.php:5
@@ -790,20 +924,6 @@ msgstr ""
 msgid "Webinars"
 msgstr ""
 
-#: inc/class-webinarignition.php:273 inc/menu.php:544
-#: inc/Functions/extra_functions.php:1310 inc/lp/closed.php:7
-#: inc/lp/closed.php:11 inc/lp/timeover.php:7 inc/lp/timeover.php:17
-#: inc/lp/webinar-modern.php:183 inc/lp/thankyou_cp.php:19
-#: inc/lp/webinar-modern-test.php:18 inc/lp/thankyou_cp_preview.php:30
-#: inc/lp/single_lead_notice_page.php:12 inc/lp/single_lead_notice_page.php:16
-#: UI/app/tab4.php:358 inc/lp/console/index.php:116
-#: inc/lp/blocks/thankyou-gutenberg-preview.php:36
-#: inc/lp/blocks/thankyou-gutenberg.php:24
-#: inc/lp/partials/registration_page/header.php:25
-#: inc/lp/blocks/thankyou/thankyou-gutenberg.php:34
-msgid "Webinar"
-msgstr ""
-
 #: inc/class-webinarignition.php:274 inc/class-webinarignition.php:275
 msgid "Add New Webinar"
 msgstr ""
@@ -830,13 +950,6 @@ msgstr ""
 
 #: inc/class-webinarignition.php:282
 msgid "No Webinar found in trash"
-msgstr ""
-
-#. Name of the plugin
-#: inc/class-webinarignition.php:284 inc/class-webinarignition.php:285
-#: inc/wi-frontend-functions.php:4279 inc/wi-preflight-check.php:1731
-#: UI/editapp.php:105 UI/editapp.php:148
-msgid "WebinarIgnition"
 msgstr ""
 
 #: inc/class-webinarignition.php:286
@@ -876,15 +989,25 @@ msgstr ""
 msgid "Rollback to wp.org free %s."
 msgstr ""
 
-#: inc/class-webinarignition.php:1273
+#: inc/class-webinarignition.php:1276
 msgid "You cannot delete this theme because it is used by WebinarIgnition."
 msgstr ""
 
-#: inc/class-webinarignition.php:1377 inc/class-webinarignition.php:1386
-#: inc/class-webinarignition.php:1398
+#: inc/class-webinarignition.php:1380 inc/class-webinarignition.php:1389
+#: inc/class-webinarignition.php:1401
 msgid ""
 "The Twenty Twenty-Five theme cannot be deleted while WebinarIgnition is "
 "active."
+msgstr ""
+
+#: inc/class.WebinarignitionEmailManager.php:329
+#: inc/class.WebinarignitionEmailManager.php:363
+#: inc/class.WebinarignitionEmailManager.php:417
+#: inc/Helpers/class-wi-calendar-export.php:299
+#: UI/shortcodes_descriptions/global-lead-name.php:33 UI/app/tab2.php:146
+#: UI/app/tab1.php:1584 UI/app/tab3.php:1413 UI/app/tab3.php:1753
+#: inc/lp/console/dash.php:40
+msgid "Webinar Title"
 msgstr ""
 
 #: inc/class.WebinarignitionEmailManager.php:330
@@ -983,13 +1106,6 @@ msgstr ""
 #: inc/wi-frontend-templates-functions.php:70
 #: UI/shortcodes_descriptions/global-lead-name.php:57
 msgid "DOWNLOAD HERE"
-msgstr ""
-
-#: inc/wi-frontend-templates-functions.php:295
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2014
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2730
-#: inc/wi-frontend-functions.php:7420 inc/wi-frontend-functions.php:8033
-msgid "Audio On"
 msgstr ""
 
 #: inc/wi-frontend-templates-functions.php:501
@@ -1158,6 +1274,14 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+#: inc/wi-admin-zero-tech.php:1141 inc/wi-admin-zero-tech.php:1385
+#: UI/ui-com2.php:766 UI/ui-com2.php:805 UI/app/tab1.php:1975
+#: UI/app/tab9.php:156 UI/app/tab8.php:524 UI/app/tab8.php:799
+#: UI/app/tab8.php:1012 UI/app/tab8.php:1195
+#: admin/views/tabs/email-templates.php:331
+msgid "Preview"
+msgstr ""
+
 #: inc/wi-admin-zero-tech.php:1150
 msgid "Registration pages reviewed"
 msgstr ""
@@ -1169,7 +1293,7 @@ msgid ""
 "a quick check saves confusion on launch day."
 msgstr ""
 
-#: inc/wi-admin-zero-tech.php:1160 inc/block-editor-theme-override.php:3494
+#: inc/wi-admin-zero-tech.php:1160 inc/block-editor-theme-override.php:3498
 #: inc/wi-page-mode-admin.php:2598 inc/wi-page-mode-admin.php:3064
 #: UI/editapp.php:162
 msgid "Edit page"
@@ -1287,6 +1411,12 @@ msgstr ""
 msgid "Template %d"
 msgstr ""
 
+#: inc/wi-admin-zero-tech.php:1372 inc/assets/class-frontend-scripts.php:165
+#: inc/assets/class-frontend-scripts.php:169 UI/app/tab1.php:97
+#: inc/lp/console/dash.php:63
+msgid "Live"
+msgstr ""
+
 #: inc/wi-admin-zero-tech.php:1372 inc/wi-page-mode-admin.php:2606
 #: UI/webinars-list.php:113 inc/assets/class-admin-scripts.php:574
 #: UI/partials/webinar-dashboard-row.php:120
@@ -1359,26 +1489,11 @@ msgstr ""
 msgid "Preflight must be above 90% before you can mark this step done."
 msgstr ""
 
-#: inc/block-editor-theme-override.php:3490 inc/wi-frontend-functions.php:814
-#: inc/lp/thankyou_cp.php:55 inc/lp/thankyou_cp.php:56
-#: inc/assets/class-frontend-scripts.php:416
-msgid "Edit colours (Site Editor → Styles)"
-msgstr ""
-
-#: inc/block-editor-theme-override.php:3515
+#: inc/block-editor-theme-override.php:3519
 msgid "Webinar grid settings"
 msgstr ""
 
-#: inc/block-editor-theme-override.php:3516 inc/wi-frontend-functions.php:818
-#: inc/lp/thankyou_cp.php:61 inc/lp/thankyou_cp.php:62
-#: inc/assets/class-frontend-scripts.php:420
-#: inc/lp/partials/registration_page/optin-section.php:29
-#: inc/lp/partials/registration_page/optin-section.php:29
-#: inc/lp/partials/registration_page/optin-section.php:30
-msgid "Webinar settings"
-msgstr ""
-
-#: inc/block-editor-theme-override.php:3520 inc/menu.php:406
+#: inc/block-editor-theme-override.php:3524 inc/menu.php:406
 #: admin/views/tabs/general.php:12
 msgid "WebinarIgnition Settings"
 msgstr ""
@@ -1535,14 +1650,14 @@ msgid "Webinar is not published."
 msgstr ""
 
 #: inc/callback.php:1555 inc/callback.php:1561 inc/callback.php:2436
-#: inc/callback.php:2441 inc/wi-lead-mail-async.php:629
-#: inc/wi-lead-mail-async.php:637 inc/wi-lead-mail-async.php:867
-#: inc/wi-lead-mail-async.php:873
+#: inc/callback.php:2441 inc/wi-lead-mail-async.php:621
+#: inc/wi-lead-mail-async.php:629 inc/wi-lead-mail-async.php:857
+#: inc/wi-lead-mail-async.php:863
 msgid "Registration email could not be sent to"
 msgstr ""
 
-#: inc/callback.php:1558 inc/callback.php:2438 inc/wi-lead-mail-async.php:634
-#: inc/wi-lead-mail-async.php:869
+#: inc/callback.php:1558 inc/callback.php:2438 inc/wi-lead-mail-async.php:626
+#: inc/wi-lead-mail-async.php:859
 msgid "Registration email has been sent."
 msgstr ""
 
@@ -1550,7 +1665,7 @@ msgstr ""
 msgid "New Registration For Webinar"
 msgstr ""
 
-#: inc/callback.php:1569 inc/wi-lead-mail-async.php:1079
+#: inc/callback.php:1569 inc/wi-lead-mail-async.php:1069
 msgid "has just registered for your webinar"
 msgstr ""
 
@@ -1595,7 +1710,7 @@ msgid "Saved without re-notification."
 msgstr ""
 
 #: inc/callback.php:2310 inc/wi-lead-mail-async.php:498
-#: inc/wi-lead-mail-async.php:773
+#: inc/wi-lead-mail-async.php:765
 msgid "Add to Google Calendar"
 msgstr ""
 
@@ -1607,12 +1722,12 @@ msgid ""
 msgstr ""
 
 #: inc/callback.php:2397 inc/wi-email-template-preview.php:144
-#: inc/wi-lead-mail-async.php:592 inc/wi-lead-mail-async.php:849
+#: inc/wi-lead-mail-async.php:584 inc/wi-lead-mail-async.php:839
 msgid "Unsubscribe next webinar"
 msgstr ""
 
 #: inc/callback.php:2398 inc/wi-email-template-preview.php:145
-#: inc/wi-lead-mail-async.php:593 inc/wi-lead-mail-async.php:850
+#: inc/wi-lead-mail-async.php:585 inc/wi-lead-mail-async.php:840
 msgid "Unsubscribe all these webinars"
 msgstr ""
 
@@ -1936,24 +2051,24 @@ msgstr ""
 msgid "Thank You"
 msgstr ""
 
-#: inc/callback2.php:1252 inc/callback2.php:1910 UI/app/tab8.php:1442
+#: inc/callback2.php:1252 inc/callback2.php:1910 UI/app/tab8.php:1449
 msgid "You have new support questions for webinar "
 msgstr ""
 
-#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1453
-#: UI/app/tab8.php:1464
+#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1460
+#: UI/app/tab8.php:1471
 msgid "Hi"
 msgstr ""
 
-#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1453
+#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1460
 msgid "has asked a question in the"
 msgstr ""
 
-#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1453
+#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1460
 msgid "webinar and needs an answer. Click"
 msgstr ""
 
-#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1453
+#: inc/callback2.php:1257 inc/callback2.php:1915 UI/app/tab8.php:1460
 msgid "to answer this question now."
 msgstr ""
 
@@ -2061,146 +2176,146 @@ msgstr ""
 msgid "Node relay returned HTTP %d."
 msgstr ""
 
-#: inc/wi-node-push.php:473
+#: inc/wi-node-push.php:501
 msgid "Realtime relay is disabled."
 msgstr ""
 
-#: inc/wi-node-push.php:493
+#: inc/wi-node-push.php:521
 msgid "Realtime relay did not answer yet."
 msgstr ""
 
-#: inc/wi-node-push.php:518
+#: inc/wi-node-push.php:536
 msgid "Realtime relay is reachable from WordPress."
 msgstr ""
 
 #. %d: HTTP status code.
-#: inc/wi-node-push.php:521
+#: inc/wi-node-push.php:539
 msgid "Realtime relay returned HTTP %d."
 msgstr ""
 
-#: inc/wi-node-push.php:565
+#: inc/wi-node-push.php:583
 msgid "WordPress polling mode"
 msgstr ""
 
-#: inc/wi-node-push.php:566
+#: inc/wi-node-push.php:584
 msgid ""
 "Recommended for small rooms only. Turn on the realtime relay before large "
 "live webinars."
 msgstr ""
 
-#: inc/wi-node-push.php:568
+#: inc/wi-node-push.php:586
 msgid "Relay configured, currently not reachable"
 msgstr ""
 
-#: inc/wi-node-push.php:569
+#: inc/wi-node-push.php:587
 msgid ""
 "Participants will fall back to WordPress polling. Fix the relay before high-"
 "attendance webinars."
 msgstr ""
 
-#: inc/wi-node-push.php:571
+#: inc/wi-node-push.php:589
 msgid "Node-first live room"
 msgstr ""
 
-#: inc/wi-node-push.php:572
+#: inc/wi-node-push.php:590
 msgid ""
 "Good for high-attendance rooms when browsers stay on the Node socket and "
 "WordPress polling is fallback only."
 msgstr ""
 
-#: inc/wi-node-push.php:579
+#: inc/wi-node-push.php:597
 msgid ""
 "Relay validation: 1,400 socket clients across 2 Fly machines with Redis "
 "delivered 1,400/1,400 test ticks."
 msgstr ""
 
-#: inc/wi-node-push.php:580
+#: inc/wi-node-push.php:598
 msgid ""
 "WordPress admin-ajax polling every 4 seconds remains the limiting path. Use "
 "Node-first mode for 600+ rooms."
 msgstr ""
 
-#: inc/wi-node-push.php:610 inc/assets/class-frontend-scripts.php:177
+#: inc/wi-node-push.php:628 inc/assets/class-frontend-scripts.php:177
 msgid "Realtime relay (Node)"
 msgstr ""
 
-#: inc/wi-node-push.php:611 inc/assets/class-frontend-scripts.php:178
+#: inc/wi-node-push.php:629 inc/assets/class-frontend-scripts.php:178
 msgid "Site → Node push"
 msgstr ""
 
-#: inc/wi-node-push.php:612 inc/assets/class-frontend-scripts.php:179
+#: inc/wi-node-push.php:630 inc/assets/class-frontend-scripts.php:179
 msgid "Active (socket + HTTP tick to Node)"
 msgstr ""
 
-#: inc/wi-node-push.php:613 inc/assets/class-frontend-scripts.php:180
+#: inc/wi-node-push.php:631 inc/assets/class-frontend-scripts.php:180
 msgid "Active (HTTP tick to Node; socket not connected)"
 msgstr ""
 
-#: inc/wi-node-push.php:614 inc/assets/class-frontend-scripts.php:181
+#: inc/wi-node-push.php:632 inc/assets/class-frontend-scripts.php:181
 msgid "Off (no HTTP tick to Node)"
 msgstr ""
 
-#: inc/wi-node-push.php:615 inc/assets/class-frontend-scripts.php:182
+#: inc/wi-node-push.php:633 inc/assets/class-frontend-scripts.php:182
 msgid "Browser connection"
 msgstr ""
 
-#: inc/wi-node-push.php:616 inc/assets/class-frontend-scripts.php:183
+#: inc/wi-node-push.php:634 inc/assets/class-frontend-scripts.php:183
 msgid "Last Q&A tick sent to Node (this site)"
 msgstr ""
 
-#: inc/wi-node-push.php:617 inc/assets/class-frontend-scripts.php:184
+#: inc/wi-node-push.php:635 inc/assets/class-frontend-scripts.php:184
 msgid "Last CTA notify sent to Node (this site)"
 msgstr ""
 
-#: inc/wi-node-push.php:618 inc/assets/class-frontend-scripts.php:185
+#: inc/wi-node-push.php:636 inc/assets/class-frontend-scripts.php:185
 msgid "Last push received in this tab"
 msgstr ""
 
-#: inc/wi-node-push.php:619 inc/assets/class-frontend-scripts.php:186
+#: inc/wi-node-push.php:637 inc/assets/class-frontend-scripts.php:186
 msgid "Third-party relay disabled — WordPress polling only."
 msgstr ""
 
-#: inc/wi-node-push.php:620
+#: inc/wi-node-push.php:638
 msgid "—"
 msgstr ""
 
-#: inc/wi-node-push.php:621 inc/assets/class-frontend-scripts.php:187
+#: inc/wi-node-push.php:639 inc/assets/class-frontend-scripts.php:187
 msgid "Socket active"
 msgstr ""
 
-#: inc/wi-node-push.php:622 inc/assets/class-frontend-scripts.php:188
+#: inc/wi-node-push.php:640 inc/assets/class-frontend-scripts.php:188
 msgid "Polling (no socket)"
 msgstr ""
 
-#: inc/wi-node-push.php:623 inc/assets/class-frontend-scripts.php:189
+#: inc/wi-node-push.php:641 inc/assets/class-frontend-scripts.php:189
 msgid "Disconnected"
 msgstr ""
 
-#: inc/wi-node-push.php:624 inc/assets/class-frontend-scripts.php:190
+#: inc/wi-node-push.php:642 inc/assets/class-frontend-scripts.php:190
 msgid "Connecting…"
 msgstr ""
 
-#: inc/wi-node-push.php:625 inc/assets/class-frontend-scripts.php:191
+#: inc/wi-node-push.php:643 inc/assets/class-frontend-scripts.php:191
 msgid "Reconnecting…"
 msgstr ""
 
-#: inc/wi-node-push.php:626 inc/assets/class-frontend-scripts.php:192
+#: inc/wi-node-push.php:644 inc/assets/class-frontend-scripts.php:192
 msgid "Connection failed"
 msgstr ""
 
-#: inc/wi-node-push.php:627 inc/assets/class-frontend-scripts.php:193
+#: inc/wi-node-push.php:645 inc/assets/class-frontend-scripts.php:193
 msgid "Idle"
 msgstr ""
 
-#: inc/wi-node-push.php:628 inc/assets/class-frontend-scripts.php:176
+#: inc/wi-node-push.php:646 inc/assets/class-frontend-scripts.php:176
 msgid "Relay status"
 msgstr ""
 
-#: inc/wi-node-push.php:629 inc/assets/class-frontend-scripts.php:194
+#: inc/wi-node-push.php:647 inc/assets/class-frontend-scripts.php:194
 msgid "Node relay active"
 msgstr ""
 
-#: inc/wi-node-push.php:630 inc/assets/class-frontend-scripts.php:195
+#: inc/wi-node-push.php:648 inc/assets/class-frontend-scripts.php:195
 msgid "Node relay problem"
 msgstr ""
 
@@ -2386,6 +2501,12 @@ msgstr ""
 msgid "Webinar %d"
 msgstr ""
 
+#: inc/wi-template-manager.php:635 inc/assets/class-frontend-scripts.php:167
+#: inc/assets/class-frontend-scripts.php:171 UI/app/tab1.php:119
+#: inc/lp/console/dash.php:66
+msgid "Closed"
+msgstr ""
+
 #: inc/wi-template-manager.php:1060
 msgid "Webinar Thank You Page Template"
 msgstr ""
@@ -2446,7 +2567,7 @@ msgstr ""
 msgid "Enter last name"
 msgstr ""
 
-#: inc/class.WebinarignitionManager.php:1037 inc/wi-lead-mail-async.php:1102
+#: inc/class.WebinarignitionManager.php:1037 inc/wi-lead-mail-async.php:1092
 #: UI/app/tab3.php:1386
 msgid "Email"
 msgstr ""
@@ -2602,12 +2723,6 @@ msgstr ""
 msgid "is answering this question..."
 msgstr ""
 
-#: inc/callback3.php:440 inc/wi-frontend-functions.php:915
-#: inc/wi-frontend-functions.php:7147 inc/Functions/extra_functions.php:2861
-#: inc/lp/console/question.php:56
-msgid "Chat: Off"
-msgstr ""
-
 #: inc/wi-mail-pulse.php:249
 msgid "Every minute (WI mail pulse)"
 msgstr ""
@@ -2639,24 +2754,24 @@ msgstr ""
 msgid "Choose stream language"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:662
+#: inc/wi-lead-mail-async.php:654
 msgid "Instant start — skipping sign-up email (live reminder sent separately)"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:671
+#: inc/wi-lead-mail-async.php:663
 msgid ""
 "Immediate start — skipping sign-up email (live reminder #3 sent separately)"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:704
+#: inc/wi-lead-mail-async.php:696
 msgid "Not sending user sign-up email"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:706
+#: inc/wi-lead-mail-async.php:698
 msgid "Sending user sign-up email"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:730
+#: inc/wi-lead-mail-async.php:722
 #: inc/lp/partials/replay_page/webinar-video.php:26
 #: inc/lp/partials/webinar_page/webinar-video-cta.php:153
 #: inc/lp/partials/webinar_page/webinar-video-cta-sidebar.php:82
@@ -2664,16 +2779,21 @@ msgstr ""
 msgid "Watch Replay"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:1075
+#: inc/wi-lead-mail-async.php:1065
 msgid "New Registration For"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:1075
+#: inc/wi-lead-mail-async.php:1065
 msgid "By"
 msgstr ""
 
-#: inc/wi-lead-mail-async.php:1099 admin/views/tabs/webhooks_form.php:26
+#: inc/wi-lead-mail-async.php:1089 admin/views/tabs/webhooks_form.php:26
 msgid "Name"
+msgstr ""
+
+#: inc/wi-lead-mail-async.php:1095 UI/app/tab1.php:2143 UI/app/tab3.php:1387
+#: inc/lp/partials/registration_page/optin-form-generate.php:616
+msgid "Phone"
 msgstr ""
 
 #: inc/wi-optin-ab-test.php:209
@@ -3434,6 +3554,12 @@ msgid ""
 "SMTP before webinar reminders can go out."
 msgstr ""
 
+#. %s: recipient email address
+#: inc/wi-mail-health.php:742 UI/app/tab1.php:237
+#, php-format
+msgid "Email sent to %s"
+msgstr ""
+
 #: inc/wi-mail-health.php:815
 msgid "Mail sending verified. Thank you!"
 msgstr ""
@@ -3576,6 +3702,18 @@ msgid ""
 "use Connect (published) or Edit page (draft) for each row."
 msgstr ""
 
+#: inc/wi-page-mode-admin.php:2979 UI/ui-com2.php:1002 UI/app/tab1.php:1938
+msgid ""
+"This page is selected for registration but has no WebinarIgnition shortcode "
+"(and is not a WI-created registration page). It cannot be used as the "
+"default fallback. Open the editor and insert the registration shortcode, "
+"then save."
+msgstr ""
+
+#: inc/wi-page-mode-admin.php:2986 UI/app/tab1.php:1969
+msgid "Missing shortcode — click for details"
+msgstr ""
+
 #: inc/wi-page-mode-admin.php:3047
 msgid ""
 "WebinarIgnition — The following pages are set as registration fallbacks but "
@@ -3660,11 +3798,6 @@ msgstr ""
 #: UI/shortcodes_descriptions/reg-optin-form.php:124
 #: UI/shortcodes_descriptions/reg-optin-form.php:131
 msgid "Copied!"
-msgstr ""
-
-#: inc/wi-page-mode-admin.php:3234 inc/wi-page-mode-admin.php:3239
-#: inc/wi-page-mode-admin.php:3243
-msgid "Copy"
 msgstr ""
 
 #: inc/wi-page-mode-admin.php:3252
@@ -3793,21 +3926,6 @@ msgstr ""
 
 #: inc/wi-email-theme-colors.php:380
 msgid "Button text"
-msgstr ""
-
-#: inc/wi-email-theme-colors.php:381
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2019
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2735
-#: inc/wi-frontend-functions.php:7425 inc/wi-frontend-functions.php:8038
-#: inc/lp/console/air.php:254
-msgid "Text"
-msgstr ""
-
-#: inc/wi-email-theme-colors.php:382
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2028
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2744
-#: inc/wi-frontend-functions.php:7434 inc/wi-frontend-functions.php:8047
-msgid "Background"
 msgstr ""
 
 #: inc/wi-email-theme-colors.php:383
@@ -4072,6 +4190,18 @@ msgstr ""
 #: inc/wi-mail-cron-status.php:104
 #, php-format
 msgid "Cloudways → Cron → * * * * * wget -q -O - %s"
+msgstr ""
+
+#: inc/wi-mail-cron-status.php:119
+msgid "Cloudways"
+msgstr ""
+
+#: inc/wi-mail-cron-status.php:120
+msgid "cPanel"
+msgstr ""
+
+#: inc/wi-mail-cron-status.php:121
+msgid "Generic"
 msgstr ""
 
 #. %s: ISO-8601 UTC timestamp
@@ -4347,6 +4477,10 @@ msgid ""
 " try again."
 msgstr ""
 
+#: inc/wi-mail-cron-status.php:1219 UI/app/tab1.php:251
+msgid "Checking server cron…"
+msgstr ""
+
 #. 1: preference (auto/external/wi_pulse), 2: effective driver, 3: on/off
 #: inc/wi-mail-cron-status.php:1244
 #, php-format
@@ -4446,10 +4580,6 @@ msgstr ""
 msgid "All rights reserved."
 msgstr ""
 
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1023 UI/editapp.php:254
-msgid "Registration"
-msgstr ""
-
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1054
 msgid "WebinarIgnition — Link this page to your webinar"
 msgstr ""
@@ -4512,373 +4642,6 @@ msgstr ""
 
 #: inc/class.WebinarignitionPowerupsShortcodes.php:1164
 msgid "Error. Please try again."
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1511
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1877
-#: inc/wi-frontend-functions.php:6870
-msgid "Webinar Is In Progress"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1684
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2388
-#: inc/wi-frontend-functions.php:6827
-msgid "Years"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1685
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2389
-#: inc/wi-frontend-functions.php:6828
-msgid "Months"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1686
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2390
-#: inc/wi-frontend-functions.php:6829
-msgid "Weeks"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1687
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2391
-#: inc/wi-mail-notification-schedule.php:205
-#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6830
-msgid "Days"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1688
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2392
-#: inc/wi-mail-notification-schedule.php:205
-#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6831
-msgid "Hours"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1689
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2393
-#: inc/wi-mail-notification-schedule.php:205
-#: inc/wi-mail-notification-schedule.php:224 inc/wi-frontend-functions.php:6832
-msgid "Minutes"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1690
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2394
-#: inc/wi-frontend-functions.php:6833
-msgid "Seconds"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1694
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2398
-#: inc/wi-frontend-functions.php:6836
-msgid "Year"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1695
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2399
-#: inc/wi-frontend-functions.php:6837
-msgid "Month"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1696
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2400
-#: inc/wi-frontend-functions.php:6838
-msgid "Week"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1697
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2401
-#: inc/wi-frontend-functions.php:6839
-msgid "Day"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1698
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2402
-#: inc/wi-frontend-functions.php:6840
-msgid "Hour"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1699
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2403
-#: inc/wi-frontend-functions.php:6841
-msgid "Minute"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1700
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2404
-#: inc/wi-frontend-functions.php:6842
-msgid "Second"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:1999
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2715
-#: inc/wi-frontend-functions.php:7405 inc/wi-frontend-functions.php:8018
-msgid "Video Player"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2000
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2716
-#: inc/wi-frontend-functions.php:7406 inc/wi-frontend-functions.php:8019
-msgid "Play"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2001
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2717
-#: inc/wi-frontend-functions.php:7407 inc/wi-frontend-functions.php:8020
-msgid "Pause"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2003
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2719
-#: inc/wi-frontend-functions.php:7409 inc/wi-frontend-functions.php:8022
-msgid "Current Time"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2004
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2720
-#: inc/wi-frontend-functions.php:7410 inc/wi-frontend-functions.php:8023
-msgid "Duration"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2005
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2721
-#: inc/wi-frontend-functions.php:7411 inc/wi-frontend-functions.php:8024
-msgid "Remaining Time"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2006
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2722
-#: inc/wi-frontend-functions.php:7412 inc/wi-frontend-functions.php:8025
-msgid "LIVE"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2007
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2723
-#: inc/wi-frontend-functions.php:7413 inc/wi-frontend-functions.php:8026
-msgid "Seek to live, currently behind live"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2008
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2724
-#: inc/wi-frontend-functions.php:7414 inc/wi-frontend-functions.php:8027
-msgid "Seek to live, currently playing live"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2009
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2725
-#: inc/wi-frontend-functions.php:7415 inc/wi-frontend-functions.php:8028
-msgid "Loaded"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2010
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2726
-#: inc/wi-frontend-functions.php:7416 inc/wi-frontend-functions.php:8029
-msgid "Progress"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2011
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2727
-#: inc/wi-frontend-functions.php:7417 inc/wi-frontend-functions.php:8030
-msgid "Fullscreen"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2012
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2728
-#: inc/wi-frontend-functions.php:7418 inc/wi-frontend-functions.php:8031
-msgid "Exit Fullscreen"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2013
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2729
-#: inc/wi-frontend-functions.php:7419 inc/wi-frontend-functions.php:8032
-msgid "Mute"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2015
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2731
-#: inc/wi-frontend-functions.php:7421 inc/wi-frontend-functions.php:8034
-msgid "Audio Player"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2016
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2732
-#: inc/wi-frontend-functions.php:7422 inc/wi-frontend-functions.php:8035
-msgid "Caption Settings Dialog"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2017
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2046
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2733
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2762
-#: inc/wi-frontend-functions.php:7423 inc/wi-frontend-functions.php:7452
-#: inc/wi-frontend-functions.php:8036 inc/wi-frontend-functions.php:8065
-#: inc/lp/console/air.php:98
-msgid "Close"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2018
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2734
-#: inc/wi-frontend-functions.php:7424 inc/wi-frontend-functions.php:8037
-msgid "Descriptions"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2020
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2736
-#: inc/wi-frontend-functions.php:7426 inc/wi-frontend-functions.php:8039
-msgid "White"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2021
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2737
-#: inc/wi-frontend-functions.php:7427 inc/wi-frontend-functions.php:8040
-msgid "Black"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2022
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2738
-#: inc/wi-frontend-functions.php:7428 inc/wi-frontend-functions.php:8041
-msgid "Red"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2023
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2739
-#: inc/wi-frontend-functions.php:7429 inc/wi-frontend-functions.php:8042
-#: UI/app/tab3.php:1542 UI/app/tab3.php:1553
-msgid "Green"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2024
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2740
-#: inc/wi-frontend-functions.php:7430 inc/wi-frontend-functions.php:8043
-#: UI/app/tab3.php:1543 UI/app/tab3.php:1554
-msgid "Blue"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2025
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2741
-#: inc/wi-frontend-functions.php:7431 inc/wi-frontend-functions.php:8044
-msgid "Yellow"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2026
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2742
-#: inc/wi-frontend-functions.php:7432 inc/wi-frontend-functions.php:8045
-msgid "Magenta"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2027
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2743
-#: inc/wi-frontend-functions.php:7433 inc/wi-frontend-functions.php:8046
-msgid "Cyan"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2029
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2745
-#: inc/wi-frontend-functions.php:7435 inc/wi-frontend-functions.php:8048
-msgid "Window"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2030
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2746
-#: inc/wi-frontend-functions.php:7436 inc/wi-frontend-functions.php:8049
-msgid "Opacity"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2031
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2747
-#: inc/wi-frontend-functions.php:7437 inc/wi-frontend-functions.php:8050
-msgid "Slider"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2032
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2748
-#: inc/wi-frontend-functions.php:7438 inc/wi-frontend-functions.php:8051
-msgid "Volume Level"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2033
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2749
-#: inc/wi-frontend-functions.php:7439 inc/wi-frontend-functions.php:8052
-msgid "Subtitles"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2034
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2750
-#: inc/wi-frontend-functions.php:7440 inc/wi-frontend-functions.php:8053
-msgid "Captions"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2035
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2751
-#: inc/wi-frontend-functions.php:7441 inc/wi-frontend-functions.php:8054
-msgid "Chapters"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2036
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2752
-#: inc/wi-frontend-functions.php:7442 inc/wi-frontend-functions.php:8055
-msgid "Close Modal Dialog"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2037
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2753
-#: inc/wi-frontend-functions.php:7443 inc/wi-frontend-functions.php:8056
-msgid "Descriptions off"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2038
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2754
-#: inc/wi-frontend-functions.php:7444 inc/wi-frontend-functions.php:8057
-msgid "Captions off"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2039
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2755
-#: inc/wi-frontend-functions.php:7445 inc/wi-frontend-functions.php:8058
-msgid "Audio Track"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2040
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2756
-#: inc/wi-frontend-functions.php:7446 inc/wi-frontend-functions.php:8059
-msgid "You aborted the media playback"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2041
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2757
-#: inc/wi-frontend-functions.php:7447 inc/wi-frontend-functions.php:8060
-msgid "A network error caused the media download to fail part-way."
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2042
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2758
-#: inc/wi-frontend-functions.php:7448 inc/wi-frontend-functions.php:8061
-msgid ""
-"The media could not be loaded, either because the server or network failed "
-"or because the format is not supported."
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2043
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2759
-#: inc/wi-frontend-functions.php:7449 inc/wi-frontend-functions.php:8062
-msgid "No compatible source was found for this media."
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2044
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2760
-#: inc/wi-frontend-functions.php:7450 inc/wi-frontend-functions.php:8063
-msgid "The media is encrypted and we do not have the keys to decrypt it."
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2045
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2761
-#: inc/wi-frontend-functions.php:7451 inc/wi-frontend-functions.php:8064
-msgid "Play Video"
-msgstr ""
-
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2294
-#: inc/class.WebinarignitionPowerupsShortcodes.php:2792
-#: inc/wi-frontend-functions.php:7492 inc/wi-frontend-functions.php:8339
-#: inc/assets/class-frontend-scripts.php:125
-#: inc/assets/class-admin-scripts.php:355
-msgid "Something went wrong"
 msgstr ""
 
 #: inc/class.WebinarignitionPowerupsShortcodes.php:2825
@@ -4988,6 +4751,13 @@ msgstr ""
 #: inc/lp/blocks/thankyou-gutenberg-preview.php:85
 #: inc/lp/blocks/thankyou/thankyou-gutenberg.php:100
 msgid "Below is all the information you need for the webinar..."
+msgstr ""
+
+#: inc/wi-theme-capability.php:478 inc/wi-theme-capability.php:503
+#: inc/wi-theme-capability.php:530 inc/wi-theme-capability.php:558
+#: inc/lp/wi-router.php:1134 inc/lp/wi-router.php:1140
+#: inc/lp/wi-router.php:1144 UI/app/tab1.php:1935
+msgid "HC"
 msgstr ""
 
 #: inc/wi-theme-capability.php:487 inc/wi-theme-capability.php:500
@@ -5323,13 +5093,13 @@ msgid ""
 "reached (including after the webinar, e.g. replay)."
 msgstr ""
 
-#: inc/wi-mail-notification-schedule.php:245 UI/app/tab8.php:1350
-#: UI/app/tab8.php:1393
+#: inc/wi-mail-notification-schedule.php:245 UI/app/tab8.php:1357
+#: UI/app/tab8.php:1400
 msgid "Queued"
 msgstr ""
 
-#: inc/wi-mail-notification-schedule.php:245 UI/app/tab8.php:1350
-#: UI/app/tab8.php:1393
+#: inc/wi-mail-notification-schedule.php:245 UI/app/tab8.php:1357
+#: UI/app/tab8.php:1400
 msgid "Sent"
 msgstr ""
 
@@ -5506,6 +5276,15 @@ msgstr ""
 msgid "This reminder: %s window."
 msgstr ""
 
+#: inc/wi-mail-notification-schedule.php:1542 UI/app/tab1.php:1556
+msgid "Event time changed. Reminders are not yet re-sent."
+msgstr ""
+
+#. %d: registrant count.
+#: inc/wi-mail-notification-schedule.php:1545 UI/app/tab1.php:1559
+msgid "Send re-notification to %d registrants now"
+msgstr ""
+
 #: inc/wi-mail-notification-schedule.php:1954
 #, php-format
 msgid "Scheduled time already in the past (window until %1$s, %2$s tier)."
@@ -5547,148 +5326,6 @@ msgstr ""
 
 #: inc/wi-campaign-health.php:58
 msgid "Published campaign has no webinar title (Webinar Title field is empty)."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:755 inc/wi-frontend-functions.php:5324
-msgid "You need to have the correct privileges to access this page."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:908 inc/wi-frontend-functions.php:7140
-#: inc/assets/class-frontend-scripts.php:154
-msgid "Higher Plan Needed!"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:909 inc/wi-frontend-functions.php:7141
-#: inc/assets/class-frontend-scripts.php:155
-msgid ""
-"Multiple CTA controls are available in higher plan. Upgrade to unlock all "
-"CTA features and enhance your webinar experience."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:910 inc/wi-frontend-functions.php:7142
-#: inc/assets/class-frontend-scripts.php:156
-msgid "Upgrade"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:911 inc/wi-frontend-functions.php:7143
-#: inc/assets/class-frontend-scripts.php:157
-msgid "Maybe Later"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:912 inc/wi-frontend-functions.php:7144
-#: inc/assets/class-frontend-scripts.php:158
-msgid "Room chat"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:913 inc/wi-frontend-functions.php:7145
-#: inc/assets/class-frontend-scripts.php:159
-msgid "Chat: on"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:914 inc/wi-frontend-functions.php:7146
-#: inc/assets/class-frontend-scripts.php:160
-msgid "Chat: off"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:916 inc/wi-frontend-functions.php:7148
-#: inc/Functions/extra_functions.php:2878
-msgid "Chat: ON"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:917 inc/wi-frontend-functions.php:7149
-#: inc/Functions/extra_functions.php:2871
-msgid "Chat: ON&Show"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:918 inc/wi-frontend-functions.php:7150
-msgid "Chat Q&A not selected"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:919 inc/wi-frontend-functions.php:7151
-msgid "Chat Q&A selected"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:920 inc/wi-frontend-functions.php:7152
-msgid "Chat enabled in room"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4014
-msgid "WebinarIgnition Multi-Theme:"
-msgstr ""
-
-#. %1$s: theme name, %2$s: current theme name.
-#: inc/wi-frontend-functions.php:4018
-#, php-format
-msgid ""
-"This registration page uses the %1$s theme for optimal design. Your site "
-"theme (%2$s) remains unchanged."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4147
-msgid "Edit Site"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4281
-msgid ""
-"Edit this page in the WordPress editor only (block or classic). Visual "
-"builders (Divi, Elementor, etc.) are disabled here because they conflict "
-"with WI registration templates and [wi_webinar_block] shortcodes. For a full "
-"Divi/Elementor layout, create a separate page, set the campaign to SC Custom "
-"mode, and paste the registration shortcode there."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4288
-msgid "You were redirected from a front-end builder URL."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4313
-msgid ""
-"This WebinarIgnition funnel page is not edited with Divi or other visual "
-"builders. Use blocks and [wi_webinar_block] shortcodes below."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4334
-msgid "Multi-Theme Settings"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4341
-msgid "Enable Multi-Theme for Registration Pages"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4349
-msgid ""
-"Configure how registration pages handle theme switching for optimal design."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:4355
-msgid ""
-"When enabled, registration pages will automatically use the Twenty Twenty-"
-"Five theme (or best available alternative) for optimal design, while your "
-"main site theme remains unchanged."
-msgstr ""
-
-#. Inline confirmation after changing webinar status (Countdown/Live/Replay/Closed)
-#: inc/wi-frontend-functions.php:7154 inc/assets/class-frontend-scripts.php:162
-#: inc/assets/class-admin-scripts.php:514
-msgid "Status updated and saved"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:7738 inc/assets/class-frontend-scripts.php:175
-msgid "Wait until the host open the webinar."
-msgstr ""
-
-#: inc/wi-frontend-functions.php:8427
-msgid "Full Name, E-mail, Created, Status, Question, Answer"
-msgstr ""
-
-#. %s: post title.
-#: inc/wi-frontend-functions.php:10490
-#, php-format
-msgid "Edit \"%s\" in Site Editor"
-msgstr ""
-
-#: inc/wi-frontend-functions.php:10491
-msgid "Site Editor"
 msgstr ""
 
 #. %s: human-readable time span (webinar locale when armed).
@@ -5812,6 +5449,10 @@ msgstr ""
 #: inc/wi-preflight-check.php:567
 #, php-format
 msgid "tested %s ago"
+msgstr ""
+
+#: inc/wi-preflight-check.php:569 UI/app/tab1.php:243
+msgid "Open live report"
 msgstr ""
 
 #: inc/wi-preflight-check.php:708
@@ -6188,6 +5829,14 @@ msgstr ""
 msgid "JSON"
 msgstr ""
 
+#: admin/class-webinarignition-admin-webhooks-list-table.php:122
+#: UI/ui-com2.php:1314 UI/ui-com2.php:1403 UI/ui-com2.php:1501
+#: UI/ui-com2.php:1505 UI/ui-com2.php:1644 UI/ui-core.php:259
+#: UI/app/tab2.php:692 UI/app/tab2.php:1292 UI/app/tab1.php:2145
+#: inc/lp/console/air.php:145 inc/lp/console/lead.php:200
+msgid "delete"
+msgstr ""
+
 #: admin/class-webinarignition-admin-webhooks-list-table.php:143
 msgid "Add webhook"
 msgstr ""
@@ -6456,7 +6105,7 @@ msgstr ""
 #: UI/editapp.php:230 inc/assets/class-admin-scripts.php:464
 #: UI/app/tab6.php:795 UI/app/tab2.php:2059 UI/app/tab5.php:276
 #: UI/app/tab3.php:2397 UI/app/tab4.php:674 UI/app/tab9.php:544
-#: UI/app/tab8.php:1891
+#: UI/app/tab8.php:1898
 msgid "Save & Update"
 msgstr ""
 
@@ -6488,10 +6137,6 @@ msgstr ""
 msgid "After signup"
 msgstr ""
 
-#: UI/editapp.php:266 UI/editapp.php:269
-msgid "Video"
-msgstr ""
-
 #: UI/editapp.php:267
 msgid "Automated replay"
 msgstr ""
@@ -6510,10 +6155,6 @@ msgstr ""
 
 #: UI/editapp.php:282
 msgid "Reminders"
-msgstr ""
-
-#: UI/editapp.php:287
-msgid "Advanced"
 msgstr ""
 
 #: UI/editapp.php:287
@@ -6594,6 +6235,69 @@ msgstr ""
 
 #: UI/create.php:97 UI/create.php:167
 msgid "Import from another site"
+msgstr ""
+
+#: UI/create.php:99 UI/ui-com2.php:1640
+#: UI/shortcodes_descriptions/ty-ticket-date.php:24
+#: UI/shortcodes_descriptions/ty-ticket-date.php:44
+#: UI/shortcodes_descriptions/ty-ticket-date.php:65
+#: UI/shortcodes_descriptions/ty-ticket-date.php:84
+#: UI/shortcodes_descriptions/reg-video-area.php:17
+#: UI/shortcodes_descriptions/ty-ticket-host.php:24
+#: UI/shortcodes_descriptions/ty-ticket-host.php:30
+#: UI/shortcodes_descriptions/ty-webinar-url.php:18
+#: UI/shortcodes_descriptions/ty-webinar-url.php:37
+#: UI/shortcodes_descriptions/countdown-headline.php:28
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:17
+#: UI/shortcodes_descriptions/webinar-video-cta.php:16
+#: UI/shortcodes_descriptions/global-lead-email.php:19
+#: UI/shortcodes_descriptions/countdown-signup.php:19
+#: UI/shortcodes_descriptions/ty-share-gift.php:17
+#: UI/shortcodes_descriptions/ty-share-gift.php:32
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:18
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:34
+#: UI/shortcodes_descriptions/webinar-cta.php:16
+#: UI/shortcodes_descriptions/countdown-counter.php:16
+#: UI/shortcodes_descriptions/ty-headline.php:26
+#: UI/shortcodes_descriptions/reg-banner.php:25
+#: UI/shortcodes_descriptions/reg-banner.php:40
+#: UI/shortcodes_descriptions/ty-countdown.php:18
+#: UI/shortcodes_descriptions/replay-info.php:17
+#: UI/shortcodes_descriptions/replay-main-headline.php:17
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:25
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:31
+#: UI/shortcodes_descriptions/global-lead-name.php:29
+#: UI/shortcodes_descriptions/global-lead-name.php:41
+#: UI/shortcodes_descriptions/global-lead-name.php:50
+#: UI/shortcodes_descriptions/global-lead-name.php:69
+#: UI/shortcodes_descriptions/global-lead-name.php:83
+#: UI/shortcodes_descriptions/global-lead-name.php:93
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:14
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:27
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:38
+#: UI/shortcodes_descriptions/countdown-main-headline.php:21
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:21
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:42
+#: UI/shortcodes_descriptions/webinar-qa.php:19
+#: UI/shortcodes_descriptions/replay-cta.php:16
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:17
+#: UI/shortcodes_descriptions/ty-message-area.php:18
+#: UI/shortcodes_descriptions/webinar-giveaway.php:17
+#: UI/shortcodes_descriptions/sidebar.php:17
+#: UI/shortcodes_descriptions/webinar-info.php:19
+#: UI/shortcodes_descriptions/reg-optin-form.php:42
+#: UI/shortcodes_descriptions/reg-optin-form.php:59
+#: UI/shortcodes_descriptions/reg-optin-form.php:71
+#: UI/shortcodes_descriptions/reg-optin-form.php:87
+#: UI/shortcodes_descriptions/reg-optin-form.php:100
+#: UI/shortcodes_descriptions/reg-optin-form.php:115
+#: UI/shortcodes_descriptions/reg-optin-form.php:123
+#: UI/shortcodes_descriptions/reg-optin-form.php:130
+#: UI/shortcodes_descriptions/replay-giveaway.php:16
+#: UI/shortcodes_descriptions/replay-video.php:19 UI/app/tab2.php:688
+#: UI/app/tab2.php:988 UI/app/tab2.php:1288 UI/app/tab1.php:1830
+#: inc/lp/console/air.php:142
+msgid "copy"
 msgstr ""
 
 #: UI/create.php:116 inc/Functions/DateTimeFunctions.php:822
@@ -6733,6 +6437,11 @@ msgstr ""
 msgid "Documentation on date and time formatting"
 msgstr ""
 
+#: UI/create.php:463 UI/create.php:495 UI/app/tab1.php:1810
+#: UI/app/tab1.php:1812 UI/app/tab1.php:1815
+msgid "Read more"
+msgstr ""
+
 #: UI/create.php:468 UI/app/tab6.php:242
 msgid "Time Format"
 msgstr ""
@@ -6782,6 +6491,14 @@ msgstr ""
 
 #: UI/create.php:638
 msgid "Create webinar"
+msgstr ""
+
+#: UI/create.php:657 UI/app/tab1.php:1500
+msgid "Reference"
+msgstr ""
+
+#: UI/create.php:659 UI/app/tab1.php:1501
+msgid "Local time:"
 msgstr ""
 
 #: UI/webinars-list.php:89
@@ -6870,6 +6587,14 @@ msgstr ""
 
 #: UI/ui-com2.php:668 UI/app/tab4.php:66
 msgid "Preview Thank You Page"
+msgstr ""
+
+#: UI/ui-com2.php:671 UI/app/tab1.php:1443
+msgid "Preview Webinar Page"
+msgstr ""
+
+#: UI/ui-com2.php:674 UI/app/tab1.php:1481
+msgid "Preview Replay Page"
 msgstr ""
 
 #: UI/ui-com2.php:677
@@ -8110,6 +7835,10 @@ msgstr ""
 msgid "Show _MENU_ entries"
 msgstr ""
 
+#: inc/assets/class-frontend-scripts.php:142 UI/app/tab1.php:187
+msgid "Loading..."
+msgstr ""
+
 #: inc/assets/class-frontend-scripts.php:143
 msgid "Processing..."
 msgstr ""
@@ -8151,6 +7880,12 @@ msgstr ""
 msgid "Webinar status"
 msgstr ""
 
+#: inc/assets/class-frontend-scripts.php:164
+#: inc/assets/class-frontend-scripts.php:168 UI/app/tab1.php:91
+#: inc/lp/console/dash.php:62
+msgid "Countdown"
+msgstr ""
+
 #: inc/assets/class-frontend-scripts.php:172
 #: UI/app/parts/tab2-100-ms-settings.php:379
 msgid "Room switcher"
@@ -8189,6 +7924,15 @@ msgstr ""
 #: inc/assets/class-admin-scripts.php:71 inc/assets/class-admin-scripts.php:255
 #: UI/app/tab4.php:389 UI/app/parts/tab2-100-ms-settings.php:327
 msgid "Host"
+msgstr ""
+
+#: inc/assets/class-admin-scripts.php:72 UI/app/tab1.php:2141
+#: inc/lp/partials/registration_page/optin-form-generate.php:323
+msgid "Full Name"
+msgstr ""
+
+#: inc/assets/class-admin-scripts.php:86 UI/app/tab1.php:2142
+msgid "Email Address"
 msgstr ""
 
 #: inc/assets/class-admin-scripts.php:89
@@ -8369,7 +8113,7 @@ msgid ""
 "accepted"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:427 UI/app/tab8.php:1695
+#: inc/assets/class-admin-scripts.php:427 UI/app/tab8.php:1702
 msgid "Member Email"
 msgstr ""
 
@@ -8377,7 +8121,7 @@ msgstr ""
 msgid "This is the email address of the additional host member"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:429 UI/app/tab8.php:1699
+#: inc/assets/class-admin-scripts.php:429 UI/app/tab8.php:1706
 msgid "host_member_email@example.com"
 msgstr ""
 
@@ -8389,13 +8133,13 @@ msgstr ""
 msgid "Host Member Last Name"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:432 UI/app/tab8.php:1589
-#: UI/app/tab8.php:1708
+#: inc/assets/class-admin-scripts.php:432 UI/app/tab8.php:1596
+#: UI/app/tab8.php:1715
 msgid "John"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:433 UI/app/tab8.php:1598
-#: UI/app/tab8.php:1717
+#: inc/assets/class-admin-scripts.php:433 UI/app/tab8.php:1605
+#: UI/app/tab8.php:1724
 msgid "Doe"
 msgstr ""
 
@@ -8407,15 +8151,15 @@ msgstr ""
 msgid "Send User Notification"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:436 UI/app/tab8.php:1723
+#: inc/assets/class-admin-scripts.php:436 UI/app/tab8.php:1730
 msgid "Delete Additional Host"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:437 UI/app/tab8.php:1576
+#: inc/assets/class-admin-scripts.php:437 UI/app/tab8.php:1583
 msgid "Support Staff Email"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:438 UI/app/tab8.php:1595
+#: inc/assets/class-admin-scripts.php:438 UI/app/tab8.php:1602
 msgid "Support Staff Last Name"
 msgstr ""
 
@@ -8427,7 +8171,7 @@ msgstr ""
 msgid "supportmember@example.com"
 msgstr ""
 
-#: inc/assets/class-admin-scripts.php:444 UI/app/tab8.php:1586
+#: inc/assets/class-admin-scripts.php:444 UI/app/tab8.php:1593
 msgid "Support Staff First Name"
 msgstr ""
 
@@ -8643,6 +8387,48 @@ msgstr ""
 #: UI/shortcodes_descriptions/ty-ticket-date.php:19
 #: UI/shortcodes_descriptions/ty-ticket-date.php:29
 msgid "Selected Date / Time section"
+msgstr ""
+
+#: UI/shortcodes_descriptions/ty-ticket-date.php:25
+#: UI/shortcodes_descriptions/ty-ticket-date.php:45
+#: UI/shortcodes_descriptions/ty-ticket-date.php:66
+#: UI/shortcodes_descriptions/ty-ticket-date.php:85
+#: UI/shortcodes_descriptions/ty-ticket-host.php:25
+#: UI/shortcodes_descriptions/ty-ticket-host.php:31
+#: UI/shortcodes_descriptions/ty-webinar-url.php:19
+#: UI/shortcodes_descriptions/ty-webinar-url.php:38
+#: UI/shortcodes_descriptions/countdown-headline.php:29
+#: UI/shortcodes_descriptions/webinar-qa-compact.php:18
+#: UI/shortcodes_descriptions/webinar-video-cta.php:17
+#: UI/shortcodes_descriptions/global-lead-email.php:20
+#: UI/shortcodes_descriptions/countdown-signup.php:20
+#: UI/shortcodes_descriptions/ty-share-gift.php:18
+#: UI/shortcodes_descriptions/ty-share-gift.php:33
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:19
+#: UI/shortcodes_descriptions/ty-sms-reminder.php:35
+#: UI/shortcodes_descriptions/webinar-cta.php:17
+#: UI/shortcodes_descriptions/countdown-counter.php:17
+#: UI/shortcodes_descriptions/ty-headline.php:27
+#: UI/shortcodes_descriptions/ty-countdown.php:19
+#: UI/shortcodes_descriptions/replay-info.php:18
+#: UI/shortcodes_descriptions/replay-main-headline.php:18
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:26
+#: UI/shortcodes_descriptions/ty-ticket-webinar.php:32
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:15
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:28
+#: UI/shortcodes_descriptions/ty-calendar-reminder.php:39
+#: UI/shortcodes_descriptions/countdown-main-headline.php:22
+#: UI/shortcodes_descriptions/webinar-video-cta-comb.php:22
+#: UI/shortcodes_descriptions/webinar-qa.php:20
+#: UI/shortcodes_descriptions/replay-cta.php:17
+#: UI/shortcodes_descriptions/webinar-video-cta-sidebar.php:18
+#: UI/shortcodes_descriptions/ty-message-area.php:19
+#: UI/shortcodes_descriptions/webinar-giveaway.php:18
+#: UI/shortcodes_descriptions/sidebar.php:18
+#: UI/shortcodes_descriptions/webinar-info.php:20
+#: UI/shortcodes_descriptions/replay-giveaway.php:17
+#: UI/shortcodes_descriptions/replay-video.php:20 UI/app/tab1.php:1831
+msgid "Copied. Input into your content!"
 msgstr ""
 
 #: UI/shortcodes_descriptions/ty-ticket-date.php:39
@@ -9005,12 +8791,12 @@ msgstr ""
 #: UI/app/tab3.php:144 UI/app/tab3.php:152 UI/app/tab3.php:160
 #: UI/app/tab3.php:168 UI/app/tab3.php:176 UI/app/tab3.php:2351
 #: UI/app/tab4.php:570 UI/app/tab8.php:74 UI/app/tab8.php:188
-#: UI/app/tab8.php:276 UI/app/tab8.php:385 UI/app/tab8.php:459
-#: UI/app/tab8.php:569 UI/app/tab8.php:641 UI/app/tab8.php:841
-#: UI/app/tab8.php:946 UI/app/tab8.php:1054 UI/app/tab8.php:1128
-#: UI/app/tab8.php:1236 UI/app/tab8.php:1319 UI/app/tab8.php:1336
-#: UI/app/tab8.php:1365 UI/app/tab8.php:1378 UI/app/tab8.php:1406
-#: UI/app/tab8.php:1529 UI/app/tab8.php:1647
+#: UI/app/tab8.php:283 UI/app/tab8.php:392 UI/app/tab8.php:466
+#: UI/app/tab8.php:576 UI/app/tab8.php:648 UI/app/tab8.php:848
+#: UI/app/tab8.php:953 UI/app/tab8.php:1061 UI/app/tab8.php:1135
+#: UI/app/tab8.php:1243 UI/app/tab8.php:1326 UI/app/tab8.php:1343
+#: UI/app/tab8.php:1372 UI/app/tab8.php:1385 UI/app/tab8.php:1413
+#: UI/app/tab8.php:1536 UI/app/tab8.php:1654
 #: UI/app/parts/tab2-embedded_video_settings.php:351
 #: UI/app/parts/tab2-youtube_video_settings.php:52
 msgid "disabled"
@@ -9021,11 +8807,11 @@ msgstr ""
 #: UI/app/tab3.php:99 UI/app/tab3.php:126 UI/app/tab3.php:135
 #: UI/app/tab3.php:144 UI/app/tab3.php:152 UI/app/tab3.php:160
 #: UI/app/tab3.php:168 UI/app/tab3.php:176 UI/app/tab3.php:2351
-#: UI/app/tab4.php:570 UI/app/tab8.php:74 UI/app/tab8.php:276
-#: UI/app/tab8.php:459 UI/app/tab8.php:641 UI/app/tab8.php:946
-#: UI/app/tab8.php:1128 UI/app/tab8.php:1319 UI/app/tab8.php:1336
-#: UI/app/tab8.php:1365 UI/app/tab8.php:1378 UI/app/tab8.php:1406
-#: UI/app/tab8.php:1529 UI/app/tab8.php:1647
+#: UI/app/tab4.php:570 UI/app/tab8.php:74 UI/app/tab8.php:283
+#: UI/app/tab8.php:466 UI/app/tab8.php:648 UI/app/tab8.php:953
+#: UI/app/tab8.php:1135 UI/app/tab8.php:1326 UI/app/tab8.php:1343
+#: UI/app/tab8.php:1372 UI/app/tab8.php:1385 UI/app/tab8.php:1413
+#: UI/app/tab8.php:1536 UI/app/tab8.php:1654
 #: UI/app/parts/tab2-embedded_video_settings.php:351
 #: UI/app/parts/tab2-youtube_video_settings.php:52
 msgid "enabled"
@@ -10626,6 +10412,10 @@ msgstr ""
 msgid "Here you can manage the settings for the webinar..."
 msgstr ""
 
+#: UI/app/tab5.php:20 UI/app/tab1.php:64 inc/lp/console/dash.php:57
+msgid "Needs a recording added in replay-tab"
+msgstr ""
+
 #: UI/app/tab5.php:33 UI/app/tab5.php:42
 msgid "Preview Webinar Replay"
 msgstr ""
@@ -10813,8 +10603,403 @@ msgid ""
 "you select webinar closed in the main webinar control..."
 msgstr ""
 
+#: UI/app/tab1.php:28
+msgid "Overview — your webinar at a glance"
+msgstr ""
+
+#: UI/app/tab1.php:35
+msgid ""
+"Finish the steps below, then share your registration link. Use the host "
+"panel during the live event."
+msgstr ""
+
+#: UI/app/tab1.php:35
+msgid ""
+"Share your registration link and use the host panel during the live event."
+msgstr ""
+
+#: UI/app/tab1.php:48
+msgid "Open host panel"
+msgstr ""
+
+#: UI/app/tab1.php:72
+msgid "Webinar status:"
+msgstr ""
+
+#: UI/app/tab1.php:74
+msgid "Switch between countdown, live, replay, or closed — saves instantly."
+msgstr ""
+
+#: UI/app/tab1.php:156
+msgid "Open the webinar room automatically at start time"
+msgstr ""
+
+#: UI/app/tab1.php:158
+msgid ""
+"If you forget, we can switch to live for you during the first 15 minutes "
+"after start."
+msgstr ""
+
+#: UI/app/tab1.php:160
+#, php-format
+msgid "Auto-geöffnet %1$s (%2$s)"
+msgstr ""
+
+#: UI/app/tab1.php:186
+msgid "Ready to go live?"
+msgstr ""
+
+#: UI/app/tab1.php:194
+msgid "Email quality check"
+msgstr ""
+
+#: UI/app/tab1.php:197
+msgid ""
+"Optional. The spam score is shared across all webinars (one sending address)."
+" Good scores: about one check per day. Below 8/10 you get up to 3 follow-up "
+"tests (15 min apart). Changing From/Reply-To resets the burst."
+msgstr ""
+
+#: UI/app/tab1.php:201
+msgid "Email speed check"
+msgstr ""
+
+#: UI/app/tab1.php:204
+msgid ""
+"Check re-runs all checks and sends one test email to measure mail speed "
+"again."
+msgstr ""
+
+#: UI/app/tab1.php:215
+msgid "Ready"
+msgstr ""
+
+#: UI/app/tab1.php:215
+msgid "Check Recommended"
+msgstr ""
+
+#: UI/app/tab1.php:215
+msgid "Action Required"
+msgstr ""
+
+#: UI/app/tab1.php:215
+msgid "Checking…"
+msgstr ""
+
+#: UI/app/tab1.php:225
+msgid "Poll failed"
+msgstr ""
+
+#: UI/app/tab1.php:226
+msgid "Waiting for Mail-Tester…"
+msgstr ""
+
+#: UI/app/tab1.php:227
+msgid "Spam score not available"
+msgstr ""
+
+#: UI/app/tab1.php:228
+msgid "Spam score:"
+msgstr ""
+
+#: UI/app/tab1.php:229
+msgid "No score yet"
+msgstr ""
+
+#: UI/app/tab1.php:230
+msgid "Timeout — mail delivery took too long. Try again in a few minutes."
+msgstr ""
+
+#: UI/app/tab1.php:231
+msgid "Sending test email to Mail-Tester…"
+msgstr ""
+
+#: UI/app/tab1.php:232
+msgid "Could not start test"
+msgstr ""
+
+#: UI/app/tab1.php:233
+msgid "Checking Mail-Tester in"
+msgstr ""
+
+#: UI/app/tab1.php:234
+msgid "Test mail sending"
+msgstr ""
+
+#: UI/app/tab1.php:235
+msgid "Checks if this server can successfully send emails."
+msgstr ""
+
+#: UI/app/tab1.php:236
+msgid "Sending test email…"
+msgstr ""
+
+#: UI/app/tab1.php:238
+msgid "I received the email"
+msgstr ""
+
+#: UI/app/tab1.php:239
+msgid "Saving…"
+msgstr ""
+
+#: UI/app/tab1.php:240
+msgid "Could not send the test email."
+msgstr ""
+
+#: UI/app/tab1.php:241
+#, php-format
+msgid "Confirm within %s"
+msgstr ""
+
+#: UI/app/tab1.php:242
+msgid ""
+"Time's up — did you receive the test mail? Click \"I received it\" to "
+"confirm."
+msgstr ""
+
+#: UI/app/tab1.php:244
+msgid "Please verify email sending first (green) before running a spam test."
+msgstr ""
+
+#: UI/app/tab1.php:245
+msgid ""
+"No score yet — Mail-Tester is still processing. Open the live report or try "
+"again in a minute."
+msgstr ""
+
+#: UI/app/tab1.php:246
+msgid "Mail setup requires three steps."
+msgstr ""
+
+#: UI/app/tab1.php:247
+msgid "Step 1 — Test mail sending: done."
+msgstr ""
+
+#: UI/app/tab1.php:248
+msgid "Step 2 — Email quality check: run the check below."
+msgstr ""
+
+#: UI/app/tab1.php:249
+msgid "Step 3 — Email speed check: run the check below."
+msgstr ""
+
+#: UI/app/tab1.php:250
+msgid "Check server cron"
+msgstr ""
+
+#: UI/app/tab1.php:252
+msgid "Could not start server cron check."
+msgstr ""
+
+#: UI/app/tab1.php:253
+msgid "Enable WI 1-min cron"
+msgstr ""
+
 #: UI/app/tab1.php:254
 msgid "Host cron setup"
+msgstr ""
+
+#: UI/app/tab1.php:462
+msgid "Open"
+msgstr ""
+
+#: UI/app/tab1.php:466
+msgid "More info"
+msgstr ""
+
+#: UI/app/tab1.php:527 UI/app/tab1.php:534
+msgid "Technical details"
+msgstr ""
+
+#: UI/app/tab1.php:1153
+msgid "Your Webinar URL"
+msgstr ""
+
+#: UI/app/tab1.php:1158
+msgid "This is the URL for your live webinar you can share with your audience."
+msgstr ""
+
+#: UI/app/tab1.php:1160
+msgid ""
+"This is the URL for your evergreen webinar you can share with your audience."
+msgstr ""
+
+#: UI/app/tab1.php:1171
+msgid "Registration Page URL:"
+msgstr ""
+
+#: UI/app/tab1.php:1201
+msgid "Autofill Registration URL:"
+msgstr ""
+
+#: UI/app/tab1.php:1202 UI/app/tab1.php:1222
+msgid ""
+"Use the link in emails. Replace NAME/EMAIL with placeholder e.g. %Subscriber:"
+"CustomFieldFirstName% %Subscriber:EmailAddress%"
+msgstr ""
+
+#: UI/app/tab1.php:1221
+msgid "One Click Registration URL:"
+msgstr ""
+
+#: UI/app/tab1.php:1250
+msgid "Total Views"
+msgstr ""
+
+#: UI/app/tab1.php:1250
+msgid "Unique Views"
+msgstr ""
+
+#: UI/app/tab1.php:1274
+msgid "View Registration Page"
+msgstr ""
+
+#: UI/app/tab1.php:1304 UI/app/tab1.php:1407 UI/app/tab1.php:1447
+#: UI/app/tab1.php:1484
+msgid "Page created"
+msgstr ""
+
+#: UI/app/tab1.php:1306 UI/app/tab1.php:1409 UI/app/tab1.php:1449
+#: UI/app/tab1.php:1486
+msgid "Page not created yet"
+msgstr ""
+
+#: UI/app/tab1.php:1377
+msgid "View Thank You Page"
+msgstr ""
+
+#: UI/app/tab1.php:1521
+msgid "Notice:"
+msgstr ""
+
+#: UI/app/tab1.php:1521
+msgid ""
+"The previews above are for the Thank You Page, Webinar & Replay are just "
+"previews. They change depending  on the time & date chosen by the lead..."
+msgstr ""
+
+#: UI/app/tab1.php:1535
+msgid "Webinar Event Info"
+msgstr ""
+
+#: UI/app/tab1.php:1537
+msgid "The core settings for your webinar event..."
+msgstr ""
+
+#: UI/app/tab1.php:1615
+msgid "Webinar Language"
+msgstr ""
+
+#: UI/app/tab1.php:1620
+msgid "auto set"
+msgstr ""
+
+#: UI/app/tab1.php:1628
+msgid "Webinar Host(s)"
+msgstr ""
+
+#: UI/app/tab1.php:1648
+msgid "Event Date"
+msgstr ""
+
+#: UI/app/tab1.php:1688
+msgid "Event Time"
+msgstr ""
+
+#: UI/app/tab1.php:1717
+msgid "Event Duration"
+msgstr ""
+
+#: UI/app/tab1.php:1729
+msgid "Event Timezone"
+msgstr ""
+
+#: UI/app/tab1.php:1810
+msgid "Please use the new!"
+msgstr ""
+
+#: UI/app/tab1.php:1822
+msgid "Registration Shortcode"
+msgstr ""
+
+#: UI/app/tab1.php:1899
+msgid "GB generated page content"
+msgstr ""
+
+#: UI/app/tab1.php:1902
+msgid "WI page template selected"
+msgstr ""
+
+#: UI/app/tab1.php:1904
+msgid "Theme/default page template selected"
+msgstr ""
+
+#: UI/app/tab1.php:1907
+msgid "Custom shortcode/content mode"
+msgstr ""
+
+#: UI/app/tab1.php:1910
+msgid "Builder-owned page runtime"
+msgstr ""
+
+#: UI/app/tab1.php:1920
+msgid ""
+"If you are using multiple registration pages, select the default "
+"registration page below."
+msgstr ""
+
+#: UI/app/tab1.php:1921
+msgid "(HC, GB, Custom SC)"
+msgstr ""
+
+#: UI/app/tab1.php:1954
+msgid "Registration page structure"
+msgstr ""
+
+#: UI/app/tab1.php:1989
+msgid ""
+"If you are using the shortcode, select the page where you are using it. The "
+"default registration page will be replaced!"
+msgstr ""
+
+#: UI/app/tab1.php:1991
+msgid "-- Select Registration Page(s) --"
+msgstr ""
+
+#: UI/app/tab1.php:2126
+msgid "Manage Your Leads"
+msgstr ""
+
+#: UI/app/tab1.php:2126
+msgid "Total Leads:"
+msgstr ""
+
+#: UI/app/tab1.php:2144
+msgid "Sign Up Date"
+msgstr ""
+
+#: UI/app/tab1.php:2177
+msgid "Delete This Campaign"
+msgstr ""
+
+#: UI/app/tab1.php:2185
+msgid "Export Campaign"
+msgstr ""
+
+#: UI/app/tab1.php:2193
+msgid "Reset View Stats"
+msgstr ""
+
+#: UI/app/tab1.php:2200
+msgid "Export Campaign Code:"
+msgstr ""
+
+#: UI/app/tab1.php:2205
+msgid ""
+"Copy & paste this code to the target website: Open the WebinarIgniton "
+"Dashboard, click the \"Create a new webinar\" button, select \"Import "
+"campaign\" from the drop-down menu, paste the code and click \"Create new "
+"webinar\"."
 msgstr ""
 
 #: UI/app/tab3.php:10
@@ -12840,10 +13025,6 @@ msgstr ""
 msgid "Template"
 msgstr ""
 
-#: UI/app/tab9.php:165
-msgid "Loading preview…"
-msgstr ""
-
 #: UI/app/tab9.php:180
 msgid "Selected"
 msgstr ""
@@ -12914,14 +13095,14 @@ msgstr ""
 msgid "This is the email copy that is sent out when they first sign up..."
 msgstr ""
 
-#: UI/app/tab8.php:73 UI/app/tab8.php:275 UI/app/tab8.php:458
-#: UI/app/tab8.php:640 UI/app/tab8.php:945 UI/app/tab8.php:1127
+#: UI/app/tab8.php:73 UI/app/tab8.php:282 UI/app/tab8.php:465
+#: UI/app/tab8.php:647 UI/app/tab8.php:952 UI/app/tab8.php:1134
 msgid "You can have this notification sent out or not..."
 msgstr ""
 
-#: UI/app/tab8.php:85 UI/app/tab8.php:285 UI/app/tab8.php:468
-#: UI/app/tab8.php:743 UI/app/tab8.php:955 UI/app/tab8.php:1137
-#: UI/app/tab8.php:1447 inc/lp/console/partials/answerQuestionForm.php:90
+#: UI/app/tab8.php:85 UI/app/tab8.php:292 UI/app/tab8.php:475
+#: UI/app/tab8.php:750 UI/app/tab8.php:962 UI/app/tab8.php:1144
+#: UI/app/tab8.php:1454 inc/lp/console/partials/answerQuestionForm.php:90
 msgid "Subject"
 msgstr ""
 
@@ -12929,8 +13110,8 @@ msgstr ""
 msgid "This is the sign up email subject line..."
 msgstr ""
 
-#: UI/app/tab8.php:93 UI/app/tab8.php:293 UI/app/tab8.php:476
-#: UI/app/tab8.php:751 UI/app/tab8.php:963 UI/app/tab8.php:1145
+#: UI/app/tab8.php:93 UI/app/tab8.php:300 UI/app/tab8.php:483
+#: UI/app/tab8.php:758 UI/app/tab8.php:970 UI/app/tab8.php:1152
 msgid "Body"
 msgstr ""
 
@@ -12938,25 +13119,25 @@ msgstr ""
 msgid "This your email body copy..."
 msgstr ""
 
-#: UI/app/tab8.php:106 UI/app/tab8.php:307 UI/app/tab8.php:489
-#: UI/app/tab8.php:764 UI/app/tab8.php:977 UI/app/tab8.php:1160
+#: UI/app/tab8.php:106 UI/app/tab8.php:314 UI/app/tab8.php:496
+#: UI/app/tab8.php:771 UI/app/tab8.php:984 UI/app/tab8.php:1167
 msgid "Use New Email-template?"
 msgstr ""
 
-#: UI/app/tab8.php:108 UI/app/tab8.php:309 UI/app/tab8.php:491
-#: UI/app/tab8.php:766 UI/app/tab8.php:979 UI/app/tab8.php:1162
+#: UI/app/tab8.php:108 UI/app/tab8.php:316 UI/app/tab8.php:498
+#: UI/app/tab8.php:773 UI/app/tab8.php:986 UI/app/tab8.php:1169
 msgid ""
 "You can choose to use the new template options. NB: Using the new templates "
 "on old webinars may break your html, so be careful."
 msgstr ""
 
-#: UI/app/tab8.php:109 UI/app/tab8.php:310 UI/app/tab8.php:492
-#: UI/app/tab8.php:767 UI/app/tab8.php:980 UI/app/tab8.php:1163
+#: UI/app/tab8.php:109 UI/app/tab8.php:317 UI/app/tab8.php:499
+#: UI/app/tab8.php:774 UI/app/tab8.php:987 UI/app/tab8.php:1170
 msgid "Use New Email-template"
 msgstr ""
 
-#: UI/app/tab8.php:109 UI/app/tab8.php:310 UI/app/tab8.php:492
-#: UI/app/tab8.php:767 UI/app/tab8.php:980 UI/app/tab8.php:1163
+#: UI/app/tab8.php:109 UI/app/tab8.php:317 UI/app/tab8.php:499
+#: UI/app/tab8.php:774 UI/app/tab8.php:987 UI/app/tab8.php:1170
 msgid "Use Legacy Email-template"
 msgstr ""
 
@@ -12968,8 +13149,8 @@ msgstr ""
 msgid "Heading Text"
 msgstr ""
 
-#: UI/app/tab8.php:131 UI/app/tab8.php:328 UI/app/tab8.php:509
-#: UI/app/tab8.php:784 UI/app/tab8.php:997 UI/app/tab8.php:1180
+#: UI/app/tab8.php:131 UI/app/tab8.php:335 UI/app/tab8.php:516
+#: UI/app/tab8.php:791 UI/app/tab8.php:1004 UI/app/tab8.php:1187
 msgid "This is the text shown in the email header."
 msgstr ""
 
@@ -12977,20 +13158,20 @@ msgstr ""
 msgid "Here's info on the webinar you've signed up for..."
 msgstr ""
 
-#: UI/app/tab8.php:139 UI/app/tab8.php:336
+#: UI/app/tab8.php:139 UI/app/tab8.php:343
 msgid "Preview Text"
 msgstr ""
 
-#: UI/app/tab8.php:141 UI/app/tab8.php:338 UI/app/tab8.php:519
-#: UI/app/tab8.php:794 UI/app/tab8.php:1007 UI/app/tab8.php:1190
+#: UI/app/tab8.php:141 UI/app/tab8.php:345 UI/app/tab8.php:526
+#: UI/app/tab8.php:801 UI/app/tab8.php:1014 UI/app/tab8.php:1197
 msgid ""
 "This is the bit of text below or next to an emailâ€™s subject line in the "
 "inbox. Leave empty if you would like to use the header text above instead. "
 msgstr ""
 
-#: UI/app/tab8.php:150 UI/app/tab8.php:348 UI/app/tab8.php:529
-#: UI/app/tab8.php:803 UI/app/tab8.php:1017 UI/app/tab8.php:1199
-#: UI/app/tab8.php:1484
+#: UI/app/tab8.php:150 UI/app/tab8.php:355 UI/app/tab8.php:536
+#: UI/app/tab8.php:810 UI/app/tab8.php:1024 UI/app/tab8.php:1206
+#: UI/app/tab8.php:1491
 msgid "Webinar-Specific Footer"
 msgstr ""
 
@@ -13004,24 +13185,20 @@ msgstr ""
 msgid "WebnarIgnition's Settings Page"
 msgstr ""
 
-#: UI/app/tab8.php:153 UI/app/tab8.php:351 UI/app/tab8.php:532
-#: UI/app/tab8.php:806 UI/app/tab8.php:1020 UI/app/tab8.php:1202
-#: UI/app/tab8.php:1487
+#: UI/app/tab8.php:153 UI/app/tab8.php:358 UI/app/tab8.php:539
+#: UI/app/tab8.php:813 UI/app/tab8.php:1027 UI/app/tab8.php:1209
+#: UI/app/tab8.php:1494
 msgid "Use Webinar-Specific Footer"
 msgstr ""
 
-#: UI/app/tab8.php:153 UI/app/tab8.php:351 UI/app/tab8.php:532
-#: UI/app/tab8.php:806 UI/app/tab8.php:1020 UI/app/tab8.php:1202
-#: UI/app/tab8.php:1487
+#: UI/app/tab8.php:153 UI/app/tab8.php:358 UI/app/tab8.php:539
+#: UI/app/tab8.php:813 UI/app/tab8.php:1027 UI/app/tab8.php:1209
+#: UI/app/tab8.php:1494
 msgid "Use Global Footer"
 msgstr ""
 
-#: UI/app/tab8.php:168
-msgid "Footer"
-msgstr ""
-
-#: UI/app/tab8.php:170 UI/app/tab8.php:367 UI/app/tab8.php:550
-#: UI/app/tab8.php:822 UI/app/tab8.php:1036 UI/app/tab8.php:1218
+#: UI/app/tab8.php:170 UI/app/tab8.php:374 UI/app/tab8.php:557
+#: UI/app/tab8.php:829 UI/app/tab8.php:1043 UI/app/tab8.php:1225
 msgid "Your footer for this email only..."
 msgstr ""
 
@@ -13029,45 +13206,45 @@ msgstr ""
 msgid "Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:187 UI/app/tab8.php:384 UI/app/tab8.php:568
-#: UI/app/tab8.php:840 UI/app/tab8.php:1053 UI/app/tab8.php:1235
+#: UI/app/tab8.php:187 UI/app/tab8.php:391 UI/app/tab8.php:575
+#: UI/app/tab8.php:847 UI/app/tab8.php:1060 UI/app/tab8.php:1242
 msgid "Test the email template you have created."
 msgstr ""
 
-#: UI/app/tab8.php:188 UI/app/tab8.php:385 UI/app/tab8.php:569
-#: UI/app/tab8.php:841 UI/app/tab8.php:1054 UI/app/tab8.php:1236
+#: UI/app/tab8.php:188 UI/app/tab8.php:392 UI/app/tab8.php:576
+#: UI/app/tab8.php:848 UI/app/tab8.php:1061 UI/app/tab8.php:1243
 msgid "Enable Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:199 UI/app/tab8.php:396 UI/app/tab8.php:581
-#: UI/app/tab8.php:853 UI/app/tab8.php:1065 UI/app/tab8.php:1247
+#: UI/app/tab8.php:199 UI/app/tab8.php:403 UI/app/tab8.php:588
+#: UI/app/tab8.php:860 UI/app/tab8.php:1072 UI/app/tab8.php:1254
 msgid "Notification Email Address"
 msgstr ""
 
-#: UI/app/tab8.php:201 UI/app/tab8.php:398 UI/app/tab8.php:583
-#: UI/app/tab8.php:855 UI/app/tab8.php:1067 UI/app/tab8.php:1249
+#: UI/app/tab8.php:201 UI/app/tab8.php:405 UI/app/tab8.php:590
+#: UI/app/tab8.php:862 UI/app/tab8.php:1074 UI/app/tab8.php:1256
 msgid "Specify the email address to which the test email should be sent"
 msgstr ""
 
-#: UI/app/tab8.php:202 UI/app/tab8.php:399 UI/app/tab8.php:584
-#: UI/app/tab8.php:856 UI/app/tab8.php:1068 UI/app/tab8.php:1250
+#: UI/app/tab8.php:202 UI/app/tab8.php:406 UI/app/tab8.php:591
+#: UI/app/tab8.php:863 UI/app/tab8.php:1075 UI/app/tab8.php:1257
 msgid "name@example.com"
 msgstr ""
 
-#: UI/app/tab8.php:209 UI/app/tab8.php:213 UI/app/tab8.php:406
-#: UI/app/tab8.php:410 UI/app/tab8.php:591 UI/app/tab8.php:595
-#: UI/app/tab8.php:863 UI/app/tab8.php:867 UI/app/tab8.php:1075
-#: UI/app/tab8.php:1079 UI/app/tab8.php:1257 UI/app/tab8.php:1261
+#: UI/app/tab8.php:209 UI/app/tab8.php:213 UI/app/tab8.php:413
+#: UI/app/tab8.php:417 UI/app/tab8.php:598 UI/app/tab8.php:602
+#: UI/app/tab8.php:870 UI/app/tab8.php:874 UI/app/tab8.php:1082
+#: UI/app/tab8.php:1086 UI/app/tab8.php:1264 UI/app/tab8.php:1268
 msgid "Send Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:210 UI/app/tab8.php:407 UI/app/tab8.php:592
-#: UI/app/tab8.php:864 UI/app/tab8.php:1076 UI/app/tab8.php:1258
+#: UI/app/tab8.php:210 UI/app/tab8.php:414 UI/app/tab8.php:599
+#: UI/app/tab8.php:871 UI/app/tab8.php:1083 UI/app/tab8.php:1265
 msgid "Click to send the email test."
 msgstr ""
 
-#: UI/app/tab8.php:223 UI/app/tab8.php:422 UI/app/tab8.php:605
-#: UI/app/tab8.php:878 UI/app/tab8.php:1090 UI/app/tab8.php:1272
+#: UI/app/tab8.php:223 UI/app/tab8.php:429 UI/app/tab8.php:612
+#: UI/app/tab8.php:885 UI/app/tab8.php:1097 UI/app/tab8.php:1279
 msgid "Supported Placeholders:"
 msgstr ""
 
@@ -13087,487 +13264,498 @@ msgstr ""
 msgid "Webinar Host:"
 msgstr ""
 
-#: UI/app/tab8.php:240
-msgid "Campaign fixed — all leads share the same reminder date/time"
+#: UI/app/tab8.php:230
+msgid "Live registration timing"
 msgstr ""
 
-#: UI/app/tab8.php:243
-msgid "Per lead — reminder times are calculated individually per registration"
+#: UI/app/tab8.php:231
+msgid ""
+"If someone registers within 5 minutes of live start, this confirmation email "
+"is skipped and only the live-start email is sent. To receive a confirmation "
+"email, registration must happen at least 6 minutes before live start."
 msgstr ""
 
 #: UI/app/tab8.php:247
-msgid "Reminder Timing:"
+msgid "Campaign fixed — all leads share the same reminder date/time"
 msgstr ""
 
-#: UI/app/tab8.php:253
-msgid "Email Notification #1 - Day Before Webinar"
+#: UI/app/tab8.php:250
+msgid "Per lead — reminder times are calculated individually per registration"
 msgstr ""
 
 #: UI/app/tab8.php:254
+msgid "Reminder Timing:"
+msgstr ""
+
+#: UI/app/tab8.php:260
+msgid "Email Notification #1 - Day Before Webinar"
+msgstr ""
+
+#: UI/app/tab8.php:261
 msgid "This email should be sent out 1 day before the webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:273
+#: UI/app/tab8.php:280
 msgid "Toggle Email Notification #1"
 msgstr ""
 
-#: UI/app/tab8.php:287 UI/app/tab8.php:470
+#: UI/app/tab8.php:294 UI/app/tab8.php:477
 msgid "This is the email subject line..."
-msgstr ""
-
-#: UI/app/tab8.php:288 UI/app/tab8.php:471 UI/app/tab8.php:746
-#: UI/app/tab8.php:958 UI/app/tab8.php:1140
-msgid "Subject Line..."
 msgstr ""
 
 #: UI/app/tab8.php:295 UI/app/tab8.php:478 UI/app/tab8.php:753
 #: UI/app/tab8.php:965 UI/app/tab8.php:1147
+msgid "Subject Line..."
+msgstr ""
+
+#: UI/app/tab8.php:302 UI/app/tab8.php:485 UI/app/tab8.php:760
+#: UI/app/tab8.php:972 UI/app/tab8.php:1154
 msgid "This your email that is sent out. Formatted with HTML..."
 msgstr ""
 
-#: UI/app/tab8.php:322
+#: UI/app/tab8.php:329
 msgid "Information On Tomorrow's Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:326 UI/app/tab8.php:507 UI/app/tab8.php:782
-#: UI/app/tab8.php:995 UI/app/tab8.php:1178
+#: UI/app/tab8.php:333 UI/app/tab8.php:514 UI/app/tab8.php:789
+#: UI/app/tab8.php:1002 UI/app/tab8.php:1185
 msgid "Heading"
 msgstr ""
 
-#: UI/app/tab8.php:332
+#: UI/app/tab8.php:339
 msgid "Here's info on tomorrow's webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:350 UI/app/tab8.php:531 UI/app/tab8.php:805
-#: UI/app/tab8.php:1019 UI/app/tab8.php:1201 UI/app/tab8.php:1486
+#: UI/app/tab8.php:357 UI/app/tab8.php:538 UI/app/tab8.php:812
+#: UI/app/tab8.php:1026 UI/app/tab8.php:1208 UI/app/tab8.php:1493
 msgid ""
 "You can show footer styling for just this webinar, or use global settings "
 "for all webinars. To configure the global footer, go to "
 msgstr ""
 
-#: UI/app/tab8.php:365
+#: UI/app/tab8.php:372
 msgid "Email Notification #1 Footer"
 msgstr ""
 
-#: UI/app/tab8.php:382
+#: UI/app/tab8.php:389
 msgid "Email Notification #1 Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:423 UI/app/tab8.php:606 UI/app/tab8.php:879
-#: UI/app/tab8.php:1091 UI/app/tab8.php:1273
+#: UI/app/tab8.php:430 UI/app/tab8.php:613 UI/app/tab8.php:886
+#: UI/app/tab8.php:1098 UI/app/tab8.php:1280
 msgid "Lead Email:"
 msgstr ""
 
-#: UI/app/tab8.php:423 UI/app/tab8.php:606 UI/app/tab8.php:879
-#: UI/app/tab8.php:1091 UI/app/tab8.php:1273
+#: UI/app/tab8.php:430 UI/app/tab8.php:613 UI/app/tab8.php:886
+#: UI/app/tab8.php:1098 UI/app/tab8.php:1280
 msgid "Webinar HTML link:"
 msgstr ""
 
-#: UI/app/tab8.php:423 UI/app/tab8.php:606 UI/app/tab8.php:879
-#: UI/app/tab8.php:1091 UI/app/tab8.php:1273
+#: UI/app/tab8.php:430 UI/app/tab8.php:613 UI/app/tab8.php:886
+#: UI/app/tab8.php:1098 UI/app/tab8.php:1280
 msgid "Date:"
 msgstr ""
 
-#: UI/app/tab8.php:423 UI/app/tab8.php:606 UI/app/tab8.php:879
-#: UI/app/tab8.php:1091 UI/app/tab8.php:1273
+#: UI/app/tab8.php:430 UI/app/tab8.php:613 UI/app/tab8.php:886
+#: UI/app/tab8.php:1098 UI/app/tab8.php:1280
 msgid "Title:"
 msgstr ""
 
-#: UI/app/tab8.php:424 UI/app/tab8.php:607 UI/app/tab8.php:880
-#: UI/app/tab8.php:1092 UI/app/tab8.php:1274
+#: UI/app/tab8.php:431 UI/app/tab8.php:614 UI/app/tab8.php:887
+#: UI/app/tab8.php:1099 UI/app/tab8.php:1281
 msgid "HOST:"
 msgstr ""
 
-#: UI/app/tab8.php:437
+#: UI/app/tab8.php:444
 msgid "Email Notification #2 - 1 Hour Before Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:438
+#: UI/app/tab8.php:445
 msgid "This email should be sent out 1 hour before the webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:456
+#: UI/app/tab8.php:463
 msgid "Toggle Email Notification #2"
 msgstr ""
 
-#: UI/app/tab8.php:503 UI/app/tab8.php:778
+#: UI/app/tab8.php:510 UI/app/tab8.php:785
 msgid "Information On Your Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:513
+#: UI/app/tab8.php:520
 msgid "Here's info on today's webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:548
+#: UI/app/tab8.php:555
 msgid "Email Notification #2 Footer"
 msgstr ""
 
-#: UI/app/tab8.php:566
+#: UI/app/tab8.php:573
 msgid "Email Notification #2 Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:621
+#: UI/app/tab8.php:628
 msgid "Email Notification #3 - Live Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:622
+#: UI/app/tab8.php:629
 msgid "This email should be sent out when the webinar is live..."
 msgstr ""
 
-#: UI/app/tab8.php:638
+#: UI/app/tab8.php:645
 msgid "Toggle Email Notification #3"
 msgstr ""
 
-#: UI/app/tab8.php:650
+#: UI/app/tab8.php:657
 msgid "Calculating send timing..."
 msgstr ""
 
-#: UI/app/tab8.php:688
+#: UI/app/tab8.php:695
 msgid "Email sending not working — check SMTP settings"
 msgstr ""
 
-#: UI/app/tab8.php:696 UI/app/tab8.php:700
+#: UI/app/tab8.php:703 UI/app/tab8.php:707
 msgid "We are going live soon!"
 msgstr ""
 
-#: UI/app/tab8.php:708
+#: UI/app/tab8.php:715
 msgid "min before webinar start"
 msgstr ""
 
-#: UI/app/tab8.php:710
+#: UI/app/tab8.php:717
 msgid "participants"
 msgstr ""
 
-#: UI/app/tab8.php:711
+#: UI/app/tab8.php:718
 msgid "emails/sec"
 msgstr ""
 
-#: UI/app/tab8.php:712
+#: UI/app/tab8.php:719
 msgid "send time"
 msgstr ""
 
-#: UI/app/tab8.php:715
+#: UI/app/tab8.php:722
 msgid ""
 "Fast enough — email goes out 5 min before start: \"We are going live soon!\" "
 "Read more below."
 msgstr ""
 
-#: UI/app/tab8.php:716
+#: UI/app/tab8.php:723
 msgid ""
 "Needs more time — email starts 15 min early: \"We are going live soon!\" So "
 "all participants are in the webinar room when you start. Read more below."
 msgstr ""
 
-#: UI/app/tab8.php:718
+#: UI/app/tab8.php:725
 msgid ""
 "Tip: With a faster mail service (MailHawk, Postmark, Amazon SES), you can "
 "send closer to start time."
 msgstr ""
 
-#: UI/app/tab8.php:745 UI/app/tab8.php:957 UI/app/tab8.php:1139
+#: UI/app/tab8.php:752 UI/app/tab8.php:964 UI/app/tab8.php:1146
 msgid "This is the subject line..."
 msgstr ""
 
-#: UI/app/tab8.php:788
+#: UI/app/tab8.php:795
 msgid "The webinar is live..."
 msgstr ""
 
-#: UI/app/tab8.php:820
+#: UI/app/tab8.php:827
 msgid "Email Notification #3 Footer"
 msgstr ""
 
-#: UI/app/tab8.php:838
+#: UI/app/tab8.php:845
 msgid "Email Notification #3 Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:906
+#: UI/app/tab8.php:913
 #, php-format
 msgid "Email will be sent ~%1$s (%2$d min before start)"
 msgstr ""
 
-#: UI/app/tab8.php:911
+#: UI/app/tab8.php:918
 msgid "Adaptive Send Time"
 msgstr ""
 
-#: UI/app/tab8.php:924
+#: UI/app/tab8.php:931
 msgid "Email Notification #4 - 1 Hour After Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:925
+#: UI/app/tab8.php:932
 msgid "This email should be sent out 1 hour after the webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:943
+#: UI/app/tab8.php:950
 msgid "Toggle Email Notification #4"
 msgstr ""
 
-#: UI/app/tab8.php:991
+#: UI/app/tab8.php:998
 msgid "Replay is live!"
 msgstr ""
 
-#: UI/app/tab8.php:1001
+#: UI/app/tab8.php:1008
 msgid "The webinar replay is live..."
 msgstr ""
 
-#: UI/app/tab8.php:1034
+#: UI/app/tab8.php:1041
 msgid "Email Notification #4 Footer"
 msgstr ""
 
-#: UI/app/tab8.php:1051
+#: UI/app/tab8.php:1058
 msgid "Email Notification #4 Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:1106
+#: UI/app/tab8.php:1113
 msgid "Email Notification #5 - 1 Day After Webinar"
 msgstr ""
 
-#: UI/app/tab8.php:1107
+#: UI/app/tab8.php:1114
 msgid "This email should be sent out 1 day after the webinar..."
 msgstr ""
 
-#: UI/app/tab8.php:1125
+#: UI/app/tab8.php:1132
 msgid "Toggle Email Notification #5"
 msgstr ""
 
-#: UI/app/tab8.php:1174
+#: UI/app/tab8.php:1181
 msgid "Webinar replay is going down soon!"
 msgstr ""
 
-#: UI/app/tab8.php:1184
+#: UI/app/tab8.php:1191
 msgid "The webinar replay is going down soon..."
 msgstr ""
 
-#: UI/app/tab8.php:1216
+#: UI/app/tab8.php:1223
 msgid "Email Notification #5 Footer"
 msgstr ""
 
-#: UI/app/tab8.php:1233
+#: UI/app/tab8.php:1240
 msgid "Email Notification #5 Email Test"
 msgstr ""
 
-#: UI/app/tab8.php:1289
+#: UI/app/tab8.php:1296
 msgid "Live Console Q&A"
 msgstr ""
 
-#: UI/app/tab8.php:1291
+#: UI/app/tab8.php:1298
 msgid "Settings for your console Q&A"
 msgstr ""
 
-#: UI/app/tab8.php:1305
+#: UI/app/tab8.php:1312
 msgid "CSV Download Key"
 msgstr ""
 
-#: UI/app/tab8.php:1307
+#: UI/app/tab8.php:1314
 msgid ""
 "This is the csv download link key. Append it to the webinar url to download "
 "the questions csv file."
 msgstr ""
 
-#: UI/app/tab8.php:1316
+#: UI/app/tab8.php:1323
 msgid "Enable Question Notifications"
 msgstr ""
 
-#: UI/app/tab8.php:1318
+#: UI/app/tab8.php:1325
 msgid ""
 "You can allow support staff to receive questions and answer them for you"
 msgstr ""
 
-#: UI/app/tab8.php:1333
+#: UI/app/tab8.php:1340
 msgid "Send Questions Notifications After The First Question"
 msgstr ""
 
-#: UI/app/tab8.php:1335
+#: UI/app/tab8.php:1342
 msgid ""
 "You can choose the question notification to be sent immediately after the "
 "first question."
 msgstr ""
 
-#: UI/app/tab8.php:1347
+#: UI/app/tab8.php:1354
 msgid "After-First-Question Email Notification Status"
 msgstr ""
 
-#: UI/app/tab8.php:1349 UI/app/tab8.php:1392
+#: UI/app/tab8.php:1356 UI/app/tab8.php:1399
 msgid ""
 "You can choose to requeue this notification if it has been sent already."
 msgstr ""
 
-#: UI/app/tab8.php:1362
+#: UI/app/tab8.php:1369
 msgid "Send Questions Notifications After The Webinar Has Closed"
 msgstr ""
 
-#: UI/app/tab8.php:1364 UI/app/tab8.php:1377
+#: UI/app/tab8.php:1371 UI/app/tab8.php:1384
 msgid ""
 "You can choose the question notification to be sent as soon as the webinar "
 "has ended."
 msgstr ""
 
-#: UI/app/tab8.php:1375
+#: UI/app/tab8.php:1382
 msgid "Send Questions Notifications After The Webinar Has Ended"
 msgstr ""
 
-#: UI/app/tab8.php:1390
+#: UI/app/tab8.php:1397
 msgid "After-Webinar-Question Email Notification Status"
 msgstr ""
 
-#: UI/app/tab8.php:1403
+#: UI/app/tab8.php:1410
 msgid "Send Questions Notifications To Host"
 msgstr ""
 
-#: UI/app/tab8.php:1405
+#: UI/app/tab8.php:1412
 msgid ""
 "You can choose to send the questions notifications to the webinar host (in "
 "addition to support staff)."
 msgstr ""
 
-#: UI/app/tab8.php:1420
+#: UI/app/tab8.php:1427
 msgid "Host Email Address"
 msgstr ""
 
-#: UI/app/tab8.php:1422
+#: UI/app/tab8.php:1429
 msgid "This is the email address to send the question notifications to"
 msgstr ""
 
-#: UI/app/tab8.php:1423
+#: UI/app/tab8.php:1430
 msgid "host@example.com"
 msgstr ""
 
-#: UI/app/tab8.php:1434
+#: UI/app/tab8.php:1441
 msgid "Question Notifications"
 msgstr ""
 
-#: UI/app/tab8.php:1435
+#: UI/app/tab8.php:1442
 msgid "Sent to support staff & host."
 msgstr ""
 
-#: UI/app/tab8.php:1449
+#: UI/app/tab8.php:1456
 msgid "This is the subject line for notifications sent to support staff"
 msgstr ""
 
-#: UI/app/tab8.php:1458
+#: UI/app/tab8.php:1465
 msgid "Email Body"
 msgstr ""
 
-#: UI/app/tab8.php:1460
+#: UI/app/tab8.php:1467
 msgid "Notification email body copy..."
 msgstr ""
 
-#: UI/app/tab8.php:1464
+#: UI/app/tab8.php:1471
 msgid "The answer to your question:"
 msgstr ""
 
-#: UI/app/tab8.php:1464
+#: UI/app/tab8.php:1471
 msgid "Thank you and best regards,"
 msgstr ""
 
-#: UI/app/tab8.php:1471 inc/lp/console/partials/answerQuestionForm.php:101
+#: UI/app/tab8.php:1478 inc/lp/console/partials/answerQuestionForm.php:101
 msgid "Answer Body"
 msgstr ""
 
-#: UI/app/tab8.php:1473
+#: UI/app/tab8.php:1480
 msgid "Answer email body copy..."
 msgstr ""
 
-#: UI/app/tab8.php:1500
+#: UI/app/tab8.php:1507
 msgid "Powered by"
 msgstr ""
 
-#: UI/app/tab8.php:1502
+#: UI/app/tab8.php:1509
 msgid "The Most Powerful Webinar Platform for Live &amp; Automated Webinars"
 msgstr ""
 
-#: UI/app/tab8.php:1503
+#: UI/app/tab8.php:1510
 msgid "All Rights Reserved"
 msgstr ""
 
-#: UI/app/tab8.php:1509
+#: UI/app/tab8.php:1516
 msgid "Answer Email Footer Copy"
 msgstr ""
 
-#: UI/app/tab8.php:1511
+#: UI/app/tab8.php:1518
 msgid "Answer email footer copy..."
 msgstr ""
 
-#: UI/app/tab8.php:1526
+#: UI/app/tab8.php:1533
 msgid "Enable Support Staff"
 msgstr ""
 
-#: UI/app/tab8.php:1528
+#: UI/app/tab8.php:1535
 msgid "You can choose to have support to answer questions on your behalf"
 msgstr ""
 
-#: UI/app/tab8.php:1539
+#: UI/app/tab8.php:1546
 msgid "Add Support Members"
 msgstr ""
 
-#: UI/app/tab8.php:1540
+#: UI/app/tab8.php:1547
 msgid "You can choose users who will receive email notifications."
 msgstr ""
 
-#: UI/app/tab8.php:1577
+#: UI/app/tab8.php:1584
 msgid "This is the email address of the support staff member"
 msgstr ""
 
-#: UI/app/tab8.php:1580
+#: UI/app/tab8.php:1587
 msgid "supportmember@website.com"
 msgstr ""
 
-#: UI/app/tab8.php:1602
+#: UI/app/tab8.php:1609
 msgid "Delete Support Staff Member"
 msgstr ""
 
-#: UI/app/tab8.php:1622 UI/app/tab8.php:1626
+#: UI/app/tab8.php:1629 UI/app/tab8.php:1633
 msgid "Add Support Member"
 msgstr ""
 
-#: UI/app/tab8.php:1623
+#: UI/app/tab8.php:1630
 msgid ""
 "You can choose to add another support staff member. Doing so will create a "
 "new WordPress user."
 msgstr ""
 
-#: UI/app/tab8.php:1644
+#: UI/app/tab8.php:1651
 msgid "Enable Multiple Hosts"
 msgstr ""
 
-#: UI/app/tab8.php:1646
+#: UI/app/tab8.php:1653
 msgid "You can choose to have more than one host"
 msgstr ""
 
-#: UI/app/tab8.php:1657
+#: UI/app/tab8.php:1664
 msgid "Add Host Members"
 msgstr ""
 
-#: UI/app/tab8.php:1658
+#: UI/app/tab8.php:1665
 msgid "You can choose to add multiple hosts."
 msgstr ""
 
-#: UI/app/tab8.php:1696
+#: UI/app/tab8.php:1703
 msgid "This is the email address of the host staff host_member"
 msgstr ""
 
-#: UI/app/tab8.php:1705
+#: UI/app/tab8.php:1712
 msgid "Member First Name"
 msgstr ""
 
-#: UI/app/tab8.php:1714
+#: UI/app/tab8.php:1721
 msgid "Member Last Name"
 msgstr ""
 
-#: UI/app/tab8.php:1742 UI/app/tab8.php:1746
+#: UI/app/tab8.php:1749 UI/app/tab8.php:1753
 msgid "Add Host Member"
 msgstr ""
 
-#: UI/app/tab8.php:1743
+#: UI/app/tab8.php:1750
 msgid ""
 "You can choose to add another host. Doing so will create a new WordPress "
 "user with the same privileges as the main host."
 msgstr ""
 
-#: UI/app/tab8.php:1871
+#: UI/app/tab8.php:1878
 msgid "Logs"
 msgstr ""
 
-#: UI/app/tab8.php:1873
+#: UI/app/tab8.php:1880
 msgid "View the notification transmission logs"
 msgstr ""
 
@@ -14714,11 +14902,6 @@ msgstr ""
 msgid "Add unsubscribe links in mail?"
 msgstr ""
 
-#: admin/views/tabs/email-templates.php:298
-#: admin/views/tabs/email-templates.php:337
-msgid "Live preview"
-msgstr ""
-
 #: admin/views/tabs/email-templates.php:299
 msgid "Updates as you change settings. Placeholders are not replaced."
 msgstr ""
@@ -14763,11 +14946,6 @@ msgstr ""
 msgid ""
 "Sends the current template (including unsaved changes). Defaults to your "
 "account email — you can change it."
-msgstr ""
-
-#: admin/views/tabs/email-templates.php:334
-#: admin/views/tabs/email-templates.php:338
-msgid "Close preview"
 msgstr ""
 
 #: admin/views/tabs/webhooks.php:19

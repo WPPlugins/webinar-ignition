@@ -4,6 +4,11 @@ jQuery(document).ready(function($) {
     // Store session key in window scope
     window.wiSessionKey = null;
 
+    function wiCreateHideAdvancedPanels() {
+        $('.wi-create-other-ways, .wi-create-more-options, .wi-create-datetime-options').hide();
+        $('#wi-create-new-webinar-btn-wrap').hide();
+    }
+
     // =================== STEP 1: BASIC INFO ===================
 
     $('#wi-btn-start').on('click', function(e) {
@@ -43,6 +48,7 @@ jQuery(document).ready(function($) {
                     window.wiSessionKey = response.data.session_key;
                     console.log('Session created:', window.wiSessionKey);
 
+                    wiCreateHideAdvancedPanels();
                     // Move to step 2
                     $('#wi-step-1').fadeOut(300, function() {
                         $('#wi-step-2').fadeIn(300);
@@ -74,6 +80,7 @@ jQuery(document).ready(function($) {
         const socialUrls = $('#social_urls').val().trim();
         const webinarType = $('#webinar_type').val() || 'live';
 
+        wiCreateHideAdvancedPanels();
         // Show loading state
         const $btn = $(this);
         $btn.prop('disabled', true).text(wiAiGen.generateBtnmsg || '🤖 Generating...');
@@ -115,7 +122,7 @@ jQuery(document).ready(function($) {
                     $('#wi-loading').hide();
 
                     // Show edit button popup
-                    showEditButtonPopup(jsonContent);
+                    showPublishPathStep(jsonContent);
                 } else {
                     const errorMsg = response.data.message || (wiAiGen.unknownErrormsg || 'Unknown error occurred');
                     console.error('Generation failed:', errorMsg);
@@ -158,100 +165,95 @@ jQuery(document).ready(function($) {
         return re.test(email);
     }
 
-    /**
-     * Show popup with Edit button
-     */
-    function showEditButtonPopup(jsonContent) {
-        // Fill textarea first (always)
-        fillTextarea(jsonContent);
+    function setPageOutputPath(path) {
+        const value = (path === 'page_builder') ? 'page_builder' : (path === 'standard' ? 'standard' : '');
+        window.wiPageOutputPath = value;
+        const $hidden = $('#wi_page_output_path');
+        if ($hidden.length) {
+            $hidden.val(value);
+        }
+    }
 
-        // Create popup HTML
-        const popupHTML = `
-            <div id="wi-edit-popup" style="
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(0, 0, 0, 0.7);
-                z-index: 10000;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-            ">
-                <div style="
-                    background: white;
-                    padding: 30px;
-                    border-radius: 12px;
-                    max-width: 400px;
-                    text-align: center;
-                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-                ">
-                    <h3 style="margin: 0 0 15px 0; color: #333;">${wiAiGen.popupSuccessTitle || '✅ Webinar Generated Successfully!'}</h3>
-                    <p style="margin: 0 0 20px 0; color: #666;">${wiAiGen.popupSuccessBody || 'Content has been filled. Would you like to edit?'}</p>
-                    <div style="display: flex; gap: 10px; justify-content: center;">
-                        <button id="wi-popup-edit" style="
-                            padding: 10px 20px;
-                            background: #2196F3;
-                            color: white;
-                            border: none;
-                            border-radius: 6px;
-                            cursor: pointer;
-                            font-weight: 600;
-                        ">${wiAiGen.popupEditBtn || 'Edit'}</button>
-                        <button id="wi-popup-no" style="
-                            padding: 10px 20px;
-                            background: #f5f5f5;
-                            color: #333;
-                            border: none;
-                            border-radius: 6px;
-                            cursor: pointer;
-                            font-weight: 600;
-                        ">${wiAiGen.popupNoBtn || 'No'}</button>
-                    </div>
-                    <p id="wi-popup-countdown" style="margin: 15px 0 0 0; color: #999; font-size: 12px;"></p>
-                </div>
-            </div>
-        `;
+    function publishPathRecommendBuiltIn() {
+        if (typeof wiAiGen !== 'undefined' && wiAiGen.publishPathRecommendBuiltIn !== undefined) {
+            return wiAiGen.publishPathRecommendBuiltIn === 1 || wiAiGen.publishPathRecommendBuiltIn === true;
+        }
+        const $step = $('#wi-step-3');
+        return !$step.length || $step.attr('data-wi-recommend-builtin') === '1';
+    }
 
-        // Add popup to body
-        $('body').append(popupHTML);
+    function syncPublishPathContinueBtn() {
+        const $btn = $('#wi-btn-publish-continue');
+        if (!$btn.length) {
+            return;
+        }
+        if (publishPathRecommendBuiltIn()) {
+            $btn.prop('disabled', false);
+            return;
+        }
+        const picked = $('input[name="wi_publish_path"]:checked').length > 0;
+        $btn.prop('disabled', !picked);
+    }
 
-        let countdown = 5;
-        const $countdownEl = $('#wi-popup-countdown');
-        $countdownEl.text((wiAiGen.popupCountdownPrefix || 'Continuing in ') + countdown + (wiAiGen.popupCountdownSuffix || ' seconds...'));
-
-        let editClicked = false;
-
-        // Countdown timer
-        const countdownInterval = setInterval(function() {
-            countdown--;
-            if (countdown > 0) {
-                $countdownEl.text('Continuing in ' + countdown + ' seconds...');
-            } else {
-                clearInterval(countdownInterval);
-                // Only click createnewappBTN if Edit was NOT clicked
-                if (!editClicked) {
-                    clickCreateNewAppBtn();
-                }
-                $('#wi-edit-popup').remove();
-            }
-        }, 1000);
-
-        // Edit button - do nothing else (textarea already filled)
-        $('#wi-popup-edit').on('click', function() {
-            editClicked = true;
-            clearInterval(countdownInterval);
-            $('#wi-edit-popup').remove();
-            // Textarea is already filled, just close popup
-            console.log('Edit clicked - textarea already filled, not clicking createnewappBTN');
+    function bindPublishPathCards() {
+        $('.wi-publish-path-card').off('click.wiPath').on('click.wiPath', function() {
+            const path = $(this).data('wi-publish-path') || 'standard';
+            $('.wi-publish-path-card').removeClass('is-selected');
+            $(this).addClass('is-selected');
+            $(this).find('input[type="radio"]').prop('checked', true);
+            setPageOutputPath(path);
+            syncPublishPathContinueBtn();
         });
+        $('input[name="wi_publish_path"]').off('change.wiPath').on('change.wiPath', function() {
+            setPageOutputPath($(this).val());
+            $('.wi-publish-path-card').removeClass('is-selected');
+            $('.wi-publish-path-card[data-wi-publish-path="' + $(this).val() + '"]').addClass('is-selected');
+            syncPublishPathContinueBtn();
+        });
+    }
 
-        // No button - click createnewappBTN
-        $('#wi-popup-no').on('click', function() {
-            clearInterval(countdownInterval);
-            $('#wi-edit-popup').remove();
-            // Click createnewappBTN since Edit was not clicked
+    function renderFirstWebinarReference() {
+        const ref = wiAiGen.firstWebinarReference || null;
+        const $el = $('#wi-publish-path-reference');
+        if (!$el.length || !ref || !ref.reg_view_url) {
+            return;
+        }
+        const label = wiAiGen.pathReferencePrefix || 'Reference from your latest AI webinar:';
+        const title = ref.title || ('#' + ref.id);
+        let html = label + ' <a href="' + ref.reg_view_url + '" target="_blank" rel="noopener noreferrer">' + title + '</a>';
+        if (ref.ty_view_url) {
+            html += ' · <a href="' + ref.ty_view_url + '" target="_blank" rel="noopener noreferrer">' + (wiAiGen.pathReferenceTy || 'Thank-you') + '</a>';
+        }
+        $el.html(html).show();
+    }
+
+    /**
+     * Step 3: built-in vs page builder, then create webinar.
+     */
+    function showPublishPathStep(jsonContent) {
+        fillTextarea(jsonContent);
+        if (publishPathRecommendBuiltIn()) {
+            setPageOutputPath('standard');
+        } else {
+            setPageOutputPath('');
+            $('input[name="wi_publish_path"]').prop('checked', false);
+            $('.wi-publish-path-card').removeClass('is-selected');
+        }
+        bindPublishPathCards();
+        renderFirstWebinarReference();
+        syncPublishPathContinueBtn();
+        $('#wi-step-2').fadeOut(300, function() {
+            $('#wi-step-3').fadeIn(300);
+        });
+        $('#wi-btn-publish-continue').off('click.wiPublish').on('click.wiPublish', function(e) {
+            e.preventDefault();
+            const path = $('input[name="wi_publish_path"]:checked').val() || '';
+            if (!path) {
+                alert(wiAiGen.publishPathPickRequiredMsg || 'Please choose how you want to publish registration.');
+                return;
+            }
+            setPageOutputPath(path);
+            $(this).prop('disabled', true);
             clickCreateNewAppBtn();
         });
     }

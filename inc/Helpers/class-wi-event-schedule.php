@@ -1061,31 +1061,34 @@ class WiEventSchedule {
 				$locale = (string) $webinar->settings_language;
 			}
 		}
+		return self::wi_locale_default_format( $type, $locale );
+	}
+
+	/**
+	 * Overwrite stored date/time format fields from webinar locale (WordPress core default for that language).
+	 * Used on AI import so JSON cannot inject display formats.
+	 *
+	 * @param object $webinar Campaign data object.
+	 * @return object
+	 */
+	public static function wi_sync_stored_formats_from_locale( $webinar ) {
 		if ( ! $webinar || ! is_object( $webinar ) ) {
-			return self::wi_locale_default_format( $type, $locale );
+			return $webinar;
 		}
-		if ( 'date' === $type ) {
-			$fmt = ! empty( $webinar->date_format ) ? $webinar->date_format : '';
-			if ( '' === $fmt && ! empty( $webinar->date_format_custom_new ) ) {
-				$fmt = $webinar->date_format_custom_new;
-			}
-			if ( '' === $fmt && ! empty( $webinar->date_format_custom ) ) {
-				$fmt = $webinar->date_format_custom;
-			}
-			// Never let the Tab6 sentinel leak out as a literal format.
-			if ( '__WI_CUSTOM__' === $fmt ) {
-				$fmt = '';
-			}
-			if ( '' !== $fmt && preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) && 'en' !== strtolower( substr( $locale, 0, 2 ) ) && in_array( $fmt, array( 'F j, Y', 'l F j, Y' ), true ) ) {
-				$fmt = '';
-			}
-			return '' !== $fmt ? $fmt : self::wi_locale_default_format( 'date', $locale );
+		$locale = '';
+		if ( ! empty( $webinar->webinar_lang ) ) {
+			$locale = (string) $webinar->webinar_lang;
+		} elseif ( ! empty( $webinar->settings_language ) ) {
+			$locale = (string) $webinar->settings_language;
 		}
-		$fmt = ! empty( $webinar->time_format ) ? $webinar->time_format : '';
-		if ( '' === $fmt || in_array( $fmt, array( '12hour', '24hour', 'i' ), true ) || ( preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) && 'en' !== strtolower( substr( $locale, 0, 2 ) ) && 'g:i a' === $fmt ) ) {
-			$fmt = self::wi_locale_default_format( 'time', $locale );
-		}
-		return $fmt;
+		$date_fmt = self::wi_locale_default_format( 'date', $locale );
+		$time_fmt = self::wi_locale_default_format( 'time', $locale );
+		$webinar->date_format            = $date_fmt;
+		$webinar->date_format_custom     = $date_fmt;
+		$webinar->date_format_custom_new = $date_fmt;
+		$webinar->time_format            = $time_fmt;
+		$webinar->time_format_custom     = $time_fmt;
+		return $webinar;
 	}
 
 	/**

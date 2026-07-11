@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 4.15.95
+Stable tag: 4.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -328,9 +328,10 @@ WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), 
 
 == CHANGELOG ==
 
-= 4.15.95 — 8 July 2026 =
+= 4.16.0 — July 2026 =
 
-* **Global settings** — WebinarIgnition Settings opens reliably again from the admin menu. General stays the default tab when you open settings.
+* **Freemius SDK 2.13.4** — Updated licensing and update stack for smoother installs and compatibility with current WordPress releases.
+* **Webinar shortcodes** — Registration, grid, and footer shortcodes work reliably across classic and block themes.
 
 = 4.15.93 — July 2026 =
 

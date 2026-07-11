@@ -1879,6 +1879,10 @@ class WebinarIgnition_Theme_Manager {
      * Resolved post ID for the main front request. wp_enqueue_scripts can run before queried object is set on some stacks.
      */
     public static function resolve_frontend_context_post_id(): int {
+        $wi_panel_preview_post_id = (int) apply_filters( 'wi_builder_panel_preview_context_post_id', 0 );
+        if ( $wi_panel_preview_post_id > 0 ) {
+            return $wi_panel_preview_post_id;
+        }
         // Thrive lightbox preview: must win before get_queried_object_id() (often the blog front page).
         $lb_id = self::resolve_thrive_lightbox_post_id_from_request();
         if ( $lb_id > 0 ) {
@@ -3547,20 +3551,43 @@ JS;
             $wi_sc_host_modifier = ' wi-sc-hosted--wi-footer';
         }
 
+        $is_inline_host = false;
+        if ( 'wi_webinar_block' === $tag && class_exists( 'WebinarignitionPowerupsShortcodes' )
+            && is_callable( array( 'WebinarignitionPowerupsShortcodes', 'wi_sc_block_is_inline_host' ) ) ) {
+            $block_key = isset( $attr['block'] ) ? sanitize_key( (string) $attr['block'] ) : '';
+            $is_inline_host = WebinarignitionPowerupsShortcodes::wi_sc_block_is_inline_host( $block_key );
+        }
+        if ( $is_inline_host ) {
+            $wi_sc_host_modifier .= ' wi-sc-hosted--wi-inline';
+        }
+
+        $host_el      = $is_inline_host ? 'span' : 'div';
+        $host_display = $is_inline_host ? 'inline' : 'block';
+        if ( $show_icons && $is_inline_host ) {
+            $host_display = 'inline-block';
+        }
+        $host_style = 'position:relative;display:' . $host_display . ';overflow:visible;';
+        if ( $is_inline_host ) {
+            $host_style .= 'vertical-align:baseline;';
+        }
+
         if ( $show_icons ) {
             // Absolute position inline so the FABs work even when webinar-modern.css is stripped
             // (e.g. on gb_sc_custom / SC-Only pages where asset minimisation removes the CSS file).
             // z-index must exceed .wi-sc-admin-hint (999999) so the icons float above the hint box.
             $stack_style = 'position:absolute;top:8px;right:8px;z-index:1000001;'
                 . 'display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
-            $icon_col = '<div class="wi-sc-design-stack" style="' . $stack_style . '">' . $stack_parts . '</div>';
-            return '<div class="wi-sc-hosted wi-sc-hosted--admin-fabs' . $wi_sc_host_modifier . '" style="position:relative;display:block;overflow:visible;">'
+            $stack_el  = $is_inline_host ? 'span' : 'div';
+            $icon_col  = '<' . $stack_el . ' class="wi-sc-design-stack" style="' . $stack_style . '">' . $stack_parts . '</' . $stack_el . '>';
+            $inner_el    = $is_inline_host ? 'span' : 'div';
+            $inner_style = $is_inline_host ? 'display:inline;' : 'width:100%;min-width:0;';
+            return '<' . $host_el . ' class="wi-sc-hosted wi-sc-hosted--admin-fabs' . $wi_sc_host_modifier . '" style="' . $host_style . '">'
                 . $icon_col
-                . '<div style="width:100%;min-width:0;">' . $output . '</div>'
-                . '</div>';
+                . '<' . $inner_el . ' style="' . $inner_style . '">' . $output . '</' . $inner_el . '>'
+                . '</' . $host_el . '>';
         }
 
-        return '<div class="wi-sc-hosted' . $wi_sc_host_modifier . '" style="position:relative;display:block;overflow:visible;">' . $output . '</div>';
+        return '<' . $host_el . ' class="wi-sc-hosted' . $wi_sc_host_modifier . '" style="' . $host_style . '">' . $output . '</' . $host_el . '>';
     }
 
     // =========================================================================

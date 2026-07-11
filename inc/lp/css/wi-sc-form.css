@@ -293,6 +293,25 @@
 	overflow: visible !important;
 }
 
+/* global_* and *_inline shortcodes: flow inline so multiple SCs can sit on one line */
+.wi-sc-hosted.wi-sc-hosted--wi-inline {
+	display: inline !important;
+	width: auto !important;
+	max-width: none;
+	vertical-align: baseline;
+}
+
+.wi-sc-hosted.wi-sc-hosted--wi-inline.wi-sc-hosted--admin-fabs {
+	display: inline-block !important;
+}
+
+.wi-sc-form-wrap .wi-sc-hosted.wi-sc-hosted--wi-inline {
+	display: inline !important;
+	flex-direction: unset;
+	align-items: unset;
+	width: auto !important;
+}
+
 .thrv_wrapper .wi-sc-hosted,
 .tve_p_lb_content .wi-sc-hosted,
 .tve_p_lb_inner .wi-sc-hosted,

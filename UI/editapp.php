@@ -48,6 +48,13 @@ if ( $ID && ! $data ) {
 // Return Option Object:
 $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
 
+if ( $ID && function_exists( 'wi_ai_provision_standard_registration_pages' ) ) {
+	$wi_ai_reg_provisioned = wi_ai_provision_standard_registration_pages( (int) $ID );
+	if ( $wi_ai_reg_provisioned > 0 ) {
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+	}
+}
+
 // Safety check: If webinar_data is false or null, create a default object to prevent errors
 if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
 	$webinar_data = (object) array(

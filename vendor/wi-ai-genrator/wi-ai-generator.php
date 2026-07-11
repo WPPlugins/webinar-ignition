@@ -81,6 +81,11 @@ class WI_AI_Generator {
 				'textareaSuccessBody' => wi_i18n_admin_ui( 'JSON content has been filled in the importcode textarea.' ),
 				'textareaNotFoundmsg' => wi_i18n_admin_ui( 'Textarea #importcode not found. Please check the page.' ),
 				'noContentToFillmsg' => wi_i18n_admin_ui( 'Error: No content available to fill the textarea.' ),
+				'pathReferencePrefix' => wi_i18n_admin_ui( 'Reference from your latest AI webinar:' ),
+				'pathReferenceTy' => wi_i18n_admin_ui( 'Thank-you page' ),
+				'firstWebinarReference' => function_exists( 'wi_get_host_latest_ai_gutenberg_webinar_reference' ) ? wi_get_host_latest_ai_gutenberg_webinar_reference() : null,
+				'publishPathRecommendBuiltIn' => ( function_exists( 'wi_host_has_ai_gutenberg_built_in_publish_reference' ) && wi_host_has_ai_gutenberg_built_in_publish_reference() ) ? 0 : 1,
+				'publishPathPickRequiredMsg' => wi_i18n_admin_ui( 'Please choose how you want to publish registration.' ),
 			)
 		);
 	}
