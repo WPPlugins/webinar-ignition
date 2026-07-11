@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version:           4.16.0
+ * Version:           4.16.1
  * Requires at least: 6.1
  * Tested up to: 7.0
  * Requires PHP: 7.4
@@ -168,7 +168,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.16.0' );
+        define( 'WEBINARIGNITION_VERSION', '4.16.1' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
         define( 'WEBINARIGNITION_BRANCH', '4.07.71 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release%2Fmain-gb-registration-pages' );
@@ -558,8 +558,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             10,
             6
         );
+        // Ship-set only: images/ survives Freemius vendor sync (vendor/assets/img/ does not).
         webinarignition_fs()->add_filter( 'plugin_icon', function () {
-            return plugin_dir_path( __FILE__ ) . 'vendor/freemius/assets/img/webinar-ignition.gif';
+            return plugin_dir_path( __FILE__ ) . 'images/webinar-ignition.gif';
         } );
         if ( function_exists( 'wi_optin_ab_buttons' ) && function_exists( 'wi_optin_ab_is_disabled' ) && !wi_optin_ab_is_disabled() ) {
             $wi_optin_buttons = wi_optin_ab_buttons();
