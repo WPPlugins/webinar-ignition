@@ -2,15 +2,20 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
-$wi_ty_locale_switched = false;
-if ( ! empty( $webinar_data->webinar_lang ) && function_exists( 'switch_to_locale' ) ) {
-	$wi_ty_locale_switched = switch_to_locale( $webinar_data->webinar_lang );
-	if ( $wi_ty_locale_switched ) {
-		unload_textdomain( 'webinar-ignition' );
-		$wi_ty_mo = WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo';
-		if ( is_readable( $wi_ty_mo ) ) {
-			load_textdomain( 'webinar-ignition', $wi_ty_mo );
-		}
+$wi_ty_locale_switched    = false;
+$wi_ty_core_locale_pushed = false;
+if ( ! empty( $webinar_data->webinar_lang ) ) {
+	if ( function_exists( 'switch_to_locale' ) ) {
+		$wi_ty_locale_switched = switch_to_locale( $webinar_data->webinar_lang );
+	}
+	// A false return means a determine_locale filter already reports this language, not that
+	// the catalogs are loaded. Load our own strings either way, and the core catalog behind
+	// the month and weekday names when WordPress skipped it.
+	WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
+	if ( ! $wi_ty_locale_switched ) {
+		$wi_ty_core_locale_pushed = WebinarignitionManager::webinarignition_push_core_locale(
+			WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang )
+		);
 	}
 }
 
@@ -127,7 +132,7 @@ echo esc_html( $sub );
 			echo esc_html(
 				sprintf(
 					/* translators: %s: timezone label, e.g. America/Panama (UTC-5) */
-					__( 'shown in %s — participants see their own local time.', 'webinar-ignition' ),
+					__( 'shown in %s. Participants see their own local time.', 'webinar-ignition' ),
 					$wi_ty_admin_tz_label
 				)
 			);
@@ -140,5 +145,8 @@ echo esc_html( $sub );
 <?php
 if ( ! empty( $wi_ty_locale_switched ) ) {
 	restore_previous_locale();
+}
+if ( ! empty( $wi_ty_core_locale_pushed ) ) {
+	WebinarignitionManager::webinarignition_pop_core_locale();
 }
 ?>

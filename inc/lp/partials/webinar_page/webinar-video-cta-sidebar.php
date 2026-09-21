@@ -58,6 +58,31 @@ if ( !empty( $webinar_data->webinar_live_video ) ) {
 }
 ?>
 
+		<?php 
+// YouTube as evergreen video source: same branch as webinar-video-cta.php so the block
+// shortcode room renders the YouTube player instead of an empty #vidBox.
+// Toggle='iframe' is the host's own embed — never replaced by the WI player (keeps its
+// rel/si/start parameters).
+$wi_auto_yt_video_id = '';
+$wi_auto_yt_expected = false;
+if ( webinarignition_is_auto( $webinar_data ) && function_exists( 'wi_youtube_extract_video_id' ) ) {
+    $wi_auto_yt_source_toggle = ( isset( $webinar_data->webinar_source_toggle ) ? (string) $webinar_data->webinar_source_toggle : 'default' );
+    $wi_auto_yt_candidate_url = '';
+    if ( 'youtube' === $wi_auto_yt_source_toggle ) {
+        // YouTube selected: even without a usable URL this must become a clean empty
+        // state, never an empty black player.
+        $wi_auto_yt_expected = true;
+        if ( !empty( $webinar_data->webinar_youtube_url ) ) {
+            $wi_auto_yt_candidate_url = (string) $webinar_data->webinar_youtube_url;
+        }
+    } elseif ( 'default' === $wi_auto_yt_source_toggle && !empty( $webinar_data->auto_video_url ) ) {
+        $wi_auto_yt_candidate_url = (string) $webinar_data->auto_video_url;
+    }
+    if ( '' !== $wi_auto_yt_candidate_url ) {
+        $wi_auto_yt_video_id = wi_youtube_extract_video_id( $wi_auto_yt_candidate_url );
+    }
+}
+?>
 		<div id="vidBox" class="<?php 
 echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get_webinar_vidbox_css_classes( $webinar_data ) : (( webinarignition_should_use_videojs( $webinar_data ) ? 'vidBoxjs' : '' )) ) );
 ?>">
@@ -65,7 +90,13 @@ echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get
 if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 				<?php 
-    if ( webinarignition_should_use_videojs( $webinar_data ) ) {
+    if ( '' !== $wi_auto_yt_video_id ) {
+        ?>
+					<?php 
+        require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-auto-youtube-video-content.php';
+        ?>
+				<?php 
+    } elseif ( webinarignition_should_use_videojs( $webinar_data ) ) {
         ?>
 					<div id="video-loading-block">
 						<div id="video-loading-overlay" type="button" name="button"></div>
@@ -115,7 +146,11 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 						style="z-index: 888888; background-color: rgba(0, 0, 0, 0.8); width: 100%; position:absolute; display: none">
 
 						<div class="autoWebinarLoadingCopy">
-							<i class="icon-spinner icon-spin icon-large autoWebinarLoader"></i>
+							<?php 
+        echo wi_fa3_icon( 'spinner', array(
+            'class' => 'icon-spin icon-large autoWebinarLoader',
+        ) );
+        ?>
 							<br/>
 							<p>
 								<b><?php 
@@ -132,45 +167,19 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     } else {
         $timeover = false;
         if ( isset( $_GET['lid'] ) ) {
-            $lead_id = sanitize_text_field( $_GET['lid'] );
-            $watch_time = get_option( 'wi_lead_watch_time_' . $lead_id, true );
-            $site_url = get_site_url();
-            $statusCheck = new stdClass();
-            $statusCheck->switch = 'free';
-            $statusCheck->slug = 'free';
-            $statusCheck->licensor = '';
-            $statusCheck->is_free = 1;
-            $statusCheck->is_dev = '';
-            $statusCheck->is_registered = '';
-            $statusCheck->title = 'Free';
-            $statusCheck->member_area = '';
-            $statusCheck->is_pending_activation = 1;
-            $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
-            $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
-            $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-            $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-            $statusCheck->name = '';
+            $lead_id = sanitize_text_field( wp_unslash( $_GET['lid'] ) );
         }
         //end if
         if ( !$timeover ) {
-            echo do_shortcode( $webinar_data->webinar_iframe_source );
+            if ( $wi_auto_yt_expected && function_exists( 'wi_youtube_unplayable_source_html' ) ) {
+                // YouTube selected but no playable id (playlist / invalid / empty URL): clean
+                // empty state instead of an empty black player.
+                echo wi_youtube_unplayable_source_html();
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes.
+            } else {
+                echo do_shortcode( $webinar_data->webinar_iframe_source );
+            }
         } else {
-            $site_url = get_site_url();
-            $statusCheck = new stdClass();
-            $statusCheck->switch = 'free';
-            $statusCheck->slug = 'free';
-            $statusCheck->licensor = '';
-            $statusCheck->is_free = 1;
-            $statusCheck->is_dev = '';
-            $statusCheck->is_registered = '';
-            $statusCheck->title = 'Free';
-            $statusCheck->member_area = '';
-            $statusCheck->is_pending_activation = 1;
-            $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
-            $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
-            $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-            $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-            $statusCheck->name = '';
         }
     }
 } else {
@@ -185,10 +194,10 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
             $wi_teaser_quota_global = $wi_r_quota_global;
             require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-live-teaser-cooldown.php';
         } else {
-            webinarignition_display( do_shortcode( $webinar_data->replay_video ), '<img src="' . $assets . '/images/videoplaceholder.png" />' );
+            webinarignition_display( do_shortcode( $webinar_data->replay_video ), '<img class="wi-video-poster" src="' . $assets . '/images/videoplaceholder.png" />' );
         }
     } else {
-        require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-live-video-content.php';
+        require wi_premium_path( 'inc/lp/partials/webinar_page/partials/webinar-live-video-content.php' );
     }
 }
 //end if

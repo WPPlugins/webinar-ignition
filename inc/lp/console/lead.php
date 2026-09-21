@@ -9,7 +9,14 @@ if ( !defined( 'ABSPATH' ) ) {
 	<div class="statsDashbord">
 		<div class="statsTitle statsTitle-Lead">
 			<div class="statsTitleIcon">
-				<i class="icon-group icon-2x"></i>
+				<?php 
+echo wi_fa3_icon( 'group', array(
+    'em'    => '28px',
+    'attrs' => array(
+        'style' => 'display:block;',
+    ),
+) );
+?>
 			</div>
 
 			<div class="statsTitleCopy">
@@ -29,6 +36,9 @@ esc_html_e( 'All your Registrants / Leads for the event...', 'webinar-ignition' 
 	
 	<?php 
 $mapped_fields = get_post_meta( $webinar_data->id, 'webinar_import_mapped_fields', true );
+// Registrant CSV download: paid licence only, trial excluded. Server gate in webinarignition_export_leads().
+$wi_can_export_leads = !function_exists( 'wi_license_can_export_leads' ) || wi_license_can_export_leads();
+$wi_export_upgrade_url = ( function_exists( 'wi_license_export_upgrade_url' ) ? wi_license_export_upgrade_url() : '' );
 ?>
 		<div class="container">
 			<?php 

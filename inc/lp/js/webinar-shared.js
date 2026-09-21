@@ -30,6 +30,11 @@
     var chatNodeFallbackMinMs = 3000;
     var chatNodeFallbackMaxMs = 15000;
     var wiChatInitialLoadDone = false;
+    var wiChatLoadHasCompletedOnce = false;
+    var wiChatUnreadCount = 0;
+    var wiChatImpulseAt = 0;
+    var wiChatVisibilityCheckTimer = null;
+    var wiChatWasDisplayed = false;
 
     $(document).on('click', '#chatQuestion', function (event) {
         if (event) {
@@ -143,12 +148,23 @@
         }, function(response) {
             wiChatInitialLoadDone = true;
             if (response.chat_messages && response.chat_messages.length) {
+                var wiIncomingCount = 0;
                 $.each(response.chat_messages, function(i, message) {
+                    var wiIsNew = !(message.ID && $('#wi_msg_' + message.ID).length);
                     appendChatMessage(message);
+                    if (wiIsNew && 'incoming' === message.type && wiChatLoadHasCompletedOnce) {
+                        wiIncomingCount++;
+                    }
                 });
 
                 scrollChatToBottom();
+
+                if (wiIncomingCount > 0 && wiChatLoadHasCompletedOnce) {
+                    wiChatAnswerArrived(wiIncomingCount);
+                }
             }
+
+            wiChatLoadHasCompletedOnce = true;
 
             if (chatHasParticipantIdentity(chatQArea)) {
                 chatStarted = true;
@@ -171,7 +187,7 @@
         var chatQArea = $('#chatQArea');
         var period = parseInt(chatQArea.data('refresh'), 10) * 1000;
 
-        return period > 0 ? period : 2000;
+        return period > 0 ? period : 10000;
     }
 
     function getNodeConnectionStatus() {
@@ -218,7 +234,7 @@
         var basePeriod = getChatBasePeriod();
 
         if (isNodeChatHealthy()) {
-            return Math.min(basePeriod * 3, 10000);
+            return Math.max(basePeriod * 3, 15000);
         }
 
         if (isNodeRelayEnabled()) {
@@ -274,11 +290,20 @@
 
     function handleChatRefreshResponse(response) {
         if (response.chat_messages && response.chat_messages.length) {
+            var wiIncomingCount = 0;
             $.each(response.chat_messages, function(i, message) {
+                var wiIsNew = !(message.ID && $('#wi_msg_' + message.ID).length);
                 appendChatMessage(message);
+                if (wiIsNew && 'incoming' === message.type) {
+                    wiIncomingCount++;
+                }
             });
 
             scrollChatToBottom();
+
+            if (wiIncomingCount > 0 && chatStarted) {
+                wiChatAnswerArrived(wiIncomingCount);
+            }
         }
 
         if (response.chat_messages_deleted && response.chat_messages_deleted.length) {
@@ -303,12 +328,153 @@
         setTimeout(applyScroll, 80);
     }
 
+    function wiChatTabLink() {
+        var chatQArea = $('#chatQArea');
+        var pane = chatQArea.length ? chatQArea.closest('.wi-tab-pane') : $();
+        if (!pane.length || !pane.attr('id')) {
+            return $();
+        }
+        return $('a[data-toggle="tab"][href="#' + pane.attr('id') + '"]');
+    }
+
+    function wiChatTabIsActive() {
+        var link = wiChatTabLink();
+        return link.length && link.hasClass('active');
+    }
+
+    function wiChatHostView() {
+        var chatQArea = $('#chatQArea');
+        return chatQArea.data('host-view') === 1 || chatQArea.data('host-view') === '1';
+    }
+
+    function wiChatPreviewMode() {
+        try {
+            return new URLSearchParams(window.location.search).get('preview') === 'true';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function wiChatUpdateBadge() {
+        var link = wiChatTabLink();
+        if (!link.length) {
+            return;
+        }
+        if (wiChatUnreadCount > 0) {
+            var badge = link.find('.wi-chat-unread-badge');
+            if (!badge.length) {
+                badge = $('<span class="wi-chat-unread-badge" style="display:inline-block;background:#e02424;color:#fff;border-radius:999px;min-width:18px;height:18px;line-height:18px;text-align:center;font-size:11px;font-weight:700;padding:0 5px;margin-left:6px;vertical-align:top;"></span>');
+                link.append(badge);
+            }
+            badge.text(wiChatUnreadCount > 99 ? '99+' : String(wiChatUnreadCount)).show();
+        } else {
+            link.find('.wi-chat-unread-badge').remove();
+        }
+    }
+
+    function wiChatResetUnread() {
+        wiChatUnreadCount = 0;
+        wiChatUpdateBadge();
+    }
+
+    function wiChatShowTab() {
+        var link = wiChatTabLink();
+        if (!link.length || !link.closest('li').is(':visible')) {
+            return;
+        }
+        if ($.fn && $.fn.tab) {
+            link.tab('show');
+        } else {
+            link.trigger('click');
+        }
+    }
+
+    function wiChatTabLinkVisible() {
+        var link = wiChatTabLink();
+        if (!link.length) {
+            return false;
+        }
+        var li = link.closest('li');
+        if (!li.length || !li.is(':visible') || li.hasClass('wi-qa-tab-hidden')) {
+            return false;
+        }
+        return true;
+    }
+
+    function wiChatDisplayed() {
+        var chatQArea = $('#chatQArea');
+        if (!chatQArea.length || !$('#chatQAMessages').length) {
+            return false;
+        }
+        var link = wiChatTabLink();
+        if (link.length) {
+            var li = link.closest('li');
+            if (!li.length || li.hasClass('wi-qa-tab-hidden') || !li.is(':visible')) {
+                return false;
+            }
+        }
+        var pane = chatQArea.closest('.wi-tab-pane');
+        if (pane.length && pane.hasClass('wi-qa-tab-hidden')) {
+            return false;
+        }
+        if (link.length && !link.hasClass('active')) {
+            return false;
+        }
+        return chatQArea.is(':visible') && $('#chatQAMessages').is(':visible');
+    }
+
+    function ensureChatVisibilityCheck() {
+        if (wiChatVisibilityCheckTimer !== null) {
+            return;
+        }
+        wiChatWasDisplayed = wiChatDisplayed();
+        wiChatVisibilityCheckTimer = window.setInterval(function () {
+            if (!chatStarted || !$('#chatQArea').length) {
+                return;
+            }
+            var displayed = wiChatDisplayed();
+            if (displayed && !wiChatWasDisplayed) {
+                wiChatWasDisplayed = true;
+                refreshChatMessages();
+                return;
+            }
+            wiChatWasDisplayed = displayed;
+        }, 2000);
+    }
+
+    function wiChatBringChatToFront() {
+        var mgr = window.wiLiveCtaManager;
+        if (mgr && typeof mgr.applyLiveQaSidebarVisibility === 'function') {
+            mgr.applyLiveQaSidebarVisibility(true, true);
+        }
+        wiChatWasDisplayed = true;
+        refreshChatMessages();
+    }
+
+    function wiChatAnswerArrived(count) {
+        if (wiChatHostView() && !wiChatPreviewMode()) {
+            return;
+        }
+        if (!wiChatTabLinkVisible()) {
+            wiChatBringChatToFront();
+        }
+        wiChatUnreadCount += count;
+        wiChatUpdateBadge();
+        var now = Date.now();
+        if (!wiChatTabIsActive() && now - wiChatImpulseAt > 10000) {
+            wiChatImpulseAt = now;
+            wiChatShowTab();
+        }
+    }
+
     function refreshChatMessages() {
         var chatQArea = $('#chatQArea');
         if (!chatQArea.length) return true;
-
         if (!chatStarted) {
             loadChatMessages();
+            return;
+        } else if (!wiChatDisplayed()) {
+            ensureChatVisibilityCheck();
             return;
         } else if (chatRefreshInFlight) {
             scheduleChatRefresh(getNextChatRefreshDelay());
@@ -609,6 +775,32 @@
         }
 
         refetchChatMessagesFromNodeTick();
+    });
+
+    $(document).on('click', '#webinarTabs a[data-toggle="tab"]', function (e) {
+        if (!e.originalEvent) {
+            return;
+        }
+        var chatLink = wiChatTabLink();
+        if (chatLink.length && this === chatLink[0]) {
+            wiChatResetUnread();
+        }
+    });
+
+    $(document).on('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]', function () {
+        var chatLink = wiChatTabLink();
+        if (chatLink.length && this === chatLink[0]) {
+            wiChatWasDisplayed = true;
+            refreshChatMessages();
+        }
+    });
+
+    $(document).on('focus', '#question', function () {
+        wiChatResetUnread();
+    });
+
+    $(document).on('click', '#chatQuestion', function () {
+        wiChatResetUnread();
     });
 })(jQuery);
 

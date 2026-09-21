@@ -70,7 +70,7 @@ if ( ! function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
 		?>
 		<div class="notice notice-warning wi-ar-webhook-test-notice" style="margin: 12px 0; padding: 10px 14px; border-left: 4px solid #ffba00;">
 			<p style="margin: 0 0 6px 0;">
-				<strong><?php esc_html_e( 'Test setup detected — AR-URL and webhook URL point to the same endpoint.', 'webinar-ignition' ); ?></strong>
+				<strong><?php esc_html_e( 'Test setup detected. AR-URL and webhook URL point to the same endpoint.', 'webinar-ignition' ); ?></strong>
 			</p>
 			<p style="margin: 0 0 6px 0;">
 				<?php esc_html_e( 'In production, AR-URL should be a direct autoresponder service (Mailchimp, AWeber, ActiveCampaign), and webhook URLs should be CRM or automation receivers (Zapier, Make, FluentCRM, webhook.site). When both go to the same place, the lead is delivered twice and you cannot distinguish the transfer path.', 'webinar-ignition' ); ?>
@@ -79,7 +79,7 @@ if ( ! function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
 				<?php
 				echo wp_kses_post( sprintf(
 					/* translators: 1: AR-URL, 2: matched webhook URL */
-					__( 'AR-URL: %1$s — matches webhook URL: %2$s', 'webinar-ignition' ),
+					__( 'AR-URL: %1$s: matches webhook URL: %2$s', 'webinar-ignition' ),
 					'<code>' . esc_html( $ar_url_display ) . '</code>',
 					'<code>' . esc_html( $first_match ) . '</code>'
 				) );

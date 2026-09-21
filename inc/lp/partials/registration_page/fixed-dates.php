@@ -37,7 +37,12 @@ if ( class_exists( 'WiEventSchedule' ) ) {
 	<?php
 
 	$split_date = !empty($webinar_data->auto_date_fixed) ? explode('-', $webinar_data->auto_date_fixed) : [];
-	$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
+	// B4 (2026-07-27): the hardcoded 'l, F j, Y' fallback bypassed the resolver and
+	// printed the LONG weekday, while settings and grid show the short one. One
+	// source of truth — the host's stored choice still wins inside the resolver.
+	$date_format = class_exists( 'WiEventSchedule' )
+		? WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' )
+		: ( ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'D, j. F Y' );
 	$auto_date   = webinarignition_get_translated_date( $webinar_data->auto_date_fixed, 'Y-m-d', $date_format );
 	?>
 	

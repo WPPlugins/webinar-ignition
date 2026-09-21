@@ -1,0 +1,623 @@
+<?php
+/**
+ * WI AI Node relay client — POST /wi-ai/chat (keys on Node, not WP).
+ *
+ * @package WebinarIgnition
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Whether AI calls should use the Node relay first.
+ *
+ * @return bool
+ */
+function wi_ai_node_relay_enabled() {
+	$enabled = true;
+	return (bool) apply_filters( 'wi_ai_node_relay_enabled', $enabled );
+}
+
+/**
+ * Allow direct provider fallback when relay is down (default true for staging continuity).
+ *
+ * @return bool
+ */
+function wi_ai_node_relay_allow_direct_fallback() {
+	return (bool) apply_filters( 'wi_ai_node_relay_allow_direct_fallback', false );
+}
+
+/**
+ * Whether chat API calls should omit temperature (model default).
+ *
+ * @param string $task  Task key.
+ * @param string $model Optional model id.
+ * @return bool
+ */
+function wi_ai_chat_omit_temperature( $task, $model = '' ) {
+	$task = sanitize_key( (string) $task );
+	if ( in_array( $task, array( 'agent_structures', 'agent_plan' ), true ) ) {
+		return true;
+	}
+	$model = strtolower( (string) $model );
+	if ( '' === $model ) {
+		return false;
+	}
+	if ( preg_match( '/^(o[0-9](?:-|$)|gpt-5)/', $model ) ) {
+		return true;
+	}
+	if ( preg_match( '/claude-(?:sonnet|opus|haiku)-5/', $model ) ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Detect provider errors caused by unsupported temperature param.
+ *
+ * @param string $error Error message.
+ * @return bool
+ */
+function wi_ai_chat_error_is_temperature_unsupported( $error ) {
+	$error = strtolower( (string) $error );
+	return false !== strpos( $error, 'temperature' );
+}
+
+/**
+ * Base URL for WI AI relay only (separate Fly app; realtime stays on wi_node_get_base_url()).
+ *
+ * @return string No trailing slash.
+ */
+function wi_ai_node_relay_base_url() {
+	$url = get_option( 'webinarignition_ai_node_relay_base_url', '' );
+	if ( is_string( $url ) ) {
+		$url = trim( $url );
+	}
+	if ( '' === $url ) {
+		$url = 'https://relay.webinarignition.com';
+	}
+	$url = rtrim( esc_url_raw( $url ), '/' );
+	return (string) apply_filters( 'wi_ai_node_relay_base_url', $url );
+}
+
+/**
+ * Full URL for AI chat relay.
+ *
+ * @return string
+ */
+function wi_ai_node_chat_url() {
+	$base = wi_ai_node_relay_base_url();
+	$url  = $base . '/wi-ai/chat';
+	return (string) apply_filters( 'wi_ai_node_chat_url', $url );
+}
+
+/**
+ * Cached relay health (5 min transient).
+ *
+ * @return array{ok:bool,available:bool,anthropic?:bool,perplexity?:bool,error?:string}
+ */
+function wi_ai_node_relay_health() {
+	$cached = get_transient( 'wi_ai_node_relay_health' );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$url = wi_ai_node_chat_url();
+	if ( '' === $url || false === strpos( $url, '://' ) ) {
+		$out = array( 'ok' => false, 'available' => false, 'error' => 'no_url' );
+		set_transient( 'wi_ai_node_relay_health', $out, 5 * MINUTE_IN_SECONDS );
+		return $out;
+	}
+
+	$headers = function_exists( 'wi_node_json_headers' ) ? wi_node_json_headers() : array( 'Content-Type' => 'application/json' );
+
+	// KEINE BEZAHLTE ANFRAGE, UM ERREICHBARKEIT ZU PRUEFEN (Tobias 2026-08-05).
+	//
+	// Hier stand bis eben ein echter POST auf /wi-ai/chat — task agent_plan, "ping", max_tokens 8,
+	// autorisiert, bis zum Anbieter durch. Der Relay hebt max_tokens durch die Denk-Reserve auf
+	// 8000 an, also war das eine vollwertige Modellanfrage. Alle fuenf Minuten, je aktiver Seite,
+	// auf jeder Installation.
+	//
+	// Verwertet wurde davon genau ein Bit: HTTP 404. Das Urteil unten wird ausschliesslich aus
+	// GET /health gebaut; die Antwort des Probes wurde nach der 404-Pruefung nie wieder gelesen.
+	// Und 404 faellt weiterhin auf: ein /health, das es nicht gibt, landet unten in
+	// 'http_404' mit available=false — beide Leser dieser Funktion (wi_ai_provider_paths_ready()
+	// und wi_ai_resolve_credentials()) fragen ohnehin nur 'available' ab, nie den Fehlertext.
+	//
+	// /health ist ein statischer Handler ohne Anbieter-Aufruf: keine Kosten, keine Wartezeit,
+	// und keine Ueberlast beim Anbieter kann ihn rot faerben.
+	$health_url = preg_replace( '#/wi-ai/chat/?$#', '/health', $url );
+	if ( $health_url === $url ) {
+		$health_url = rtrim( $url, '/' );
+		$health_url = preg_replace( '#/wi-ai/chat$#', '', $health_url ) . '/health';
+	}
+	$response = wp_remote_get(
+		$health_url,
+		array(
+			'timeout' => 8,
+			'headers' => $headers,
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		$out = array(
+			'ok'        => false,
+			'available' => false,
+			'error'     => $response->get_error_message(),
+		);
+		set_transient( 'wi_ai_node_relay_health', $out, 5 * MINUTE_IN_SECONDS );
+		return $out;
+	}
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	$raw  = wp_remote_retrieve_body( $response );
+	$data = json_decode( $raw, true );
+	$available = ( 200 === $code || 401 === $code || 502 === $code );
+	$out = array(
+		'ok'         => $available,
+		'available'  => $available,
+		'anthropic'  => ! empty( $data['anthropic'] ),
+		'perplexity' => ! empty( $data['perplexity'] ),
+		'service'    => isset( $data['service'] ) ? (string) $data['service'] : '',
+	);
+	if ( ! $available ) {
+		$out['error'] = 'http_' . $code;
+	}
+	set_transient( 'wi_ai_node_relay_health', $out, 5 * MINUTE_IN_SECONDS );
+	return $out;
+}
+
+/**
+ * Server-side Anthropic key for relay fallback (env / filter only, never commit).
+ *
+ * @return string
+ */
+function wi_ai_server_anthropic_key() {
+	$key = '';
+	if ( defined( 'ANTHROPIC_API_KEY' ) && ANTHROPIC_API_KEY ) {
+		$key = (string) ANTHROPIC_API_KEY;
+	}
+	if ( '' === $key ) {
+		$env = getenv( 'ANTHROPIC_API_KEY' );
+		if ( is_string( $env ) && '' !== $env ) {
+			$key = $env;
+		}
+	}
+	if ( '' === $key && function_exists( 'wi_ai_get_wp_connector_api_key' ) ) {
+		$key = wi_ai_get_wp_connector_api_key( 'anthropic' );
+	}
+	return (string) apply_filters( 'wi_ai_server_anthropic_key', $key );
+}
+
+/**
+ * POST chat to Node relay.
+ *
+ * @param array $messages OpenAI-style messages.
+ * @param array $args     task, plan_slug, max_tokens, temperature, timeout, model, units_estimate.
+ * @return array{ok:bool,content?:string,error?:string,raw?:string,provider?:string,model?:string,via?:string,quota?:array}
+ */
+function wi_ai_node_chat_request( $messages, $args = array() ) {
+	if ( ! wi_ai_node_relay_enabled() ) {
+		return array( 'ok' => false, 'error' => 'relay_disabled', 'via' => 'node' );
+	}
+
+	$task = isset( $args['task'] ) ? sanitize_key( (string) $args['task'] ) : 'webinar_content';
+	$plan = isset( $args['plan_slug'] ) ? sanitize_key( (string) $args['plan_slug'] ) : wi_ai_freemius_plan_slug();
+
+	$body = array(
+		'task'       => $task,
+		'plan_slug'  => $plan,
+		'messages'   => array_values( (array) $messages ),
+		'max_tokens' => isset( $args['max_tokens'] ) ? (int) $args['max_tokens'] : 2000,
+	);
+	// Schneller Chat (agent_chat): thinking:disabled schaltet das Reasoning ab und
+	// spaart die ~14 s Denkzeit. Nur gesetzt, wenn der Aufrufer es ausdruecklich will.
+	if ( isset( $args['thinking'] ) ) {
+		$body['thinking'] = (string) $args['thinking'];
+	}
+	// Builder-Marker (2026-09-10): style_ref='builder' sagt dem Relay, dass dieser
+	// webinar_content-Aufruf JSON erwartet und das JSON-Few-Shot angehaengt bekommt.
+	// Nur gesetzt, wenn der Aufrufer es ausdruecklich angibt — der Prompter bleibt ohne.
+	if ( ! empty( $args['style_ref'] ) ) {
+		$body['style_ref'] = sanitize_key( (string) $args['style_ref'] );
+	}
+	$model_arg = ! empty( $args['model'] ) ? (string) $args['model'] : '';
+	$omit_temp = wi_ai_chat_omit_temperature( $task, $model_arg );
+	if ( ! $omit_temp && isset( $args['temperature'] ) ) {
+		$body['temperature'] = (float) $args['temperature'];
+	}
+	if ( ! empty( $args['model'] ) ) {
+		$body['model'] = (string) $args['model'];
+	}
+	if ( function_exists( 'wi_node_get_site_key' ) ) {
+		$body['site_key'] = wi_node_get_site_key();
+	}
+	$body['site_url'] = untrailingslashit( (string) home_url() );
+	if ( defined( 'WEBINARIGNITION_VERSION' ) ) {
+		$body['plugin_version'] = (string) WEBINARIGNITION_VERSION;
+	}
+	if ( isset( $args['units_estimate'] ) ) {
+		$body['units_estimate'] = max( 0, (int) $args['units_estimate'] );
+	}
+	$body['request_id'] = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'wi_ai_', true );
+
+	$url = wi_ai_node_chat_url();
+	$headers = function_exists( 'wi_node_json_headers' ) ? wi_node_json_headers() : array( 'Content-Type' => 'application/json' );
+	// Token gate (additive/optional): empty array until the issuer URL option is set.
+	if ( function_exists( 'wi_ai_relay_auth_headers' ) ) {
+		$headers = array_merge( $headers, wi_ai_relay_auth_headers() );
+	}
+	$timeout = isset( $args['timeout'] ) ? (int) $args['timeout'] : 120;
+
+	$response = wp_remote_post(
+		$url,
+		array(
+			'headers' => $headers,
+			'body'    => wp_json_encode( $body ),
+			'timeout' => max( 15, $timeout ),
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		return array(
+			'ok'    => false,
+			'error' => $response->get_error_message(),
+			'via'   => 'node',
+		);
+	}
+
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	$raw  = wp_remote_retrieve_body( $response );
+	$data = json_decode( $raw, true );
+
+	if ( 401 === $code && function_exists( 'wi_ai_relay_auth_enabled' ) && wi_ai_relay_auth_enabled() ) {
+		// Expired/rotated token: invalidate cache, fetch fresh once, retry once.
+		wi_ai_relay_token_invalidate();
+		$headers = function_exists( 'wi_node_json_headers' ) ? wi_node_json_headers() : array( 'Content-Type' => 'application/json' );
+		$headers = array_merge( $headers, wi_ai_relay_auth_headers( true ) );
+		$retry   = wp_remote_post(
+			$url,
+			array(
+				'headers' => $headers,
+				'body'    => wp_json_encode( $body ),
+				'timeout' => max( 15, $timeout ),
+			)
+		);
+		if ( ! is_wp_error( $retry ) ) {
+			$response = $retry;
+			$code     = (int) wp_remote_retrieve_response_code( $response );
+			$raw      = wp_remote_retrieve_body( $response );
+			$data     = json_decode( $raw, true );
+		}
+		if ( 401 === $code ) {
+			return array(
+				'ok'    => false,
+				'error' => is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_auth_required',
+				'via'   => 'node',
+				'raw'   => $raw,
+			);
+		}
+	}
+
+	if ( 404 === $code ) {
+		return array(
+			'ok'    => false,
+			'error' => 'relay_endpoint_missing',
+			'via'   => 'node',
+			'raw'   => $raw,
+		);
+	}
+
+	if ( 429 === $code && is_array( $data ) ) {
+		if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
+			wi_inclusive_tokens_apply_node_quota( $data['quota'] );
+		}
+		// Der Relay antwortet mit 429 fuer ZWEI verschiedene Faelle: echtes Monats-Guthaben
+		// ('quota_exceeded') und die rollende Minuten-Bremse ('rate_limited', mit freundlichem
+		// 'message'). Vorher wurde JEDER 429 als quota_exceeded gemeldet — der Host las dann
+		// faelschlich "monatliches AI-Kontingent aufgebraucht", obwohl er nur kurz zu schnell war.
+		$is_rate = ( isset( $data['error'] ) && 'rate_limited' === (string) $data['error'] );
+		return array(
+			'ok'      => false,
+			'error'   => $is_rate ? 'rate_limited' : 'quota_exceeded',
+			'message' => isset( $data['message'] ) ? (string) $data['message'] : '',
+			'via'     => 'node',
+			'raw'     => $raw,
+			'quota'   => isset( $data['quota'] ) ? $data['quota'] : array(),
+		);
+	}
+
+	if ( ! is_array( $data ) || empty( $data['ok'] ) || empty( $data['content'] ) ) {
+		$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
+		$usage          = is_array( $data ) && ! empty( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array();
+		$thinking_tok   = isset( $usage['output_tokens_details']['thinking_tokens'] ) ? (int) $usage['output_tokens_details']['thinking_tokens'] : 0;
+		$empty_content  = is_array( $data ) && ! empty( $data['ok'] ) && '' === trim( (string) ( $data['content'] ?? '' ) );
+		$can_empty_retry = empty( $args['_wi_empty_retry'] ) && $empty_content && ( $thinking_tok > 0 || $thinking_tok === (int) ( $usage['output_tokens'] ?? 0 ) );
+		if ( $can_empty_retry ) {
+			$retry_args               = $args;
+			$retry_args['_wi_empty_retry'] = 1;
+			$retry_body               = $body;
+			$retry_body['max_tokens'] = max( 2400, (int) $body['max_tokens'] * 2 );
+			$response = wp_remote_post(
+				$url,
+				array(
+					'headers' => $headers,
+					'body'    => wp_json_encode( $retry_body ),
+					'timeout' => max( 15, $timeout ),
+				)
+			);
+			if ( ! is_wp_error( $response ) ) {
+				$code = (int) wp_remote_retrieve_response_code( $response );
+				$raw  = wp_remote_retrieve_body( $response );
+				$data = json_decode( $raw, true );
+				if ( is_array( $data ) && ! empty( $data['ok'] ) && ! empty( $data['content'] ) ) {
+					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
+						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
+					}
+					return array(
+						'ok'       => true,
+						'content'  => (string) $data['content'],
+						'raw'      => $raw,
+						'provider' => isset( $data['provider'] ) ? (string) $data['provider'] : '',
+						'model'    => isset( $data['model'] ) ? (string) $data['model'] : '',
+						'via'      => 'node',
+						'quota'    => isset( $data['quota'] ) && is_array( $data['quota'] ) ? $data['quota'] : array(),
+						// #P1d: usage durchreichen, damit der Turn-Log Prompt-Caching belegen kann
+						// (cache_read_input_tokens). Ohne diese Zahl ist die Ersparnis eine Behauptung.
+						'usage'    => isset( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array(),
+						// finish_reason: ob das Modell wirklich fertig war (stop) oder am
+						// max_tokens-Deckel abgeschnitten wurde (length). Ohne diese Marke
+						// ginge ein abgeschnittener Text unerkannt als vollstaendige Antwort
+						// durch — genau der Schaden, den wir hier beseitigen. Unbekannt/fehlend
+						// zaehlt als other, nie als stop — stop ist nur belegt, wenn der Relay
+						// es selbst sagt.
+						'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+					);
+				}
+				$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
+			}
+		}
+		if ( isset( $body['temperature'] ) && wi_ai_chat_error_is_temperature_unsupported( $msg ) ) {
+			unset( $body['temperature'] );
+			$response = wp_remote_post(
+				$url,
+				array(
+					'headers' => $headers,
+					'body'    => wp_json_encode( $body ),
+					'timeout' => max( 15, $timeout ),
+				)
+			);
+			if ( ! is_wp_error( $response ) ) {
+				$code = (int) wp_remote_retrieve_response_code( $response );
+				$raw  = wp_remote_retrieve_body( $response );
+				$data = json_decode( $raw, true );
+				if ( is_array( $data ) && ! empty( $data['ok'] ) && ! empty( $data['content'] ) ) {
+					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
+						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
+					}
+					return array(
+						'ok'       => true,
+						'content'  => (string) $data['content'],
+						'raw'      => $raw,
+						'provider' => isset( $data['provider'] ) ? (string) $data['provider'] : '',
+						'model'    => isset( $data['model'] ) ? (string) $data['model'] : '',
+						'via'      => 'node',
+						'quota'    => isset( $data['quota'] ) && is_array( $data['quota'] ) ? $data['quota'] : array(),
+						// #P1d: usage durchreichen, damit der Turn-Log Prompt-Caching belegen kann
+						// (cache_read_input_tokens). Ohne diese Zahl ist die Ersparnis eine Behauptung.
+						'usage'    => isset( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array(),
+						// finish_reason: ob das Modell wirklich fertig war (stop) oder am
+						// max_tokens-Deckel abgeschnitten wurde (length). Ohne diese Marke
+						// ginge ein abgeschnittener Text unerkannt als vollstaendige Antwort
+						// durch — genau der Schaden, den wir hier beseitigen. Unbekannt/fehlend
+						// zaehlt als other, nie als stop — stop ist nur belegt, wenn der Relay
+						// es selbst sagt.
+						'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+					);
+				}
+				$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
+			}
+		}
+		return array(
+			'ok'    => false,
+			'error' => $msg,
+			'via'   => 'node',
+			'raw'   => $raw,
+		);
+	}
+
+	if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
+		wi_inclusive_tokens_apply_node_quota( $data['quota'] );
+	}
+
+	return array(
+		'ok'       => true,
+		'content'  => (string) $data['content'],
+		'raw'      => $raw,
+		'provider' => isset( $data['provider'] ) ? (string) $data['provider'] : '',
+		'model'    => isset( $data['model'] ) ? (string) $data['model'] : '',
+		'via'      => 'node',
+		'quota'    => isset( $data['quota'] ) && is_array( $data['quota'] ) ? $data['quota'] : array(),
+		// #P1d: siehe oben — usage fuer den Caching-Nachweis durchreichen.
+		'usage'    => isset( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array(),
+		// finish_reason: siehe oben — ob das Modell fertig war oder am max_tokens-Deckel
+		// abschnitt. Unbekannt/fehlend => other, nie stop.
+		'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+	);
+}
+
+/**
+ * Direct Anthropic call (fallback when relay unavailable).
+ *
+ * @param array  $messages Messages.
+ * @param string $model    Model id.
+ * @param array  $args     max_tokens, temperature, timeout.
+ * @return array{ok:bool,content?:string,error?:string,raw?:string,via?:string}
+ */
+function wi_ai_anthropic_chat_direct( $messages, $model, $args = array() ) {
+	$key = wi_ai_server_anthropic_key();
+	if ( '' === $key ) {
+		return array( 'ok' => false, 'error' => 'anthropic_key_missing', 'via' => 'direct' );
+	}
+
+	$system        = '';
+	$anth_messages = array();
+	foreach ( (array) $messages as $m ) {
+		$role = isset( $m['role'] ) ? (string) $m['role'] : 'user';
+		$text = isset( $m['content'] ) ? (string) $m['content'] : '';
+		if ( 'system' === $role ) {
+			$system .= ( '' === $system ? '' : "\n\n" ) . $text;
+			continue;
+		}
+		if ( 'assistant' !== $role ) {
+			$role = 'user';
+		}
+		$anth_messages[] = array(
+			'role'    => $role,
+			'content' => $text,
+		);
+	}
+	if ( empty( $anth_messages ) ) {
+		$anth_messages[] = array(
+			'role'    => 'user',
+			'content' => $system ? $system : 'Respond with valid JSON only.',
+		);
+		$system = '';
+	}
+
+	$body = array(
+		'model'      => (string) $model,
+		'max_tokens' => max( 1, isset( $args['max_tokens'] ) ? (int) $args['max_tokens'] : 2000 ),
+		'messages'   => $anth_messages,
+	);
+	if ( '' !== $system ) {
+		$body['system'] = $system;
+	}
+	if ( ! wi_ai_chat_omit_temperature( '', (string) $model ) && isset( $args['temperature'] ) ) {
+		$body['temperature'] = (float) $args['temperature'];
+	}
+
+	$response = wp_remote_post(
+		'https://api.anthropic.com/v1/messages',
+		array(
+			'headers' => array(
+				'x-api-key'         => $key,
+				'anthropic-version' => '2023-06-01',
+				'Content-Type'      => 'application/json',
+			),
+			'body'    => wp_json_encode( $body ),
+			'timeout' => isset( $args['timeout'] ) ? (int) $args['timeout'] : 120,
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		return array( 'ok' => false, 'error' => $response->get_error_message(), 'via' => 'direct' );
+	}
+
+	$raw  = wp_remote_retrieve_body( $response );
+	$data = json_decode( $raw, true );
+	if ( isset( $data['error'] ) ) {
+		$msg = is_array( $data['error'] ) && isset( $data['error']['message'] ) ? $data['error']['message'] : 'Unknown error';
+		return array( 'ok' => false, 'error' => $msg, 'raw' => $raw, 'via' => 'direct' );
+	}
+
+	$text = '';
+	if ( isset( $data['content'] ) && is_array( $data['content'] ) ) {
+		foreach ( $data['content'] as $block ) {
+			if ( is_array( $block ) && isset( $block['type'], $block['text'] ) && 'text' === $block['type'] ) {
+				$text .= (string) $block['text'];
+			}
+		}
+	}
+	if ( '' === $text ) {
+		return array( 'ok' => false, 'error' => 'Invalid API response.', 'raw' => $raw, 'via' => 'direct' );
+	}
+
+	return array(
+		'ok'      => true,
+		'content' => $text,
+		'raw'     => $raw,
+		'model'   => $model,
+		'via'     => 'direct',
+	);
+}
+
+/**
+ * Direct Perplexity call (fallback).
+ *
+ * @param array  $messages Messages.
+ * @param string $model    sonar|sonar-pro.
+ * @param array  $args     max_tokens, temperature, timeout.
+ * @param string $api_key  Bearer key.
+ * @return array{ok:bool,content?:string,error?:string,raw?:string,via?:string}
+ */
+function wi_ai_perplexity_chat_direct( $messages, $model, $args, $api_key ) {
+	$api_key = (string) $api_key;
+	if ( '' === $api_key ) {
+		return array( 'ok' => false, 'error' => 'perplexity_key_missing', 'via' => 'direct' );
+	}
+
+	$response = wp_remote_post(
+		'https://api.perplexity.ai/chat/completions',
+		array(
+			'headers' => array(
+				'Authorization' => 'Bearer ' . $api_key,
+				'Content-Type'  => 'application/json',
+			),
+			'body'    => wp_json_encode(
+				array(
+					'model'       => (string) $model,
+					'messages'    => array_values( (array) $messages ),
+					'temperature' => isset( $args['temperature'] ) ? (float) $args['temperature'] : 0.5,
+					'max_tokens'  => max( 1, isset( $args['max_tokens'] ) ? (int) $args['max_tokens'] : 2000 ),
+				)
+			),
+			'timeout' => isset( $args['timeout'] ) ? (int) $args['timeout'] : 120,
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		return array( 'ok' => false, 'error' => $response->get_error_message(), 'via' => 'direct' );
+	}
+
+	$raw  = wp_remote_retrieve_body( $response );
+	$data = json_decode( $raw, true );
+	if ( isset( $data['error'] ) ) {
+		$msg = is_array( $data['error'] ) && isset( $data['error']['message'] ) ? $data['error']['message'] : 'Unknown error';
+		return array( 'ok' => false, 'error' => $msg, 'raw' => $raw, 'via' => 'direct' );
+	}
+	if ( ! isset( $data['choices'][0]['message']['content'] ) ) {
+	 return array( 'ok' => false, 'error' => 'Invalid API response.', 'raw' => $raw, 'via' => 'direct' );
+	}
+
+	return array(
+		'ok'      => true,
+		'content' => (string) $data['choices'][0]['message']['content'],
+		'raw'     => $raw,
+		'model'   => $model,
+		'via'     => 'direct',
+	);
+}
+
+/**
+ * Whether any AI path is ready (relay or direct keys).
+ *
+ * @return bool
+ */
+function wi_ai_provider_paths_ready() {
+	if ( wi_ai_node_relay_enabled() ) {
+		$health = wi_ai_node_relay_health();
+		if ( ! empty( $health['available'] ) ) {
+			return true;
+		}
+	}
+	if ( function_exists( 'wi_ai_resolve_credentials' ) ) {
+		$creds = wi_ai_resolve_credentials();
+		if ( ! empty( $creds['ready'] ) && ! empty( $creds['key'] ) ) {
+			return true;
+		}
+	}
+	if ( '' !== wi_ai_server_anthropic_key() ) {
+		return true;
+	}
+	return false;
+}
+

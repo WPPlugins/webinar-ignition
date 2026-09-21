@@ -58,21 +58,6 @@ function webinarignition_display_color($num, $data, $title, $id, $help, $placeho
 }
 
 /**
- * Pickadate.js display format for a single storage layout (no weekday tokens — those break parsing).
- *
- * @param string $storage_format PHP DateTime::createFromFormat pattern for the stored value (e.g. m-d-Y, Y-m-d).
- * @return string Pickadate format string.
- */
-function webinarignition_admin_pickadate_display_format_for_storage( $storage_format ) {
-	$storage_format = is_string( $storage_format ) ? trim( $storage_format ) : '';
-	if ( 'Y-m-d' === $storage_format ) {
-		return 'yyyy-mm-dd';
-	}
-	// Default: live webinar + notification dates use m-d-Y in DB / POST (see callback2 webinar_date_submit).
-	return 'mm-dd-yyyy';
-}
-
-/**
  * Displays an HTML5 date picker (type="date").
  *
  * The browser always sends Y-m-d; callback2 normalises to the DB storage format (m-d-Y).
@@ -221,12 +206,30 @@ function get_webinar_registration_pages($webinar_id) {
     );
 
     $pages = new WP_Query($args);
-    
-    if ($pages->have_posts()) {
+
+    if ( ! $pages->have_posts() ) {
+        return array(); // Return empty array instead of false for consistency
+    }
+
+    // A page carrying webinarignitionx_webinar_id is not automatically a registration page —
+    // thank-you and closed/ended pages share the same campaign link. wi_page_role() is the
+    // single source of truth for that distinction (inc/wi-participant-urls.php). A page whose
+    // role cannot be determined yet stays in the list instead of being silently hidden.
+    if ( ! function_exists( 'wi_page_role' ) ) {
         return $pages->posts; // Returns array of WP_Post objects
     }
-    
-    return array(); // Return empty array instead of false for consistency
+    $filtered = array();
+    foreach ( $pages->posts as $page ) {
+        if ( ! ( $page instanceof WP_Post ) ) {
+            continue;
+        }
+        $role = wi_page_role( $page->ID );
+        if ( in_array( $role, array( 'thankyou', 'closed' ), true ) ) {
+            continue;
+        }
+        $filtered[] = $page;
+    }
+    return $filtered;
 }
 
 function get_webinar_thank_you_pages($webinar_id) {
@@ -487,6 +490,15 @@ function webinarignition_get_select_weekdays_options($id, $weekdays, $template)
 		'sun' => __('Sunday', 'webinar-ignition'),
 	);
 
+	// PHP 8 (#A1285): in_array() with a non-array haystack is a TypeError, not a warning.
+	// A weekday slot that was never filled stores '' — not false — so this guard missed it
+	// and the whole dashboard render aborted mid-page: CTA settings, tracking and the
+	// editor below simply never appeared, and every button on the page looked dead.
+	if ( ! is_array( $weekdays ) ) {
+		$weekdays = ( '' === $weekdays || null === $weekdays || false === $weekdays )
+			? array()
+			: array_values( array_filter( array_map( 'trim', explode( ',', (string) $weekdays ) ), 'strlen' ) );
+	}
 	if (false === $weekdays) {
 		$weekdays = array();
 	}
@@ -658,6 +670,42 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 		$data = array( absint( $webinar_data->custom_thankyou_page ) );
 	}
 	if ('custom_registration_page' === $id) {
+		// A thank-you or "webinar closed" page is not a registration template, so it does not
+		// belong in this picker or in the selected rows. Same role source and same restraint as
+		// the checklist panel (wi_get_campaign_registration_page_posts() in
+		// inc/wi-admin-zero-tech.php): only a positively proven thankyou/closed page is removed.
+		// "unknown" means nothing was found, never "not a registration page"; "room" is a real
+		// registration page on HC one-pagers; a mixed reg+ty page must stay visible so it can be
+		// repaired. All three stay — removing them would move the participant URL.
+		if ( function_exists( 'wi_admin_page_role_memo' ) ) {
+			$wi_role_ids = array_values( array_filter( array_map( 'absint', array_merge( array_keys( (array) $options ), (array) $data ) ) ) );
+			if ( ! empty( $wi_role_ids ) ) {
+				// One meta query instead of one per page: tab9 hands over ~200 pages and
+				// UI/app/tab9.php fetches them with update_post_meta_cache => false.
+				update_meta_cache( 'post', $wi_role_ids );
+			}
+			$wi_is_not_reg_page = function ( $page_id ) {
+				$page_id = absint( $page_id );
+				if ( $page_id < 1 ) {
+					return false;
+				}
+				if ( function_exists( 'wi_page_content_is_mixed_reg_ty' ) && wi_page_content_is_mixed_reg_ty( $page_id ) ) {
+					return false;
+				}
+				$role = wi_admin_page_role_memo( $page_id );
+				return ( 'thankyou' === $role || 'closed' === $role );
+			};
+			foreach ( array_keys( (array) $options ) as $wi_option_id ) {
+				if ( $wi_is_not_reg_page( $wi_option_id ) ) {
+					unset( $options[ $wi_option_id ] );
+				}
+			}
+			foreach ( $data as $wi_data_key => $wi_data_id ) {
+				if ( $wi_is_not_reg_page( $wi_data_id ) ) {
+					unset( $data[ $wi_data_key ] );
+				}
+			}
+		}
 		$icon = 'icon-calendar';
 		$view_label = __('Preview Registration Page', 'webinar-ignition');
 		$name      .= '[]';
@@ -892,8 +940,9 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 							} else {
 								$_wi_ty_linked_preview_url = add_query_arg(
 									array(
-										'preview' => 'true',
-										'lid'     => '[lead_id]',
+										'thankyou' => '',
+										'preview'  => 'true',
+										'lid'      => '[lead_id]',
 									),
 									get_permalink( $_wi_ty_linked_id )
 								);
@@ -907,8 +956,9 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 						} elseif ( $_wi_def_ty_id > 0 ) {
 							$_wi_def_ty_preview_url = add_query_arg(
 								array(
-									'preview' => 'true',
-									'lid'     => '[lead_id]',
+									'thankyou' => '',
+									'preview'  => 'true',
+									'lid'      => '[lead_id]',
 								),
 								get_permalink( $_wi_def_ty_id )
 							);
@@ -1051,7 +1101,7 @@ function webinarignition_display_template_dropdown_options($webinar_data, $num, 
 						data-wi-msg=""
 						data-edit-url=""
 						data-view-url=""
-						title="<?php esc_attr_e( 'A selected page is missing a required WebinarIgnition shortcode — click for details', 'webinar-ignition' ); ?>"
+						title="<?php esc_attr_e( 'A selected page is missing a required WebinarIgnition shortcode. Click for details', 'webinar-ignition' ); ?>"
 					>
 						<i class="icon-warning-sign icon-large"></i>
 					</button>

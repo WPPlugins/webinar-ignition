@@ -66,7 +66,7 @@ function wi_sc_admin_notice_frontend_banner() {
 	if ( function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $post_id, $from_sc ) ) {
 		return;
 	}
-	echo '<div class="wi-sc-unlinked-admin-notice" style="position:fixed;bottom:0;left:0;right:0;z-index:999999;background:#b45309;color:#fff;padding:10px 16px;font-size:14px;text-align:center;">'
+	echo '<div class="wi-sc-unlinked-admin-notice" style="position:fixed;bottom:0;left:0;right:0;z-index:var(--wi-z-notice,99900);background:#b45309;color:#fff;padding:10px 16px;font-size:14px;text-align:center;">'
 		. esc_html__( 'WebinarIgnition: This page has WI shortcodes but is not linked on the campaign dashboard.', 'webinar-ignition' )
 		. '</div>';
 }

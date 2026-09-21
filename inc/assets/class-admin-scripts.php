@@ -61,64 +61,19 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 		 * insert the exact tokens the mail / CTA engine expects.
 		 */
 		private function webinarignition_get_merge_tag_items( $webinar ) {
-			$fields_array = array(
-				array( 'text' => __( 'Webinar join button', 'webinar-ignition' ), 'value' => '{LINK}' ),
-				array( 'text' => __( 'Join button (custom label)', 'webinar-ignition' ), 'value' => '{LINK:Join now}' ),
-				array( 'text' => __( 'Webinar URL', 'webinar-ignition' ), 'value' => '{WEBINARURL}' ),
-				array( 'text' => __( 'Webinar Description', 'webinar-ignition' ), 'value' => '{WEBINARDESC}' ),
-				array( 'text' => __( 'Date', 'webinar-ignition' ), 'value' => '{DATE}' ),
-				array( 'text' => __( 'Title', 'webinar-ignition' ), 'value' => '{TITLE}' ),
-				array( 'text' => __( 'Host', 'webinar-ignition' ), 'value' => '{HOST}' ),
-				array( 'text' => __( 'Full Name', 'webinar-ignition' ), 'value' => '{FULLNAME}' ),
-			);
-			if ( ! is_object( $webinar ) || empty( $webinar->ar_fields_order ) || ! is_array( $webinar->ar_fields_order ) ) {
-				return $fields_array;
-			}
-			foreach ( $webinar->ar_fields_order as $_field ) {
-				switch ( $_field ) {
-					case 'ar_name':
-						$fields_array[] = array( 'text' => __( 'First Name', 'webinar-ignition' ), 'value' => '{FIRSTNAME}' );
-						break;
-					case 'ar_lname':
-						$fields_array[] = array( 'text' => __( 'Last Name', 'webinar-ignition' ), 'value' => '{LASTNAME}' );
-						break;
-					case 'ar_email':
-						$fields_array[] = array( 'text' => __( 'Email Address', 'webinar-ignition' ), 'value' => '{EMAIL}' );
-						break;
-					case 'ar_phone':
-						$fields_array[] = array( 'text' => __( 'Phone No', 'webinar-ignition' ), 'value' => '{PHONENUM}' );
-						break;
-					case 'ar_salutation':
-						$fields_array[] = array( 'text' => __( 'Title/Salutation', 'webinar-ignition' ), 'value' => '{SALUTATION}' );
-						break;
-					case 'ar_reason':
-						$fields_array[] = array( 'text' => __( 'Participation Reason', 'webinar-ignition' ), 'value' => '{REASON}' );
-						break;
-					case 'ar_custom_1':
-					case 'ar_custom_2':
-					case 'ar_custom_3':
-					case 'ar_custom_4':
-					case 'ar_custom_5':
-					case 'ar_custom_6':
-					case 'ar_custom_7':
-					case 'ar_custom_15':
-					case 'ar_custom_16':
-					case 'ar_custom_17':
-					case 'ar_custom_18':
-						$index          = str_replace( 'ar_custom_', '', $_field );
-						$fields_array[] = array( 'text' => sprintf( __( 'Custom Field %s', 'webinar-ignition' ), $index ), 'value' => '{Custom Field' . $index . '}' );
-						break;
-					default:
-						break;
-				}
-			}
-			return $fields_array;
+			// Grouped list from the one shared source (wi_merge_tag_dropdown_items) so the
+			// date tags {DATE_ONLY}/{TIME}/{TZ}/{CALENDAR} appear here too. Default 'mail'
+			// context: this one payload feeds the mail editors AND the CTA/Auto-Action editor
+			// on the same dashboard screen — the JS CTA readers (webinarignition-live-cta-manager.js,
+			// wi-rich-text-lite.js, wi-shared-editor.js) filter the mail_only group out for the
+			// 'cta' profile client-side (Tobias 2026-09-15: no date tags in in-webinar CTAs).
+			return wi_merge_tag_dropdown_items( $webinar );
 		}
 
 		public function scripts() {
 			$pluginName = 'webinarignition';
 			$screen = get_current_screen();
-			// Avoid loading editor, pickers, media stack on Plugins, Posts, Site Health, etc. (#A127 wp-admin perf).
+			// Avoid loading editor, media stack on Plugins, Posts, Site Health, etc. (#A127 wp-admin perf).
 			if ( ! $screen instanceof WP_Screen || strpos( $screen->id, 'webinarignition' ) === false ) {
 				return;
 			}
@@ -132,63 +87,32 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 
 			$wi_is_dashboard     = ( $screen instanceof WP_Screen && 'toplevel_page_webinarignition-dashboard' === $screen->id );
 			$wi_tab              = isset( $_GET['wi_tab'] ) ? sanitize_key( wp_unslash( $_GET['wi_tab'] ) ) : '';
-			$wi_needs_picker     = (
-				! $wi_is_dashboard
-				|| isset( $_GET['create'] )
-				|| in_array( $wi_tab, array( 'tab3', 'tab5' ), true )
-			);
 			$wi_use_lite_editor  = function_exists( 'wi_editor_host_prefers_lite' ) && wi_editor_host_prefers_lite();
+			$wi_dashboard_has_id = ( $wi_is_dashboard && ! empty( $_GET['id'] ) );
+			// Campaign editor: always enqueue TinyMCE stack so Emails / Custom CSS tabs can init
+			// without a full-page reload to ?wi_editor=1 (lazy init still gates TinyMCE create).
 			$wi_needs_shared_editor = (
 				! $wi_is_dashboard
 				|| $wi_use_lite_editor
+				|| $wi_dashboard_has_id
 				|| ( isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) )
 				|| in_array( $wi_tab, array( 'tab3', 'tab5', 'tab6', 'tab8' ), true )
 			);
 
 			wp_enqueue_script('jquery-ui-tooltip');
-			wp_register_script(
-				'picker-js',
-				WEBINARIGNITION_URL . 'inc/js/picker.js',
-				array('jquery'),
-				WEBINARIGNITION_VERSION,
-				true
-			);
-			wp_register_script(
-				'picker-date-js',
-				WEBINARIGNITION_URL . 'inc/js/picker.date.js',
-				array('jquery', 'picker-js'),
-				WEBINARIGNITION_VERSION,
-				true
-			);
-			wp_register_script(
-				'picker-time-js',
-				WEBINARIGNITION_URL . 'inc/js/picker.time.js',
-				array('jquery', 'picker-js'),
-				WEBINARIGNITION_VERSION,
-				true
-			);
-			if ( $wi_needs_picker ) {
-				wp_enqueue_script( 'picker-js' );
-				wp_enqueue_script( 'picker-date-js' );
-				wp_enqueue_script( 'picker-time-js' );
-			}
-			wp_enqueue_script(
-				'jstz-js',
-				WEBINARIGNITION_URL . 'inc/js/tz.js',
-				array('jquery'),
-				WEBINARIGNITION_VERSION,
-				true
-			);
+			// #A1215: timezone search (dashboard + create screen) — jQuery UI Autocomplete is
+			// bundled with WordPress core (no extra download); loaded on every WI admin screen
+			// like jquery-ui-tooltip above, since the timezone fields can appear on more than
+			// one tab (tab1, tab3, create).
+			wp_enqueue_script('jquery-ui-autocomplete');
 
+			// #WP-WAY (AGENTS §34): jstz-js (inc/js/tz.js, jstimezonedetect 2012) entfernt —
+			// admin-dashboard.js ermittelt die Zeitzone über Intl.DateTimeFormat, das jstz-Global
+			// wird nirgends mehr aufgerufen (einziger Consumer war Z.3842 in admin-dashboard.js).
 			$wi_admin_script_deps = array(
 				'jquery',
 				'jquery-ui-sortable',
-				'jstz-js',
 			);
-			if ( $wi_needs_picker ) {
-				$wi_admin_script_deps[] = 'picker-date-js';
-				$wi_admin_script_deps[] = 'picker-time-js';
-			}
 
 			wp_register_script(
 				'webinarignition-admin',
@@ -204,11 +128,36 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				WEBINARIGNITION_VERSION,
 				true
 			);
-			wp_enqueue_script( 'webinarignition-admin-custom-js', WEBINARIGNITION_URL . 'inc/js/webinarignition-admin-custom.js', array( 'webinarignition-admin-two' ), wi_asset_version( 'inc/js/webinarignition-admin-custom.js' ), true );
+			wp_enqueue_script( 'webinarignition-admin-custom-js', WEBINARIGNITION_URL . 'inc/js/webinarignition-admin-custom.js', array( 'webinarignition-admin', 'webinarignition-admin-two' ), wi_asset_version( 'inc/js/webinarignition-admin-custom.js' ), true );
+
+			// Short-link QR next to the invitation texts (Overview tab). Vendor: qrcode-generator
+			// (MIT, assets/vendor/qrcode-generator/qrcode.js) — builds a real vector SVG in the browser.
+			if ( $wi_dashboard_has_id ) {
+				wp_enqueue_script(
+					'wi-qrcode-generator',
+					WEBINARIGNITION_URL . 'assets/vendor/qrcode-generator/qrcode.js',
+					array(),
+					wi_asset_version( 'assets/vendor/qrcode-generator/qrcode.js' ),
+					true
+				);
+				wp_enqueue_script(
+					'wi-short-link-qr',
+					WEBINARIGNITION_URL . 'assets/wi-short-link-qr.js',
+					array( 'wi-qrcode-generator' ),
+					wi_asset_version( 'assets/wi-short-link-qr.js' ),
+					true
+				);
+			}
 			// A246 — AR connection test + lead transfer mode AJAX config.
+			// Target `webinarignition-admin`, not `webinarignition-admin-two`: on the dashboard the
+			// heavy admin-two is replaced by a lazy loader (#PERF, wi-admin-functions.php
+			// webinarignition_maybe_lazy_admin_two) that injects admin-two as a dynamic <script>
+			// tag, so a wp_localize_script attached to that handle is never printed. Both consumers
+			// (the server-test handler in webinarignition-webinar.js and the modal flow in admin-two)
+			// read the global anyway, so pin the config to the always-present admin handle.
 			$_wi_a246_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
 			wp_localize_script(
-				'webinarignition-admin-two',
+				'webinarignition-admin',
 				'wiArTestCfg',
 				array(
 					'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
@@ -217,11 +166,22 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				)
 			);
 			wp_localize_script(
-				'webinarignition-admin-two',
+				'webinarignition-admin',
 				'wiSaveModeCfg',
 				array(
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce'   => wp_create_nonce( 'wi_save_lead_transfer_mode' ),
+				)
+			);
+			// Edit-Lock (Ziel D): the editor posts its dirty state so the MCP/kernel can ask
+			// instead of clobbering unsaved changes.
+			wp_localize_script(
+				'webinarignition-admin',
+				'wiEditLockCfg',
+				array(
+					'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
+					'nonce'     => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+					'webinarId' => $_wi_a246_id,
 				)
 			);
 			$_wi_100ms_snapshot = array();
@@ -231,17 +191,23 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					$_wi_100ms_snapshot = $_wi_100ms_campaign->wi_100ms_template_details_snapshot;
 				}
 			}
-			wp_localize_script(
-				'webinarignition-admin-custom-js',
-				'wi_admin_100ms_ajax',
-				array(
+			$_wi_100ms_creds = function_exists( 'wi_100ms_get_app_credentials' ) ? wi_100ms_get_app_credentials() : array( 'access_key' => '', 'app_secret' => '' );
+			wp_add_inline_script(
+				'webinarignition-admin',
+				'var wi_admin_100ms_ajax = ' . wp_json_encode(
+					array(
 					'url'   => admin_url( 'admin-ajax.php' ),
 					'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
 				'template_details_cache' => get_option( 'wi_100ms_template_details_cache', array() ),
 				'template_details_snapshot' => $_wi_100ms_snapshot,
+				'max_rooms'     => function_exists( 'wi_100ms_max_language_rooms' ) ? wi_100ms_max_language_rooms() : 24,
+				'soft_advisory' => function_exists( 'wi_100ms_language_rooms_soft_advisory' ) ? wi_100ms_language_rooms_soft_advisory() : 12,
+				'developer_url' => class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::get_100ms_developer_dashboard_url() : 'https://dashboard.100ms.live/developer',
+				'has_app_credentials' => '' !== $_wi_100ms_creds['access_key'] && '' !== $_wi_100ms_creds['app_secret'],
 					'i18n'  => array(
 						'token_expired'      => esc_html__( 'Token expired. Generate a new management token and paste it above.', 'webinar-ignition' ),
 						'developer_link'     => esc_html__( '100ms developer dashboard', 'webinar-ignition' ),
+						/* translators: %d: number of templates */
 						'loaded_templates'   => esc_html__( 'Loaded %d template(s).', 'webinar-ignition' ),
 					'token_optional_hint' => esc_html__( 'Saved template and subdomain stay active without a valid token. Paste a fresh token only to load templates or create a new room.', 'webinar-ignition' ),
 						'no_templates'       => esc_html__( 'No templates returned. Check your 100ms account or token.', 'webinar-ignition' ),
@@ -249,7 +215,8 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 						'mode_conference'    => esc_html__( 'Conference-style', 'webinar-ignition' ),
 						'mode_webinar'       => esc_html__( 'Webinar-style', 'webinar-ignition' ),
 						'mode_unknown'       => esc_html__( 'Unknown style', 'webinar-ignition' ),
-						'template_mode_line' => esc_html__( 'Template: %1$s — detected: %2$s', 'webinar-ignition' ),
+						/* translators: %1$s: template name, %2$s: detected value */
+						'template_mode_line' => esc_html__( 'Template: %1$s: detected: %2$s', 'webinar-ignition' ),
 						'role_view_only'     => esc_html__( 'View-only', 'webinar-ignition' ),
 						'role_poll_write'    => esc_html__( 'Poll write', 'webinar-ignition' ),
 						'role_host'          => esc_html__( 'Host', 'webinar-ignition' ),
@@ -260,16 +227,48 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 						'chat_expected_yes'  => esc_html__( 'Yes', 'webinar-ignition' ),
 						'chat_expected_no'   => esc_html__( 'No', 'webinar-ignition' ),
 						'chat_expected_unclear' => esc_html__( 'Unclear', 'webinar-ignition' ),
-						'join_roles_hms_note' => esc_html__( 'Publish and devices are set in the 100ms template — WebinarIgnition only assigns role names.', 'webinar-ignition' ),
+						'join_roles_hms_note' => esc_html__( 'Publish and devices are set in the 100ms template. WebinarIgnition only assigns role names.', 'webinar-ignition' ),
 					'join_roles_help'    => esc_html__( 'Choose which 100ms template roles WordPress admins and participants use when joining the live room.', 'webinar-ignition' ),
 					'join_role_admin_label' => esc_html__( 'Admin join role', 'webinar-ignition' ),
 					'join_role_participant_label' => esc_html__( 'Participant join role', 'webinar-ignition' ),
 					'chat_explainer'     => esc_html__(
-							'100ms templates do not include a separate chat setting. Chat in the live room follows each role\'s publish and permission flags — use the Chat column below when picking language-stream roles.',
+							'100ms templates do not include a separate chat setting. Chat in the live room follows each role\'s publish and permission flags. Use the Chat column below when picking language-stream roles.',
 							'webinar-ignition'
 						),
+						// P91 #A1071: token exp badge, inline room create, add/remove rows.
+						'token_expired_badge' => esc_html__( 'Token expired. Paste a fresh token to load templates or create rooms.', 'webinar-ignition' ),
+						/* translators: %s: token expiry date */
+						'token_valid_until'   => esc_html__( 'Token valid until %s.', 'webinar-ignition' ),
+						'token_no_exp'        => esc_html__( 'Token has no expiry date.', 'webinar-ignition' ),
+						'status_ready'        => esc_html__( 'Ready', 'webinar-ignition' ),
+						'status_pending'      => esc_html__( 'Setup needed', 'webinar-ignition' ),
+						'row_default'         => esc_html__( 'Default stream', 'webinar-ignition' ),
+						'row_label'           => esc_html__( 'Room label', 'webinar-ignition' ),
+						'row_code'            => esc_html__( 'Code', 'webinar-ignition' ),
+						'row_role'            => esc_html__( 'Template role (optional)', 'webinar-ignition' ),
+						'row_status'          => esc_html__( 'Status', 'webinar-ignition' ),
+						'room_ready'          => esc_html__( 'Room ready', 'webinar-ignition' ),
+						'no_room_yet'         => esc_html__( 'No room yet', 'webinar-ignition' ),
+						'remove_room'         => esc_html__( 'Remove', 'webinar-ignition' ),
+						'remove_confirm'      => esc_html__( 'Remove this room row?', 'webinar-ignition' ),
+						/* translators: %d: maximum number of rooms */
+						'add_room_advisory'   => esc_html__( 'Around %d rooms is a practical maximum to manage live.', 'webinar-ignition' ),
+						/* translators: %d: maximum number of rooms */
+						'max_rooms_reached'   => esc_html__( 'Maximum number of rooms reached (%d).', 'webinar-ignition' ),
+						'create_confirm'      => esc_html__( 'Create 100ms rooms and join codes now?', 'webinar-ignition' ),
+						'recreate_confirm'    => esc_html__( 'Recreate all 100ms rooms now? Existing room links will stop working after this.', 'webinar-ignition' ),
+						'creating'            => esc_html__( 'Creating rooms...', 'webinar-ignition' ),
+						'create_done'         => esc_html__( 'Rooms created.', 'webinar-ignition' ),
+						'create_failed'       => esc_html__( 'Could not create rooms.', 'webinar-ignition' ),
+						'notice_token_failed' => esc_html__( '100ms rejected the management token. Paste a fresh token and create rooms again.', 'webinar-ignition' ),
+						/* translators: %d: number of rooms created */
+						'notice_created'      => esc_html__( '%d new 100ms room(s) created and codes stored.', 'webinar-ignition' ),
+						/* translators: %s: room code(s) */
+						'notice_missing'      => esc_html__( 'Still missing a 100ms room and codes: %s.', 'webinar-ignition' ),
 					),
-				)
+					)
+				) . ';',
+				'before'
 			);
 			
 
@@ -294,7 +293,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 							'palette'          => function_exists( 'wi_email_get_site_editor_palette' ) ? wi_email_get_site_editor_palette() : array(),
 							'sync_enabled'     => function_exists( 'wi_email_sync_site_editor_colors_enabled' ) ? wi_email_sync_site_editor_colors_enabled() : false,
 							'site_editor_url'  => function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : '',
-							'sync_paused_text' => esc_attr__( 'Manual edit — sync paused.', 'webinar-ignition' ),
+							'sync_paused_text' => esc_attr__( 'Manual edit: sync paused.', 'webinar-ignition' ),
 							'apply_action'     => 'wi_email_apply_site_editor_colors',
 						),
 					),
@@ -315,12 +314,42 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				'webinars_list' => admin_url( 'admin.php?page=webinarignition-dashboard' ),
 			);
 
+			$privacy_policy_link    = get_privacy_policy_url();
+			wp_localize_script(
+				'webinarignition-admin',
+				'webinarignitionTranslations',
+				array(
+					'wpMediaImgTitle'           => __( 'Insert image', 'webinar-ignition' ),
+					'wpMediaImgButtonText'      => __( 'Use this image', 'webinar-ignition' ),
+					'noPhotoYet'                => __( 'No photo yet', 'webinar-ignition' ),
+					'wpMediaVidTitle'           => __( 'Insert video', 'webinar-ignition' ),
+					'wpMediaVidButtonText'      => __( 'Use this video', 'webinar-ignition' ),
+					'someWrong'                 => __( 'Something went wrong', 'webinar-ignition' ),
+					'monthsArray'               => WiDateHelpers::webinarignition_get_locale_months(),
+					'weekdaysFull'              => WiDateHelpers::webinarignition_get_locale_days(),
+					'weekdaysShort'             => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
+					'today'                     => __( 'Today', 'webinar-ignition' ),
+					'clear'                     => __( 'clear', 'webinar-ignition' ),
+					'close'                     => __( 'close', 'webinar-ignition' ),
+					/* translators: Keep the translation neutral (neither formal nor informal). */
+					'mailingList'               => __( 'Addition to mailing list requested', 'webinar-ignition' ),
+					'privacyPolicy'             => sprintf(
+						/* translators: %s: Privacy Policy link */
+						__( '<a href="%s" target="_blank">Privacy Policy</a> read', 'webinar-ignition' ),
+						esc_url_raw( $privacy_policy_link )),
+					/* translators: Keep the translation neutral (neither formal nor informal). */
+					'termsAndConditions'        => __( '<a href="https://example.com" target="_blank">Terms and Conditions</a> accepted', 'webinar-ignition' ),
+					'ajax_nonce'                => wp_create_nonce( 'webinarignition_ajax_nonce' )
+				)
+			);
+
 			if ( $screen instanceof WP_Screen && 'toplevel_page_webinarignition-dashboard' === $screen->id && ! empty( $_GET['id'] ) ) {
 				$webinar_id     = absint( sanitize_text_field($_GET['id'] ));
 				$webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
 				$webinar   = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 				$webinar_params = '?register-now&n=FIRSTNAME';
-				foreach ( ( isset( $webinar->ar_fields_order ) && is_array( $webinar->ar_fields_order ) ? $webinar->ar_fields_order : array() ) as $_field ) {
+				$wi_ar_fields   = ( isset( $webinar->ar_fields_order ) && is_array( $webinar->ar_fields_order ) ) ? $webinar->ar_fields_order : array();
+				foreach ( $wi_ar_fields as $_field ) {
 					switch ( $_field ) {
 						case 'ar_lname':
 							$webinar_params .= '&ln=LASTNAME';
@@ -330,10 +359,10 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 							break;
 						case 'ar_salutation':
 							$webinar_params .= '&sal=TITLE';
-							break;	
+							break;
 						case 'ar_reason':
 							$webinar_params .= '&r=REASON';
-							break;	
+							break;
 						default:
 							break;
 					}
@@ -343,34 +372,6 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				$evergreen_param = $webinar_params;
 				$evergreen_param .= '&readonly=true';
 				$webinar_params .= '&readonly=true&login=true';
-				$privacy_policy_link    = get_privacy_policy_url();
-				wp_localize_script(
-					'webinarignition-admin',
-					'webinarignitionTranslations',
-					array(
-						'wpMediaImgTitle'           => __( 'Insert image', 'webinar-ignition' ),
-						'wpMediaImgButtonText'      => __( 'Use this image', 'webinar-ignition' ),
-						'wpMediaVidTitle'           => __( 'Insert video', 'webinar-ignition' ),
-						'wpMediaVidButtonText'      => __( 'Use this video', 'webinar-ignition' ),
-						'someWrong'                 => __( 'Something went wrong', 'webinar-ignition' ),
-						'monthsArray'               => WiDateHelpers::webinarignition_get_locale_months(),
-						'weekdaysFull'              => WiDateHelpers::webinarignition_get_locale_days(),
-						'weekdaysShort'             => WiDateHelpers::webinarignition_get_locale_weekday_abbrev(),
-						'today'                     => __( 'Today', 'webinar-ignition' ),
-						'clear'                     => __( 'clear', 'webinar-ignition' ),
-						'close'                     => __( 'close', 'webinar-ignition' ),
-						/* translators: Keep the translation neutral (neither formal nor informal). */
-						'mailingList'               => __( 'Addition to mailing list requested', 'webinar-ignition' ),
-						/* translators: Keep the translation neutral (neither formal nor informal). Append the privacy policy link. */
-						'privacyPolicy'             => sprintf(
-														/* translators: %s: Privacy Policy link */
-														__( '<a href="%s" target="_blank">Privacy Policy</a> read', 'webinar-ignition' ),
-														esc_url_raw( $privacy_policy_link )),
-						/* translators: Keep the translation neutral (neither formal nor informal). */
-						'termsAndConditions'        => __( '<a href="https://example.com" target="_blank">Terms and Conditions</a> accepted', 'webinar-ignition' ),
-						'ajax_nonce'                => wp_create_nonce( 'webinarignition_ajax_nonce' )
-					)
-				);
 				wp_add_inline_script( 'webinarignition-admin', 'var webinarignitiononeclickparama = ' . wp_json_encode( $webinar_params ) . ';', 'before' );
 				wp_add_inline_script( 'webinarignition-admin', 'var webinarignitionoegparama = ' . wp_json_encode( $evergreen_param ) . ';', 'before' );
 				$lead_timezone   = isset($webinar->lead_timezone) ? $webinar->lead_timezone : '';
@@ -469,8 +470,11 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 
 				'save_error' => esc_html__( 'Could not save settings.', 'webinar-ignition' ),
 
-				'reminder_title_format' => esc_html__( 'Reminder #%1$d — %2$s', 'webinar-ignition' ),
+				/* translators: %1$d: reminder number, %2$s: reminder suffix */
+				'reminder_title_format' => esc_html__( 'Reminder #%1$d: %2$s', 'webinar-ignition' ),
+				/* translators: %1$d: offset value, %2$s: time unit, %3$s: before/after live */
 				'offset_value_from_live' => esc_html__( '%1$d %2$s %3$s live', 'webinar-ignition' ),
+				/* translators: %1$s: offset value and unit, %2$s: before/after live */
 				'offset_parts_from_live' => esc_html__( '%1$s %2$s live', 'webinar-ignition' ),
 				'at_live_start' => esc_html__( 'at live start', 'webinar-ignition' ),
 				'before' => esc_html__( 'before', 'webinar-ignition' ),
@@ -490,7 +494,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 
 				'future_date_message_line_1' => esc_html__( 'You have changed the webinar date & time,', 'webinar-ignition' ),
 				
-				'invalid_json_alert_message' => esc_html__( 'Invalid JSON — cannot format.', 'webinar-ignition' ),
+				'invalid_json_alert_message' => esc_html__( 'Invalid JSON: cannot format.', 'webinar-ignition' ),
 				
 				'failed_read_alert_message' => esc_html__( 'Failed to read file.', 'webinar-ignition' ),
 
@@ -513,17 +517,26 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				/* translators: Inline confirmation after changing webinar status (Countdown/Live/Replay/Closed) */
 				'master_switch_status_saved' => esc_html__( 'Status updated and saved', 'webinar-ignition' ),
 				// A046 toast strings
-				'datetime_format_saved'      => esc_html__( 'Format saved — Dashboard shows:', 'webinar-ignition' ),
-				'event_datetime_saved'       => esc_html__( 'Event time saved — Display:', 'webinar-ignition' ),
+				'datetime_format_saved'      => esc_html__( 'Format saved: Dashboard shows:', 'webinar-ignition' ),
+				'event_datetime_saved'       => esc_html__( 'Event time saved, Display:', 'webinar-ignition' ),
 				'datetime_format_save_error' => esc_html__( 'Could not save format', 'webinar-ignition' ),
+				// A-i18n-dialogs: hard-coded alert()/confirm() dialog strings.
+				'select_file_first'          => esc_html__( 'Please select a file first.', 'webinar-ignition' ),
+				'map_csv_column_required'    => esc_html__( 'Please map at least one CSV column before importing.', 'webinar-ignition' ),
+				'map_email_column_required'  => esc_html__( 'Please map the E-Mail column before importing.', 'webinar-ignition' ),
+				'renotification_failed'      => esc_html__( 'Re-notification could not be started.', 'webinar-ignition' ),
+				'csv_preview_failed'         => esc_html__( 'Failed to preview CSV.', 'webinar-ignition' ),
+				'csv_import_failed'          => esc_html__( 'Failed to import CSV.', 'webinar-ignition' ),
+				/* translators: Prefix before a raw error message, e.g. "Error: Invalid phone number". Keep trailing space/punctuation. */
+				'error_prefix'               => esc_html__( 'Error: ', 'webinar-ignition' ),
 				)
 			);
 
-			$localizeable_data['eu_tz_identifiers'] = function_exists( 'webinarignition_get_eu_timezone_identifier_list' )
-				? array_values( webinarignition_get_eu_timezone_identifier_list() )
-				: array();
-			$localizeable_data['admin_eu_tz_hint_title'] = esc_html__( 'Webinar timezone: EU / EEA / UK / CH', 'webinar-ignition' );
-			$localizeable_data['admin_eu_tz_hint_text']  = esc_html__( 'Visitors may see EU-only registration fields based on their browser timezone, which can differ from this webinar timezone. Review Registration → Privacy Policy visibility, webhooks, and custom scripts for consent.', 'webinar-ignition' );
+			$localizeable_data['eu_tz_identifiers'] = function_exists( 'webinarignition_get_privacy_timezone_identifier_list' )
+				? array_values( webinarignition_get_privacy_timezone_identifier_list() )
+				: ( function_exists( 'webinarignition_get_eu_timezone_identifier_list' ) ? array_values( webinarignition_get_eu_timezone_identifier_list() ) : array() );
+			$localizeable_data['admin_eu_tz_hint_title'] = esc_html__( 'Privacy regions (EU/EEA/UK/CH, Brazil, Canada, US)', 'webinar-ignition' );
+			$localizeable_data['admin_eu_tz_hint_text']  = esc_html__( 'Visitors may see privacy-region registration fields based on their browser timezone, which can differ from this webinar timezone. Review Registration → Privacy Policy visibility, webhooks, and custom scripts for consent.', 'webinar-ignition' );
 
 			wp_localize_script(
 				'webinarignition-admin',
@@ -548,7 +561,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 			}
 			if (
 				'toplevel_page_webinarignition-dashboard' !== $screen->id
-				|| ( ! $wi_use_lite_editor && isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) )
+				|| $wi_needs_shared_editor
 			) {
 				wp_enqueue_editor();
 			}
@@ -559,7 +572,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				wp_enqueue_script(
 					'webinarignition-webinar',
 					WEBINARIGNITION_URL . 'assets/webinarignition-webinar.js',
-					array( 'jquery' ),
+					array( 'jquery', 'wi-moment-compat' ),
 					WEBINARIGNITION_VERSION,
 					array( 'in_footer' => true )
 				);
@@ -576,11 +589,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				'wi-admin-zero-tech',
 				".editTop .toggle-switchy > input + .toggle:before {content:'" . $wi_status_published_label . "';}.editTop .toggle-switchy > input + .toggle:after {content:'" . $wi_status_draft_label . "';}"
 			);
-				$wi_dashboard_script_deps = array( 'jquery', 'jstz-js' );
-				if ( $wi_needs_picker ) {
-					$wi_dashboard_script_deps[] = 'picker-date-js';
-					$wi_dashboard_script_deps[] = 'picker-time-js';
-				}
+				$wi_dashboard_script_deps = array( 'jquery', 'jquery-ui-autocomplete', 'wi-moment-compat' );
 				if ( $wi_needs_shared_editor ) {
 					$wi_dashboard_script_deps[] = 'wi-shared-editor';
 				}
@@ -591,20 +600,27 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					WEBINARIGNITION_VERSION,
 					array( 'in_footer' => true )
 				);
+				// A1110/P2: wiEnsureWpEditorStack() reads wpEditorLoader but the key was never
+				// localized, so it always fell through without loading the WP editor stack.
+				$wi_editor_loader_src = '';
+				$wi_core_scripts      = wp_scripts();
+				if ( isset( $wi_core_scripts->registered['editor'] ) && ! empty( $wi_core_scripts->registered['editor']->src ) ) {
+					$wi_editor_loader_src = $wi_core_scripts->registered['editor']->src;
+				}
+				if ( '' === $wi_editor_loader_src ) {
+					$wi_editor_loader_src = admin_url( 'js/editor.js' );
+				}
+
 				wp_localize_script(
 					'webinarignition-admin-dashboard',
 					'wiLazyAssets',
 					array(
-						'pickerJs'      => WEBINARIGNITION_URL . 'inc/js/picker.js',
-						'pickerDateJs'  => WEBINARIGNITION_URL . 'inc/js/picker.date.js',
-						'pickerTimeJs'  => WEBINARIGNITION_URL . 'inc/js/picker.time.js',
-						'pickerVersion' => WEBINARIGNITION_VERSION,
+						'wpEditorLoader' => $wi_editor_loader_src,
 						'richTextLiteJs' => WEBINARIGNITION_URL . 'assets/wi-rich-text-lite.js',
 						'richTextLiteCss' => WEBINARIGNITION_URL . 'css/wi-rich-text-lite.css',
 						'sharedEditorJs' => WEBINARIGNITION_URL . 'assets/wi-shared-editor.js',
 						'sharedEditorCss' => WEBINARIGNITION_URL . 'css/wi-shared-editor.css',
 						'editorVersion' => WEBINARIGNITION_VERSION,
-						'needsPicker'   => $wi_needs_picker ? '1' : '0',
 						'needsSharedEditor' => $wi_needs_shared_editor ? '1' : '0',
 					)
 				);

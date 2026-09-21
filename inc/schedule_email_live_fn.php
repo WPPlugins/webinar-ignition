@@ -16,6 +16,7 @@ if ( ! function_exists( 'wi_mail_wave_begin_live' ) && defined( 'WEBINARIGNITION
  * @param object $webinar_data Campaign data object.
  * @return int Unix timestamp (UTC), or 0.
  */
+if ( ! function_exists( 'wi_live_webinar_start_unix_for_notification_abort' ) ) {
 function wi_live_webinar_start_unix_for_notification_abort( $webinar_data ) {
 	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
 		return 0;
@@ -25,6 +26,81 @@ function wi_live_webinar_start_unix_for_notification_abort( $webinar_data ) {
 		return 0;
 	}
 	return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->getTimestamp();
+}
+}
+
+/**
+ * Replace the date slot of an instant-access mail.
+ *
+ * #M3 (2026-09-08): the instant "we're live" mail (slot #3) must not carry a date/time
+ * line — there is no upcoming event time to announce. Canonical templates wrap the date
+ * as "Date: Join us live on {DATE}" (evergreen seed) or "When we go live: {DATE}" (live
+ * seed); the live send stack already drops the first form for replay slots (see
+ * webinarignition_send_email()).
+ *
+ * #U1 (2026-09-11): the instant *confirmation* mail is a different mail and DOES name a
+ * day — the one the registrant walks into right now. Its host template "Am {DATE} um 18:00"
+ * must read "Am Dienstag um 18:00" in the campaign language (and "on Tuesday" in English),
+ * never "Am um 18:00" or a literal {DATE}. Pass that localized weekday as $label; leave it
+ * empty for the dateless "we're live" mail (the default keeps the previous behaviour).
+ *
+ * @param string $html  Mail body or subject.
+ * @param string $label Localized weekday to fill {DATE} with; '' to drop the token.
+ * @return string
+ */
+if ( ! function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+	function wi_mail_eg_instant_dateless( $html, $label = '' ) {
+		$html = str_replace( '<p>Date: Join us live on {DATE}</p>', '', $html );
+		$html = str_replace( 'Date: Join us live on {DATE}', '', $html );
+		$html = str_replace( '<p>When we go live: {DATE}</p>', '', $html );
+		$html = str_replace( 'When we go live: {DATE}', '', $html );
+		return str_replace( '{DATE}', (string) $label, $html );
+	}
+}
+
+/**
+ * Localized weekday of an instant-access ("trk8=yes") slot.
+ *
+ * The instant slot starts right now, so it has no upcoming date — but it does have a
+ * weekday, and that is what the confirmation's {DATE} must name ("Dienstag", "Tuesday",
+ * "martes", …) in the campaign language. The caller is expected to have switched to the
+ * campaign locale already (switch_to_locale), so wp_date() renders the localized name.
+ * The lead's stored slot is preferred over "now" so a resend keeps the original day.
+ *
+ * @param object      $webinar_data Campaign data (timezone fallback).
+ * @param object|null $lead         Lead row (lead_timezone, date_picked_and_live).
+ * @return string Localized weekday name, or '' when it cannot be resolved.
+ */
+if ( ! function_exists( 'wi_mail_eg_instant_weekday' ) ) {
+	function wi_mail_eg_instant_weekday( $webinar_data, $lead = null ) {
+		$tz = ( is_object( $lead ) && ! empty( $lead->lead_timezone ) ) ? (string) $lead->lead_timezone : '';
+		if ( '' === $tz && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_timezone ) ) {
+			$tz = (string) $webinar_data->webinar_timezone;
+		}
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			$tz = WiEventSchedule::normalize_tz( $tz );
+		}
+		if ( '' === $tz ) {
+			$tz = wp_timezone_string();
+		}
+		try {
+			$timezone = new DateTimeZone( $tz );
+		} catch ( Exception $e ) {
+			$timezone = wp_timezone();
+		}
+
+		$dt = false;
+		if ( is_object( $lead ) && ! empty( $lead->date_picked_and_live ) ) {
+			$dt = function_exists( 'wi_notif_dst_safe_create' )
+				? wi_notif_dst_safe_create( (string) $lead->date_picked_and_live, $tz )
+				: DateTimeImmutable::createFromFormat( 'Y-m-d H:i', (string) $lead->date_picked_and_live, $timezone );
+		}
+		if ( ! ( $dt instanceof DateTimeInterface ) ) {
+			$dt = new DateTimeImmutable( 'now', $timezone );
+		}
+
+		return (string) wp_date( 'l', $dt->getTimestamp(), $timezone );
+	}
 }
 
 // ####################################
@@ -58,6 +134,12 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 	if ( $webinar_data->{'email_notiff_' . $num} == 'off' ) {
 		return;
 	}
+	if ( function_exists( 'wi_mail_notif_room_link_without_replay' ) && wi_mail_notif_room_link_without_replay( $webinar_data, $num ) ) {
+		if ( class_exists( 'WebinarIgnition_Logs' ) ) {
+			WebinarIgnition_Logs::add( __( 'Replay mail skipped: no replay video source set for this campaign.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::LIVE_EMAIL );
+		}
+		return;
+	}
 	$date_format    = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : get_option( 'date_format' );
 	if ( ! empty( $webinar_data->time_format ) && ( $webinar_data->time_format == '12hour' || $webinar_data->time_format == '24hour' ) ) { // old formats
 			$webinar_data->time_format = get_option( 'time_format', 'H:i' );
@@ -81,7 +163,11 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 			$wi_send_claimed = true;
 		}
 
-		if ( $wi_batch_mode && 0 === $wi_batch_last_id && $wi_only_lead_id < 1 && function_exists( 'wi_mail_notif_tally_reset' ) ) {
+		// #A1463: reset the wave tally once per wave, not once per pass. The second reset further
+		// down ran on every batch chunk, so the stored recipient count only ever described the last
+		// chunk — and when the registrant count was an exact multiple of the batch size, the extra
+		// empty round zeroed it completely (measured: 38 leads, batch 19 => sent_ok 0).
+		if ( 0 === $wi_batch_last_id && $wi_only_lead_id < 1 && function_exists( 'wi_mail_notif_tally_reset' ) ) {
 			wi_mail_notif_tally_reset( (int) $ID, (int) $num );
 		}
 
@@ -177,8 +263,7 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 	}
 	if ( ! empty( $webinar_data->webinar_lang ) ) {
 		switch_to_locale( $webinar_data->webinar_lang );
-		unload_textdomain( 'webinar-ignition' );
-		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+		WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 	}
 	$translated_date      = webinarignition_get_localized_date( $webinar_data );
 		// Normalize to IANA via kernel so legacy offsets and DST are handled correctly.
@@ -188,9 +273,11 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 		$errs                 = 0;
 		$mesg                 = '';
 
-if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
-			wi_mail_notif_tally_reset( (int) $ID, (int) $num );
-		}
+		// #A1463: this is the pass that WI deliberately leaves out of the mailing — bounced,
+		// unreachable, paused or unsubscribed. Counted here, where the decision is made, so the
+		// silent-loss guard never has to guess afterwards why somebody was not written to.
+		$wi_skipped_on_purpose = 0;
+		$wi_stopped_at_live    = false;
 
 		$wi_track_live_wave = false;
 		if ( ! $wi_batch_mode && function_exists( 'wi_mail_wave_begin_live' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
@@ -211,6 +298,12 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 
 	foreach ( $list as $lead ) {
 		if ( function_exists( 'wi_mail_should_send_to_lead' ) && ! wi_mail_should_send_to_lead( $lead ) ) {
+			$wi_skipped_on_purpose++;
+			continue;
+		}
+		// #A1041 Draft mail pause: skip non-allowlisted recipients before claim/tally/wp_mail (not terminal).
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_recipient' ) && wi_campaign_mail_is_paused_for_recipient( $webinar_data, isset( $lead->email ) ? $lead->email : '' ) ) {
+			$wi_skipped_on_purpose++;
 			continue;
 		}
 		if ( '' !== $wi_notif_fp && function_exists( 'wi_mail_lead_live_was_sent' ) && wi_mail_lead_live_was_sent( (int) $ID, (int) $lead->ID, 'notif_' . (int) $num, $wi_notif_fp ) ) {
@@ -222,12 +315,15 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 		if ( $wi_live_num3_abort_utc > 0 && time() >= $wi_live_num3_abort_utc ) {
 			if ( ! $wi_live_num3_abort_logged && class_exists( 'WebinarIgnition_Logs' ) ) {
 				WebinarIgnition_Logs::add(
-					__( 'Live notification #3 stopped: webinar start reached — remaining recipients not emailed (avoid late sends during/after the event).', 'webinar-ignition' ),
+					__( 'Live notification #3 stopped: webinar start reached. Remaining recipients not emailed (avoid late sends during/after the event).', 'webinar-ignition' ),
 					$ID,
 					WebinarIgnition_Logs::LIVE_EMAIL
 				);
 				$wi_live_num3_abort_logged = true;
 			}
+			// #A1463: this stop is the protection working, not a delivery failure. Remember it so
+			// the admin line can name the reason instead of reporting missing recipients.
+			$wi_stopped_at_live = true;
 			break;
 		}
 		$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails'.$lead->email, false );
@@ -235,11 +331,12 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 		
 
 		if($is_unsubscribed_to_all || in_array($lead->email, $webinar_restricted_emails)){
+			$wi_skipped_on_purpose++;
 			continue;
 		}
 		$bdy = $body;
 		$bdy = str_replace( '{FIRSTNAME}', $lead->name, $bdy );
-		$additional_params = ( ( $webinar_data->paid_status == 'paid' ) ? md5( $webinar_data->paid_code ) : '' );
+		$additional_params = ( isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status && ! empty( $webinar_data->paid_code ) ) ? md5( (string) $webinar_data->paid_code ) : '';
 		$unsubscribe_text = '<p style="text-align: center; font-size: 12px; color: #666; margin-top: 5px;">
 								<a href="{SUBLINK}&unsubnextwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe next webinar', 'user_journey', 'webinar-ignition' ) . '</a> | 
 								<a href="{SUBLINK}&unsuballwebinar=true" style="color: #666; text-decoration: underline;">' . _x( 'Unsubscribe all these webinars', 'user_journey', 'webinar-ignition' ) . '</a>
@@ -312,6 +409,17 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 		$webinar_duration = function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : ( isset( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 );
 		$duration_txt     = esc_html( function_exists( 'wi_mail_duration_display' ) ? wi_mail_duration_display( $webinar_duration ) : webinarignition_format_participant_duration_display( $webinar_duration ) );
 
+		// Additive datetime tags (2026-09-15): same event, same pieces as {DATE}, lead TZ.
+		$wi_live_dt_parts = class_exists( 'WiEventSchedule' )
+			? WiEventSchedule::participant_event_context( $webinar_data, $lead, $date_format, $time_format )
+			: array();
+		$wi_live_ctx      = array(
+			'date'     => isset( $wi_live_dt_parts['date'] ) ? (string) $wi_live_dt_parts['date'] : ( isset( $translated_date ) ? (string) $translated_date : '' ),
+			'time'     => isset( $wi_live_dt_parts['time'] ) ? (string) $wi_live_dt_parts['time'] : '',
+			'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, $lead ) : '',
+			'calendar' => $wi_calendar_url,
+		);
+
 		$attachments = [$ics_file];
 		if($num == 2 || $num == 1){
 			// A046: Use kernel to format date+time in lead's TZ — eliminates strtotime("H:i") drift.
@@ -321,8 +429,10 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 				: ( $translated_date . ' ' . $webinar_data->webinar_start_time );
 			$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $lead, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
 			$bdy = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $wi_email_datetime . $wi_date_duration_tz, $wi_calendar_url ), $bdy );
+			// Additive datetime tags (2026-09-15) in the live notif body; {DATE} stays byte-identical.
+			$bdy = wi_mail_apply_datetime_tags( $bdy, $wi_live_ctx );
 			$wi_subject_date = trim( wp_strip_all_tags( $wi_email_datetime . wp_strip_all_tags( $wi_date_duration_tz ) ) );
-			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date ) );
+			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date, 'datetime_ctx' => $wi_live_ctx ) );
 			$wi_stagger_before_send();
 			try {
 				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $lead_subject, $bdy, $headers, $attachments, $lead ) ) {
@@ -370,8 +480,10 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 			}else{
 				$bdy = str_replace( '{DATE}', $wi_email_datetime, $bdy );
 			}
+			// Additive datetime tags (2026-09-15) in the live notif body; {DATE} stays byte-identical.
+			$bdy = wi_mail_apply_datetime_tags( $bdy, $wi_live_ctx );
 			$wi_subject_date = trim( wp_strip_all_tags( $wi_email_datetime ) );
-			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date ) );
+			$lead_subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $lead->ID, $Subject, array( 'date_plain' => $wi_subject_date, 'datetime_ctx' => $wi_live_ctx ) );
 			$wi_stagger_before_send();
 			try {
 				if ( ! wi_mail_wp_send_tracked( (int) $lead->ID, 'live', 'notif_' . (int) $num, $lead->email, $lead_subject, $bdy, $headers, array(), $lead ) ) {
@@ -413,6 +525,14 @@ if ( function_exists( 'wi_mail_notif_tally_reset' ) ) {
 	}//end foreach
 
 		} finally {
+			// #A1463: hand the pass result to the wave tally. One option write per pass, never per
+			// lead, and it survives into the batch run that finalises the slot in a later request.
+			// Written even when nothing was skipped: the mark says "this wave was counted", which is
+			// what lets the guard tell a clean wave from one it never watched. Single-recipient
+			// sends ($wi_only_lead_id) walk a different road and are deliberately left unmarked.
+			if ( $wi_only_lead_id < 1 && function_exists( 'wi_mail_notif_tally_note_pass' ) ) {
+				wi_mail_notif_tally_note_pass( (int) $ID, (int) $num, $wi_skipped_on_purpose, $wi_stopped_at_live );
+			}
 			if ( ! $wi_batch_mode && ! empty( $wi_track_live_wave ) && function_exists( 'wi_mail_wave_end_live' ) ) {
 				wi_mail_wave_end_live();
 			}
@@ -480,9 +600,19 @@ function webinarignition_send_txt( $results ) {
 		} else {
 			$txt_sent = true;
 			try {
-				$additional_params = ( ( $results->paid_status == 'paid' ) ? md5( $results->paid_code ) : '' );
-
-				$MSG = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lead->ID, $MSG, $additional_params, array( 'is_sms' => true ) );
+				$additional_params = ( isset( $results->paid_status ) && 'paid' === $results->paid_status && ! empty( $results->paid_code ) ) ? md5( (string) $results->paid_code ) : '';
+				// Additive datetime tags (2026-09-15) for SMS: same event as {DATE}; calendar as plain URL.
+				$wi_sms_parts = class_exists( 'WiEventSchedule' ) ? WiEventSchedule::participant_event_context( $results, $lead ) : array();
+				$wi_sms_lid   = function_exists( 'wi_is_lead_id_protected' ) && wi_is_lead_id_protected() ? $lead->hash_ID : $lead->ID;
+				$wi_sms_cal_base = method_exists( 'WebinarignitionManager', 'webinarignition_get_permalink' ) ? WebinarignitionManager::webinarignition_get_permalink( $results, 'webinar' ) : '';
+				$wi_sms_calendar = ( '' !== (string) $wi_sms_cal_base ) ? add_query_arg( array( 'googlecalendar' => '1', 'lid' => (string) $wi_sms_lid ), $wi_sms_cal_base ) : '';
+				$wi_sms_ctx   = array(
+					'date'     => isset( $wi_sms_parts['date'] ) ? (string) $wi_sms_parts['date'] : '',
+					'time'     => isset( $wi_sms_parts['time'] ) ? (string) $wi_sms_parts['time'] : '',
+					'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $results, $lead ) : '',
+					'calendar' => $wi_sms_calendar,
+				);
+				$MSG = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lead->ID, $MSG, $additional_params, array( 'is_sms' => true, 'datetime_ctx' => $wi_sms_ctx ) );
 
 				$client->messages->create(
 					sanitize_text_field( trim( $lead->phone ) ),
@@ -517,6 +647,10 @@ function webinarignition_send_txt( $results ) {
 function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $TIMEZONE ) {
 	// Setup Info
 	$webinar_data   = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+	// #A1041 Draft mail pause: before claim/tally (defense-in-depth; not terminal).
+	if ( function_exists( 'wi_campaign_mail_is_paused_for_recipient' ) && wi_campaign_mail_is_paused_for_recipient( $webinar_data, $EMAIL ) ) {
+		return;
+	}
 	$is_unsubscribed_to_all = get_option( 'lead_data_restricted_mails'.$EMAIL, false );
 	$webinar_restricted_emails = get_option( 'webinar_data_restricted_mails'.$ID, array() );
 	if($is_unsubscribed_to_all || in_array($EMAIL, $webinar_restricted_emails)){
@@ -543,6 +677,9 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	if ( $is_watched_lead && ! in_array( (int) $num, array( 4, 5 ), true ) ) {
 		return;
 	}
+	// #M3 (2026-09-08): instant-access leads start right now. Their live slot mail
+	// (#3) is the immediate welcome mail and must not carry a date/time line.
+	$wi_eg_omit_live_date = $is_instant_lead && 3 === (int) $num;
 
 	if ( ! empty( $webinar_data->time_format ) && ( '12hour' === $webinar_data->time_format || $webinar_data->time_format == '24hour' ) ) { // old formats
 		$webinar_data->time_format = get_option( 'time_format', 'H:i' );
@@ -554,6 +691,11 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	if ( $webinar_data->{'email_notiff_' . $num} == 'off' ) {
 		WebinarIgnition_Logs::add( webinarignition_prettifyNotificationTitle( $num ) . ' disabled - aborting!', $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 		// return true so that it can be marked as sent (else the logs table ends up with millions of useless entries)
+		return true;
+	}
+	if ( function_exists( 'wi_mail_notif_room_link_without_replay' ) && wi_mail_notif_room_link_without_replay( $webinar_data, $num ) ) {
+		WebinarIgnition_Logs::add( __( 'Replay mail skipped: no replay video source set for this campaign.', 'webinar-ignition' ), $ID, WebinarIgnition_Logs::AUTO_EMAIL );
+		// return true so it is treated as handled (same as the disabled path) — no retry loop.
 		return true;
 	}
 	$wi_eg_send_claimed = false;
@@ -623,17 +765,41 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	</a>
 	<?php
 	$wi_calendar_url = ob_get_clean();
-	if($num == 2 || $num == 1){
+	// Additive datetime tags (2026-09-15): same pieces as {DATE}, lead $TIMEZONE; instant omits date/time.
+	$wi_eg_notif_time   = webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly );
+	$wi_eg_notif_ctx    = array(
+		'date'     => $wi_eg_omit_live_date ? '' : $translated_date,
+		'time'     => $wi_eg_omit_live_date ? '' : $wi_eg_notif_time,
+		'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, (object) array( 'lead_timezone' => $TIMEZONE ) ) : (string) $TIMEZONE,
+		'calendar' => $wi_calendar_url,
+	);
+	if ( $wi_eg_omit_live_date ) {
+		// Instant access: no upcoming date to announce — drop the date line/token entirely.
+		if ( function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+			$getBodyEmail = wi_mail_eg_instant_dateless( $getBodyEmail );
+		} else {
+			$getBodyEmail = str_replace( '{DATE}', '', $getBodyEmail );
+		}
+	} elseif ( $num == 2 || $num == 1 ) {
 		$getBodyEmail = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $wi_calendar_url ), $getBodyEmail );
-	}else{
+	} else {
 		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
 	}
-	$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
+	if ( ! $wi_eg_omit_live_date ) {
+		$getBodyEmail = str_replace( '{DATE}', $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ), $getBodyEmail );
+	}
+	// Additive datetime tags (2026-09-15) in the evergreen notif body; {DATE} stays byte-identical.
+	$getBodyEmail = wi_mail_apply_datetime_tags( $getBodyEmail, $wi_eg_notif_ctx );
 	$getBodyEmail = str_replace( '{FIRSTNAME}', $NAME, $getBodyEmail );
 
 	$getSBJ   = 'email_notiff_sbj_' . $num;
 	$Subject  = $webinar_data->$getSBJ;
-	$wi_eg_notif_date_plain = trim( wp_strip_all_tags( $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ) ) );
+	if ( $wi_eg_omit_live_date && function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+		$Subject = wi_mail_eg_instant_dateless( $Subject );
+	}
+	$wi_eg_notif_date_plain = $wi_eg_omit_live_date
+		? ''
+		: trim( wp_strip_all_tags( $translated_date . ' ' . webinarignition_get_time_tz( isset($autoDate_info[1]) ? $autoDate_info[1] : '', $time_format, $TIMEZONE, false, $timeonly ) ) );
 	$unsubscribe_next_header_url = '{SUBLINK}&unsubnextwebinar=true';
 	$unsubscribe_all_header_url = '{SUBLINK}&unsuballwebinar=true';
 	$unsubscribe_next_header_url = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $unsubscribe_next_header_url );
@@ -645,15 +811,22 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 				'List-Unsubscribe'      => '<' . $unsubscribe_next_header_url . '>, <' . $unsubscribe_all_header_url . '>',
 			)
 		);
-	$additional_params = 'event=OI3shBXlqsw';
+	// One link for every mail (Tobias 2026-09-12): the room decides its own state —
+	// before live it shows live/countdown, after live replay when a recording exists,
+	// otherwise the closed/end page. No per-slot state override.
 	$watch_type = 'live';
-	if ( $num === 3 || $num === 5 ) {
-		$watch_type = 'replay';
+	$additional_params = array(
+		'event'    => 'OI3shBXlqsw',
+		'wi_state' => $watch_type,
+	);
+	if ( ! empty( $webinar_data->id ) ) {
+		$additional_params['wi_id'] = absint( $webinar_data->id );
 	}
-	$additional_params .= "&watch_type={$watch_type}";
-	$additional_params .= ( ( $webinar_data->paid_status == 'paid' ) ? '&' . md5( $webinar_data->paid_code ) : '' );
+	if ( isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status && ! empty( $webinar_data->paid_code ) ) {
+		$additional_params[ md5( $webinar_data->paid_code ) ] = '';
+	}
 
-	$Subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $LEADID, $Subject, array( 'date_plain' => $wi_eg_notif_date_plain, 'additional_params' => $additional_params ) );
+	$Subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $LEADID, $Subject, array( 'date_plain' => $wi_eg_notif_date_plain, 'datetime_ctx' => $wi_eg_notif_ctx, 'additional_params' => $additional_params ) );
 
 	
 	$event_data = [
@@ -691,7 +864,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			WebinarIgnition_Logs::add( __( 'Email sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 		}
 		try {
-			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers, $attachments ) ) {
+			if ( ! wi_mail_send_keep_native_emoji( $EMAIL, $Subject, $getBodyEmail, $headers, $attachments ) ) {
 				// echo 'Mailer Error: ' . $mail->ErrorInfo;
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
@@ -721,7 +894,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 			WebinarIgnition_Logs::add( __( 'Email sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 		}
 		try {
-			if ( ! wp_mail( $EMAIL, $Subject, $getBodyEmail, $headers ) ) {
+			if ( ! wi_mail_send_keep_native_emoji( $EMAIL, $Subject, $getBodyEmail, $headers ) ) {
 				// echo 'Mailer Error: ' . $mail->ErrorInfo;
 				WebinarIgnition_Logs::add( __( 'ERROR:: Email could not be sent to', 'webinar-ignition' ) . " {$EMAIL}", $ID, WebinarIgnition_Logs::AUTO_EMAIL );
 				if ( function_exists( 'wi_mail_wave_record_evergreen_attempt' ) && ( 1 === (int) $num || 2 === (int) $num ) ) {
@@ -783,10 +956,23 @@ function webinarignition_send_txt_auto( $ID, $PHONE, $LEADID ) {
 
 		$MSG = $webinar_data->twilio_msg;
 
-		$additional_params = 'event=OI3shBXlqsw';
-		$additional_params .= ( ( $webinar_data->paid_status == 'paid' ) ? '&' . md5( $webinar_data->paid_code ) : '' );
+		$additional_params = array( 'event' => 'OI3shBXlqsw' );
+		if ( isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status && ! empty( $webinar_data->paid_code ) ) {
+			$additional_params[ md5( $webinar_data->paid_code ) ] = '';
+		}
 
-		$MSG = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $MSG, $additional_params, array( 'is_sms' => true ) );
+		// Additive datetime tags (2026-09-15) for SMS: same event as {DATE}; calendar as plain URL.
+		$wi_smsa_parts = class_exists( 'WiEventSchedule' ) && ! empty( $lead ) ? WiEventSchedule::participant_event_context( $webinar_data, $lead ) : array();
+		$wi_smsa_lid   = ( ! empty( $lead ) && function_exists( 'wi_is_lead_id_protected' ) && wi_is_lead_id_protected() ) ? $lead->hash_ID : ( ( ! empty( $lead ) && isset( $lead->ID ) ) ? $lead->ID : $LEADID );
+		$wi_smsa_cal_base = method_exists( 'WebinarignitionManager', 'webinarignition_get_permalink' ) ? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' ) : '';
+		$wi_smsa_calendar = ( '' !== (string) $wi_smsa_cal_base ) ? add_query_arg( array( 'googlecalendar' => '1', 'lid' => (string) $wi_smsa_lid ), $wi_smsa_cal_base ) : '';
+		$wi_smsa_ctx   = array(
+			'date'     => isset( $wi_smsa_parts['date'] ) ? (string) $wi_smsa_parts['date'] : '',
+			'time'     => isset( $wi_smsa_parts['time'] ) ? (string) $wi_smsa_parts['time'] : '',
+			'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, $lead ) : '',
+			'calendar' => $wi_smsa_calendar,
+		);
+		$MSG = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $MSG, $additional_params, array( 'is_sms' => true, 'datetime_ctx' => $wi_smsa_ctx ) );
 
 		try {
 
@@ -836,11 +1022,9 @@ function renotification_url($webinar_id = null, $lead_id = null) {
         $webinar_landing_page = add_query_arg('lid', $lead_id, $webinar_landing_page);
     }
 
-    if (WebinarignitionManager::webinarignition_is_paid_webinar($webinar_data)) {
+    if (WebinarignitionManager::webinarignition_is_paid_webinar($webinar_data) && ! empty($webinar_data->paid_code)) {
         $webinar_landing_page = add_query_arg($webinar_data->paid_code, '', $webinar_landing_page);
     }
-
-    $webinar_landing_page .= '&webinar';
 
     return $webinar_landing_page;
 }

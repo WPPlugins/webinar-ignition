@@ -16,13 +16,6 @@ $webinar_duration = ( $webinar_data && property_exists( $webinar_data, 'webinar_
 <div class="tabber wi-tab-one" id="tab1">
 
 	<?php 
-if ( function_exists( 'wi_live_watch_limit_render_admin_tab_notice_if_needed' ) && !empty( $webinar_data->id ) ) {
-    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper returns escaped HTML.
-    echo wi_live_watch_limit_render_admin_tab_notice_if_needed( (int) $webinar_data->id, $webinar_data );
-}
-?>
-
-	<?php 
 if ( function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
     wi_ar_webhook_test_notice_html( $webinar_data );
 }
@@ -31,7 +24,7 @@ if ( function_exists( 'wi_ar_webhook_test_notice_html' ) ) {
 	<div class="titleBar">
 		<div class="titleBarText">
 			<h2><?php 
-esc_html_e( 'Overview — your webinar at a glance', 'webinar-ignition' );
+esc_html_e( 'Overview: your webinar at a glance', 'webinar-ignition' );
 ?></h2>
 
 			<?php 
@@ -44,12 +37,8 @@ echo ( $wi_show_setup_checklist ? esc_html__( 'Finish the steps below, then shar
 
 		<div class="launchConsole">
 			<a href="<?php 
-$console_link = ( !empty( $webinar_data->webinar_permalink ) ? (string) $webinar_data->webinar_permalink : webinarignition_fixPerma( $data->postID ) );
-if ( isset( $_SERVER['HTTPS'] ) && 'on' === $_SERVER['HTTPS'] ) {
-    $console_link = str_replace( 'http://', 'https://', $console_link );
-}
-echo esc_url( trailingslashit( $console_link ) );
-?>?console#/dashboard" target="_blank"><i
+echo esc_url( wi_get_console_url( $webinar_data ) );
+?>" target="_blank"><i
 					class="icon-external-link-sign"></i> <?php 
 esc_html_e( 'Open host panel', 'webinar-ignition' );
 ?></a>
@@ -81,7 +70,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     ?></h2>
 
 					<p><?php 
-    esc_html_e( 'Switch between countdown, live, replay, or closed — saves instantly.', 'webinar-ignition' );
+    esc_html_e( 'Switch between countdown, live, replay, or closed. Saves instantly.', 'webinar-ignition' );
     ?></p>
 				</div>
 
@@ -89,8 +78,14 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 
 			</div>
 
-			<div class="weDashWebinarInner">
+			<div class="weDashWebinarInner wi-master-switch-host">
 				<div id="wi-master-switch-confirm" class="wi-master-switch-confirm" role="status" aria-live="polite"></div>
+				<?php 
+    if ( function_exists( 'wi_live_watch_limit_render_admin_tab_notice_if_needed' ) && !empty( $webinar_data->id ) ) {
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper returns escaped HTML.
+        echo wi_live_watch_limit_render_admin_tab_notice_if_needed( (int) $webinar_data->id, $webinar_data );
+    }
+    ?>
 				<div class="webinarURLArea">
 					<div class="webinarURLAreaStatus">
 						<ul class="webinarStatusGroup">
@@ -185,7 +180,12 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         if ( $wi_auto_open_show ) {
             ?>
 					<p class="description" style="color:#0a7;"><em><?php 
-            echo esc_html( sprintf( __( 'Auto-geöffnet %1$s (%2$s)', 'webinar-ignition' ), wp_date( $wi_auto_opened_fmt, $wi_auto_opened_at, $wi_auto_opened_dtz ), ( $wi_auto_opened_src ? $wi_auto_opened_src : 'system' ) ) );
+            echo esc_html( sprintf( 
+                /* translators: %1$s: opened timestamp, %2$s: source */
+                __( 'Auto-geöffnet %1$s (%2$s)', 'webinar-ignition' ),
+                wp_date( $wi_auto_opened_fmt, $wi_auto_opened_at, $wi_auto_opened_dtz ),
+                ( $wi_auto_opened_src ? $wi_auto_opened_src : 'system' )
+             ) );
             ?></em></p>
 				<?php 
         }
@@ -204,6 +204,17 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 		<?php 
 }
 //end if
+?>
+
+		<?php 
+// #A1205: Campaign funnel above setup checklist / Pre-Flight (collapse + hover in partial).
+$wi_funnel_campaign_id = ( !empty( $webinar_data->id ) ? (int) $webinar_data->id : (( isset( $data->ID ) ? (int) $data->ID : (( isset( $ID ) ? (int) $ID : 0 )) )) );
+$wi_funnel_compact = false;
+require WEBINARIGNITION_PATH . 'UI/partials/wi-funnel-chart.php';
+// P116 #A1211c: Hot-but-blind insight card beside the funnel.
+if ( function_exists( 'wi_hot_blind_render_card' ) ) {
+    wi_hot_blind_render_card( $wi_funnel_campaign_id );
+}
 ?>
 
 	<?php 
@@ -304,7 +315,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( __( 'No score yet', 'webinar-ignition' ) );
     ?>',
 			networkError: '<?php 
-    echo esc_js( __( 'Timeout — mail delivery took too long. Try again in a few minutes.', 'webinar-ignition' ) );
+    echo esc_js( __( 'Timeout: mail delivery took too long. Try again in a few minutes.', 'webinar-ignition' ) );
     ?>',
 			sendingMailTester: '<?php 
     echo esc_js( __( 'Sending test email to Mail-Tester…', 'webinar-ignition' ) );
@@ -325,7 +336,10 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( __( 'Sending test email…', 'webinar-ignition' ) );
     ?>',
 			mailTestSentTo: '<?php 
-    echo esc_js( __( 'Email sent to %s', 'webinar-ignition' ) );
+    echo esc_js( 
+        /* translators: %s: recipient email */
+        __( 'Email sent to %s', 'webinar-ignition' )
+     );
     ?>',
 			mailTestReceived: '<?php 
     echo esc_js( __( 'I received the email', 'webinar-ignition' ) );
@@ -337,10 +351,13 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( __( 'Could not send the test email.', 'webinar-ignition' ) );
     ?>',
 			mailTestConfirmWithin: '<?php 
-    echo esc_js( __( 'Confirm within %s', 'webinar-ignition' ) );
+    echo esc_js( 
+        /* translators: %s: time window */
+        __( 'Confirm within %s', 'webinar-ignition' )
+     );
     ?>',
 			mailTestConfirmTimeout: '<?php 
-    echo esc_js( __( 'Time\'s up — did you receive the test mail? Click "I received it" to confirm.', 'webinar-ignition' ) );
+    echo esc_js( __( 'Time\'s up. Did you receive the test mail? Click "I received it" to confirm.', 'webinar-ignition' ) );
     ?>',
 			openLiveReport: '<?php 
     echo esc_js( __( 'Open live report', 'webinar-ignition' ) );
@@ -349,19 +366,19 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( __( 'Please verify email sending first (green) before running a spam test.', 'webinar-ignition' ) );
     ?>',
 			spamPollTimeout: '<?php 
-    echo esc_js( __( 'No score yet — Mail-Tester is still processing. Open the live report or try again in a minute.', 'webinar-ignition' ) );
+    echo esc_js( __( 'No score yet. Mail-Tester is still processing. Open the live report or try again in a minute.', 'webinar-ignition' ) );
     ?>',
 			mailStepsIntro: '<?php 
     echo esc_js( __( 'Mail setup requires three steps.', 'webinar-ignition' ) );
     ?>',
 			mailStepsSendDone: '<?php 
-    echo esc_js( __( 'Step 1 — Test mail sending: done.', 'webinar-ignition' ) );
+    echo esc_js( __( 'Step 1: Test mail sending: done.', 'webinar-ignition' ) );
     ?>',
 			mailStepsQualityNext: '<?php 
-    echo esc_js( __( 'Step 2 — Email quality check: run the check below.', 'webinar-ignition' ) );
+    echo esc_js( __( 'Step 2: Email quality check: run the check below.', 'webinar-ignition' ) );
     ?>',
 			mailStepsSpeedNext: '<?php 
-    echo esc_js( __( 'Step 3 — Email speed check: run the check below.', 'webinar-ignition' ) );
+    echo esc_js( __( 'Step 3: Email speed check: run the check below.', 'webinar-ignition' ) );
     ?>',
 			cronVerify: '<?php 
     echo esc_js( __( 'Check server cron', 'webinar-ignition' ) );
@@ -382,8 +399,25 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     echo esc_js( __( 'Use for WI mail timing', 'webinar-ignition' ) );
     ?>'
 		};
-		var icons = { green: '✅', yellow: '⚠️', red: '🔴', gray: '⏳' };
+		function wiPreflightStatusIcon(status) {
+			var map = { green: 'dashicons-yes-alt', yellow: 'dashicons-warning', red: 'dashicons-dismiss', gray: 'dashicons-clock' };
+			var cls = map[status] || map.gray;
+			return '<span class="wi-preflight-status-icon dashicons ' + cls + '" aria-hidden="true"></span>';
+		}
+		function wiPreflightSetLineStatusIcon(el, status) {
+			if (!el) { return; }
+			var icon = el.querySelector('.wi-preflight-status-icon');
+			if (icon) {
+				icon.classList.remove('dashicons-yes-alt', 'dashicons-warning', 'dashicons-dismiss', 'dashicons-clock');
+				var map = { green: 'dashicons-yes-alt', yellow: 'dashicons-warning', red: 'dashicons-dismiss', gray: 'dashicons-clock' };
+				icon.classList.add(map[status] || map.gray);
+				return;
+			}
+			var slot = el.querySelector('.wi-preflight-item-line__icon');
+			if (slot) { slot.innerHTML = wiPreflightStatusIcon(status); }
+		}
 		var wiPreflightCronVerifyTimer = null;
+		var wiPreflightBounceVerifyTimer = null;
 		var wiPreflightCronVerifyTickTimer = null;
 		var wiPreflightCronVerifyStartedAt = 0;
 		var wiPreflightCronVerifyMaxSec = 360;
@@ -538,12 +572,12 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 							return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);
 						});
 					}
-										function wiPreflightGroupSummary(g) {
+										function wiPreflightGroupSummaryHtml(g) {
 							var parts = [];
-							if (g.redCount > 0) { parts.push(g.redCount + '🔴'); }
-							if (g.yellowCount > 0) { parts.push(g.yellowCount + '⚠️'); }
+							if (g.redCount > 0) { parts.push(g.redCount + wiPreflightStatusIcon('red')); }
+							if (g.yellowCount > 0) { parts.push(g.yellowCount + wiPreflightStatusIcon('yellow')); }
 							parts.push(String(g.items.length));
-							return g.label + ' (' + parts.join('|') + ')';
+							return wiPreflightEsc(g.label) + ' (' + parts.join('|') + ')';
 						}
 										function wiPreflightRenderGrouped(items) {
 						var groups = {};
@@ -567,7 +601,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 						sorted.forEach(function(gid) {
 							var g = groups[gid];
 							html += '<details class="wi-preflight-group" data-wi-group-id="' + wiPreflightEsc(gid) + '" style="margin:0 0 10px;"' + (g.collapsed ? '' : ' open') + '>';
-							html += '<summary style="cursor:pointer;font-weight:600;font-size:14px;color:#343a40;">' + wiPreflightEsc(wiPreflightGroupSummary(g)) + '</summary>';
+							html += '<summary style="cursor:pointer;font-weight:600;font-size:14px;color:#343a40;">' + wiPreflightGroupSummaryHtml(g) + '</summary>';
 							html += '<div style="display:block;margin-top:6px;padding-left:4px;">';
 							g.items.forEach(function(item) {
 								var body = item.message_html || wiPreflightEsc(item.message);
@@ -585,7 +619,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 									body = wiPreflightEsc(item.score_label || item.message.split(' — ')[0] || '') + ' — <a href="' + wiPreflightEsc(item.view_url) + '" target="_blank" rel="noopener noreferrer">' + wiPreflightEsc(item.tested_label) + '</a>';
 								}
 								var _lineStyle = 'margin-bottom:6px;font-size:14px;line-height:1.6;' + (item.grayed ? 'opacity:0.5;' : '');
-								var line = '<div style="' + _lineStyle + '">' + (icons[item.status]||'') + ' ' + body;
+								var line = '<div class="wi-preflight-item-line" style="' + _lineStyle + '"><span class="wi-preflight-item-line__icon">' + wiPreflightStatusIcon(item.status) + '</span><span class="wi-preflight-item-line__body">' + body;
 								if (item.action_url) {
 									var _lbl = item.action_label || item.action || '<?php 
     echo esc_js( __( 'Open', 'webinar-ignition' ) );
@@ -616,7 +650,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 								if (item.cron_triggers && item.cron_triggers.length) {
 									line += '<div class="wi-cron-triggers" style="margin:6px 0 0 22px;font-size:11px;line-height:1.55;color:#495057;">';
 									item.cron_triggers.forEach(function(tr) {
-										line += '<div style="margin-bottom:2px;">' + (icons[tr.status] || icons.green) + ' <strong>' + wiPreflightEsc(tr.label) + ':</strong> ' + wiPreflightEsc(tr.text) + '</div>';
+										line += '<div class="wi-preflight-item-line wi-preflight-item-line--sub" style="margin-bottom:2px;"><span class="wi-preflight-item-line__icon">' + wiPreflightStatusIcon(tr.status || 'green') + '</span><span class="wi-preflight-item-line__body"><strong>' + wiPreflightEsc(tr.label) + ':</strong> ' + wiPreflightEsc(tr.text) + '</span></div>';
 									});
 									if (item.cron_trigger_note) {
 										line += '<div style="margin-top:4px;color:#868e96;">' + wiPreflightEsc(item.cron_trigger_note) + '</div>';
@@ -632,6 +666,19 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 										line += '<option value="' + wiPreflightEsc(opt.value) + '"' + (item.cron_driver_switch.current === opt.value ? ' selected' : '') + '>' + wiPreflightEsc(optLabel) + '</option>';
 									});
 									line += '</select></div>';
+								}
+								if (item.cron_visitor_trigger) {
+									var cvt = item.cron_visitor_trigger;
+									line += '<div class="wi-cron-visitor-trigger" style="margin:8px 0 0 22px;font-size:11px;color:#495057;">';
+									line += '<label style="display:flex;align-items:flex-start;gap:6px;cursor:pointer;">';
+									var cvtDisabled = ( ! cvt.eligible && cvt.value !== 'off' ) ? ' disabled' : '';
+									line += '<input type="checkbox" class="wi-cron-visitor-trigger-toggle" style="margin-top:2px;"' + (cvt.value === 'off' ? ' checked' : '') + cvtDisabled + '>';
+									line += '<span><strong>' + wiPreflightEsc(cvt.label) + '</strong><br>' + wiPreflightEsc(cvt.hint) + '</span>';
+									line += '</label>';
+									if (cvt.autorevert_note) {
+										line += '<div style="margin-top:4px;color:#b45309;">' + wiPreflightEsc(cvt.autorevert_note) + '</div>';
+									}
+									line += '</div>';
 								}
 								if (item.cron_host_examples && item.cron_host_examples.length) {
 									line += '<details style="margin:4px 0 0 22px;"><summary style="cursor:pointer;font-size:11px;color:#495057;">' + wiPreflightEsc(wiPreflightI18n.cronHostSetup) + '</summary>';
@@ -670,7 +717,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
     ?>') + '</summary><pre style="white-space:pre-wrap;margin:6px 0 0;font-size:11px;">' + wiPreflightEsc(item.details) + '</pre></details>';
 									}
 								}
-								line += '</div>';
+								line += '</span></div>';
 								html += line;
 							});
 							html += '</div></details>';
@@ -690,6 +737,18 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 							}
 							if (item.key === 'spam_score' && item.status === 'red' && (item.value == null || item.value === '')) {
 								wiPreflightKeepSettingsOpen('mail_system');
+							}
+							if (item.key === 'bounce_management' && item.is_verifying) {
+								wiPreflightKeepSettingsOpen('mail_system');
+								if (wiPreflightBounceVerifyTimer) {
+									clearTimeout(wiPreflightBounceVerifyTimer);
+								}
+								wiPreflightBounceVerifyTimer = setTimeout(function(){ runCheck(false); }, 5000);
+							} else if (item.key === 'bounce_management') {
+								if (wiPreflightBounceVerifyTimer) {
+									clearTimeout(wiPreflightBounceVerifyTimer);
+									wiPreflightBounceVerifyTimer = null;
+								}
 							}
 						});
 					}
@@ -1077,12 +1136,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 							el.style.transition = 'opacity 0.45s ease, transform 0.45s ease';
 							el.style.opacity = '1';
 							el.style.transform = 'translateY(0)';
-							var txt = el.innerHTML;
-							txt = txt.replace(/^(\s*)(<span[^>]*>)?[🔴🟡⬜◽▪️](<\/span>)?/, function(m, pre, sp, spClose){ return pre + (sp||'') + '✅' + (spClose||''); });
-							if (txt === el.innerHTML) {
-								txt = el.innerHTML.replace(/^(\s*)[^\s✅]/, function(m, pre){ return pre + '✅ '; });
-							}
-							el.innerHTML = txt;
+							wiPreflightSetLineStatusIcon(el, 'green');
 						}, delay);
 						delay += 400;
 					});
@@ -1218,6 +1272,25 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 				.catch(function(){ selectEl.disabled = false; });
 		}
 
+		function wiPreflightCronVisitorTrigger(checkboxEl) {
+			if (!checkboxEl) { return; }
+			wiPreflightCronKeepSettingsOpen();
+			var wasChecked = checkboxEl.checked;
+			checkboxEl.disabled = true;
+			var fd = new FormData();
+			fd.append('action', 'wi_preflight_cron_visitor_trigger');
+			fd.append('security', nonce);
+			fd.append('value', wasChecked ? 'off' : 'on');
+			fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r){ return r.json(); })
+				.then(function(resp){
+					if (resp.success) { runCheck(false); return; }
+					checkboxEl.checked = !wasChecked;
+					checkboxEl.disabled = false;
+				})
+				.catch(function(){ checkboxEl.checked = !wasChecked; checkboxEl.disabled = false; });
+		}
+
 		document.addEventListener('DOMContentLoaded', function(){
 			var btn = document.getElementById('wi-preflight-refresh');
 			if (btn) btn.addEventListener('click', function(){ wiPreflightRunOnce(true); });
@@ -1244,6 +1317,8 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 					wiPreflightCronHostHint(t);
 				} else if (t && t.classList && t.classList.contains('wi-cron-driver-select')) {
 					wiPreflightCronDriver(t);
+				} else if (t && t.classList && t.classList.contains('wi-cron-visitor-trigger-toggle') && !t.disabled) {
+					wiPreflightCronVisitorTrigger(t);
 				}
 			});
 			if (itemsBox) itemsBox.addEventListener('toggle', function(e){
@@ -1313,16 +1388,27 @@ esc_html_e( 'Registration Page URL:', 'webinar-ignition' );
 ?></p>
 				<?php 
 // Compute initial URL server-side so it's visible immediately without JS.
+// This is the address the host copies into mails, ads and signatures, and the base for
+// the autofill / one-click links below. It read default_registration_page and
+// custom_registration_page raw, so a thank-you page sitting in either field was handed
+// out as the opt-in URL. Every candidate now passes the canonical role guard first —
+// only a page proven to be a thank-you or ended page is skipped, "unknown" is not.
 $_reg_share_url = '';
-if ( !empty( $webinar_data->default_registration_page ) && get_post_type( (int) $webinar_data->default_registration_page ) === 'page' ) {
+$_wi_reg_share_blocked = function_exists( 'wi_page_role_blocks_registration_use' );
+if ( !empty( $webinar_data->default_registration_page ) && get_post_type( (int) $webinar_data->default_registration_page ) === 'page' && !($_wi_reg_share_blocked && wi_page_role_blocks_registration_use( (int) $webinar_data->default_registration_page )) ) {
     $_reg_share_url = get_permalink( (int) $webinar_data->default_registration_page );
-} elseif ( !empty( $webinar_data->custom_registration_page ) ) {
-    $_first_cp = ( is_array( $webinar_data->custom_registration_page ) ? reset( $webinar_data->custom_registration_page ) : $webinar_data->custom_registration_page );
-    if ( $_first_cp ) {
-        $_reg_share_url = get_permalink( (int) $_first_cp );
+}
+if ( !$_reg_share_url && !empty( $webinar_data->custom_registration_page ) ) {
+    foreach ( (array) $webinar_data->custom_registration_page as $_wi_cp_candidate ) {
+        $_wi_cp_candidate = (int) $_wi_cp_candidate;
+        if ( $_wi_cp_candidate < 1 || $_wi_reg_share_blocked && wi_page_role_blocks_registration_use( $_wi_cp_candidate ) ) {
+            continue;
+        }
+        $_reg_share_url = get_permalink( $_wi_cp_candidate );
+        break;
     }
 }
-if ( !$_reg_share_url ) {
+if ( !$_reg_share_url && !($_wi_reg_share_blocked && wi_page_role_blocks_registration_use( (int) $data->postID )) ) {
     $_reg_share_url = get_permalink( $data->postID );
 }
 ?>
@@ -1406,20 +1492,27 @@ echo esc_url( $support_stuff_url );
 		</div>
 
 		<div id="wi-dashboard-page-previews">
-		<div class="statsLabelx" style="text-align:right; padding-top:15px;">
-			<?php 
-esc_html_e( 'Total Views', 'webinar-ignition' );
-?> / <b><?php 
-esc_html_e( 'Unique Views', 'webinar-ignition' );
-?></b>
-		</div>
 		<?php 
-// Get Total & Uniques
-$getTotal_lp = $data->total_lp;
-$getTotal_lp = explode( '%%', $getTotal_lp );
-$registration_preview_url = wi_admin_safe_preview_url( $data->postID, array(
+// #A1111: per-row Total/Unique view counts removed (funnel chart rebuild planned).
+// #A1224: resolve the same default registration page as the setup checklist (custom_registration_page / GB pages),
+// not just the legacy postID, so the preview opens the page the host actually attached.
+// #A1386: a plain HC campaign keeps its own landing page — see wi_admin_registration_preview_page_id().
+$reg_preview_page_id = ( function_exists( 'wi_admin_registration_preview_page_id' ) ? wi_admin_registration_preview_page_id( (int) $webinar_data->id, $webinar_data, (int) $data->postID ) : (int) $data->postID );
+if ( $reg_preview_page_id <= 0 ) {
+    $reg_preview_page_id = (int) $data->postID;
+}
+$registration_preview_url = wi_admin_safe_preview_url( $reg_preview_page_id, array(
     'preview' => 'true',
 ) );
+// #A1421: "Page created" was measured by existence alone, so a linked page carrying no
+// registration form still showed the green tick while no visitor could sign up. Only claim
+// the page is ready when the opt-in is really on it. HC/legacy funnels render the form from
+// the WI template, so only GB campaigns are checked. The campaign family is used rather than
+// wi_resolve_render_path(), which answers for the current request and not for the linked page.
+$wi_reg_page_has_form = true;
+if ( $reg_preview_page_id > 0 && function_exists( 'wi_post_has_linkable_wi_shortcode_for_notice' ) && !(function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( (int) $webinar_data->id )) ) {
+    $wi_reg_page_has_form = (bool) wi_post_has_linkable_wi_shortcode_for_notice( $reg_preview_page_id );
+}
 ?>
 
 		<a
@@ -1454,37 +1547,19 @@ esc_html_e( 'View Registration Page', 'webinar-ignition' );
 ?>
 
 				</div>
-				<!-- <div class="webinarPreviewStat"><span class="dashViews" >Total: </span> <?php 
-if ( $getTotal_lp[1] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_lp[1] );
-}
-?> <span class="dashViews" >Uniques:</span> <?php 
-if ( $getTotal_lp[0] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_lp[0] );
-}
-?> </div> -->
-				<div class="webinarPreviewStat"><span style="font-weight: normal;"><?php 
-if ( $getTotal_lp[1] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_lp[1] );
-}
-?> / </span> <?php 
-if ( $getTotal_lp[0] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_lp[0] );
-}
-?> </div>
 				<?php 
-if ( !empty( $registration_preview_url ) ) {
+if ( !empty( $registration_preview_url ) && $wi_reg_page_has_form ) {
     ?>
 				<span class="wi-page-created-badge" aria-hidden="true"><i class="icon-check" aria-hidden="true"></i> <?php 
     esc_html_e( 'Page created', 'webinar-ignition' );
+    ?></span>
+				<?php 
+} elseif ( !empty( $registration_preview_url ) ) {
+    ?>
+				<span class="wi-page-missing-badge" title="<?php 
+    esc_attr_e( 'This page opens, but it carries no WebinarIgnition registration form, so visitors cannot sign up. Add the registration block to the page or link a different page below.', 'webinar-ignition' );
+    ?>"><i class="icon-warning-sign" aria-hidden="true"></i> <?php 
+    esc_html_e( 'No registration form on this page', 'webinar-ignition' );
     ?></span>
 				<?php 
 } else {
@@ -1502,9 +1577,6 @@ if ( !empty( $registration_preview_url ) ) {
 
 
 		<?php 
-// Get Total & Uniques
-$getTotal_ty = $data->total_ty;
-$getTotal_ty = explode( '%%', $getTotal_ty );
 /**
  * Build the Thank You preview URL.
  *
@@ -1567,32 +1639,6 @@ esc_html_e( 'View Thank You Page', 'webinar-ignition' );
 ?>
 
 				</div>
-				<!-- <div class="webinarPreviewStat"><span class="dashViews" >Total: </span> <?php 
-if ( $getTotal_ty[1] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_ty[1] );
-}
-?> <span class="dashViews" >Uniques:</span> <?php 
-if ( $getTotal_ty[0] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_ty[0] );
-}
-?> </div> -->
-				<div class="webinarPreviewStat"><span style="font-weight: normal;"><?php 
-if ( $getTotal_ty[1] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_ty[1] );
-}
-?> / </span> <?php 
-if ( $getTotal_ty[0] == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $getTotal_ty[0] );
-}
-?> </div>
 				<?php 
 if ( !empty( $thank_you_preview_url ) ) {
     ?>
@@ -1620,9 +1666,6 @@ if ( !empty( $thank_you_preview_url ) ) {
 
 
 		<?php 
-// Get Total & Uniques
-$getTotal_live = $data->total_live;
-$getTotal_live = explode( '%%', $getTotal_live );
 $_wi_preview_data_obj = ( !empty( $webinar_data ) && is_object( $webinar_data ) ? $webinar_data : $data );
 $webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $_wi_preview_data_obj, ( !empty( $data->postID ) ? (int) $data->postID : 0 ) ) : '' );
 ?>
@@ -1678,9 +1721,6 @@ if ( !empty( $webinar_preview_url ) ) {
 
 
 		<?php 
-// Get Total & Uniques
-$getTotal_replay = $data->total_replay;
-$getTotal_replay = explode( '%%', $getTotal_replay );
 $replay_preview_url = ( function_exists( 'wi_replay_admin_dashboard_preview_url' ) ? wi_replay_admin_dashboard_preview_url( $webinar_data, ( !empty( $data->postID ) ? (int) $data->postID : 0 ), '11111' ) : wi_admin_safe_preview_url( $data->postID, array(
     'replay'  => '',
     'lid'     => '11111',
@@ -1888,6 +1928,16 @@ if ( !empty( $webinar_data->webinar_lang ) ) {
 					<input type="hidden" class="inputField inputFieldDash elem" readonly name="webinar_lang" id="webinar_lang" value="<?php 
     echo esc_attr( $webinar_data->webinar_lang );
     ?>" />
+					<?php 
+    $wi_lang_fallback_notice = ( method_exists( 'WebinarignitionManager', 'webinarignition_locale_fallback_notice' ) ? WebinarignitionManager::webinarignition_locale_fallback_notice( $webinar_data->webinar_lang, $languages ) : '' );
+    if ( '' !== $wi_lang_fallback_notice ) {
+        ?>
+						<p class="description" style="margin:6px 0 0;"><?php 
+        echo esc_html( $wi_lang_fallback_notice );
+        ?></p>
+					<?php 
+    }
+    ?>
 				</div>
 			<?php 
 }
@@ -1901,10 +1951,118 @@ esc_html_e( 'Webinar Host(s)', 'webinar-ignition' );
 					<span class="weDashSectionIcon"><i class="icon-user"></i></span>
 				</span>
 				<br clear="right" />
-				<input type="text" class="inputField inputFieldDash elem" name="webinar_host" id="webinar_host"
-					value="<?php 
+				<?php 
+// #HostWPUser: the WP user holding this webinar, shown split beside the host
+// name. The room header and registration photo fall back to this user's
+// Gravatar (instead of the site admin's), and the AI content harvest reads
+// this user's bio, social links and posts. Preselect the logged-in user only
+// when their name clearly matches the host name — never on a spelling mismatch.
+$wi_host_wp_user_id = ( isset( $webinar_data->webinar_host_wp_user_id ) ? absint( $webinar_data->webinar_host_wp_user_id ) : 0 );
+$wi_host_wp_pick = $wi_host_wp_user_id;
+if ( $wi_host_wp_pick < 1 && is_user_logged_in() ) {
+    $wi_host_wp_current = wp_get_current_user();
+    $wi_host_wp_name_raw = ( isset( $webinar_data->webinar_host ) ? (string) $webinar_data->webinar_host : '' );
+    if ( function_exists( 'webinarignition_normalize_host_name_tokens' ) ) {
+        $wi_host_wp_tokens = webinarignition_normalize_host_name_tokens( $wi_host_wp_name_raw );
+        $wi_host_wp_display = webinarignition_normalize_host_name_tokens( $wi_host_wp_current->display_name );
+        $wi_host_wp_full = webinarignition_normalize_host_name_tokens( trim( (string) $wi_host_wp_current->first_name . ' ' . (string) $wi_host_wp_current->last_name ) );
+        if ( !empty( $wi_host_wp_tokens ) && (implode( ' ', $wi_host_wp_tokens ) === implode( ' ', $wi_host_wp_display ) || implode( ' ', $wi_host_wp_tokens ) === implode( ' ', $wi_host_wp_full )) ) {
+            $wi_host_wp_pick = (int) $wi_host_wp_current->ID;
+        }
+    }
+}
+$wi_host_wp_users = get_users( array(
+    'fields'  => array('ID', 'display_name', 'user_email'),
+    'orderby' => 'display_name',
+    'order'   => 'ASC',
+    'number'  => 200,
+) );
+?>
+				<div class="wi-host-user-split">
+					<div class="wi-host-user-split-field">
+						<input type="text" class="inputField inputFieldDash elem" name="webinar_host" id="webinar_host"
+							value="<?php 
 echo esc_html( $webinar_data->webinar_host );
 ?>" />
+					</div>
+					<div class="wi-host-user-split-field">
+						<select class="inputField inputFieldDash elem" name="webinar_host_wp_user_id" id="webinar_host_wp_user_id">
+							<option value="0" <?php 
+selected( $wi_host_wp_pick, 0 );
+?>><?php 
+esc_html_e( '— No WP user —', 'webinar-ignition' );
+?></option>
+							<?php 
+foreach ( $wi_host_wp_users as $wi_host_wp_user ) {
+    ?>
+								<option value="<?php 
+    echo esc_attr( $wi_host_wp_user->ID );
+    ?>" <?php 
+    selected( $wi_host_wp_pick, (int) $wi_host_wp_user->ID );
+    ?>>
+									<?php 
+    echo esc_html( $wi_host_wp_user->display_name );
+    ?> (<?php 
+    echo esc_html( $wi_host_wp_user->user_email );
+    ?>)
+								</option>
+							<?php 
+}
+?>
+						</select>
+					</div>
+				</div>
+				<p class="description" style="margin:6px 0 0;"><?php 
+esc_html_e( 'The WP user holding this webinar. Their Gravatar is shown in the room and registration photo, and the AI webinar creator reads their bio, social links and posts. Leave empty to use the host email or no photo.', 'webinar-ignition' );
+?></p>
+
+				<?php 
+// #HostPhoto: the host's own photo lives here, next to the name + user. When the
+// chosen user has no Gravatar (or no user is picked), this upload is the photo
+// shown in the room header, the registration page and the animated hero. It also
+// overrides a Gravatar when set, so the host is never forced into a Gravatar account.
+$wi_host_photo = ( isset( $webinar_data->lp_host_image ) ? (string) $webinar_data->lp_host_image : '' );
+?>
+				<div class="wi-host-photo-pick" data-wi-host-photo>
+					<span class="wi-host-photo-pick-label"><?php 
+esc_html_e( 'Host photo', 'webinar-ignition' );
+?></span>
+					<div class="wi-host-photo-preview" id="wi_host_photo_preview" <?php 
+echo ( '' === $wi_host_photo ? 'data-wi-empty="1"' : '' );
+?>>
+						<?php 
+if ( '' !== $wi_host_photo ) {
+    ?>
+							<img src="<?php 
+    echo esc_url( $wi_host_photo );
+    ?>" alt="" />
+						<?php 
+} else {
+    ?>
+							<span class="wi-host-photo-empty"><?php 
+    esc_html_e( 'No photo yet', 'webinar-ignition' );
+    ?></span>
+						<?php 
+}
+?>
+					</div>
+					<div class="wi-host-photo-actions">
+						<button type="button" class="wi-host-photo-upload button button-secondary" id="wi_host_photo_upload"><?php 
+esc_html_e( 'Choose image', 'webinar-ignition' );
+?></button>
+						<button type="button" class="wi-host-photo-delete button button-secondary" id="wi_host_photo_delete" <?php 
+echo ( '' === $wi_host_photo ? 'style="display:none;"' : '' );
+?>><?php 
+esc_html_e( 'Remove', 'webinar-ignition' );
+?></button>
+					</div>
+					<input type="hidden" class="elem" name="lp_host_image" id="lp_host_image" value="<?php 
+echo esc_attr( $wi_host_photo );
+?>" />
+					<p class="description" style="margin:4px 0 0;"><?php 
+esc_html_e( 'Your photo for the room header, the registration page and the animated hero. Choose one when the host has no Gravatar — no Gravatar account needed.', 'webinar-ignition' );
+?></p>
+				</div>
 			</div>
 
 			<?php 
@@ -1928,24 +2086,29 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 					</span>
 					<br clear="right" />
 					<?php 
-    // Belt-and-suspenders: if ensure_legacy_fields already ran, webinar_date
-    // should be filled. If not, compute from kernel as a final fallback.
-    $wi_tab1_date_value = ( isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' );
-    if ( '' === $wi_tab1_date_value && class_exists( 'WiEventSchedule' ) ) {
+    // #A1136: HTML5 date from schedule kernel (same source as caption/time).
+    // Legacy webinar_date only if kernel has no start moment.
+    $wi_tab1_html5_date = '';
+    if ( class_exists( 'WiEventSchedule' ) ) {
         $wi_dt = WiEventSchedule::from_campaign_live( $webinar_data );
         if ( $wi_dt instanceof DateTimeImmutable ) {
             $wi_iana = WiEventSchedule::normalize_tz( ( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' ) );
-            $wi_tab1_date_value = $wi_dt->setTimezone( new DateTimeZone($wi_iana) )->format( 'm-d-Y' );
+            try {
+                $wi_tab1_html5_date = $wi_dt->setTimezone( new DateTimeZone($wi_iana) )->format( 'Y-m-d' );
+            } catch ( Exception $e ) {
+                $wi_tab1_html5_date = $wi_dt->setTimezone( new DateTimeZone('UTC') )->format( 'Y-m-d' );
+            }
         }
     }
-    // Convert m-d-Y to Y-m-d for HTML5 date input.
-    $wi_tab1_html5_date = '';
-    if ( '' !== $wi_tab1_date_value ) {
-        $wi_tab1_dt = DateTime::createFromFormat( 'm-d-Y', $wi_tab1_date_value );
-        if ( $wi_tab1_dt instanceof DateTime ) {
-            $wi_tab1_html5_date = $wi_tab1_dt->format( 'Y-m-d' );
-        } elseif ( preg_match( '/^\\d{4}-\\d{2}-\\d{2}$/', $wi_tab1_date_value ) ) {
-            $wi_tab1_html5_date = $wi_tab1_date_value;
+    if ( '' === $wi_tab1_html5_date ) {
+        $wi_tab1_date_value = ( isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' );
+        if ( '' !== $wi_tab1_date_value ) {
+            $wi_tab1_dt = DateTime::createFromFormat( 'm-d-Y', $wi_tab1_date_value );
+            if ( $wi_tab1_dt instanceof DateTime ) {
+                $wi_tab1_html5_date = $wi_tab1_dt->format( 'Y-m-d' );
+            } elseif ( preg_match( '/^\\d{4}-\\d{2}-\\d{2}$/', $wi_tab1_date_value ) ) {
+                $wi_tab1_html5_date = $wi_tab1_date_value;
+            }
         }
     }
     ?>
@@ -2105,290 +2268,11 @@ echo wp_kses_post( $shortcode_string_link );
 ?>&nbsp;</span>
 
 				<div style="clear:both; margin-top: 15px">
-					<?php 
-$pages = get_posts( array(
-    'numberposts' => -1,
-    'orderby'     => 'post_title',
-    'order'       => 'ASC',
-    'post_type'   => 'page',
-) );
-$param_webinar_id = ( WebinarignitionManager::webinarignition_is_webinar_public( $webinar_data ) ? $webinar_data->id : $webinar_data->hash_id );
-$default_registration_page_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
-if ( !empty( $pages ) ) {
-    // Only use saved selections, don't auto-select default page
-    $selected_page_id = ( isset( $webinar_data->custom_registration_page ) && is_array( $webinar_data->custom_registration_page ) ? (array) $webinar_data->custom_registration_page : array() );
-    $selected_page_id = ( is_array( $selected_page_id ) ? array_unique( array_filter( $selected_page_id ) ) : array() );
-    if ( function_exists( 'wi_campaign_filter_registration_selection_page_ids' ) ) {
-        $selected_page_id = wi_campaign_filter_registration_selection_page_ids( $selected_page_id );
-    }
-    $selected_page_links = array();
-    $saved_registration_page = ( function_exists( 'wi_admin_resolve_default_registration_page_id' ) ? wi_admin_resolve_default_registration_page_id( (int) $webinar_data->id, $webinar_data, $selected_page_id ) : (( !empty( $selected_page_id ) ? absint( reset( $selected_page_id ) ) : 0 )) );
-    $selected = '';
-    $i_class = '';
-    $wi_reg_sidebar_nonce = wp_create_nonce( 'wi_registration_pages_mode_' . (int) $webinar_data->id );
-    foreach ( (array) $selected_page_id as $index => $page_id ) {
-        $page_id = absint( $page_id );
-        if ( $page_id <= 0 || function_exists( 'wi_registration_page_is_selectable_in_admin' ) && !wi_registration_page_is_selectable_in_admin( $page_id ) ) {
-            continue;
-        }
-        $is_default = (int) $saved_registration_page === (int) $page_id;
-        $selected_page_links[] = array(
-            'page_id'    => $page_id,
-            'is_default' => $is_default,
-            'i_class'    => ( $is_default ? 'icon-circle' : 'icon-circle-blank' ),
-        );
-    }
-    if ( !function_exists( 'wi_admin_registration_page_structure_icons' ) ) {
-        function wi_admin_registration_page_structure_icons(  $page_id, $campaign_id  ) {
-            $page_id = absint( $page_id );
-            $campaign_id = absint( $campaign_id );
-            $icons = array();
-            if ( $page_id <= 0 || 'page' !== get_post_type( $page_id ) ) {
-                return $icons;
-            }
-            $tpl_meta = (string) get_post_meta( $page_id, '_wp_page_template', true );
-            $has_tpl = ( function_exists( 'webinarignition_is_wi_registration_page_template_meta_value' ) ? webinarignition_is_wi_registration_page_template_meta_value( $tpl_meta ) : false !== strpos( $tpl_meta, 'page-webinar-registration' ) );
-            $mode = ( function_exists( 'wi_get_page_mode_for_post' ) ? wi_get_page_mode_for_post( $page_id, $campaign_id ) : (string) get_post_meta( $page_id, '_wi_page_mode', true ) );
-            $created = '1' === (string) get_post_meta( $page_id, '_wi_created_by_wi', true ) || '' !== (string) get_post_meta( $page_id, 'webinarignition_registration_page_number', true );
-            $has_sc = '1' === (string) get_post_meta( $page_id, 'webinarignition_has_sc_page', true ) || function_exists( 'wi_is_gb_sc_mode' ) && wi_is_gb_sc_mode( $mode );
-            $builder = function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $page_id );
-            if ( $created || 'gutenberg' === $mode ) {
-                $icons[] = array(
-                    'icon'  => 'icon-th-large',
-                    'label' => __( 'GB generated page content', 'webinar-ignition' ),
-                );
-            }
-            if ( $has_tpl ) {
-                $icons[] = array(
-                    'icon'  => 'icon-file-alt',
-                    'label' => __( 'WI page template selected', 'webinar-ignition' ),
-                );
-            } else {
-                $icons[] = array(
-                    'icon'  => 'icon-desktop',
-                    'label' => __( 'Theme/default page template selected', 'webinar-ignition' ),
-                );
-            }
-            if ( $has_sc ) {
-                $icons[] = array(
-                    'icon'  => 'icon-code',
-                    'label' => __( 'Custom shortcode/content mode', 'webinar-ignition' ),
-                );
-            }
-            if ( $builder ) {
-                $icons[] = array(
-                    'icon'  => 'icon-puzzle-piece',
-                    'label' => __( 'Builder-owned page runtime', 'webinar-ignition' ),
-                );
-            }
-            return $icons;
-        }
-
-    }
-    if ( !empty( $selected_page_links ) ) {
-        ?>
-				<div class="wi_selected_pages_links_container" data-webinar-id="<?php 
-        echo esc_attr( (string) (int) $webinar_data->id );
-        ?>" data-reg-nonce="<?php 
-        echo esc_attr( $wi_reg_sidebar_nonce );
-        ?>">
-						<p>
-							<?php 
-        echo esc_html__( 'If you are using multiple registration pages, select the default registration page below.', 'webinar-ignition' );
-        ?>
-							<span style="display:inline-block;margin-left:6px;font-size:11px;color:#666;"><?php 
-        echo esc_html__( '(HC, GB, Custom SC)', 'webinar-ignition' );
-        ?></span>
-						</p>
-						<div class="wi_selected_pages_links">
-							<?php 
-        foreach ( $selected_page_links as $link_data ) {
-            $_box_pid = (int) $link_data['page_id'];
-            $_box_is_default = !empty( $link_data['is_default'] );
-            $_box_selected = ( $_box_is_default ? 'checked' : '' );
-            $_box_i_class = $link_data['i_class'];
-            $_box_page_url = esc_url( get_permalink( $_box_pid ) );
-            $_box_preview_url = ( function_exists( 'wi_admin_safe_preview_url' ) ? wi_admin_safe_preview_url( $_box_pid, array(
-                'preview' => 'true',
-            ) ) : get_permalink( $_box_pid ) );
-            $_box_title_raw = get_the_title( $_box_pid );
-            $_box_title = esc_html( $_box_title_raw );
-            $_box_label = ( function_exists( 'wi_admin_registration_page_type_label' ) ? wi_admin_registration_page_type_label( $_box_pid, (int) $webinar_data->id ) : __( 'HC', 'webinar-ignition' ) );
-            $_wi_needs_sc = function_exists( 'wi_registration_fallback_page_has_working_shortcode' ) && !wi_registration_fallback_page_has_working_shortcode( $_box_pid, (int) $webinar_data->id );
-            $_wi_edit_url = get_edit_post_link( $_box_pid, 'raw' );
-            $_wi_warn_msg = __( 'This page is selected for registration but has no WebinarIgnition shortcode (and is not a WI-created registration page). It cannot be used as the default fallback. Open the editor and insert the registration shortcode, then save.', 'webinar-ignition' );
-            $_wi_structure_icons = ( function_exists( 'wi_admin_registration_page_structure_icons' ) ? wi_admin_registration_page_structure_icons( $_box_pid, (int) $webinar_data->id ) : array() );
-            $_wi_structure_icon_color = ( 'checked' === $_box_selected ? '#ffffff' : '#50575e' );
-            ?>
-							<div class="wi_webinar_preview_box wi_webinar_preview_box_<?php 
-            echo esc_attr( $_box_pid );
-            ?> <?php 
-            echo esc_attr( $_box_selected );
-            ?>">
-								<input
-									data-page_url="<?php 
-            echo esc_url( $_box_page_url );
-            ?>"
-									name="wi_sidebar_default_registration_page"
-									class="default_registration_page wi-sidebar-default-registration-page"
-									value="<?php 
-            echo esc_attr( $_box_pid );
-            ?>"
-									type="radio"
-									<?php 
-            checked( $_box_is_default );
-            ?>
-								>
-								<i class="icon <?php 
-            echo esc_attr( $_box_i_class );
-            ?>"></i>
-								<span class="wi-reg-page-type-badge" style="display:inline-block;margin:0 7px 0 2px;padding:2px 7px;border-radius:999px;background:#f0f0f1;color:#1d2327;font-size:11px;font-weight:600;line-height:1.4;"><?php 
-            echo esc_html( $_box_label );
-            ?></span>
-								<?php 
-            if ( !empty( $_wi_structure_icons ) ) {
-                ?>
-									<span class="wi-reg-page-structure-icons" style="display:inline-flex;gap:5px;margin:0 7px 0 0;vertical-align:middle;color:<?php 
-                echo esc_attr( $_wi_structure_icon_color );
-                ?>;" aria-label="<?php 
-                esc_attr_e( 'Registration page structure', 'webinar-ignition' );
-                ?>">
-										<?php 
-                foreach ( $_wi_structure_icons as $_wi_structure_icon ) {
-                    ?>
-											<i class="<?php 
-                    echo esc_attr( $_wi_structure_icon['icon'] );
-                    ?>" title="<?php 
-                    echo esc_attr( $_wi_structure_icon['label'] );
-                    ?>" aria-label="<?php 
-                    echo esc_attr( $_wi_structure_icon['label'] );
-                    ?>"></i>
-										<?php 
-                }
-                ?>
-									</span>
-								<?php 
-            }
-            ?>
-								<span class="wi-reg-page-title-clip" title="<?php 
-            echo esc_attr( $_box_title_raw );
-            ?>"><span class="wi-reg-page-title-text"><?php 
-            echo esc_html( $_box_title );
-            ?></span></span>
-								<?php 
-            if ( $_wi_needs_sc ) {
-                ?>
-									<button
-										type="button"
-										class="button-link wi-reg-default-sc-warn"
-										style="margin-left:6px;color:#dba617;vertical-align:middle;"
-										data-wi-msg="<?php 
-                echo esc_attr( $_wi_warn_msg );
-                ?>"
-										data-edit-url="<?php 
-                echo esc_url( ( $_wi_edit_url ? $_wi_edit_url : '' ) );
-                ?>"
-										data-view-url="<?php 
-                echo esc_url( get_permalink( $_box_pid ) );
-                ?>"
-										title="<?php 
-                esc_attr_e( 'Missing shortcode — click for details', 'webinar-ignition' );
-                ?>"
-									>
-										<i class="icon-warning-sign"></i>
-									</button>
-								<?php 
-            }
-            ?>
-								<a href="<?php 
-            echo ( !empty( $_box_preview_url ) ? esc_url( $_box_preview_url ) : '#' );
-            ?>" target="_blank" rel="noopener noreferrer" class="wi_page_link"<?php 
-            echo ( empty( $_box_preview_url ) ? ' aria-disabled="true" onclick="return false;"' : '' );
-            ?>>
-									<i class="icon-external-link"></i> <?php 
-            echo esc_html__( 'Preview', 'webinar-ignition' );
-            ?>
-								</a>
-							</div>
-							<?php 
-        }
-        ?>
-						</div>
-						<p class="wi-reg-default-save-note wi-reg-pages-panel__note" aria-live="polite"></p>
-					</div>
-				<?php 
-    }
-    ?>
+					<p class="wi-reg-pages-panel__lead" style="margin:0;">
 						<?php 
-    usort( $pages, function ( $a, $b ) {
-        return (int) $b->ID - (int) $a->ID;
-    } );
-    ?>
-						<p><?php 
-    esc_html_e( 'If you are using the shortcode, select the page where you are using it. The default registration page will be replaced!', 'webinar-ignition' );
-    ?></p>
-						<select id="custom_registration_page_1" name="custom_registration_page[]" class="inputField multiSelectField elem" multiple>
-							<option value=""><?php 
-    esc_html_e( '-- Select Registration Page(s) --', 'webinar-ignition' );
-    ?></option>
-							<?php 
-    $paid_code = ( isset( $webinar_data->paid_code ) ? $webinar_data->paid_code : '' );
-    foreach ( $pages as $page ) {
-        if ( function_exists( 'wi_registration_page_is_selectable_in_admin' ) && !wi_registration_page_is_selectable_in_admin( $page->ID ) ) {
-            continue;
-        }
-        $page_url = add_query_arg( 'webinar', $param_webinar_id, get_the_permalink( $page->ID ) );
-        $page_thank_you_url = add_query_arg( $paid_code, '', get_the_permalink( $page->ID ) );
-        $data_params = array();
-        foreach ( array('url', 'public-url', 'protected-url') as $data_type ) {
-            $data_params[] = 'data-' . $data_type . '="' . $page_url . '"';
-        }
-        $data_params[] = 'data-paid-thank-you-url="' . $page_thank_you_url . '"';
-        ?>
-								<?php 
-        if ( in_array( $page->ID, $selected_page_id ) ) {
-            ?>
-									<option
-										value="<?php 
-            echo esc_attr( $page->ID );
-            ?>"
-										<?php 
-            echo esc_attr( implode( ' ', $data_params ) );
-            ?>
-										<?php 
-            selected( in_array( $page->ID, $selected_page_id ), true );
-            ?>
-									>
-										<?php 
-            echo esc_attr( $page->ID );
-            ?> - <?php 
-            echo esc_attr( $page->post_title );
-            ?>
-									</option>
-								<?php 
-        } else {
-            ?>
-									<option value="<?php 
-            echo esc_attr( $page->ID );
-            ?>" <?php 
-            echo esc_attr( implode( ' ', $data_params ) );
-            ?>><?php 
-            echo esc_attr( $page->ID );
-            ?> - <?php 
-            echo esc_attr( $page->post_title );
-            ?></option>
-								<?php 
-        }
-        ?>
-							<?php 
-    }
-    ?>
-						</select>
-					<?php 
-}
-//end if
+esc_html_e( 'Attach, activate, set default, or detach registration pages in the setup checklist panel above. Changes save instantly. No Save & Update needed for page linking.', 'webinar-ignition' );
 ?>
-
+					</p>
 				</div>
 			</div>
 
@@ -2403,58 +2287,9 @@ if ( !empty( $pages ) ) {
 
 
 	<div style="" class="wi-bottom-btns-wrap">
-		<!--
-								<div class="statsDashbord" style="display:none;" >
-
-												<div class="statsDashBlock">
-																<div class="statsDashBlockNumber"><?php 
-if ( $data->total_lp == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $data->total_lp );
-}
-?></div>
-																<div class="statsDashBlockTag">landing page</div>
-												</div>
-
-												<div class="statsDashBlock">
-																<div class="statsDashBlockNumber"><?php 
-if ( $data->total_ty == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $data->total_ty );
-}
-?></div>
-																<div class="statsDashBlockTag">thank you page</div>
-												</div>
-
-												<div class="statsDashBlock">
-																<div class="statsDashBlockNumber"><?php 
-if ( $data->total_live == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $data->total_live );
-}
-?></div>
-																<div class="statsDashBlockTag">live webinar</div>
-												</div>
-
-												<div class="statsDashBlock">
-																<div class="statsDashBlockNumber"><?php 
-if ( $data->total_replay == '' ) {
-    echo '0';
-} else {
-    echo esc_html( $data->total_replay );
-}
-?></div>
-																<div class="statsDashBlockTag">webinar replay</div>
-												</div>
-
-												<br clear="left" />
-
-								</div>
-
-								<br clear="left" /> -->
+		<?php 
+// P102: legacy statsDashbord (total_lp/ty/live/replay) removed — funnel chart is the source of truth.
+?>
 
 		<div class="editableSectionHeading2" style="display:none;">
 
@@ -2571,13 +2406,9 @@ esc_html_e( 'Export Campaign', 'webinar-ignition' );
 
 
 
-		<a
-			href="#" id="resetStats" class="wi-color-dark">
-
-			<span style="float: right; " id="resetStats2" class="grey-btn wi-mr-15"><i class="icon-bar-chart"
-					style="margin-right: 5px;"></i> <?php 
-esc_html_e( 'Reset View Stats', 'webinar-ignition' );
-?></span></a>
+		<?php 
+// P102: legacy "Reset View Stats" removed — funnel chart replaces the old view counters.
+?>
 		<br clear="right" />
 	</div>
 
@@ -2598,28 +2429,21 @@ esc_html_e( 'Copy & paste this code to the target website: Open the WebinarIgnit
 ?></p>
 		<textarea onclick="this.select()"
 			style="width:100%; height:250px;"><?php 
-$wi_export_payload = $webinar_data;
-if ( is_object( $wi_export_payload ) ) {
-    $wi_export_payload = clone $wi_export_payload;
-} else {
-    $wi_export_payload = (object) (array) $wi_export_payload;
-}
-$wi_export_cid = ( isset( $data->ID ) ? (int) $data->ID : 0 );
-if ( $wi_export_cid && function_exists( 'wi_get_page_mode' ) ) {
-    $wi_export_payload->wi_page_mode = wi_get_page_mode( $wi_export_cid );
-}
-if ( $wi_export_cid && function_exists( 'wi_get_campaign_type' ) ) {
-    $wi_export_payload->campaign_type = wi_get_campaign_type( $wi_export_cid );
-    $wi_export_payload->wi_detection = array(
-        'version'  => 1,
-        'family'   => wi_get_campaign_type( $wi_export_cid ),
-        'source'   => 'export',
-        'baseline' => '4.07.68-compatible',
-    );
-}
+// One truth (§19): the same payload wi_export_campaign returns lives in
+// wi_campaign_export_payload() (inc/wi-capability-kernel.php), so the dashboard
+// export and the tool never drift apart.
+$wi_export_payload = ( function_exists( 'wi_campaign_export_payload' ) ? wi_campaign_export_payload( ( isset( $data->ID ) ? (int) $data->ID : (( isset( $ID ) ? (int) $ID : 0 )) ) ) : $webinar_data );
 echo esc_textarea( wp_json_encode( $wi_export_payload, JSON_PRETTY_PRINT ) );
 ?></textarea>
 	</div>
+
+	<?php 
+// F4 (THEMA-wi-einladungstexte-speichern-verbessern): die abgesegneten Einladungstexte je
+// Kanal im Webinar-Edit anzeigen (E4). Nur lesbar; leer = es wird nichts angezeigt.
+if ( function_exists( 'wi_invite_texts_render_dashboard_block' ) ) {
+    wi_invite_texts_render_dashboard_block( ( isset( $ID ) ? (int) $ID : 0 ) );
+}
+?>
 
 </div>
 

@@ -7,9 +7,9 @@ if ( ! function_exists( 'webinarignition_write_log' ) ) {
 			return;
 		}
 		if ( is_array( $log ) || is_object( $log ) ) {
-			error_log( print_r( $log, true ) );
+			error_log( 'WebinarIgnition: ' . print_r( $log, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log,WordPress.PHP.DevelopmentFunctions.error_log_print_r
 		} else {
-			error_log( $log );
+			error_log( 'WebinarIgnition: ' . $log ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 		}
 	}
 }

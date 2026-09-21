@@ -27,12 +27,16 @@ if ( ! class_exists( 'Webinar_Ignition_Assets_Manager' ) ) {
 				self::$instance = new self();
 			}
 
-			require_once WEBINARIGNITION_PATH . 'inc/assets/class-common-scripts.php';
-			require_once WEBINARIGNITION_PATH . 'inc/assets/class-admin-scripts.php';
-			require_once WEBINARIGNITION_PATH . 'inc/assets/class-frontend-scripts.php';
+			wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/assets/class-common-scripts.php' );
+			wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/assets/class-admin-scripts.php' );
+			wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/assets/class-frontend-scripts.php' );
 
-			Webinar_Ignition_Admin_Scripts::init();
-			Webinar_Ignition_Frontend_Scripts::init();
+			if ( class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
+				Webinar_Ignition_Admin_Scripts::init();
+			}
+			if ( class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
+				Webinar_Ignition_Frontend_Scripts::init();
+			}
 
 			return self::$instance;
 		}

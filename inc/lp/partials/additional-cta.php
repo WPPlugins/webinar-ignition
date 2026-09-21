@@ -7,9 +7,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 $webinar_cta_by_position = WebinarignitionManager::webinarignition_get_webinar_cta_by_position( $webinar_data );
 
+// "Always Show CTA" (auto_action != time) has no start time — the CTA is permanent, so it must
+// render here too. get_webinar_cta_by_position() now returns the main action for it with a 0:00
+// default. Timed CTAs keep their hidden wrapper (JS reveals them at their scheduled time).
+$wi_cta_always_show = is_array( $webinar_cta_by_position ) && empty( $webinar_cta_by_position['is_time'] );
+$wi_cta_wrapper_style = $wi_cta_always_show ? '' : 'display: none; left:100vw;';
+
 if (
 	empty( $webinar_cta_by_position )
-	|| empty( $webinar_cta_by_position['is_time'] )
 	|| empty( $webinar_cta_by_position['outer'] )
 ) {
 	$additional_autoactions = array();
@@ -43,7 +48,7 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 		$auto_action_title = $additional_autoaction['auto_action_btn_copy'];
 	}
 	?>
-	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="timedUnderArea wi-cta-tab" style="display: none; left:100vw;">
+	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="timedUnderArea wi-cta-tab" style="<?php echo esc_attr( $wi_cta_wrapper_style ); ?>">
 		<div id="orderBTNCopy_<?php echo absint( $index ); ?>">
 			<?php
 			// Advanced Iframe detection for evergreen sidebar CTAs
@@ -59,17 +64,14 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 			$show_install_advanced_iframe = ( ! $advanced_iframe_active && $response_has_advanced_iframe );
 			
 			if ( $show_install_advanced_iframe ) {
-				$advanced_iframe_install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=advanced-iframe' );
-				$install_advanced_iframe_text = __( 'Install Advanced Iframe', 'webinar-ignition' );
-				$refresh_msg = __( 'After installing and activating, refresh this page to see your content.', 'webinar-ignition' );
-				$refresh_btn = __( 'Refresh page', 'webinar-ignition' );
-				?>
-				<div class="wi-advanced-iframe-install-block" style="text-align: center; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; margin: 10px 0;">
-					<a href="<?php echo esc_url( $advanced_iframe_install_url ); ?>" target="_blank" rel="noopener noreferrer" class="wi-advanced-iframe-btn" ><?php echo esc_html( $install_advanced_iframe_text ); ?></a>
-					<p class="wi-advanced-iframe-refresh-msg" style="margin: 10px 0; color: #666; font-size: 14px;"><?php echo esc_html( $refresh_msg ); ?></p>
-					<button type="button" class="wi-advanced-iframe-refresh-btn" onclick="window.location.reload();" ><?php echo esc_html( $refresh_btn ); ?></button>
-				</div>
-				<?php
+				$fallback_content = $cta_content;
+				if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+					$wi_cta_lead = isset( $lead ) ? $lead : null;
+					$fallback_content = webinarignition_cta_replace_placeholders( $fallback_content, $webinar_data, $wi_cta_lead, array(), true );
+				}
+				if ( function_exists( 'webinarignition_cta_native_iframe_fallback_html' ) ) {
+					echo webinarignition_cta_native_iframe_fallback_html( $fallback_content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes.
+				}
 			} else {
 				include WEBINARIGNITION_PATH . 'inc/lp/partials/print_cta.php';
 			}

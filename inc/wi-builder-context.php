@@ -268,7 +268,8 @@ if ( ! function_exists( 'webinarignition_is_wi_funnel_frontend_request' ) ) {
 				return true;
 			}
 		}
-		if ( isset( $_GET['live'], $_GET['webinar'] ) && ( isset( $_GET['lid'] ) || isset( $_GET['watch_type'] ) ) ) {
+		if ( ( function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() && ( isset( $_GET['lid'] ) || isset( $_GET['watch_type'] ) || isset( $_GET['preview'] ) ) )
+			|| ( isset( $_GET['live'], $_GET['webinar'] ) && ( isset( $_GET['lid'] ) || isset( $_GET['watch_type'] ) ) ) ) { // WI_LEGACY_ROOM_QUERY
 			return true;
 		}
 		foreach ( array( 'page_id', 'p', 'preview_id' ) as $key ) {
@@ -498,9 +499,121 @@ if ( ! function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_admin_registration_preview_page_id' ) ) {
+	/**
+	 * Page ID the admin registration preview must open (tab1 tile + tab3 button).
+	 *
+	 * #A1224 resolved the attached default registration page instead of the legacy campaign post.
+	 * #A1386: that is right for Gutenberg, but a plain HC campaign keeps its landing page in tab3
+	 * (banner/headline/video) — switching its preview to an attached GB page shows the host a
+	 * foreign, usually empty page. Decided by page mode, not by engine, so an HC campaign whose
+	 * landing page really lives on a custom shortcode page still previews that page.
+	 * Every uncertain case falls back to the #A1224 behaviour.
+	 *
+	 * @param int         $webinar_id     Campaign ID.
+	 * @param object|null $webinar_data   Campaign object.
+	 * @param int         $legacy_post_id Campaign post ID ($data->postID).
+	 * @return int Page ID, or 0 when nothing can be resolved.
+	 */
+	function wi_admin_registration_preview_page_id( $webinar_id, $webinar_data = null, $legacy_post_id = 0 ) {
+		$webinar_id     = absint( $webinar_id );
+		$legacy_post_id = absint( $legacy_post_id );
+
+		$resolved = function_exists( 'wi_admin_resolve_default_registration_page_id' )
+			? (int) wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_data )
+			: 0;
+		if ( $resolved <= 0 ) {
+			return $legacy_post_id; // No attached default: unchanged pre-4.17.30 behaviour.
+		}
+
+		if ( ! function_exists( 'wi_is_hc' ) || ! wi_is_hc( $webinar_id ) ) {
+			return $resolved; // Gutenberg and unclassified campaigns keep #A1224 untouched.
+		}
+
+		if ( $legacy_post_id < 1
+			|| 'page' !== get_post_type( $legacy_post_id )
+			|| in_array( (string) get_post_status( $legacy_post_id ), array( 'draft', 'pending', 'trash', 'auto-draft' ), true ) ) {
+			return $resolved; // HC campaign without a usable landing page of its own.
+		}
+
+		if ( ! function_exists( 'wi_get_page_mode_for_post' ) || ! function_exists( 'wi_hc_lp_coerce_registration_context_mode' ) ) {
+			return $legacy_post_id;
+		}
+
+		$mode = wi_hc_lp_coerce_registration_context_mode(
+			$resolved,
+			$webinar_id,
+			wi_get_page_mode_for_post( $resolved, $webinar_id )
+		);
+
+		return ( 'legacy' === (string) $mode ) ? $legacy_post_id : $resolved;
+	}
+}
+
+if ( ! function_exists( 'wi_page_is_participant_reachable' ) ) {
+	/**
+	 * Whether a guest can really open this page, or only a logged-in host can.
+	 *
+	 * #A1422: same question the room resolver asks per candidate, needed outside the room too. A draft
+	 * or non-public-type page still has a permalink — WP hands out the `?page_id=N` form, which answers
+	 * 404 for a participant while the host, being logged in, sees the page and assumes it works.
+	 *
+	 * @param int $page_id Page ID.
+	 * @return bool
+	 */
+	function wi_page_is_participant_reachable( $page_id ) {
+		$page_id = absint( $page_id );
+		if ( $page_id < 1 || ! get_post( $page_id ) instanceof WP_Post ) {
+			return false;
+		}
+		if ( function_exists( 'wi_sc_unlinked_page_is_publicly_viewable_status' )
+			&& ! wi_sc_unlinked_page_is_publicly_viewable_status( $page_id ) ) {
+			return false;
+		}
+		return (bool) is_post_type_viewable( get_post_type( $page_id ) );
+	}
+}
+
+if ( ! function_exists( 'wi_room_base_url_for_page_id' ) ) {
+	/**
+	 * Room base permalink for one candidate page — empty unless a participant can actually open it.
+	 *
+	 * #A1401: WP returns the `?page_id=N` form for any post that is not publicly viewable, and that URL
+	 * answers 404 for guests. The room front controller needs a resolved singular page (is_singular('page')
+	 * in webinarignition_post_has_webinar_id()), so it never runs there — a join link built on such a page
+	 * sends the participant into a 404 while the logged-in host still sees the room.
+	 *
+	 * @param int $page_id Candidate page ID.
+	 * @return string Permalink, or empty when the page is missing or not publicly viewable.
+	 */
+	function wi_room_base_url_for_page_id( $page_id ) {
+		$page_id = absint( $page_id );
+		if ( $page_id < 1 || ! get_post( $page_id ) instanceof WP_Post ) {
+			return '';
+		}
+		if ( function_exists( 'wi_sc_unlinked_page_is_publicly_viewable_status' )
+			&& ! wi_sc_unlinked_page_is_publicly_viewable_status( $page_id ) ) {
+			return '';
+		}
+		// #A1420: the status gate above passes a published post of a NON-public type, and such a post
+		// still has a pretty permalink — WP just canonical-redirects it to the front page. Two staging
+		// campaigns resolved their registration page to a `wi_webinar` post (public=false) that way, so
+		// the mail/backend link dropped the registrant on the home page instead of the opt-in form.
+		if ( ! is_post_type_viewable( get_post_type( $page_id ) ) ) {
+			return '';
+		}
+		$permalink = get_permalink( $page_id );
+		return is_string( $permalink ) ? $permalink : '';
+	}
+}
+
 if ( ! function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
 	/**
 	 * Live-room base permalink for admin preview / join URLs (never thank-you fallback).
+	 *
+	 * Candidate order stays the historic one — attached default registration page, campaign post,
+	 * shortcode registration pages — plus custom_webinar_page as a last rescue. Each candidate must be
+	 * publicly viewable; an unreachable one is skipped instead of handed out as a dead `?page_id=` URL.
 	 *
 	 * @param object|int $webinar_data     Campaign row or campaign ID.
 	 * @param int        $fallback_post_id Optional WP post ID when campaign object lacks postID.
@@ -513,17 +626,28 @@ if ( ! function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
 		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
 			return '';
 		}
-		$base_url = '';
-		if ( empty( $base_url ) && class_exists( 'WebinarignitionManager' ) ) {
-			$base_url = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
+		$campaign_id = ! empty( $webinar_data->id ) ? (int) $webinar_data->id : 0;
+		$candidates  = array();
+		if ( $campaign_id > 0 && function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
+			$candidates[] = (int) wi_get_default_registration_page_id_for_campaign( $campaign_id );
 		}
-		if ( empty( $base_url ) ) {
-			$page_id = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
-			if ( $page_id <= 0 && class_exists( 'WebinarignitionManager' ) && ! empty( $webinar_data->id ) ) {
-				$page_id = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( (int) $webinar_data->id );
+		$candidates[] = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
+		if ( $campaign_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+			$candidates[] = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( $campaign_id );
+		}
+		if ( ! empty( $webinar_data->custom_registration_page ) ) {
+			foreach ( (array) $webinar_data->custom_registration_page as $wi_room_reg_page ) {
+				$candidates[] = (int) $wi_room_reg_page;
 			}
-			if ( $page_id > 0 && get_post( $page_id ) ) {
-				$base_url = get_permalink( $page_id );
+		}
+		if ( ! empty( $webinar_data->custom_webinar_page ) ) {
+			$candidates[] = (int) $webinar_data->custom_webinar_page;
+		}
+		$base_url = '';
+		foreach ( $candidates as $wi_room_candidate ) {
+			$base_url = wi_room_base_url_for_page_id( $wi_room_candidate );
+			if ( '' !== $base_url ) {
+				break;
 			}
 		}
 		if ( empty( $base_url ) ) {
@@ -582,14 +706,15 @@ if ( ! function_exists( 'wi_replay_admin_dashboard_preview_url' ) ) {
 		if ( empty( $base_url ) ) {
 			$base_url = wi_resolve_webinar_room_base_url( $webinar_data, $fallback_post_id );
 		}
-		return wi_admin_safe_preview_url_from_base(
-			$base_url,
-			array(
+		$cid  = ! empty( $webinar_data->id ) ? (int) $webinar_data->id : 0;
+		$args = function_exists( 'wi_build_room_query_args' )
+			? wi_build_room_query_args( $cid, 'replay', $lid, true )
+			: array(
 				'replay'  => '',
 				'lid'     => $lid,
 				'preview' => 'true',
-			)
-		);
+			);
+		return wi_admin_safe_preview_url_from_base( $base_url, $args );
 	}
 }
 
@@ -609,16 +734,18 @@ if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
 			return '';
 		}
 		$base_url = wi_resolve_webinar_room_base_url( $webinar_data, $fallback_post_id );
-		return wi_admin_safe_preview_url_from_base(
-			$base_url,
-			array(
+		$cid      = ! empty( $webinar_data->id ) ? (int) $webinar_data->id : 0;
+		$args     = function_exists( 'wi_build_room_query_args' )
+			? wi_build_room_query_args( $cid, 'live', '11111', true )
+			: array(
 				'live'       => '1',
 				'webinar'    => '1',
 				'lid'        => '11111',
 				'watch_type' => 'live',
 				'preview'    => 'true',
-			)
-		);
+				'wi_id'      => $cid,
+			);
+		return wi_admin_safe_preview_url_from_base( $base_url, $args );
 	}
 }
 
@@ -634,6 +761,12 @@ if ( ! function_exists( 'wi_request_is_webinar_room_frontend_surface' ) ) {
 		}
 		if ( isset( $_GET['confirmed'] ) || isset( $_GET['thankyou'] ) ) {
 			return false;
+		}
+		if ( ! empty( $_GET['wi_state'] ) ) {
+			$state = sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) );
+			if ( in_array( $state, array( 'live', 'replay' ), true ) ) {
+				return true;
+			}
 		}
 		if ( isset( $_GET['replay'] ) ) {
 			return true;
@@ -869,23 +1002,51 @@ if ( ! function_exists( 'wi_maybe_redirect_gb_modern_room_edit_page_frontend' ) 
 		if ( wi_request_is_webinar_room_frontend_surface() ) {
 			return;
 		}
+		// Console requests are not stray visitors. This guard shared priority 1
+		// with the old console router and won by include order, so ?console on a
+		// GB room editor page was redirected away before the console could render.
+		if ( function_exists( 'wi_console_is_request' ) && wi_console_is_request() ) {
+			return;
+		}
 		$target = '';
 		if ( is_user_logged_in() && current_user_can( 'edit_page', $post_id ) ) {
 			$target = wi_gb_modern_room_editor_live_preview_url( $campaign_id );
 		} elseif ( class_exists( 'WebinarignitionManager' ) && function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
 			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
 			if ( is_object( $webinar_data ) ) {
-				$target = wi_resolve_webinar_room_base_url( $webinar_data );
-				if ( '' !== $target && function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
-					$target = wi_admin_safe_preview_url_from_base(
-						$target,
-						array(
-							'live'       => '1',
-							'webinar'    => '1',
-							'lid'        => '11111',
-							'watch_type' => 'live',
-						)
-					);
+				$_wi_gb_lid = '11111';
+				if ( isset( $_GET['lid'] ) ) {
+					$_wi_gb_lid_raw = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
+					if ( '' !== $_wi_gb_lid_raw && 0 !== strcasecmp( $_wi_gb_lid_raw, '[lead_id]' ) ) {
+						$_wi_gb_lid = $_wi_gb_lid_raw;
+					}
+				}
+				if ( function_exists( 'wi_ty_build_live_join_url' ) && '' !== $_wi_gb_lid && '11111' !== $_wi_gb_lid ) {
+					$target = wi_ty_build_live_join_url( $webinar_data, $_wi_gb_lid, 'live' );
+					if ( '' !== (string) $target && false === stripos( (string) $target, 'live=' ) ) {
+						$target = add_query_arg(
+							array(
+								'live'       => '1',
+								'webinar'    => '1',
+								'watch_type' => 'live',
+							),
+							$target
+						);
+					}
+				}
+				if ( '' === (string) $target ) {
+					$target = wi_resolve_webinar_room_base_url( $webinar_data );
+					if ( '' !== $target && function_exists( 'wi_admin_safe_preview_url_from_base' ) ) {
+						$target = wi_admin_safe_preview_url_from_base(
+							$target,
+							array(
+								'live'       => '1',
+								'webinar'    => '1',
+								'lid'        => $_wi_gb_lid,
+								'watch_type' => 'live',
+							)
+						);
+					}
 				}
 			}
 		}
@@ -1016,8 +1177,8 @@ if ( ! function_exists( 'webinarignition_builder_shortcode_placeholder_html' ) )
 	 */
 	function webinarignition_builder_shortcode_placeholder_html( string $tag, string $id_attr = '', string $block = '' ): string {
 		$label = ( 'wi_grid' === $tag )
-			? __( 'WebinarIgnition — webinar grid (full layout on the live page)', 'webinar-ignition' )
-			: __( 'WebinarIgnition — registration block (full layout on the live page)', 'webinar-ignition' );
+			? __( 'WebinarIgnition: webinar grid (full layout on the live page)', 'webinar-ignition' )
+			: __( 'WebinarIgnition: registration block (full layout on the live page)', 'webinar-ignition' );
 		$data_id = $id_attr !== '' ? ' data-wi-campaign-id="' . esc_attr( $id_attr ) . '"' : '';
 		$data_block = $block !== '' ? ' data-wi-block="' . esc_attr( $block ) . '"' : '';
 		$detail = $tag;
@@ -1072,6 +1233,38 @@ if ( ! function_exists( 'webinarignition_oxygen_layout_meta_has_content' ) ) {
 	}
 }
 
+if ( ! function_exists( 'webinarignition_elementor_owns_layout' ) ) {
+	/**
+	 * True only when Elementor actually holds a layout for this page.
+	 *
+	 * `_elementor_edit_mode = builder` is written the moment the Elementor editor is OPENED, even
+	 * when the host changes nothing (measured 2026-09-13). Treating that alone as a takeover made WI
+	 * abandon the landing template and show the "overwritten" rescue banner on a page the host only
+	 * looked at. A real layout exists only when `_elementor_data` carries content (not empty / [] ).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function webinarignition_elementor_owns_layout( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( 'builder' !== (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+			return false;
+		}
+		$data = get_post_meta( $post_id, '_elementor_data', true );
+		if ( is_array( $data ) ) {
+			return ! empty( $data );
+		}
+		if ( ! is_string( $data ) ) {
+			return false;
+		}
+		$data = trim( $data );
+		return '' !== $data && '[]' !== $data && 'null' !== $data;
+	}
+}
+
 if ( ! function_exists( 'webinarignition_post_built_with_layout_builder' ) ) {
 	/**
 	 * True when post meta indicates a third-party layout builder owns the page (Elementor, Thrive, Oxygen, …).
@@ -1103,7 +1296,7 @@ if ( ! function_exists( 'webinarignition_post_built_with_layout_builder' ) ) {
 		if ( $has_wi_registration_shortcode && ! $is_wi_created_page ) {
 			return true;
 		}
-		if ( get_post_meta( $post_id, '_elementor_edit_mode', true ) === 'builder' ) {
+		if ( function_exists( 'webinarignition_elementor_owns_layout' ) && webinarignition_elementor_owns_layout( $post_id ) ) {
 			return true;
 		}
 		if ( get_post_meta( $post_id, '_et_pb_use_builder', true ) === 'on' ) {
@@ -1190,7 +1383,7 @@ if ( ! function_exists( 'webinarignition_post_built_with_layout_builder_excludin
 		if ( $has_wi_registration_shortcode && ! $is_wi_created_page ) {
 			return true;
 		}
-		if ( get_post_meta( $post_id, '_elementor_edit_mode', true ) === 'builder' ) {
+		if ( function_exists( 'webinarignition_elementor_owns_layout' ) && webinarignition_elementor_owns_layout( $post_id ) ) {
 			return true;
 		}
 		if ( get_post_meta( $post_id, '_et_pb_use_builder', true ) === 'on' ) {
@@ -1277,6 +1470,18 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'post_id_keys'  => array( 'post', 'post_id' ),
 				'meta_keys'     => array( '_tve_content', 'tve_updated_post', 'tve_landing_page' ),
 			),
+			'optimizepress' => array(
+				// Parity with elementor/thrive: OptimizePress wraps the host theme (no themeless
+				// stylesheet), so theme_runtime is theme_wrapped and native_theme stays empty.
+				// Only op3_is_landing_page is a present-only truthy meta; op3_page_builder /
+				// _optimizepress carry explicit no/N values the loose meta scan would misread.
+				'label'            => 'OptimizePress',
+				'theme_runtime'    => 'theme_wrapped',
+				'editor_query_key' => 'op3editor',
+				'editor_query_val' => '1',
+				'post_id_keys'     => array( 'post', 'post_id', 'id', 'page_id' ),
+				'meta_keys'        => array( 'op3_is_landing_page' ),
+			),
 			'breakdance' => array(
 				'label'            => 'Breakdance',
 				'theme_runtime'    => 'theme_disabled',
@@ -1338,7 +1543,27 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 					break;
 				}
 			}
+			// OptimizePress designer iframe uses the page permalink + ?op3editor=1 (often no post id).
+			if ( $post_id < 1 && 'optimizepress' === $id ) {
+				$post_id = (int) get_queried_object_id();
+				if ( $post_id < 1 && isset( $GLOBALS['post'] ) && $GLOBALS['post'] instanceof WP_Post ) {
+					$post_id = (int) $GLOBALS['post']->ID;
+				}
+			}
 			if ( $post_id < 1 || ! get_post( $post_id ) ) {
+				// Still stand down for OP editor flag alone (prevents WI shortcodes/PHP noise in designer).
+				if ( 'optimizepress' === $id ) {
+					$result = array(
+						'id'            => $id,
+						'label'         => $builder['label'],
+						'post_id'       => 0,
+						'theme_runtime' => $builder['theme_runtime'],
+						'native_theme'   => isset( $builder['native_theme'] ) ? (string) $builder['native_theme'] : '',
+						'is_editor'     => true,
+						'meta_keys'     => $builder['meta_keys'],
+					);
+					break;
+				}
 				continue;
 			}
 			if ( is_user_logged_in() && ! current_user_can( 'edit_post', $post_id ) ) {
@@ -1368,6 +1593,12 @@ if ( ! function_exists( 'webinarignition_is_builder_editor_request' ) ) {
 	 * @return bool
 	 */
 	function webinarignition_is_builder_editor_request() {
+		if ( isset( $_GET['op3editor'] ) && '1' === (string) wp_unslash( $_GET['op3editor'] ) ) {
+			return true;
+		}
+		if ( function_exists( 'wi_is_optimizepress_builder_request' ) && wi_is_optimizepress_builder_request() ) {
+			return true;
+		}
 		return null !== webinarignition_get_builder_editor_context();
 	}
 }
@@ -1379,6 +1610,47 @@ if ( ! function_exists( 'webinarignition_builder_uses_disabled_theme_runtime' ) 
 	function webinarignition_builder_uses_disabled_theme_runtime() {
 		$ctx = webinarignition_get_builder_runtime_context_for_request();
 		return is_array( $ctx ) && 'theme_disabled' === (string) ( $ctx['theme_runtime'] ?? '' );
+	}
+}
+
+if ( ! function_exists( 'webinarignition_frontend_render_owned_by_page_builder' ) ) {
+	/**
+	 * True when a page builder owns the current front-end render even though the viewed page
+	 * carries no per-page builder meta. Oxygen/Breakdance commonly apply a layout through a
+	 * shared Template (matched by conditions) or run themeless as the `oxygen-zero` stylesheet,
+	 * so WI shortcodes render outside `the_content` and the per-page builder-meta gate misses.
+	 * Used to still surface the admin "Link to campaign" box on the live page (never in the
+	 * editor iframe, AJAX or REST, which have their own handling).
+	 *
+	 * @return bool
+	 */
+	function webinarignition_frontend_render_owned_by_page_builder() {
+		if ( is_admin() ) {
+			return false;
+		}
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			return false;
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return false;
+		}
+		// Oxygen 6 / Breakdance disable the host theme and serve the `oxygen-zero` stylesheet.
+		if ( function_exists( 'get_stylesheet' ) ) {
+			$sheet = (string) get_stylesheet();
+			if ( '' !== $sheet ) {
+				foreach ( webinarignition_builder_runtime_registry() as $builder ) {
+					if ( ! empty( $builder['native_theme'] ) && $sheet === (string) $builder['native_theme'] ) {
+						return true;
+					}
+				}
+			}
+		}
+		// Classic Oxygen keeps the host theme but renders via its own template engine (CT_VERSION);
+		// Breakdance defines __BREAKDANCE_VERSION. Either means the page body is not under the_content.
+		if ( defined( 'CT_VERSION' ) || defined( '__BREAKDANCE_VERSION' ) ) {
+			return true;
+		}
+		return false;
 	}
 }
 
@@ -1587,6 +1859,136 @@ if ( ! function_exists( 'wi_render_wi_shortcode_block_editor_placeholder' ) ) {
 	add_filter( 'render_block', 'wi_render_wi_shortcode_block_editor_placeholder', 10, 2 );
 }
 
+if ( ! function_exists( 'wi_enqueue_wi_shortcode_editor_placeholder_script' ) ) {
+	/**
+	 * Load the editor-only JS that shows a WI placeholder for core/shortcode
+	 * blocks in the block editor canvas.
+	 *
+	 * The Gutenberg canvas renders core/shortcode with its own JS UI and never
+	 * calls the PHP render pipeline, so a render_block filter cannot reach it.
+	 * WI shortcode blocks all read just "Shortcode" in the editor, so the host
+	 * cannot tell which block is which. This script appends the same grey WI card
+	 * PHP uses below each WI shortcode block, keeping the block editable.
+	 *
+	 * @return void
+	 */
+	function wi_enqueue_wi_shortcode_editor_placeholder_script() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! method_exists( $screen, 'is_block_editor' ) || ! $screen->is_block_editor() ) {
+			return;
+		}
+		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $post_id < 1 ) {
+			return;
+		}
+		$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( false === stripos( $content, 'wi_webinar_block' ) ) {
+			return;
+		}
+		$js_rel = 'assets/wi-shortcode-editor-placeholder.js';
+		$ver = function_exists( 'wi_fingerprint_asset_version' )
+			? wi_fingerprint_asset_version( $js_rel )
+			: ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0' );
+		wp_enqueue_script(
+			'wi-shortcode-editor-placeholder',
+			WEBINARIGNITION_URL . $js_rel,
+			array( 'wp-hooks', 'wp-compose', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
+			$ver,
+			true
+		);
+	}
+	add_action( 'enqueue_block_editor_assets', 'wi_enqueue_wi_shortcode_editor_placeholder_script', 40 );
+}
+
+if ( ! function_exists( 'wi_clear_stale_elementor_mode_on_gutenberg_load' ) ) {
+	/**
+	 * Drop a stale Elementor edit mode when a WI page without an Elementor layout
+	 * is opened in the Gutenberg editor.
+	 *
+	 * Elementor writes `_elementor_edit_mode = builder` the moment its editor is
+	 * opened, even when the host builds nothing (`_elementor_data` stays empty).
+	 * Its Gutenberg integration then treats the page as Elementor-built and hides
+	 * the whole block canvas, so a WI page the host only looked at once in Elementor
+	 * can no longer be edited in Gutenberg — the shortcodes vanish from the canvas.
+	 *
+	 * WI already treats that state as "no Elementor layout"
+	 * ({@see webinarignition_elementor_owns_layout()}); this brings Elementor in line
+	 * by removing the two stale keys. Reversible: opening Elementor again re-writes
+	 * them. Runs at priority 5 so Elementor's own `enqueue_block_editor_assets`
+	 * (priority 10) already sees the clean state on the very first load.
+	 *
+	 * @return void
+	 */
+	function wi_clear_stale_elementor_mode_on_gutenberg_load() {
+		if ( ! function_exists( 'get_current_screen' ) || ! function_exists( 'webinarignition_elementor_owns_layout' ) ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen || ! method_exists( $screen, 'is_block_editor' ) || ! $screen->is_block_editor() ) {
+			return;
+		}
+		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $post_id < 1 ) {
+			return;
+		}
+		if ( 'builder' !== (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+			return;
+		}
+		// Only WI-owned pages: the content carries a WI builder shortcode.
+		$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( false === stripos( $content, 'wi_webinar_block' ) ) {
+			return;
+		}
+		// A real Elementor layout means Elementor owns the page — leave it alone.
+		if ( webinarignition_elementor_owns_layout( $post_id ) ) {
+			return;
+		}
+		delete_post_meta( $post_id, '_elementor_edit_mode' );
+		delete_post_meta( $post_id, '_elementor_template_type' );
+	}
+	add_action( 'enqueue_block_editor_assets', 'wi_clear_stale_elementor_mode_on_gutenberg_load', 5 );
+}
+
+if ( ! function_exists( 'wi_restore_elementor_edit_mode_after_save' ) ) {
+	/**
+	 * Put `_elementor_edit_mode` back after Elementor saves a real layout.
+	 *
+	 * Elementor writes `_elementor_edit_mode = builder` only when its editor is
+	 * opened — `Document::save()` writes the layout (`_elementor_data`) but never
+	 * the flag. So if {@see wi_clear_stale_elementor_mode_on_gutenberg_load()} ran
+	 * while the host had the Elementor editor open in another tab, the following
+	 * Elementor save would leave a real layout behind without the flag, and the
+	 * page would render the Gutenberg/shortcode path instead of the layout.
+	 * Restoring the flag whenever a layout exists keeps the two in step.
+	 * Scoped to WI pages so no other Elementor page is touched.
+	 *
+	 * @param object $document Elementor document instance.
+	 * @return void
+	 */
+	function wi_restore_elementor_edit_mode_after_save( $document ) {
+		if ( ! is_object( $document ) || ! method_exists( $document, 'get_main_id' ) || ! method_exists( $document, 'set_is_built_with_elementor' ) ) {
+			return;
+		}
+		$post_id = (int) $document->get_main_id();
+		if ( $post_id < 1 ) {
+			return;
+		}
+		// Only WI-owned pages: the content carries a WI builder shortcode.
+		$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( false === stripos( $content, 'wi_webinar_block' ) ) {
+			return;
+		}
+		$data = get_post_meta( $post_id, '_elementor_data', true );
+		$has_layout = is_array( $data )
+			? ! empty( $data )
+			: ( is_string( $data ) && '' !== trim( $data ) && '[]' !== trim( $data ) && 'null' !== trim( $data ) );
+		if ( $has_layout ) {
+			$document->set_is_built_with_elementor( true );
+		}
+	}
+	add_action( 'elementor/document/after_save', 'wi_restore_elementor_edit_mode_after_save', 10, 1 );
+}
+
 if ( ! function_exists( 'wi_site_has_third_party_page_builder' ) ) {
 	/**
 	 * Whether a layout page builder (not core Gutenberg alone) is active.
@@ -1620,5 +2022,732 @@ if ( ! function_exists( 'wi_site_has_third_party_page_builder' ) ) {
 		}
 		$cached = false;
 		return false;
+	}
+}
+
+/**
+ * Page-builder ownership — pure readers (META vs HTML), added for the general builder
+ * compatibility comparison. Nothing here writes: no meta, no option, no post.
+ *
+ * Two independent views answer "who owns this page's layout?":
+ *  - META: builder-specific post meta (`_elementor_data`, `_et_pb_use_builder`, …). Only known
+ *    full-page builders write it, the keys are not standardized, so this view knows the classics
+ *    and nothing else.
+ *  - HTML: the content model itself — block grammar (`has_blocks()` / `<!-- wp:…`) and block
+ *    namespaces (`kubio/`, `kadence/`, …). Generic and builder-independent.
+ * Keeping both readable side by side lets the two views be compared per page before deciding.
+ */
+
+if ( ! function_exists( 'webinarignition_page_content_is_gutenberg' ) ) {
+	/**
+	 * HTML view: does the raw post content carry Gutenberg block grammar?
+	 *
+	 * Pure content check — no post meta involved. Empty content never counts, so a blank page is
+	 * not mistaken for a block page just because the builder is installed.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function webinarignition_page_content_is_gutenberg( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( '' === trim( $content ) ) {
+			return false;
+		}
+		if ( function_exists( 'has_blocks' ) && has_blocks( $content ) ) {
+			return true;
+		}
+		return false !== strpos( $content, '<!-- wp:' );
+	}
+}
+
+if ( ! function_exists( 'webinarignition_page_content_builder_namespaces' ) ) {
+	/**
+	 * HTML view: block namespaces found in the raw content, core excluded.
+	 *
+	 * Reads `<!-- wp:NAMESPACE/name … -->` comments and returns the unique namespace parts.
+	 * Core blocks serialize without a namespace (`<!-- wp:paragraph -->`), so they do not match;
+	 * explicit `core/…` and `wp/…` are filtered out as well. This is builder-independent: any
+	 * block-based builder (Kubio, Kadence, GenerateBlocks, Spectra, Stackable, Elementor's block
+	 * wrapper, …) becomes visible without a per-builder key list. WI's own namespace
+	 * (`webinarignition/`) is reported too — honest signal, not a foreign builder.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string[] Sorted, unique namespaces; empty array when none.
+	 */
+	function webinarignition_page_content_builder_namespaces( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return array();
+		}
+		$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( '' === trim( $content ) ) {
+			return array();
+		}
+		$found = preg_match_all( '/<!--\s*wp:([a-z0-9_-]+)\//i', $content, $matches );
+		if ( ! $found || empty( $matches[1] ) ) {
+			return array();
+		}
+		$namespaces = array();
+		foreach ( (array) $matches[1] as $namespace ) {
+			$namespace = strtolower( (string) $namespace );
+			if ( '' === $namespace || 'core' === $namespace || 'wp' === $namespace ) {
+				continue;
+			}
+			$namespaces[ $namespace ] = true;
+		}
+		$namespaces = array_keys( $namespaces );
+		sort( $namespaces );
+		return array_values( $namespaces );
+	}
+}
+
+if ( ! function_exists( 'webinarignition_page_full_page_builder_meta' ) ) {
+	/**
+	 * META view: which known full-page builder owns this page's layout?
+	 *
+	 * Builder meta is not standardized, so only the classic full-page builders are known here.
+	 * Elementor is deliberately strict: `_elementor_edit_mode = builder` is written the moment
+	 * the editor is opened, so it counts only when `_elementor_data` really holds a layout
+	 * ({@see webinarignition_elementor_owns_layout()}). Read-only — no meta is written.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string Builder slug, or '' when no full-page builder meta is present.
+	 */
+	function webinarignition_page_full_page_builder_meta( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return '';
+		}
+		// Elementor — only with a real layout tree.
+		if ( function_exists( 'webinarignition_elementor_owns_layout' ) && webinarignition_elementor_owns_layout( $post_id ) ) {
+			return 'elementor';
+		}
+		// Divi.
+		if ( 'on' === (string) get_post_meta( $post_id, '_et_pb_use_builder', true ) ) {
+			return 'divi';
+		}
+		// Thrive Architect: page-level flag; some TAr versions only leave content meta.
+		if ( get_post_meta( $post_id, 'tcb_editor_enabled', true ) ) {
+			return 'thrive';
+		}
+		foreach ( array( '_tve_content', 'tve_updated_post', 'tve_landing_page' ) as $tve_key ) {
+			$val = get_post_meta( $post_id, $tve_key, true );
+			if ( is_string( $val ) && '' !== $val ) {
+				return 'thrive';
+			}
+		}
+		// Beaver Builder.
+		if ( get_post_meta( $post_id, '_fl_builder_enabled', true ) ) {
+			return 'beaver';
+		}
+		// Oxygen — ignore empty / [] / {} placeholder meta so a bare flag never counts.
+		foreach ( array( 'ct_builder_shortcodes', 'ct_builder_json', 'ct_other_template', '_oxygen_data' ) as $oxy_key ) {
+			if ( function_exists( 'webinarignition_oxygen_layout_meta_has_content' ) && webinarignition_oxygen_layout_meta_has_content( get_post_meta( $post_id, $oxy_key, true ) ) ) {
+				return 'oxygen';
+			}
+		}
+		// Breakdance — own document plus the document-tree keys it shares with Oxygen 6.
+		foreach ( array( '_breakdance_document', 'breakdance_document', '_breakdance_page_settings', 'breakdance_page_settings' ) as $bd_key ) {
+			if ( function_exists( 'webinarignition_oxygen_layout_meta_has_content' ) && webinarignition_oxygen_layout_meta_has_content( get_post_meta( $post_id, $bd_key, true ) ) ) {
+				return 'breakdance';
+			}
+		}
+		$bd_data = get_post_meta( $post_id, '_breakdance_data', true );
+		if ( ( is_string( $bd_data ) && '' !== $bd_data ) || ( is_array( $bd_data ) && ! empty( $bd_data ) ) ) {
+			return 'breakdance';
+		}
+		// Bricks — its own API is the authoritative check.
+		if ( function_exists( 'bricks_is_built_with_bricks' ) && bricks_is_built_with_bricks( $post_id ) ) {
+			return 'bricks';
+		}
+		// WPBakery Page Builder (js_composer): status meta is 'true' only when the editor owns the page.
+		$vc_status = (string) get_post_meta( $post_id, '_wpb_vc_js_status', true );
+		if ( 'true' === $vc_status || '1' === $vc_status ) {
+			return 'wpbakery';
+		}
+		// OptimizePress 3.
+		if ( 'yes' === (string) get_post_meta( $post_id, 'op3_page_builder', true ) ) {
+			return 'optimizepress';
+		}
+		if ( get_post_meta( $post_id, 'op3_is_landing_page', true ) ) {
+			return 'optimizepress';
+		}
+		if ( function_exists( 'is_op3_page' ) && is_op3_page( $post_id ) ) {
+			return 'optimizepress';
+		}
+		// OptimizePress 2.
+		if ( 'Y' === (string) get_post_meta( $post_id, '_optimizepress', true ) ) {
+			return 'optimizepress';
+		}
+		return '';
+	}
+}
+
+/**
+ * Generic site-builder classification (Tobias-Entscheidung C).
+ *
+ * A site-builder is a site that manages its global look site-wide through a builder that pairs a
+ * theme with companion plugins and/or block-theme global styles — e.g. Astra + Spectra,
+ * GeneratePress + GenerateBlocks/GP Premium, OceanWP + Ocean Extra, Kubio (theme + plugin + its own
+ * `--wp--preset--color--kubio-color-*` palette). It is a third, distinct class next to full-page
+ * builders (Elementor/Divi/…) and content-block builders. Everything here is additive and read-only:
+ * no meta, option or post is written, no existing key is renamed.
+ */
+
+if ( ! function_exists( 'webinarignition_companion_theme_aliases' ) ) {
+	/**
+	 * Generic companion-plugin → parent-theme alias map.
+	 *
+	 * Single source of truth for companion plugins whose slug/name cannot be mechanically reduced to
+	 * their theme (Method 1 slug and Method 2 name matching in the override both fail for these).
+	 * No scattered special-cases: one data table, applied uniformly by {@see
+	 * webinarignition_resolve_companion_theme()} and by the theme-override's companion extraction.
+	 *
+	 * @return array<string,string> plugin directory slug => parent theme slug.
+	 */
+	function webinarignition_companion_theme_aliases() {
+		return apply_filters(
+			'webinarignition_companion_theme_aliases',
+			array(
+				'spectra'        => 'astra',
+				'generateblocks' => 'generatepress',
+				'gp-premium'     => 'generatepress',
+				'ocean-extra'    => 'oceanwp',
+				'kubio'          => 'kubio',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_companion_theme_alias' ) ) {
+	/**
+	 * Theme slug for a companion plugin from the generic alias table, or ''.
+	 *
+	 * @param string $plugin_slug Plugin directory slug (dirname of the plugin file).
+	 * @return string Parent theme slug, or '' when the plugin has no alias.
+	 */
+	function webinarignition_companion_theme_alias( $plugin_slug ) {
+		$plugin_slug = strtolower( trim( (string) $plugin_slug ) );
+		if ( '' === $plugin_slug ) {
+			return '';
+		}
+		$aliases = function_exists( 'webinarignition_companion_theme_aliases' ) ? webinarignition_companion_theme_aliases() : array();
+		return isset( $aliases[ $plugin_slug ] ) ? (string) $aliases[ $plugin_slug ] : '';
+	}
+}
+
+if ( ! function_exists( 'webinarignition_companion_slug_exclusions' ) ) {
+	/**
+	 * Plugin directory slugs that must NEVER resolve to a companion theme, even when their slug
+	 * reduces to an active theme slug (Befund 2).
+	 *
+	 * These are starter-template / demo / import plugins, not companions: `astra-sites` (Starter
+	 * Templates) reduces to `astra` and would otherwise be a false companion of the Astra theme.
+	 * Method 1 slug reduction also refuses any slug ending in a demo/starter/import suffix
+	 * (`-sites`, `-demo`, `-starter`, `-templates`, `-importer`), which catches the whole class
+	 * generically. The explicit alias table (Method 0) is unaffected — it lists real companions only.
+	 *
+	 * @return string[] Plugin directory slugs to exclude.
+	 */
+	function webinarignition_companion_slug_exclusions() {
+		return apply_filters(
+			'webinarignition_companion_slug_exclusions',
+			array(
+				'astra-sites',
+				'astra-sites-showcase',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_plugin_is_starter_template' ) ) {
+	/**
+	 * Is this plugin directory slug a starter-template / demo / import plugin (never a companion)?
+	 *
+	 * Refuses the explicit exclusions ({@see webinarignition_companion_slug_exclusions}: astra-sites,
+	 * astra-sites-showcase) and any slug ending in a demo/starter/import suffix (-sites, -demo,
+	 * -starter, -templates, -importer). Single source of truth for the suffix guard: shared by the
+	 * companion resolver here and the duplicated Method-1 path in
+	 * block-editor-theme-override.php, so the guard lives in exactly one place (Restpunkt 2).
+	 *
+	 * @param string $plugin_slug Plugin directory slug.
+	 * @return bool
+	 */
+	function webinarignition_plugin_is_starter_template( $plugin_slug ) {
+		$plugin_slug = strtolower( trim( (string) $plugin_slug ) );
+		if ( '' === $plugin_slug ) {
+			return false;
+		}
+		$exclusions = function_exists( 'webinarignition_companion_slug_exclusions' )
+			? array_map( 'strtolower', (array) webinarignition_companion_slug_exclusions() )
+			: array();
+		if ( in_array( $plugin_slug, $exclusions, true ) ) {
+			return true;
+		}
+		foreach ( array( '-sites', '-demo', '-starter', '-templates', '-importer' ) as $suffix ) {
+			if ( substr( $plugin_slug, -strlen( $suffix ) ) === $suffix ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_resolve_companion_theme' ) ) {
+	/**
+	 * Generic companion→theme resolver, shared by the builder classifier and the theme override.
+	 *
+	 * Order: alias table first (explicit, closes the measured NULL gaps), then slug reduction
+	 * (blocksy-companion → blocksy), then plugin-header name matching. Theme existence is NOT
+	 * enforced here — callers decide whether to require the resolved theme to be installed/active.
+	 * Method 1 is NOT "any plugin with a hyphen": starter-template/demo/import plugins are excluded
+	 * so `astra-sites` never counts as a companion of `astra` (Befund 2).
+	 *
+	 * @param string $plugin_slug Plugin directory slug.
+	 * @param array  $plugin_data Optional plugin header data (Name used for Method 2).
+	 * @return string Resolved parent theme slug, or ''.
+	 */
+	function webinarignition_resolve_companion_theme( $plugin_slug, $plugin_data = array() ) {
+		$plugin_slug = strtolower( trim( (string) $plugin_slug ) );
+		if ( '' === $plugin_slug ) {
+			return '';
+		}
+
+		// Method 0: generic alias table.
+		$alias = webinarignition_companion_theme_alias( $plugin_slug );
+		if ( '' !== $alias ) {
+			return $alias;
+		}
+
+		// Method 1: direct slug matching (blocksy-companion -> blocksy). A starter-template/demo
+		// plugin is never a companion, even when its slug would reduce to an active theme.
+		$excluded = webinarignition_plugin_is_starter_template( $plugin_slug );
+		if ( ! $excluded && false !== strpos( $plugin_slug, '-' ) ) {
+			$parts           = explode( '-', $plugin_slug );
+			array_pop( $parts );
+			$potential_theme = implode( '-', $parts );
+			if ( '' !== $potential_theme ) {
+				return $potential_theme;
+			}
+		}
+
+		// Method 2: plugin header name detection.
+		if ( is_array( $plugin_data ) && ! empty( $plugin_data['Name'] ) ) {
+			$name = strtolower( (string) $plugin_data['Name'] );
+			if ( preg_match( '/^(\w+)(?:\s+(?:companion|pro|premium|extensions?|addons?))/', $name, $matches ) ) {
+				return strtolower( (string) $matches[1] );
+			}
+		}
+
+		return '';
+	}
+}
+
+if ( ! function_exists( 'webinarignition_active_companion_for_theme' ) ) {
+	/**
+	 * Active companion plugin whose resolved parent theme is one of the given theme slugs.
+	 *
+	 * @param string[] $themes Theme slugs to match against (template and/or stylesheet).
+	 * @return array{plugin:string,theme:string} First match: plugin dir slug + parent theme; empty when none.
+	 */
+	function webinarignition_active_companion_for_theme( $themes ) {
+		$themes = array_filter( array_map( 'strval', (array) $themes ) );
+		if ( empty( $themes ) ) {
+			return array( 'plugin' => '', 'theme' => '' );
+		}
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$all_plugins    = get_plugins();
+		$active_plugins = (array) get_option( 'active_plugins', array() );
+		foreach ( $active_plugins as $plugin_file ) {
+			if ( ! isset( $all_plugins[ $plugin_file ] ) ) {
+				continue;
+			}
+			$plugin_slug = dirname( $plugin_file );
+			$resolved    = webinarignition_resolve_companion_theme( $plugin_slug, $all_plugins[ $plugin_file ] );
+			if ( '' === $resolved ) {
+				continue;
+			}
+			foreach ( $themes as $theme ) {
+				if ( $theme !== '' && $resolved === $theme ) {
+					return array( 'plugin' => $plugin_slug, 'theme' => $resolved );
+				}
+			}
+		}
+		return array( 'plugin' => '', 'theme' => '' );
+	}
+}
+
+if ( ! function_exists( 'webinarignition_site_builder_theme_slugs' ) ) {
+	/**
+	 * Theme slugs that act as site-builders (pair with a companion and manage site-wide global styles).
+	 *
+	 * @return string[]
+	 */
+	function webinarignition_site_builder_theme_slugs() {
+		return apply_filters(
+			'webinarignition_site_builder_theme_slugs',
+			array(
+				'astra',
+				'generatepress',
+				'oceanwp',
+				'neve',
+				'kadence',
+				'blocksy',
+				'colormag',
+				'customify',
+				'kubio',
+				'hello-elementor',
+				'storefront',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_has_site_wide_global_styles' ) ) {
+	/**
+	 * True when the active theme manages site-wide global styles (block theme, theme.json or palette).
+	 *
+	 * @return bool
+	 */
+	function webinarignition_has_site_wide_global_styles() {
+		if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
+			return true;
+		}
+		if ( function_exists( 'wp_theme_has_theme_json' ) && call_user_func( 'wp_theme_has_theme_json' ) ) {
+			return true;
+		}
+		if ( function_exists( 'wp_get_global_styles' ) ) {
+			$global_styles = wp_get_global_styles();
+			if ( ! empty( $global_styles['color']['palette'] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_has_site_builder_palette_signature' ) ) {
+	/**
+	 * True when the global color palette carries a site-builder signature slug (e.g. `kubio-color-*`).
+	 *
+	 * @param string $token Site-builder token, e.g. 'kubio'.
+	 * @return bool
+	 */
+	function webinarignition_has_site_builder_palette_signature( $token ) {
+		$token = strtolower( trim( (string) $token ) );
+		if ( '' === $token || ! function_exists( 'wp_get_global_styles' ) ) {
+			return false;
+		}
+		$global_styles = wp_get_global_styles();
+		$palette       = isset( $global_styles['color']['palette'] ) ? (array) $global_styles['color']['palette'] : array();
+		foreach ( $palette as $entry ) {
+			$slug = strtolower( (string) ( is_array( $entry ) ? ( isset( $entry['slug'] ) ? $entry['slug'] : '' ) : ( isset( $entry->slug ) ? $entry->slug : '' ) ) );
+			if ( '' !== $slug && 0 === strpos( $slug, $token . '-color-' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_plugin_dir_active' ) ) {
+	/**
+	 * True when a plugin directory slug has an active plugin.
+	 *
+	 * @param string $slug Plugin directory slug (e.g. 'kubio').
+	 * @return bool
+	 */
+	function webinarignition_plugin_dir_active( $slug ) {
+		$slug = strtolower( trim( (string) $slug ) );
+		if ( '' === $slug ) {
+			return false;
+		}
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$active_plugins = (array) get_option( 'active_plugins', array() );
+		foreach ( $active_plugins as $plugin_file ) {
+			if ( strtolower( dirname( $plugin_file ) ) === $slug ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_page_has_builder_meta' ) ) {
+	/**
+	 * Does THIS page carry builder-owned per-page meta?
+	 *
+	 * Builder meta is not standardized, so the check is generous (Restpunkt 1: a real builder page
+	 * must never fall to `native` and get stripped because it has no content namespace and no named
+	 * template). Reuses {@see webinarignition_page_full_page_builder_meta} for the classic full-page
+	 * builders (Elementor/Divi/Thrive/Beaver/Oxygen/Breakdance/Bricks/WPBakery/OptimizePress), then
+	 * scans the remaining meta keys for the site-builder companions (Kubio, GeneratePress/GP Premium,
+	 * OceanWP) and any remaining builder-prefixed keys. A false positive here only keeps a page
+	 * unstripped — safer than a false negative that breaks the layout.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function webinarignition_page_has_builder_meta( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( function_exists( 'webinarignition_page_full_page_builder_meta' ) && '' !== webinarignition_page_full_page_builder_meta( $post_id ) ) {
+			return true;
+		}
+		$prefixes = array(
+			'_kubio_',        // Kubio page/template meta.
+			'_generate_',     // GeneratePress page meta.
+			'_gp_',           // GP Premium Elements.
+			'_ocean_',        // OceanWP.
+			'_elementor_',    // Elementor edit-mode/data (belt for the strict full-page check).
+			'_et_pb_',        // Divi.
+			'tve_', '_tcb_',  // Thrive.
+			'_fl_builder_',   // Beaver Builder.
+			'_breakdance_',   // Breakdance.
+			'_wpb_', '_vc_',  // WPBakery / Visual Composer.
+			'_optimizepress', // OptimizePress.
+		);
+		$meta = get_post_meta( $post_id );
+		if ( ! is_array( $meta ) || empty( $meta ) ) {
+			return false;
+		}
+		foreach ( array_keys( $meta ) as $key ) {
+			$key = strtolower( (string) $key );
+			foreach ( $prefixes as $prefix ) {
+				if ( 0 === strpos( $key, $prefix ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_page_has_site_builder_trace' ) ) {
+	/**
+	 * Per-page site-builder trace: does THIS page carry the builder, not just the site?
+	 *
+	 * Site-global signals (theme + companion + global styles) only tell that a site IS a
+	 * site-builder; a single WI page must still prove it actually uses the builder, otherwise every
+	 * plain Gutenberg page on such a site would wrongly stop stripping (Befund 1). Traces:
+	 *   1. a foreign block namespace in post_content (Kubio, Spectra/uagb, GenerateBlocks, Kadence,
+	 *      Otter, Stackable, …) — the builder owns this page in content;
+	 *   2. a page template or per-page meta that names the builder/companion — the builder owns this
+	 *      page outside content.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function webinarignition_page_has_site_builder_trace( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		// Trace 1: any foreign block namespace in this page's content.
+		$foreign = array_diff(
+			function_exists( 'webinarignition_page_content_builder_namespaces' ) ? webinarignition_page_content_builder_namespaces( $post_id ) : array(),
+			array( 'webinarignition', 'core', 'wp' )
+		);
+		if ( ! empty( $foreign ) ) {
+			return true;
+		}
+		// Trace 2: a page template or per-page meta that names the builder/companion.
+		$template = strtolower( (string) get_post_meta( $post_id, '_wp_page_template', true ) );
+		if ( '' !== $template && 'default' !== $template ) {
+			// Full builder/template token list: any known builder page-template counts. "Im Zweifel
+			// nicht strippen" — a real builder page without a content namespace must still classify
+			// as site_builder, never fall back to native and get stripped.
+			$tokens = array(
+				'generatepress', 'storefront', 'oceanwp', 'blocksy', 'kadence', 'astra', 'neve',
+				'divi', 'thrive', 'bricks', 'oxygen', 'beaver', 'wpbakery', 'breakdance',
+				'optimizepress', 'kubio', 'elementor', 'spectra', 'uagb', 'generateblocks',
+				'customify', 'colormag',
+			);
+			foreach ( $tokens as $token ) {
+				if ( false !== strpos( $template, $token ) ) {
+					return true;
+				}
+			}
+		}
+		// Trace 3: builder-owned per-page meta. Catches GeneratePress+GP-Premium-Elements, Ocean
+		// Extra, Astra+Spectra global styles on core-block pages, Kubio global templates — pages the
+		// builder owns without a content namespace and without a named page template.
+		if ( function_exists( 'webinarignition_page_has_builder_meta' ) && webinarignition_page_has_builder_meta( $post_id ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_detect_site_builder' ) ) {
+	/**
+	 * Generic site-builder detection: theme + companion + global styles, scoped to THIS page.
+	 *
+	 * Reads only — never writes. The site-global signals (companion→theme mapping, theme-capability
+	 * probe {@see webinarignition_has_site_wide_global_styles}, Kubio plugin/palette) are only a
+	 * PRECONDITION: they say whether the site IS a site-builder, never whether this page uses it.
+	 * The actual decision (Befund 1) needs a per-page trace
+	 * ({@see webinarignition_page_has_site_builder_trace}) — a builder namespace in content or a
+	 * builder page-template/meta on THIS page. A plain Gutenberg WI page on a site-builder site
+	 * therefore falls back to the previous behaviour (scope 'native' → strip), instead of stopping
+	 * the strip site-wide.
+	 *
+	 * @param int $post_id Post id for the per-page trace probe.
+	 * @return array<string,mixed>
+	 */
+	function webinarignition_detect_site_builder( $post_id = 0 ) {
+		$post_id     = (int) $post_id;
+		$template    = strtolower( sanitize_key( (string) get_option( 'template' ) ) );
+		$stylesheet  = strtolower( sanitize_key( (string) get_option( 'stylesheet' ) ) );
+		$theme_slugs = function_exists( 'webinarignition_site_builder_theme_slugs' ) ? webinarignition_site_builder_theme_slugs() : array();
+
+		$theme_is_site_builder = ( in_array( $template, $theme_slugs, true ) || in_array( $stylesheet, $theme_slugs, true ) );
+		$has_global_styles     = webinarignition_has_site_wide_global_styles();
+
+		$companion = webinarignition_active_companion_for_theme( array( $template, $stylesheet ) );
+
+		$kubio_plug = webinarignition_plugin_dir_active( 'kubio' );
+		$kubio_pal  = webinarignition_has_site_builder_palette_signature( 'kubio' );
+
+		// Site-global signals — precondition only.
+		$global_evidence = array();
+		if ( '' !== $companion['theme'] ) {
+			$global_evidence[] = 'companion:' . $companion['plugin'] . '->' . $companion['theme'];
+		}
+		if ( $theme_is_site_builder ) {
+			$global_evidence[] = 'theme:' . $template;
+		}
+		if ( $has_global_styles ) {
+			$global_evidence[] = 'global-styles';
+		}
+		if ( $kubio_plug ) {
+			$global_evidence[] = 'plugin:kubio';
+		}
+		if ( $kubio_pal ) {
+			$global_evidence[] = 'palette:kubio-color';
+		}
+
+		$precondition = ( ! empty( $companion['theme'] ) )
+			|| ( $theme_is_site_builder && $has_global_styles )
+			|| $kubio_plug
+			|| $kubio_pal;
+
+		// Per-page trace — the deciding signal.
+		$page_trace = $post_id > 0 && webinarignition_page_has_site_builder_trace( $post_id );
+
+		$is_site_builder = $precondition && $page_trace;
+
+		$evidence = $global_evidence;
+		if ( $page_trace ) {
+			$evidence[] = 'page-trace';
+		}
+
+		return array(
+			'is_site_builder'   => (bool) $is_site_builder,
+			'theme'             => $template,
+			'stylesheet'        => $stylesheet,
+			'companion_plugin'  => $companion['plugin'],
+			'companion_theme'   => $companion['theme'],
+			'has_global_styles' => (bool) $has_global_styles,
+			'site_precondition' => (bool) $precondition,
+			'page_trace'        => (bool) $page_trace,
+			'evidence'          => $evidence,
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_page_builder_class' ) ) {
+	/**
+	 * Classify how a page's layout is owned: 'full_page' | 'site_builder' | 'block' | 'none'.
+	 *
+	 * Order matters and is preserved from existing behaviour: a real full-page builder meta wins;
+	 * then a site-builder (theme + companion + global styles); then content-block ownership. Existing
+	 * full-page/block decisions are unchanged — this only adds the site_builder class between them.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function webinarignition_page_builder_class( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id > 0 && '' !== webinarignition_page_full_page_builder_meta( $post_id ) ) {
+			return 'full_page';
+		}
+		$site_builder = webinarignition_detect_site_builder( $post_id );
+		if ( ! empty( $site_builder['is_site_builder'] ) ) {
+			return 'site_builder';
+		}
+		if ( $post_id > 0 && ( webinarignition_page_content_is_gutenberg( $post_id ) || ! empty( webinarignition_page_content_builder_namespaces( $post_id ) ) ) ) {
+			return 'block';
+		}
+		return 'none';
+	}
+}
+
+if ( ! function_exists( 'webinarignition_site_builder_warning' ) ) {
+	/**
+	 * Tempo-Hinweis warning text when a site-builder loads site-wide global styles / assets.
+	 *
+	 * Site-builder global styles must NOT be stripped (they carry the site's look), but loading them
+	 * site-wide costs tempo — surfaced here as a warning line, not silently hidden.
+	 *
+	 * @param array $site_builder Result of webinarignition_detect_site_builder().
+	 * @return string Warning line, or '' when not applicable.
+	 */
+	function webinarignition_site_builder_warning( $site_builder ) {
+		if ( empty( $site_builder['is_site_builder'] ) || empty( $site_builder['has_global_styles'] ) ) {
+			return '';
+		}
+		$who = '';
+		if ( ! empty( $site_builder['companion_plugin'] ) ) {
+			$who = $site_builder['companion_plugin'];
+		} elseif ( ! empty( $site_builder['theme'] ) ) {
+			$who = $site_builder['theme'];
+		} else {
+			$who = 'site-builder';
+		}
+		return sprintf(
+			'Tempo-Hinweis: Site-Builder (%s) lädt site-weite Globals/Assets — globale Styles werden für WI-Pages nicht gestrippt.',
+			$who
+		);
+	}
+}
+
+if ( ! function_exists( 'webinarignition_gb_builder_compat_report' ) ) {
+	/**
+	 * Read-only diagnostic: META vs HTML ownership signals for one page, side by side.
+	 *
+	 * Answers "did a builder take this page over?" from both views at once, so the decision is
+	 * made on evidence instead of a single key. Nothing is stored — every value is derived per
+	 * call from post meta and the raw post content.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string,mixed>
+	 */
+	function webinarignition_gb_builder_compat_report( $post_id ) {
+		$post_id     = (int) $post_id;
+		$raw         = ( $post_id > 0 ) ? (string) get_post_field( 'post_content', $post_id, 'raw' ) : '';
+		$site_builder = function_exists( 'webinarignition_detect_site_builder' ) ? webinarignition_detect_site_builder( $post_id ) : array( 'is_site_builder' => false );
+		return array(
+			'post_id'                    => $post_id,
+			'is_wi_funnel_page'          => (bool) ( get_post_meta( $post_id, 'webinarignitionx_webinar_id', true ) || get_post_meta( $post_id, 'webinarignition_thank_you_page', true ) ),
+			'wi_template_active'         => (bool) ( function_exists( 'webinarignition_is_wi_registration_page_template_meta_value' ) && webinarignition_is_wi_registration_page_template_meta_value( get_post_meta( $post_id, '_wp_page_template', true ) ) ),
+			'content_is_gutenberg'       => webinarignition_page_content_is_gutenberg( $post_id ),
+			'content_builder_namespaces' => webinarignition_page_content_builder_namespaces( $post_id ),
+			'full_page_builder_meta'     => webinarignition_page_full_page_builder_meta( $post_id ),
+			'content_has_wi_signature'   => function_exists( 'wi_gb_content_has_wi_signature' ) ? wi_gb_content_has_wi_signature( $raw ) : null,
+			'builder_class'              => function_exists( 'webinarignition_page_builder_class' ) ? webinarignition_page_builder_class( $post_id ) : 'none',
+			'site_builder'               => $site_builder,
+			'site_builder_warning'       => function_exists( 'webinarignition_site_builder_warning' ) ? webinarignition_site_builder_warning( $site_builder ) : '',
+		);
 	}
 }

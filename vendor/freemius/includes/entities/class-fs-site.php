@@ -120,7 +120,9 @@
             parent::__construct( $site );
 
             if ( is_object( $site ) ) {
-                $this->plan_id = $site->plan_id;
+                // WI guard (2026-09-11): the install payload can arrive without plan_id
+                // (fresh/new-user connection), which raised "Undefined property" on PHP 8.
+                $this->plan_id = isset( $site->plan_id ) ? $site->plan_id : null;
             }
 
             if ( ! is_bool( $this->is_disconnected ) ) {

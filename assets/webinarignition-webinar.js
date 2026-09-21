@@ -42,7 +42,19 @@
 
 		$("a.send_email_test").on("click", function(e) {
 			e.preventDefault();
+			var thisButton = $(this);
 
+			// Save first so all email settings (header image, signature, colors) are persisted.
+			if (typeof window.webinarignition_saveIt === "function") {
+				window.webinarignition_saveIt(function () {
+					wiSendTestEmail(thisButton);
+				},	thisButton);
+			} else {
+				wiSendTestEmail(thisButton);
+			}
+		});
+
+		function wiSendTestEmail(btn) {
 			var bodyeditorid,
 			footereditorid,
 			showhideinputid,
@@ -57,26 +69,25 @@
 
 			var $bodyContent    = '';
 			var $footerContent  = '';
-			var thisButton      = $(this);
 
 			templates_version   = $( '#templates_version' ).val();
 
-			use_new_templatefieldid        = thisButton.data('use_new_templatefieldid');
+			use_new_templatefieldid        = btn.data('use_new_templatefieldid');
 			use_new_templatefieldval       = $( '#' + use_new_templatefieldid ).val();
 
-			emailfieldid        = thisButton.data('emailfieldid');
+			emailfieldid        = btn.data('emailfieldid');
 			emailfieldval       = $( '#' + emailfieldid ).val();
 
-			emailsubjectfieldid     = thisButton.data('emailsubjectfieldid');
+			emailsubjectfieldid     = btn.data('emailsubjectfieldid');
 			emailsubjectval         = $( '#' + emailsubjectfieldid ).val();
 
-			emailheadingfieldid     = thisButton.data('emailheadingfieldid');
+			emailheadingfieldid     = btn.data('emailheadingfieldid');
 			emailheadingval         = $( '#' + emailheadingfieldid ).val();
 
-			emailpreviewfieldid     = thisButton.data('emailpreviewfieldid');
+			emailpreviewfieldid     = btn.data('emailpreviewfieldid');
 			emailpreviewval         = $( '#' + emailpreviewfieldid ).val();
 
-			bodyeditorid    = thisButton.data('bodyeditorid');
+			bodyeditorid    = btn.data('bodyeditorid');
 			bodyeditorid    = bodyeditorid.replace("wp-", "");
 			bodyeditorid    = bodyeditorid.replace("-wrap", "");
 
@@ -89,12 +100,12 @@
 				$bodyContent = $("#" + bodyeditorid).val();
 			}
 
-			showhideinputid                 =   thisButton.data('showhideinputid');
+			showhideinputid                 =   btn.data('showhideinputid');
 			showhideinputElement            =   $( '#' + showhideinputid );
 			showLocalFooter                 =   showhideinputElement.val();
 
 			if( showLocalFooter == 'show' ){
-				footereditorid = thisButton.data('footereditorid');
+				footereditorid = btn.data('footereditorid');
 				footereditorid = footereditorid.replace("wp-", "");
 				footereditorid = footereditorid.replace("-wrap", "");
 
@@ -124,12 +135,28 @@
 			};
 
 			$.post(ajaxurl, data, function ( response ) {
-				const responseObj = JSON.parse(response);
-
-				alert( responseObj.message );
+				var msg = wiGetTestEmailMessage(response);
+				alert( msg );
+			}).fail(function () {
+				alert( (WEBINARIGNITION.translations && WEBINARIGNITION.translations.send_test_email_failed) || 'Could not send test email.' );
 			});
 
-		});
+		};
+
+		function wiGetTestEmailMessage(response) {
+			if (response && typeof response === 'object' && response.message) {
+				return response.message;
+			}
+			try {
+				var obj = JSON.parse(response);
+				if (obj && obj.message) {
+					return obj.message;
+				}
+			} catch (e) {
+				/* ignore */
+			}
+			return (WEBINARIGNITION.translations && WEBINARIGNITION.translations.send_test_email_failed) || 'Could not send test email.';
+		}
 
 		$('#add_support_member, #add_host_member').on('click', function(){
 
@@ -224,7 +251,7 @@
 				if (data && data.status === 1) {
 					alert(translations.sms_sent);
 				} else {
-					alert('Error: ' + data.errors);
+					alert(translations.error_prefix + data.errors);
 				}
 			}, 'json');
 		});
@@ -299,9 +326,9 @@
 			var html = '';
 			if (kind === 'iframe') {
 				html = '<strong>What to try next</strong><ol>' +
-					'<li>Check Raw HTML — is the AR URL and method correct?</li>' +
-					'<li>Missing hidden fields? Paste your form code again — honeypot and tags fields are auto-imported.</li>' +
-					'<li>Try Server mode — use the server-side test card instead.</li>' +
+					'<li>Check Raw HTML. Is the AR URL and method correct?</li>' +
+					'<li>Missing hidden fields? Paste your form code again. Honeypot and tags fields are auto-imported.</li>' +
+					'<li>Try Server mode. Use the server-side test card instead.</li>' +
 					'<li><a href="https://webinarignition.tawk.help/article/mailchimp-integration" target="_blank" rel="noopener">MailChimp integration tutorial</a></li>' +
 					'</ol>';
 			} else {
@@ -309,7 +336,7 @@
 				var arUrlLi = 'Is the AR URL reachable? Check https, domain, and typos.';
 				if (/^https?:\/\//i.test(arUrl)) {
 					var arUrlEsc = $('<div>').text(arUrl).html();
-					arUrlLi = 'Is the AR URL reachable? <a href="' + arUrlEsc + '" target="_blank" rel="noopener">' + arUrlEsc + '</a> — check https, domain, and typos.';
+					arUrlLi = 'Is the AR URL reachable? <a href="' + arUrlEsc + '" target="_blank" rel="noopener">' + arUrlEsc + '</a>: check https, domain, and typos.';
 				}
 				html = '<strong>What to try next</strong><ol>' +
 					'<li>' + arUrlLi + '</li>' +
@@ -430,6 +457,12 @@
 						$('#wi_test_server_status').html('<span style="color:#b32d2e;">network error</span>');
 						wiEnsureArFailHelp($('#wi_ar_card_server'), 'server', 'network error');
 					});
+			}, null, function () {
+				// Der Server hat diesen Zug abgelehnt (Titel oder Gastgebername waere leer geworden):
+				// der Rueckruf oben laeuft dann nicht, also stellt diese Zeile den Knopf zurueck.
+				// Sonst bliebe er auf "Saving…" und deaktiviert stehen. Den Grund zeigt das
+				// Speichern-Skript am betroffenen Feld.
+				$btn.html(orig).prop('disabled', false);
 			});
 		});
 
@@ -448,6 +481,12 @@
 				if (testUrl) { window.open(testUrl, '_blank'); }
 				$card.addClass('iframe-running');
 				wiArResetConfirmBtns($card);
+			}, null, function () {
+				// Der Server hat diesen Zug abgelehnt (Titel oder Gastgebername waere leer geworden):
+				// der Rueckruf oben laeuft dann nicht, also stellt diese Zeile den Knopf zurueck.
+				// Sonst bliebe er auf "Saving…" und deaktiviert stehen. Den Grund zeigt das
+				// Speichern-Skript am betroffenen Feld.
+				$btn.html(orig).prop('disabled', false);
 			});
 		});
 
@@ -508,12 +547,12 @@
 						wiHideArFailHelp($card);
 						$card.removeData('wiArProbeSnippet');
 						$('#wi_test_server_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
-						$('#wi_test_server_status').html('<span style="color:#138a36;">Confirmed — server mode.</span> <span style="color:#1d4f7a;">Recommended: run iframe test as fallback.</span>');
+						$('#wi_test_server_status').html('<span style="color:#138a36;">Confirmed. Server mode.</span> <span style="color:#1d4f7a;">Recommended: run iframe test as fallback.</span>');
 						$('#wi_lead_transfer_mode_select').val('server');
 						wiRecommendIframeFallbackTest();
 					} else {
 						$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
-						$('#wi_test_server_status').html('<span style="color:#b32d2e;">Use iframe mode — confirmed by you</span>');
+						$('#wi_test_server_status').html('<span style="color:#b32d2e;">Use iframe mode, confirmed by you</span>');
 						$('#wi_lead_transfer_mode_select').val('iframe');
 						wiEnsureArFailHelp($card, 'server', $card.data('wiArProbeSnippet') || '');
 						$card.removeData('wiArProbeSnippet');

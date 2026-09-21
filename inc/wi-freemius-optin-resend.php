@@ -16,9 +16,16 @@ function wi_freemius_handle_resend_confirmation() {
 
 	check_admin_referer( 'wi_freemius_resend_confirmation' );
 
-	$status       = 'error';
-	$current_user = wp_get_current_user();
-	$email        = ( $current_user instanceof WP_User ) ? $current_user->user_email : '';
+	$status        = 'error';
+	$current_user  = wp_get_current_user();
+	$profile_email = ( $current_user instanceof WP_User ) ? $current_user->user_email : '';
+
+	// The host may pick a different address right here: the profile address is often the one
+	// that never receives the confirmation, and until now there was no way to correct it.
+	$email = isset( $_POST['wi_fs_resend_email'] ) ? sanitize_email( wp_unslash( $_POST['wi_fs_resend_email'] ) ) : '';
+	if ( '' === $email ) {
+		$email = $profile_email;
+	}
 
 	if ( ! is_email( $email ) ) {
 		wp_safe_redirect( wi_freemius_resend_confirmation_redirect( 'invalid_email' ) );
@@ -31,9 +38,20 @@ function wi_freemius_handle_resend_confirmation() {
 		exit;
 	}
 
+	// The host explicitly chose this address, so keep the WP profile in sync: the pending
+	// banner reads its email from there, and a later resend must keep using the working inbox.
+	if ( $current_user instanceof WP_User && $email !== $profile_email ) {
+		add_filter( 'send_email_change_email', '__return_false' );
+		wp_update_user( array(
+			'ID'         => $current_user->ID,
+			'user_email' => $email,
+		) );
+		remove_filter( 'send_email_change_email', '__return_false' );
+	}
+
 	if ( function_exists( 'webinarignition_fs' ) ) {
 		$fs = webinarignition_fs();
-		if ( is_object( $fs ) && method_exists( $fs, 'is_pending_activation' ) && $fs->is_pending_activation() && method_exists( $fs, 'opt_in' ) ) {
+		if ( is_object( $fs ) && method_exists( $fs, 'opt_in' ) ) {
 			try {
 				$result = $fs->opt_in( $email, false, false, false, false, false, false, true, array(), false );
 				if ( false !== $result && ! ( is_object( $result ) && isset( $result->error ) ) ) {
@@ -43,8 +61,6 @@ function wi_freemius_handle_resend_confirmation() {
 			} catch ( Throwable $e ) {
 				$status = 'error';
 			}
-		} elseif ( is_object( $fs ) && method_exists( $fs, 'is_pending_activation' ) && ! $fs->is_pending_activation() ) {
-			$status = 'not_pending';
 		}
 	}
 
@@ -61,20 +77,17 @@ function wi_freemius_resend_confirmation_message( $email ) {
 	$status = sanitize_key( wp_unslash( $_GET['wi_fs_resend'] ) );
 	switch ( $status ) {
 		case 'sent':
-			return sprintf(
-				/* translators: %1$s: Admin email address, %2$s: WebinarIgnition member login link */
-				__( 'Confirmation email resent to %1$s. Please check your inbox and spam folder. If you need your license, use the %2$s.', 'webinar-ignition' ),
-				esc_html( $email ),
-				'<a href="https://webinarignition.com/members/#!/login" target="_blank" rel="noopener noreferrer">' . esc_html__( 'WebinarIgnition member login', 'webinar-ignition' ) . '</a>'
-			);
+			// The address is already shown in the banner and the editable field above, so the
+			// status stays short; the member login moved to the card's PS line.
+			return __( 'Confirmation email resent. Please check your inbox and spam folder.', 'webinar-ignition' );
 		case 'cooldown':
 			return __( 'Please wait a minute before requesting another confirmation email.', 'webinar-ignition' );
 		case 'invalid_email':
 			return __( 'Your WordPress admin email address is invalid. Please update your profile email and try again.', 'webinar-ignition' );
 		case 'not_pending':
-			return __( 'The Freemius confirmation is no longer pending. Use the WebinarIgnition member login if you need your license details.', 'webinar-ignition' );
+			return __( 'The Freemius confirmation is no longer pending.', 'webinar-ignition' );
 		case 'error':
-			return __( 'Freemius could not resend the confirmation email right now. Please try again. If you need your license, use the WebinarIgnition member login.', 'webinar-ignition' );
+			return __( 'Freemius could not resend the confirmation email right now. Please try again.', 'webinar-ignition' );
 	}
 
 	return '';

@@ -28,6 +28,13 @@ function webinarignition_get_webinar() {
 		$webinar->air_btn_url = stripcslashes( $webinar->air_btn_url );
 	}
 
+	// #AS-3: any logged-in account can reach this action — the nonce is public on every
+	// registration page and there is no role check. Strip the provider secrets and the host's
+	// agent conversation before answering; the console reads none of them.
+	if ( function_exists( 'wi_strip_private_campaign_fields' ) ) {
+		$webinar = wi_strip_private_campaign_fields( $webinar );
+	}
+
 	wp_send_json_success(array(
 		'webinar' => $webinar,
 	));
@@ -159,7 +166,7 @@ function webinarignition_get_leads() {
 
 	if ( ! empty( $search_for ) ) {
 		if ( ! empty( $search_for ) ) {
-			$leads = $wpdb->get_results( $wpdb->prepare( " SELECT * FROM {$table_db_name} WHERE app_id = %d  AND ( `name` LIKE %s OR `email` LIKE  %s ) LIMIT %d OFFSET %d",
+			$leads = $wpdb->get_results( $wpdb->prepare( " SELECT * FROM {$table_db_name} WHERE app_id = %d AND email_bounced = 0 AND ( `name` LIKE %s OR `email` LIKE  %s ) LIMIT %d OFFSET %d",
 				$webinar_id,
 				'%%' . $wpdb->esc_like( $search_for ) . '%%',
 				'%%' . $wpdb->esc_like( $search_for ) . '%%',
@@ -167,7 +174,7 @@ function webinarignition_get_leads() {
 				$offset
 			), OBJECT );// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}else{
-			$leads = $wpdb->get_results($wpdb->prepare( "SELECT *	FROM {$table_db_name} WHERE app_id = %d LIMIT %d OFFSET %d" ,
+			$leads = $wpdb->get_results($wpdb->prepare( "SELECT *	FROM {$table_db_name} WHERE app_id = %d AND email_bounced = 0 LIMIT %d OFFSET %d" ,
 				$webinar_id,
 				'%%' . $wpdb->esc_like( $search_for ) . '%%',
 				'%%' . $wpdb->esc_like( $search_for ) . '%%',
@@ -181,7 +188,7 @@ function webinarignition_get_leads() {
 				"
                   SELECT COUNT(*)
                   FROM {$table_db_name}
-                  WHERE app_id = %d
+                  WHERE app_id = %d AND email_bounced = 0
                   AND `email` LIKE %s
                 ",
 				$webinar_id,
@@ -191,13 +198,13 @@ function webinarignition_get_leads() {
 
 	} else {
 		if ( ! empty( $search_for ) ) {
-			$leads = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE app_id = %d  AND ( `name` LIKE %s OR `email` LIKE  %s ) LIMIT %d OFFSET %d",
+			$leads = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE app_id = %d AND email_bounced = 0 AND ( `name` LIKE %s OR `email` LIKE  %s ) LIMIT %d OFFSET %d",
 				$webinar_id,
 				$limit,
 				$offset
 			), OBJECT );// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}else{
-			$leads = $wpdb->get_results( $wpdb->prepare("SELECT * FROM {$table_db_name} WHERE app_id = %d LIMIT %d OFFSET %d",
+			$leads = $wpdb->get_results( $wpdb->prepare("SELECT * FROM {$table_db_name} WHERE app_id = %d AND email_bounced = 0 LIMIT %d OFFSET %d",
 				$webinar_id,
 				$limit,
 				$offset
@@ -210,9 +217,9 @@ function webinarignition_get_leads() {
 	$app_id = intval($webinar_id); // Assuming $webinar_id is an integer
 
 	// Prepare and execute queries
-	$totalLeads = $wpdb->get_var(
+		$totalLeads = $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d",
+			"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d AND email_bounced = 0",
 			$app_id
 		)
 	);
@@ -459,13 +466,22 @@ add_action( 'wp_ajax_webinarignition_get_users_online', 'webinarignition_get_use
 
 function webinarignition_get_users_online() {
 
-	// TODO: Use nonce verification if possible.
-	// check_ajax_referer( 'webinarignition_ajax_nonce', 'security' );
-
+	// E-033: the console already sends this key (inc/lp/console/assets/js/app.js
+	// sends window.wiRegJS.ajax_nonce as "security"), so arming it costs no caller.
+	check_ajax_referer( 'webinarignition_ajax_nonce', 'security' );
 
 	$post_input                 = $_POST;
 	$post_input['webinar_id']   = isset( $post_input['webinar_id'] ) ? sanitize_text_field( $post_input['webinar_id'] ) : null;
 	$webinar_id = sanitize_text_field( $post_input['webinar_id'] );
+
+	// E-033: NOT manage_options here. The live console is opened by support staff
+	// and co-presenters through their own token (inc/wi-frontend-functions.php
+	// 5529/5532), so a raw admin check would take their online counter away. This
+	// is the same gate the five sibling console handlers already use.
+	$wi_online_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! ( function_exists( 'webinarignition_ajax_current_user_can_live_console' ) && webinarignition_ajax_current_user_can_live_console( $wi_online_webinar ) ) ) {
+		wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+	}
 	$webinar_type = isset( $post_input['webinar_type'] ) ? sanitize_text_field( $post_input['webinar_type'] ): '' ;
 
 	global $wpdb;

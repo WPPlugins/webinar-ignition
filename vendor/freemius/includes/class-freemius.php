@@ -19869,8 +19869,13 @@
 
             // Copy plans.
             $encrypted_plans = array();
-            for ( $i = 0, $len = count( $this->_plans ); $i < $len; $i ++ ) {
-                $encrypted_plans[] = self::_encrypt_entity( $this->_plans[ $i ] );
+            // WI guard (2026-09-11): during a fresh account connection _set_account() can leave
+            // $this->_plans at its default false (no plans passed). count( false ) is a fatal
+            // TypeError on PHP 8, so a new-user opt-in crashed at this exact line. Treat a
+            // missing plan list as empty; Freemius refreshes it on the next API sync.
+            $wi_current_plans = is_array( $this->_plans ) ? $this->_plans : array();
+            for ( $i = 0, $len = count( $wi_current_plans ); $i < $len; $i ++ ) {
+                $encrypted_plans[] = self::_encrypt_entity( $wi_current_plans[ $i ] );
             }
 
             $plans[ $this->_slug ] = $encrypted_plans;

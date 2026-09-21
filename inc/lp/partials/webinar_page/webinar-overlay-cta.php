@@ -83,3 +83,10 @@ $cta_shadow_transperancy = ( ( 0.35 * $cta_shadow_transperancy ) / 100 );
 		</div>
 	</div>
 <?php } ?>
+
+<?php
+// Phase 1 Interactive Webinar — participant trigger overlay (staging-gated).
+if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+	include WEBINARIGNITION_PATH . 'inc/lp/partials/interactive-overlay-area.php';
+}
+?>

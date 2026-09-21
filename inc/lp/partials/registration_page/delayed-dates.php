@@ -45,7 +45,12 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	
 	>
 	<?php
-	$date_format  = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
+	// B4 (2026-07-27): the hardcoded 'l, F j, Y' fallback bypassed the resolver and
+	// printed the LONG weekday, while settings and grid show the short one. One
+	// source of truth — the host's stored choice still wins inside the resolver.
+	$date_format  = class_exists( 'WiEventSchedule' )
+		? WiEventSchedule::wi_resolve_display_format( $webinar_data, 'date' )
+		: ( ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'D, j. F Y' );
 	$delayed_date = wp_date( $date_format, $dateTime->getTimestamp() );
 	?>
 

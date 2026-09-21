@@ -25,9 +25,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		<?php echo ! empty( $webinar_data->lp_metashare_title ) ? esc_html( $webinar_data->lp_metashare_title ) : ( ! empty( $webinar_data->webinarURLName2 ) ? esc_html( $webinar_data->webinarURLName2 ) : esc_html__( 'Webinar', 'webinar-ignition' ) ); ?>
 	</title>
 
-	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
+	<meta name="description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 
-	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
+	<meta property="og:description" content="<?php echo ! empty( $webinar_data->lp_metashare_desc ) ? esc_html( $webinar_data->lp_metashare_desc ) : esc_html( _x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 
 	<?php if ( ! empty( $webinar_data->ty_share_image ) ) : ?>
 		<meta property="og:image" content="<?php echo esc_url( $webinar_data->ty_share_image ); ?>" />

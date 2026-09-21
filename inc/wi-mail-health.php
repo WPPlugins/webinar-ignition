@@ -531,7 +531,7 @@ function wi_mail_health_resolve() {
 		if ( is_array( $bench ) && ! empty( $bench['measured_at'] ) && isset( $bench['send_ok'] ) && false === $bench['send_ok'] ) {
 			return array(
 				'status'       => 'red',
-				'text'         => __( 'Mail sending failed on the last Readiness refresh — your server could not send the benchmark test email. Install SureMail (or another SMTP plugin) and connect real SMTP before webinar reminders go out.', 'webinar-ignition' ),
+				'text'         => __( 'Mail sending failed on the last Readiness refresh. Your server could not send the benchmark test email. Install SureMail (or another SMTP plugin) and connect real SMTP before webinar reminders go out.', 'webinar-ignition' ),
 				'grayed'       => true,
 				'heuristic_ok' => false,
 				'key'          => 'benchmark_failed',
@@ -546,11 +546,11 @@ function wi_mail_health_resolve() {
 		$sent_at = isset( $state['test_sent_at'] ) ? (int) $state['test_sent_at'] : 0;
 		if ( $sent_at > 0 && ( time() - $sent_at ) > $confirm_secs ) {
 			wi_mail_health_mark_delivery_failed(
-				__( 'Test mail sent — no confirmation received. Click "I received the mail" to verify, or run the test again.', 'webinar-ignition' )
+				__( 'Test mail sent. No confirmation received. Click "I received the mail" to verify, or run the test again.', 'webinar-ignition' )
 			);
 			return array(
 				'status'       => 'red',
-				'text'         => __( 'Test mail sent — did you receive it? Click "I received the mail" to confirm, or run the test again.', 'webinar-ignition' ),
+				'text'         => __( 'Test mail sent. Did you receive it? Click "I received the mail" to confirm, or run the test again.', 'webinar-ignition' ),
 				'grayed'       => true,
 				'heuristic_ok' => false,
 				'key'          => 'confirm_timeout',
@@ -561,7 +561,7 @@ function wi_mail_health_resolve() {
 			'status'       => 'red',
 			'text'         => sprintf(
 				/* translators: %d: seconds left to confirm */
-				__( 'Test mail sent — confirm you received it within %d seconds.', 'webinar-ignition' ),
+				__( 'Test mail sent. Confirm you received it within %d seconds.', 'webinar-ignition' ),
 				$left
 			),
 			'grayed'       => true,
@@ -574,7 +574,7 @@ function wi_mail_health_resolve() {
 	if ( $state['verified'] && 'local_queue' === $state['transport_hint'] ) {
 		return array(
 			'status'       => 'yellow',
-			'text'         => __( 'Mail delivery may have changed — the server responded instantly (no network SMTP detected). Please re-test.', 'webinar-ignition' ),
+			'text'         => __( 'Mail delivery may have changed. The server responded instantly (no network SMTP detected). Please re-test.', 'webinar-ignition' ),
 			'grayed'       => false,
 			'heuristic_ok' => false,
 			'key'          => 'needs_retest_timing',
@@ -613,7 +613,7 @@ function wi_mail_health_resolve() {
 			);
 			return array(
 				'status'       => 'yellow',
-				'text'         => __( 'Sender email changed since your last confirmed test — click Test mail sending to verify delivery.', 'webinar-ignition' ),
+				'text'         => __( 'Sender email changed since your last confirmed test. Click Test mail sending to verify delivery.', 'webinar-ignition' ),
 				'grayed'       => false,
 				'heuristic_ok' => false,
 				'key'          => 'needs_retest_from_changed',
@@ -625,7 +625,7 @@ function wi_mail_health_resolve() {
 			if ( 'infra' === $reason ) {
 				return array(
 					'status'       => 'yellow',
-					'text'         => __( 'SMTP/mail plugin settings changed — a delivery re-test is recommended. Your spam score stays valid since the sender email did not change.', 'webinar-ignition' ),
+					'text'         => __( 'SMTP/mail plugin settings changed. A delivery re-test is recommended. Your spam score stays valid since the sender email did not change.', 'webinar-ignition' ),
 					'grayed'       => false,
 					'heuristic_ok' => false,
 					'key'          => 'needs_retest_infra',
@@ -640,7 +640,7 @@ function wi_mail_health_resolve() {
 			);
 		}
 
-		$text = __( 'Mail sending is verified — a test email was received and confirmed.', 'webinar-ignition' );
+		$text = __( 'Mail sending is verified. A test email was received and confirmed.', 'webinar-ignition' );
 		if ( ! empty( $state['verified_ts'] ) ) {
 			$text .= ' ' . sprintf(
 				/* translators: %s: human-readable time span from human_time_diff(). */
@@ -670,9 +670,9 @@ function wi_mail_health_resolve() {
 		);
 	}
 
-	$msg = __( 'Mail sending is not verified. Your host may not deliver wp_mail() messages — install SureMail (or another SMTP plugin), then click "Test mail sending" and confirm receipt.', 'webinar-ignition' );
+	$msg = __( 'Mail sending is not verified. Your host may not deliver wp_mail() messages. Install SureMail (or another SMTP plugin), then click "Test mail sending" and confirm receipt.', 'webinar-ignition' );
 	if ( 'local_queue' === $state['transport_hint'] ) {
-		$msg = __( 'Mail delivery looks unreliable — the server accepted the message instantly, which usually means it was queued locally and may be dropped. Install SureMail (or another SMTP plugin) and confirm receipt with the test below.', 'webinar-ignition' );
+		$msg = __( 'Mail delivery looks unreliable. The server accepted the message instantly, which usually means it was queued locally and may be dropped. Install SureMail (or another SMTP plugin) and confirm receipt with the test below.', 'webinar-ignition' );
 	}
 	return array(
 		'status'       => 'red',
@@ -707,7 +707,7 @@ function wi_ajax_preflight_mail_test_send() {
 	}
 
 	$subject = '[WI Preflight] Email Rate Test — ' . gmdate( 'Y-m-d H:i:s' );
-	$body    = __( 'This is an automated test email from WebinarIgnition to verify that your server can send email. You can safely ignore this message — no action is required.', 'webinar-ignition' );
+	$body    = __( 'This is an automated test email from WebinarIgnition to verify that your server can send email. You can safely ignore this message. No action is required.', 'webinar-ignition' );
 	$headers = function_exists( 'wi_mail_default_headers' )
 		? wi_mail_default_headers()
 		: array( 'Content-Type: text/html; charset=UTF-8' );

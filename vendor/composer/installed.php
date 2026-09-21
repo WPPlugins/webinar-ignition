@@ -56,9 +56,9 @@
             'dev_requirement' => true,
         ),
         'stripe/stripe-php' => array(
-            'pretty_version' => 'v14.10.0',
-            'version' => '14.10.0.0',
-            'reference' => '7e1c4b5d2beadeaeddc42fd1f8a50fdb18b37f30',
+            'pretty_version' => 'v21.3.2',
+            'version' => '21.3.2.0',
+            'reference' => '12986995cd5e229cc094d4b57de056f8e2e6e5a9',
             'type' => 'library',
             'install_path' => __DIR__ . '/../stripe/stripe-php',
             'aliases' => array(),

@@ -108,6 +108,7 @@ function wi_mail_classify_smtp_error( $message ) {
 		'invalid recipient', 'recipient address rejected',
 		'address rejected', 'does not exist', 'not a valid',
 		'undeliverable', 'permanently rejected', 'disabled', 'blacklist',
+		'nullmx', 'null mx', 'does not accept mail', 'no mx record',
 	);
 
 	foreach ( $hard_patterns as $pattern ) {
@@ -130,6 +131,196 @@ function wi_mail_classify_smtp_error( $message ) {
 	}
 
 	return 'unknown';
+}
+
+/**
+ * Normalize recipient email for bounce lookups.
+ *
+ * @param string $email Raw email.
+ * @return string Lowercase sanitized email or empty.
+ */
+function wi_mail_normalize_email( $email ) {
+	$email = strtolower( trim( sanitize_email( (string) $email ) ) );
+	return is_email( $email ) ? $email : '';
+}
+
+/**
+ * Domains that must never receive WI mail (RFC test / null-MX sinks).
+ *
+ * @return string[]
+ */
+function wi_mail_blocked_recipient_domains() {
+	$defaults = array( 'example.com', 'example.org', 'example.net', 'invalid', 'test' );
+	$domains  = apply_filters( 'wi_mail_blocked_recipient_domains', $defaults );
+	if ( ! is_array( $domains ) ) {
+		return $defaults;
+	}
+	$out = array();
+	foreach ( $domains as $domain ) {
+		$domain = strtolower( trim( (string) $domain ) );
+		if ( '' !== $domain ) {
+			$out[] = $domain;
+		}
+	}
+	return $out ? $out : $defaults;
+}
+
+/**
+ * @param string $email Recipient email.
+ * @return bool
+ */
+function wi_mail_is_blocked_recipient_domain( $email ) {
+	$email = wi_mail_normalize_email( $email );
+	if ( '' === $email ) {
+		return false;
+	}
+	$at = strrpos( $email, '@' );
+	if ( false === $at ) {
+		return false;
+	}
+	$domain = substr( $email, $at + 1 );
+	return in_array( $domain, wi_mail_blocked_recipient_domains(), true );
+}
+
+/**
+ * Extract recipient addresses from wp_mail / SureMail payload fragments.
+ *
+ * @param mixed $data Mail data array or string.
+ * @return string[]
+ */
+function wi_mail_extract_recipients_from_mail_data( $data ) {
+	$emails = array();
+	if ( is_string( $data ) ) {
+		$maybe = wi_mail_normalize_email( $data );
+		if ( '' !== $maybe ) {
+			$emails[] = $maybe;
+		}
+		return $emails;
+	}
+	if ( ! is_array( $data ) ) {
+		return $emails;
+	}
+	$candidates = array();
+	if ( isset( $data['to'] ) ) {
+		$candidates[] = $data['to'];
+	}
+	if ( isset( $data['email_to'] ) ) {
+		$candidates[] = $data['email_to'];
+	}
+	foreach ( $candidates as $candidate ) {
+		if ( is_string( $candidate ) ) {
+			$trim = trim( $candidate );
+			if ( '' === $trim ) {
+				continue;
+			}
+			if ( '[' === $trim[0] || '{' === $trim[0] ) {
+				$decoded = json_decode( $trim, true );
+				if ( is_array( $decoded ) ) {
+					$candidate = $decoded;
+				} else {
+					$unserialized = maybe_unserialize( $trim );
+					if ( is_array( $unserialized ) ) {
+						$candidate = $unserialized;
+					}
+				}
+			}
+		}
+		if ( is_array( $candidate ) ) {
+			foreach ( $candidate as $key => $item ) {
+				if ( is_string( $item ) ) {
+					$norm = wi_mail_normalize_email( $item );
+					if ( '' !== $norm ) {
+						$emails[] = $norm;
+					}
+					continue;
+				}
+				if ( is_array( $item ) && ! empty( $item['email'] ) ) {
+					$norm = wi_mail_normalize_email( $item['email'] );
+					if ( '' !== $norm ) {
+						$emails[] = $norm;
+					}
+					continue;
+				}
+				if ( is_string( $key ) && is_numeric( (string) $item ) ) {
+					$norm = wi_mail_normalize_email( $key );
+					if ( '' !== $norm ) {
+						$emails[] = $norm;
+					}
+				}
+			}
+			continue;
+		}
+		if ( is_string( $candidate ) ) {
+			foreach ( preg_split( '/[,;]/', $candidate ) as $part ) {
+				$norm = wi_mail_normalize_email( $part );
+				if ( '' !== $norm ) {
+					$emails[] = $norm;
+				}
+			}
+		}
+	}
+	return array_values( array_unique( $emails ) );
+}
+
+/**
+ * Mark all leads with this email as bounced (idempotent).
+ *
+ * @param string $email   Recipient email.
+ * @param string $kind    hard|soft|unknown.
+ * @param string $error   Provider / SMTP message.
+ * @param array  $args    Optional webinar_id, mail_type.
+ * @return int Rows updated.
+ */
+function wi_mail_mark_bounce_by_email( $email, $kind, $error, $args = array() ) {
+	$email = wi_mail_normalize_email( $email );
+	if ( '' === $email ) {
+		return 0;
+	}
+
+	$kind      = sanitize_key( (string) $kind );
+	$webinar_id = isset( $args['webinar_id'] ) ? absint( $args['webinar_id'] ) : 0;
+	$mail_type  = isset( $args['mail_type'] ) ? sanitize_key( (string) $args['mail_type'] ) : 'suremail_bounce';
+	$updated    = 0;
+
+	foreach ( array( 'live', 'evergreen' ) as $lead_table ) {
+		$table = wi_mail_lead_table_name( $lead_table );
+		if ( ! wi_mail_lead_columns_ready( $table ) ) {
+			continue;
+		}
+
+		global $wpdb;
+		if ( $webinar_id > 0 ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, email_bounced, email_last_error FROM {$table} WHERE LOWER(email) = %s AND webinar = %d", $email, $webinar_id ) );
+		} else {
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, email_bounced, email_last_error FROM {$table} WHERE LOWER(email) = %s", $email ) );
+		}
+		if ( empty( $rows ) ) {
+			continue;
+		}
+
+		foreach ( $rows as $row ) {
+			if ( isset( $row->email_bounced ) && (int) $row->email_bounced === 1 ) {
+				$new_err = wi_mail_sanitize_error( $error );
+				$old_err = isset( $row->email_last_error ) ? (string) $row->email_last_error : '';
+				if ( strlen( $new_err ) > strlen( $old_err ) ) {
+					$wpdb->update(
+						$table,
+						array( 'email_last_error' => $new_err ),
+						array( 'id' => (int) $row->id ),
+						array( '%s' ),
+						array( '%d' )
+					);
+				}
+				continue;
+			}
+			wi_mail_set_bounced( (int) $row->id, $lead_table, $kind, $error, 1, $mail_type );
+			$updated++;
+		}
+	}
+
+	return $updated;
 }
 
 /**
@@ -175,6 +366,31 @@ function wi_mail_should_send_to_lead( $lead ) {
 
 	if ( ! empty( $row->email ) && ! is_email( (string) $row->email ) ) {
 		return false;
+	}
+
+	if ( ! empty( $row->email ) && wi_mail_is_blocked_recipient_domain( (string) $row->email ) ) {
+		wi_mail_mark_bounce_by_email(
+			(string) $row->email,
+			'hard',
+			__( 'Blocked test recipient domain.', 'webinar-ignition' ),
+			array( 'mail_type' => 'blocked_domain' )
+		);
+		return false;
+	}
+
+	if ( ! empty( $row->email ) && function_exists( 'wi_mail_email_domain_check' ) ) {
+		$domain_check = wi_mail_email_domain_check( (string) $row->email );
+		if ( is_array( $domain_check ) && empty( $domain_check['valid'] ) ) {
+			$reason  = isset( $domain_check['reason'] ) ? sanitize_key( (string) $domain_check['reason'] ) : 'invalid_domain';
+			$message = isset( $domain_check['message'] ) ? wp_strip_all_tags( (string) $domain_check['message'] ) : __( 'Invalid email domain.', 'webinar-ignition' );
+			wi_mail_mark_bounce_by_email(
+				(string) $row->email,
+				'hard',
+				$message,
+				array( 'mail_type' => 'domain_check_' . $reason )
+			);
+			return false;
+		}
 	}
 
 	return (bool) apply_filters( 'wi_mail_should_send_to_lead', true, $lead );
@@ -310,19 +526,39 @@ function wi_mail_set_bounced( $lead_id, $lead_table, $kind, $error, $attempts = 
  * @param WP_Error $error Error from wp_mail.
  */
 function wi_mail_on_wp_mail_failed( $error ) {
-	$ctx = isset( $GLOBALS['wi_mail_send_context'] ) ? $GLOBALS['wi_mail_send_context'] : null;
-	if ( empty( $ctx['lead_id'] ) ) {
+	$message = $error instanceof WP_Error ? $error->get_error_message() : (string) $error;
+	$ctx     = isset( $GLOBALS['wi_mail_send_context'] ) ? $GLOBALS['wi_mail_send_context'] : null;
+
+	if ( ! empty( $ctx['lead_id'] ) ) {
+		wi_mail_mark_result(
+			(int) $ctx['lead_id'],
+			isset( $ctx['lead_table'] ) ? (string) $ctx['lead_table'] : 'live',
+			false,
+			isset( $ctx['mail_type'] ) ? (string) $ctx['mail_type'] : '',
+			$message
+		);
 		return;
 	}
 
-	$message = $error instanceof WP_Error ? $error->get_error_message() : (string) $error;
-	wi_mail_mark_result(
-		(int) $ctx['lead_id'],
-		isset( $ctx['lead_table'] ) ? (string) $ctx['lead_table'] : 'live',
-		false,
-		isset( $ctx['mail_type'] ) ? (string) $ctx['mail_type'] : '',
-		$message
-	);
+	if ( ! $error instanceof WP_Error ) {
+		return;
+	}
+
+	$kind = wi_mail_classify_smtp_error( $message );
+	if ( 'soft' === $kind ) {
+		return;
+	}
+
+	$data        = $error->get_error_data();
+	$recipients  = wi_mail_extract_recipients_from_mail_data( $data );
+	foreach ( $recipients as $recipient ) {
+		wi_mail_mark_bounce_by_email(
+			$recipient,
+			$kind,
+			$message,
+			array( 'mail_type' => 'wp_mail_failed' )
+		);
+	}
 }
 
 add_action( 'wp_mail_failed', 'wi_mail_on_wp_mail_failed' );

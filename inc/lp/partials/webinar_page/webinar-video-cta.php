@@ -52,6 +52,10 @@ $wi_cvc_embedded = function_exists( 'wi_webinar_uses_embedded_live_vidbox' ) && 
 if ( !$wi_cvc_embedded && function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
     $wi_cvc_class .= ' wi-100ms-layout';
 }
+if ( !$wi_cvc_embedded && function_exists( 'wi_webinar_uses_daily_video_integration' ) && wi_webinar_uses_daily_video_integration( $webinar_data ) ) {
+    // Same shared native-room marker as 100ms: the frontend layout keys on it (see partial).
+    $wi_cvc_class .= ' wi-100ms-layout';
+}
 if ( function_exists( 'wi_webinar_live_video_controls_blocked' ) && !wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) ) {
     $wi_cvc_class .= ' wi-live-video-controls-enabled';
 }
@@ -63,7 +67,7 @@ echo esc_attr( $wi_cvc_class );
 	<div class="webinarVideo wi_position_relative">
 		<?php 
 if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_admin_countdown_partial_enabled' ) && wi_live_admin_countdown_partial_enabled() && function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data ) ) {
-    require WEBINARIGNITION_PATH . 'inc/lp/partials/timeout_page/timeout-countdown-five-minutes.php';
+    require wi_premium_path( 'inc/lp/partials/timeout_page/timeout-countdown-five-minutes.php' );
 }
 $wi_live_controls_blocked = ( function_exists( 'wi_webinar_live_video_controls_blocked' ) ? wi_webinar_live_video_controls_blocked( $webinar_data, $is_preview ) : !$is_preview && wp_validate_boolean( $webinar_data->webinar_live_overlay ) );
 if ( $wi_live_controls_blocked && (!isset( $webinar_data->webinar_live_video ) || !strpos( $webinar_data->webinar_live_video, 'zoom' )) ) {
@@ -91,6 +95,31 @@ if ( !empty( $webinar_data->webinar_live_video ) ) {
 ?>
 
 			<?php 
+// YouTube as evergreen video source: the modern room must render the same responsive
+// live-style YouTube player the classic template uses (P121). Without this branch a
+// YouTube source left #vidBox empty (black room) because webinarignition_should_use_videojs()
+// is false for 'youtube' and webinar_iframe_source stays empty.
+// Toggle='iframe' is the host's own embed — never replaced by the WI player (keeps its
+// rel/si/start parameters).
+$wi_auto_yt_video_id = '';
+$wi_auto_yt_expected = false;
+if ( webinarignition_is_auto( $webinar_data ) && function_exists( 'wi_youtube_extract_video_id' ) ) {
+    $wi_auto_yt_source_toggle = ( isset( $webinar_data->webinar_source_toggle ) ? (string) $webinar_data->webinar_source_toggle : 'default' );
+    $wi_auto_yt_candidate_url = '';
+    if ( 'youtube' === $wi_auto_yt_source_toggle ) {
+        // YouTube selected: even without a usable URL this must become a clean empty
+        // state, never an empty black player.
+        $wi_auto_yt_expected = true;
+        if ( !empty( $webinar_data->webinar_youtube_url ) ) {
+            $wi_auto_yt_candidate_url = (string) $webinar_data->webinar_youtube_url;
+        }
+    } elseif ( 'default' === $wi_auto_yt_source_toggle && !empty( $webinar_data->auto_video_url ) ) {
+        $wi_auto_yt_candidate_url = (string) $webinar_data->auto_video_url;
+    }
+    if ( '' !== $wi_auto_yt_candidate_url ) {
+        $wi_auto_yt_video_id = wi_youtube_extract_video_id( $wi_auto_yt_candidate_url );
+    }
+}
 ?>
 			<div id="vidBox" class="<?php 
 echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get_webinar_vidbox_css_classes( $webinar_data ) : '' ) );
@@ -99,7 +128,13 @@ echo esc_attr( ( function_exists( 'wi_get_webinar_vidbox_css_classes' ) ? wi_get
 if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 					<?php 
-    if ( webinarignition_should_use_videojs( $webinar_data ) ) {
+    if ( '' !== $wi_auto_yt_video_id ) {
+        ?>
+						<?php 
+        require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-auto-youtube-video-content.php';
+        ?>
+					<?php 
+    } elseif ( webinarignition_should_use_videojs( $webinar_data ) ) {
         ?>
 						<div id="video-loading-block">
 							<div id="video-loading-overlay" type="button" name="button"></div>
@@ -149,7 +184,11 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 							style="z-index: 888888; background-color: rgba(0, 0, 0, 0.8); width: 100%; position:absolute; display: none">
 
 							<div class="autoWebinarLoadingCopy">
-								<i class="icon-spinner icon-spin icon-large autoWebinarLoader"></i>
+								<?php 
+        echo wi_fa3_icon( 'spinner', array(
+            'class' => 'icon-spin icon-large autoWebinarLoader',
+        ) );
+        ?>
 								<br/>
 								<p>
 									<b><?php 
@@ -166,7 +205,14 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     } else {
         ?>
 						<?php 
-        echo do_shortcode( $webinar_data->webinar_iframe_source );
+        if ( $wi_auto_yt_expected && function_exists( 'wi_youtube_unplayable_source_html' ) ) {
+            // YouTube selected but no playable id (playlist / invalid / empty URL): clean
+            // empty state instead of an empty black player.
+            echo wi_youtube_unplayable_source_html();
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes.
+        } else {
+            echo do_shortcode( $webinar_data->webinar_iframe_source );
+        }
         ?>
 					<?php 
     }
@@ -185,10 +231,10 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
             $wi_teaser_quota_global = $wi_r_quota_global;
             require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-live-teaser-cooldown.php';
         } else {
-            webinarignition_display( do_shortcode( $webinar_data->replay_video ), '<img src="' . $assets . '/images/videoplaceholder.png" />' );
+            webinarignition_display( do_shortcode( $webinar_data->replay_video ), '<img class="wi-video-poster" src="' . $assets . '/images/videoplaceholder.png" />' );
         }
     } else {
-        require WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/partials/webinar-live-video-content.php';
+        require wi_premium_path( 'inc/lp/partials/webinar_page/partials/webinar-live-video-content.php' );
     }
 }
 //end if

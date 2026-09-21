@@ -29,6 +29,10 @@ $user_reason = '';
 $webinar_user_email = '';
 $applang = $webinar_data->webinar_lang;
 global $webinarignition_shortcode_params;
+// intl-tel-input (frontend.js) wartet auf data-wi-country am .wi_phone_number als Fallback,
+// wenn der ipinfo-Lookup scheitert. Nur gesetzt, wenn die Webinar-Sprache eindeutig ein Land
+// nennt — sonst bleibt der Globus-Zustand (die UI rät nie ein Land).
+$wi_phone_country = WebinarignitionManager::webinarignition_get_webinar_phone_country( $webinar_data );
 
 $wi_admin_registration_test_prefill = is_user_logged_in()
 	&& current_user_can( 'activate_plugins' )
@@ -70,8 +74,16 @@ if ( function_exists( 'wi_is_cta_placeholder_literal' ) ) {
 if ( function_exists( 'wi_lead_row_from_participant_session' ) ) {
 	$wi_optin_session_lead = wi_lead_row_from_participant_session( $webinar_data );
 	if ( is_object( $wi_optin_session_lead ) ) {
-		if ( '' === $webinar_user_email && ! empty( $wi_optin_session_lead->email ) ) {
-			$webinar_user_email = sanitize_email( (string) $wi_optin_session_lead->email );
+		// Orphan lids carry a synthetic <hash>@wi-qa.link identity for Q&A. Prefilling it here put an
+		// address in the form that the form itself rejects — leave the field empty instead.
+		$wi_optin_session_email = ! empty( $wi_optin_session_lead->email ) ? (string) $wi_optin_session_lead->email : '';
+		if ( '' !== $wi_optin_session_email
+			&& function_exists( 'wi_qa_is_synthetic_attendee_email' )
+			&& wi_qa_is_synthetic_attendee_email( $wi_optin_session_email ) ) {
+			$wi_optin_session_email = '';
+		}
+		if ( '' === $webinar_user_email && '' !== $wi_optin_session_email ) {
+			$webinar_user_email = sanitize_email( $wi_optin_session_email );
 			$email              = $webinar_user_email;
 		}
 		if ( '' === $user_full_name && ! empty( $wi_optin_session_lead->name ) ) {
@@ -154,6 +166,31 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 	?>
 >
 
+<?php
+/**
+ * A participant link whose lead no longer exists (re-registered with the same address, campaign
+ * without a thank-you page, expired test link) used to land here silently: the sign-up form again,
+ * no word about why. Say it plainly instead of letting them guess.
+ */
+$wi_stale_link_notice = false;
+$wi_link_lid          = isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['lid'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+if ( '' !== $wi_link_lid
+	&& ( isset( $_GET['confirmed'] ) || isset( $_GET['thankyou'] ) || isset( $_GET['live'] ) || isset( $_GET['webinar'] ) || isset( $_GET['wi_state'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	&& ( ! function_exists( 'wi_participant_lid_is_placeholder' ) || ! wi_participant_lid_is_placeholder( $wi_link_lid ) )
+	&& function_exists( 'webinarignition_get_lead_info' ) ) {
+	$wi_link_lead = webinarignition_get_lead_info( $wi_link_lid, $webinar_data, false );
+	if ( ! is_object( $wi_link_lead ) ) {
+		$wi_stale_link_notice = true;
+	}
+}
+if ( $wi_stale_link_notice ) :
+	?>
+	<div class="wi-stale-link-notice" role="status" style="margin:0 0 1rem;padding:.85rem 1rem;border-radius:.5rem;border:1px solid currentColor;font-size:.95em;line-height:1.45;opacity:.85">
+		<?php echo esc_html_x( 'This link is no longer valid. Please sign up again below. It only takes a moment, and you will get a fresh link right away.', 'user_journey', 'webinar-ignition' ); ?>
+	</div>
+	<?php
+endif;
+?>
 <form class="wi-optin-form" action="#" method="post" novalidate="novalidate"<?php echo ! empty( $webinar_data->webinar_lang ) ? ' lang="' . esc_attr( str_replace( '_', '-', (string) $webinar_data->webinar_lang ) ) . '"' : ''; ?>>
 <?php
 // Add hidden fields for webinar ID and type so each form can work independently
@@ -178,10 +215,26 @@ if ( isset( $webinar_data->custom_ty_url_state ) && $webinar_data->custom_ty_url
 	$useCustomThankYouUrl = true;
 	$thankYouPageUrl      = $webinar_data->custom_ty_url;
 }
+$wi_eg_redirect = array(
+	'join_url'        => '',
+	'slot_unix'       => 0,
+	'redirect_target' => '',
+);
+if ( 'evergreen' === $webinar_type && function_exists( 'wi_resolve_evergreen_redirect' ) ) {
+	$wi_eg_redirect = wi_resolve_evergreen_redirect( $webinar_data );
+}
+// Live campaigns need the room base too: without it buildLiveJoinUrl() falls back to whichever
+// campaign the page localized, and a registrant lands in a foreign webinar (238 → 174 on staging).
+if ( '' === (string) $wi_eg_redirect['join_url'] && function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
+	$wi_eg_redirect['join_url'] = esc_url_raw( wi_resolve_webinar_room_base_url( $webinar_data ) );
+}
 ?>
 <input type="hidden" name="wi_webinar_id" id="wi_webinar_id" value="<?php echo esc_attr( $webinar_data->id ); ?>" />
 <input type="hidden" name="wi_webinar_type" id="wi_webinar_type" value="<?php echo esc_attr( $webinar_type ); ?>" />
 <input type="hidden" name="wi_webinar_ty_url" id="wi_webinar_ty_url" value="<?php echo esc_url_raw( $thankYouPageUrl ); ?>" />
+<input type="hidden" name="wi_webinar_join_url" id="wi_webinar_join_url" value="<?php echo esc_url_raw( $wi_eg_redirect['join_url'] ); ?>" />
+<input type="hidden" name="wi_webinar_redirect_target" id="wi_webinar_redirect_target" value="<?php echo esc_attr( $wi_eg_redirect['redirect_target'] ); ?>" />
+<input type="hidden" name="wi_webinar_slot_unix" id="wi_webinar_slot_unix" value="<?php echo esc_attr( (string) (int) $wi_eg_redirect['slot_unix'] ); ?>" />
 <?php
 if ( ! empty( $user ) ) {
     $user_full_name  = $user->display_name;
@@ -254,7 +307,10 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 			<input type="text" id="full_name_pot" class="full_name_pot" name="full_name" value="" autocomplete="off" >
 		</span>
 		<?php
-	} 
+	}
+	if ( function_exists( 'wi_turnstile_render_widget' ) ) {
+		wi_turnstile_render_widget();
+	}
 
 	if(class_exists('NextendSocialLogin')) {
 		$webinarignition_registration_shortcode		  	= get_option( 'webinarignition_registration_shortcode', '[nextend_social_login]' );
@@ -331,6 +387,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="wi-mb-2 wi_optin_name_a radius fieldRadius wiRegForm wiFormControl <?php echo $required ? ' required' : ''; ?>" 
 							id="optName"
 							name="optName"
+							aria-label="<?php esc_attr_e( 'Full Name', 'webinar-ignition' ); ?>"
 							placeholder="<?php
 								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your name', 'user_journey', 'webinar-ignition' ) );
 								echo $required ? '*' : '';
@@ -367,6 +424,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius testclass fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
 							id="optName" 
 							name="optName" 
+							aria-label="<?php esc_attr_e( 'First Name', 'webinar-ignition' ); ?>"
 							placeholder="<?php
 								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your first name', 'user_journey', 'webinar-ignition' ) );
 							?>"
@@ -419,6 +477,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius fieldRadius wiRegForm optNamer wiFormControl <?php echo $required ? 'required' : ''; ?>" 
 							id="optLName"
 							name="optLName"
+							aria-label="<?php echo esc_attr( WebinarignitionManager::webinarignition_ar_field_translated_name( 'optLName', $applang ) ); ?>"
 							placeholder="<?php
 								webinarignition_display( $webinar_data->lp_optin_lname, WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', $applang) );
 							?>"
@@ -464,6 +523,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" 
 						id="optSalutation"
 						name="optSalutation"
+						aria-label="<?php esc_attr_e( 'Title', 'webinar-ignition' ); ?>"
 						placeholder="<?php
 							webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation');
 							
@@ -510,6 +570,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" 
 						id="optReason"
 						name="optReason"
+						aria-label="<?php esc_attr_e( 'Participation Reason', 'webinar-ignition' ); ?>"
 						placeholder="<?php
 							webinarignition_display( $webinar_data->lp_optin_reason, 'Reason');
 							
@@ -580,6 +641,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						class="radius fieldRadius wiRegForm wiFormControl" 
 						id="optEmail"
 						name="optEmail"
+						aria-label="<?php echo esc_attr( WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang ) ); ?>"
 						placeholder="<?php
 							webinarignition_display(
 								$webinar_data->lp_optin_email,
@@ -633,6 +695,8 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						class="radius fieldRadius wiRegForm wi_phone_number wiFormControl <?php echo ( isset( $webinar_data->ar_required_fields ) && is_array( $webinar_data->ar_required_fields ) && in_array( 'ar_phone', $webinar_data->ar_required_fields, true ) ) ? ' required' : ''; ?>" 
 						id="optPhone"
 						name="optPhone"
+						aria-label="<?php esc_attr_e( 'Phone', 'webinar-ignition' ); ?>"
+						<?php echo '' !== $wi_phone_country ? ' data-wi-country="' . esc_attr( $wi_phone_country ) . '"' : ''; ?>
 						placeholder="<?php
 							webinarignition_display( 
 								$webinar_data->lp_optin_phone, 
@@ -683,6 +747,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius fieldRadius wiRegForm wi_optCustom_1 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_1', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
 							id="optCustom_1"
 							name="optCustom_1"
+							aria-label="<?php echo esc_attr( $webinar_data->lp_optin_custom_1 ); ?>"
 							placeholder="<?php
 								webinarignition_display($webinar_data->lp_optin_custom_1, '');
 							?>"
@@ -724,6 +789,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius fieldRadius wiRegForm wi_optCustom_2 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_2', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
 							id="optCustom_2"
 							name="optCustom_2" 
+							aria-label="<?php echo esc_attr( $webinar_data->lp_optin_custom_2 ); ?>"
 							placeholder="<?php
 								webinarignition_display($webinar_data->lp_optin_custom_2, '');
 							?>"
@@ -765,6 +831,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius fieldRadius wiRegForm wi_optCustom_3 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_3', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
 							id="optCustom_3"
 							name="optCustom_3"
+							aria-label="<?php echo esc_attr( $webinar_data->lp_optin_custom_3 ); ?>"
 							placeholder="<?php
 								webinarignition_display($webinar_data->lp_optin_custom_3, '');
 							?>"
@@ -806,6 +873,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							class="radius fieldRadius wiRegForm wi_optCustom_4 wiFormControl <?php echo ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) ? 'required' : ''; ?>" 
 							id="optCustom_4"
 							name="optCustom_4"
+							aria-label="<?php echo esc_attr( $webinar_data->lp_optin_custom_4 ); ?>"
 							placeholder="<?php webinarignition_display($webinar_data->lp_optin_custom_4, ''); ?>"
 							<?php if ( isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_4', $webinar_data->ar_required_fields, true) ) : ?>
 								required aria-required="true"
@@ -884,6 +952,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						<textarea 
 							id="optCustom_7" 
 							name="optCustom_7"
+							aria-label="<?php echo esc_attr( wp_strip_all_tags( (string) $webinar_data->lp_optin_custom_7 ) ); ?>"
 							class="wiRegForm wi_optCustom_7 wiFormControl <?php echo (isset($webinar_data->ar_required_fields) && is_array($webinar_data->ar_required_fields) && in_array('ar_custom_7', $webinar_data->ar_required_fields, true)) ? 'required' : ''; ?>" 
 							placeholder="<?php echo esc_attr(wp_strip_all_tags($webinar_data->lp_optin_custom_7)); ?>" 
 							rows="4" 
@@ -937,6 +1006,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							<select
 								id="optCustom_<?php echo absint($index); ?>"
 								name="optCustom_<?php echo absint($index); ?>"
+								aria-label="<?php echo esc_attr( wp_strip_all_tags( (string) $webinar_data->{$label_setting} ) ); ?>"
 								class="wiRegForm wi_optCustom_<?php echo absint($index); ?> wiFormControl<?php echo $is_required ? ' required' : ''; ?>"
 								<?php echo $is_required ? 'required aria-required="true"' : ''; ?>
 								
@@ -982,13 +1052,14 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						break;
 					}
 					// When the checkbox is shown, consent is required (visibility controls display; "Never" exits above).
-					$wi_pp_needs_required = true;
 					$is_required          = ( 'always' === $wi_gdpr_vis );
-					if ( 'eu_only' === $wi_gdpr_vis ) {
-						$is_required = false;
-					}
+					$wi_pp_needs_required = $is_required; // star only where the field really is required (eu_only adds it via JS)
 					$wi_pp_wrap_style = ( 'eu_only' === $wi_gdpr_vis ) ? 'display:none;' : '';
 					?>
+					<?php if ( 'eu_only' === $wi_gdpr_vis ) : ?>
+					<?php // Without JS the timezone is unknown: show the checkbox rather than hide it forever. It stays optional (no required), the host picks "Always" to force consent. ?>
+					<noscript><style>.wi-pp-visibility-wrap.wi-pp-eu-only{display:block !important;}</style></noscript>
+					<?php endif; ?>
 					<div class="wi-pp-visibility-wrap<?php echo 'eu_only' === $wi_gdpr_vis ? ' wi-pp-eu-only' : ''; ?>" <?php echo 'eu_only' === $wi_gdpr_vis ? 'data-wi-pp-eu-only="1"' : ''; ?> style="<?php echo esc_attr( $wi_pp_wrap_style ); ?>">
 					<?php webinarignition_showGDPRHeading( $webinar_data, $wi_shortcode_contrast_color ); ?>
 						<div class="gdprConsentField gdpr-pp wiFormCheckbox wiFormCheckbox-sm">
@@ -1024,7 +1095,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 									}								?>
 
 							<?php if ( $wi_pp_needs_required ) : ?>
-								<span aria-hidden="true">*</span>
+								<span class="wi-pp-star" aria-hidden="true">*</span>
 							<?php endif; ?>
 						</label>
 
@@ -1149,14 +1220,19 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 // if ($rowOpen) {
 //     echo '</div>';
 // }
+$wi_btn_switched = false;
 if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data->lp_optin_button ) ) {
 	$wi_btn_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
-	if ( '' !== $wi_btn_locale && function_exists( 'switch_to_locale' ) ) {
-		switch_to_locale( $wi_btn_locale );
+	// Guarded switch: never pop a native level this form did not switch itself (C-1/C-2 lesson —
+	// an unconditional restore_previous_locale() at the end of the form popped the page's switch
+	// and left the request on the wrong raw locale).
+	if ( '' !== $wi_btn_locale && function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) && determine_locale() !== $wi_btn_locale ) {
+		$wi_btn_switched = (bool) switch_to_locale( $wi_btn_locale );
 	}
 	$wi_btn_mo = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_mofile_for_locale( $webinar_data->webinar_lang ) : '';
 	if ( '' !== $wi_btn_mo ) {
-		unload_textdomain( 'webinar-ignition', true );
+		// Unreloadable on purpose — see WebinarignitionManager::webinarignition_set_locale().
+		unload_textdomain( 'webinar-ignition' );
 		load_textdomain( 'webinar-ignition', $wi_btn_mo );
 	}
 	// Opt-in fill: explicit dashboard color wins; else FSE uses theme primary + #6bba40 CSS fallback; legacy uses ss/lp_css fallback.
@@ -1184,18 +1260,25 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 		$button_onmouseover = 'onmouseover="this.style.backgroundColor=\'' . esc_attr( $hover_color ) . '\'"';
 		$button_onmouseout  = 'onmouseout="this.style.backgroundColor=\'' . esc_attr( $btn_color ) . '\' !important;"';
 	}
+
+	// Mobile short label (Tobias 2026-09-14): the long desktop label ran under the chevron strip on
+	// phones. A second, one-word label is shown on narrow widths (CSS toggles the two spans); an
+	// empty field falls back to the per-language short imperative in wi_registration_short_button_default().
+	$wi_optin_short = isset( $webinar_data->lp_optin_btn_short ) ? trim( (string) $webinar_data->lp_optin_btn_short ) : '';
+	if ( '' === $wi_optin_short && function_exists( 'wi_registration_short_button_default' ) ) {
+		$wi_optin_short = wi_registration_short_button_default( isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '' );
+	}
     ?>
 	<button href="#" id="optinBTN" class="large button wiButton wiButton-block wiButton-lg addedArrow wi-optin-submit<?php echo esc_attr( $wi_optin_fse_classes ); ?>"
 	<?php echo wp_kses_post($button_style); ?>
     <?php echo wp_kses_post($button_onmouseover); ?>
-    <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><?php
+    <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><span class="wi-optin-label-long"><?php
 	if ( isset( $webinar_data->lp_optin_btn ) ) {
-		webinarignition_display( $webinar_data->lp_optin_btn, esc_html( _x( 'Register now', 'user_journey', 'webinar-ignition' ) ) );
+		webinarignition_display( $webinar_data->lp_optin_btn, esc_html( _x( 'Reserve my spot', 'user_journey', 'webinar-ignition' ) ) );
 	} else {
-		echo esc_html_x( 'Register now', 'user_journey', 'webinar-ignition' );
+		echo esc_html_x( 'Reserve my spot', 'user_journey', 'webinar-ignition' );
 	}
-	?>
-    </span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
+	?></span><span class="wi-optin-label-short"><?php echo esc_html( $wi_optin_short ); ?></span></span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
 
     <?php
 } else {
@@ -1206,9 +1289,30 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
     <?php
 }
 ?>
-<div 
+<?php
+// The privacy line now ships as an editable paragraph inside the registration templates
+// (class `wi-reg-privacy-note`). When the page the visitor is on already carries it, the
+// form must not print a second copy. Pages without that marker — every page that exists
+// today — keep the built-in line exactly as before.
+// The paragraph sits under ONE opt-in section. A host who drops a second
+// [wi_webinar_block block="reg_optin_section"] on the same page gets no paragraph for it,
+// so only the first form on the page may stay silent; every further form prints its own
+// line and no opt-in is left without a trust signal.
+global $wi_optin_form_render_index;
+$wi_optin_form_render_index      = isset( $wi_optin_form_render_index ) ? (int) $wi_optin_form_render_index + 1 : 1;
+$wi_privacy_note_in_page_content = false;
+$wi_privacy_note_post_id         = ( 1 === $wi_optin_form_render_index ) ? get_the_ID() : 0;
+if ( $wi_privacy_note_post_id ) {
+	$wi_privacy_note_post = get_post( $wi_privacy_note_post_id );
+	if ( $wi_privacy_note_post instanceof WP_Post ) {
+		$wi_privacy_note_in_page_content = ( false !== strpos( (string) $wi_privacy_note_post->post_content, 'wi-reg-privacy-note' ) );
+	}
+}
+if ( ! $wi_privacy_note_in_page_content ) :
+?>
+<div
 	class="spam wiSpamMessage"
-	<?php 
+	<?php
 		// Apply inline contrast color if available
 		if ( ! empty( $wi_shortcode_contrast_color ) ) {
 			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
@@ -1222,10 +1326,11 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 			esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' )
 		);
 	} else {
-		esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
+		echo esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
 	}
 	?>
 </div>
+<?php endif; ?>
 
 <?php if ( get_option( 'webinarignition_show_footer_branding' ) ) { ?>
     <div 
@@ -1236,10 +1341,12 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 		}
 	?>
 	class="powered_by_text_wrap">
-	<a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( get_option( 'webinarignition_branding_copy' ) ); ?></b></a> 
+	<a href="<?php echo esc_url( get_option( 'webinarignition_affiliate_link' ) ); ?>"  target="_blank"><b><?php echo esc_html( Webinar_Ignition_Helper::webinarignition_translated_branding_copy( get_option( 'webinarignition_branding_copy' ) ) ); ?></b></a>
 </div>
 <?php } 
-		restore_previous_locale();
+		if ( $wi_btn_switched && function_exists( 'restore_previous_locale' ) ) {
+			restore_previous_locale();
+		}
 
 ?>
 </form>

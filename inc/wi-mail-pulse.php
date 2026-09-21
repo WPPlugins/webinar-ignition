@@ -82,7 +82,7 @@ if ( ! function_exists( 'wi_mail_pulse_run' ) ) {
 			wi_lead_mail_async_record_health_status();
 		}
 
-		if ( function_exists( 'wi_mail_pulse_record_source' ) ) {
+		if ( function_exists( 'wi_mail_pulse_record_source' ) && 'nudge' !== (string) $context ) {
 			$record_source = (string) $context;
 			if ( ! empty( $result['ran_cron'] ) && 'traffic' === $context ) {
 				$record_source = 'traffic';
@@ -124,10 +124,20 @@ if ( ! function_exists( 'wi_mail_pulse_record_source' ) ) {
 		}
 		if ( 'server_cron' === $source ) {
 			$gaps['host'] = $gap;
-		} elseif ( in_array( $source, array( 'self_cron', 'global_tick', 'heartbeat' ), true ) ) {
+		} elseif ( in_array( $source, array( 'self_cron', 'global_tick' ), true ) ) {
 			$gaps['wi'] = $gap;
 		}
 		update_option( 'wi_mail_cron_trigger_gaps', $gaps, false );
+		if ( in_array( $source, array( 'server_cron', 'self_cron', 'global_tick' ), true ) ) {
+			update_option(
+				'wi_mail_impulse_last_timer',
+				array(
+					'ts'     => time(),
+					'source' => $source,
+				),
+				false
+			);
+		}
 	}
 }
 
@@ -152,22 +162,47 @@ if ( ! function_exists( 'wi_mail_pulse_fetch_global_slot' ) ) {
 	 */
 	function wi_mail_pulse_fetch_global_slot() {
 		if ( apply_filters( 'wi_mail_global_tick_enabled', true ) && function_exists( 'wi_node_get_base_url' ) ) {
+			// LOG-2: two callers (self-pulse cron + init hook) otherwise fetch the same slot
+			// ~1s apart. Reuse the answer inside the same UTC minute (max 30s old) so a page
+			// build never pays for a second blocking request; a new minute always refetches.
+			$now_minute = wi_mail_pulse_global_slot_utc();
+			$cached     = get_transient( 'wi_mail_global_tick_fetch' );
+			if ( is_array( $cached ) && isset( $cached['minute'], $cached['ts'] )
+				&& $cached['minute'] === $now_minute
+				&& ( time() - (int) $cached['ts'] ) < 30 ) {
+				$cached_slot = isset( $cached['slot'] ) ? (string) $cached['slot'] : '';
+				return ( '' !== $cached_slot ) ? $cached_slot : wi_mail_pulse_global_slot_utc();
+			}
 			$url  = trailingslashit( wi_node_get_base_url() ) . 'v1/global-tick';
 			$resp = wp_remote_get(
 				$url,
 				array(
-					'timeout' => 10,
+					'timeout' => 3,
 					'headers' => array( 'Accept' => 'application/json' ),
 				)
 			);
+			$slot = '';
 			if ( ! is_wp_error( $resp ) ) {
 				$code = (int) wp_remote_retrieve_response_code( $resp );
 				if ( $code >= 200 && $code < 300 ) {
 					$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
 					if ( is_array( $body ) && ! empty( $body['slot'] ) ) {
-						return (string) $body['slot'];
+						$slot = (string) $body['slot'];
 					}
 				}
+			}
+			// Empty slot is cached too: a silent relay must not stall the next page build again.
+			set_transient(
+				'wi_mail_global_tick_fetch',
+				array(
+					'minute' => $now_minute,
+					'slot'   => $slot,
+					'ts'     => time(),
+				),
+				120
+			);
+			if ( '' !== $slot ) {
+				return $slot;
 			}
 		}
 		return wi_mail_pulse_global_slot_utc();
@@ -246,7 +281,7 @@ add_filter(
 		if ( ! isset( $schedules['wi_every_minute'] ) ) {
 			$schedules['wi_every_minute'] = array(
 				'interval' => 60,
-				'display'  => __( 'Every minute (WI mail pulse)', 'webinar-ignition' ),
+				'display'  => 'Every minute (WI mail pulse)',
 			);
 		}
 		return $schedules;
@@ -257,10 +292,16 @@ add_action(
 	'wi_mail_self_pulse_hook',
 	function () {
 		if ( wi_mail_pulse_poll_global_tick() ) {
+			if ( function_exists( 'wi_mail_pulse_chain_cron_wake' ) ) {
+				wi_mail_pulse_chain_cron_wake();
+			}
 			return;
 		}
 		if ( wi_mail_pulse_self_schedule_needed() ) {
 			wi_mail_pulse_run( 'self_cron' );
+			if ( function_exists( 'wi_mail_pulse_chain_cron_wake' ) ) {
+				wi_mail_pulse_chain_cron_wake();
+			}
 		}
 	}
 );
@@ -308,8 +349,30 @@ if ( ! function_exists( 'wi_mail_cron_nudge_pulse' ) ) {
 	 */
 	function wi_mail_cron_nudge_pulse() {
 		if ( function_exists( 'wi_mail_pulse_run' ) ) {
-			wi_mail_pulse_run( 'heartbeat', array( 'force' => true ) );
+			wi_mail_pulse_run( 'nudge', array( 'force' => true ) );
 		}
+	}
+}
+
+if ( ! function_exists( 'wi_mail_pulse_chain_cron_wake' ) ) {
+
+	/**
+	 * Chain the next WP-Cron wake (zero-traffic sites with DISABLE_WP_CRON).
+	 *
+	 * @return void
+	 */
+	function wi_mail_pulse_chain_cron_wake() {
+		if ( ! wi_mail_pulse_self_schedule_needed() ) {
+			return;
+		}
+		if ( ! function_exists( 'spawn_cron' ) ) {
+			return;
+		}
+		if ( get_transient( 'wi_mail_cron_chain_wake_lock' ) ) {
+			return;
+		}
+		set_transient( 'wi_mail_cron_chain_wake_lock', 1, 45 );
+		spawn_cron();
 	}
 }
 
@@ -335,10 +398,44 @@ if ( ! function_exists( 'wi_mail_cron_bootstrap_driver' ) ) {
 }
 add_action( 'init', 'wi_mail_cron_bootstrap_driver', 23 );
 
+if ( ! function_exists( 'wi_mail_pulse_finish_response_early' ) ) {
+
+	/**
+	 * End the visitor's HTTP connection before WI does any background mail-pulse work on
+	 * 'shutdown', on hosts that support it (PHP-FPM/fastcgi). This is what actually makes moving
+	 * work from 'init'/'admin_init' to 'shutdown' free for the visitor instead of merely later:
+	 * the browser already has its response while this function keeps running server-side.
+	 * No-op on hosts without fastcgi_finish_request() — 'shutdown' still runs after WordPress
+	 * finished building the page, so it is never worse than running the same work earlier.
+	 *
+	 * @return void
+	 */
+	function wi_mail_pulse_finish_response_early() {
+		static $done = false;
+		if ( $done ) {
+			return;
+		}
+		$done = true;
+		if ( function_exists( 'session_id' ) && session_id() ) {
+			session_write_close();
+		}
+		if ( 'cli' !== PHP_SAPI && function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+	}
+}
+
 if ( ! function_exists( 'wi_mail_pulse_init_slot_check' ) ) {
 
 	/**
 	 * On any request: sync slot + nudge WP-Cron when self-pulse is active (low-traffic hosts).
+	 *
+	 * Runs on 'shutdown', not 'init': this can make a blocking wp_remote_get() call to the Node
+	 * global-tick relay (see wi_mail_pulse_fetch_global_slot(), 3s timeout). On 'init' that request
+	 * sits in front of every page WordPress still has to build — including a registration submit
+	 * via admin-ajax.php. On 'shutdown' the response has already been produced (and, where the
+	 * host supports it, already sent — see wi_mail_pulse_finish_response_early()), so the same
+	 * fallback trigger keeps working without a visitor ever waiting on it.
 	 *
 	 * @return void
 	 */
@@ -353,6 +450,7 @@ if ( ! function_exists( 'wi_mail_pulse_init_slot_check' ) ) {
 			return;
 		}
 		set_transient( 'wi_mail_init_tick_lock', 1, 60 );
+		wi_mail_pulse_finish_response_early();
 		wi_mail_pulse_poll_global_tick();
 		$next = wp_next_scheduled( 'wi_mail_self_pulse_hook' );
 		if ( $next && $next <= time() && function_exists( 'spawn_cron' ) ) {
@@ -360,7 +458,7 @@ if ( ! function_exists( 'wi_mail_pulse_init_slot_check' ) ) {
 		}
 	}
 }
-add_action( 'init', 'wi_mail_pulse_init_slot_check', 26 );
+add_action( 'shutdown', 'wi_mail_pulse_init_slot_check', 10 );
 
 if ( ! function_exists( 'wi_mail_pulse_shutdown_wake' ) ) {
 
@@ -381,7 +479,9 @@ if ( ! function_exists( 'wi_mail_pulse_shutdown_wake' ) ) {
 		if ( $age < 90 ) {
 			return;
 		}
-		if ( function_exists( 'spawn_cron' ) ) {
+		// shutdown also fires on requests that died before wp-includes constants were defined:
+		// spawn_cron() then fatals on WP_CRON_LOCK_TIMEOUT and the visitor gets a 500.
+		if ( function_exists( 'spawn_cron' ) && defined( 'WP_CRON_LOCK_TIMEOUT' ) ) {
 			spawn_cron();
 		}
 	}
@@ -404,45 +504,48 @@ if ( ! function_exists( 'wi_mail_pulse_server_cron_stable' ) ) {
 	/**
 	 * True when server cron recently ran with a tight gap (skip traffic heartbeat).
 	 *
+	 * Nur ein ECHTER 1-Minuten-Host-Cron darf den WI-Puls abschalten. Die Grenze kommt aus
+	 * derselben Messung wie wi_mail_cron_external_runs_every_minute(): <= 150 s gilt als
+	 * "laeuft etwa jede Minute". Ein 6-Minuten-Cron (360 s) ist KEIN Ersatz fuer den
+	 * Minutentakt und darf das 1-Minuten-Sicherheitsnetz nicht abschalten. Vorher hing diese
+	 * Entscheidung an wi_mail_cron_stability_limits(): steht dort expected auf 300 (statt 60),
+	 * las die Funktion einen 6-Minuten-Cron als "stabil". Ob das den IIS-Build blockierte,
+	 * wurde widerlegt (der Blocker war der nicht speicherbare Build-Zustand, siehe
+	 * inc/wi-ai-build-async.php) — die Angleichung bleibt trotzdem richtig: eine Entscheidung
+	 * ueber das Abschalten des Minutenpulses darf nicht von einer anderen Frist abhaengen.
+	 *
 	 * @return bool
 	 */
 	function wi_mail_pulse_server_cron_stable() {
+		if ( ! function_exists( 'wi_mail_cron_host_gap_sec' ) ) {
+			return false;
+		}
+		$host_gap = wi_mail_cron_host_gap_sec();
+		if ( null === $host_gap ) {
+			return false;
+		}
+		$one_min_max = (int) apply_filters( 'wi_mail_cron_external_one_min_max_gap_sec', 150 );
+		if ( $host_gap > $one_min_max ) {
+			return false;
+		}
 		$last = get_option( 'wi_mail_cron_last_run', array() );
 		if ( ! is_array( $last ) || empty( $last['ts'] ) ) {
 			return false;
 		}
-		$limits  = function_exists( 'wi_mail_cron_stability_limits' )
-			? wi_mail_cron_stability_limits()
-			: array(
-				'max_age' => 450,
-				'max_gap' => 405,
-			);
-		$age_sec = time() - (int) $last['ts'];
-		if ( $age_sec > (int) $limits['max_age'] ) {
+		// Frisch heisst hier ebenfalls ~1 Minute (nicht die grosszuegige Mail-Limit-Frist).
+		if ( ( time() - (int) $last['ts'] ) > $one_min_max ) {
 			return false;
 		}
-		$gap_sec = isset( $last['gap_sec'] ) && null !== $last['gap_sec'] ? (int) $last['gap_sec'] : null;
-		if ( null !== $gap_sec && $gap_sec > (int) $limits['max_gap'] ) {
-			return false;
-		}
-		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
-			$impulse = get_option( 'wi_mail_impulse_last', array() );
-			$source  = ( is_array( $impulse ) && ! empty( $impulse['source'] ) ) ? (string) $impulse['source'] : '';
-			if ( 'traffic' === $source ) {
-				return false;
-			}
-			if ( 'server_cron' === $source ) {
-				return true;
-			}
-			$snap = get_option( 'wi_mail_cron_stability_snapshot', array() );
-			if ( is_array( $snap ) && ! empty( $snap['verify_ok_at'] ) && ( time() - (int) $snap['verify_ok_at'] ) < 86400 ) {
-				return true;
-			}
-		}
-		if ( null !== $gap_sec && $gap_sec <= (int) $limits['max_gap'] ) {
+		$timer = get_option( 'wi_mail_impulse_last_timer', array() );
+		$source = ( is_array( $timer ) && ! empty( $timer['source'] ) ) ? (string) $timer['source'] : '';
+		if ( 'server_cron' === $source ) {
 			return true;
 		}
-		return $age_sec <= (int) $limits['max_age'];
+		$snap = get_option( 'wi_mail_cron_stability_snapshot', array() );
+		if ( is_array( $snap ) && ! empty( $snap['verify_ok_at'] ) && ( time() - (int) $snap['verify_ok_at'] ) < 86400 ) {
+			return true;
+		}
+		return false;
 	}
 }
 

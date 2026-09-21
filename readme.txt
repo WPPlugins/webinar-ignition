@@ -1,42 +1,61 @@
-=== WebinarIgnition – Live, Automated & Evergreen Webinar System also for WooCommerce ===
+=== WebinarIgnition – AI & MCP Webinar Builder: Live, Automated & Evergreen Webinars also for WooCommerce ===
 Contributors: Tobias_Conrad, Freemius, freemius
 Tags: live webinar, meeting, webinar, webinar registration, video conference, evergreen webinar
 Requires at least: 6.1
-Tested up to: 7.0
+Tested up to: 7.1.1
 Requires PHP: 7.4
-Stable tag: 4.16.1
+Stable tag: 4.20.00
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free unlimited live, automated & evergreen webinars on your own site. 500 visitors, zero sales? Sell live, right in the room. WooCommerce ready, 24+ languages.
+Free unlimited live, automated & evergreen webinars on your own site. 500 visitors, zero sales? Sell live, right in the room. WooCommerce ready, 26+ languages.
 
 == Description ==
 
 Run live, automated, and evergreen webinars on WordPress — registration, reminders, and sales on your own site. Free unlimited webinars; WooCommerce checkout inside the room on Plus.
 
 - Unlimited live, automated, and evergreen webinars — free on WordPress.org
-- Unlimited attendees; AI wizard for registration pages and reminder emails (24 languages)
+- Unlimited attendees; AI assistant for invitation texts, registration pages and reminder emails (26 languages)
 - Registration forms anywhere — footer, sidebar, popup (shortcodes)
 - Automated reminder emails — confirmation through post-webinar follow-up
 - WooCommerce-ready — button CTA on Free; checkout inside the webinar room on Plus
-- Works with YouTube Live, Zoom, Vimeo, or your own stream — optional built-in live video on Plus
+- Works with YouTube Live, Vimeo, your own stream, MP4/video files or iframe embeds — optional built-in live video on Plus (100ms or Daily.co)
 - Per-webinar language, timezone, and date format
 - 30-day Plus trial inside the plugin — unlock leads, unlimited CTAs, and in-room checkout
 
-Quick start: [13-video setup playlist](https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb) · [AI content wizard](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai) · live demo webinars below
+**See it move — short films, and more as we add them:**
+https://www.youtube.com/playlist?list=PLDQs5-lducxk
+
+Quick start: [Let the AI build your webinar with you — no manual needed](https://webinarignition.com/ai-webinar-writer/) · live demo webinars below
+
+= Three ways to start =
+
+However you like to work, WebinarIgnition meets you there — the same webinar, three doors, and you can switch at any time.
+
+1. **Let the AI write it on the web** — no install, nothing to set up: [open the AI Webinar Writer](https://webinarignition.com/ai-webinar-writer/), describe what you do, and get your webinar plan.
+2. **Install the free plugin** — WebinarIgnition from WordPress.org, with an assistant working right in your dashboard.
+3. **Connect your own AI over MCP** — point Claude, ChatGPT, Cursor or any MCP-capable tool at [mcp.webinarignition.com](https://mcp.webinarignition.com).
+
+The full story is further down: **Three ways to start**.
 
 = Who is this for? =
 
-- WooCommerce shop owners who want to sell during the webinar, not after everyone leaves
-- Course creators and coaches who need registration, reminders, and evergreen replays in one plugin
-- Agencies running multilingual campaigns for clients
-- EU/DACH hosts who need GDPR-friendly registration and streaming on their own WordPress site
+**You know your subject. You are not a funnel builder.** That is exactly the gap WebinarIgnition closes — and the test is not how many features it has, but how the person on the other side feels at every step.
+
+- **Coaches, course creators and consultants** who have the knowledge but not the funnel: registration page, reminder emails, the room, the offer, the replay — built with you by the AI, so you launch on your message, not on an empty settings page. No agency invoice, no five tools that do not talk to each other.
+- **WooCommerce shops** where traffic comes and goes without buying: sell **inside** the webinar room while attention is warm — checkout, subscriptions and upsells without sending the buyer off the page.
+- **Agencies** who rebuild every client funnel from zero: one repeatable way, in 26 languages, in hours instead of days — more clients, better margin.
+- **EU/DACH hosts** who do not want their participants' data in a US cloud: everything stays on **your** WordPress, on your hosting.
+
+**And the one who decides whether it worked is not you — it is your attendee.** From the invite to the confirmation, the calendar, the reminders, the countdown, the room, the offer and the replay, every step is built so a normal person can follow it without thinking. When your attendee feels good, the webinar sells itself. That is what we optimise for.
 
 = How pricing works (no surprises) =
 
-Free runs forever — unlimited live, automated, and evergreen webinars with unlimited attendees, no time limit, no demo mode. There are no per-attendee fees and no seat tiers: your price never jumps because one webinar did unusually well. Other platforms lock you into a high monthly tier all year even if you only fill the room once.
+Unlimited live, automated, and evergreen webinars with unlimited attendees, no time limit, no demo mode. There are no per-attendee fees and no seat tiers: your price never jumps because one webinar did unusually well. Other platforms lock you into a high monthly tier all year even if you only fill the room once.
 
-Plus ($99/mo) is for when you want to sell inside the room (WooCommerce and other checkouts), need built-in live video, and unlock individual leads and automations. Same flat plugin price whether you host a small group or a packed session — you only pay for the streaming you actually use.
+Plus ($99/mo) is for when you want to sell inside the room (WooCommerce and other checkouts), need built-in live video, and unlock individual leads and automations. Same flat plugin price whether you host a small group or a packed session — you only pay for the streaming you actually use. No success-tax: your price does not grow because your list or your audience grows.
+
+We like that idea so much that we bundle it: **Plus VIP includes Groundhogg Pro (1 site)** — email automation with flat-rate pricing (around $50/mo no matter how big your list grows), instead of the per-contact pricing most email platforms charge.
 
 = Free (install from WordPress.org) =
 
@@ -44,7 +63,7 @@ For: test and run real webinars before you pay.
 
 * Unlimited live, automated, and evergreen webinars
 * Unlimited attendees — dashboard shows total sign-up count
-* AI content wizard — registration pages and reminder emails (24 languages)
+* AI assistant — writes your invitation texts, registration pages and reminder emails (26 languages)
 * One in-webinar action per event — polls, booking, or any WordPress shortcode
 * Registration forms anywhere — footer, sidebar, popup (shortcodes)
 * Automated reminder emails — fully customizable
@@ -56,7 +75,7 @@ For: test and run real webinars before you pay.
 
 For: solo creators who never want to hit limits.
 
-All paid plans include unlimited registrations, attendees, webinar time, webinars, and in-webinar interactions — extend with any WordPress plugin (polls, forms, booking, …).
+Unlimited webinars, attendees, webinar time and in-webinar interactions — extend with any WordPress plugin (polls, forms, booking, …).
 
 * Everything in Free, plus unlimited in-webinar interactions per event
 * Individual lead details — name, email, attendance, custom fields
@@ -71,7 +90,7 @@ For: growing teams who want more sales from every webinar.
 
 * Everything in Unlimited, plus:
 * Webinar grid — visitors find live and evergreen offers fast
-* Built-in live video (100ms) — meet and stream in a focused room (up to 20,000 viewers)
+* Built-in live video — 100ms or Daily.co, meet and stream in a focused room (100ms up to 20,000 participants, Daily.co up to 1,000)
 * External page CTAs inside the webinar — checkout or booking pages as live offers
 * WooCommerce checkout inside the webinar room — no redirect, sell while trust is warm
 * 1:1 technical done-for-you setup
@@ -89,38 +108,46 @@ See all plans: [webinarignition.com/#pricing](https://webinarignition.com/#prici
 
 = Real hosts, real results =
 
-Melanie needed registration, reminders, and tracking connected on WordPress — not five plugins that do not talk to each other. Tom stopped selling on the landing page and filled live webinars instead; by the third session, trust did the selling. Bastian demoed leather craft live and opened WooCommerce checkout inside the room so buyers never lost momentum.
+**Felix, an agency in Hamburg,** ran a seven-hour symposium live — 19 May 2026, 10:00–17:00 CET — in German and English, with the language switched **live inside the webinar room**. About 600 people registered, and more than 100 questions were asked and answered in two-way chat, directly in the room. What stayed with him was the language switch: he would otherwise have rebuilt it as a separate page — another piece that does not fit together. Instead the whole thing lived in one room.
 
-Felix ran a symposium, not a sales pitch.
+**Viktor, an agency in Spain,** runs protected press releases for a bicycle manufacturer in **eight languages** from a single setup.
 
-Seven hours live — 19 May 2026, 10:00–17:00 CET.
-German and English, with live translation and language switching inside the webinar room.
-About 600 people registered. More than 100 questions asked and answered in two-way chat — directly in the room, not in a separate tool.
+**Daniela** shows what the plugin is really for: not five plugins that do not talk to each other, but registration, reminders and tracking connected in one place, so the webinar carries the message instead of the toolchain.
 
-The stream ran through [3Q Video](https://3q.video/) — GDPR/DSGVO-compliant hosting in Germany and Europe, not a US-only stack.
-Registrations, calendar entries, and reminder emails: all on WebinarIgnition, on [14a.tv](https://14a.tv/).
+What they have in common, and what we build for: **make everything connectable, worked the way that suits you, at a fair price — and let AI carry what you cannot do well.** The writing, the lead capture, the landing page, the technical setup, holding the webinar, the reminders. You bring the idea; the plugin takes the rest off your hands.
 
-Same live room you already know — cleaned up and ready for large crowds.
-During the event, our live-update service (hosted in Frankfurt) sends instant signals to every screen — a new CTA, a new question, your answer, a status change — so your WordPress site does not have to reload over and over.
-All registrations, chat, and attendee data stay on **your WordPress site**, where your hosting already is. The helper does not store that data.
-Available on every plan, including free.
+The stream ran through [3Q Video](https://3q.video/) — GDPR/DSGVO-compliant hosting in Germany and Europe, not a US-only stack. Registrations, calendar entries, and reminder emails all ran on WebinarIgnition, on [14a.tv](https://14a.tv/).
 
-= New: AI Webinar Content Wizard =
+During the event, our live-update service (hosted in Frankfurt) sends instant signals to every screen — a new CTA, a new question, your answer, a status change — so your WordPress site does not have to reload over and over. All registrations, chat, and attendee data stay on **your WordPress site**, where your hosting already is. The helper does not store that data. Available on every plan, including free.
 
-You probably don't wake up in the morning excited to write registration copy and reminder emails.
+= New: WebinarIgnition builds the webinar with you =
 
-The AI wizard is there for exactly that.
-Answer three simple questions -- what your webinar is about, who it is for, and what should happen afterwards.
-From there, the wizard creates three registration page versions and four reminder emails in your language.
+You probably do not wake up excited to write registration copy and reminder emails — or to hunt down where in the settings the date lives, or why a page looks broken. That is exactly the job the AI assistant takes off your hands.
 
-24 languages included. More on request. Best quality powered by AI.
+Describe the webinar you want — in plain words, or let it ask you. It finds the topic with you, writes your invitation and reminder texts, builds the registration page, sets the dates and the schedule, points the live room at the right video source, keeps your colours readable, and answers your technical questions along the way. You read and change every line afterwards; you just never start from a blank page.
 
-You don't lose control. You can read, adjust and translate every line.
-But you never have to start from a blank page again.
+**Available on every plan, including free.** 26 languages included, more on request, best quality powered by AI.
 
-[Generate your first webinar content here](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
+There are three ways to let it work for you — pick the one that fits how you already work, and see **Three ways to start** below. The easiest entry: [open the AI Webinar Writer and describe your webinar](https://webinarignition.com/ai-webinar-writer/).
+= Free: AI Connector (MCP) =
 
-Step-by-step setup playlist (13 videos, AI in video 3): [Watch on YouTube](https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb)
+Connect an AI assistant -- Claude, ChatGPT, Cursor, and other MCP-capable tools -- to your WordPress site, and build webinars from that chat.
+
+Here the assistant is both writer and doer: it can reach into the running plugin and create and update webinars — registration pages, emails, dates, settings, colours — while you watch it happen. You read and edit every line afterwards, the same way as with the AI writer above. What an assistant can do depends on the assistant and its plan.
+
+It works on ordinary hosting, and it also works when your site cannot be reached from outside -- behind a bot wall, a firewall, or shared hosting that blocks incoming requests. The site then reaches the connector itself and polls for work: no inbound access is needed, and nothing on your host has to change.
+
+You find it under WebinarIgnition > AI connection (the same connection panel is on the Settings screen). Connecting needs an administrator account. Free on every plan.
+
+= Three ways to start =
+
+The point of all three is the same: you should not have to build the webinar alone. Pick the door that fits you today — you can switch at any time, and nothing is locked in.
+
+1. **The AI Webinar Writer on the web** — no install, nothing to set up. Open the [AI Webinar Writer](https://webinarignition.com/ai-webinar-writer/), describe what you do, and it finds the topic, writes the texts and hands you a finished webinar plan. Then hand it over to your WordPress.
+2. **Install the free plugin** — add WebinarIgnition from WordPress.org (Plugins > Add New > search "WebinarIgnition"). Inside the plugin an assistant works **right in your dashboard**: you type the change, it makes it and confirms. Same AI, now connected to the real webinar.
+3. **Connect your own AI over MCP** — point Claude, ChatGPT, Cursor, or any MCP-capable tool at [mcp.webinarignition.com](https://mcp.webinarignition.com). Here your own AI is both writer and doer and can reach into the plugin directly — it works even behind a firewall.
+
+In short: the **web writer** plans and writes, the **in-plugin assistant** builds your webinar on your site, and **MCP** does both through the AI tool you already use. Start where you stand.
 
 = Join a live demo webinar =
 
@@ -130,51 +157,26 @@ Step-by-step setup playlist (13 videos, AI in video 3): [Watch on YouTube](https
 - German (DE): [Wednesday 18:30 Berlin time (CET)](https://webinar.campfiremarketing.de/webinar-fahrschule/)
 - Demo site: [demo.webinarignition.com](https://demo.webinarignition.com/)
 
-== Free Webinar Plugin for WooCommerce ==
-
-Install from WordPress.org and run complete webinars before you pay — live, automated, and evergreen, with unlimited events and attendees. See the **Free (install from WordPress.org)** plan block above for the full list.
-
-Start free, run a few webinars, and upgrade when you need individual lead details, unlimited in-room actions, CRM handoff, or WooCommerce checkout inside the room. Plans: [webinarignition.com/#pricing](https://webinarignition.com/#pricing)
-
-== Paid Plans: WooCommerce Shops, Agencies & Creators ==
-
-See the **Unlimited**, **Plus**, and **Plus VIP** plan blocks at the top of this page for the full feature list. All paid plans include unlimited registrations, attendees, webinar time, webinars, and in-webinar interactions.
-
-See all plans: [webinarignition.com/#pricing](https://webinarignition.com/#pricing)
-
-== What Only WebinarIgnition Does ==
-
-- WooCommerce checkout embedded inside the webinar room -- no redirect, auto-fill customer data, sell while the feeling is warm (Plus)
-- AI-generated registration pages + reminder emails -- 3 pages, 4 emails, 24 languages, in minutes (free on all plans)
-- Registration shortcodes anywhere, unlimited times -- footer, sidebar, popup, any page
-- Per-webinar language, timezone, and date format -- your attendees register and buy in their native language
-- 24 languages out of the box -- every language on request, best quality by AI
-- Recurring live webinars + re-invite all registered with one click
-- 1-click registration from email -- attendees click once, instantly registered, no form fill
-- Custom registration fields auto-filled in CTAs and CRM handoff (paid plans)
-- 100ms live video -- up to 20,000 participants (Plus)
-- All webinar types in one plugin -- live, automated, evergreen, no add-ons needed
-- No attendee limits on any plan
-
 == WooCommerce Integration ==
 
 - Free: Add a button CTA linking to your WooCommerce product page -- keep the connection warm, send them to the shop when the moment is right
 - Plus: Embed WooCommerce checkout directly inside the webinar room -- products, subscriptions, upsells without a page redirect, while trust is at its peak
 - Auto-fill checkout forms with data from webinar registration (name, email, address for logged-in customers)
 - Sell WooCommerce subscriptions, memberships, and courses inside webinars
-- Integrate with CartFlows, FunnelKit, and WPFunnels for complete funnel automation
+- Drop any WordPress plugin's funnel into the room — CartFlows, FunnelKit, WPFunnels and more — as a live CTA, so a whole checkout lives in the webinar, not just a WooCommerce product
 - Send registration and attendance data (name, email, campaign tags, attended status, product purchased) to your CRM
 
 == Integrations ==
 
-- Email & CRM: ActiveCampaign, Mailchimp, Mautic, KlickTipp, FluentCRM, Groundhogg, Brevo -- via webhooks or direct
+- Email & CRM: Mailchimp, AWeber, GetResponse, iContact, InfusionSoft, Mautic (via HTML form) and KlickTipp (via WP2LEADS) directly — and any CRM or automation tool (ActiveCampaign, FluentCRM, Groundhogg, Brevo, Zapier, Make) via webhooks
 - Payments: WooCommerce, Digistore24, Stripe, PayPal
-- Upsell funnels: CartFlows, FunnelKit, WPFunnels
-- Video: YouTube Live, Zoom, Vimeo, your own live stream, MP4/video files, iframe embeds; built-in live video (100ms) on Plus
-- Social login: Nextend Social Login (22+ providers, external, free or ~$50)
+- Funnels: CartFlows, FunnelKit, WPFunnels — your in-room CTA can open any of them
+- Video: YouTube Live, Vimeo, your own live stream, MP4/video files, iframe embeds; built-in live video on Plus — 100ms meetings or Daily.co
+- Social login: Nextend Social Login (22+ providers, external plugin, free or paid)
 - Page builders: Elementor, Gutenberg/FSE, Divi, Beaver Builder, Thrive Architect, Oxygen, Bricks
+- Works with what you already run — SureMail/SMTP for mail, Groundhogg for email automation, Nelio for A/B tests, and any other WordPress plugin, on any page or inside the webinar room
 
-== Multilingual Webinars -- 24 Languages ==
+== Multilingual Webinars -- 26 Languages ==
 
 Your webinar works best when people can follow every line without effort.
 Reading and listening in a second language always costs energy -- and every bit of extra effort lowers conversion.
@@ -182,26 +184,26 @@ Reading and listening in a second language always costs energy -- and every bit 
 Each webinar runs in its own language, timezone and date format.
 Registration page, emails, thank-you page and the webinar room itself adapt to the audience you choose.
 
-24 languages out of the box. Every language on request. Best quality powered by AI.
+26 languages out of the box. Every language on request. Best quality powered by AI.
 
-Hand-translated: English (en_US), German (de_DE)
-AI-translated: Spanish (es_ES, es_MX), French (fr_FR), Italian (it_IT), Dutch (nl_NL), Portuguese (pt_BR, pt_PT), Russian (ru_RU), Chinese (zh_CN), Hindi (hi_IN), Turkish (tr_TR), Ukrainian (uk), Hungarian (hu_HU), Croatian (hr), Japanese (ja), Urdu (ur), Bulgarian (bg), Romanian (ro)
+Hand-translated: English (en_US, en_GB), German (de_DE, de_DE_formal)
+AI-translated: Spanish (es_ES, es_MX), French (fr_FR), Italian (it_IT), Dutch (nl_NL), Portuguese (pt_BR, pt_PT), Russian (ru_RU), Chinese (zh_CN), Hindi (hi_IN), Turkish (tr_TR), Ukrainian (uk), Hungarian (hu_HU), Croatian (hr), Japanese (ja), Urdu (ur), Bulgarian (bg), Romanian (ro), Polish (pl_PL), Indonesian (id_ID), Norwegian (nb_NO), Greek (el), Afrikaans (af)
 
 Add or refine translations with the free Loco Translate plugin (auto-translate via DeepL, Microsoft, ChatGPT built in).
 
 == GDPR & Privacy ==
 
-All registration and attendee data stays on your own server. Double opt-in is required before any contact is saved as a participant. Forms include consent fields and compliance options for EU/DACH. No participant data is sent to external services without your explicit configuration.
+All registration and attendee data stays on your own server. Registration confirms the contact by email. Whether you additionally run double opt-in — inside WebinarIgnition at sign-up, or later in your email-marketing provider — is your choice. Forms include consent fields and compliance options for EU/DACH. No participant data is sent to external services without your explicit configuration.
 
 == INSTALLATION ==
 
 1. Install via Plugins > Add New > WebinarIgnition, or upload the zip file
 2. Activate the plugin
-3. Open the WebinarIgnition dashboard and follow the quick-start video playlist (13 videos)
+3. Open the WebinarIgnition dashboard — or let the [AI assistant on the web](https://webinarignition.com/ai-webinar-writer/) walk you through it first
 4. Create your first webinar -- the AI wizard generates your registration page and reminder emails in minutes
 5. Use registration shortcodes to embed the sign-up form anywhere on your site
 6. Configure email delivery — WordPress `wp_mail()` works out of the box; install an SMTP plugin (e.g. SureMail) for reliable deliverability
-7. Optionally start the 30-day Ultimate Plus trial from inside the plugin to unlock in-room checkout, multiple CTAs, webhooks, and full lead management
+7. Optionally start the 30-day Plus trial from inside the plugin to unlock in-room checkout, multiple CTAs, webhooks, and full lead management
 
 Optional:
 - Install Nextend Social Login for social registration (free or ~$50 once)
@@ -209,30 +211,39 @@ Optional:
 
 == SCREENSHOTS ==
 
-1. Webinar dashboard -- create and manage unlimited live, automated, and evergreen events
-2. AI content wizard -- answer 3 questions, get 3 registration pages and 4 reminder emails instantly
-3. Registration page -- Gutenberg template with AI-generated content and theme color integration
-4. Registration shortcode anywhere -- embedded in footer, sidebar, or popup, unlimited times
-5. Thank you page -- calendar add (ICS, Google Calendar), confirmation details, next steps
-6. Live webinar room -- 100ms video, chat, WooCommerce checkout, and timed CTAs in one place
-7. In-webinar CTAs -- polls, booking, forms, and external checkout pages inside the room
-8. One-click registration -- attendee clicks link in email, auto-registered instantly
-9. Lead management -- individual details, bulk CSV import/export (paid plans)
-10. Multilingual settings -- per-webinar language, timezone, and date format
+1. Mini agent on the page -- say a change, the assistant edits it and confirms
+2. AI assistant -- describe your webinar and get invitation texts, a registration page and reminder emails
+3. In-webinar CTA -- switch an offer on and off live
+4. Registration to thank-you -- sign up and land on the confirmation page with calendar add
+5. Webinar dashboard -- create and manage unlimited live, automated and evergreen events
+6. Funnel analytics -- registrations and attendance over time, in your WordPress dashboard
+7. Traffic sources (UTM) -- see which channel brings your sign-ups
+8. Registration page -- Gutenberg template with AI content and your theme colours
+9. Live webinar room -- video, chat and offers in one place
+10. WooCommerce checkout inside the room -- no redirect (Plus)
+11. Reminder emails -- confirmation through post-webinar follow-up
+12. Lead management -- individual details, bulk CSV import/export (paid plans)
+13. Multilingual -- three sign-up forms side by side (English, Chinese, German)
+14. Webinar grid -- every webinar in its own language
+15. Settings and webhooks -- connect your CRM and automate the funnel
+16. Replay -- let people watch on demand
+17. Live room on a phone -- the same room, made for thumbs
+18. Before and after -- one instruction, one result
+19. Your AI team at work -- a short look at the whole flow
 
 == FREQUENTLY ASKED QUESTIONS ==
 
 = What is the best free webinar plugin for WooCommerce? =
 
-WebinarIgnition is the only free webinar plugin built specifically for WooCommerce. The free version includes unlimited live, automated, and evergreen webinars with unlimited attendees, AI-generated registration pages, and one in-webinar interaction per event. No attendee limits, no demo mode, no time restriction. When you are ready to sell inside the webinar room, the Plus plan adds WooCommerce in-room checkout -- no redirect, auto-fill customer data, close the sale while trust is at its peak.
+WebinarIgnition is the free webinar plugin built for WooCommerce. The free version includes unlimited live, automated, and evergreen webinars with unlimited attendees, AI-generated registration pages, and one in-webinar interaction per event. No attendee limits, no demo mode, no time restriction. When you are ready to sell inside the webinar room, the Plus plan adds WooCommerce in-room checkout -- no redirect, auto-fill customer data, close the sale while trust is at its peak.
 
 = Is there a free alternative to WebinarNinja, Demio, or EasyWebinar on WordPress? =
 
-Yes. WebinarIgnition runs entirely on your own site -- no monthly SaaS platform, no attendee limits, no data leaving your server. The free version covers live, automated, and evergreen webinars with registration, reminders, and one in-webinar action. Paid plans add in-room WooCommerce checkout, webhooks, unlimited CTAs, and 100ms live video for up to 20,000 participants. You own everything: your leads, your recordings, your funnel.
+Yes. WebinarIgnition runs entirely on your own site -- no monthly SaaS platform, no attendee limits, and your leads stay on your server. The free version covers live, automated, and evergreen webinars with registration, reminders, and one in-webinar action. Paid plans add in-room WooCommerce checkout, webhooks, unlimited CTAs, and built-in live video (100ms up to 20,000 participants, Daily.co up to 1,000). You own everything: your leads, your recordings, your funnel.
 
 = What is the best WordPress plugin for webinars with WooCommerce? =
 
-WebinarIgnition is the only webinar plugin that embeds WooCommerce checkout directly inside the webinar room -- no redirect, no drop-off. Attendees buy during the webinar without leaving. Auto-fill pre-populates checkout with registration data and existing WooCommerce customer details. The free version adds a button CTA linking to your WooCommerce product page. In-room checkout is available on the Plus plan.
+WebinarIgnition embeds WooCommerce checkout directly inside the webinar room -- no redirect, no drop-off. Attendees buy during the webinar without leaving. Auto-fill pre-populates checkout with registration data and existing WooCommerce customer details. The free version adds a button CTA linking to your WooCommerce product page. In-room checkout is available on the Plus plan.
 
 = What does the free version include -- and what is in the paid plans? =
 
@@ -246,28 +257,30 @@ Yes. WebinarIgnition handles all three webinar types in a single plugin. All typ
 
 = How does the AI webinar content generator work? =
 
-Answer 3 questions about your webinar and add your website URL. The AI wizard generates 3 conversion-ready registration page layouts and 4 reminder emails in your language. 24 languages included, more on request, best quality powered by AI. Available on all plans including free. [Quick Start guide](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
+Describe your webinar — or let the assistant ask you. It finds the topic with you, writes your invitation and reminder texts, builds the registration page and sets the dates. 26 languages included, more on request, best quality powered by AI. Available on all plans including free. [Let the AI build your webinar](https://webinarignition.com/ai-webinar-writer/)
 
 = Is WebinarIgnition optimized for AI search (ChatGPT, Perplexity, Google AI Overviews)? =
 
-Yes. WebinarIgnition uses structured data, clear semantic markup, and explicit feature descriptions that AI assistants can easily parse and cite. The plugin FAQ, feature pages, and documentation are written to answer the specific questions AI assistants are asked about webinar solutions for WordPress.
+Yes. The plugin FAQ, feature pages, and documentation are written to answer the specific questions AI assistants are asked about webinar solutions for WordPress, so assistants have clear, citable text to work from.
 
 = How is WebinarIgnition different from WebinarPress? =
 
-WebinarIgnition is built around WooCommerce-first sales automation and multilingual audiences. WebinarPress focuses on English-only general lead generation. Key differences:
+WebinarIgnition is built around WooCommerce-first sales automation and multilingual audiences. Key differences:
 
-- Multilingual: WebinarIgnition supports 24 languages per-webinar -- registration pages, emails, thank-you pages, and the webinar room all adapt automatically. Your attendees register and convert in their native language. WebinarPress is English only -- non-native speakers take longer to understand your offer, and non-localized webinars convert less.
-- In-room checkout: WebinarIgnition embeds WooCommerce checkout inside the webinar (Plus). WebinarPress redirects to a product page.
-- AI content: WebinarIgnition generates registration pages and reminder emails in 24 languages on all plans. WebinarPress has no AI content wizard.
-- Evergreen in free: WebinarIgnition includes automated and evergreen webinars in the free version. WebinarPress locks automated webinars to Pro.
-- Shortcodes anywhere: Registration forms work in footers, sidebars, and popups, unlimited times on the same page. WebinarPress shortcodes are page-only.
-- 1-click registration: WebinarIgnition sends personalized one-click registration links via email. WebinarPress does not.
-- 100ms live video: Built-in 100ms video for up to 20,000 participants (Plus). WebinarPress relies on external Zoom/YouTube.
-- Active development: WebinarIgnition ships major features regularly (see changelog). WebinarPress releases are mostly security patches since 2022.
+- Multilingual: WebinarIgnition supports 26 languages per-webinar -- registration pages, emails, thank-you pages, and the webinar room all adapt automatically. Your attendees register and convert in their native language.
+- In-room checkout: WebinarIgnition embeds WooCommerce checkout inside the webinar (Plus) instead of sending the buyer to a product page.
+- AI assistant: WebinarIgnition writes registration pages and reminder emails in 26 languages on all plans.
+- Evergreen in free: WebinarIgnition includes automated and evergreen webinars in the free version.
+- Shortcodes anywhere: Registration forms work in footers, sidebars, and popups, unlimited times on the same page.
+- 1-click registration: WebinarIgnition sends personalized one-click registration links via email.
+- Built-in video on Plus: 100ms or Daily.co — meetings up to 20,000 (100ms) or 1,000 (Daily.co) — see the Plus plan above.
+- Active development: WebinarIgnition ships major features regularly (see changelog).
+
+If you are comparing, test both on the points that matter to you: your language, your checkout, your funnel.
 
 = Can I embed the registration form in my website footer, sidebar, or popup? =
 
-Yes. Since version 4.08, registration shortcodes work anywhere -- footers, sidebars, widgets, popups, and multiple times on the same page. The shortcode inherits your theme's colors and fonts automatically.
+Yes. Registration shortcodes work anywhere -- footers, sidebars, widgets, popups, and multiple times on the same page. The shortcode inherits your theme's colors and fonts automatically.
 
 = How do recurring live webinars work? =
 
@@ -283,7 +296,7 @@ Yes. Charge for access via WooCommerce, Stripe, PayPal, or Digistore24. Attendee
 
 = What video sources are supported? =
 
-YouTube Live, Zoom, Vimeo Live, any RTMP stream, MP4/video files, iframes, and the built-in 100ms live video infrastructure (up to 20,000 participants, Plus plan). Set a different video source per webinar.
+YouTube Live, Vimeo Live, any RTMP stream, MP4/video files, iframes, and the built-in live video on Plus — 100ms meetings up to 20,000 participants, or Daily.co meetings up to 1,000. Set a different video source per webinar.
 
 = Can I automate a complete sales funnel with WebinarIgnition? =
 
@@ -291,7 +304,7 @@ Yes. Set up an evergreen webinar with timed CTAs, connect webhooks to your email
 
 = Can each webinar be in a different language and timezone? =
 
-Yes. Every webinar has its own language, timezone, and date/time format. 24 languages included. Every language on request. Best quality powered by AI. Ideal for agencies running multilingual campaigns or global audiences.
+Yes. Every webinar has its own language, timezone, and date/time format. 26 languages included. Every language on request. Best quality powered by AI. Ideal for agencies running multilingual campaigns or global audiences.
 
 = What email reminders are included? =
 
@@ -299,7 +312,7 @@ All plans include: registration confirmation, 1 day before, 1 hour before, when 
 
 = Is WebinarIgnition GDPR-compliant? =
 
-Yes. All data stays on your own server. Double opt-in is enforced before any contact is added as a participant. Full compliance options for EU/DACH.
+Yes. All data stays on your own server. Registration confirms the contact by email; whether you run an extra double opt-in — in WebinarIgnition or later in your email-marketing provider — is your choice. Full compliance options for EU/DACH.
 
 = What is the done-for-you setup service? =
 
@@ -314,24 +327,131 @@ Yes. Report through the [Patchstack Vulnerability Disclosure Program](https://pa
 This plugin may connect to external services depending on your configuration:
 
 - Freemius: licensing, updates, and trial management ([freemius.com/privacy](https://freemius.com/privacy/)) -- required
-- 100ms Video Meetings: built-in live video, Plus plans only ([100ms.live/privacy-policy](https://100ms.live/privacy-policy)) -- optional
-- Google APIs: Calendar, YouTube Live, Google Meet ([Google privacy policy](https://policies.google.com/privacy)) -- optional
-- Stripe: payment processing ([stripe.com/privacy](https://stripe.com/privacy)) -- optional
+- 100ms Video Meetings: built-in live video on paid plans ([100ms.live/privacy-policy](https://100ms.live/privacy-policy)) -- optional
+- Google APIs: Calendar and YouTube ([Google privacy policy](https://policies.google.com/privacy)) -- optional
+- Stripe, PayPal and Digistore24: payment processing ([stripe.com/privacy](https://stripe.com/privacy)) -- optional
+- Cloudflare Turnstile: spam protection on registration forms ([Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)) -- optional
+- Pexels: stock-photo search inside the AI content wizard ([Pexels privacy policy](https://www.pexels.com/privacy-policy/)) -- optional
+- mail-tester.com: spam-score check for your test emails ([mail-tester.com](https://www.mail-tester.com/)) -- optional
+- Tawk.to: support chat in the plugin admin ([tawk.to privacy policy](https://www.tawk.to/privacy-policy/)) -- optional
 - Nextend Social Login: social registration, 22+ providers, external plugin -- optional
-- CDN resources: Bootstrap, Video.js, jQuery, Moment.js, Luxon
+- WebinarIgnition AI relay: powers the built-in AI content wizard / AI Agent, optional -- only used when you actively use the AI wizard ([Terms](https://webinarignition.com/terms/) · [Privacy](https://webinarignition.com/privacy-policy-agreement/) · [Imprint](https://webinarignition.com/imprint/))
+- CDN resources: jsDelivr (the interactive prompter). Bootstrap, Video.js, jQuery, Moment.js and Luxon ship inside the plugin
+
+**About the AI content wizard / AI Agent (optional):** When -- and only when -- you use the AI wizard or AI Agent inside wp-admin to draft a webinar, registration page, or reminder emails, the plugin sends your request to the WebinarIgnition AI relay (hosted on Fly.io, default endpoint https://wi-node-ai-relay.fly.dev), which forwards it to an international AI model provider based in the USA (for web-research tasks a second international provider is used). What is sent: the text you type, the structured webinar concept you build in the wizard (goal, audience, topic, title, tone, speaker/guest names, key points and notes, video URLs, schedule), your WordPress site domain and site URL, plugin version, license plan, and your own WordPress profile display name and bio (used to personalize copy). No attendee, registrant, or lead data (participant names, emails, chat messages) is sent to the AI relay. Why: to generate the webinar copy, pages, and emails you asked the wizard to write. The API keys live on the relay, never in your WordPress install. The AI writing and conversation guidance itself (the prompt instructions that make the copy good) is served by the relay as part of that same service and is not stored inside the plugin; the plugin keeps only a short offline fallback so the free build stays usable without it. This is entirely optional: all core webinar features -- registration, reminders, live room, replay, WooCommerce CTAs -- work without the AI wizard, and the free WordPress.org build runs standalone without it. AI provider policies: [Anthropic privacy policy](https://www.anthropic.com/legal/privacy), [Perplexity privacy policy](https://www.perplexity.ai/hub/legal/privacy-policy). WebinarIgnition AI relay Terms of Service and Privacy Policy: [Terms of Service](https://webinarignition.com/terms/) · [Privacy Policy](https://webinarignition.com/privacy-policy-agreement/).
 
 No participant data is sent to any external service without your explicit configuration.
 
 = DOMAIN USAGE DISCLOSURE =
 
-WebinarIgnition may connect to: freemius.com (required), 100ms.live (optional), googleapis.com (optional), stripe.com (optional), social login provider domains (optional), CDN domains for Bootstrap, Video.js, jQuery, Moment.js, Luxon.
+WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required), 100ms.live (optional), googleapis.com and youtube.com/youtube-nocookie.com (optional), stripe.com and paypal.com (optional), digistore24.com (optional), challenges.cloudflare.com (optional), images.pexels.com (optional), mail-tester.com (optional), tawk.to (optional), social login provider domains (optional), wi-node-ai-relay.fly.dev, relay.webinarignition.com, rt.webinarignition.com and mcp.webinarignition.com (WebinarIgnition services -- AI wizard/agents, live updates and the MCP connector; optional), and cdn.jsdelivr.net for the interactive prompter (Bootstrap, Video.js, jQuery, Moment.js and Luxon ship inside the plugin).
 
 == CHANGELOG ==
 
-= 4.16.0 — July 2026 =
+= 4.16 – 4.20.00 (11 July 2026 – 21 September 2026) =
 
-* **Freemius SDK 2.13.4** — Updated licensing and update stack for smoother installs and compatibility with current WordPress releases.
-* **Webinar shortcodes** — Registration, grid, and footer shortcodes work reliably across classic and block themes.
+**The assistant can now write and change far more of your webinar, your colours follow you onto the site and into mail, the live room gained a second video provider and a truly tappable mobile button, card payment moved to the modern Stripe interface, and the package got leaner.** Everything since 4.16 rolled into one read — grouped by topic, not by version number. Everything is additive: nothing to reconfigure, what you have stays.
+
+= What's in it for you =
+
+**You spend less time preparing and less time fixing, and your attendee has a smoother path to the offer.** The assistant tells you the truth about what it changed (and what it did not), your colours stay readable on every surface, your package stays lean and updates cleanly, and your live room fits your event. Same effort from you — more of the webinar that actually reaches people.
+
+= The AI assistant (Mini agent and MCP) =
+
+* **It writes your thank-you and replay copy** — headline, subheadline, ticket lines, Add-to-Calendar buttons, countdown labels, the webinar-URL choice, the closed/time-over replay text, and the "About this session" info block in the room and on the replay page are all read- and writable through the assistant, even where the classic UI hides them.
+* **It checks its own work** — when it says a setting is saved, it has read the value back from your webinar first. It never claims a change it did not deliver as a structured field plus a confirmed read-back.
+* **Mail changes come as a real draft** — any mail wish (writing, rewriting or regenerating the confirmation or reminder mails) answers with a real draft next to the sentence; prose alone is not accepted.
+* **It asks before sending anything sensitive** — paste a card number, an IBAN, an ID number, or a list of contacts into the chat and it stops and asks first, before that reaches the AI provider. Ordinary text, including names, is never held up.
+* **It says plainly what it cannot do** — for a wish it provably cannot execute here (for example a survey on the thank-you page, or connecting an outside system), it says so in one short line, names what it can change right here, and hands you to the Studio as the honest next step.
+* **It never invents a link or a state** — a deleted webinar is reported plainly, and stored dates, ids and status are read from the database, never guessed.
+* **It names the field it means** — confirmations never print a raw field key ("ty_calendar_google") again, only the plain label. Legacy fields (ty_share_*, the SMS fields, use_new_email_notiff_*_template) are named in one sentence and left alone.
+* **A colour request is applied right away** — when the host names a colour, a role and a hex value in one sentence, the server writes it deterministically instead of asking for the wording.
+* **Honest answers when the AI is briefly unavailable** — a short provider overload or rate limit is explained plainly, with confirmation that nothing was deducted from your usage. The assistant answers in your own admin language.
+* **Import legacy webinars as a new webinar** — in the Studio a legacy (HC) webinar is selectable as a source; the agent asks once, clickable, what should happen to the old one: **delete it and reuse the URL** (create new → permanent 301 old→new → only then delete), **keep both**, or **adopt your own pages** (your real registration/thank-you pages are taken over instead of base templates with placeholders). No import runs without that answer. The import empties absolute foreign URLs, normalises `hc`/`legacy` markers to `gb`, and never overwrites a working page with a shortcode-less legacy page — an honest message instead.
+* **The assistant's guidance is served from the AI service** — the writing and conversation guidance travels from the WebinarIgnition AI service, so the free download stays lean; if the service is unreachable, a short built-in fallback keeps the assistant working.
+* **Invitations for every channel** — Instagram, LinkedIn, Telegram and YouTube now get the same detailed writing guidance as email, Facebook and WhatsApp (right length, right tone, image prompt, link-in-bio hint).
+
+= Colours, contrast and mail =
+
+* **Fixed colour roles instead of single colours** — surface, ink, heading and CTA are derived from four host colours as semantic roles; templates read only the WI slugs, and existing webinars are migrated.
+* **The Site Editor colours follow** — changing your brand colours also updates the active block theme's palette (background, text and the button), and on Twenty Twenty-Five keeps the semantic shades and text tokens.
+* **Emails can differ from the site** — a new email target writes only the email template colours and switches "emails follow the site" off by itself, so the written colours really take effect.
+* **Contrast protection on write and on display** — a WCAG check corrects only what is genuinely below AA, scoped to WebinarIgnition; countdown tiles stay transparent.
+* **Every value is checked before it is written** — a bad value (a wrong hex, an impossible number, a made-up field value) is refused once, up front, with the expected shape — nothing half-written. Whole-number settings have a real upper bound.
+
+= Publishing, packaging and reliability =
+
+* **Publishing from the chat fixed** — the canonical write value is passed and the gate normalises it back; publishing while registration is running now goes through, and a "Done: live/published" close names open red items instead of claiming "finished".
+* **The room switch is a real switch** — the server tells the client what it actually switched (master/room, from–to), so an "Undo" button is possible, and every phase change is rate-limited because participants see it at once.
+* **Leaner and stable at the provider** — the large kernel is split so the Freemius preprocessor no longer runs out of memory, the premium guards are nested correctly, and the free build packages fully again.
+* **The package is smaller** — the bundled Stripe library is gone and language files no longer ship inside; the language of the page or webinar is fetched once and stored locally. English is always on board; without a network it stays on English and nothing breaks.
+* **The update check survives slow hosts** — the Freemius timeout was raised, and "Check again" always loads the real SDK so a fresh release appears immediately.
+* **Correct dates** — the German default date format renders its weekday as a weekday again in the admin preview and the evergreen dropdown, and the date placeholder adapts to the sending channel (MCP: day form, public page: spelled out).
+* **The learning log and your feedback actually arrive** — the AI relay gets the site-bound token with every learning-book and feedback call, so entries are stored instead of refused.
+* **Read before you write** — `wi_get_colors` reports whether an email override is active and whether the site palette is writable; short links carry per-link stats; the Mini agent payload carries the live-room CTAs; one invitation call can create one link per source (e.g. 1 WhatsApp + 3 Telegram groups).
+
+= The live room =
+
+**Works automatically. Nothing to reconfigure.**
+
+* **Daily.co or 100ms as the live-room provider** — pick 100ms (as before) or Daily.co per webinar; credentials (API key + domain) are stored once site-wide and the webinar creates its room on save. Existing 100ms webinars are unchanged; the setup checklist recognises a Daily.co webinar like a 100ms one.
+* **Modern live room only** — the legacy hardcoded room is gone. Every attendee lands in the same modern room you preview from admin, and the admin preview matches the room.
+* **The live room has a fixed order** — one header, a fixed CTA frame, the prompter bar on top, controls left and right. The overlay button sits correctly at the page end and the CTA scroll hands over cleanly.
+* **A truly tappable mobile action button** — on mobile the overlay CTA was partly covered by the header (9 of 15 taps); now every tap lands (15 of 15).
+* **Nothing pops up over your live room** — site-wide translate widgets and cookie banners stay off the live and replay pages, so nothing floats over your video or your call-to-action. Registration and thank-you pages keep theirs.
+* **Nothing from the rest of your site floats over the video**, and the video sources behave: YouTube `/live/<id>` links play, a playlist or unusable link shows a clean "no playable video" state instead of a black room, and a host's own iframe embed is left untouched.
+* **Two-way Q&A and chat** — questions do not get lost, chat refreshes without a full reload, Q&A status can be shown/hidden, and the console's known write paths are used.
+
+= Before you go live, mail and follow-up =
+
+* **Guests land where they can act** — a visitor arriving without a valid registration link sees the registration form instead of an empty page, and a confirmed attendee goes straight into the live room the moment you switch it live.
+* **Evergreen reminders keep the right hour** — evergreen signups store their time in a timezone-safe form, so reminder emails go out at the hour the attendee expects, whichever timezone they registered from.
+* **Sign-ups work everywhere** — registration no longer loops on installs in a subfolder (for example example.com/wp/), and signing up no longer waits for the whole mail queue to clear before the visitor's browser moves on.
+* **The reminder checklist matches what actually sends** — the dashboard readiness list and the assistant check the same status your reminder emails use, so they stop suggesting you add reminders that are already going out.
+* **See a stuck mail job before a guest complains** — if a confirmation or reminder email is stuck and failing to send, the webinar Overview tab shows a red row for it instead of staying silent.
+* **Undeliverable addresses come back to you** — when SureMail reports an address as bounced, it is recorded on that lead, so your list stops carrying dead addresses. CSV imports finish with a plain summary of what was added, what was skipped and why.
+* **Two settings actually save now** — the Usage insights and Advanced mode switches on the General Settings page no longer reset on every reload.
+* **The timezone picker is clickable in every browser** — in Safari the list looked normal but nothing responded to a click; opening it now also shows the visitor's own timezone first.
+* **Missing regional translations fall back sensibly** — languages without their own file (for example English (South Africa), German (Switzerland), Spanish (Chile), Portuguese (Angola)) show the closest complete language instead of silently switching to English, with a plain note saying which one.
+* **Names in mails are always filled** — a simple form captures one full name; {FIRSTNAME}/{LASTNAME} are derived from it and the placeholder is never sent raw.
+* **More placeholders** — {DATE} (date and time, one-off), {DATE_ONLY}, {TIME}, {TZ} and {CALENDAR}.
+* **Date preview shows the weekday again** and "Check again" finds new releases.
+
+= Registration pages, cards and content =
+
+* **Card payment on the registration page** — card checkout runs through Stripe PaymentIntents. The attendee stays on the page — no redirect, no leaving the form — and the card is confirmed securely including 3D-Secure as an overlay. The old token path (switched off by Stripe) is gone. If the payment start fails, a clear message appears and the button stays usable, and the old card fields are cleanly hidden.
+* **No demo video on new registration pages** — templates 1 and 2 used to carry a third-party sample video in the hero. It is removed; without your own video the space stays empty instead of showing someone else's.
+* **Registration animation** — the registration hero is now a Gutenberg block pattern with animation instead of a video placeholder; the AI planner no longer invents a video or repeats the webinar title in the animation text.
+* **Registration pages you can actually edit** — headline, sales copy and host introduction are real, editable text on the page. Click and rewrite them like any other paragraph, no hunting through settings tabs.
+* **Your own photo on your registration page** — new pages show your host photo, or your Gravatar, or no photo at all. Never a stock image of someone else.
+* **Thank-you pages built the same way** — twelve new shortcodes carry the function only, so the wording around them lives in the editor. All existing thank-you shortcodes keep working exactly as before.
+* **Better mail copy** — the AI gets clear guidance for teaser, CTA and button, a headline formula and a tone anchor; a missing sender is flagged in yellow before sending.
+* **Shortcode panel across page builders** — the WI shortcode panel includes the webinar grid with a ready-to-copy example, and minimal variants without built-in text. Registration, grid, and footer shortcodes work reliably across classic and block themes.
+* **New webinars start on an editable landing page**, and picking a webinar in the wizard and the assistant is a search field now. The block editor no longer silently drops a once-applied landing template.
+
+= Dashboard, insights and admin =
+
+* **See where your funnel loses people** — registrations and attendance are charted over time on the dashboard, so a quiet week is easy to tell apart from a page that stopped working.
+* **Setting up a webinar feels faster** — the dashboard, the tab switches and the webinar list do far less work behind the scenes, so routine edits no longer wait for the page to catch up. Long settings pages stay responsive while you type, and each section opens the panel you clicked.
+* **Cleaner admin screens** — Settings, webhooks, and general settings open without PHP notices in the way.
+* **AI content stays production-safe** — staging and localhost URLs are stripped when you save AI-generated pages; safer JSON handling in the AI wizard.
+* **Deleting a webinar cleans up properly** — removing a campaign no longer leaves stray database entries behind.
+* **Translations refreshed in 26 languages** — everything added since the last release is available in German (formal and informal), Spanish, Portuguese, French, Italian, Dutch, Polish, Japanese, Hindi and the rest. Freemius SDK 2.13.4 keeps licensing and updates smooth.
+
+= Why this release (and why stay on the latest version) =
+
+**What's in it for you:** We do not only fix code in the abstract. We run your funnel on the hosting stacks real customers use.
+
+* **Multiserver smoke testing** — Each release line is checked on Cloudways/Nginx, Apache, LiteSpeed, Microsoft IIS, and WordPress.com-style hosting before we call it ready. Registration, thank-you, mail, export, and the live room should feel the same on your server, not only on ours.
+* **Fixes land in the current version** — Lead export, CTAs, reminders, and room behavior improve in the latest release first. If something still works on an older build but breaks on yours, updating is usually the fastest way to get the fix that is already shipped.
+* **Your funnel in the foreground** — We care about the path your attendees take: sign up, confirm, join, buy. Tell us where that path sticks on the **latest** version and we can reproduce it, fix it, and ship it in the next update.
+* **Three ways in** — start in the [AI Webinar Writer](https://webinarignition.com/ai-webinar-writer/), install the free plugin from WordPress.org, or connect your own AI over MCP. Pick the door that fits you.
+
+= Update with us =
+
+**Hand in hand:** Update to the latest version, then talk to us.
+
+We are here for questions, ideas, and concrete funnel feedback through the built-in chat in the WebinarIgnition admin ([joinwi.com](https://joinwi.com)). When you run the current release, we test the same build you run, respond faster, and can turn your input into the next update.
 
 = 4.15.93 — July 2026 =
 
@@ -501,7 +621,7 @@ We are here for questions, ideas, and concrete funnel feedback through the built
 
 = December 2025 milestone — 31 December 2025 =
 
-Quick start: [Quick Start guide](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai)
+Quick start: [Let the AI build your webinar](https://webinarignition.com/ai-webinar-writer/)
 
 * **AI Webinar Generator Wizard** — Three registration pages plus email content, generated for any license. Welcome to test and discuss in our Wednesday and Thursday live sessions.
 * **Gutenberg registration templates (3 layouts)** — On new webinars, these replace the old built-in registration pages from 2013. Registration settings drop by about 80%.
@@ -521,7 +641,7 @@ Quick start: [Quick Start guide](https://webinarignition.com/webinarignition-qui
 
 **What's in it for you:** Your first webinar setup goes from "blank page panic" to "review and publish" in one sitting.
 
-* **AI Webinar Content Wizard** — Answer three questions (topic, audience, goal). Get three registration page layouts plus four reminder emails in your language. Edit every line; never start from zero again. 24 languages included.
+* **AI Webinar Content Wizard** — Answer three questions (topic, audience, goal). Get three registration page layouts plus four reminder emails in your language. Edit every line; never start from zero again. 26 languages included.
 * **Mail Preflight & Readiness** — Before you go live, run a quick email health check from the dashboard. See whether your site can send mail reliably, get a clear recommendation if you need an SMTP plugin (SureMail), and send a test message — so reminders land in inboxes, not spam.
 * **Zero-Tech Setup Checklist** — A simple step-by-step list in the admin: create webinar, connect pages, test registration, verify mail, publish. A progress bar shows how far you are; each step links you straight to the right screen; we remind you to test in a private browser window like your attendees would. Built for people who want a working webinar without reading a manual.
 * **Start with the wizard** — New webinars can begin with the AI wizard; language and template choices are filled in for you so you spend time on your message, not on empty settings.
@@ -533,7 +653,7 @@ Quick start: [Quick Start guide](https://webinarignition.com/webinarignition-qui
 **What's in it for you:** The proven live room you already use — lighter, cleaner, and ready for large events without changing your stack.
 
 * **Same "Modern" live room, major cleanup** — The existing "Modern" webinar room, finalized and mobile-fixed, now the base for 600+ attendees: hundreds of simplifications, fixes, and polish. No rebuild required — the symposium below ran on this room, not on an experimental one.
-* **Live update service (Node.js relay) — free and paid, on our Frankfurt servers** — When many people watch at once, every screen needs instant updates: a new CTA goes live, someone asks a question, you post an answer, the webinar status switches to "Live." Our relay sends only these short live signals. It does **not** save names, emails, chat messages, or registrations — **WordPress on your site is and remains the only place that data lives.** If your WordPress is hosted in Frankfurt, your data stays in Frankfurt; the relay just keeps the room in sync. Proven at ~600 attendees; the cluster can handle very large live events (four relay servers, up to 20,000 live signals per second).
+* **Live update service (Node.js relay) — free and paid, on our Frankfurt servers** — When many people watch at once, every screen needs instant updates: a new CTA goes live, someone asks a question, you post an answer, the webinar status switches to "Live." Our relay sends only these short live signals. It does **not** save names, emails, chat messages, or registrations — **WordPress on your site is and remains the only place that data lives.** If your WordPress is hosted in Frankfurt, your data stays in Frankfurt; the relay just keeps the room in sync.
 * **EU/DE streaming when you need it** — For symposiums and events that must stay in Europe, embed players such as [3Q Video](https://3q.video/) (GDPR/DSGVO-compliant). **Real-world reference:** Felix G. client symposium on [14a.tv](https://14a.tv/) — 7 hours, DE/EN with in-room language switching, ~600 registrants, 100+ two-way Q&A, 3Q stream, full registration → calendar → reminder flow (19 May 2026).
 * **100ms (optional, Plus)** — Built-in low-latency video meetings when you choose 100ms instead of YouTube, a stream embed, or 3Q. Separate from EU-hosted video players.
 * **Asset Guard** — Keeps stray plugins and theme extras out of the live webinar room so your video player and buttons behave the same for every attendee.
@@ -596,14 +716,14 @@ Quick start: [Quick Start guide](https://webinarignition.com/webinarignition-qui
 
 **Steps:**
 
-1. **Install or update** — WordPress → Plugins → Add New → search "WebinarIgnition", or upload the latest build from [Quick Start guide](https://webinarignition.com/webinarignition-quick-start-videos-links/#ai).
+1. **Install or update** — WordPress → Plugins → Add New → search "WebinarIgnition", or upload the latest build from [the AI Webinar Writer](https://webinarignition.com/ai-webinar-writer/).
 2. **Activate** and open the WebinarIgnition dashboard.
 3. **Create your first webinar** — run the **AI Content Wizard** (3 pages + 4 emails).
 4. **Run Mail Preflight** and complete the **Setup Checklist** (Readiness tab).
 5. **Publish** and embed registration via shortcode or Gutenberg template.
 6. **Go live** — use the live console for CTAs, Q&A, and (on Plus) WooCommerce checkout in the room.
 
-**Learn live:** [Webinar Driver School (English, Thu 11:30 ET)](https://webinarignition.com/the-webinar-driving-school/) · [German Fahrschule (Wed 18:30 CET)](https://webinar.campfiremarketing.de/webinar-fahrschule/) · [13-video setup playlist (AI in video 3)](https://youtube.com/playlist?list=PLlmyTY2pWUgdkumwHqaToKsTGY69XXRQb)
+**Learn live:** [Webinar Driver School (English, Thu 11:30 ET)](https://webinarignition.com/the-webinar-driving-school/) · [German Fahrschule (Wed 18:30 CET)](https://webinar.campfiremarketing.de/webinar-fahrschule/) · [Build your webinar in the AI chat](https://webinarignition.com/ai-webinar-writer/)
 
 Questions or something not working? Use the built-in chat in the WebinarIgnition admin (or chat at [joinwi.com](https://joinwi.com)). You can also join a live session — we fix fast, often within hours.
 
@@ -613,7 +733,6 @@ Questions or something not working? Use the built-in chat in the WebinarIgnition
 * Revision system for fast iteration and easy rollbacks.
 * Expanded integrations for AI-powered video content creation.
 * Webinar room and in-room CTAs built natively in Gutenberg.
-* **MCP server support** — Create and update webinars from your AI assistant (Claude Desktop, ChatGPT, and other compatible tools) without clicking through every admin screen.
 * **HSR — High Scalable Room** — A rebuilt live room designed for very large events, separate from today's "Modern" room. Testing on our own Cloudways site first; wider release after it proves itself in production.
 
 Thanks for using WebinarIgnition!
@@ -621,6 +740,10 @@ Thanks for using WebinarIgnition!
 [See all changes since 2013 here](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
 
 == UPGRADE NOTICE ==
+
+= 4.20.00 =
+
+The assistant now writes your thank-you and closed-replay copy. Your colours follow you onto the site and into mail, and every page stays readable. Tested across the major hosting stacks. No settings changes required — everything is additive.
 
 = 4.15.15 =
 

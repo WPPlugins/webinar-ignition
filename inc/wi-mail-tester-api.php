@@ -381,7 +381,7 @@ function wi_mail_tester_check_rate_limit( $webinar_id ) {
 				'wi_mt_rate_limit',
 				sprintf(
 					/* translators: %s: human-readable wait time */
-					__( 'Spam score was checked recently — try again in %s.', 'webinar-ignition' ),
+					__( 'Spam score was checked recently. Try again in %s.', 'webinar-ignition' ),
 					WebinarignitionManager::webinarignition_human_time_diff( time(), time() + $wait, $webinar_data )
 				)
 			);
@@ -658,12 +658,41 @@ function wi_mail_tester_normalize_stored_result( $stored ) {
 }
 
 /**
+ * Which saved email of a campaign a sample build should render (#A1303).
+ *
+ * @param string $which confirmation|reminder_1..reminder_5.
+ * @return array{heading:string,preview:string,body:string,subject:string}
+ */
+function wi_mail_tester_sample_email_fields( $which ) {
+	$which = strtolower( trim( (string) $which ) );
+	if ( 'confirmation' === $which || 'signup' === $which ) {
+		return array(
+			'heading' => 'email_signup_heading',
+			'preview' => 'email_signup_preview',
+			'body'    => 'email_signup_body',
+			'subject' => 'email_signup_sbj',
+		);
+	}
+	$slot = 1;
+	if ( preg_match( '/([1-5])/', $which, $m ) ) {
+		$slot = (int) $m[1];
+	}
+	return array(
+		'heading' => 'email_notiff_' . $slot . '_heading',
+		'preview' => 'email_notiff_' . $slot . '_preview',
+		'body'    => 'email_notiff_body_' . $slot,
+		'subject' => 'email_notiff_sbj_' . $slot,
+	);
+}
+
+/**
  * Build HTML body/subject for spam test using webinar notification #1 (fallback signup).
  *
- * @param int $webinar_id Campaign ID.
+ * @param int    $webinar_id Campaign ID.
+ * @param string $which      Which saved email to render (default reminder_1 — the spam-test sample).
  * @return array{subject:string,body:string,headers:string[]}|WP_Error
  */
-function wi_mail_tester_build_webinar_sample_email( $webinar_id ) {
+function wi_mail_tester_build_webinar_sample_email( $webinar_id, $which = 'reminder_1' ) {
 	$wid = absint( $webinar_id );
 	if ( $wid < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
 		return new WP_Error( 'wi_mt_no_webinar', __( 'Invalid webinar.', 'webinar-ignition' ) );
@@ -674,24 +703,25 @@ function wi_mail_tester_build_webinar_sample_email( $webinar_id ) {
 		return new WP_Error( 'wi_mt_no_webinar', __( 'Webinar not found.', 'webinar-ignition' ) );
 	}
 
+	$f       = wi_mail_tester_sample_email_fields( $which );
 	$subject = __( 'WebinarIgnition Spam Score Test', 'webinar-ignition' );
 	$body    = '';
 
 	if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) ) {
-		$webinar_data->emailheading  = property_exists( $webinar_data, 'email_notiff_1_heading' ) ? $webinar_data->email_notiff_1_heading : __( 'Webinar reminder', 'webinar-ignition' );
-		$webinar_data->emailpreview  = property_exists( $webinar_data, 'email_notiff_1_preview' ) ? $webinar_data->email_notiff_1_preview : '';
-		$webinar_data->bodyContent   = property_exists( $webinar_data, 'email_notiff_body_1' ) ? $webinar_data->email_notiff_body_1 : $webinar_data->email_signup_body;
+		$webinar_data->emailheading  = property_exists( $webinar_data, $f['heading'] ) ? $webinar_data->{$f['heading']} : __( 'Webinar reminder', 'webinar-ignition' );
+		$webinar_data->emailpreview  = property_exists( $webinar_data, $f['preview'] ) ? $webinar_data->{$f['preview']} : '';
+		$webinar_data->bodyContent   = property_exists( $webinar_data, $f['body'] ) ? $webinar_data->{$f['body']} : $webinar_data->email_signup_body;
 		$webinar_data->footerContent = '';
 		if ( class_exists( 'WI_Emails' ) ) {
 			$email = new WI_Emails();
 			$body  = $email->webinarignition_build_email( $webinar_data );
 		}
-		$subject = property_exists( $webinar_data, 'email_notiff_sbj_1' ) ? (string) $webinar_data->email_notiff_sbj_1 : $subject;
+		$subject = property_exists( $webinar_data, $f['subject'] ) ? (string) $webinar_data->{$f['subject']} : $subject;
 	} elseif ( class_exists( 'WebinarignitionEmailManager' ) ) {
 		$body  = WebinarignitionEmailManager::webinarignition_get_email_head();
-		$body .= property_exists( $webinar_data, 'email_notiff_body_1' ) ? $webinar_data->email_notiff_body_1 : $webinar_data->email_signup_body;
+		$body .= property_exists( $webinar_data, $f['body'] ) ? $webinar_data->{$f['body']} : $webinar_data->email_signup_body;
 		$body .= '</html>';
-		$subject = property_exists( $webinar_data, 'email_notiff_sbj_1' ) ? (string) $webinar_data->email_notiff_sbj_1 : $subject;
+		$subject = property_exists( $webinar_data, $f['subject'] ) ? (string) $webinar_data->{$f['subject']} : $subject;
 	}
 
 	if ( '' === $body ) {
@@ -699,10 +729,55 @@ function wi_mail_tester_build_webinar_sample_email( $webinar_id ) {
 	}
 
 	$wi_mt_time_format = ! empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' );
-	$wi_mt_date_plain  = trim( wp_strip_all_tags( webinarignition_get_localized_date( $webinar_data ) . ' ' . webinarignition_get_time_tz( $webinar_data->webinar_start_time, $wi_mt_time_format, $webinar_data->webinar_timezone, false, true ) ) );
-	$subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, 0, $subject, array( 'date_plain' => $wi_mt_date_plain ) );
+	$wi_mt_date        = (string) webinarignition_get_localized_date( $webinar_data );
+	$wi_mt_time        = (string) webinarignition_get_time_tz( $webinar_data->webinar_start_time, $wi_mt_time_format, $webinar_data->webinar_timezone, false, true );
+	$wi_mt_date_plain  = trim( wp_strip_all_tags( $wi_mt_date . ' ' . $wi_mt_time ) );
+	// Additive datetime tags (2026-09-15): mail tester preview renders the new tags too.
+	$wi_mt_cal_base = method_exists( 'WebinarignitionManager', 'webinarignition_get_permalink' ) ? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' ) : '';
+	$wi_mt_calendar = ( '' !== (string) $wi_mt_cal_base ) ? add_query_arg( array( 'googlecalendar' => '1', 'lid' => '' ), $wi_mt_cal_base ) : '';
+	$wi_mt_ctx      = array(
+		'date'     => $wi_mt_date,
+		'time'     => $wi_mt_time,
+		'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, null ) : '',
+		'calendar' => $wi_mt_calendar,
+	);
+	$subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, 0, $subject, array( 'date_plain' => $wi_mt_date_plain, 'datetime_ctx' => $wi_mt_ctx ) );
 	$body    = str_replace( '{FIRSTNAME}', 'Mail', $body );
 	$body    = str_replace( '{LEAD_NAME}', 'Tester', $body );
+
+	// #A2159 The sample has no lead, so only the subject was ever filled in: the body still
+	// carried {WEBINARURL}, {DATE}, {TITLE} and the rest verbatim. Mail-Tester scored the raw
+	// tag as a broken link ("Url not formatted properly", -0.5) and the host who sent himself
+	// a test read an email no registrant would ever get.
+	// The join link points at this campaign's room preview, so clicking it in the test lands
+	// the signed-in host in the actual room instead of on a link that only works with a lead id.
+	// {DATE} is filled in by each sending path, not by the body replacement below. The sample
+	// shows the plain date line; the real mail adds the calendar buttons underneath it.
+	$wi_mt_stand_in = array(
+		'{DATE}'         => $wi_mt_date_plain,
+		'{DATE_ONLY}'    => $wi_mt_ctx['date'],
+		'{TIME}'         => $wi_mt_ctx['time'],
+		'{TZ}'           => $wi_mt_ctx['tz'],
+		'{CALENDAR}'     => $wi_mt_ctx['calendar'],
+		'{NAME}'         => 'Mail Tester',
+		'{FULLNAME}'     => 'Mail Tester',
+		'{LASTNAME}'     => 'Tester',
+		'{EMAIL}'        => 'tester@example.com',
+	);
+	$body = str_replace( array_keys( $wi_mt_stand_in ), array_values( $wi_mt_stand_in ), $body );
+
+	$wi_mt_preview_url = function_exists( 'wi_webinar_admin_dashboard_preview_url' )
+		? (string) wi_webinar_admin_dashboard_preview_url( $webinar_data )
+		: '';
+	if ( '' !== $wi_mt_preview_url ) {
+		$body = str_replace( '{WEBINARURL}', esc_url( $wi_mt_preview_url ), $body );
+		if ( function_exists( 'wi_email_replace_link_placeholders_in_body' ) ) {
+			$body = wi_email_replace_link_placeholders_in_body( $body, $wi_mt_preview_url, true );
+		}
+	}
+	if ( class_exists( 'WebinarignitionEmailManager' ) ) {
+		$body = WebinarignitionEmailManager::webinarignition_replace_email_body_placeholders( $webinar_data, 0, $body );
+	}
 
 	$headers = function_exists( 'wi_mail_default_headers' )
 		? wi_mail_default_headers()
@@ -891,7 +966,7 @@ function wi_mail_tester_start_test( $webinar_id ) {
 		if ( empty( $health['status'] ) || 'green' !== $health['status'] ) {
 			return new WP_Error(
 				'wi_mt_mail_not_ready',
-				__( 'Please verify email sending first (green) before running a spam test — otherwise the test email may never arrive.', 'webinar-ignition' )
+				__( 'Please verify email sending first (green) before running a spam test. Otherwise the test email may never arrive.', 'webinar-ignition' )
 			);
 		}
 	}
@@ -1000,7 +1075,7 @@ function wi_mail_tester_poll_result( $webinar_id, $slug = null ) {
 	if ( null === $score ) {
 		return array(
 			'status'  => 'pending',
-			'message' => __( 'Score not ready yet — try again in a few seconds.', 'webinar-ignition' ),
+			'message' => __( 'Score not ready yet. Try again in a few seconds.', 'webinar-ignition' ),
 		);
 	}
 

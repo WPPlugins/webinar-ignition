@@ -1,3 +1,16 @@
+// #A1386: keep ?preview=true on the registration preview link when JS re-points it.
+// Defined identically in three admin bundles because their script handles have no deps relation,
+// so load order is not guaranteed — first one wins, the others are no-ops.
+window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
+	if (!url) { return fallback || ''; }
+	url = String(url);
+	if (/[?&]preview=/.test(url)) { return url; }
+	var hash = '';
+	var hashAt = url.indexOf('#');
+	if (hashAt > -1) { hash = url.slice(hashAt); url = url.slice(0, hashAt); }
+	return url + (url.indexOf('?') > -1 ? '&' : '?') + 'preview=true' + hash;
+};
+
 (function ($) {
 
 jQuery(document).ready(function ($) {
@@ -37,7 +50,7 @@ jQuery(document).ready(function ($) {
 			const fileInput = $('#import-file')[0];
 
 			if (!fileInput.files.length) {
-				alert('Please select a file first.');
+				alert(WEBINARIGNITION.translations.select_file_first);
 				return;
 			}
 
@@ -331,6 +344,7 @@ jQuery(document).ready(function ($) {
 					}
 		
 					// Now continue with submission (inside the promise)
+					$("#createnewappBTN").data("wi-original-html", $("#createnewappBTN").html());
 					$("#createnewappBTN").html(WEBINARIGNITION.translations.saving);
 					$("#createnewappBTN").addClass("disabled");
 		
@@ -355,17 +369,20 @@ jQuery(document).ready(function ($) {
 						settings_language: settings_language,
 						wi_show_day: wi_show_day,
 						day_string: day_string,
+						wi_create_output_mode: $( '#wi_create_output_mode' ).val() || '',
+						wi_create_existing_page_id: $( '#wi_create_existing_page_id' ).val() || '',
 					};
-		
+
 					$.post(ajaxurl, data, function (response_data) {
-						window.location = wi_dashboardUrlAfterCreate(response_data);
+						wiHandleCreateResponse(response_data);
 					});
 				});
-		
+
 				return false; // Prevent form submission immediately; handle it in .then()
 			}
 		
 			// Fallback for non-cloneapp="new"
+			$("#createnewappBTN").data("wi-original-html", $("#createnewappBTN").html());
 			$("#createnewappBTN").html(WEBINARIGNITION.translations.saving);
 			$("#createnewappBTN").addClass("disabled");
 
@@ -389,13 +406,15 @@ jQuery(document).ready(function ($) {
 				settings_language: settings_language,
 				wi_show_day: wi_show_day,
 				day_string: day_string,
+				wi_create_output_mode: $( '#wi_create_output_mode' ).val() || '',
+				wi_create_existing_page_id: $( '#wi_create_existing_page_id' ).val() || '',
 			};
 			if ( $cloneapp === 'ailive' || $cloneapp === 'aievergreen' ) {
 				data.wi_page_output_path = $( '#wi_page_output_path' ).val() || 'standard';
 			}
 
 			$.post(ajaxurl, data, function (response_data) {
-				window.location = wi_dashboardUrlAfterCreate(response_data);
+				wiHandleCreateResponse(response_data);
 			});
 		
 			return false;
@@ -411,6 +430,47 @@ jQuery(document).ready(function ($) {
 			return (WEBINARIGNITION.url.admin_page || WEBINARIGNITION.url.dashboard);
 		}
 
+		// #A1073d: When a webinar is successfully created (valid campaign id), clear the
+		// remembered AI wizard fields from sessionStorage so the next wizard run starts empty.
+		function wiAiClearWizardFieldsOnSuccess(campaignId) {
+			var id = String(campaignId).trim().replace(/[^0-9].*$/, '');
+			if (!id || id === '0') {
+				return; // creation failed — keep the user's fields
+			}
+			try {
+				if (typeof sessionStorage !== 'undefined') {
+					sessionStorage.removeItem('wi_ai_wizard_fields');
+				}
+			} catch (e) { /* storage unavailable */ }
+		}
+
+		// F2 (2026-09-12): the backend now answers with {"success":false,"data":{"message":…}} when
+		// it had to take a half-created campaign back. Never redirect into a campaign that no
+		// longer exists — show the host the reason, re-enable the button and stay on the form.
+		// A plain campaign id (the normal case) keeps the old behaviour unchanged.
+		function wiHandleCreateResponse(response_data) {
+			var payload = null;
+			if (typeof response_data === 'string') {
+				var trimmed = response_data.trim();
+				if (trimmed.charAt(0) === '{') {
+					try { payload = JSON.parse(trimmed); } catch (e) { payload = null; }
+				}
+			}
+			if (payload && payload.success === false) {
+				var msg = (payload.data && payload.data.message)
+					? payload.data.message
+					: (WEBINARIGNITION.translations && WEBINARIGNITION.translations.create_failed
+						? WEBINARIGNITION.translations.create_failed
+						: 'Webinar could not be created. Please try again.');
+				alert(msg);
+				var $btn = $("#createnewappBTN");
+				$btn.removeClass("disabled").html($btn.data("wi-original-html") || 'Create webinar');
+				return;
+			}
+			wiAiClearWizardFieldsOnSuccess(response_data);
+			window.location = wi_dashboardUrlAfterCreate(response_data);
+		}
+
 		function wi_dashboardUrlAfterCreate(campaignId) {
 			var id = String(campaignId).trim().replace(/[^0-9].*$/, '');
 			if (!id || id === '0') {
@@ -420,7 +480,8 @@ jQuery(document).ready(function ($) {
 				return wi_webinarsListUrl();
 			}
 			var path = ($('#wi_page_output_path').val() || 'standard');
-			if (path === 'page_builder') {
+			var existingPageId = parseInt($('#wi_create_existing_page_id').val(), 10) || 0;
+			if (path === 'page_builder' && !existingPageId) {
 				var base = (typeof ajaxurl !== 'undefined' && ajaxurl)
 					? ajaxurl.replace(/admin-ajax\.php.*$/, '')
 					: '/wp-admin/';
@@ -657,10 +718,14 @@ jQuery(document).ready(function ($) {
 							const headers = response.data.headers;
 							const filePath = response.data.file;
 							const previewRow = response.data.preview_row;
-					
-							showCsvMappingUI(headers, filePath, previewRow);
+							// #A2137: the server already read the file and decided whether the
+							// host has to be asked about timezones.
+							const tzAdvice = response.data.tz_advice || null;
+							const previewRows = response.data.preview_rows || [];
+
+							showCsvMappingUI(headers, filePath, previewRow, tzAdvice, previewRows);
 						} else {
-							alert(response.data.message || 'Failed to preview CSV.');
+							alert(response.data.message || WEBINARIGNITION.translations.csv_preview_failed);
 						}
 					},
 					error: function(error) {
@@ -726,27 +791,103 @@ jQuery(document).ready(function ($) {
 				return bestScore >= 60 ? bestHeader : '';
 			}
 
-			function showCsvMappingUI(headers, filePath, previewRow) {
+			// #A2137: builds the timezone question. Returns '' when the file gives no reason to ask.
+			function wiCsvTimezoneNotice(advice) {
+				if (!advice || !advice.needed) {
+					return '';
+				}
+				const t = (WEBINARIGNITION.translations || {});
+				const fallback = advice.fallback || '';
+				const recommended = advice.recommended || '';
+				const missing = parseInt(advice.rows_missing, 10) || 0;
+				const offset = Math.round(parseFloat(advice.offset_hours) || 0);
+
+				let headline = t.csv_tz_headline || 'Your file has no timezone for every contact.';
+				let detail = '';
+				if (missing && fallback) {
+					detail = (t.csv_tz_detail || '%1$d contacts would get %2$s, the timezone of this webinar.')
+						.replace('%1$d', missing).replace('%2$s', fallback);
+				}
+				let warning = '';
+				if (recommended) {
+					warning = (t.csv_tz_mismatch || 'This webinar is held in %1$s, so your audience is probably in %2$s — %3$d hours away. Without a correction every reminder mail states the wrong time.')
+						.replace('%1$s', advice.language || '')
+						.replace('%2$s', recommended)
+						.replace('%3$d', offset);
+				}
+
+				const options = [];
+				if (recommended) {
+					options.push({ value: recommended, label: recommended + ' — ' + (t.csv_tz_opt_language || 'matches the webinar language') + ' (' + (t.csv_tz_recommended || 'recommended') + ')', checked: true });
+				}
+				if (fallback && fallback !== recommended) {
+					options.push({ value: fallback, label: fallback + ' — ' + (t.csv_tz_opt_webinar || 'timezone of this webinar'), checked: !recommended });
+				}
+
+				let html = '<div id="wi-csv-tz-notice" style="border:1px solid #d6a800;background:#fffaf0;border-radius:4px;padding:12px 14px;margin-bottom:14px;">';
+				html += '<strong>⏰ ' + headline + '</strong>';
+				if (detail) { html += '<div style="margin-top:4px;">' + detail + '</div>'; }
+				if (warning) { html += '<div style="margin-top:4px;">' + warning + '</div>'; }
+				html += '<div style="margin-top:10px;">';
+				options.forEach(function (opt, i) {
+					html += '<label style="display:block;margin-bottom:4px;cursor:pointer;">'
+						+ '<input type="radio" name="wi_csv_tz_choice" value="' + opt.value + '"' + (opt.checked ? ' checked' : '') + '> '
+						+ opt.label + '</label>';
+				});
+				html += '<label style="display:block;margin-bottom:4px;cursor:pointer;">'
+					+ '<input type="radio" name="wi_csv_tz_choice" value="__other__"' + (options.length ? '' : ' checked') + '> '
+					+ (t.csv_tz_opt_other || 'Choose another timezone') + ' </label>'
+					+ '<input type="text" id="wi-csv-tz-other" placeholder="Europe/Berlin" style="margin-left:22px;max-width:260px;" />';
+				html += '</div></div>';
+
+				return html;
+			}
+
+			// #A2137: which timezone did the host pick? '' means "leave it as it is".
+			function wiCsvSelectedTimezone() {
+				const $picked = $('input[name="wi_csv_tz_choice"]:checked');
+				if (!$picked.length) {
+					return '';
+				}
+				if ($picked.val() === '__other__') {
+					return ($('#wi-csv-tz-other').val() || '').trim();
+				}
+				return $picked.val() || '';
+			}
+
+			function showCsvMappingUI(headers, filePath, previewRow, tzAdvice, previewRows) {
 				headers.unshift('');
 				previewRow.unshift('');
+				previewRows = (previewRows || []).map(function (row) {
+					const copy = row.slice();
+					copy.unshift('');
+					return copy;
+				});
 				const requiredFields = (WEBINARIGNITION.webinar_map_fields && WEBINARIGNITION.webinar_map_fields.length)
 					? WEBINARIGNITION.webinar_map_fields
 					: (WEBINARIGNITION.webinar_map_labels || []).map(function (label) {
 						return { key: label, label: label };
 					});
-				let html = '<table><thead><tr><th>Field</th><th>CSV Column</th><th>First Row Value</th></tr></thead><tbody>';
-			
+				const tStr = (WEBINARIGNITION.translations || {});
+				// #A2137: the timezone question sits above the table — it must be seen before mapping.
+				let html = wiCsvTimezoneNotice(tzAdvice);
+				// #A2136: an unmapped field stays visible and says so, instead of looking like an
+				// empty dropdown the host has to interpret.
+				const skipLabel = tStr.csv_map_skip || '— do not import —';
+				html += '<table><thead><tr><th>Field</th><th>CSV Column</th><th>' + (tStr.csv_map_preview || 'Values from your file') + '</th></tr></thead><tbody>';
+
 				requiredFields.forEach(function (field) {
 					const fieldKey = field.key || field.label || field;
 					const fieldLabel = field.label || field.key || field;
 					const guessedHeader = wiCsvGuessHeader(headers.slice(1), field);
+					const isRequired = ('optEmail' === fieldKey);
 					html += `<tr>
-						<td><strong>${fieldLabel}</strong></td>
+						<td><strong>${fieldLabel}</strong>${isRequired ? ' <span style="color:#b32d2e;" title="' + (tStr.csv_map_required || 'required') + '">*</span>' : ''}</td>
 						<td>
 							<select name="map[${fieldKey}]">` +
 								headers.map((h, i) => {
 									const isSelected = (h === fieldKey || h === fieldLabel || (guessedHeader && h === guessedHeader)) ? 'selected' : '';
-									return `<option value="${h}" ${isSelected}>${h}</option>`;
+									return `<option value="${h}" ${isSelected}>${'' === h ? skipLabel : h}</option>`;
 								}).join('') +
 							`</select>
 						</td>
@@ -770,10 +911,21 @@ jQuery(document).ready(function ($) {
 				$('#mapping-container select').on('change', function () {
 					const selectedHeader = $(this).val();
 					const previewIndex = headers.indexOf(selectedHeader);
-					const previewValue = previewRow[previewIndex] || '';
-			
 					const fieldKey = $(this).attr('name').match(/\[(.*?)\]/)[1];
-					$(`.preview-cell[data-field="${fieldKey}"]`).text(previewValue);
+					const $cell = $(`.preview-cell[data-field="${fieldKey}"]`);
+
+					if ('' === selectedHeader || previewIndex < 0) {
+						$cell.html('<span style="color:#8a8a8a;">' + ((WEBINARIGNITION.translations || {}).csv_map_skip || '— do not import —') + '</span>');
+						return;
+					}
+					// #A2136: up to three rows — one row cannot show whether a column is
+					// consistently filled, which is what the host is actually judging here.
+					const source = previewRows.length ? previewRows : [previewRow];
+					const values = source.map(function (row) {
+						const v = row[previewIndex];
+						return (undefined === v || '' === v) ? '<span style="color:#c00;">(leer)</span>' : $('<div>').text(v).html();
+					});
+					$cell.html(values.join('<br>'));
 				});
 			
 				// Trigger change once to populate defaults
@@ -791,22 +943,94 @@ jQuery(document).ready(function ($) {
 						mapping[field] = csvColumn;
 					});
 					if (!Object.keys(mapping).length) {
-						alert('Please map at least one CSV column before importing.');
+						alert(WEBINARIGNITION.translations.map_csv_column_required);
 						return;
 					}
 					const needsEmail = requiredFields.some(function (field) {
 						return (field.key || field.label || field) === 'optEmail';
 					});
 					if (needsEmail && !mapping.optEmail) {
-						alert('Please map the E-Mail column before importing.');
+						alert(WEBINARIGNITION.translations.map_email_column_required);
 						return;
 					}
-					console.log('mapping:', mapping);
-					uploadCsvWithMapping(filePath, mapping);
+					uploadCsvWithMapping(filePath, mapping, wiCsvSelectedTimezone());
 				});
 			}
 			
-			function uploadCsvWithMapping(filePath, mapping) {
+			function wiCsvRenderEmailListTable(list, title) {
+				list = list || [];
+				if (!list.length) {
+					return '';
+				}
+				var html = '<h3 class="wi-csv-import-report__subtitle">' + title + '</h3>';
+				html += '<table class="widefat striped wi-csv-import-report__table"><thead><tr><th>Email</th><th>Reason</th></tr></thead><tbody>';
+				list.forEach(function (row) {
+					var label = row.reason_label || row.reason || '';
+					html += '<tr><td>' + $('<div>').text(row.email || '').html() + '</td><td>' + $('<div>').text(label).html() + '</td></tr>';
+				});
+				html += '</tbody></table>';
+				return html;
+			}
+
+			function wiCsvRenderImportReportHtml(stats) {
+				stats = stats || {};
+				var total = parseInt(stats.total_rows, 10) || 0;
+				var imported = parseInt(stats.imported, 10) || 0;
+				var blocked = parseInt(stats.blocked_email, 10) || 0;
+				var skippedDup = parseInt(stats.skipped_duplicate, 10) || 0;
+				var skippedEmpty = parseInt(stats.skipped_empty_email, 10) || 0;
+				var skippedBad = parseInt(stats.skipped_malformed, 10) || 0;
+				var mailSkipped = parseInt(stats.imported_mail_skipped, 10) || 0;
+				var html = '<h2 class="wi-csv-import-report__title">CSV import summary</h2>';
+				html += '<p class="wi-csv-import-report__lead">Imported <strong>' + imported + '</strong> of <strong>' + total + '</strong> data row(s).</p>';
+				if (blocked > 0) {
+					html += '<p><strong>' + blocked + '</strong> email(s) were blocked and not imported.</p>';
+					html += wiCsvRenderEmailListTable(stats.blocked_list, 'Blocked emails');
+					if (stats.blocked_list_truncated) {
+						html += '<p class="description">Showing the first 50 blocked addresses.</p>';
+					}
+				}
+				if (mailSkipped > 0) {
+					html += '<p><strong>' + mailSkipped + '</strong> lead(s) were imported but did not receive the signup email.</p>';
+					html += wiCsvRenderEmailListTable(stats.mail_skipped_list, 'Signup email skipped');
+					if (stats.mail_skipped_list_truncated) {
+						html += '<p class="description">Showing the first 50 skipped signup emails.</p>';
+					}
+				}
+				if (skippedDup > 0) {
+					html += '<p>' + skippedDup + ' duplicate email(s) skipped.</p>';
+				}
+				if (skippedEmpty > 0) {
+					html += '<p>' + skippedEmpty + ' row(s) had no valid email.</p>';
+				}
+				if (skippedBad > 0) {
+					html += '<p>' + skippedBad + ' malformed row(s) skipped.</p>';
+				}
+				if (imported < 1 && blocked < 1) {
+					html += '<p>No new leads were imported.</p>';
+				}
+				html += '<p class="wi-csv-import-report__hint">Tip: Remove disposable domains and fix invalid mail domains in your list before the next import.</p>';
+				html += '<p><button type="button" class="button button-primary wi-csv-report-close">OK, reload list</button></p>';
+				return html;
+			}
+
+			function wiCsvShowImportReport(stats, onClose) {
+				$('#wi-csv-import-report-overlay').remove();
+				var $overlay = $('<div id="wi-csv-import-report-overlay" class="wi-csv-import-report-overlay"></div>');
+				var $dialog = $('<div class="wi-csv-import-report__dialog"></div>').html(wiCsvRenderImportReportHtml(stats));
+				$overlay.append($dialog);
+				$('body').append($overlay);
+				$overlay.on('click', '.wi-csv-report-close', function () {
+					$overlay.remove();
+					if (typeof onClose === 'function') {
+						onClose();
+					} else {
+						window.location.reload();
+					}
+				});
+			}
+
+			function uploadCsvWithMapping(filePath, mapping, fallbackTimezone) {
 				$.ajax({
 					url: ajaxurl,
 					type: 'POST',
@@ -815,39 +1039,20 @@ jQuery(document).ready(function ($) {
 						security: window.wiRegJS.ajax_nonce,
 						id:$('input[name="webinarignition_webinar_id"]').val(),
 						mapping: mapping,
-						file: filePath
+						file: filePath,
+						// #A2137: '' means the host left it alone — the server then keeps the old behaviour.
+						fallback_timezone: fallbackTimezone || ''
 					},
 					success: function(response) {
 						if (response.success) {
-							var stats = response.data || {};
-							var imported = parseInt(stats.imported, 10) || 0;
-							var skippedDup = parseInt(stats.skipped_duplicate, 10) || 0;
-							var skippedEmpty = parseInt(stats.skipped_empty_email, 10) || 0;
-							var skippedBad = parseInt(stats.skipped_malformed, 10) || 0;
-							var msg = '';
-							if (imported < 1) {
-								msg = 'No new leads imported.';
-							} else {
-								msg = 'Imported ' + imported + ' lead(s) successfully.';
-							}
-							if (skippedDup > 0) {
-								msg += ' ' + skippedDup + ' duplicate email(s) skipped.';
-							}
-							if (skippedEmpty > 0) {
-								msg += ' ' + skippedEmpty + ' row(s) missing a valid email.';
-							}
-							if (skippedBad > 0) {
-								msg += ' ' + skippedBad + ' malformed row(s) skipped.';
-							}
-							alert(msg.trim());
-							window.location.reload();
+							wiCsvShowImportReport(response.data || {});
 						} else {
 							var errMsg = (response.data && response.data.message) ? response.data.message : response.data;
-							alert(errMsg || 'Failed to import CSV.');
+							alert(errMsg || WEBINARIGNITION.translations.csv_import_failed);
 						}
 					},
 					error: function(xhr) {
-						var errMsg = 'Failed to import CSV.';
+						var errMsg = WEBINARIGNITION.translations.csv_import_failed;
 						if (xhr.responseJSON && xhr.responseJSON.data) {
 							errMsg = xhr.responseJSON.data.message || xhr.responseJSON.data;
 						}
@@ -1195,6 +1400,11 @@ jQuery(document).ready(function ($) {
 			}
 			wiApplyRenotifyPendingBanner(saveData);
 			wiApplyMailTabAdminNotices(saveData.admin_notices);
+			// P91 #A1071: refresh the 100ms settings tab in place (room status, notices, buttons)
+			// instead of forcing a full page reload after room creation.
+			if (saveData["100ms_admin"] && typeof window.wiApply100msAdminPayload === "function") {
+				window.wiApply100msAdminPayload(saveData["100ms_admin"]);
+			}
 		}
 
 		function wiIsEmptyEditorHtml(html) {
@@ -1283,7 +1493,12 @@ jQuery(document).ready(function ($) {
 			for (var n = 1; n <= 5; n++) {
 				$("#email_notiff_date_" + n + ", #email_notiff_time_" + n).trigger("change");
 			}
+			// Hydrate re-triggers date/time change for mail sync — do not run Master-Switch Countdown impulse.
+			window.wiSkipMasterSwitchDateImpulse = true;
 			$("#webinar_date, #webinar_start_time").trigger("change");
+			window.setTimeout(function () {
+				window.wiSkipMasterSwitchDateImpulse = false;
+			}, 1500);
 			if (typeof window.wiMailNotifTab8Refresh === "function") {
 				window.wiMailNotifTab8Refresh();
 			}
@@ -1296,11 +1511,75 @@ jQuery(document).ready(function ($) {
 			}
 		}
 
-		window.webinarignition_saveIt = function (cbf, $sourceButton) {
+		// WEBINAR-TITEL UND GASTGEBER (Tobias 2026-08-06): der Server hat den Save abgelehnt,
+		// weil dieser Zug den Titel oder den Gastgebernamen geleert haette (inc/callback2.php).
+		// Hier steht nur, was der Gastgeber davon SIEHT: der Satz am Feld, der rote Rahmen, und
+		// der Wert, der noch in der Datenbank steht — zurueck ins Feld UND in die Kopfzeile.
+		//
+		// Warum die Kopfzeile mitmuss: der `input`-Handler weiter oben spiegelt jede Eingabe
+		// sofort in `.weName`. Wer das Titelfeld leert, hat den Kopf also schon leer gesehen,
+		// bevor irgendetwas gespeichert war. Ohne diese Zeile bliebe der Kopf leer, waehrend die
+		// Datenbank weiter den alten Titel traegt — genau die zwei Wahrheiten, um die es geht.
+		function wiMarkRequiredEmptyFields(payload) {
+			var fields = payload && payload.wi_required_empty;
+			if (!fields || typeof fields !== "object") {
+				return;
+			}
+			var restore = (payload && payload.wi_required_restore) || {};
+			var $firstField = null;
+			Object.keys(fields).forEach(function (name) {
+				var $inputs = $('#editApp [name="' + name + '"]');
+				if (!$inputs.length) {
+					return;
+				}
+				if (Object.prototype.hasOwnProperty.call(restore, name)) {
+					var kept = restore[name] == null ? "" : restore[name];
+					$inputs.val(kept);
+					// The title lives in three inputs plus the dark header line — one truth.
+					if (name === "webinarURLName2") {
+						$(".webinar-title-input").val(kept);
+						$(".weName").text(kept);
+					}
+				}
+				var $visible = $inputs.filter(":visible").first();
+				var $target = $visible.length ? $visible : $inputs.first();
+				$target.addClass("invalid");
+				$target.one("input", function () {
+					$(this).removeClass("invalid");
+					$(this).nextAll(".wi-required-field-msg").first().remove();
+				});
+				if (!$target.nextAll(".wi-required-field-msg").length) {
+					$("<p class='description wi-required-field-msg'></p>")
+						.css({ color: "#b32d2e", margin: "6px 0 0" })
+						.text(fields[name])
+						.insertAfter($target);
+				}
+				if (!$firstField) {
+					$firstField = $target;
+				}
+			});
+			if ($firstField) {
+				$firstField.trigger("focus");
+			}
+		}
+
+		// `onRejected` (optional, dritter Parameter): laeuft, wenn der Server diesen Zug ablehnt.
+		// Aufrufstellen, die ihren eigenen Knopf vor dem Speichern auf "Saving…" setzen und ihn
+		// nur im Rueckruf zurueckstellen (der AR-Test in assets/webinarignition-webinar.js),
+		// wuerden sonst mit stehendem Knopf zurueckbleiben, weil `cbf` bei Ablehnung nicht laeuft.
+		window.webinarignition_saveIt = function (cbf, $sourceButton, onRejected) {
 			if (window.wiSavingInProgress) {
 				return;
 			}
 			window.wiSavingInProgress = true;
+			function wiSaveDone(aborted) {
+				window.clearTimeout(window._wiSaveSafetyTimer);
+				window.wiSavingInProgress = false;
+				if (aborted) wiSetSaveButtonsState("idle", $sourceButton);
+			}
+			// Safety timeout: release lock after 30s regardless (e.g. JS error in .done()).
+			window.clearTimeout(window._wiSaveSafetyTimer);
+			window._wiSaveSafetyTimer = window.setTimeout(function () { wiSaveDone(true); }, 30000);
 			wiSetSaveButtonsState("saving", $sourceButton);
 			if (window.wiSharedEditor && typeof window.wiSharedEditor.syncAll === "function") {
 				window.wiSharedEditor.syncAll();
@@ -1376,29 +1655,74 @@ jQuery(document).ready(function ($) {
 					 * because with out .not jquery works even on our templates.
 					 */
 					
-					var formData = $("#editApp")
+					var $formFields = $("#editApp")
 					.find("select, input, textarea") // Find all form elements
-					.not("#additional_auto_time_template select") // Exclude select elements inside #additional_auto_time_template div
-					.serializeArray();
+					.not("#additional_auto_time_template select"); // Exclude select elements inside #additional_auto_time_template div
+					var formData = $formFields.serializeArray();
 					var webinarStatus = $("#webinar_status").prop("checked")
 						? "published"
 						: "draft";
 					formData.push({ name: "webinar_status", value: webinarStatus });
 
+					// The form declares what it had on screen. serializeArray() drops unchecked
+					// checkboxes and never sees a field a tab did not render, so the server alone
+					// cannot tell "the host cleared this" from "this tab does not show it". With
+					// this list it can: only a declared name may be emptied, everything else keeps
+					// its stored value. That is what stops a save from the Übersicht wiping the
+					// mail templates (measured on a customer site, 2026-08-27).
+					var wiScopeNames = {};
+					var wiCheckboxNames = {};
+					$formFields.each(function () {
+						var fieldName = this.name;
+						if (!fieldName) {
+							return;
+						}
+						if (fieldName.slice(-2) === "[]") {
+							fieldName = fieldName.slice(0, -2);
+						}
+						wiScopeNames[fieldName] = true;
+						if (this.type === "checkbox") {
+							wiCheckboxNames[fieldName] = true;
+						}
+					});
+					formData.push({ name: "wi_form_fields", value: Object.keys(wiScopeNames).join(",") });
+					formData.push({ name: "wi_form_checkboxes", value: Object.keys(wiCheckboxNames).join(",") });
+					if (window.wiAllowClearOnce) {
+						formData.push({ name: "wi_allow_clear", value: "1" });
+					}
+					window.wiAllowClearOnce = false;
+
 					$.post(ajaxurl, formData, null, "json")
 					.done(function (data) {
 						// fix :: dirty-forms :: sync (clean)
-						$(function () {
+						if (typeof $.fn.areYouSure === "function") {
 							$("form").areYouSure();
 							$("form.dirty-check").areYouSure();
 							$("form").areYouSure({
 								message: WEBINARIGNITION.translations.changes_not_saved_warning,
 							});
-						});
+						}
 
 						if (typeof cbf === "function") {
+							// WEBINAR-TITEL UND GASTGEBER (Prueferbefund 2026-08-06): Der Server lehnt einen
+							// Zug, der Titel oder Gastgebername leeren wuerde, mit HTTP 200 + success:false ab
+							// (inc/callback2.php) — also im .done()-Zweig, nicht in .fail(). Ohne diese Abfrage
+							// lief `cbf(data)` und danach wiSetSaveButtonsState("saved"): der Knopf meldete
+							// "Gespeichert", die Vorschau oeffnete, kein Satz am Feld — und kein einziges Feld
+							// dieses Zuges war geschrieben, weil der Halt vor dem ersten Schreibvorgang sitzt.
+							// Derselbe Satz und derselbe rote Rahmen wie im Zweig ohne Rueckruf weiter unten.
+							if (data && data.success === false) {
+								wiSaveDone();
+								wiSetSaveButtonsState("idle", $sourceButton);
+								wiMarkRequiredEmptyFields(data && data.data);
+								wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+								if (typeof onRejected === "function") {
+									onRejected(data);
+								}
+								return;
+							}
 							cbf(data);
-							window.wiSavingInProgress = false;
+							wiSaveDone();
 							wiSetSaveButtonsState("saved", $sourceButton);
 						} else {
 							window.onbeforeunload = null;
@@ -1407,7 +1731,7 @@ jQuery(document).ready(function ($) {
 								return null; // return null to avoid pop up
 							};
 							if (data && data.success && data.data && data.data.reload_required) {
-								window.wiSavingInProgress = false;
+								wiSaveDone();
 								wiSetSaveButtonsState("saved", $sourceButton);
 								var reloadTarget = wiGetPostSaveReloadTarget();
 								var reloadUrl = new URL(window.location.href);
@@ -1419,20 +1743,39 @@ jQuery(document).ready(function ($) {
 								}, 350);
 								return;
 							}
+							// Text fields that arrived empty although something was saved kept their
+							// text; the save itself went through. Ask once — and if the clear was
+							// meant, save again before hydrating, because hydrating would put the
+							// kept text back into the form and the second save would send it again.
+							if (data && data.success && data.data && data.data.wi_kept_content && data.data.wi_kept_content.length) {
+								if (window.confirm(data.data.wi_kept_content_message || "")) {
+									window.wiAllowClearOnce = true;
+									wiSaveDone();
+									window.setTimeout(function () {
+										window.webinarignition_saveIt(null, $sourceButton);
+									}, 50);
+									return;
+								}
+							}
 							if (data && data.success && data.data && data.data.webinar) {
-								wiHydrateSavedWebinar(data.data.webinar);
-								wiApplyPostSaveAdminUi(data.data);
-								window.wiSavingInProgress = false;
+								try {
+									wiHydrateSavedWebinar(data.data.webinar);
+									wiApplyPostSaveAdminUi(data.data);
+								} catch (e) {
+									if (window.console) console.error("WI post-save ui error:", e);
+								}
+								wiSaveDone();
 								wiSetSaveButtonsState("saved", $sourceButton);
 							} else {
-								window.wiSavingInProgress = false;
+								wiSaveDone();
 								wiSetSaveButtonsState("idle", $sourceButton);
+								wiMarkRequiredEmptyFields(data && data.data);
 								wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
 							}
 						}
 					})
 					.fail(function () {
-						window.wiSavingInProgress = false;
+						wiSaveDone();
 						wiSetSaveButtonsState("idle", $sourceButton);
 						wiShowMasterSwitchNotice($( ".saveIt" ).first(), wiGetTranslation("save_error", "Could not save settings."), true);
 					});
@@ -1459,12 +1802,30 @@ jQuery(document).ready(function ($) {
 		});
 		$( '.saveIt' ).on( 'click', function( event ) {
 			event.preventDefault();
-			if( $( this ).hasClass( 'disabled-date-time' ) ) {
-				alert(save_past_message);
-			}else{
-				wiStashReopenAfterSaveFromUi();
-				webinarignition_saveIt(null, $( this ));
+			var $btn = $( this );
+			if ( window.wiSavingInProgress ) {
+				return false;
 			}
+			// #A1136: stuck disabled-date-time can be a stale AJAX race — revalidate before alert.
+			var isDateLocked = $btn.hasClass( 'disabled-date-time' ) || $( '#saveIt' ).hasClass( 'disabled-date-time' );
+			if ( isDateLocked ) {
+				checkIffuturewebinar().then( function( isFuture ) {
+					if ( ! isFuture ) {
+						alert( save_past_message );
+						return;
+					}
+					$( '#saveIt, .saveIt' ).removeClass( 'disabled-date-time' );
+					wiStashReopenAfterSaveFromUi();
+					webinarignition_saveIt( null, $btn );
+				} ).catch( function() {
+					$( '#saveIt, .saveIt' ).removeClass( 'disabled-date-time' );
+					wiStashReopenAfterSaveFromUi();
+					webinarignition_saveIt( null, $btn );
+				} );
+				return false;
+			}
+			wiStashReopenAfterSaveFromUi();
+			webinarignition_saveIt( null, $btn );
 		});
 
 		// Tabs For Editing App
@@ -1588,42 +1949,88 @@ jQuery(document).ready(function ($) {
 			});
 		}
 
-		function wiTabNeedsPickerStack(tabId) {
-			return tabId === "tab3" || tabId === "tab5" || $("#" + tabId + " .dp-date, #" + tabId + " .timepicker").length > 0;
-		}
-
 		function wiTabNeedsEditorStack(tabId) {
 			return tabId === "tab3" || tabId === "tab5" || tabId === "tab6" || tabId === "tab8";
 		}
 
-		window.wiEnsurePickerStack = function (callback) {
-			var cfg = window.wiLazyAssets || {};
-			if (typeof window.Picker !== "undefined" || cfg.needsPicker === "1") {
+		function wiUrlHasEditorStack() {
+			try {
+				if (new URL(window.location.href).searchParams.get("wi_editor") === "1") {
+					return true;
+				}
+			} catch (wiUrlEditorErr) {
+				/* ignore */
+			}
+			// Campaign editor enqueues TinyMCE without ?wi_editor=1 (#A1133b).
+			return !!(window.wiLazyAssets && window.wiLazyAssets.needsSharedEditor === "1");
+		}
+
+		function wiShowEditorLoadingHint(tabId) {
+			var tab = document.getElementById(tabId);
+			if (!tab) {
+				return;
+			}
+			var panels = tab.querySelectorAll(".we_edit_area");
+			for (var i = 0; i < panels.length; i++) {
+				var panel = panels[i];
+				if (panel.offsetParent === null && panel.style.display === "none") {
+					continue;
+				}
+				if (!panel.querySelector("textarea.wi-lazy-wpeditor") || panel.querySelector(".wi-editor-loading-hint")) {
+					continue;
+				}
+				var hint = document.createElement("p");
+				hint.className = "wi-editor-loading-hint";
+				hint.style.cssText = "margin:8px 0;font-size:13px;color:#666;";
+				hint.textContent = wiGetTranslation("editor_loading", "Editor loading…");
+				panel.insertBefore(hint, panel.firstChild);
+			}
+		}
+
+		function wiClearEditorLoadingHint(tabId) {
+			var tab = document.getElementById(tabId);
+			if (!tab) {
+				return;
+			}
+			var hints = tab.querySelectorAll(".wi-editor-loading-hint");
+			for (var j = 0; j < hints.length; j++) {
+				if (hints[j].parentNode) {
+					hints[j].parentNode.removeChild(hints[j]);
+				}
+			}
+		}
+
+		window.wiEnsureWpEditorStack = function (callback) {
+			if (typeof wp !== "undefined" && wp.editor && typeof wp.editor.initialize === "function") {
 				if (callback) {
 					callback();
 				}
 				return Promise.resolve();
 			}
-			if (window.wiPickerStackLoading) {
-				return window.wiPickerStackLoading.then(function () {
+			var cfg = window.wiLazyAssets || {};
+			if (!cfg.wpEditorLoader) {
+				if (callback) {
+					callback();
+				}
+				return Promise.resolve();
+			}
+			if (window.wiWpEditorStackLoading) {
+				return window.wiWpEditorStackLoading.then(function () {
 					if (callback) {
 						callback();
 					}
 				});
 			}
-			var version = cfg.pickerVersion || "";
-			window.wiPickerStackLoading = wiLoadScript(cfg.pickerJs, version)
-				.then(function () { return wiLoadScript(cfg.pickerDateJs, version); })
-				.then(function () { return wiLoadScript(cfg.pickerTimeJs, version); })
+			window.wiWpEditorStackLoading = wiLoadScript(cfg.wpEditorLoader, "")
 				.then(function () {
 					if (callback) {
 						callback();
 					}
 				})
 				.catch(function () {
-					window.wiPickerStackLoading = null;
+					window.wiWpEditorStackLoading = null;
 				});
-			return window.wiPickerStackLoading;
+			return window.wiWpEditorStackLoading;
 		};
 
 		window.wiEnsureSharedEditorStack = function (callback) {
@@ -1635,9 +2042,23 @@ jQuery(document).ready(function ($) {
 				return Promise.resolve();
 			}
 			if (cfg.needsSharedEditor === "1") {
-				if (callback) {
-					callback();
+				var wiSharedPollTries = 0;
+				function wiPollSharedEditorReady() {
+					if (window.wiSharedEditor && typeof window.wiSharedEditor.setupTab === "function") {
+						if (callback) {
+							callback();
+						}
+						return;
+					}
+					if (++wiSharedPollTries > 80) {
+						if (callback) {
+							callback();
+						}
+						return;
+					}
+					window.setTimeout(wiPollSharedEditorReady, 50);
 				}
+				wiPollSharedEditorReady();
 				return Promise.resolve();
 			}
 			if (window.wiSharedEditorStackLoading) {
@@ -1699,41 +2120,20 @@ jQuery(document).ready(function ($) {
 			} catch (wiColorTabErr) {}
 		}
 
-		function wiInitPickatimeFieldsInTab(tabId) {
-			if (!wiTabNeedsPickerStack(tabId)) {
-				return;
-			}
-			window.wiEnsurePickerStack(function () {
-				if (typeof $.fn.pickatime !== "function") {
-					return;
-				}
-				var $wi_timepickers = $("#" + tabId + " .timepicker").not("[data-wi-nopickatime]");
-				if (!$wi_timepickers.length || $wi_timepickers.first().data("pickatime")) {
-					return;
-				}
-				var time_format = $wi_timepickers.data("time-format");
-				$wi_timepickers.pickatime({
-					format: time_format === "H" ? "H:i" : "h:i A",
-					formatSubmit: "hh:i A",
-					editable: true,
-					interval: 1,
-					clear: "",
-				});
-				$(document).trigger("wi:pickatime-init-done");
-			});
-		}
-
-		// when the URL already has ?wi_editor=1 (perf gate, see class-admin-scripts.php). Without
-		// that param wp.editor never becomes available, no matter how long we wait. This does a
-		// one-time reload adding the param (and the current tab) so the server sends the TinyMCE
-		// stack; afterwards wi_editor=1 stays in the URL so every further tab switch works without
-		// another reload. Guarded so we only ever reload once per page view.
+		// Prefer server-side TinyMCE enqueue on campaign editor (id=…). Reload to ?wi_editor=1
+		// only if wp.editor is still missing (legacy hosts / list view). Guarded once per view.
 		function wiLoadEditorStackFor(tabId, sectionId) {
 			if (window.wiEditorStackReloadTriggered) {
 				return false;
 			}
 			if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
 				wiInitLiteEditorsIn(tabId);
+				return false;
+			}
+			if (wiUrlHasEditorStack()) {
+				if (tabId) {
+					wiInitLazyEditorsIn(tabId, 0);
+				}
 				return false;
 			}
 			if (typeof wp !== "undefined" && wp.editor && typeof wp.editor.initialize === "function") {
@@ -1782,33 +2182,47 @@ jQuery(document).ready(function ($) {
 			if (!$lazyEditors.length) {
 				return;
 			}
+			wiShowEditorLoadingHint(tabId);
 			function wiRunLazyEditorInit() {
 				if (window.wiSharedEditor && typeof window.wiSharedEditor.setupTab === "function") {
 					if (typeof wp === "undefined" || !wp.editor || typeof wp.editor.initialize !== "function") {
-						var wiHasEditorParam = false;
-						try {
-							wiHasEditorParam = new URL(window.location.href).searchParams.get('wi_editor') === '1';
-						} catch (wiEditorParamErr) {}
+						var wiHasEditorParam = wiUrlHasEditorStack();
 						if (!wiHasEditorParam && retries >= 2) {
 							wiLoadEditorStackFor(tabId);
 							return;
 						}
-						var wiEditorRetryMax = wiHasEditorParam ? 60 : 12;
+						var wiEditorRetryMax = wiHasEditorParam ? 80 : 12;
 						if (retries < wiEditorRetryMax) {
 							window.setTimeout(function () { wiInitLazyEditorsIn(tabId, retries + 1); }, 100);
 							return;
 						}
 						if (!wiHasEditorParam) {
 							wiLoadEditorStackFor(tabId);
+						} else {
+							wiClearEditorLoadingHint(tabId);
 						}
 						return;
 					}
 					window.wiSharedEditor.setupTab(tabId);
+					wiClearEditorLoadingHint(tabId);
 					return;
 				}
 				if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
 					wiInitLiteEditorsIn(tabId);
+					wiClearEditorLoadingHint(tabId);
 					return;
+				}
+				var wiStackHasEditorParam = wiUrlHasEditorStack();
+				var wiStackCfg = window.wiLazyAssets || {};
+				if (wiStackHasEditorParam || wiStackCfg.needsSharedEditor === "1") {
+					if (retries < 80) {
+						window.setTimeout(function () { wiInitLazyEditorsIn(tabId, retries + 1); }, 100);
+						return;
+					}
+					if (wiStackHasEditorParam) {
+						wiClearEditorLoadingHint(tabId);
+						return;
+					}
 				}
 				wiLoadEditorStackFor(tabId);
 			}
@@ -1817,11 +2231,7 @@ jQuery(document).ready(function ($) {
 				return;
 			}
 			if (wiTabNeedsEditorStack(tabId) || $lazyEditors.length) {
-				if (window.wiEditorHostUseLite && window.wiEditorHostUseLite()) {
-					window.wiEnsureSharedEditorStack(wiRunLazyEditorInit);
-					return;
-				}
-				wiRunLazyEditorInit();
+				window.wiEnsureSharedEditorStack(wiRunLazyEditorInit);
 				return;
 			}
 			wiInitLiteEditorsIn(tabId);
@@ -1849,16 +2259,8 @@ jQuery(document).ready(function ($) {
 			$(".tabber").hide();
 			$("#" + tabId + "").show();
 			window.wiActiveTab = tabId;
-			function wiAfterTabAssets() {
-				wiInitPickatimeFieldsInTab(tabId);
-				wiInitColorPickersIn(tabId);
-				wiInitLazyEditorsIn(tabId);
-			}
-			if (wiTabNeedsPickerStack(tabId)) {
-				window.wiEnsurePickerStack(wiAfterTabAssets);
-			} else {
-				wiAfterTabAssets();
-			}
+			wiInitColorPickersIn(tabId);
+			wiInitLazyEditorsIn(tabId);
 		}
 
 		const wi_clearUrlParam = (param) =>{
@@ -2145,6 +2547,8 @@ jQuery(document).ready(function ($) {
 				time: wiReadCurrentTime(),
 				timezone: $("[name='webinar_timezone']").val()
 			};
+			// #A1136: ignore stale check_webinar_time_change responses (race).
+			var wiDateCheckSeq = 0;
 		
 			// Function to check if webinar was moved forward via AJAX
 			function checkIfMovedForward() {
@@ -2184,11 +2588,25 @@ jQuery(document).ready(function ($) {
 
 			// Event handlers for all three fields
 			$("[name='webinar_date'], [name='webinar_start_time'], #webinar_timezone").on('change', function() {
+				// Skip Countdown impulse after save hydrate (programmatic change), keep baseline in sync.
+				if ( window.wiSkipMasterSwitchDateImpulse ) {
+					originalValues = {
+						date: $("[name='webinar_date']").val() || $("[name='webinar_date_submit']").val() || "",
+						time: wiReadCurrentTime(),
+						timezone: $("[name='webinar_timezone']").val()
+					};
+					$('#saveIt, .saveIt').removeClass('disabled-date-time');
+					return;
+				}
+				var seq = ++wiDateCheckSeq;
 				checkIfMovedForward()
 					.then(function(isFuture) {
+						if ( seq !== wiDateCheckSeq ) {
+							return;
+						}
 						if ( isFuture === null ) {
 							// Do not lock save on transport/parse ambiguity.
-							$('#saveIt').removeClass('disabled-date-time');
+							$('#saveIt, .saveIt').removeClass('disabled-date-time');
 							return;
 						}
 						originalValues = {
@@ -2198,16 +2616,22 @@ jQuery(document).ready(function ($) {
 						};
 						if (isFuture) {
 						$('#date-change-message').remove();
-						$('#saveIt').removeClass('disabled-date-time');
-						$( ".webinarStatusFirst[data-wi-webinar-switch='countdown']" ).trigger( "click" );
+						$('#saveIt, .saveIt').removeClass('disabled-date-time');
+						// Re-assert Countdown independently of Save, even if already selected.
+						if ( typeof window.wiForceCountdownImpulse === "function" ) {
+							window.wiForceCountdownImpulse();
+						}
 					} else {
 						$('#date-change-message').remove();
-						$('#saveIt').addClass('disabled-date-time');
+						$('#saveIt, .saveIt').addClass('disabled-date-time');
 					}
 					})
 					.catch(function(error) {
+						if ( seq !== wiDateCheckSeq ) {
+							return;
+						}
 						console.error('Error checking webinar time:', error);
-						$('#saveIt').removeClass('disabled-date-time');
+						$('#saveIt, .saveIt').removeClass('disabled-date-time');
 					});
 			});
 		});
@@ -2280,7 +2704,7 @@ jQuery(document).ready(function ($) {
 				},
 				error: function () {
 					$btn.prop("disabled", false);
-					alert("Re-notification could not be started.");
+					alert(WEBINARIGNITION.translations.renotification_failed);
 				}
 			});
 		});
@@ -2367,60 +2791,6 @@ jQuery(document).ready(function ($) {
 			wiSyncNotificationTimesFromEventTime();
 		});
 
-		// A046: exclude HTML5 time inputs (data-wi-nopickatime=1) from pickatime init.
-		var $wi_timepickers = $(".timepicker").not('[data-wi-nopickatime]');
-		if ( $wi_timepickers.length && typeof $.fn.pickatime === "function" ) {
-			var time_format = $wi_timepickers.data("time-format");
-			$wi_timepickers.pickatime({
-				format: time_format === "H" ? "H:i" : "h:i A",
-				formatSubmit: "hh:i A",
-				editable: true,
-				interval: 1,
-				clear: "",
-				onSet: function () {
-					var chosenTime = this.get("select"),
-						elementId = this.get("id");
-					var $picker_1_elem = $("#email_notiff_time_1");
-
-					if ($picker_1_elem.length && elementId === "webinar_start_time") {
-						let date = new Date();
-						date.setHours(chosenTime.hour, chosenTime.mins);
-
-						//day-before
-						var $picker_1 = $("#email_notiff_time_1").pickatime("picker");
-						$picker_1.set("select", [chosenTime.hour, chosenTime.mins]);
-
-						//hour-before
-						var $picker_2 = $("#email_notiff_time_2").pickatime("picker");
-						var $picker_2Date = new Date(date.getTime());
-						$picker_2Date.setHours(date.getHours() - 1);
-						$picker_2.set("select", [
-							$picker_2Date.getHours(),
-							$picker_2Date.getMinutes(),
-						]);
-
-						//live hour
-						var $picker_3 = $("#email_notiff_time_3").pickatime("picker");
-						$picker_3.set("select", [chosenTime.hour, chosenTime.mins]);
-
-						//hour-after
-						var $picker_4 = $("#email_notiff_time_4").pickatime("picker");
-						var $picker_4Date = new Date(date.getTime());
-						$picker_4Date.setHours(date.getHours() + 1);
-						$picker_4.set("select", [
-							$picker_4Date.getHours(),
-							$picker_4Date.getMinutes(),
-						]);
-
-						//day-after
-						var $picker_5 = $("#email_notiff_time_5").pickatime("picker");
-						$picker_5.set("select", [chosenTime.hour, chosenTime.mins]);
-					}
-				},
-			});
-		}
-
-
 		// Toggle Edit Section
 
 		$(".editableSectionHeading").on("click", function () {
@@ -2459,6 +2829,7 @@ jQuery(document).ready(function ($) {
 				wiStorageUtil.set("wi_lastOpenedSection", section);
 			return false;
 		});
+		window.wiDashboardReady = true;
 
 		function wi_lastOpenedSection() {
 			// Select the element that has an editsection attribute equal to sectionId
@@ -2467,12 +2838,19 @@ jQuery(document).ready(function ($) {
 
 			const section = $('[editsection="' + sectionId + '"]');
 			if(!section.length) return;
-			$("#" + sectionId).slideToggle();
+			// #A1032: restore is open-only. Early open via wiEarlyToggleSection already
+			// shows the panel before this bundle is ready; slideToggle() would CLOSE it
+			// the moment the lazy editor mounts. Mirror wi_forceOpenEditSection().
+			const $panel = $("#" + sectionId);
+			const alreadyOpen = section.hasClass("editableSectionHeading_open") || $panel.is(":visible");
+			if (!alreadyOpen) {
+				$panel.slideDown();
+				section
+				  .find(".toggleIcon")
+				  .removeClass("icon-chevron-down")
+				  .addClass("icon-chevron-up");
+			}
 			section.addClass("editableSectionHeading_open");
-			// tackle icon
-			section
-			  .find(".toggleIcon")
-			  .toggleClass("icon-chevron-up icon-chevron-down");
 
 			if ("wi_design_custom_thankyou_page" === sectionId) {
 				setTimeout(function () {
@@ -2645,9 +3023,9 @@ jQuery(document).ready(function ($) {
 			var $opt = $sel.find(":selected");
 			var label = ($opt.text() || "").trim();
 			if (wiTyIsAutoValue($sel.val())) {
-				$status.text(label ? ("Using default — " + label) : "Using default thank-you page");
+				$status.text(label ? ("Using default: " + label) : "Using default thank-you page");
 			} else if (label) {
-				$status.text("Using custom — " + label);
+				$status.text("Using custom: " + label);
 			} else {
 				$status.text("");
 			}
@@ -2910,6 +3288,40 @@ jQuery(document).ready(function ($) {
 			}).open();
 		});
 
+		// #HostPhoto: pick / remove the host's own photo (lp_host_image) in the Overview tab.
+		// Mirrors the classic image-upload flow but writes into the host photo row, so the host
+		// can set a photo without a Gravatar account.
+		$(document.body).on('click', '.wi-host-photo-upload', function () {
+			var row = $(this).closest('.wi-host-photo-pick');
+			if (!row.length) return;
+			var input = row.find('input[name="lp_host_image"]');
+			var preview = row.find('.wi-host-photo-preview');
+			var deleteBtn = row.find('.wi-host-photo-delete');
+
+			if (typeof wp === 'undefined' || !wp.media) return;
+
+			var frame = wp.media({
+				title: webinarignitionTranslations.wpMediaImgTitle,
+				library: { type: 'image' },
+				button: { text: webinarignitionTranslations.wpMediaImgButtonText },
+				multiple: false
+			}).on('select', function () {
+				var attachment = frame.state().get('selection').first().toJSON();
+				if (!attachment || !attachment.url) return;
+				input.val(attachment.url);
+				preview.removeAttr('data-wi-empty').html('<img src="' + attachment.url + '" alt="" />');
+				deleteBtn.show();
+			}).open();
+		});
+
+		$(document.body).on('click', '.wi-host-photo-delete', function () {
+			var row = $(this).closest('.wi-host-photo-pick');
+			if (!row.length) return;
+			row.find('input[name="lp_host_image"]').val('');
+			row.find('.wi-host-photo-preview').attr('data-wi-empty', '1').html('<span class="wi-host-photo-empty">' + (window.webinarignitionTranslations && webinarignitionTranslations.noPhotoYet ? webinarignitionTranslations.noPhotoYet : 'No photo yet') + '</span>');
+			$(this).hide();
+		});
+
 		// Option Selectors - On Load
 		$(".optionSelector").each(function (index) {
 			// Get info
@@ -2946,6 +3358,48 @@ jQuery(document).ready(function ($) {
 
 		$( ".opts-grp-paid_button_type.optionSelector.optionSelectorSelected").trigger("click");
 
+		// P121: auto-detect a pasted YouTube URL in the evergreen MP4/Iframe fields and switch
+		// "Toggle Video Source" to YouTube automatically — mirrors wi_youtube_extract_video_id()
+		// in inc/wi-youtube-streams.php (kept as a small JS-side check, not a PHP call).
+		function wiExtractYoutubeVideoIdJs(url) {
+			url = (url || "").toString().trim();
+			if (!url) {
+				return "";
+			}
+			var match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&?#/]+)/i);
+			return (match && match[1]) ? match[1].replace(/[^A-Za-z0-9_-]/g, "") : "";
+		}
+
+		function wiShowYoutubeAutoDetectHint($field) {
+			var hintText = (typeof webinarignitionTranslations !== "undefined" && webinarignitionTranslations.ytAutoDetectHint)
+				? webinarignitionTranslations.ytAutoDetectHint
+				: "YouTube link detected. Switched Toggle Video Source to YouTube.";
+			var $hint = $field.closest(".inputSection").find(".wi-yt-auto-detect-hint");
+			if (!$hint.length) {
+				$hint = $('<p class="description wi-yt-auto-detect-hint" style="color:#2271b1;"></p>').insertAfter($field);
+			}
+			$hint.stop(true, true).text(hintText).css("opacity", 1).show();
+			setTimeout(function () {
+				$hint.fadeOut(400);
+			}, 4000);
+		}
+
+		$(document.body).on("change paste keyup", "#auto_video_url, #webinar_iframe_source", function () {
+			var $field = $(this);
+			var videoId = wiExtractYoutubeVideoIdJs($field.val());
+			if (!videoId) {
+				return;
+			}
+			var $ytField = $("#webinar_youtube_url");
+			if ($ytField.length && $ytField.val() !== $field.val()) {
+				$ytField.val($field.val()).trigger("change");
+			}
+			if ($("#webinar_source_toggle").val() !== "youtube") {
+				$('.opts-grp-webinar_source_toggle.optionSelector[data-value="youtube"]').trigger("click");
+			}
+			wiShowYoutubeAutoDetectHint($field);
+		});
+
 		// Question On Load - Sort Answered - Active
 		$(".questionBlock").each(function () {
 			$getStatus = $(this).attr("data-q-status");
@@ -2966,19 +3420,24 @@ jQuery(document).ready(function ($) {
 			}
 			return "Status updated and saved";
 		}
+		var wiMasterSwitchHideTimer = null;
+		var wiMasterSwitchClearTimer = null;
 		function wiShowMasterSwitchNotice($source, message, isError) {
 			var $slot = $("#wi-master-switch-confirm");
 			if ($slot.length) {
+				if (wiMasterSwitchHideTimer) { window.clearTimeout(wiMasterSwitchHideTimer); }
+				if (wiMasterSwitchClearTimer) { window.clearTimeout(wiMasterSwitchClearTimer); }
+				// Fade via opacity/visibility (driven by --ok/--error classes), never height collapse.
 				$slot
-					.stop(true, true)
 					.removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error")
 					.addClass(isError ? "wi-master-switch-confirm--error" : "wi-master-switch-confirm--ok")
-					.text(message)
-					.show();
-				window.setTimeout(function () {
-					$slot.fadeOut(300, function () {
-						$slot.text("").show().removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error");
-					});
+					.text(message);
+				wiMasterSwitchHideTimer = window.setTimeout(function () {
+					$slot.removeClass("wi-master-switch-confirm--ok wi-master-switch-confirm--error");
+					// Keep the slot in place; clear text only after the fade so there is no layout jump.
+					wiMasterSwitchClearTimer = window.setTimeout(function () {
+						$slot.text("");
+					}, 300);
 				}, 2600);
 				return;
 			}
@@ -3003,6 +3462,55 @@ jQuery(document).ready(function ($) {
 				$notice.fadeOut(300);
 			}, 2600);
 		}
+
+		function wiPulseCountdownButton() {
+			var $btn = $( ".webinarStatusFirst[data-wi-webinar-switch='countdown']" );
+			if ( ! $btn.length ) {
+				return;
+			}
+			$btn.removeClass( "wi-master-switch-pulse" );
+			// Force a reflow so the animation restarts even when the class is already applied.
+			void $btn[0].offsetWidth;
+			$btn.addClass( "wi-master-switch-pulse" );
+			window.setTimeout( function () {
+				$btn.removeClass( "wi-master-switch-pulse" );
+			}, 900 );
+		}
+
+		// Future reschedule: re-assert Countdown via AJAX even if already selected, so the
+		// master status stays consistent after a date/time/timezone change (independent of Save).
+		// Exposed on window: date-change handler lives in a separate ready() scope.
+		window.wiForceCountdownImpulse = function wiForceCountdownImpulse() {
+			var $btn = $( ".webinarStatusFirst[data-wi-webinar-switch='countdown']" );
+			$( "#webinar_switch" ).val( "countdown" );
+			$( ".webinarStatus" ).removeClass( "webinarStatusSelected" );
+			$btn.addClass( "webinarStatusSelected" );
+			wiPulseCountdownButton();
+			if ( ! webinar_id ) {
+				return;
+			}
+			$.post(
+				ajaxurl,
+				{
+					action: "webinarignition_update_admin_webinar_status",
+					webinarId: webinar_id,
+					security: wp_nonce,
+					webinar_switch: "countdown"
+				}
+			).done( function ( response ) {
+				if ( response && response.success ) {
+					wiShowMasterSwitchNotice( $btn, wiGetMasterSwitchSavedMessage(), false );
+				} else {
+					wiShowMasterSwitchNotice(
+						$btn,
+						( response && response.data && response.data.message ) || "Webinar status could not be updated.",
+						true
+					);
+				}
+			} ).fail( function () {
+				wiShowMasterSwitchNotice( $btn, "Network error: could not update webinar status.", true );
+			} );
+		};
 
 		function wiGetWebinarSwitchFromLink( $el ) {
 			var s = $el.attr( "data-wi-webinar-switch" );
@@ -3111,7 +3619,7 @@ jQuery(document).ready(function ($) {
 				} )
 				.fail( function ( xhr ) {
 					wiMasterSwitchRevert( oldStatus );
-					var errMsg = "Network error — could not update webinar status.";
+					var errMsg = "Network error: could not update webinar status.";
 					if ( xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ) {
 						errMsg = xhr.responseJSON.data.message;
 					}
@@ -3259,10 +3767,6 @@ jQuery(document).ready(function ($) {
 				// $(".weCreateTitleIconI").animate({ marginRight: '-303px' }, 'fast');
 				if (wi_segl == 1) {
 					$("#applang").find("option").prop("disabled", false);
-					$("#settings_language")
-						.prop("disabled", false)
-						.find("option")
-						.prop("disabled", false);
 					$("#applang").trigger("change");
 					$("#plan_upgrade_notice_live_webinars").hide();
 				}
@@ -3358,8 +3862,23 @@ jQuery(document).ready(function ($) {
 		$("#cloneapp").trigger("change");
 
 		// Timezone -- For User Reference (event TZ local time)
-		var tz = jstz.determine_timezone();
-		var tzname = tz.timezone.olson_tz;
+		// #WP-WAY (AGENTS §34): jstimezonedetect (jstz, 2012) entfernt — Intl liefert denselben
+		// IANA-Olson-Namen (z. B. "Europe/Berlin"), den der Server (callback.php, new DateTimeZone)
+		// erwartet. Diese Datei lief früher in beiden Kontexten mit jstz (wp-admin: Handle jstz-js,
+		// Console: webinarignition_tz_js) — beide Handles sind entfernt, der Aufruf hier war der
+		// einzige jstz-Consumer im Produkt.
+		var tzname = "";
+		try {
+			if (
+				window.Intl
+				&& typeof Intl.DateTimeFormat === "function"
+				&& Intl.DateTimeFormat().resolvedOptions().timeZone
+			) {
+				tzname = Intl.DateTimeFormat().resolvedOptions().timeZone;
+			}
+		} catch (wiTzIntlErr) {
+			tzname = "";
+		}
 
 		// Get Timezone & info -- CREATION SET (auto-select TZ for new webinar)
 		if ($(".tzCreate").length) {
@@ -3861,17 +4380,21 @@ jQuery(document).ready(function ($) {
 				}
 			});
 
-			$(document).on('click', '.optionSelector', function (e) {
+			// Bug fix: this used to re-bind a NEW document-level '.optionSelector' click handler every
+			// time a CTA is added, stacking duplicate handlers that fought with the primary handler
+			// above (e.g. the evergreen "Toggle Video Source" YouTube/Iframe/Default buttons became
+			// unreliable after adding CTAs). Namespaced off()+on() keeps exactly one binding.
+			$(document).off('click.wiAutoActionOptionSelector').on('click.wiAutoActionOptionSelector', '.optionSelector', function (e) {
 				e.preventDefault(); // Prevent default anchor behavior
-			
+
 				var clickedAnchor = $(this); // The clicked anchor tag
 				var newValue = clickedAnchor.data('value'); // Get the data-value attribute
 				var container = clickedAnchor.closest('.inputSection'); // Get the parent container
 				var inputField = container.find('input[type="hidden"]'); // Find the hidden input field
-			
+
 				// Update the input field's value
 				inputField.val(newValue).trigger('change');
-			
+
 				// Manage the selected state (optional)
 				container.find('.optionSelector').removeClass('optionSelectorSelected'); // Remove 'selected' class from all
 				clickedAnchor.addClass('optionSelectorSelected'); // Add 'selected' class to the clicked anchor
@@ -4882,46 +5405,6 @@ jQuery(document).ready(function ($) {
 			}
 		}
 
-		function resetPickadateSelection(phpDateFormat) {
-			if ($(".createWrapper").length) {
-				// HTML5 date input on Create page — no Pickadate widget.
-				if ( ! $(".dp-date").length ) { return; }
-				var $input = $(".dp-date").first();
-				var picker = $input.pickadate("picker");
-				if ( ! picker ) { return; }
-				var selectedDate = picker.get("select");
-				if ( ! selectedDate || ! selectedDate.obj ) { return; }
-				var selectedDateObject = new Date(selectedDate.obj.getTime());
-				var disp = $input.attr("data-wi-pickadate-display") || "yyyy-mm-dd";
-				picker.component.settings.format = disp;
-				picker.set("select", selectedDateObject);
-			}
-		}
-
-		function resetPickatimeSelection(time_format) {
-			// Guard: no Pickatime on Create page (HTML5 time input is used instead).
-			if ( ! $(".timepicker").length || typeof $(".timepicker").pickatime !== 'function' ) {
-				return;
-			}
-			var $input = $(".timepicker").pickatime(),
-				picker = $input.pickatime("picker");
-			if ( ! picker ) { return; }
-			selectedTime = picker.get("select");
-
-			$.post(
-				ajaxurl,
-				{
-					action: "webinarignition_ajax_convert_wp_to_js_time_format",
-					security: wp_nonce,
-					time_format: time_format,
-				},
-				function (response) {
-					picker.component.settings.format = response.data.time_format;
-					picker.set("select", [selectedTime.hour, selectedTime.mins]);
-				}
-			);
-		}
-
 		function updateTimeFormat() {
 			// Get the selected time format input
 			var selectedFormat = $('input[name="time_format"]:checked');
@@ -4930,10 +5413,6 @@ jQuery(document).ready(function ($) {
 				var examplePreview = selectedFormat.siblings(".format-i18n").text();
 				$('input[name="time_format_custom"]').val(newVal);
 				$("#time_format_preview").text(examplePreview);
-	
-				if ($(".createWrapper").length) {
-					resetPickatimeSelection(newVal);
-				}
 			}
 		}
 
@@ -5124,10 +5603,6 @@ jQuery(document).ready(function ($) {
 					setTimeout(function () {
 						var formatVal = format.val();
 
-						if (formatVal && $(".createWrapper").length) {
-							resetPickadateSelection(formatVal);
-						}
-
 						if (formatVal) {
 							spinner.addClass("is-active");
 							$.post(
@@ -5150,6 +5625,11 @@ jQuery(document).ready(function ($) {
 		);
 
 		if ( $( '.createWrapper #applang' ).length ) {
+			// #Wizard-Sprache: baseline = locale the wizard was served with (its server-side
+			// default radio stays pristine until the host actually changes the language).
+			// doUpdateDateLocale() reads + updates this marker via data() so re-sync triggers
+			// (cloneapp/type toggles with the same locale) never override the stored default.
+			$( '.createWrapper #applang' ).data( 'wiAppliedDateLocale', $( '.createWrapper #applang' ).val() );
 			$(".createWrapper #applang").on("change", function () {
 				doUpdateDateLocale();
 			});
@@ -5240,32 +5720,15 @@ jQuery(document).ready(function ($) {
 
 		function doUpdateDateLocale(e) {
 			$("#wi_new_webinar_lang_select").addClass("is-active");
-			var select_element = $(this);
-			var locale = this.value;
-
-			var default_date_radio_label = $("#default_date_radio_label");
-
-			// Guard: Pickadate/Pickatime only exist on the Settings page, not on Create (HTML5 inputs).
-			var date_picker = null, selectedDateDateObject = null;
-			var time_picker = null;
-			if ( $(".dp-date").length ) {
-				var $input = $(".dp-date").pickadate();
-				date_picker = $input.pickadate("picker");
-				if ( date_picker ) {
-					var selectedDate = date_picker.get("select");
-					if ( selectedDate && selectedDate.obj ) {
-						selectedDateDateObject = new Date(selectedDate.obj.getTime());
-					}
-				}
-			}
-			var default_time_radio_label = $("#default_time_radio_label");
-			if ( $(".timepicker").length && typeof $(".timepicker").pickatime === 'function' ) {
-				var $timeInput = $(".timepicker").pickatime();
-				time_picker = $timeInput.pickatime("picker");
-				if ( time_picker ) {
-					selectedTime = time_picker.get();
-				}
-			}
+			// The handler runs from a jQuery change wrapper without a useful `this`,
+			// so always read the select explicitly.
+			var $langSelect = $(".createWrapper #applang");
+			var locale = $langSelect.val();
+			// Only a REAL change away from the locale that produced the current (server)
+			// default may move the stored format; re-sync triggers with the same locale
+			// leave the wizard's pristine default untouched.
+			var appliedLocale = $langSelect.data("wiAppliedDateLocale");
+			var localeChanged = (locale !== appliedLocale);
 
 			$.post(
 				ajaxurl,
@@ -5276,22 +5739,9 @@ jQuery(document).ready(function ($) {
 				},
 				function (response) {
 					if (response.data === "downloaded") {
-						select_element.trigger("change");
+						$langSelect.trigger("change");
 						return;
 					}
-
-					$(".dp-date").each(function () {
-						var $in = $(this);
-						var pickerInst = $in.pickadate("picker");
-						if (!pickerInst) {
-							return;
-						}
-						var disp = $in.attr("data-wi-pickadate-display") || "mm-dd-yyyy";
-						pickerInst.component.settings.format = disp;
-						pickerInst.component.settings.monthsFull = response.data.monthsFull;
-						pickerInst.component.settings.weekdaysFull = response.data.weekdaysFull;
-						pickerInst.component.settings.weekdaysShort = response.data.weekdaysShort;
-					});
 
 					var day_string = $(
 						'#wi_day_string_input input[type="radio"]:checked'
@@ -5310,50 +5760,47 @@ jQuery(document).ready(function ($) {
 						);
 					});
 
-					default_date_radio_label
-						.find(".date-time-text")
-						.text(response.data.date_in_chosen_locale);
-					// $('span#date_format_preview').text( response.data['date_in_chosen_day_' + day_string + '_locale'] + ' ' + response.data.date_in_chosen_locale );
-					$("strong.preview_text").text(response.data.preview_text);
-					$("span.date-time-text.date-time-custom-text").text(
-						response.data.custom_text
-					);
-					default_date_radio_label
-						.find("code")
-						.text(response.data.php_date_format);
-					default_date_radio_label
-						.find('input[name="date_format"]')
-						.val(response.data.php_date_format)
-						.prop("checked", true);
-					$('input[name="date_format_custom"]').val(
-						response.data.php_date_format
-					);
-					// $('input[name="date_format_custom_new"]').val(
-					// 	response.data.php_date_format
-					// );
-					if ( date_picker && selectedDateDateObject ) {
-						date_picker.set("select", selectedDateDateObject);
-					}
-					$('input[name="wi_show_day"]').trigger("change");
-
-					$('input[name="time_format"]').each(function() {
-						if ($(this).val() === response.data.php_time_format) {
-							$(this).prop("checked", true);
-							$(this).parent().parent().prependTo('.wi-create-time-format');
+					if (localeChanged) {
+						// #Wizard-Sprache (THEMA-wi-wp-standard-sprache): the chosen language
+						// must become the webinar's STORED date/time format, not just the
+						// preview. The language default (php_date_format incl. short weekday)
+						// goes into the custom text field and the __WI_CUSTOM__ radio is
+						// selected, so the submitted date_format_custom_new no longer carries a
+						// stale host-language preset. (Create saves the POST fields verbatim.)
+						var fmt = response.data.php_date_format;
+						if (fmt) {
+							$('input[name="date_format_custom_new"]').prop("checked", false);
+							$(
+								'input[name="date_format_custom_new"][value="__WI_CUSTOM__"]'
+							).prop("checked", true);
+							$("#date_format_custom_radio").prop("checked", true).val(fmt);
+							$('input[name="date_format"]').val(fmt).prop("checked", true);
+							$('input[name="date_format_custom"]').val(fmt);
 						}
-					});
-					$("span#time_format_preview").text(
-						response.data.time_in_chosen_locale
-					);
-					if ( time_picker ) {
-						time_picker.component.settings.format = response.data.js_time_format;
-						time_picker.set("select", [selectedTime.hour, selectedTime.mins]);
+						$langSelect.data("wiAppliedDateLocale", locale);
+
+						// Localized sample rendered server-side in the chosen locale (incl. weekday).
+						if (response.data.date_in_chosen_locale) {
+							$("#date_format_preview").text(
+								response.data.date_in_chosen_locale
+							);
+						}
+
+						$('input[name="time_format"]').each(function() {
+							if ($(this).val() === response.data.php_time_format) {
+								$(this).prop("checked", true);
+								$(this).parent().parent().prependTo('.wi-create-time-format');
+							}
+						});
+						if (response.data.time_in_chosen_locale) {
+							$("span#time_format_preview").text(
+								response.data.time_in_chosen_locale
+							);
+						}
+						$('input[name="time_format_custom"]').val(
+							response.data.php_time_format
+						);
 					}
-					$('input[name="time_format_custom"]').val(
-						response.data.php_time_format
-					);
-					$("#settings_language")
-						.val("yes");
 					$("#wi_new_webinar_lang_select").removeClass("is-active");
 				}
 			);
@@ -5411,8 +5858,10 @@ jQuery(document).ready(function ($) {
 				})
 			}
 		}
-		//apply language settings on load
-		$("#applang").trigger("change");
+		// #Wizard-Sprache: no page-load #applang trigger — the server already rendered the
+		// wizard in the host locale (radio + samples + preview). The old load-trigger ran
+		// doUpdateDateLocale() with an empty locale and overwrote the pristine default with
+		// an English/empty-locale fallback on every open.
 
 		// Default registration page missing WI shortcode — explain + open editor (tab1).
 		$(document).on("click", ".wi-reg-default-sc-warn", function (e) {
@@ -5580,7 +6029,7 @@ jQuery(document).ready(function ($) {
 			if ( urlParams.get( 'webinar_saved' ) === 'true' ) {
 				var savedPreview = wiFormatEventPreview();
 				var wi18n = ( typeof WEBINARIGNITION !== 'undefined' && WEBINARIGNITION.translations ) || {};
-				var toastMsg = ( wi18n.event_datetime_saved || 'Event saved — Display:' )
+				var toastMsg = ( wi18n.event_datetime_saved || 'Event saved, Display:' )
 					+ ( savedPreview ? ' ' + savedPreview : '' );
 				// Small delay so DOM is fully ready.
 				window.setTimeout( function () {
@@ -5604,16 +6053,6 @@ jQuery(document).ready(function ($) {
 			// Webinar type switch -> update preview (auto uses today, live uses event date)
 			$( document ).on( 'change', '#cloneapp', function () {
 				setTimeout( wiUpdateDateTimePreview, 120 );
-			});
-
-			// --- Exclude the HTML5 time input from pickatime init ---
-			// pickatime is initialised on .timepicker; our input has data-wi-nopickatime=1.
-			// Re-run after potential late pickatime init to ensure exclusion.
-			$( document ).on( 'wi:pickatime-init-done', function () {
-				var $h5 = $( '#webinar_start_time[data-wi-nopickatime]' );
-				if ( $h5.length && $h5.data( 'pickatime' ) ) {
-					try { $h5.pickatime( 'stop' ); } catch (e) {}
-				}
 			});
 
 			// Initial render.
@@ -5766,7 +6205,7 @@ jQuery(document).ready(function ($) {
 				} else {
 					suffix = offsetTriggerLabel(num);
 				}
-				$h.text(wiMailNotifFormat(t.reminder_title_format || 'Reminder #%1$d — %2$s', [num, suffix]));
+				$h.text(wiMailNotifFormat(t.reminder_title_format || 'Reminder #%1$d: %2$s', [num, suffix]));
 			}
 
 			function updatePreview(num) {
@@ -5863,6 +6302,23 @@ jQuery(document).ready(function ($) {
 				return;
 			}
 			var primaryTypes = ['ailive', 'aievergreen', 'new', 'auto'];
+			var STORE_TYPE = 'wi_create_wizard_type';
+			function wiSaveType(val) {
+				try {
+					if (window.sessionStorage) {
+						sessionStorage.setItem(STORE_TYPE, String(val || ''));
+					}
+				} catch (e) { /* storage unavailable — nothing to persist */ }
+			}
+			function wiRestoreType() {
+				var saved = '';
+				try {
+					if (window.sessionStorage) {
+						saved = sessionStorage.getItem(STORE_TYPE) || '';
+					}
+				} catch (e) { /* ignore */ }
+				return saved;
+			}
 			function wiSyncCreateCards(val) {
 				if ($cards.length) {
 					$cards.removeClass('is-selected');
@@ -5893,6 +6349,7 @@ jQuery(document).ready(function ($) {
 				}
 				$select.val(val).trigger('change');
 				wiSyncCreateCards(val);
+				wiSaveType(val);
 			});
 			$otherBtns.on('click', function () {
 				var val = $(this).data('wi-create-type');
@@ -5901,6 +6358,7 @@ jQuery(document).ready(function ($) {
 				}
 				$select.val(val).trigger('change');
 				wiSyncCreateCards(val);
+				wiSaveType(val);
 			});
 			if ($dupSelect.length) {
 				$dupSelect.on('change', function () {
@@ -5911,17 +6369,1482 @@ jQuery(document).ready(function ($) {
 					wiApplyDuplicateTitleFromSelect($dupSelect);
 					$select.val(val).trigger('change');
 					wiSyncCreateCards(val);
+					wiSaveType(val);
 				});
+			}
+			// Restore the previously chosen webinar type (sessionStorage) so coming back
+			// from Appearance → Customize keeps the selection instead of resetting to default.
+			var restoredType = wiRestoreType();
+			if (restoredType && $select.find('option[value="' + restoredType + '"]').length) {
+				$select.val(restoredType);
 			}
 			wiSyncCreateCards($select.val());
 			$select.on('change', function () {
 				wiSyncCreateCards($(this).val());
+				wiSaveType($(this).val());
 			});
+		}());
+
+		// Advanced "Other ways to create" submit (import / duplicate) — reuse the same
+		// create handler as the main button so import code and clone id are honored.
+		(function wiInitCreateOtherSubmit() {
+			var $submit = $('.wi-create-other-submit');
+			if (!$submit.length) {
+				return;
+			}
+			$submit.on('click', function () {
+				var $main = $('#createnewapp');
+				if ($main.length) {
+					$main.trigger('click');
+				}
+			});
+		}());
+
+		// #A1092: unified mode picker = compare columns (no separate top cards)
+		// #A1073f: persist the chosen mode ("3 Wege") in sessionStorage so coming back from
+		// Appearance → Customize (or a reload) keeps the selection instead of resetting.
+		(function wiInitCreateModeCards() {
+			var $modeInput = $('#wi_create_output_mode');
+			var $modeCards = $('#wi-create-mode-compare .wi-create-mode-card[data-wi-create-mode]');
+			if (!$modeInput.length || !$modeCards.length) {
+				return;
+			}
+			var STORE_MODE = 'wi_create_wizard_mode';
+			function wiSaveMode(mode) {
+				try {
+					if (window.sessionStorage) {
+						sessionStorage.setItem(STORE_MODE, String(mode || ''));
+					}
+				} catch (e) { /* storage unavailable — nothing to persist */ }
+			}
+			function wiRestoreMode() {
+				var saved = '';
+				try {
+					if (window.sessionStorage) {
+						saved = sessionStorage.getItem(STORE_MODE) || '';
+					}
+				} catch (e) { /* ignore */ }
+				return saved;
+			}
+			function wiSelectMode(mode) {
+				if (!mode) {
+					return;
+				}
+				if (!$modeCards.filter('[data-wi-create-mode="' + mode + '"]').length) {
+					return;
+				}
+				$modeCards.removeClass('is-selected is-active').attr('aria-pressed', 'false');
+				$modeCards.filter('[data-wi-create-mode="' + mode + '"]').addClass('is-selected is-active').attr('aria-pressed', 'true');
+				$modeInput.val(mode);
+				wiSaveMode(mode);
+			}
+			$modeCards.on('click', function () {
+				wiSelectMode($(this).data('wi-create-mode'));
+			});
+			// Restore a previously chosen mode if it is still one of the available cards.
+			var restoredMode = wiRestoreMode();
+			if (restoredMode && $modeCards.filter('[data-wi-create-mode="' + restoredMode + '"]').length) {
+				wiSelectMode(restoredMode);
+			} else {
+				wiSelectMode($modeCards.filter('.is-selected').data('wi-create-mode') || $modeInput.val());
+			}
+		}());
+
+		// A1083: Create flow — "I already have a registration page" picker (page builder mode)
+		(function wiInitCreateExistingPage() {
+			var $wrap = $('#wi-create-existing-page');
+			if (!$wrap.length) {
+				return;
+			}
+			var $toggle = $('#wi-create-existing-page-toggle');
+			var $search = $('#wi-create-existing-page-search');
+			var $query = $('#wi-create-existing-page-query');
+			var $select = $('#wi-create-existing-page-select');
+			var $pageId = $('#wi_create_existing_page_id');
+			var $modeInput = $('#wi_create_output_mode');
+			var searchTimer = null;
+
+			function wiSyncExistingPageVisibility() {
+				var isBuilder = $modeInput.val() === 'wi_mode_page_builder';
+				$wrap.toggle(isBuilder);
+				if (!isBuilder) {
+					$pageId.val('');
+				} else if ($toggle.is(':checked')) {
+					$pageId.val($select.val() || '');
+				}
+			}
+
+			function wiRenderExistingPages(items) {
+				$select.empty();
+				$.each(items || [], function (i, item) {
+					$select.append($('<option></option>').val(item.id).text(item.label || item.title));
+				});
+				$pageId.val('');
+			}
+
+			function wiSearchExistingPages(q) {
+				if (typeof ajaxurl === 'undefined' || !ajaxurl) {
+					return;
+				}
+				$.post(ajaxurl, {
+					action: 'wi_create_search_pages',
+					security: $wrap.data('nonce'),
+					q: q || ''
+				}, function (response) {
+					if (response && response.success && response.data) {
+						wiRenderExistingPages(response.data.items);
+					}
+				});
+			}
+
+			$toggle.on('change', function () {
+				var on = $(this).is(':checked');
+				$search.toggle(on);
+				if (on) {
+					wiSearchExistingPages($query.val());
+				} else {
+					$pageId.val('');
+				}
+			});
+			$query.on('input', function () {
+				var q = $(this).val();
+				clearTimeout(searchTimer);
+				searchTimer = setTimeout(function () {
+					wiSearchExistingPages(q);
+				}, 300);
+			});
+			$select.on('change', function () {
+				$pageId.val($(this).val() || '');
+			});
+			$('#wi-create-mode-compare .wi-create-mode-card[data-wi-create-mode]').on('click', wiSyncExistingPageVisibility);
+			wiSyncExistingPageVisibility();
+		}());
+
+		// #A1093/#A1096/#A1215: Admin timezone search — jQuery UI Autocomplete (bundled with
+		// WordPress core, no extra download). Prior version filtered <option> via prop('hidden'),
+		// which Safari does not honour on <option> elements: everything stayed visible but
+		// disabled, so nothing was selectable. The <select> stays in the DOM as the value holder
+		// so the field keeps working if JavaScript is off.
+		(function wiInitAdminTimezoneSearch() {
+			function wiNormalizeSearchText(value) {
+				return String(value || '')
+					.toLowerCase()
+					.normalize('NFD')
+					.replace(/[\u0300-\u036f]/g, '')
+					.replace(/[\s\-_\.]+/g, '');
+			}
+			function wiTzSelectedLabel($sel) {
+				var $opt = $sel.find('option:selected').first();
+				if (!$opt.length || !$opt.val()) {
+					return '';
+				}
+				return $.trim(String($opt.text() || $opt.val() || ''));
+			}
+			function wiTzSource($sel) {
+				var items = [];
+				$sel.find('option').each(function () {
+					var $opt = $(this);
+					var val = String($opt.val() || '');
+					if (!val) {
+						return;
+					}
+					var label = $.trim(String($opt.text() || val));
+					var group = $opt.closest('optgroup').attr('label') || '';
+					items.push({
+						label: label,
+						value: val,
+						group: group,
+						search: wiNormalizeSearchText(label + ' ' + group + ' ' + val)
+					});
+				});
+				return items;
+			}
+			function wiEnsureTzSearch($sel) {
+				if (!$sel || !$sel.length || $sel.data('wiAdminTzSearch') || typeof $.fn.autocomplete !== 'function') {
+					return;
+				}
+				var sid = $sel.attr('id') || ('wi-tz-' + String(Math.random()).slice(2, 8));
+				var $wrap = $('<div class="wi-admin-tz-search-wrap"></div>');
+				var $input = $('<input type="text" class="inputField inputFieldDash elem wi-admin-tz-search" autocomplete="off" />');
+				$input.attr('id', 'wi-admin-tz-search-' + sid);
+				$input.attr('aria-label', 'Search timezone');
+				$input.attr('placeholder', 'Search timezone…');
+				$input.val(wiTzSelectedLabel($sel));
+				$wrap.append($input);
+				$sel.before($wrap);
+				$sel.addClass('wi-admin-tz-select');
+				$sel.attr('aria-hidden', 'true').attr('tabindex', '-1');
+				$sel.data('wiAdminTzSearch', $input);
+
+				var source = wiTzSource($sel);
+
+				$input.autocomplete({
+					minLength: 0,
+					autoFocus: true,
+					delay: 0,
+					classes: {
+						'ui-autocomplete': 'wi-admin-tz-autocomplete'
+					},
+					source: function (request, response) {
+						var needle = wiNormalizeSearchText(request.term);
+						var matches = needle
+							? source.filter(function (item) {
+								return item.search.indexOf(needle) !== -1;
+							})
+							: source;
+						response(matches.slice(0, 60).map(function (item) {
+							return {
+								label: item.group ? (item.label + ' (' + item.group + ')') : item.label,
+								value: item.label,
+								wiValue: item.value
+							};
+						}));
+					},
+					select: function (event, ui) {
+						event.preventDefault();
+						$input.val(ui.item.label);
+						if (String($sel.val() || '') !== ui.item.wiValue) {
+							$sel.val(ui.item.wiValue).trigger('change');
+						}
+						return false;
+					},
+					change: function (event, ui) {
+						if (!ui.item) {
+							$input.val(wiTzSelectedLabel($sel));
+						}
+					}
+				});
+				$input.on('focus', function () {
+					this.select();
+					$input.autocomplete('search', $input.val());
+				});
+				$sel.on('change', function () {
+					$input.val(wiTzSelectedLabel($sel));
+				});
+			}
+			function wiBootAdminTzSearch() {
+				$('#webinar_timezone, select.wi_webinar_timezone, select.wi_webinar_timezone_create, select.timezoneSelect, #auto_timezone_custom, #auto_timezone_fixed, #auto_timezone_delayed').each(function () {
+					wiEnsureTzSearch($(this));
+				});
+			}
+			wiBootAdminTzSearch();
+			$(document).on('click', '.wi-tab, .nav-tab, .wiEarlyShowTab, a[href*="tab"]', function () {
+				window.setTimeout(wiBootAdminTzSearch, 200);
+			});
+			window.setTimeout(wiBootAdminTzSearch, 800);
+		}());
+
+		// #A1095 B: Create color box — vertical before/after + logo pack.
+		(function wiInitCreateColorBox() {
+			var $box = $('#wi-create-color-box');
+			if (!$box.length) {
+				return;
+			}
+			var $packs = $('#wi-create-color-box-packs');
+			var $hint = $('#wi-create-color-box-hint');
+			var $after = $('#wi-create-color-box-after');
+			var $afterScene = $after.find('.wi-create-color-box__scene');
+			var $range = $('#wi-create-color-box-range');
+			var $line = $('#wi-create-color-box-line');
+			var $apply = $('#wi-create-color-box-apply');
+			var $status = $('#wi-create-color-box-status');
+			var $select = $('#wi-create-existing-page-select');
+			var $picker = $('#wi-create-existing-page');
+			var basePacks = [];
+			try {
+				var raw = $('#wi-create-color-box-base-packs').text();
+				basePacks = raw ? JSON.parse(raw) : [];
+			} catch (e) {
+				basePacks = [];
+			}
+			var lastPageId = 0;
+			var colorNonce = $picker.data('color-nonce') || $box.data('nonce');
+			var brandTried = { logo: false, icon: false };
+			var $pagePlaceholder = $('#wi-create-color-box-placeholder');
+			// #A1073b: sessionStorage — remember the chosen color pack across visits so
+			// returning from Appearance → Customize keeps the pick (no reload, no server save).
+			var STORE_PACKS = 'wi_create_wizard_packs';
+			var STORE_PACK_IDX = 'wi_create_wizard_pack_idx';
+			function wiSaveColorState() {
+				try {
+					if (!window.sessionStorage) {
+						return;
+					}
+					sessionStorage.setItem(STORE_PACKS, JSON.stringify(basePacks));
+					var $r = selectedPack();
+					sessionStorage.setItem(STORE_PACK_IDX, String($r.length ? $r.val() : ''));
+				} catch (e) { /* storage unavailable */ }
+			}
+			function wiRestoreColorState() {
+				var packs = [];
+				var idx = '';
+				try {
+					if (!window.sessionStorage) {
+						return { packs: [], idx: '' };
+					}
+					var raw = sessionStorage.getItem(STORE_PACKS);
+					packs = raw ? JSON.parse(raw) : [];
+					idx = sessionStorage.getItem(STORE_PACK_IDX) || '';
+				} catch (e) { /* ignore */ }
+				return { packs: packs, idx: idx };
+			}
+
+			function openExistingPagePicker() {
+				var $toggle = $('#wi-create-existing-page-toggle');
+				var $wrap = $('#wi-create-existing-page');
+				if ($wrap.length && $wrap.is(':hidden')) {
+					$wrap.show();
+				}
+				if ($toggle.length && !$toggle.is(':checked')) {
+					$toggle.prop('checked', true).trigger('change');
+				}
+				var $q = $('#wi-create-existing-page-query');
+				if ($q.length) {
+					$q.trigger('focus');
+				}
+			}
+			function setPlaceholderState(state) {
+				if (!$pagePlaceholder.length) {
+					return;
+				}
+				$pagePlaceholder.removeClass('is-loading is-hidden');
+				if (state === 'hidden') {
+					$pagePlaceholder.addClass('is-hidden');
+				} else if (state === 'loading') {
+					$pagePlaceholder.addClass('is-loading');
+				}
+			}
+			function showPagePlaceholder(hintText) {
+				setPlaceholderState('empty');
+				if (hintText) {
+					$hint.text(hintText);
+				} else if ($box.data('placeholder-hint')) {
+					$hint.text($box.data('placeholder-hint'));
+				} else if ($box.data('default-hint')) {
+					$hint.text($box.data('default-hint'));
+				}
+			}
+
+			function selectedPack() {
+				return $box.find('input[name="wi_create_color_pack"]:checked').first();
+			}
+			function paintScene($scene, pack) {
+				if (!$scene.length || !pack) {
+					return;
+				}
+				var tx = pack.text || '#1d2327';
+				$scene.css({
+					'--wi-cc-bg': pack.background || '#ffffff',
+					'--wi-cc-tx': tx,
+					'--wi-cc-hd': pack.heading || tx,
+					'--wi-cc-bf': pack.button_fill || '#2271b1',
+					'--wi-cc-bt': pack.button_text || '#ffffff'
+				});
+			}
+			var revealAnim = null;
+			function setReveal(pct) {
+				pct = Math.max(0, Math.min(100, parseInt(pct, 10) || 0));
+				$after.css('clip-path', 'inset(' + pct + '% 0 0 0)');
+				$line.css('top', pct + '%');
+				$range.val(pct).attr('aria-valuenow', pct);
+			}
+			function animateReveal(toPct, ms) {
+				var target = Math.max(0, Math.min(100, parseInt(toPct, 10) || 0));
+				var from = parseInt($range.val(), 10);
+				if (isNaN(from)) {
+					from = 72;
+				}
+				if (revealAnim && window.cancelAnimationFrame) {
+					window.cancelAnimationFrame(revealAnim);
+					revealAnim = null;
+				}
+				var dur = Math.max(120, parseInt(ms, 10) || 380);
+				var start = (window.performance && performance.now) ? performance.now() : Date.now();
+				function tick(now) {
+					var t = Math.min(1, ((now || Date.now()) - start) / dur);
+					var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+					setReveal(Math.round(from + (target - from) * eased));
+					if (t < 1) {
+						revealAnim = window.requestAnimationFrame ? requestAnimationFrame(tick) : null;
+						if (!revealAnim) {
+							setReveal(target);
+						}
+					} else {
+						revealAnim = null;
+					}
+				}
+				if (window.requestAnimationFrame) {
+					revealAnim = requestAnimationFrame(tick);
+				} else {
+					setReveal(target);
+				}
+			}
+			function syncPreview() {
+				var $r = selectedPack();
+				if (!$r.length) {
+					return;
+				}
+				paintScene($afterScene, {
+					background: $r.data('background'),
+					text: $r.data('text'),
+					heading: $r.data('heading') || $r.data('text'),
+					button_fill: $r.data('button-fill'),
+					button_text: $r.data('button-text')
+				});
+			}
+			function swatchBtn(hex, slot, title) {
+				return $('<button type="button" class="wi-create-color-box__swatch-btn"></button>')
+					.attr('data-slot', slot)
+					.attr('title', title || '')
+					.attr('aria-label', title || '')
+					.css('background', hex || '#ffffff');
+			}
+			var activeSlot = '';
+			var $slotStatus = $('#wi-create-color-box-slot-status');
+			function slotTitle(slot) {
+				if (slot === 'background') {
+					return $box.data('slot-background') || '1. Background';
+				}
+				if (slot === 'text') {
+					return $box.data('slot-text') || '2. Text';
+				}
+				return $box.data('slot-button') || '3. Button';
+			}
+			function swatchIsReadonly($btn) {
+				return $btn.closest('.wi-create-color-box__pack').hasClass('is-readonly');
+			}
+			function updateSlotStatus() {
+				if (!activeSlot) {
+					if ($slotStatus.length) {
+						$slotStatus.text($box.data('slot-none') || '');
+					}
+					$packs.find('.wi-create-color-box__swatch-btn').removeClass('is-active');
+					return;
+				}
+				var tpl = $box.data('slot-editing') || 'Editing: %s';
+				if ($slotStatus.length) {
+					$slotStatus.text(String(tpl).replace('%s', slotTitle(activeSlot)));
+				}
+				$packs.find('.wi-create-color-box__swatch-btn').removeClass('is-active');
+				selectedPack().closest('.wi-create-color-box__pack')
+					.find('.wi-create-color-box__swatch-btn[data-slot="' + activeSlot + '"]')
+					.addClass('is-active');
+			}
+			function renderPacks(packs, hintText, keepIndex) {
+				packs = packs || [];
+				var prefer = (keepIndex !== undefined && keepIndex !== null) ? parseInt(keepIndex, 10) : 0;
+				if (isNaN(prefer) || prefer < 0 || prefer >= packs.length) {
+					prefer = 0;
+				}
+				var $keptPlaceholder = $packs.find('#wi-create-color-box-placeholder').detach();
+				$packs.empty();
+				if ($keptPlaceholder.length) {
+					$packs.append($keptPlaceholder);
+					$pagePlaceholder = $keptPlaceholder;
+				} else if ($pagePlaceholder.length) {
+					$packs.prepend($pagePlaceholder);
+				}
+				$.each(packs, function (i, pack) {
+					var readonly = (pack.source === 'site');
+					var $label = $('<label class="wi-create-color-box__pack"></label>');
+					if (readonly) {
+						$label.addClass('is-readonly');
+					}
+					$('<input type="radio" name="wi_create_color_pack">')
+						.val(i)
+						.prop('checked', i === prefer)
+						.attr('data-source', pack.source || '')
+						.attr('data-background', pack.background)
+						.attr('data-text', pack.text)
+						.attr('data-heading', pack.heading || pack.text || '')
+						.attr('data-button-fill', pack.button_fill)
+						.attr('data-button-text', pack.button_text)
+						.appendTo($label);
+					$('<span class="wi-create-color-box__strip"></span>')
+						.append(
+							swatchBtn(pack.background, 'background', slotTitle('background')),
+							swatchBtn(pack.text, 'text', slotTitle('text')),
+							swatchBtn(pack.button_fill, 'button_fill', slotTitle('button_fill'))
+						)
+						.appendTo($label);
+					if (readonly) {
+						$label.find('.wi-create-color-box__swatch-btn')
+							.addClass('is-readonly')
+							.prop('disabled', true)
+							.attr('aria-label', ($box.data('slot-locked') || 'Locked'));
+					}
+					var $packLabel = $('<span class="wi-create-color-box__pack-label"></span>');
+					if ((pack.source === 'logo' || pack.source === 'icon') && pack.thumb) {
+						$('<img class="wi-create-color-box__logo-thumb" alt="" />')
+							.attr('src', pack.thumb)
+							.appendTo($packLabel);
+					}
+					$packLabel.append(document.createTextNode(pack.label || ''));
+					$packLabel.appendTo($label);
+					$packs.append($label);
+				});
+				if (hintText) {
+					$hint.text(hintText);
+				}
+				$status.text('');
+				syncPreview();
+				updateSlotStatus();
+			}
+			function mergePagePacks(pagePacks) {
+				var out = [];
+				var seen = {};
+				$.each(pagePacks || [], function (i, pack) {
+					var key = String(pack.button_fill || '').toLowerCase() + '|' + String(pack.text || '').toLowerCase();
+					if (seen[key]) {
+						return;
+					}
+					seen[key] = 1;
+					out.push(pack);
+				});
+				$.each(basePacks, function (i, pack) {
+					var key = String(pack.button_fill || '').toLowerCase() + '|' + String(pack.text || '').toLowerCase();
+					if (seen[key]) {
+						return;
+					}
+					seen[key] = 1;
+					out.push(pack);
+				});
+				return out;
+			}
+			function loadForPage(pageId) {
+				pageId = parseInt(pageId, 10) || 0;
+				if (pageId === lastPageId) {
+					return;
+				}
+				lastPageId = pageId;
+				if (!pageId || typeof ajaxurl === 'undefined' || !ajaxurl) {
+					renderPacks(basePacks, $box.data('default-hint') || '');
+					showPagePlaceholder($box.data('default-hint') || '');
+					return;
+				}
+				setPlaceholderState('loading');
+				if ($slotStatus.length) {
+					$slotStatus.text($box.data('looking-label') || 'Looking for colors on your page…');
+				}
+				$.post(ajaxurl, {
+					action: 'wi_builder_page_colors',
+					nonce: colorNonce,
+					post_id: pageId
+				}).done(function (response) {
+					var pagePacks = (response && response.success && response.data && response.data.packs) ? response.data.packs : [];
+					var msg = (response && response.data && response.data.message) ? response.data.message : '';
+					if (pagePacks.length) {
+						setPlaceholderState('hidden');
+						renderPacks(mergePagePacks(pagePacks), $box.data('page-hint') || '');
+					} else {
+						renderPacks(basePacks, msg || $box.data('empty-label') || $box.data('default-hint') || '');
+						showPagePlaceholder(msg || $box.data('empty-label') || '');
+					}
+				}).fail(function () {
+					renderPacks(basePacks, $box.data('default-hint') || '');
+					showPagePlaceholder($box.data('default-hint') || '');
+				});
+			}
+			function rgbToHex(r, g, b) {
+				function h(n) {
+					var s = Math.max(0, Math.min(255, n | 0)).toString(16);
+					return s.length === 1 ? '0' + s : s;
+				}
+				return '#' + h(r) + h(g) + h(b);
+			}
+			function contrastText(hex) {
+				var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+				if (!m) {
+					return '#ffffff';
+				}
+				var r = parseInt(m[1], 16);
+				var g = parseInt(m[2], 16);
+				var b = parseInt(m[3], 16);
+				var y = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+				return y > 0.55 ? '#1d2327' : '#ffffff';
+			}
+			function extractLogoPack(url, source, label, done) {
+				if (!url || !window.HTMLCanvasElement) {
+					done(null);
+					return;
+				}
+				var img = new Image();
+				img.crossOrigin = 'anonymous';
+				img.onload = function () {
+					try {
+						var canvas = document.createElement('canvas');
+						var size = 64;
+						canvas.width = size;
+						canvas.height = size;
+						var ctx = canvas.getContext('2d');
+						if (!ctx) {
+							done(null);
+							return;
+						}
+						ctx.drawImage(img, 0, 0, size, size);
+						var data = ctx.getImageData(0, 0, size, size).data;
+						function collectBuckets(minSat) {
+							var buckets = {};
+							var i;
+							for (i = 0; i < data.length; i += 8) {
+								var a = data[i + 3];
+								if (a < 200) {
+									continue;
+								}
+								var r = data[i];
+								var g = data[i + 1];
+								var b = data[i + 2];
+								var max = Math.max(r, g, b);
+								var min = Math.min(r, g, b);
+								var sat = max - min;
+								// Skip near-white / near-black; keep soft brand greys/yellows above minSat.
+								if (max > 245 && sat < 18) {
+									continue;
+								}
+								if (max < 28 && sat < 18) {
+									continue;
+								}
+								if (sat < minSat) {
+									continue;
+								}
+								var key = (r >> 4) + ',' + (g >> 4) + ',' + (b >> 4);
+								if (!buckets[key]) {
+									buckets[key] = { n: 0, r: 0, g: 0, b: 0, sat: 0 };
+								}
+								buckets[key].n += 1;
+								buckets[key].r += r;
+								buckets[key].g += g;
+								buckets[key].b += b;
+								buckets[key].sat += sat;
+							}
+							return Object.keys(buckets).map(function (k) {
+								var bucket = buckets[k];
+								var avgSat = bucket.n ? bucket.sat / bucket.n : 0;
+								bucket.score = bucket.n * (1 + avgSat / 28);
+								return bucket;
+							}).sort(function (a, b) {
+								return b.score - a.score;
+							});
+						}
+						// Prefer vivid hues; fall back for grey logos with a soft accent.
+						var sorted = collectBuckets(18);
+						if (!sorted.length) {
+							sorted = collectBuckets(8);
+						}
+						if (!sorted.length) {
+							sorted = collectBuckets(0);
+						}
+						if (!sorted.length) {
+							done(null);
+							return;
+						}
+						var top = sorted[0];
+						var avgSat = top.n ? top.sat / top.n : 0;
+						// Grey-only logos (no real brand hue) → no fake “logo color” kit.
+						if (avgSat < 12) {
+							done(null);
+							return;
+						}
+						var fill = rgbToHex(Math.round(top.r / top.n), Math.round(top.g / top.n), Math.round(top.b / top.n));
+						done({
+							source: source || 'logo',
+							label: label || ($box.data((source === 'icon' ? 'icon' : 'logo') + '-label') || 'From your logo'),
+							thumb: url,
+							background: '#ffffff',
+							text: '#1d2327',
+							heading: '#1d2327',
+							button_fill: fill,
+							button_text: contrastText(fill)
+						});
+					} catch (err) {
+						done(null);
+					}
+				};
+				img.onerror = function () {
+					done(null);
+				};
+				img.src = url;
+			}
+			function maybeAddBrandPack(source) {
+				source = (source === 'icon') ? 'icon' : 'logo';
+				if (brandTried[source]) {
+					return;
+				}
+				brandTried[source] = true;
+				var sourceUrl = $box.data(source === 'icon' ? 'icon-url' : 'logo-url') || '';
+				if (!sourceUrl) {
+					return;
+				}
+				var label = $box.data(source === 'icon' ? 'icon-label' : 'logo-label');
+				var onPack = function (pack) {
+					if (!pack || !pack.button_fill) {
+						if ($status.length && $box.data(source === 'icon' ? 'icon-missing' : 'logo-flat') && !$status.text()) {
+							$status.addClass('wi-create-color-box__status--note').text($box.data(source === 'icon' ? 'icon-missing' : 'logo-flat'));
+						}
+						return;
+					}
+					var packIdx = -1;
+					$.each(basePacks, function (i, p) {
+						if ((p && p.source) === source) {
+							packIdx = i;
+						}
+					});
+					if (packIdx >= 0) {
+						basePacks[packIdx] = pack;
+					} else {
+						basePacks.push(pack);
+					}
+					var checked = selectedPack().val();
+					renderPacks(basePacks, $hint.text() || $box.data('default-hint') || '', checked);
+					wiSaveColorState();
+				};
+				// Prefer the server-side sampler (CORS-safe). It resolves the brand image
+				// from the attachment on the server, so it also works when the logo/favicon
+				// is served cross-origin and a Canvas read would be tainted (#A1073d).
+				if (typeof ajaxurl !== 'undefined' && ajaxurl) {
+					$.post(ajaxurl, {
+						action: 'wi_brand_color',
+						nonce: $box.data('nonce') || '',
+						kind: source
+					}).done(function (response) {
+						if (response && response.success && response.data && response.data.pack) {
+							onPack(response.data.pack);
+						} else {
+							extractLogoPack(sourceUrl, source, label, onPack);
+						}
+					}).fail(function () {
+						extractLogoPack(sourceUrl, source, label, onPack);
+					});
+					return;
+				}
+				extractLogoPack(sourceUrl, source, label, onPack);
+			}
+
+			// #A1077/#A1097: Eyedropper + per-slot Brand packs (flat wi_fse_confirmed_colors).
+			function normalizeHex(raw) {
+				var s = String(raw || '').trim();
+				if (!s) {
+					return '';
+				}
+				if (s.charAt(0) !== '#') {
+					s = '#' + s;
+				}
+				if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+					s = '#' + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2) + s.charAt(3) + s.charAt(3);
+				}
+				return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : '';
+			}
+			function brandLabel(n) {
+				var tpl = $box.data('brand-label') || 'My color %d';
+				return String(tpl).replace('%d', String(n));
+			}
+			function packSlotHex(pack, slot) {
+				if (!pack) {
+					return '';
+				}
+				if (slot === 'background') {
+					return normalizeHex(pack.background) || '#ffffff';
+				}
+				if (slot === 'text') {
+					return normalizeHex(pack.text) || '#1d2327';
+				}
+				return normalizeHex(pack.button_fill) || '#2271b1';
+			}
+			function setPackSlot(pack, slot, hex) {
+				hex = normalizeHex(hex);
+				if (!pack || !hex) {
+					return pack;
+				}
+				if (slot === 'background') {
+					pack.background = hex;
+				} else if (slot === 'text') {
+					pack.text = hex;
+					pack.heading = hex;
+				} else {
+					pack.button_fill = hex;
+					pack.button_text = contrastText(hex);
+				}
+				return pack;
+			}
+			function swapPackSlots(idx, slotA, slotB) {
+				if (idx < 0 || !basePacks[idx] || slotA === slotB) {
+					return -1;
+				}
+				var pack = $.extend({}, basePacks[idx]);
+				var hexA = packSlotHex(pack, slotA);
+				var hexB = packSlotHex(pack, slotB);
+				setPackSlot(pack, slotA, hexB);
+				setPackSlot(pack, slotB, hexA);
+				basePacks[idx] = pack;
+				activeSlot = slotB;
+				renderPacks(basePacks, $hint.text() || $box.data('default-hint') || '', idx);
+				$('#wi-create-color-box-hex').val(packSlotHex(pack, activeSlot));
+				if ($status.length && $box.data('swap-hint')) {
+					$status.text($box.data('swap-hint'));
+				}
+				return idx;
+			}
+			function applyHexToPackIndex(idx, hex, slot) {
+				hex = normalizeHex(hex);
+				if (!hex || idx < 0 || !basePacks[idx]) {
+					return -1;
+				}
+				slot = slot || activeSlot || 'button_fill';
+				var pack = $.extend({}, basePacks[idx]);
+				setPackSlot(pack, slot, hex);
+				basePacks[idx] = pack;
+				renderPacks(basePacks, $hint.text() || $box.data('default-hint') || '', idx);
+				$('#wi-create-color-box-hex').val(hex);
+				return idx;
+			}
+			function upsertBrandPack(fillHex, slot) {
+				var fill = normalizeHex(fillHex);
+				if (!fill) {
+					return -1;
+				}
+				slot = slot || activeSlot || 'button_fill';
+				var pack = {
+					source: 'brand',
+					label: brandLabel(1),
+					background: '#ffffff',
+					text: '#1d2327',
+					heading: '#1d2327',
+					button_fill: '#2271b1',
+					button_text: '#ffffff'
+				};
+				if (slot === 'background') {
+					pack.background = fill;
+				} else if (slot === 'text') {
+					pack.text = fill;
+					pack.heading = fill;
+				} else {
+					pack.button_fill = fill;
+					pack.button_text = contrastText(fill);
+				}
+				var brandIdx = [];
+				$.each(basePacks, function (i, p) {
+					if ((p && p.source) === 'brand') {
+						brandIdx.push(i);
+					}
+				});
+				var target = -1;
+				if (brandIdx.length < 3) {
+					pack.label = brandLabel(brandIdx.length + 1);
+					basePacks.push(pack);
+					target = basePacks.length - 1;
+				} else {
+					target = brandIdx[brandIdx.length - 1];
+					pack.label = brandLabel(3);
+					var prev = basePacks[target] || {};
+					pack.background = slot === 'background' ? fill : (prev.background || pack.background);
+					pack.text = slot === 'text' ? fill : (prev.text || pack.text);
+					pack.heading = slot === 'text' ? fill : (prev.heading || pack.text);
+					pack.button_fill = slot === 'button_fill' ? fill : (prev.button_fill || pack.button_fill);
+					pack.button_text = slot === 'button_fill' ? contrastText(fill) : (prev.button_text || contrastText(pack.button_fill));
+					basePacks[target] = pack;
+				}
+				renderPacks(basePacks, $hint.text() || $box.data('default-hint') || '', target);
+				$('#wi-create-color-box-hex').val(fill);
+				return target;
+			}
+			function applyPickedHex(hex) {
+				hex = normalizeHex(hex);
+				if (!hex) {
+					$status.text($box.data('eyedrop-fail') || '');
+					return -1;
+				}
+				$status.text('');
+				if (!activeSlot) {
+					return upsertBrandPack(hex);
+				}
+				var $r = selectedPack();
+				var idx = $r.length ? parseInt($r.val(), 10) : -1;
+				if (!isNaN(idx) && idx >= 0 && basePacks[idx] && basePacks[idx].source !== 'site') {
+					return applyHexToPackIndex(idx, hex, activeSlot);
+				}
+				return upsertBrandPack(hex, activeSlot);
+			}
+			function wiOpenScreenPicker() {
+				if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+					return false;
+				}
+				var overlay = document.createElement('div');
+				overlay.className = 'wi-create-color-box__overlay';
+				var status = $box.data('eyedrop-pick') || 'Select which screen to pick colors from';
+				overlay.innerHTML =
+					'<div class="wi-create-color-box__overlay-inner">' +
+						'<div class="wi-create-color-box__overlay-top">' +
+							'<strong class="wi-create-color-box__overlay-title">' + status + '</strong>' +
+							'<button type="button" class="button wi-create-color-box__overlay-close">&times; ' + ($box.data('eyedrop-cancel') || 'Cancel') + '</button>' +
+						'</div>' +
+						'<canvas class="wi-create-color-box__overlay-canvas"></canvas>' +
+						'<div class="wi-create-color-box__overlay-mag" hidden><canvas class="wi-create-color-box__overlay-magcanvas" width="125" height="125"></canvas><div class="wi-create-color-box__overlay-readout"><span class="wi-create-color-box__overlay-swatch"></span><code class="wi-create-color-box__overlay-hex"></code></div></div>' +
+						'<div class="wi-create-color-box__overlay-guide">' +
+							($box.data('eyedrop-guide') || 'Click anywhere to pick that color. Esc or right-click to cancel.') +
+						'</div>' +
+					'</div>';
+				document.body.appendChild(overlay);
+				// Keep the overlay hidden while getDisplayMedia captures the frame. If it
+				// were visible, the frozen screenshot would include the overlay's black bar
+				// and heading. It is revealed only after the frame is frozen (in onFrame).
+				overlay.hidden = true;
+				var $overlay = $(overlay);
+				var $canvas = $overlay.find('.wi-create-color-box__overlay-canvas')[0];
+				var $mag = $overlay.find('.wi-create-color-box__overlay-mag');
+				var $swatch = $overlay.find('.wi-create-color-box__overlay-swatch');
+				var $hex = $overlay.find('.wi-create-color-box__overlay-hex');
+				var $magCanvas = $overlay.find('.wi-create-color-box__overlay-magcanvas')[0];
+				var $close = $overlay.find('.wi-create-color-box__overlay-close');
+				var ctx = $canvas.getContext('2d');
+				var stream = null;
+				var video = document.createElement('video');
+				var picked = false;
+				var dispose = function () {
+					if (stream) {
+						stream.getTracks().forEach(function (t) { t.stop(); });
+					}
+					$overlay.remove();
+					$(document).off('.wiCreateScreenPicker');
+					$box.find('#wi-create-color-box-eyedrop').removeAttr('disabled');
+					updateSlotStatus();
+				};
+				var onFrame = function () {
+					$canvas.width = video.videoWidth || 1;
+					$canvas.height = video.videoHeight || 1;
+					ctx.drawImage(video, 0, 0, $canvas.width, $canvas.height);
+					// Freeze the captured frame so the user can move the mouse over it.
+					video.srcObject = null;
+					stream.getTracks().forEach(function (t) { t.stop(); });
+					stream = null;
+					$canvas.style.width = '100%';
+					$canvas.style.height = '100%';
+					overlay.hidden = false;
+				};
+				// Colour picker Lupe (magnifier): draw a 5x zoomed view of the pixels around the
+				// cursor as a round lens, mark the exact centre with a small target ring, and
+				// return that centre pixel's colour. The zoomed view lets the user aim
+				// precisely, so the read colour is always the one under the target — never
+				// the dominant colour of the region.
+				var MAG_RADIUS = 12; // 25x25 source pixels.
+				var MAG_ZOOM = 5; // px per source pixel → 5x magnifier.
+				var MAG_SIZE = (MAG_RADIUS * 2 + 1) * MAG_ZOOM; // 125px round lens.
+				var magCtx = $magCanvas.getContext('2d');
+				var magRgb = function (x, y) {
+					var sx = Math.max(0, Math.min($canvas.width - 1, Math.round(x)));
+					var sy = Math.max(0, Math.min($canvas.height - 1, Math.round(y)));
+					var x0 = Math.max(0, Math.min($canvas.width - 1 - MAG_RADIUS * 2, sx - MAG_RADIUS));
+					var y0 = Math.max(0, Math.min($canvas.height - 1 - MAG_RADIUS * 2, sy - MAG_RADIUS));
+					var region = ctx.getImageData(x0, y0, MAG_RADIUS * 2 + 1, MAG_RADIUS * 2 + 1).data;
+					var size = MAG_RADIUS * 2 + 1;
+					$magCanvas.width = MAG_SIZE;
+					$magCanvas.height = MAG_SIZE;
+					magCtx.fillStyle = '#000';
+					magCtx.fillRect(0, 0, MAG_SIZE, MAG_SIZE);
+					// Clip to the round lens so the corners stay transparent/black.
+					magCtx.save();
+					magCtx.beginPath();
+					magCtx.arc(MAG_SIZE / 2, MAG_SIZE / 2, MAG_SIZE / 2 - 1, 0, Math.PI * 2);
+					magCtx.clip();
+					var i;
+					for (i = 0; i < region.length; i += 4) {
+						var px = (i / 4) % size;
+						var py = Math.floor((i / 4) / size);
+						var a = region[i + 3];
+						magCtx.fillStyle = a < 128
+							? '#000'
+							: 'rgb(' + region[i] + ',' + region[i + 1] + ',' + region[i + 2] + ')';
+						magCtx.fillRect(px * MAG_ZOOM, py * MAG_ZOOM, MAG_ZOOM, MAG_ZOOM);
+					}
+					// Subtle pixel grid so the user can see the individual screen pixels.
+					magCtx.strokeStyle = 'rgba(255,255,255,0.10)';
+					magCtx.lineWidth = 1;
+					var g;
+					for (g = 1; g < size; g++) {
+						magCtx.beginPath();
+						magCtx.moveTo(g * MAG_ZOOM - 0.5, 0);
+						magCtx.lineTo(g * MAG_ZOOM - 0.5, MAG_SIZE);
+						magCtx.stroke();
+						magCtx.beginPath();
+						magCtx.moveTo(0, g * MAG_ZOOM - 0.5);
+						magCtx.lineTo(MAG_SIZE, g * MAG_ZOOM - 0.5);
+						magCtx.stroke();
+					}
+					magCtx.restore();
+					// Small target ring at the centre instead of full-width crosshair lines.
+					var mid = MAG_SIZE / 2;
+					var cx = sx - x0;
+					var cy = sy - y0;
+					magCtx.strokeStyle = 'rgba(255,0,0,0.9)';
+					magCtx.lineWidth = 2;
+					magCtx.beginPath();
+					magCtx.arc(mid, mid, MAG_ZOOM * 0.55, 0, Math.PI * 2);
+					magCtx.stroke();
+					// The exact centre source pixel colour.
+					var c = (cy * size + cx) * 4;
+					var cr = region[c];
+					var cg = region[c + 1];
+					var cb = region[c + 2];
+					return '#' + [cr, cg, cb].map(function (v) {
+						return ('0' + v.toString(16)).slice(-2);
+					}).join('');
+				};
+				$canvas.addEventListener('click', function (ev) {
+					if (picked) { return; }
+					picked = true;
+					var rect = $canvas.getBoundingClientRect();
+					var scaleX = $canvas.width / rect.width;
+					var scaleY = $canvas.height / rect.height;
+					var x = Math.min($canvas.width - 1, Math.max(0, Math.round((ev.clientX - rect.left) * scaleX)));
+					var y = Math.min($canvas.height - 1, Math.max(0, Math.round((ev.clientY - rect.top) * scaleY)));
+					var hex = normalizeHex(magRgb(x, y));
+					dispose();
+					applyPickedHex(hex);
+				});
+				$canvas.addEventListener('mousemove', function (ev) {
+					if (picked) { return; }
+					var rect = $canvas.getBoundingClientRect();
+					var scaleX = $canvas.width / rect.width;
+					var scaleY = $canvas.height / rect.height;
+					var x = Math.min($canvas.width - 1, Math.max(0, Math.round((ev.clientX - rect.left) * scaleX)));
+					var y = Math.min($canvas.height - 1, Math.max(0, Math.round((ev.clientY - rect.top) * scaleY)));
+					var hex = magRgb(x, y);
+					$swatch.css('background', hex);
+					$hex.text(hex);
+					var mw = $mag.outerWidth();
+					var mh = $mag.outerHeight();
+					var mpad = parseInt($mag.css('padding-left'), 10) || 0;
+					var canvasW = $magCanvas.width;
+					var canvasH = $magCanvas.height;
+					// Anchor the crosshair (centre of the mag canvas) exactly under the
+					// cursor. The mag is a column of [canvas, readout], so its centre is
+					// NOT the canvas centre — offset by half the canvas from the top.
+					var left = ev.clientX - mpad - canvasW / 2;
+					var top = ev.clientY - mpad - canvasH / 2;
+					if (left + mw > window.innerWidth) { left = ev.clientX - mw / 2; }
+					if (left < 0) { left = 4; }
+					if (top + mh > window.innerHeight) { top = ev.clientY - mh / 2; }
+					if (top < 0) { top = 4; }
+					$mag.css({ left: left + 'px', top: top + 'px' });
+					$mag.removeAttr('hidden');
+				});
+				$(document).on('keydown.wiCreateScreenPicker', function (e) {
+					if (e.key === 'Escape') {
+						picked = true;
+						dispose();
+					}
+				}).on('contextmenu.wiCreateScreenPicker', function (e) {
+					if ($(e.target).closest('.wi-create-color-box__overlay').length) {
+						e.preventDefault();
+						picked = true;
+						dispose();
+					}
+				});
+				$close.on('click', function () {
+					picked = true;
+					dispose();
+				});
+				$box.find('#wi-create-color-box-eyedrop').attr('disabled', 'disabled');
+				$status.text('');
+				return navigator.mediaDevices.getDisplayMedia({ video: true })
+					.then(function (s) {
+						stream = s;
+						video.srcObject = s;
+						video.play().then(function () {
+							setTimeout(onFrame, 150);
+						}).catch(function () {
+							picked = true;
+							dispose();
+						});
+					})
+					.catch(function () {
+						picked = true;
+						dispose();
+						// Fall back to EyeDropper (Chromium, browser window only) if the
+						// user denies screen capture or the API is unavailable.
+						var EyeDropperCtor = window.EyeDropper;
+						if (EyeDropperCtor) {
+							var dropper = new EyeDropperCtor();
+							dropper.open().then(function (result) {
+								var hex = normalizeHex(result && result.sRGBHex);
+								if (hex) { applyPickedHex(hex); }
+							}).catch(function () {});
+						} else {
+							$status.text($box.data('eyedrop-unsupported') || '');
+							$('#wi-create-color-box-hex').trigger('focus');
+						}
+					});
+			}
+			function pickFromScreen() {
+				// Preferred: a full-screen picker via getDisplayMedia(). It captures the ENTIRE
+				// screen — not just the browser window — so a user who shrinks the wizard and
+				// keeps their homepage visible beside it can click any pixel anywhere. The
+				// native EyeDropper below only reaches inside the browser window and only in
+				// Chromium, so it is kept purely as a fallback when screen capture is denied.
+				if (wiOpenScreenPicker()) {
+					return;
+				}
+				var EyeDropperCtor = window.EyeDropper;
+				if (!EyeDropperCtor) {
+					$status.text($box.data('eyedrop-unsupported') || '');
+					$('#wi-create-color-box-hex').trigger('focus');
+					return;
+				}
+				updateSlotStatus();
+				var dropper = new EyeDropperCtor();
+				dropper.open().then(function (result) {
+					var hex = normalizeHex(result && result.sRGBHex);
+					if (!hex) {
+						$status.text($box.data('eyedrop-fail') || '');
+						return;
+					}
+					applyPickedHex(hex);
+				}).catch(function () {
+					$status.text($box.data('eyedrop-fail') || '');
+				});
+			}
+			$('#wi-create-color-box-eyedrop').on('click', function (e) {
+				e.preventDefault();
+				pickFromScreen();
+			});
+			$('#wi-create-color-box-brand-add').on('click', function (e) {
+				e.preventDefault();
+				var hex = normalizeHex($('#wi-create-color-box-hex').val());
+				if (!hex) {
+					$('#wi-create-color-box-hex').trigger('focus');
+					return;
+				}
+				$status.text('');
+				upsertBrandPack(hex, activeSlot);
+			});
+			$('#wi-create-color-box-hex').on('keydown', function (e) {
+				if (e.key === 'Enter' || e.keyCode === 13) {
+					e.preventDefault();
+					$('#wi-create-color-box-brand-add').trigger('click');
+				}
+			});
+			// #A1101: click = select only; double-click or press-and-hold = swap (desktop + touch).
+			var swatchSwapFrom = null;
+			var swatchPressTimer = null;
+			var swatchLongPressed = false;
+			var swatchSuppressClickUntil = 0;
+			function swatchSlotOf($btn) {
+				var slot = $btn.attr('data-slot') || 'button_fill';
+				if (slot !== 'background' && slot !== 'text' && slot !== 'button_fill') {
+					return 'button_fill';
+				}
+				return slot;
+			}
+			function swatchSelect($btn) {
+				var slot = swatchSlotOf($btn);
+				var $pack = $btn.closest('.wi-create-color-box__pack');
+				var $radio = $pack.find('input[name="wi_create_color_pack"]');
+				if (slot !== activeSlot) {
+					swatchSwapFrom = activeSlot;
+				}
+				$radio.prop('checked', true);
+				activeSlot = slot;
+				syncPreview();
+				updateSlotStatus();
+				return {
+					idx: parseInt($radio.val(), 10),
+					slot: slot
+				};
+			}
+			function trySwapTo($btn, fromSlot) {
+				var slot = swatchSlotOf($btn);
+				var $pack = $btn.closest('.wi-create-color-box__pack');
+				var $radio = $pack.find('input[name="wi_create_color_pack"]');
+				var idx = parseInt($radio.val(), 10);
+				var from = fromSlot || swatchSwapFrom || activeSlot;
+				if (isNaN(idx) || !from || from === slot) {
+					return false;
+				}
+				$radio.prop('checked', true);
+				swapPackSlots(idx, from, slot);
+				swatchSwapFrom = slot;
+				return true;
+			}
+			$box.on('pointerdown', '.wi-create-color-box__swatch-btn', function () {
+				var $btn = $(this);
+				if (swatchIsReadonly($btn)) {
+					return;
+				}
+				var fromAtPress = activeSlot;
+				swatchLongPressed = false;
+				if (swatchPressTimer) {
+					clearTimeout(swatchPressTimer);
+				}
+				swatchPressTimer = setTimeout(function () {
+					swatchPressTimer = null;
+					swatchLongPressed = true;
+					if (trySwapTo($btn, fromAtPress)) {
+						swatchSuppressClickUntil = Date.now() + 500;
+					}
+				}, 550);
+			});
+			$box.on('pointerup pointerleave pointercancel', '.wi-create-color-box__swatch-btn', function () {
+				if (swatchPressTimer) {
+					clearTimeout(swatchPressTimer);
+					swatchPressTimer = null;
+				}
+			});
+			$box.on('click', '.wi-create-color-box__swatch-btn', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				if (swatchIsReadonly($(this)) || swatchLongPressed || Date.now() < swatchSuppressClickUntil) {
+					swatchLongPressed = false;
+					return;
+				}
+				swatchSelect($(this));
+			});
+			$box.on('dblclick', '.wi-create-color-box__swatch-btn', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				if (swatchIsReadonly($(this))) {
+					return;
+				}
+				trySwapTo($(this), swatchSwapFrom);
+			});
+
+			$box.on('change', 'input[name="wi_create_color_pack"]', function () {
+				syncPreview();
+				updateSlotStatus();
+				/* #A1074 C: after pack pick, open "your pick" in the top story preview */
+				animateReveal(28, 420);
+				wiSaveColorState();
+			});
+			$range.on('input change', function () {
+				if (revealAnim && window.cancelAnimationFrame) {
+					window.cancelAnimationFrame(revealAnim);
+					revealAnim = null;
+				}
+				setReveal($(this).val());
+			});
+			setReveal($range.val() || 72);
+			syncPreview();
+			updateSlotStatus();
+			maybeAddBrandPack('logo');
+			maybeAddBrandPack('icon');
+
+			// #A1073b: restore the previously chosen color pack (sessionStorage) so the
+			// selection survives returning from Appearance → Customize. Run before the async
+			// logo pack resolves so the restored pack is the active one.
+			var restoredColor = wiRestoreColorState();
+			if (restoredColor.packs && restoredColor.packs.length) {
+				var savedIdx = parseInt(restoredColor.idx, 10);
+				var restoreIdx = (savedIdx >= 0 && savedIdx < restoredColor.packs.length) ? savedIdx : 0;
+				basePacks = restoredColor.packs;
+				renderPacks(basePacks, $hint.text() || $box.data('default-hint') || '', restoreIdx);
+			}
+
+			// #A1073b: live brand re-sample. When the user returns to the wizard tab after
+			// setting a logo/icon in Appearance → Customize, re-fetch the current brand source
+			// and update the color pack in place — no reload, no server save.
+			var brandSampleNonce = $box.data('nonce') || '';
+			var sampledLogoUrl = $box.data('logo-url') || '';
+			var sampledIconUrl = $box.data('icon-url') || '';
+			function refreshBrandPack(source, url) {
+				source = (source === 'icon') ? 'icon' : 'logo';
+				if (url) {
+					$box.data(source === 'icon' ? 'icon-url' : 'logo-url', url);
+					$box.data(source === 'icon' ? 'icon-source' : 'logo-source', source);
+					brandTried[source] = false;
+					maybeAddBrandPack(source);
+				}
+			}
+			function wiBrandSources() {
+				if (typeof ajaxurl === 'undefined' || !ajaxurl) {
+					return;
+				}
+				$.post(ajaxurl, {
+					action: 'wi_brand_sources',
+					nonce: brandSampleNonce
+				}).done(function (response) {
+					if (!response || !response.success || !response.data) {
+						return;
+					}
+					var logoUrl = response.data.logo_url || '';
+					var iconUrl = response.data.icon_url || '';
+					if (logoUrl && logoUrl !== sampledLogoUrl) {
+						sampledLogoUrl = logoUrl;
+						refreshBrandPack('logo', logoUrl);
+					}
+					if (iconUrl && iconUrl !== sampledIconUrl) {
+						sampledIconUrl = iconUrl;
+						refreshBrandPack('icon', iconUrl);
+					}
+				});
+			}
+			var wiBrandVisible = true;
+			if (document.addEventListener) {
+				document.addEventListener('visibilitychange', function () {
+					var hidden = document.hidden;
+					if (!hidden && !wiBrandVisible) {
+						wiBrandSources();
+					}
+					wiBrandVisible = !hidden;
+				});
+				window.addEventListener('pageshow', function (e) {
+					if (e && e.persisted) {
+						wiBrandSources();
+					}
+				});
+				window.addEventListener('focus', function () {
+					wiBrandSources();
+				});
+			}
+
+			$apply.on('click', function (e) {
+				e.preventDefault();
+				var $r = selectedPack();
+				if (!$r.length || typeof ajaxurl === 'undefined' || !ajaxurl) {
+					return;
+				}
+				$apply.prop('disabled', true);
+				$.post(ajaxurl, {
+					action: 'wi_fse_confirm_colors',
+					nonce: $box.data('nonce'),
+					background: $r.data('background'),
+					text: $r.data('text'),
+					button_fill: $r.data('button-fill'),
+					button_text: $r.data('button-text')
+				}).done(function (response) {
+					$apply.prop('disabled', false);
+					if (response && response.success) {
+						setReveal(8);
+						if ($status.length) {
+							$status.removeClass('wi-create-color-box__status--note').text($box.data('confirmed-label') || '');
+						}
+					}
+				}).fail(function () {
+					$apply.prop('disabled', false);
+				});
+			});
+
+			// #A1073c: click-to-change brand image straight from the wizard. The logo/icon
+			// thumbnail in "What you already have" is clickable — it opens the WP media
+			// library, saves the new logo (custom_logo) or icon (site_icon) via AJAX, then
+			// re-samples the brand colors in place. No reload, no trip through Customize.
+			var inventory = document.getElementById('wi-create-inventory');
+			if (inventory) {
+				var inventoryNonce = inventory.getAttribute('data-brand-nonce') || brandSampleNonce || '';
+				function openBrandUploader(kind) {
+					if (typeof wp === 'undefined' || !wp.media) {
+						return;
+					}
+					var title = kind === 'logo'
+						? (inventory.getAttribute('data-logo-upload-title') || '')
+						: (inventory.getAttribute('data-icon-upload-title') || '');
+					var uploader = wp.media({
+						title: title,
+						library: { type: 'image' },
+						button: { text: title },
+						multiple: false
+					}).on('select', function () {
+						var attachment = uploader.state().get('selection').first().toJSON();
+						if (!attachment || !attachment.id) {
+							return;
+						}
+						saveBrand(kind, attachment.id);
+					}).open();
+				}
+				function saveBrand(kind, attachmentId) {
+					if (typeof ajaxurl === 'undefined' || !ajaxurl || !inventoryNonce) {
+						return;
+					}
+					$.post(ajaxurl, {
+						action: 'wi_set_brand',
+						nonce: inventoryNonce,
+						kind: kind,
+						attachment_id: attachmentId
+					}).done(function (response) {
+						if (!response || !response.success || !response.data) {
+							return;
+						}
+						// #A1073g: server returns logo_url and icon_url separately. Update only
+						// the source the user just changed, refresh its pack and thumbnail in
+						// place — no reload, no stale fallback from the other source.
+						var source = (kind === 'icon') ? 'icon' : 'logo';
+						var newUrl = source === 'icon' ? (response.data.icon_url || '') : (response.data.logo_url || '');
+						if (newUrl) {
+							if (source === 'icon') {
+								sampledIconUrl = newUrl;
+							} else {
+								sampledLogoUrl = newUrl;
+							}
+							$box.data(source === 'icon' ? 'icon-url' : 'logo-url', newUrl);
+							$box.data(source === 'icon' ? 'icon-source' : 'logo-source', source);
+							brandTried[source] = false;
+							maybeAddBrandPack(source);
+						}
+						// #A1073f: refresh the moved-down thumbnail (Logo/Favicon) in "2. Choose a
+						// source" so a just-uploaded image shows up without reloading the page.
+						var thumbWrap = document.getElementById('wi-create-color-box-brand-thumbs');
+						if (thumbWrap && newUrl) {
+							var kindLabel = kind === 'logo' ? 'Logo' : 'Favicon';
+							var thumbBtn = thumbWrap.querySelector('[data-wi-brand-kind="' + kind + '"]');
+							if (!thumbBtn) {
+								thumbBtn = document.createElement('button');
+								thumbBtn.type = 'button';
+								thumbBtn.className = 'wi-create-color-box__brand-thumb';
+								thumbBtn.setAttribute('data-wi-brand-kind', kind);
+								thumbBtn.title = kind === 'logo' ? 'Click to change the site logo' : 'Click to change the site icon (favicon)';
+								thumbBtn.innerHTML = '<span class="wi-create-color-box__brand-thumb-label"></span>';
+								thumbWrap.appendChild(thumbBtn);
+							}
+							var thumbImg = thumbBtn.querySelector('.wi-create-color-box__brand-thumb-img');
+							if (!thumbImg) {
+								// The button was an "Add…" placeholder without an image; give it one
+								// now that an image exists, so the new logo/favicon shows instantly.
+								thumbImg = document.createElement('img');
+								thumbImg.className = 'wi-create-color-box__brand-thumb-img';
+								thumbImg.alt = '';
+								thumbBtn.insertBefore(thumbImg, thumbBtn.firstChild);
+							}
+							thumbImg.src = newUrl;
+							var thumbLbl = thumbBtn.querySelector('.wi-create-color-box__brand-thumb-label');
+							if (thumbLbl) {
+								thumbLbl.textContent = kindLabel;
+							}
+						}
+						wiBrandSources();
+					});
+				}
+				document.addEventListener('click', function (e) {
+					var btn = e.target.closest('[data-wi-brand-kind]');
+					if (btn) {
+						e.preventDefault();
+						openBrandUploader(btn.getAttribute('data-wi-brand-kind') || 'logo');
+					}
+				});
+			}
+
+			if ($select.length) {
+				$select.on('change', function () {
+					loadForPage($(this).val());
+				});
+			}
+			$('#wi-create-existing-page-toggle').on('change', function () {
+				if (!$(this).is(':checked')) {
+					lastPageId = 0;
+					renderPacks(basePacks, $box.data('default-hint') || '');
+					showPagePlaceholder($box.data('default-hint') || '');
+				}
+			});
+			$box.on('click', '#wi-create-color-box-placeholder', function (e) {
+				e.preventDefault();
+				openExistingPagePicker();
+			});
+			showPagePlaceholder($box.data('default-hint') || '');
 		}());
 
 
 		var wiDefaultRegistrationUi = (function () {
 			var saveTimer = null;
+			// Every switch the host flipped while the debounce was still running. One shared timer
+			// used to drop all but the last one, and with it the page that switch would have put
+			// online — two quick ticks left the first page offline without a word.
+			var pendingToggles = {};
 			var ajaxUrl = (window.WEBINARIGNITION && window.WEBINARIGNITION.ajaxurl) ? window.WEBINARIGNITION.ajaxurl : (window.ajaxurl || '');
 
 			$('input[name="default_registration_page"]').not('.wi_selected_pages_links input').each(function () {
@@ -6009,7 +7932,8 @@ jQuery(document).ready(function ($) {
 				}
 				if (url) {
 					$('#custom_registration_page-shareUrl-1').val(decodeURI(url));
-					$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', url);
+					var $wiPrevLink = $('.custom_registration_page-webinarPreviewLinkDefaultHolder-1');
+					$wiPrevLink.attr('href', wiRegPreviewHref(url, $wiPrevLink.attr('data-default-href')));
 					if ($('#auto_registration_page-shareUrl-1').length && typeof webinarignitionoegparama !== 'undefined') {
 						$('#auto_registration_page-shareUrl-1').val(wiAppendOneClickParams(url, webinarignitionoegparama));
 					}
@@ -6040,9 +7964,282 @@ jQuery(document).ready(function ($) {
 				return ids;
 			}
 
-			function updatePanelRows(pages) {
+			function escapeHtml(str) {
+				return String(str == null ? '' : str)
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;')
+					.replace(/"/g, '&quot;');
+			}
+
+			function wiNormalizeSearchText(value) {
+				return String(value || '')
+					.toLowerCase()
+					.normalize('NFD')
+					.replace(/[\u0300-\u036f]/g, '')
+					.replace(/[\s\-_\.]+/g, '');
+			}
+
+			var wiRegSearchResults = [];
+
+			function renderAttachOptions(attachable) {
+				var $sel = $('#wi-reg-pages-attach-select');
+				var $query = $('#wi-reg-pages-attach-query');
+				if (!$sel.length) {
+					return;
+				}
+				var mixedLabel = wiGetTranslation('reg_attach_mixed', 'mixed shortcodes: fix in editor');
+				var draftLabel = wiGetTranslation('reg_attach_draft', 'Draft');
+				var list = [];
+				(attachable || []).forEach(function (item) {
+					if (!item || !item.id) {
+						return;
+					}
+					var label = String(item.id) + ' - ' + (item.title || '');
+					if (item.mixed) {
+						label += ' (' + mixedLabel + ')';
+					} else if (item.is_draft) {
+						label += ' (' + draftLabel + ')';
+					}
+					var canAttach = item.attachable === undefined ? !item.mixed : !!item.attachable;
+					list.push({
+						id: item.id,
+						title: item.title || '',
+						label: label,
+						state: item.mixed ? 'mixed' : (canAttach ? 'attachable' : 'mixed'),
+						is_draft: !!item.is_draft,
+						edit_url: ''
+					});
+				});
+				$sel.data('wiAttachAll', list);
+
+				// Merge lazily-loaded search results (needs_insert / mixed / attachable found by ID or title).
+				var unified = {};
+				list.forEach(function (item) {
+					unified[item.id] = item;
+				});
+				(wiRegSearchResults || []).forEach(function (r) {
+					if (!r || !r.id) {
+						return;
+					}
+					if (unified[r.id]) {
+						if (r.edit_url && !unified[r.id].edit_url) {
+							unified[r.id].edit_url = r.edit_url;
+						}
+						return;
+					}
+					var lbl = String(r.id) + ' - ' + (r.title || '');
+					if (r.state === 'mixed') {
+						lbl += ' (' + mixedLabel + ')';
+					}
+					unified[r.id] = {
+						id: r.id,
+						title: r.title || '',
+						label: lbl,
+						state: r.state || 'needs_insert',
+						is_draft: !!r.is_draft,
+						edit_url: r.edit_url || ''
+					};
+				});
+
+				var needle = wiNormalizeSearchText($query.length ? $query.val() : '');
+				var ready = '';
+				var insert = '';
+				var shown = 0;
+				Object.keys(unified).forEach(function (key) {
+					var item = unified[key];
+					var hay = wiNormalizeSearchText(String(item.id) + ' ' + item.label);
+					if (needle && hay.indexOf(needle) === -1) {
+						return;
+					}
+					shown += 1;
+					if (item.state === 'needs_insert') {
+						insert += '<option value="' + escapeHtml(item.id) + '" data-state="needs_insert"' +
+							(item.edit_url ? ' data-edit-url="' + escapeHtml(item.edit_url) + '"' : '') +
+							(item.is_draft ? ' data-draft="1"' : '') +
+							'>' + escapeHtml(item.label) + '</option>';
+					} else {
+						var isMixed = item.state === 'mixed';
+						ready += '<option value="' + escapeHtml(item.id) + '" data-state="' + (isMixed ? 'mixed' : 'attachable') + '"' +
+							(isMixed ? ' disabled data-mixed="1"' : '') +
+							(item.is_draft ? ' data-draft="1"' : '') +
+							'>' + escapeHtml(item.label) + '</option>';
+					}
+				});
+
+				var html = '<option value="">' + escapeHtml(wiGetTranslation('reg_attach_placeholder', '-- Pages with this webinar registration shortcode --')) + '</option>';
+				if (ready) {
+					html += '<optgroup label="' + escapeHtml(wiGetTranslation('reg_attach_group_ready', 'Ready to attach')) + '">' + ready + '</optgroup>';
+				}
+				if (insert) {
+					html += '<optgroup label="' + escapeHtml(wiGetTranslation('reg_attach_group_insert', 'Shortcode not inserted yet. Open to add it')) + '">' + insert + '</optgroup>';
+				}
+				if (needle && shown === 0) {
+					html += '<option value="" disabled>' + escapeHtml(wiGetTranslation('reg_attach_empty', 'No matching pages found.')) + '</option>';
+				}
+				$sel.html(html);
+				updateAttachButton();
+			}
+
+			function updateAttachButton() {
+				var $sel = $('#wi-reg-pages-attach-select');
+				if (!$sel.length) {
+					return;
+				}
+				var $opt = $sel.find('option:selected');
+				var state = $opt.attr('data-state') || '';
+				var $attach = $('.wi-reg-pages-panel__attach-btn');
+				var $open = $('.wi-reg-pages-panel__open-insert-btn');
+				if (state === 'needs_insert') {
+					$attach.hide();
+					$open.attr('data-edit-url', $opt.attr('data-edit-url') || '').show();
+				} else {
+					$open.hide();
+					$attach.show();
+				}
+			}
+
+			function searchCandidates(term) {
+				term = $.trim(String(term || ''));
+				var $sel = $('#wi-reg-pages-attach-select');
+				var base = ($sel.length ? $sel.data('wiAttachAll') : null) || [];
+				if (term.length < 2) {
+					wiRegSearchResults = [];
+					renderAttachOptions(base);
+					return;
+				}
+				var webinarId = getWebinarId();
+				var nonce = getNonce();
+				if (!ajaxUrl || !webinarId || !nonce) {
+					return;
+				}
+				$.post(ajaxUrl, {
+					action: 'wi_registration_pages_search',
+					webinar_id: webinarId,
+					nonce: nonce,
+					search: term
+				}).done(function (resp) {
+					wiRegSearchResults = (resp && resp.success && resp.data && resp.data.results) ? resp.data.results : [];
+					var latest = ($sel.length ? $sel.data('wiAttachAll') : null) || [];
+					renderAttachOptions(latest);
+				}).fail(function () {
+					wiRegSearchResults = [];
+				});
+			}
+
+			function seedAttachOptionsFromDom() {
+				var $sel = $('#wi-reg-pages-attach-select');
+				if (!$sel.length || $sel.data('wiAttachAll')) {
+					return;
+				}
+				var list = [];
+				$sel.find('option').each(function () {
+					var id = parseInt($(this).val(), 10) || 0;
+					if (!id) {
+						return;
+					}
+					var label = $.trim($(this).text() || '');
+					list.push({
+						id: id,
+						title: label.replace(/^\d+\s*-\s*/, ''),
+						label: label,
+						mixed: $(this).attr('data-mixed') === '1',
+						attachable: !$(this).prop('disabled'),
+						is_draft: $(this).attr('data-draft') === '1'
+					});
+				});
+				$sel.data('wiAttachAll', list);
+			}
+
+			function renderPanelRows(pages, attachable) {
 				var $panel = $('#wi-reg-pages-panel');
-				if (!$panel.length || !pages || !pages.length) {
+				var $list = $panel.find('.wi-reg-pages-panel__list');
+				if (!$panel.length || !$list.length) {
+					return;
+				}
+				var html = '';
+				(pages || []).forEach(function (row) {
+					if (!row || !row.id) {
+						return;
+					}
+					var title = row.title || ('Template ' + (row.number || ''));
+					var isMixed = !!row.is_mixed;
+					var isDraft = !!row.is_draft;
+					// Labels come translated from PHP (wi_page_role_admin_label / status_label)
+					// so this row looks the same as the one the server renders. The literals
+					// stay only as a fallback for payloads from an older plugin version.
+					var liveLabel = row.status_label || (isMixed ? 'Mixed' : (row.is_active ? 'Live' : 'Draft'));
+					var roleLabel = row.role_label || '';
+					var rowClass = 'wi-reg-pages-panel__row' +
+						(isMixed ? ' is-mixed' : (row.is_active ? ' is-active' : ' is-draft')) +
+						(row.is_default ? ' is-default' : '');
+					html += '<li class="' + rowClass + '" data-page-id="' + escapeHtml(row.id) + '" data-detachable="' + (row.detachable ? '1' : '0') + '">';
+					html += '<span class="wi-reg-pages-panel__active"><label>';
+					html += '<input type="checkbox" class="wi-reg-pages-panel__active-cb" value="' + escapeHtml(row.id) + '"' + (row.is_active && !isMixed && !isDraft ? ' checked' : '') + (isMixed || isDraft ? ' disabled' : '') + ' /> Active';
+					html += '</label></span>';
+					html += '<span class="wi-reg-pages-panel__title"><span class="wi-reg-page-title-clip" title="' + escapeHtml(title) + '"><strong class="wi-reg-page-title-text">' + escapeHtml(title) + '</strong></span>';
+					if (row.has_number) {
+						html += '<span class="wi-reg-page-template-num">Template ' + escapeHtml(row.number || '') + '</span>';
+					}
+					if (roleLabel) {
+						html += '<span class="wi-reg-page-type" data-role="' + escapeHtml(row.role || '') + '">' + escapeHtml(roleLabel) + '</span>';
+					}
+					html += '<span class="wi-reg-pages-panel__status">' + escapeHtml(liveLabel) + '</span></span>';
+					html += '<span class="wi-reg-pages-panel__pick"><label>';
+					html += '<input type="radio" name="wi_registration_template_default" class="wi-reg-pages-panel__default-pick wi-reg-default-input" value="' + escapeHtml(row.id) + '"' + (row.is_default ? ' checked' : '') + (row.is_active && !isDraft && !isMixed ? '' : ' disabled') + ' /> Default fallback';
+					html += '</label></span>';
+					html += '<span class="wi-reg-pages-panel__actions">';
+					if (row.edit_url) {
+						html += '<a class="button button-small" href="' + escapeHtml(row.edit_url) + '" target="_blank" rel="noopener noreferrer">Edit</a>';
+					}
+					if (row.view_url) {
+						html += '<a class="button button-small" href="' + escapeHtml(row.view_url) + '" target="_blank" rel="noopener noreferrer">Preview</a>';
+					}
+					if (isDraft) {
+						html += '<button type="button" class="button button-small wi-reg-pages-panel__publish" data-page-id="' + escapeHtml(row.id) + '">Publish</button>';
+					}
+					if (row.detachable) {
+						html += '<button type="button" class="button button-small wi-reg-pages-panel__detach" data-page-id="' + escapeHtml(row.id) + '">Detach</button>';
+					}
+					html += '</span></li>';
+				});
+				$list.html(html);
+				renderAttachOptions(attachable);
+			}
+
+			// The "Not a registration page" block is a sibling of the row list, so refreshing
+			// the list alone leaves it standing with stale rows and a stale Detach button.
+			// The markup comes finished from the server (same renderer as the page itself);
+			// rebuilding it here would be a second copy that drifts apart again.
+			function renderNotRegBlock(html) {
+				var $panel = $('#wi-reg-pages-panel');
+				var $list = $panel.find('.wi-reg-pages-panel__list');
+				if (!$panel.length || !$list.length) {
+					return;
+				}
+				var $block = $panel.find('.wi-reg-pages-panel__notreg');
+				if (!html) {
+					$block.remove();
+					return;
+				}
+				if ($block.length) {
+					$block.replaceWith(html);
+				} else {
+					$list.after(html);
+				}
+			}
+
+			function updatePanelRows(pages, attachable) {
+				var $panel = $('#wi-reg-pages-panel');
+				if (!$panel.length) {
+					return;
+				}
+				if (pages && pages.length && pages[0] && (pages[0].title || pages[0].edit_url || typeof pages[0].detachable !== 'undefined')) {
+					renderPanelRows(pages, attachable);
+					return;
+				}
+				if (!pages || !pages.length) {
+					renderPanelRows([], attachable);
 					return;
 				}
 				pages.forEach(function (row) {
@@ -6052,7 +8249,14 @@ jQuery(document).ready(function ($) {
 					}
 					$row.find('.wi-reg-pages-panel__active-cb').prop('checked', !!row.is_active);
 					$row.toggleClass('is-active', !!row.is_active).toggleClass('is-draft', !row.is_active);
-					$row.find('.wi-reg-pages-panel__status').text(row.is_active ? 'Live' : 'Draft');
+					// Translated by PHP (status_label). The literals below are only a fallback for
+					// a payload from an older plugin version; writing them unconditionally is how
+					// an English "Draft" used to overwrite a translated label.
+					if (row.status_label) {
+						$row.find('.wi-reg-pages-panel__status').text(row.status_label);
+					} else {
+						$row.find('.wi-reg-pages-panel__status').text(row.is_active ? 'Live' : 'Draft');
+					}
 					$row.find('.wi-reg-pages-panel__default-pick').prop('disabled', !row.is_active);
 					if (row.is_default) {
 						$row.find('.wi-reg-pages-panel__default-pick').prop('checked', true);
@@ -6061,6 +8265,9 @@ jQuery(document).ready(function ($) {
 						$row.removeClass('is-default');
 					}
 				});
+				if (attachable) {
+					renderAttachOptions(attachable);
+				}
 			}
 
 			var saveNoteTimer = null;
@@ -6090,23 +8297,27 @@ jQuery(document).ready(function ($) {
 				}
 			}
 
-			function save(defaultId, activeIds, $noteEl) {
+			function save(defaultId, activeIds, $noteEl, extra) {
 				var webinarId = getWebinarId();
 				var nonce = getNonce();
 				if (!ajaxUrl || !webinarId || !nonce) {
 					return;
 				}
+				extra = extra || {};
+				var op = extra.op || 'sync';
 				defaultId = parseInt(defaultId, 10);
 				activeIds = activeIds || collectActiveIds();
-				if (!activeIds.length && defaultId) {
-					activeIds = [defaultId];
-				}
-				if (!activeIds.length) {
-					wiRegDefaultSetNote($noteEl, 'error', 'Keep at least one template active.');
-					return;
-				}
-				if (!defaultId) {
-					defaultId = activeIds[activeIds.length - 1] || activeIds[0];
+				if (op === 'sync') {
+					if (!activeIds.length && defaultId) {
+						activeIds = [defaultId];
+					}
+					if (!activeIds.length) {
+						wiRegDefaultSetNote($noteEl, 'error', 'Keep at least one template active.');
+						return;
+					}
+					if (!defaultId) {
+						defaultId = activeIds[activeIds.length - 1] || activeIds[0];
+					}
 				}
 
 				var $panel = $('#wi-reg-pages-panel');
@@ -6117,17 +8328,41 @@ jQuery(document).ready(function ($) {
 				if ($sidebar.length) {
 					$sidebar.addClass('is-saving');
 				}
-				wiRegDefaultSetNote($noteEl, 'saving', wiGetTranslation('reg_default_save_saving', 'Saving default page…'));
+				wiRegDefaultSetNote($noteEl, 'saving', wiGetTranslation('reg_default_save_saving', 'Saving…'));
 
-				$.post(ajaxUrl, {
+				var postData = {
 					action: 'wi_registration_pages_usage_save',
 					webinar_id: webinarId,
 					active_page_ids: activeIds,
 					default_page_id: defaultId,
-					nonce: nonce
-				}).done(function (resp) {
+					nonce: nonce,
+					op: op
+				};
+				if (extra.page_id) {
+					postData.page_id = parseInt(extra.page_id, 10);
+				}
+				// Name the one page the host just switched. Without this the server had to read
+				// absence from active_page_ids as intent, which took every unticked page offline
+				// on any save — even one that only moved the default radio.
+				if (extra.toggle_page_id) {
+					postData.toggle_page_id = parseInt(extra.toggle_page_id, 10);
+					postData.toggle_active = extra.toggle_active ? 1 : 0;
+				}
+				// All switches of this save, not only the last one. toggle_page_id above stays for
+				// an older plugin build that has not learned the list yet.
+				if (extra.toggles && extra.toggles.length) {
+					postData.toggles = extra.toggles;
+				}
+
+				$.post(ajaxUrl, postData).done(function (resp) {
 					if (resp && resp.success && resp.data) {
-						updatePanelRows(resp.data.pages || []);
+						wiRegSearchResults = [];
+						updatePanelRows(resp.data.pages || [], resp.data.attachable || []);
+						// Only when the answer carries the block. An older plugin version does not
+						// send it, and wiping a block we cannot rebuild would be worse than stale.
+						if (typeof resp.data.not_reg_html === 'string') {
+							renderNotRegBlock(resp.data.not_reg_html);
+						}
 						if (resp.data.default) {
 							applyDefault(resp.data.default);
 						} else if (defaultId) {
@@ -6135,26 +8370,67 @@ jQuery(document).ready(function ($) {
 						}
 						if (resp.data.share_url) {
 							$('#custom_registration_page-shareUrl-1').val(decodeURI(resp.data.share_url));
-							$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', resp.data.share_url);
+							var $wiPrevLink = $('.custom_registration_page-webinarPreviewLinkDefaultHolder-1');
+							$wiPrevLink.attr('href', wiRegPreviewHref(resp.data.preview_url || resp.data.share_url, $wiPrevLink.attr('data-default-href')));
 						}
-						wiRegDefaultSetNote($noteEl, 'ok', wiGetTranslation('reg_default_save_saved', 'Default registration page saved. No need to use Save & Update above.'));
+						var okMsg = wiGetTranslation('reg_default_save_saved', 'Registration pages updated. No need to use Save & Update above.');
+						if (op === 'attach') {
+							okMsg = wiGetTranslation('reg_attach_saved', 'Page attached.');
+						} else if (op === 'detach') {
+							okMsg = wiGetTranslation('reg_detach_saved', 'Page detached.');
+						}
+						wiRegDefaultSetNote($noteEl, 'ok', okMsg);
 					} else {
+						// A refusal now carries the unchanged rows. Without repainting them the
+						// panel would keep the checkbox the host just moved, claiming a page is
+						// offline that the server left perfectly public.
+						if (resp && resp.data && resp.data.pages) {
+							updatePanelRows(resp.data.pages, resp.data.attachable || []);
+							if (resp.data.default) {
+								applyDefault(resp.data.default);
+							}
+						}
 						wiRegDefaultSetNote($noteEl, 'error', (resp && resp.data && resp.data.message) ? resp.data.message : 'Could not save registration page choice.');
 					}
-				}).fail(function () {
-					wiRegDefaultSetNote($noteEl, 'error', 'Could not save registration page choice.');
+				}).fail(function (xhr) {
+					var msg = 'Could not save registration page choice.';
+					if (xhr && xhr.responseJSON && xhr.responseJSON.data) {
+						if (xhr.responseJSON.data.message) {
+							msg = xhr.responseJSON.data.message;
+						}
+						if (xhr.responseJSON.data.pages) {
+							updatePanelRows(xhr.responseJSON.data.pages, xhr.responseJSON.data.attachable || []);
+							if (xhr.responseJSON.data.default) {
+								applyDefault(xhr.responseJSON.data.default);
+							}
+						}
+					}
+					wiRegDefaultSetNote($noteEl, 'error', msg);
 				}).always(function () {
 					$panel.removeClass('is-saving');
 					$sidebar.removeClass('is-saving');
 				});
 			}
 
-			function saveDebounced(defaultId, activeIds, $noteEl) {
+			function saveDebounced(defaultId, activeIds, $noteEl, extra) {
+				extra = extra || {};
+				var togglePageId = parseInt(extra.toggle_page_id, 10) || 0;
+				if (togglePageId) {
+					pendingToggles[togglePageId] = extra.toggle_active ? 1 : 0;
+				}
 				if (saveTimer) {
 					window.clearTimeout(saveTimer);
 				}
+				// Say it right away. The request itself only leaves after the debounce, and until
+				// then the panel looked idle while the host was already waiting for an answer.
+				wiRegDefaultSetNote($noteEl, 'saving', wiGetTranslation('reg_default_save_saving', 'Saving…'));
 				saveTimer = window.setTimeout(function () {
-					save(defaultId, activeIds, $noteEl);
+					var toggles = [];
+					Object.keys(pendingToggles).forEach(function (id) {
+						toggles.push({ page_id: parseInt(id, 10), active: pendingToggles[id] });
+					});
+					pendingToggles = {};
+					save(defaultId, activeIds, $noteEl, $.extend({}, extra, { toggles: toggles }));
 				}, 300);
 			}
 
@@ -6164,6 +8440,11 @@ jQuery(document).ready(function ($) {
 				saveDebounced: saveDebounced,
 				collectActiveIds: collectActiveIds,
 				updatePanelRows: updatePanelRows,
+				renderPanelRows: renderPanelRows,
+				renderAttachOptions: renderAttachOptions,
+				seedAttachOptionsFromDom: seedAttachOptionsFromDom,
+				searchCandidates: searchCandidates,
+				updateAttachButton: updateAttachButton,
 				setNote: wiRegDefaultSetNote
 			};
 		})();
@@ -6182,7 +8463,10 @@ jQuery(document).ready(function ($) {
 					var $row = $(this);
 					var active = $row.find('.wi-reg-pages-panel__active-cb').is(':checked');
 					$row.toggleClass('is-active', active).toggleClass('is-draft', !active);
-					$row.find('.wi-reg-pages-panel__status').text(active ? 'Live' : 'Draft');
+					// The status word is not written here. It says whether the page is published
+					// in WordPress, and only the server knows that after the save has run — this
+					// ran on every page load and on every click and wrote a hardcoded English
+					// "Draft" over the translated label the server had just rendered.
 					$row.find('.wi-reg-pages-panel__default-pick').prop('disabled', !active);
 					$row.toggleClass('is-default', $row.find('.wi-reg-pages-panel__default-pick').is(':checked'));
 				});
@@ -6197,7 +8481,10 @@ jQuery(document).ready(function ($) {
 				}
 				wiRegPagesSyncDefaultState();
 				var defaultId = parseInt($panel.find('.wi-reg-pages-panel__default-pick:checked').val(), 10) || 0;
-				wiDefaultRegistrationUi.saveDebounced(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note);
+				wiDefaultRegistrationUi.saveDebounced(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note, {
+					toggle_page_id: parseInt($cb.val(), 10) || 0,
+					toggle_active: $cb.is(':checked') ? 1 : 0
+				});
 			});
 
 			$panel.on('change', '.wi-reg-pages-panel__default-pick', function () {
@@ -6206,7 +8493,81 @@ jQuery(document).ready(function ($) {
 				$row.find('.wi-reg-pages-panel__active-cb').prop('checked', true);
 				wiRegPagesSyncDefaultState();
 				wiDefaultRegistrationUi.applyDefault(parseInt($radio.val(), 10));
-				wiDefaultRegistrationUi.saveDebounced(parseInt($radio.val(), 10), wiDefaultRegistrationUi.collectActiveIds(), $note);
+				// The only page this may put online is the new fallback itself — it is where a wrong
+				// or expired link lands, so it cannot be offline. Every other page keeps its status.
+				wiDefaultRegistrationUi.saveDebounced(parseInt($radio.val(), 10), wiDefaultRegistrationUi.collectActiveIds(), $note, {
+					toggle_page_id: parseInt($radio.val(), 10) || 0,
+					toggle_active: 1
+				});
+			});
+
+			$panel.on('click', '.wi-reg-pages-panel__detach', function (e) {
+				e.preventDefault();
+				var pageId = parseInt($(this).data('page-id'), 10) || 0;
+				if (!pageId) {
+					return;
+				}
+				var defaultId = parseInt($panel.find('.wi-reg-pages-panel__default-pick:checked').val(), 10) || 0;
+				wiDefaultRegistrationUi.save(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note, { op: 'detach', page_id: pageId });
+			});
+
+			$panel.on('click', '.wi-reg-pages-panel__publish', function (e) {
+				e.preventDefault();
+				var pageId = parseInt($(this).data('page-id'), 10) || 0;
+				if (!pageId) {
+					return;
+				}
+				var defaultId = parseInt($panel.find('.wi-reg-pages-panel__default-pick:checked').val(), 10) || 0;
+				wiDefaultRegistrationUi.save(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note, { op: 'publish', page_id: pageId });
+			});
+
+			$panel.on('click', '.wi-reg-pages-panel__attach-btn', function (e) {
+				e.preventDefault();
+				var pageId = parseInt($panel.find('.wi-reg-pages-panel__attach-select').val(), 10) || 0;
+				if (!pageId) {
+					wiDefaultRegistrationUi.setNote($note, 'error', wiGetTranslation('reg_attach_pick', 'Select a published page to attach.'));
+					return;
+				}
+				var defaultId = parseInt($panel.find('.wi-reg-pages-panel__default-pick:checked').val(), 10) || 0;
+				wiDefaultRegistrationUi.save(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note, { op: 'attach', page_id: pageId });
+			});
+
+			wiDefaultRegistrationUi.seedAttachOptionsFromDom();
+			var wiRegOpenedInsertTab = false;
+			var wiRegSearchTimer = null;
+			$panel.on('input', '#wi-reg-pages-attach-query', function () {
+				var term = $.trim($(this).val() || '');
+				var all = $('#wi-reg-pages-attach-select').data('wiAttachAll') || [];
+				wiDefaultRegistrationUi.renderAttachOptions(all);
+				if (wiRegSearchTimer) {
+					window.clearTimeout(wiRegSearchTimer);
+				}
+				wiRegSearchTimer = window.setTimeout(function () {
+					wiDefaultRegistrationUi.searchCandidates(term);
+				}, 250);
+			});
+			$panel.on('change', '#wi-reg-pages-attach-select', function () {
+				wiDefaultRegistrationUi.updateAttachButton();
+			});
+			$panel.on('click', '.wi-reg-pages-panel__open-insert-btn', function (e) {
+				e.preventDefault();
+				var $sel = $('#wi-reg-pages-attach-select');
+				var url = $(this).attr('data-edit-url') || $sel.find('option:selected').attr('data-edit-url') || '';
+				if (!url) {
+					return;
+				}
+				wiRegOpenedInsertTab = true;
+				window.open(url, '_blank', 'noopener');
+			});
+			$(document).on('visibilitychange.wiRegInsert', function () {
+				if (document.visibilityState !== 'visible' || !wiRegOpenedInsertTab) {
+					return;
+				}
+				wiRegOpenedInsertTab = false;
+				var term = $.trim($('#wi-reg-pages-attach-query').val() || '');
+				if (term.length >= 2) {
+					wiDefaultRegistrationUi.searchCandidates(term);
+				}
 			});
 
 			wiRegPagesSyncDefaultState();

@@ -79,6 +79,14 @@ function wi_100ms_try_refresh_room_meeting_codes( &$webinar_data ) {
 }
 
 /**
+ * @param object $webinar_data Webinar object.
+ * @return bool
+ */
+function wi_100ms_try_refresh_language_stream_codes( &$webinar_data ) {
+	return false;
+}
+
+/**
  * @param object|null $webinar_data Webinar row.
  * @return bool
  */

@@ -147,6 +147,15 @@
 	function webinarignition_check_qna_enabled() {
 			var webinarExtraBlock = $('.webinarExtraBlock');
 
+			// The Q&A block is rendered server-side only (inc/lp/partials/webinar_page/webinar_qa.php)
+			// and this file runs in the footer, after that markup. With no block on the page both
+			// branches below are no-ops, so the round trip only cost the host a full WordPress
+			// bootstrap on admin-ajax — measured 2026-08-01 on 132 of 196 staging campaigns
+			// (webinar_qa = hide), on every thank-you, room and replay view.
+			if (!webinarExtraBlock.length) {
+					return;
+			}
+
 			$.post(ajaxurl, {
 					action: 'webinarignition_check_if_q_and_a_enabled',
 					security: wiRegJS.ajax_nonce,

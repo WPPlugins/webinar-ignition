@@ -48,17 +48,10 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 	$('.ctaArea').find("embed, object").height(wi_video_fix_h).width(wi_video_fix_w);
 
-	var exYear = webinarData.exYear;
-	var exMonth = webinarData.exMonth;
-	var exDay = webinarData.exDay;
-	var exHr = webinarData.exHr;
-	var exMin = webinarData.exMin;
-	var exSec = '0';
-	var tzOffset = webinarData.tzOffset;
     if(window.WEBINARIGNITION){
         if ( window.WEBINARIGNITION.current_webinar_page === 'thank_you' || window.WEBINARIGNITION.current_webinar_page === 'countdown' ) {
-            // Thank-you: expanded countdown (D/H/M/S blocks). Compact "3 01:56:30" is one long line; TY pages
-            // may use theme templates without .wi-ty-gb__shell / wi-ty-gb-page (e.g. page-webinar-registration).
+            // Thank-you countdown (D/H/M/S blocks), server-rendered and ticked by the
+            // shared wi-event-countdown engine. This block only wires the expiry reaction.
             var isThankYouCd = window.WEBINARIGNITION.current_webinar_page === 'thank_you';
             var WI_TY_CD_STORAGE_KEY = 'wi_ty_cd_v1';
             var $tyCdRoot = $('.tyCountdown[data-wi-ty-server-unix]').first();
@@ -86,7 +79,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 && String(webinarData.webinarSwitch || '') === 'live'
                 && !wiTyIsEvergreenCalendar;
             var isPreviewTy = window.location.search.indexOf('preview=true') !== -1
-                || webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1';
+                || webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1'
+                || (function () {
+                    try {
+                        var _lid = new URLSearchParams(window.location.search).get('lid') || '';
+                        return _lid === '11111' || _lid === '[lead_id]';
+                    } catch (eLidPrev) {
+                        return false;
+                    }
+                })();
             if (isPreviewTy && $('#webinarBTNNN').length) {
                 // Evergreen TY preview: keep the fast "join" preview (no real per-lead slot).
                 // LIVE TY preview: show the real countdown when Tab1 has a fixed start (clear date/time in webinarData).
@@ -132,7 +133,16 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         var wiTyFbPreview = window.location.search.indexOf('preview=true') !== -1
                             || (window.webinarData && (window.webinarData.is_preview === true || window.webinarData.is_preview === 1 || window.webinarData.is_preview === '1'));
+                        if (!wiTyFbPreview) {
+                            try {
+                                var _fbLid = new URLSearchParams(window.location.search).get('lid') || '';
+                                wiTyFbPreview = _fbLid === '11111' || _fbLid === '[lead_id]';
+                            } catch (eFbLid) {}
+                        }
                         if (wiTyFbPreview) {
+                            if (typeof wiTyShowIgnoredRedirectToast === 'function') {
+                                wiTyShowIgnoredRedirectToast('live');
+                            }
                             return;
                         }
                         var urls = (window.webinarData && window.webinarData.masterSwitchUrls) || {};
@@ -143,58 +153,52 @@ document.addEventListener('DOMContentLoaded', function() {
                     }, 3500);
                 }
             } else {
-            var wiTyServerUnix = 0;
-            var wiTyTargetUnix = 0;
-            if ($tyCdRoot.length) {
-                wiTyServerUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
-                wiTyTargetUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
-            }
-            // Thank-you: use PHP anchor unix (WiEventSchedule::ty_countdown_anchor_unix) so every client
-            // counts down to the same instant; UTCDate+tzOffset can differ from IANA rules (DST).
-            var wiTyUseAnchorUntil = isThankYouCd && !isNaN(wiTyTargetUnix) && wiTyTargetUnix > 0;
-            var cdOpts = {
-                until: wiTyUseAnchorUntil
-                    ? new Date(wiTyTargetUnix * 1000)
-                    : $.wi_countdown.UTCDate(tzOffset, exYear, exMonth, exDay, exHr, exMin, exSec),
-                wiUntilUtcEpoch: wiTyUseAnchorUntil,
-                onExpiry: webinarignition_expired_cd,
-                alwaysExpire: true,
-                format: 'dHMS',
-                compact: !isThankYouCd
-            };
-            if (isThankYouCd) {
-                if (webinarData.labels && webinarData.labels.length) {
-                    cdOpts.labels = webinarData.labels;
+                // The countdown is now server-rendered into #defaultCountdown (days/hours/minutes/
+                // seconds boxes) and ticked by the shared wi-event-countdown engine — the old
+                // jquery-countdown plugin is gone. This branch only reacts when the engine reaches
+                // zero (event 'wi-countdown-zero') or when the target is already in the past
+                // (the old plugin's alwaysExpire fired onExpiry instantly in that case).
+                var wiTyServerUnix = 0;
+                var wiTyTargetUnix = 0;
+                if ($tyCdRoot.length) {
+                    wiTyServerUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
+                    wiTyTargetUnix = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
                 }
-                if (webinarData.labels1 && webinarData.labels1.length) {
-                    cdOpts.labels1 = webinarData.labels1;
+                var $wiTyEngineCd = $('#defaultCountdown').filter('[data-wi-cd-target-unix]');
+                if (!$wiTyEngineCd.length) {
+                    $wiTyEngineCd = $('#defaultCountdown').find('[data-wi-cd-target-unix]').first();
                 }
-            } else {
-                cdOpts.compactLabels = ['', '', '', ''];
-            }
-            if (!isNaN(wiTyServerUnix) && wiTyServerUnix > 0) {
-                cdOpts.serverSync = function () {
-                    return new Date(wiTyServerUnix * 1000);
-                };
-            }
-            var exY = parseInt(String(exYear), 10);
-                var wiTyCdLooksValid = !(isNaN(exY) || exY < 1970 || exY > 2100);
-                if (!(isThankYouCd && !wiTyCdLooksValid) && $('#defaultCountdown').length) {
-                    $('#defaultCountdown').wi_countdown(cdOpts);
-                    if (isThankYouCd && window.sessionStorage && typeof window.JSON !== 'undefined' && $tyCdRoot.length) {
-                        try {
-                            var trSt = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
-                            var srvSt = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
-                            if (!isNaN(trSt) && trSt > 0) {
-                                sessionStorage.setItem(WI_TY_CD_STORAGE_KEY, JSON.stringify({
-                                    w: String(webinarData.webinarId || webinarData.webinar_id || ''),
-                                    l: String(webinarData.leadId || webinarData.lead_id || ''),
-                                    t: trSt,
-                                    s: (!isNaN(srvSt) && srvSt > 0) ? srvSt : 0
-                                }));
-                            }
-                        } catch (eTyCd3) {}
+                if ($wiTyEngineCd.length) {
+                    var wiTyEngineTarget = parseInt(String($wiTyEngineCd.attr('data-wi-cd-target-unix') || '0'), 10);
+                    var wiTyEngineServer = parseInt(String($wiTyEngineCd.attr('data-wi-cd-server-unix') || '0'), 10);
+                    if (!isNaN(wiTyEngineTarget) && wiTyEngineTarget > 0) {
+                        var wiTyAlreadyExpired = !isNaN(wiTyEngineServer) && wiTyEngineServer > 0
+                            ? wiTyEngineServer >= wiTyEngineTarget
+                            : (Math.round(Date.now() / 1000) >= wiTyEngineTarget);
+                        if (wiTyAlreadyExpired) {
+                            setTimeout(function () {
+                                webinarignition_expired_cd();
+                            }, 0);
+                        } else {
+                            $wiTyEngineCd.one('wi-countdown-zero', function () {
+                                webinarignition_expired_cd();
+                            });
+                        }
                     }
+                }
+                if (isThankYouCd && window.sessionStorage && typeof window.JSON !== 'undefined' && $tyCdRoot.length) {
+                    try {
+                        var trSt = parseInt(String($tyCdRoot.attr('data-wi-ty-target-unix') || ''), 10);
+                        var srvSt = parseInt(String($tyCdRoot.attr('data-wi-ty-server-unix') || ''), 10);
+                        if (!isNaN(trSt) && trSt > 0) {
+                            sessionStorage.setItem(WI_TY_CD_STORAGE_KEY, JSON.stringify({
+                                w: String(webinarData.webinarId || webinarData.webinar_id || ''),
+                                l: String(webinarData.leadId || webinarData.lead_id || ''),
+                                t: trSt,
+                                s: (!isNaN(srvSt) && srvSt > 0) ? srvSt : 0
+                            }));
+                        }
+                    } catch (eTyCd3) {}
                 }
             }
         }
@@ -268,11 +272,37 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 	}
 
+	function wiTyShowIgnoredRedirectToast(status) {
+		var messages = {
+			countdown: 'Redirect impulse to the thank-you page. Ignored.',
+			live: 'Redirect impulse to the live room. Ignored.',
+			replay: 'Redirect impulse to the replay. Ignored.',
+			closed: 'Redirect impulse to the closed page. Ignored.'
+		};
+		var message = messages[String(status || '').toLowerCase()] || 'Redirect impulse ignored.';
+		$('.wi-ms-preview-toast').remove();
+		var toast = $('<div class="wi-ms-preview-toast" style="position:fixed;top:20px;right:20px;background:#2196f3;color:#fff;padding:12px 20px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.2);z-index:10000;font-size:14px;max-width:300px;word-wrap:break-word;"></div>');
+		toast.text(message);
+		$('body').append(toast);
+		setTimeout(function () {
+			toast.fadeOut(300, function () {
+				toast.remove();
+			});
+		}, 4000);
+	}
+
 	function wiTyApplyMasterSwitchLive() {
 		var onTySurface = /[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search);
 		var isPreviewTy = window.location.search.indexOf('preview=true') !== -1
 			|| webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1';
+		if (!isPreviewTy) {
+			try {
+				var _tyLid = new URLSearchParams(window.location.search).get('lid') || '';
+				isPreviewTy = _tyLid === '11111' || _tyLid === '[lead_id]';
+			} catch (eTyLid) {}
+		}
 		if (onTySurface && isPreviewTy) {
+			wiTyShowIgnoredRedirectToast('live');
 			$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown').hide();
 			$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled').css('pointer-events', '');
 			if ($('#webinarBTNNN').length) {
@@ -421,6 +451,38 @@ document.addEventListener('DOMContentLoaded', function() {
 			// Phone Number
 			var $PHONE = $("#optPhone").val();
 
+			// intl-tel-input v29 (2026-09-07): the SMS opt-in phone field is enhanced like the
+			// registration field. Normalise to E.164 so the reminder/SMS/CRM gets one clean
+			// international format; an unparseable number is blocked with a plain-language
+			// message instead of silently storing garbage (§15). No instance (no JS/lib) →
+			// legacy behaviour unchanged.
+			var phoneInputEl = document.getElementById('optPhone');
+			if (phoneInputEl && $PHONE !== '' && typeof window.intlTelInput === 'function') {
+				var phoneIti = null;
+				try {
+					phoneIti = window.intlTelInput.getInstance(phoneInputEl);
+				} catch (phoneItiErr) {
+					phoneIti = null;
+				}
+				if (phoneIti) {
+					var phoneValid = false;
+					try {
+						phoneValid = phoneIti.isValidNumber();
+					} catch (phoneValErr) {
+						phoneValid = false;
+					}
+					if (!phoneValid) {
+						alert("Please check your phone number and try again.");
+						return false;
+					}
+					try {
+						$PHONE = phoneIti.getNumber(); // E.164
+					} catch (phoneE164Err) {
+						// keep raw value, never block the reminder request
+					}
+				}
+			}
+
 			// Post & Save & Reveal
 			var data;
 			if (webinarData.isAuto) {
@@ -491,11 +553,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    if ('evergreen' === webinarData.webinarType) { 
-        if (webinarData.webinar && webinarData.webinar.auto_action === "time" && 
-            ( ( webinarData.webinar.webinar_iframe_source ) || ( webinarData.webinar.auto_video_url ) ) 
+    if ('evergreen' === webinarData.webinarType) {
+        // P121: the YouTube evergreen player schedules CTAs itself once actually playing
+        // (wi_player_play, handled below) via the accurate wiRegisterExternalVideoTimeSource
+        // bridge — do not also schedule the wall-clock fallback immediately here.
+        var wiIsYoutubeEvergreen = !!(webinarData.webinar && webinarData.webinar.webinar_source_toggle === 'youtube');
+        if (!wiIsYoutubeEvergreen && webinarData.webinar && webinarData.webinar.auto_action === "time" &&
+            ( ( webinarData.webinar.webinar_iframe_source ) || ( webinarData.webinar.auto_video_url ) )
            ) {
-            if ( ! shouldUseVideojs( webinarData.webinar ) ) { 
+            if ( ! shouldUseVideojs( webinarData.webinar ) ) {
                 if (
                     (additional_autoactions && additional_autoactions.length)
                 ) {
@@ -551,6 +617,19 @@ document.addEventListener('DOMContentLoaded', function() {
             }, currentTime, isPaused, videoDuration]);
         });
     }
+
+    // P121: bridge so a player without a videojs/#autoReplay DOM element (e.g. the evergreen
+    // YouTube IFrame API player) can still drive the SAME CTA timing engine as the MP4 player.
+    // Call once the player is ready; scheduleAdditionalAutoactions() below polls these getters
+    // instead of falling back to the wall-clock-only interval used for plain iframe embeds.
+    function wiRegisterExternalVideoTimeSource(getCurrentTimeFn, getPausedFn, getDurationFn) {
+        window.wiExternalVideoTimeSource = {
+            getCurrentTime: getCurrentTimeFn,
+            getPaused: getPausedFn,
+            getDuration: getDurationFn
+        };
+    }
+    window.wiRegisterExternalVideoTimeSource = wiRegisterExternalVideoTimeSource;
 
     function scheduleAdditionalAutoactions() {
         if (!additional_autoactions || !additional_autoactions.length) {
@@ -612,6 +691,43 @@ document.addEventListener('DOMContentLoaded', function() {
             wiPlayer.onended = function() {
                 $(document.body).trigger('wi_video_ended');
             };
+            return;
+        }
+
+        // P121: evergreen YouTube (or any other player wired via wiRegisterExternalVideoTimeSource)
+        // — poll the real player position instead of a wall-clock interval. If a YouTube ad pauses
+        // playback, getCurrentTime() simply stops advancing, so CTAs correctly wait instead of
+        // firing on a schedule that ignores the ad.
+        if (window.wiExternalVideoTimeSource && typeof window.wiExternalVideoTimeSource.getCurrentTime === 'function') {
+            wiAdditionalAutoactionsScheduled = true;
+            var wiExtSource = window.wiExternalVideoTimeSource;
+            var wiExtStarted = false;
+            var wiExtEndedFired = false;
+            var wiExtPollTimer = setInterval(function() {
+                var wiExtTime;
+                var wiExtPaused = false;
+                var wiExtDuration = 0;
+                try {
+                    wiExtTime = wiExtSource.getCurrentTime();
+                    wiExtPaused = (typeof wiExtSource.getPaused === 'function') ? !!wiExtSource.getPaused() : false;
+                    wiExtDuration = (typeof wiExtSource.getDuration === 'function') ? wiExtSource.getDuration() : 0;
+                } catch (e) {
+                    return;
+                }
+                if (typeof wiExtTime !== 'number' || isNaN(wiExtTime)) {
+                    return;
+                }
+                if (!wiExtStarted) {
+                    wiExtStarted = true;
+                    $(document.body).trigger('wi_video_replay');
+                }
+                wiTriggerAutoactionTimeupdate(wiExtTime, wiExtPaused, wiExtDuration);
+                if (!wiExtEndedFired && wiExtDuration > 0 && wiExtTime >= (wiExtDuration - 0.5)) {
+                    wiExtEndedFired = true;
+                    clearInterval(wiExtPollTimer);
+                    $(document.body).trigger('wi_video_ended');
+                }
+            }, 500);
             return;
         }
 
@@ -712,6 +828,17 @@ document.addEventListener('DOMContentLoaded', function() {
         return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
     }
 
+    /* Das Teleprompter-Panel des Hosts (#wiPrompterRoomBody) bringt seine eigenen Bedienelemente
+       mit (Schliessen-×, Load launch kit, Prev/Trigger/Next). Deren native Space-Aktivierung darf
+       die Video-Tastensperre nicht schlucken: gemessen 2026-09-17 (Host-Room, YouTube) kam auf
+       fokussiertem #wiPrompterClose mit Space KEIN keydown bis document durch, kein click, das
+       Panel blieb offen — Enter ging. Die Sperre bleibt für alles ausserhalb des Panels genau wie
+       vorher (Gegenprobe: Space mit Fokus auf der Seite bleibt preventDefault + kein Scroll).
+       Dieselbe Ausnahme steht in assets/webinarignition-cta-live-frontend-a312.js#blockMediaKeys. */
+    function wiIsPrompterPanelTarget(target) {
+        return !!(target && target.closest && target.closest('#wiPrompterRoomBody'));
+    }
+
     function wiIsMediaKeyEvent(e) {
         return (
             e.code === 'Space' || e.key === ' ' ||
@@ -725,7 +852,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!wiMediaKeysBlocked) {
             return;
         }
-        if (wiIsTypingTarget(e.target)) {
+        if (wiIsTypingTarget(e.target) || wiIsPrompterPanelTarget(e.target)) {
             return;
         }
         if (wiIsMediaKeyEvent(e)) {
@@ -803,6 +930,215 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 })();
 
+/*
+ * Master-switch bootstrap (moved here from the removed third-party jquery-countdown
+ * asset, where it had lived as a WI patch): TY / countdown / closed / replay pages
+ * watch the host master switch via the Node relay (socket.io) and fall back to
+ * polling admin-ajax when the relay is unreachable. The host switch flips the
+ * participant page live / to replay / etc. while it is open.
+ */
+(function ($) {
+	if (typeof window.wiMsBootstrapMasterSwitchListener === 'function') {
+		return;
+	}
+	window.wiMsBootstrapMasterSwitchListener = function () {
+		var webinarData = window.webinarData;
+		if (!webinarData || typeof webinarData !== 'object') {
+			return false;
+		}
+		if (window.wiMsMasterSwitchBootstrapped) {
+			return true;
+		}
+		var wiMsTyPage = ['thank_you', 'countdown', 'closed', 'replay', 'replay_page'].indexOf(String(webinarData.currentPage || '')) !== -1;
+		if (!wiMsTyPage && window.WEBINARIGNITION && WEBINARIGNITION.current_webinar_page) {
+			wiMsTyPage = ['thank_you', 'countdown', 'closed', 'replay', 'replay_page'].indexOf(String(WEBINARIGNITION.current_webinar_page)) !== -1;
+		}
+		var wiMsLiveDeepLink = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search) && /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+		var wiMsIsEvergreen = String(webinarData.webinarDate || webinarData.webinar_date || '') === 'AUTO'
+			|| webinarData.isAuto === true || webinarData.isAuto === 1 || webinarData.isAuto === '1';
+		if (webinarData && (wiMsTyPage || wiMsLiveDeepLink) && !wiMsIsEvergreen && !webinarData.is_preview) {
+				var wiMasterSwitchFallbackTimer = null;
+				function wiNormalizeUrlForCompare(url) {
+						try {
+								var u = new URL(String(url || ''), window.location.origin);
+								return (u.origin + u.pathname + u.search).replace(/\/$/, '');
+						} catch (e) {
+								return String(url || '').replace(/\/$/, '');
+						}
+				}
+				function redirectFromMasterSwitchStatus(status) {
+						var wiMsTyPreview = window.location.search.indexOf('preview=true') !== -1
+							|| (webinarData && (webinarData.is_preview === true || webinarData.is_preview === 1 || webinarData.is_preview === '1'));
+						if (/[?&](?:thankyou|confirmed)(?:&|$)/i.test(window.location.search) && wiMsTyPreview) {
+							return;
+						}
+						var normalized = String(status || '').toLowerCase();
+						var urls = webinarData.masterSwitchUrls || {};
+						var target = urls[normalized] || (normalized === 'live' ? (webinarData.liveUrl || $("#webbyURL").val() || $("#webinarBTNNN").attr('href') || '') : '');
+						if (!target) {
+							return;
+						}
+						var currentNorm = wiNormalizeUrlForCompare(window.location.href);
+						var targetNorm = wiNormalizeUrlForCompare(target);
+						if (normalized === 'live' && targetNorm === currentNorm) {
+							var wiMsLiveUrl = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search) && /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+														if (wiMsLiveUrl) {
+							if (/[?&]wi_ms=/.test(window.location.search) || sessionStorage.getItem('wiMsLiveRoomReloadDone') === '1') {
+								if (typeof webinarignition_reveal_live_join_button === 'function') {
+									webinarignition_reveal_live_join_button(true);
+								}
+								$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown .wi-ty-countdown-headline').hide();
+								$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled');
+								return;
+							}
+							sessionStorage.setItem('wiMsLiveRoomReloadDone', '1');
+							if (typeof window.wiMsForceLiveRoomReload === 'function') {
+								window.wiMsForceLiveRoomReload();
+							}
+							return;
+						}
+							if (typeof webinarignition_reveal_live_join_button === 'function') {
+								webinarignition_reveal_live_join_button(true);
+							}
+							$('#wiTyCountdownPanel, #defaultCountdown, .tyCountdown .wi-ty-countdown-headline').hide();
+							$('.wi-ty-host-waiting').removeClass('wi-ty-host-waiting disabled');
+							return;
+						}
+						if (targetNorm === currentNorm) {
+							return;
+						}
+						window.location.href = target;
+				}
+				function checkMasterSwitchStatus() {
+						var ajaxurl = (window.MyAjax && window.MyAjax.ajaxurl) || webinarData.ajaxurl || webinarData.admin_ajax_url;
+						var security = webinarData.nonce || webinarData.security;
+						var wid = webinarData.webinarId || webinarData.webinar_id;
+						if (!ajaxurl || !security || !wid) {
+								return;
+						}
+						var data = {
+								action: 'webinarignition_get_master_switch_status',
+								security: security,
+								id: wid
+						};
+						$.post(ajaxurl, data, function (results) {
+								redirectFromMasterSwitchStatus(results["webinar_switch_status"]);
+						});
+				}
+				function startMasterSwitchFallbackPolling() {
+						checkMasterSwitchStatus();
+						if (!wiMasterSwitchFallbackTimer) {
+								wiMasterSwitchFallbackTimer = setInterval(checkMasterSwitchStatus, 5000);
+						}
+				}
+				function stopMasterSwitchFallbackPolling() {
+						if (wiMasterSwitchFallbackTimer) {
+								clearInterval(wiMasterSwitchFallbackTimer);
+								wiMasterSwitchFallbackTimer = null;
+						}
+				}
+				function normalizeMasterSwitchPayload(data) {
+						if (data && typeof data === 'object' && data.data && typeof data.data === 'object') {
+								return jQuery.extend({}, data, data.data, data.data.data && typeof data.data.data === 'object' ? data.data.data : {});
+						}
+						return data;
+				}
+				function wiMsIsMasterSwitchPayload(payload) {
+					if (!payload || typeof payload !== 'object') {
+						return false;
+					}
+					var action = String(payload.action || payload.kind || '').toLowerCase();
+					if (action === 'webinar_status_updated' || action === 'master_switch_status_updated') {
+						return true;
+					}
+					return !!(payload.webinar_switch_status || payload.webinar_switch || payload.status);
+				}
+				function handleMasterSwitchPayload(data) {
+						var payload = normalizeMasterSwitchPayload(data);
+						if (!wiMsIsMasterSwitchPayload(payload)) {
+						return false;
+					}
+					var expectedSk = String(webinarData.siteKey || webinarData.site_key || '');
+					if (expectedSk && payload.site_key !== undefined && String(payload.site_key) !== expectedSk) {
+							return false;
+						}
+					var payloadWid = String(payload.webinar_id || payload.webinarId || payload.id || '').replace(/^webinarID-/i, '');
+					var localWid = String(webinarData.webinarId || webinarData.webinar_id || '');
+					if (!payload || (payloadWid && localWid && payloadWid !== localWid)) {
+								return false;
+						}
+						var status = payload.webinar_switch_status || payload.webinar_switch || payload.status || '';
+						if (!status) {
+								return false;
+						}
+						if (webinarData) {
+								webinarData.webinarSwitch = status;
+						}
+						redirectFromMasterSwitchStatus(status);
+						return true;
+				}
+				function startNodeMasterSwitchListener() {
+						if (!webinarData.enableThirdPartyServer || !webinarData.nodeSocketBaseUrl || !webinarData.socketIoScriptUrl) {
+								startMasterSwitchFallbackPolling();
+								return;
+						}
+						function connect() {
+								if (typeof io === 'undefined') {
+										startMasterSwitchFallbackPolling();
+										return;
+								}
+								var socketConnected = false;
+								var masterSwitchEventSeen = false;
+								var socketToken = webinarData.nodeSocketToken || '';
+								var socket = io(webinarData.nodeSocketBaseUrl, {
+										transports: ['websocket', 'polling'],
+										upgrade: true,
+										timeout: 20000,
+										reconnection: true,
+										auth: socketToken ? { token: socketToken } : {}
+								});
+								socket.on('connect', function () {
+										socketConnected = true;
+										var joinPayload = { webinar_id: webinarData.webinarId };
+										if (webinarData.siteKey || webinarData.site_key) {
+											joinPayload.site_key = webinarData.siteKey || webinarData.site_key;
+										}
+										socket.emit('join_ms_room', joinPayload);
+								});
+								socket.on('cta_updated', function (data) {
+										masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+								});
+								socket.on('questions_refresh', function (data) {
+										masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+								});
+								socket.on('webinar_status_updated', function (data) {
+										masterSwitchEventSeen = handleMasterSwitchPayload(data) || masterSwitchEventSeen;
+								});
+								socket.on('connect_error', startMasterSwitchFallbackPolling);
+								socket.on('reconnect_failed', startMasterSwitchFallbackPolling);
+								setTimeout(function () {
+										if (!socketConnected) {
+												startMasterSwitchFallbackPolling();
+										}
+								}, 10000);
+						}
+						if (typeof io !== 'undefined') {
+								connect();
+								return;
+						}
+						jQuery.getScript(webinarData.socketIoScriptUrl).done(connect).fail(startMasterSwitchFallbackPolling);
+				}
+				startNodeMasterSwitchListener();
+		}
+		window.wiMsMasterSwitchBootstrapped = true;
+		return true;
+	};
+})(jQuery);
+
+/*
+ * TY login reload + master-switch bootstrap scheduling (moved here from the
+ * removed jquery-countdown file, where a document-ready handler ran it).
+ */
 (function ($) {
 	function wiMsTryBootstrapFromAfterFooter() {
 		if (typeof window.wiMsBootstrapMasterSwitchListener === 'function') {
@@ -810,7 +1146,25 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 	}
 	$(function () {
+		var webinarData = window.webinarData;
+		var wiMsSkipTyLoginReload = /[?&]live(?:=1)?(?:&|$)/i.test(window.location.search)
+			&& /[?&]webinar(?:=1)?(?:&|$)/i.test(window.location.search);
+		if (webinarData && typeof webinarData === 'object' && webinarData.currentPage == 'thank_you'
+				&& !sessionStorage.getItem('reloadedAfterLogin') && !wiMsSkipTyLoginReload) {
+			sessionStorage.setItem('reloadedAfterLogin', '1');
+			window.location.reload();
+		}
 		wiMsTryBootstrapFromAfterFooter();
+		if (typeof window.wiMsMasterSwitchBootstrapped === 'undefined') {
+			var wiMsAttempts = 0;
+			var wiMsTimer = setInterval(function () {
+				wiMsAttempts += 1;
+				wiMsTryBootstrapFromAfterFooter();
+				if (window.wiMsMasterSwitchBootstrapped || wiMsAttempts >= 48) {
+					clearInterval(wiMsTimer);
+				}
+			}, 250);
+		}
 	});
 	$(window).on('load', wiMsTryBootstrapFromAfterFooter);
 })(jQuery);

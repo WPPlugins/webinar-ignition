@@ -7,10 +7,8 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  */
 	$_wi_part_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
 	switch_to_locale( $_wi_part_locale );
-	unload_textdomain( 'webinar-ignition' );
-	$_wi_part_mo = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_mofile_for_locale( $_wi_part_locale ) : WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $_wi_part_locale . '.mo';
-	if ( $_wi_part_mo && is_readable( $_wi_part_mo ) ) {
-		load_textdomain( 'webinar-ignition', $_wi_part_mo );
+	if ( class_exists( 'WebinarignitionManager' ) ) {
+		WebinarignitionManager::webinarignition_load_participant_textdomain( $_wi_part_locale );
 	}
 ?>
 

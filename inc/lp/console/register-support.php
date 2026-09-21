@@ -110,7 +110,7 @@
 
 				<p class="registerSupport_row">
 					<button id="registerSupport_button" type="button" class="button radius success">
-						<i class="icon-save"></i> <?php esc_html_e( 'Register', 'webinar-ignition' ); ?>
+						<?php echo wi_fa3_icon( 'save' ); ?> <?php esc_html_e( 'Register', 'webinar-ignition' ); ?>
 					</button>
 				</p>
 			</form>

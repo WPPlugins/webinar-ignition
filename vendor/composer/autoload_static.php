@@ -18,10 +18,6 @@ class ComposerStaticInit2b52b7eb083f7c6666aae91a8574f52a
     );
 
     public static $prefixDirsPsr4 = array (
-        'Stripe\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/stripe/stripe-php/lib',
-        ),
         'PHPCSStandards\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\' =>
         array (
             0 => __DIR__ . '/..' . '/dealerdirect/phpcodesniffer-composer-installer/src',

@@ -404,7 +404,9 @@
 
 })( jQuery );
 
-document.addEventListener('DOMContentLoaded', async function() {
+// Wird erst nach DCL geladen, darf die Accordion-Initialisierung nicht verpassen:
+// lazy registrieren (siehe Ende der Funktion).
+async function wiAdminCustomInit() {
     const accordions = document.querySelectorAll('.wi_accordeon_section');
 
 
@@ -677,6 +679,17 @@ document.addEventListener('DOMContentLoaded', async function() {
 	};
 
 	const applyRolesBtn = document.getElementById("wi-100ms-apply-suggested-roles");
+	const roomsListEl = document.getElementById("wi-100ms-language-rooms-list");
+	const wi100msMaxRooms = (function () {
+		let n =
+			typeof wi_admin_100ms_ajax !== "undefined" && wi_admin_100ms_ajax
+				? parseInt(wi_admin_100ms_ajax.max_rooms, 10)
+				: 0;
+		if ((!n || n < 1) && roomsListEl) {
+			n = parseInt(roomsListEl.getAttribute("data-max-rooms"), 10) || 0;
+		}
+		return n > 0 ? n : 24;
+	})();
 	let wi100msSuggestedStreams = [];
 	let wi100msSuggestedAdminRole = "host";
 	let wi100msRolesByName = {};
@@ -707,6 +720,14 @@ document.addEventListener('DOMContentLoaded', async function() {
 
 	const get100msToken = function () {
 		return tokInput ? String(tokInput.value || "").trim() : "";
+	};
+
+	const has100msAppCredentials = function () {
+		return (
+			typeof wi_admin_100ms_ajax !== "undefined" &&
+			wi_admin_100ms_ajax &&
+			!!wi_admin_100ms_ajax.has_app_credentials
+		);
 	};
 
 	const getCachedTemplateDetails = function (templateId) {
@@ -762,7 +783,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 						? hmsI18n.mode_webinar || "Webinar-style"
 						: hmsI18n.mode_unknown || "Unknown style";
 			insightsModeLine.textContent =
-				(hmsI18n.template_mode_line || "Template: %1$s — detected: %2$s")
+				(hmsI18n.template_mode_line || "Template: %1$s, detected: %2$s")
 					.replace("%1$s", name)
 					.replace("%2$s", modeLabel);
 		}
@@ -849,7 +870,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 		const body = new URLSearchParams();
 		body.append("action", "wi_100ms_fetch_template_details");
 		body.append("security", nonce100);
-		body.append("management_token", token);
+		if (token) {
+			body.append("management_token", token);
+		}
 		body.append("template_id", templateId);
 		const webinarIdInput = document.querySelector('input[name="id"]');
 		if (webinarIdInput && webinarIdInput.value) {
@@ -903,9 +926,10 @@ document.addEventListener('DOMContentLoaded', async function() {
 			return;
 		}
 		wi100msSuggestedStreams.forEach(function (stream, index) {
-			if (index > 3) {
+			if (index >= wi100msMaxRooms) {
 				return;
 			}
+			ensureLanguageRow(index);
 			const labelInput = document.querySelector(
 				'input[name="wi_100ms_language_streams[' + index + '][label]"]'
 			);
@@ -948,12 +972,20 @@ document.addEventListener('DOMContentLoaded', async function() {
 
 	const roomSwitcherCheckbox = document.getElementById("wi_100ms_multilingual_enabled");
 	const roomSwitcherPanels = document.querySelectorAll(".wi-100ms-room-switcher-panel");
+	let wi100msRoomsReadyUi = false;
 	const syncRoomSwitcherStreamSection = function () {
 		const enabled = !roomSwitcherCheckbox || roomSwitcherCheckbox.checked;
 		roomSwitcherPanels.forEach(function (panel) {
-			panel.style.display = enabled ? "" : "none";
+			if (panel.id === "wi-100ms-create-rooms-section" && wi100msRoomsReadyUi) {
+				panel.style.display = "none";
+			} else {
+				panel.style.display = enabled ? "" : "none";
+			}
 			panel.setAttribute("aria-hidden", enabled ? "false" : "true");
 		});
+		if (applyRolesBtn && wi100msRoomsReadyUi) {
+			applyRolesBtn.style.display = "none";
+		}
 	};
 	if (roomSwitcherCheckbox) {
 		roomSwitcherCheckbox.addEventListener("change", syncRoomSwitcherStreamSection);
@@ -977,12 +1009,23 @@ document.addEventListener('DOMContentLoaded', async function() {
 	if (loadTBtn && tplSel && ajaxBase) {
 		loadTBtn.addEventListener("click", async function () {
 			const token = get100msToken();
-			if (!token) {
+			if (!token && !has100msAppCredentials()) {
 				setTemplatesStatusText(
 					typeof webinarignitionTranslations !== "undefined"
 						? webinarignitionTranslations.someWrong || "Paste token first."
 						: "Paste token first."
 				);
+				return;
+			}
+			// P91 #A1071: only hit the 100ms API when the JWT is not already expired.
+			if (token && decodeTokenExp(token).expired && !has100msAppCredentials()) {
+				updateTokenExpBadge();
+				setTemplatesStatusTokenExpired({
+					developer_url:
+						typeof wi_admin_100ms_ajax !== "undefined" && wi_admin_100ms_ajax
+							? wi_admin_100ms_ajax.developer_url
+							: undefined,
+				});
 				return;
 			}
 			loadTBtn.disabled = true;
@@ -991,7 +1034,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 				const body = new URLSearchParams();
 				body.append("action", "wi_100ms_fetch_templates");
 				body.append("security", nonce100);
-				body.append("management_token", token);
+				if (token) {
+					body.append("management_token", token);
+				}
 				const res = await fetch(ajaxBase, {
 					method: "POST",
 					headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
@@ -1049,5 +1094,592 @@ document.addEventListener('DOMContentLoaded', async function() {
 			}
 		});
 	}
-});
 
+	// --------------------------------------------------------------------------
+	// P91 #A1071 :: 100ms Admin UX (local tabs, token exp badge, inline rooms).
+	// --------------------------------------------------------------------------
+
+	const integrationRoot = document.getElementById("wi_100_ms_integration");
+
+	// --- Local tabs (Status | Setup | Rooms) --------------------------------
+	if (integrationRoot) {
+		const tabButtons = integrationRoot.querySelectorAll(".wi-100ms-localtab");
+		const tabPanels = integrationRoot.querySelectorAll(".wi-100ms-localtab-panel");
+		const activateTab = function (name) {
+			tabButtons.forEach(function (btn) {
+				btn.classList.toggle("is-active", btn.getAttribute("data-wi-100ms-tab") === name);
+			});
+			tabPanels.forEach(function (panel) {
+				panel.classList.toggle("is-active", panel.getAttribute("data-wi-100ms-panel") === name);
+			});
+		};
+		tabButtons.forEach(function (btn) {
+			btn.addEventListener("click", function () {
+				activateTab(btn.getAttribute("data-wi-100ms-tab"));
+			});
+		});
+	}
+
+	// --- Token exp badge (client-side JWT decode) ---------------------------
+	const decodeTokenExp = function (token) {
+		token = String(token || "").trim();
+		if (!token) {
+			return { hasToken: false, exp: null, expired: true };
+		}
+		const parts = token.split(".");
+		if (parts.length < 2) {
+			return { hasToken: true, exp: null, expired: false };
+		}
+		try {
+			const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
+			const payload = JSON.parse(json);
+			if (payload && payload.exp) {
+				const exp = parseInt(payload.exp, 10);
+				return { hasToken: true, exp: exp, expired: exp * 1000 < Date.now() };
+			}
+		} catch (e) {
+			// Not a decodable JWT: treat as no-exp (mirrors server behaviour).
+		}
+		return { hasToken: true, exp: null, expired: false };
+	};
+	const isTokenExpiredClient = function () {
+		return decodeTokenExp(get100msToken()).expired;
+	};
+	const expBadge = document.getElementById("wi-100ms-token-exp-badge");
+	const updateTokenExpBadge = function () {
+		if (!expBadge) {
+			return;
+		}
+		const meta = decodeTokenExp(get100msToken());
+		if (!meta.hasToken) {
+			expBadge.textContent = "";
+			expBadge.style.color = "";
+			return;
+		}
+		if (meta.expired) {
+			expBadge.textContent =
+				hmsI18n.token_expired_badge ||
+				"Token expired. Paste a fresh token to load templates or create rooms.";
+			expBadge.style.color = "#b32d2e";
+			return;
+		}
+		if (meta.exp) {
+			const d = new Date(meta.exp * 1000);
+			const tpl = hmsI18n.token_valid_until || "Token valid until %s.";
+			expBadge.textContent = tpl.replace("%s", d.toLocaleString());
+			expBadge.style.color = "#1a7f37";
+			return;
+		}
+		expBadge.textContent = hmsI18n.token_no_exp || "Token has no expiry date.";
+		expBadge.style.color = "#50575e";
+	};
+	if (tokInput) {
+		tokInput.addEventListener("input", updateTokenExpBadge);
+		tokInput.addEventListener("change", updateTokenExpBadge);
+	}
+	updateTokenExpBadge();
+
+	// --- Language room rows (add / remove, honour max) ----------------------
+	const roomsList = roomsListEl;
+	const addRoomBtn = document.getElementById("wi-100ms-add-language-room");
+	const addRoomAdvisory = document.getElementById("wi-100ms-add-room-advisory");
+	const softAdvisory = roomsList ? parseInt(roomsList.getAttribute("data-soft-advisory"), 10) || 12 : 12;
+	const countLanguageRows = function () {
+		return roomsList ? roomsList.querySelectorAll(".wi-100ms-language-row").length : 0;
+	};
+	const buildLanguageRow = function (index) {
+		const row = document.createElement("div");
+		row.className = "wi-100ms-language-row";
+		row.setAttribute("data-wi-100ms-row", String(index));
+		const base = "wi_100ms_language_streams[" + index + "]";
+		row.innerHTML =
+			'<div class="wi-100ms-language-default"><label>' +
+			(hmsI18n.row_default || "Default stream") +
+			'</label><input type="radio" name="wi_100ms_language_default" value="' + index + '"></div>' +
+			'<div><label>' + (hmsI18n.row_label || "Room label") + '</label>' +
+			'<input type="text" name="' + base + '[label]" value=""></div>' +
+			'<div><label>' + (hmsI18n.row_code || "Code") + '</label>' +
+			'<input type="text" name="' + base + '[language_code]" value=""></div>' +
+			'<div><label>' + (hmsI18n.row_role || "Template role (optional)") + '</label>' +
+			'<input type="text" name="' + base + '[hms_role]" value=""></div>' +
+			'<div class="wi-100ms-language-status" data-wi-100ms-status-cell="' + index + '"><label>' +
+			(hmsI18n.row_status || "Status") + '</label>' +
+			'<input type="hidden" name="' + base + '[hms_room_id]" value="">' +
+			'<span class="wi-100ms-status-ready" style="color:#1a7f37;font-weight:600;display:none;">' +
+			(hmsI18n.room_ready || "Room ready") + '</span>' +
+			'<span class="wi-100ms-status-missing"><span style="color:#b32d2e;font-weight:600;">' +
+			(hmsI18n.no_room_yet || "No room yet") + '</span></span></div>' +
+			'<div class="wi-100ms-language-remove"><button type="button" class="button-link wi-100ms-remove-language-room" style="color:#b32d2e;">' +
+			(hmsI18n.remove_room || "Remove") + '</button></div>';
+		return row;
+	};
+	function ensureLanguageRow(index) {
+		if (!roomsList) {
+			return;
+		}
+		if (document.querySelector('input[name="wi_100ms_language_streams[' + index + '][label]"]')) {
+			return;
+		}
+		const anchor = addRoomBtn ? addRoomBtn.closest("p") : null;
+		const row = buildLanguageRow(index);
+		if (anchor && anchor.parentNode === roomsList) {
+			roomsList.insertBefore(row, anchor);
+		} else {
+			roomsList.appendChild(row);
+		}
+	}
+	const updateAddRoomState = function () {
+		const count = countLanguageRows();
+		if (addRoomBtn) {
+			addRoomBtn.disabled = count >= wi100msMaxRooms;
+		}
+		if (addRoomAdvisory) {
+			if (count >= wi100msMaxRooms) {
+				addRoomAdvisory.textContent = (hmsI18n.max_rooms_reached || "Maximum number of rooms reached (%d).").replace("%d", String(wi100msMaxRooms));
+			} else if (count >= softAdvisory) {
+				addRoomAdvisory.textContent = (hmsI18n.add_room_advisory || "Around %d rooms is a practical maximum to manage live.").replace("%d", String(softAdvisory));
+			} else {
+				addRoomAdvisory.textContent = "";
+			}
+		}
+	};
+	if (addRoomBtn) {
+		addRoomBtn.addEventListener("click", function (event) {
+			event.preventDefault();
+			if (countLanguageRows() >= wi100msMaxRooms) {
+				updateAddRoomState();
+				return;
+			}
+			ensureLanguageRow(countLanguageRows());
+			updateAddRoomState();
+			wi100msRoomsReadyUi = false;
+		});
+	}
+	if (roomsList) {
+		roomsList.addEventListener("click", function (event) {
+			const btn = event.target.closest ? event.target.closest(".wi-100ms-remove-language-room") : null;
+			if (!btn) {
+				return;
+			}
+			event.preventDefault();
+			if (countLanguageRows() <= 1) {
+				return;
+			}
+			if (!window.confirm(hmsI18n.remove_confirm || "Remove this room row?")) {
+				return;
+			}
+			const row = btn.closest(".wi-100ms-language-row");
+			if (row) {
+				row.parentNode.removeChild(row);
+			}
+			updateAddRoomState();
+		});
+	}
+	updateAddRoomState();
+
+	// --- Apply-suggested / Create / Recreate visibility ---------------------
+	const createSection = document.getElementById("wi-100ms-create-rooms-section");
+	const createBtn = document.getElementById("wi-100ms-create-rooms-now");
+	const recreateBtn = document.getElementById("wi-100ms-recreate-rooms-now");
+	const createStatus = document.getElementById("wi-100ms-create-rooms-status");
+	const applyExtras = document.getElementById("wi-100ms-room-switcher-extras");
+	const setCreateVisibility = function (roomsReady) {
+		wi100msRoomsReadyUi = !!roomsReady;
+		// When every language row already has a live room, hide create/apply/recreate noise.
+		// They reappear when a row is incomplete or the host adds another room.
+		if (createBtn) {
+			createBtn.style.display = roomsReady ? "none" : "";
+		}
+		if (recreateBtn) {
+			recreateBtn.style.display = roomsReady ? "none" : "";
+		}
+		if (createSection) {
+			const switcherOn = !roomSwitcherCheckbox || roomSwitcherCheckbox.checked;
+			createSection.style.display = roomsReady || !switcherOn ? "none" : "";
+		}
+		if (applyRolesBtn) {
+			applyRolesBtn.style.display = roomsReady ? "none" : "";
+		}
+	};
+
+	const setCreateStatus = function (message, isError) {
+		if (!createStatus) {
+			return;
+		}
+		createStatus.textContent = message || "";
+		createStatus.style.color = isError ? "#b32d2e" : "#1a7f37";
+	};
+
+	const renderSaveNotices = function (notices) {
+		const box = document.getElementById("wi-100ms-save-notices");
+		if (!box) {
+			return;
+		}
+		box.innerHTML = "";
+		if (!notices) {
+			return;
+		}
+		const add = function (cls, text) {
+			const div = document.createElement("div");
+			div.className = "notice " + cls + " inline";
+			div.style.cssText = "margin:12px 0 18px;padding:12px 15px;";
+			const p = document.createElement("p");
+			p.textContent = text;
+			div.appendChild(p);
+			box.appendChild(div);
+		};
+		if (notices.token_failed) {
+			add("notice-warning", hmsI18n.notice_token_failed || "100ms rejected the management token. Paste a fresh token and create rooms again.");
+		}
+		const created = parseInt(notices.created, 10) || 0;
+		const missing = Array.isArray(notices.missing) ? notices.missing.filter(Boolean) : [];
+		if (created > 0 && !missing.length) {
+			add("notice-success", (hmsI18n.notice_created || "%d new 100ms room(s) created and codes stored.").replace("%d", String(created)));
+		} else if (missing.length) {
+			add("notice-warning", (hmsI18n.notice_missing || "Still missing a 100ms room and codes: %s.").replace("%s", missing.join(", ")));
+		}
+	};
+
+	// Expose a hydrate entry point for the save flow (admin-dashboard.js) and the inline create.
+	window.wiApply100msAdminPayload = function (payload) {
+		if (!payload || typeof payload !== "object") {
+			return;
+		}
+		const roomsRoot =
+			document.getElementById("wi-100ms-language-rooms-list") ||
+			integrationRoot ||
+			document;
+		const applyStreamStatus = function (stream) {
+			const idx = parseInt(stream.index, 10);
+			if (isNaN(idx)) {
+				return;
+			}
+			const hidden = roomsRoot.querySelector(
+				'input[name="wi_100ms_language_streams[' + idx + '][hms_room_id]"]'
+			);
+			if (hidden) {
+				hidden.value = stream.room_id || "";
+			}
+			const cell = roomsRoot.querySelector('[data-wi-100ms-status-cell="' + idx + '"]');
+			if (cell) {
+				const ready = cell.querySelector(".wi-100ms-status-ready");
+				const miss = cell.querySelector(".wi-100ms-status-missing");
+				if (ready) {
+					ready.style.display = stream.ready ? "" : "none";
+				}
+				if (miss) {
+					miss.style.display = stream.ready ? "none" : "";
+				}
+			}
+		};
+		const streams = Array.isArray(payload.streams) ? payload.streams : [];
+		streams.forEach(applyStreamStatus);
+		if (Array.isArray(payload.streams_full)) {
+			payload.streams_full.forEach(applyStreamStatus);
+		}
+		setCreateVisibility(!!payload.rooms_ready);
+		// Status pill + summary.
+		const pill = document.getElementById("wi-100ms-status-pill");
+		if (pill) {
+			pill.classList.toggle("is-ready", !!payload.rooms_ready);
+			pill.classList.toggle("is-pending", !payload.rooms_ready);
+			pill.textContent = payload.rooms_ready
+				? hmsI18n.status_ready || "Ready"
+				: hmsI18n.status_pending || "Setup needed";
+		}
+		if (payload.notices) {
+			renderSaveNotices(payload.notices);
+		}
+	};
+
+	const createRooms = async function (recreate) {
+		if (!ajaxBase) {
+			return;
+		}
+		if (isTokenExpiredClient() && !has100msAppCredentials()) {
+			updateTokenExpBadge();
+			setCreateStatus(hmsI18n.token_expired_badge || "Token expired. Paste a fresh token to load templates or create rooms.", true);
+			return;
+		}
+		const confirmMsg = recreate
+			? hmsI18n.recreate_confirm || "Recreate all 100ms rooms now? Existing room links will stop working after this."
+			: hmsI18n.create_confirm || "Create 100ms rooms and join codes now?";
+		if (!window.confirm(confirmMsg)) {
+			return;
+		}
+		const webinarIdInput = document.querySelector('input[name="id"]');
+		const webinarId = webinarIdInput ? webinarIdInput.value : "";
+		if (!webinarId) {
+			return;
+		}
+		if (createBtn) {
+			createBtn.disabled = true;
+		}
+		if (recreateBtn) {
+			recreateBtn.disabled = true;
+		}
+		setCreateStatus(hmsI18n.creating || "Creating rooms...", false);
+		try {
+			const body = new URLSearchParams();
+			body.append("action", "wi_100ms_create_room");
+			body.append("security", nonce100);
+			body.append("webinar_id", webinarId);
+			const createToken = get100msToken();
+			if (createToken) {
+				body.append("management_token", createToken);
+			}
+			body.append("recreate", recreate ? "yes" : "no");
+			// Include unsaved Add-room rows so Create can provision rooms before Save & Update.
+			body.append(
+				"wi_100ms_multilingual_enabled",
+				roomSwitcherCheckbox && roomSwitcherCheckbox.checked ? "yes" : "no"
+			);
+			const defaultRadio = document.querySelector('input[name="wi_100ms_language_default"]:checked');
+			if (defaultRadio) {
+				body.append("wi_100ms_language_default", defaultRadio.value);
+			}
+			const roomsFormRoot =
+				document.getElementById("wi-100ms-language-rooms-list") ||
+				integrationRoot ||
+				document;
+			roomsFormRoot
+				.querySelectorAll('input[name^="wi_100ms_language_streams["]')
+				.forEach(function (input) {
+					if (!input.name || input.type === "radio") {
+						return;
+					}
+					body.append(input.name, input.value || "");
+				});
+			const res = await fetch(ajaxBase, {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+				body,
+				credentials: "same-origin",
+			});
+			const json = await res.json();
+			if (!json.success) {
+				const data = json.data || {};
+				if (data.code === "token_expired") {
+					updateTokenExpBadge();
+				}
+				setCreateStatus(data.message || hmsI18n.create_failed || "Could not create rooms.", true);
+				return;
+			}
+			window.wiApply100msAdminPayload(json.data || {});
+			const createdCount = json.data && json.data.notices ? parseInt(json.data.notices.created, 10) || 0 : 0;
+			const stillMissing =
+				json.data && json.data.notices && Array.isArray(json.data.notices.missing)
+					? json.data.notices.missing.filter(Boolean)
+					: [];
+			if (stillMissing.length) {
+				setCreateStatus(
+					(hmsI18n.notice_missing || "Still missing a 100ms room and codes: %s.").replace(
+						"%s",
+						stillMissing.join(", ")
+					),
+					true
+				);
+			} else {
+				setCreateStatus(
+					createdCount > 0
+						? hmsI18n.create_done || "Rooms created."
+						: hmsI18n.create_done || "Rooms created.",
+					false
+				);
+			}
+		} catch (e) {
+			setCreateStatus(e.message || hmsI18n.create_failed || "Could not create rooms.", true);
+		} finally {
+			if (createBtn) {
+				createBtn.disabled = false;
+			}
+			if (recreateBtn) {
+				recreateBtn.disabled = false;
+			}
+		}
+	};
+	if (createBtn) {
+		createBtn.addEventListener("click", function (event) {
+			event.preventDefault();
+			createRooms(false);
+		});
+	}
+	if (recreateBtn) {
+		recreateBtn.addEventListener("click", function (event) {
+			event.preventDefault();
+			createRooms(true);
+		});
+	}
+	if (addRoomBtn) {
+		addRoomBtn.addEventListener("click", function () {
+			setCreateVisibility(false);
+		});
+	}
+
+	// Initial visibility: hide the create-missing action when every row is already live.
+	(function () {
+		if (!createSection) {
+			return;
+		}
+		let allReady = true;
+		let rowCount = 0;
+		integrationRoot &&
+			integrationRoot.querySelectorAll(".wi-100ms-language-status").forEach(function (cell) {
+				rowCount++;
+				const ready = cell.querySelector(".wi-100ms-status-ready");
+				if (!ready || ready.style.display === "none") {
+					allReady = false;
+				}
+			});
+		setCreateVisibility(rowCount > 0 && allReady);
+	})();
+}
+
+if ( document.readyState === 'loading' ) {
+	document.addEventListener( 'DOMContentLoaded', wiAdminCustomInit );
+} else {
+	wiAdminCustomInit();
+}
+
+
+// --------------------------------------------------------------------------
+// Daily.co :: create the webinar's room from the Daily settings tab.
+// --------------------------------------------------------------------------
+async function wiAdminDailyInit() {
+	const root = document.getElementById("wi_daily_integration_root");
+	const createBtn = document.getElementById("wi-daily-create-room");
+	if (!root || !createBtn) {
+		return;
+	}
+	let i18n = {};
+	if (root.dataset && root.dataset.wiDailyI18n) {
+		try {
+			i18n = JSON.parse(root.dataset.wiDailyI18n) || {};
+		} catch (e) {
+			i18n = {};
+		}
+	}
+	const ajaxBase =
+		typeof ajaxurl !== "undefined" && ajaxurl
+			? ajaxurl
+			: typeof wi_admin_100ms_ajax !== "undefined" && wi_admin_100ms_ajax && wi_admin_100ms_ajax.url
+				? wi_admin_100ms_ajax.url
+				: "";
+	const nonce =
+		typeof webinarignitionTranslations !== "undefined" && webinarignitionTranslations.ajax_nonce
+			? webinarignitionTranslations.ajax_nonce
+			: "";
+	const statusEl = document.getElementById("wi-daily-create-status");
+	const pill = document.getElementById("wi-daily-room-pill");
+	const summary = document.getElementById("wi-daily-status-summary");
+
+	const setStatus = function (message, isError) {
+		if (!statusEl) {
+			return;
+		}
+		statusEl.textContent = message || "";
+		statusEl.style.color = isError ? "#b32d2e" : "#1a7f37";
+	};
+
+	createBtn.addEventListener("click", async function (event) {
+		event.preventDefault();
+		if (!ajaxBase) {
+			setStatus(i18n.create_failed || "Could not create the room.", true);
+			return;
+		}
+		if (!window.confirm(i18n.create_confirm || "Create the Daily room for this webinar now?")) {
+			return;
+		}
+		const webinarIdInput = document.querySelector('input[name="id"]');
+		const webinarId = webinarIdInput ? webinarIdInput.value : root.dataset.wiDailyWebinar;
+		if (!webinarId) {
+			setStatus(i18n.create_failed || "Could not create the room.", true);
+			return;
+		}
+		createBtn.disabled = true;
+		setStatus(i18n.creating || "Creating room...", false);
+		try {
+			const body = new URLSearchParams();
+			body.append("action", "wi_daily_create_room");
+			body.append("security", nonce);
+			body.append("webinar_id", webinarId);
+			["wi_daily_api_key", "wi_daily_domain", "wi_daily_region"].forEach(function (name) {
+				const field = document.getElementById(name);
+				if (field && field.value) {
+					body.append(name, field.value);
+				}
+			});
+			const res = await fetch(ajaxBase, {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+				body,
+				credentials: "same-origin",
+			});
+			const json = await res.json();
+			if (!json.success) {
+				const data = json.data || {};
+				setStatus(data.message || i18n.create_failed || "Could not create the room.", true);
+				return;
+			}
+			const payload = json.data || {};
+			setStatus(i18n.created || "Room created.", false);
+			if (pill) {
+				pill.classList.toggle("is-ready", !!payload.room_ready);
+				pill.classList.toggle("is-pending", !payload.room_ready);
+				pill.textContent = payload.room_ready
+					? i18n.status_ready || "Ready"
+					: i18n.status_pending || "Not ready";
+			}
+			// The whole panel is server-rendered, so update every visible line here: the host
+			// should see the finished state without reloading the page.
+			const connectionPill = document.getElementById("wi-daily-connection-pill");
+			if (connectionPill && payload.configured) {
+				connectionPill.classList.remove("is-pending");
+				connectionPill.classList.add("is-ready");
+				connectionPill.textContent = i18n.status_connected || "Connected";
+			}
+			if (summary) {
+				summary.textContent = payload.room_ready
+					? i18n.status_summary_ready ||
+						"This webinar has its own Daily room. Saving the webinar keeps it."
+					: i18n.status_summary_pending ||
+						"Enter the two values and save, or create the room right away with the button below.";
+			}
+			if (payload.room_name) {
+				let roomLine = document.getElementById("wi-daily-room-url");
+				if (!roomLine) {
+					roomLine = document.createElement("p");
+					roomLine.className = "description";
+					roomLine.id = "wi-daily-room-url";
+					roomLine.style.margin = "6px 0 0";
+					if (summary && summary.parentNode) {
+						summary.parentNode.insertBefore(roomLine, summary.nextSibling);
+					}
+				}
+				roomLine.textContent = (i18n.room_label || "Room:") + " ";
+				const code = document.createElement("code");
+				code.textContent = payload.room_name;
+				roomLine.appendChild(code);
+			}
+			// Everything was written server-side, so the form is clean again: drop the dirty flag
+			// that colours the floating Save button (assets/webinarignition-admin.js).
+			const editApp = document.getElementById("editApp");
+			if (editApp) {
+				editApp.classList.remove("dirty");
+			}
+			if (typeof jQuery !== "undefined") {
+				jQuery(document).trigger("wi_daily_room_created", [payload]);
+			}
+		} catch (e) {
+			setStatus(i18n.create_failed || "Could not create the room.", true);
+		} finally {
+			createBtn.disabled = false;
+		}
+	});
+}
+
+if ( document.readyState === 'loading' ) {
+	document.addEventListener( 'DOMContentLoaded', wiAdminDailyInit );
+} else {
+	wiAdminDailyInit();
+}

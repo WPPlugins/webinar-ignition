@@ -100,6 +100,42 @@ if ( ! function_exists( 'wi_lead_async_build_lead_snapshot' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_async_utm_columns' ) ) {
+
+	/**
+	 * A1UTM — Read the five UTM columns from a lead row (live or evergreen) for the
+	 * combined ar_utm field in the server-mode AR POST.
+	 *
+	 * @param object $webinar Campaign object.
+	 * @param int    $lead_id Lead ID.
+	 * @return array<string,string> Column => value (only non-empty).
+	 */
+	function wi_lead_async_utm_columns( $webinar, $lead_id ) {
+		$lead_id = (int) $lead_id;
+		$out     = array();
+		if ( $lead_id <= 0 || ! is_object( $webinar ) ) {
+			return $out;
+		}
+		global $wpdb;
+		$is_auto     = function_exists( 'webinarignition_is_auto' ) ? webinarignition_is_auto( $webinar ) : false;
+		$leads_table = $wpdb->prefix . ( $is_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row(
+			$wpdb->prepare( "SELECT utm_source, utm_medium, utm_campaign, utm_term, utm_content FROM `{$leads_table}` WHERE ID = %d", $lead_id ),
+			ARRAY_A
+		);
+		if ( empty( $row ) ) {
+			return $out;
+		}
+		foreach ( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ) as $utm_key ) {
+			if ( isset( $row[ $utm_key ] ) && '' !== trim( (string) $row[ $utm_key ] ) ) {
+				$out[ $utm_key ] = trim( (string) $row[ $utm_key ] );
+			}
+		}
+		return $out;
+	}
+}
+
 
 if ( ! function_exists( 'wi_lead_async_parse_ar_hidden' ) ) {
 
@@ -163,9 +199,10 @@ if ( ! function_exists( 'wi_lead_async_build_ar_payload' ) ) {
 	 *
 	 * @param array  $lead_core name, email, phone.
 	 * @param object $webinar   Campaign object.
+	 * @param array  $lead_utm  Optional five lead UTM columns (utm_source/medium/campaign/term/content).
 	 * @return array
 	 */
-	function wi_lead_async_build_ar_payload( $lead_core, $webinar ) {
+	function wi_lead_async_build_ar_payload( $lead_core, $webinar, $lead_utm = array() ) {
 		$name  = isset( $lead_core['name'] ) ? trim( (string) $lead_core['name'] ) : '';
 		$email = isset( $lead_core['email'] ) ? trim( (string) $lead_core['email'] ) : '';
 		$phone = isset( $lead_core['phone'] ) ? trim( (string) $lead_core['phone'] ) : '';
@@ -190,6 +227,12 @@ if ( ! function_exists( 'wi_lead_async_build_ar_payload' ) ) {
 		}
 		if ( is_object( $webinar ) && ! empty( $webinar->ar_phone ) && '' !== $phone ) {
 			$payload[ (string) $webinar->ar_phone ] = $phone;
+		}
+		if ( is_object( $webinar ) && ! empty( $webinar->ar_utm ) && ! empty( $lead_utm ) && function_exists( 'wi_lead_utm_combined_query' ) ) {
+			$wi_utm_combined = wi_lead_utm_combined_query( $lead_utm );
+			if ( '' !== $wi_utm_combined ) {
+				$payload[ (string) $webinar->ar_utm ] = $wi_utm_combined;
+			}
 		}
 
 		if ( empty( $payload ) ) {
@@ -306,7 +349,13 @@ if ( ! function_exists( 'wi_lead_async_run_ar_post' ) ) {
 			'email' => $email,
 			'phone' => $phone,
 		);
-		$payload = wi_lead_async_build_ar_payload( $lead_core, $webinar );
+		// #A1UTM: read the five UTM columns from the fresh lead row so the combined ar_utm
+		// field can be built server-side for the AR POST (same source as the stored lead).
+		$lead_utm = array();
+		if ( ! empty( $webinar->ar_utm ) ) {
+			$lead_utm = wi_lead_async_utm_columns( $webinar, $lead_id );
+		}
+		$payload = wi_lead_async_build_ar_payload( $lead_core, $webinar, $lead_utm );
 
 		$response = wp_remote_post(
 			(string) $webinar->ar_url,

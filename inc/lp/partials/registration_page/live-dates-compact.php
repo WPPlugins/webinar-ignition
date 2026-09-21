@@ -1,5 +1,11 @@
 <?php
 /**
+ * Compact live dates.
+ *
+ * Same data as the full row (calendar icon, date, time, duration, timezone line and its
+ * hidden fields, data attributes, shortcode colors) — only set tighter via the
+ * `wi-live-dates-wrap--compact` modifier. One template, so both cannot drift apart again.
+ *
  * @var $webinar_data
  * @var $uid
  * @var $liveEventMonth
@@ -11,13 +17,4 @@
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
-?>
-<div class="eventDateContainer <?php echo esc_attr( $uid ); ?>">
-	<span class="eventDate">
-		<?php echo esc_html( $localized_date ); ?>
-	</span>
-	<br>
-	<span class="eventTime">
-		<?php webinarignition_get_time_inline( $webinar_data, true ); ?>
-	</span>
-</div>
+require WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/live-dates.php';

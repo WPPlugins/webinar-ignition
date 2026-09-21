@@ -8,8 +8,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 [wi_webinar_block id="[WEBINAR_ID]" block="ty_headline"]
 <!-- /wp:shortcode -->
 
-<!-- wp:group {"align":"wide","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40","top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"},"blockGap":"var:preset|spacing|40"},"border":{"radius":"20px","width":"0px","style":"none"}},"backgroundColor":"accent-5","layout":{"type":"default"}} -->
-<div class="wp-block-group thankyou-page-container alignwide has-accent-5-background-color has-background" style="border-style:none;border-width:0px;border-radius:20px;padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--40)"><!-- wp:columns {"className":"is-style-default","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"}}}} -->
+<!-- wp:group {"align":"wide","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40","top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"},"blockGap":"var:preset|spacing|40"},"border":{"radius":"20px","width":"0px","style":"none"}},"backgroundColor":"wi-surface","layout":{"type":"default"}} -->
+<div class="wp-block-group thankyou-page-container alignwide has-wi-surface-background-color has-background" style="border-style:none;border-width:0px;border-radius:20px;padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--40)"><!-- wp:columns {"className":"is-style-default","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"}}}} -->
 <div class="wp-block-columns is-style-default"><!-- wp:column {"width":"50%"} -->
 <div class="wp-block-column" style="flex-basis:50%"><!-- wp:shortcode -->
 [wi_webinar_block id="[WEBINAR_ID]" block="ty_ticket_webinar"]

@@ -59,8 +59,9 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 'enable_third_party_server' => absint( get_option( 'webinarignition_enable_third_party_server', 1 ) ),
                 'node_push_questions'       => absint( get_option( 'webinarignition_node_push_questions', 1 ) ),
                 'site_key'                  => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
-                'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://nodejs-small-wildflower-8030.fly.dev' ) ) ),
+                'node_socket_base_url'      => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : esc_url_raw( trailingslashit( 'https://rt.webinarignition.com' ) ) ),
                 'node_socket_token'         => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
+                'node_license_token'        => ( function_exists( 'wi_node_license_token_get' ) ? wi_node_license_token_get() : '' ),
                 'node_relay_health'         => ( function_exists( 'wi_node_get_cached_health_status' ) ? wi_node_get_cached_health_status() : array(
                     'enabled'   => false,
                     'available' => false,
@@ -92,35 +93,28 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
         }
 
         /**
-         * @deprecated Grid JS/CSS is owned by vendor WI_GRID (wi-grid-js / wi-grid). Kept for backwards compatibility if called elsewhere.
+         * EINE Quelle der Wahrheit für alle Frontend-Handle-Registrierungen (P5-Konsolidierung,
+         * Tobias 2026-09-07). Vorher registrierte auch die globale Funktion
+         * webinarignition_register_frontend_scripts() (inc/wi-frontend-functions.php) dieselben
+         * Handles erneut — "first registration wins", je nach Render-Pfad gewann eine andere
+         * Fassung (Standard-Pfade: diese Methode; Shortcode-/header-Pfade: die globale Funktion).
+         * Seit dem Merge ruft die globale Funktion nur noch diese Methode auf; jede Änderung an
+         * einer Registrierung passiert hier, genau einmal. Handle-Namen sind Vertrag: Die ~30+
+         * Enqueue-Stellen (Frontend/Router/Shortcodes) hängen unverändert an denselben Namen.
+         *
+         * Diese Methode registriert NUR — sie enqueued nicht (einzige Ausnahme: das premium-
+         * limit-custom-video-Enqueue unten, das historisch hier lief und von scripts() gerufen
+         * wird; es respektiert WI_ASSET_NEEDED, damit der Wrapper-Aufruf aus der globalen
+         * Funktion auf Nicht-WI-Seiten nichts enqueued).
          */
-        function webinarignition_register_grid_scripts() {
-            $assets = WEBINARIGNITION_URL . 'inc/lp/';
-            wp_register_script(
-                'webinarignition_grid_js',
-                $assets . 'js/webinar-grid.js',
-                array('jquery'),
-                WEBINARIGNITION_VERSION,
-                false
-            );
-            wp_enqueue_script( 'webinarignition_grid_js' );
-        }
-
         function webinarignition_register_frontend_scripts() {
             $assets = WEBINARIGNITION_URL . 'inc/lp/';
             // Register styles
             wp_register_style(
-                'webinarignition_webinar_new',
-                $assets . 'css/webinar-new.css',
-                array(),
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
                 'webinarignition_webinar_modern',
                 $assets . 'css/webinar-modern.css',
                 array(),
-                WEBINARIGNITION_VERSION,
+                wi_fingerprint_asset_version( 'inc/lp/css/webinar-modern.css' ),
                 'all'
             );
             wp_register_style(
@@ -139,14 +133,7 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             );
             wp_register_style(
                 'webinarignition_video_css',
-                $assets . 'video-js-8.17.4/video-js.min.css',
-                array(),
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition_normalize',
-                $assets . 'css/normalize.css',
+                $assets . 'video-js-8.24.1/video-js.min.css',
                 array(),
                 WEBINARIGNITION_VERSION,
                 'all'
@@ -298,24 +285,33 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 WEBINARIGNITION_VERSION,
                 false
             );
+            // #TEMPO-LADELAST 9: video.js (671 KB) does not need to block <head> — every videojs()
+            // call in the participant JS stack runs from a jQuery-ready handler. (Die früher
+            // parallele Registrierung in wi-frontend-functions.php ist seit der P5-Konsolidierung
+            // entfernt — diese Methode ist die einzige Quelle.)
             wp_register_script(
                 'webinarignition_video_js',
-                $assets . 'video-js-8.17.4/video-js.min.js',
+                $assets . 'video-js-8.24.1/video-js.min.js',
+                array(),
+                WEBINARIGNITION_VERSION,
+                true
+            );
+            // #TEMPO-LADELAST 10: dropping the unused moment() dependency here
+            // (utils.js/registration-page.js/tz.js/luxon.js never call moment(); date/timezone work
+            // runs on luxon.DateTime and the native Intl API).
+            wp_register_script(
+                'webinarignition_js_utils',
+                $assets . 'js/utils.js',
                 array(),
                 WEBINARIGNITION_VERSION,
                 false
             );
-            wp_enqueue_script( 'moment' );
-            wp_register_script(
-                'webinarignition_js_utils',
-                $assets . 'js/utils.js',
-                array('moment'),
-                WEBINARIGNITION_VERSION,
-                false
-            );
+            // #WP-WAY (AGENTS §34): jquery-cookie 1.3.1 (EOL) durch eigenen Shim ersetzt
+            // (inc/lp/js/wi-cookie.js) — gleiche API ($.cookie/get/set/removeCookie),
+            // Cookie-Namen/-Werte unverändert (we-trk-* wird serverseitig gelesen).
             wp_register_script(
                 'webinarignition_cookie_js',
-                $assets . 'js/cookie.js',
+                $assets . 'js/wi-cookie.js',
                 array('jquery'),
                 WEBINARIGNITION_VERSION,
                 false
@@ -323,13 +319,6 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             wp_register_script(
                 'webinarignition_webinar_data_after_js',
                 $assets . 'js/webinar-data-after.js',
-                array('jquery'),
-                WEBINARIGNITION_VERSION,
-                false
-            );
-            wp_register_script(
-                'webinarignition_js_countdown',
-                $assets . 'js/countdown.js',
                 array('jquery'),
                 WEBINARIGNITION_VERSION,
                 false
@@ -343,14 +332,6 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             );
             // Register footer scripts
             wp_register_script(
-                'webinarignition_after_head_js',
-                $assets . 'js/after-head.js',
-                array('jquery'),
-                WEBINARIGNITION_VERSION,
-                true
-            );
-            // Register footer scripts
-            wp_register_script(
                 'webinarignition_before_footer_js',
                 $assets . 'js/before-footer.js',
                 array('jquery'),
@@ -359,14 +340,19 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             );
             wp_register_script(
                 'webinarignition_stripe_js',
-                'https://js.stripe.com/v2/',
+                'https://js.stripe.com/v3/',
                 array(),
                 WEBINARIGNITION_VERSION,
                 true
             );
             wp_register_script(
                 'webinarignition_intlTelInput_js',
-                $assets . 'js-libs/js/intlTelInput.js',
+                // intl-tel-input v29.2.3 (2026-09-07, jackocnr/intl-tel-input) — the
+                // intlTelInputWithUtils build bundles the libphonenumber utils.js, so
+                // isValidNumber()/getNumber() (E.164) work synchronously without a
+                // utilsScript round-trip. Old 0.9.13 jQuery-plugin files deleted.
+                // See scripts/deps/webinarignition-deps.yaml (intl-tel-input).
+                $assets . 'js-libs/js/intlTelInputWithUtils.min.js',
                 array('jquery', 'webinarignition_cookie_js'),
                 WEBINARIGNITION_VERSION,
                 true
@@ -381,36 +367,8 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             wp_register_script(
                 'webinarignition_frontend_js',
                 $assets . 'js/frontend.js',
-                array('jquery', 'webinarignition_cookie_js', 'webinarignition_intlTelInput_js'),
+                array('jquery', 'webinarignition_cookie_js'),
                 wi_asset_version( 'inc/lp/js/frontend.js' ),
-                true
-            );
-            wp_register_script(
-                'webinarignition_countdown_js',
-                $assets . 'js/countdown.js',
-                array('webinarignition_cookie_js', 'webinarignition_intlTelInput_js', 'webinarignition_frontend_js'),
-                WEBINARIGNITION_VERSION,
-                false
-            );
-            // WP does not load in-line scripts/styles in shorcodes by default
-            // Workaround - Register a script with false path and then enqueue inline script to it
-            wp_register_script(
-                'webinarignition_countdown_ty_inline',
-                false,
-                array('webinarignition_countdown_js'),
-                WEBINARIGNITION_VERSION,
-                true
-            );
-            wp_register_script(
-                'webinarignition_tz_js',
-                $assets . 'js/tz.js',
-                array(
-                    'jquery',
-                    'webinarignition_cookie_js',
-                    'webinarignition_intlTelInput_js',
-                    'webinarignition_frontend_js'
-                ),
-                WEBINARIGNITION_VERSION,
                 true
             );
             wp_register_script(
@@ -419,8 +377,12 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 array(
                     'jquery',
                     'webinarignition_cookie_js',
-                    'webinarignition_intlTelInput_js',
-                    'webinarignition_frontend_js'
+                    // #TEMPO-BEDINGT (2026-09-10): intl-tel-input used to be a dependency of
+                    // luxon, which forced the phone library onto every evergreen page — even
+                    // ones without a phone field. luxon does not use it (it is a standalone
+                    // date library); the phone library is now enqueued only where a
+                    // `.wi_phone_number` field exists (wi_registration_requires_phone_field()).
+                    'webinarignition_frontend_js',
                 ),
                 WEBINARIGNITION_VERSION,
                 true
@@ -428,7 +390,10 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
             wp_register_script(
                 'wi_registrant_tz_js',
                 WEBINARIGNITION_URL . 'assets/wi-registrant-tz.js',
-                array('jquery', 'webinarignition_tz_js'),
+                // #A1215: jquery-ui-autocomplete is bundled with WordPress core (no extra
+                // download); only loads where wi_registrant_tz_js itself loads (registration /
+                // TY / grid — see enqueue call sites), not sitewide.
+                array('jquery', 'jquery-ui-autocomplete'),
                 wi_asset_version( 'assets/wi-registrant-tz.js' ),
                 true
             );
@@ -438,33 +403,43 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 array(
                     'jquery',
                     'webinarignition_cookie_js',
-                    'webinarignition_intlTelInput_js',
+                    // #TEMPO-BEDINGT (2026-09-10): webinarignition_intlTelInput_js and
+                    // webinarignition_luxon_js are no longer hard dependencies. Naming them
+                    // here enqueued ~397 KB on every registration page — including live
+                    // campaigns with a fixed slot and no phone field, which use neither.
+                    // The enqueue call sites add them back conditionally (phone field /
+                    // evergreen date select) via
+                    // wi_registration_requires_phone_field() and
+                    // wi_registration_requires_evergreen_dates(); registration-page.js
+                    // guards the one luxon use (showAvailableTimes) with a typeof check.
                     'webinarignition_frontend_js',
-                    'webinarignition_tz_js',
-                    'webinarignition_luxon_js',
-                    'wi_registrant_tz_js'
+                    'wi_registrant_tz_js',
+                    // WEBINARIGNITION is localized once on webinarignition-frontend; this
+                    // dependency guarantees it prints before registration-page.js reads it.
+                    'webinarignition-frontend',
                 ),
                 wi_asset_version( 'inc/lp/js/registration-page.js' ),
-                true
-            );
-            wp_register_script(
-                'webinarignition_webinar_new_js',
-                $assets . 'js/webinar-new.js',
-                array('jquery'),
-                wi_asset_version( 'inc/lp/js/webinar-new.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_webinar_modern_js',
                 $assets . 'js/webinar-modern-a312.js',
                 array('jquery'),
-                wi_asset_version( 'inc/lp/js/webinar-modern-a312.js' ),
+                wi_fingerprint_asset_version( 'inc/lp/js/webinar-modern-a312.js' ),
                 true
             );
             wp_register_script(
                 'webinarignition_backup_js',
                 $assets . 'js/backup.js',
-                array('jquery', 'webinarignition_video_js'),
+                array(
+                    // #A1440: video.js is no longer listed here. backup.js only calls videojs()
+                    // when a #wi_ctaVideoPlayer element exists, and it now checks for the library
+                    // first — naming it as a dependency dragged 219 KB onto every page that
+                    // enqueued this handle, whether or not that page shows a CTA video.
+                    // #A1453: measured, this is where the saving actually lands — 103 of 192
+                    // registration pages load backup.js and no video-js at all.
+                    'jquery',
+                ),
                 wi_asset_version( 'inc/lp/js/backup.js' ),
                 true
             );
@@ -482,93 +457,51 @@ if ( !class_exists( 'Webinar_Ignition_Common_Scripts' ) ) {
                 wi_asset_version( 'inc/lp/js/webinar-shared.js' ),
                 true
             );
+            // after-footer.js reads $.cookie at the top of its second block, so cookie.js must print
+            // first. Until now that only held because of where the two files sit (head vs footer) and
+            // because of the dependency on cookie.js — position is not a contract, and a
+            // JS optimizer that moves one of them breaks the room silently. Naming the dependency makes
+            // the order WordPress's job instead of the page layout's.
+            // (Die früher parallele Registrierung in wi-frontend-functions.php ist seit der
+            // P5-Konsolidierung entfernt — diese Methode ist die einzige Quelle.)
             wp_register_script(
                 'webinarignition_after_footer_js',
                 $assets . 'js/after-footer.js',
-                array('jquery', 'webinarignition_countdown_js'),
+                array('jquery', 'webinarignition_cookie_js'),
                 WEBINARIGNITION_VERSION,
                 true
             );
-        }
-
-        public function webinarignition_register_styles() {
-            $assets = WEBINARIGNITION_URL . 'inc/lp/';
-            wp_register_style(
-                'webinarignition-bootstrap',
-                $assets . 'css/bootstrap.min.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-foundation',
-                $assets . 'css/foundation.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-intlTelInput',
-                $assets . 'js-libs/css/intlTelInput.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-main',
-                $assets . 'css/main.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-font-awesome',
-                $assets . 'css/font-awesome.min.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-css-utils',
-                $assets . 'css/utils.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
-            );
-            wp_register_style(
-                'webinarignition-ss',
-                $assets . 'css/ss.css',
-                '',
-                WEBINARIGNITION_VERSION,
-                'all'
+            // --- P5-Konsolidierung: Registrierungen, die früher NUR die globale Funktion
+            // (inc/wi-frontend-functions.php) trug — jetzt Teil der einen Quelle. Die globale
+            // Funktion ruft nur noch diese Methode auf, deshalb müssen auch diese Handles hier
+            // registriert werden, damit beide Render-Pfade dieselben Registrierungen bekommen.
+            // Parameter sind 1:1 aus der globalen Funktion übernommen (socket-io wird zusätzlich
+            // in wi-node-push / wi-live-over-native / interactive-overlay-area gleich registriert
+            // — identische Parameter, first-wins).
+            wp_register_script(
+                'socket-io',
+                WEBINARIGNITION_URL . 'assets/socket.io.min.js',
+                array(),
+                null,
+                true
             );
             wp_register_script(
-                'webinarignition-momentjs',
-                $assets . 'js/moment.min.js',
-                array('jquery'),
-                WEBINARIGNITION_VERSION,
-                array(
-                    'in_footer' => true,
-                )
+                'webinarignition_webinar_cta_live_frontend_js',
+                WEBINARIGNITION_URL . 'assets/webinarignition-cta-live-frontend-a312.js',
+                array('jquery', 'socket-io'),
+                wi_fingerprint_asset_version( 'assets/webinarignition-cta-live-frontend-a312.js' ),
+                true
             );
             wp_register_script(
-                'webinarignition-utils',
-                $assets . 'js/utils.js',
-                array('webinarignition-momentjs'),
-                WEBINARIGNITION_VERSION,
-                array(
-                    'in_footer' => true,
-                )
-            );
-            wp_register_style(
-                'webinarignition-video-player',
-                $assets . 'video-js-8.17.4/video-js.min.css',
+                'webinarignition_auto_video_inline_js',
+                $assets . 'js/webinar-auto-video-inline.js',
                 array('jquery'),
                 WEBINARIGNITION_VERSION,
-                array(
-                    'in_footer' => true,
-                )
+                true
             );
+            if ( function_exists( 'webinarignition_register_wi_event_countdown_assets' ) ) {
+                webinarignition_register_wi_event_countdown_assets();
+            }
         }
 
     }
@@ -584,10 +517,16 @@ if ( !function_exists( 'wi_script_loader_src_use_plugin_header_version' ) ) {
      * @return string
      */
     function wi_script_loader_src_use_plugin_header_version(  $src, $handle  ) {
-        unset($handle);
         if ( !is_string( $src ) || false === strpos( $src, 'webinarignition-premium' ) ) {
             return $src;
         }
+        // wi-prompter traegt seine eigene Version (WI_PROMPTER_VERSION) im ?ver=. Nicht auf die
+        // Plugin-Header-Version ueberschreiben — sonst erreicht ein JS-Fix die gecachten Browser
+        // erst beim naechsten Plugin-Release (2.8.111-Retry kam so nie an).
+        if ( 'wi-prompter' === $handle ) {
+            return $src;
+        }
+        unset($handle);
         static $ver = null;
         if ( null === $ver ) {
             $main = ( defined( 'WEBINARIGNITION_PLUGIN_FILE' ) ? WEBINARIGNITION_PLUGIN_FILE : '' );

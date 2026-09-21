@@ -72,12 +72,14 @@ if ( $cta_transparency_single > 100 ) {
     $cta_transparency_single = 100;
 }
 $cta_shadow_transparency = 100 - $cta_transparency_single;
-$cta_transparency_single        = $cta_shadow_transparency / 100;
+// Alpha, not a colour: the white CTA frame lives in CSS (webinar-modern.css), the campaign only
+// moves its alpha. 100 % transparency = 0 (fully see-through), 0 % = 1 (opaque white).
+$cta_frame_alpha         = $cta_shadow_transparency / 100;
 ?>
 <?php
 if ($show_main_cta) {
 ?>
-<div class="timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr($align_class); ?>" id="wi-cta-default-overlay" style="display:none;<?php echo esc_attr($max_width . $align_style); ?> <?php echo ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . floatval( $cta_transparency_single ) . ') !important;' : ''; ?>" data-cta-index="default">
+<div class="timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr($align_class); ?>" id="wi-cta-default-overlay" style="display:none;<?php echo esc_attr($max_width . $align_style); ?> <?php echo ( $cta_frame_alpha < 1 ) ? '--wi-cta-frame-alpha: ' . floatval( $cta_frame_alpha ) . ';' : ''; ?>" data-cta-index="default">
     <div id="overlayOrderBTNCopy" style="color:#212529; font-size:initial;">
     <?php include WEBINARIGNITION_PATH . 'inc/lp/partials/wi-cta-iframe-loading.php'; ?>
         <?php

@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<p><strong><?php esc_attr_e( 'NB: Placeholders will not be replaced in the preview.', 'webinar-ignition' ); ?></strong></p>
 					<div id="headerImgSettingsCont">
 
-						<div class="form-group">
+						<div class="form-group" id="webinarignition_show_email_header_img">
 							<label class="col-sm-3 control-label"><?php esc_attr_e( 'Show Header Image In Emails?', 'webinar-ignition' ); ?></label>
 							<div class="col-sm-9">
 								<button type="button" data-enable="1" class="btn webinarignition_yes_no_switch <?php echo $webinarignition_show_email_header_img ? 'btn-primary' : ''; ?>"><?php esc_attr_e( 'Yes', 'webinar-ignition' ); ?></button>
@@ -45,7 +45,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<div class="form-group">
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Header Image', 'webinar-ignition' ); ?></label>
 								<div class="col-sm-9">
-									<input type="text" class="imgUrlField form-control" name="webinarignition_email_logo_url" value="<?php echo esc_html( $webinarignition_email_logo_url ); ?>" placeholder="<?php esc_attr_e( 'Header Image URL', 'webinar-ignition' ); ?>">
+									<input type="text" class="imgUrlField form-control" name="webinarignition_email_logo_url" id="webinarignition_email_logo_url" value="<?php echo esc_html( $webinarignition_email_logo_url ); ?>" placeholder="<?php esc_attr_e( 'Header Image URL', 'webinar-ignition' ); ?>">
 									<span class="help-block"><?php esc_attr_e( 'This is your header image url', 'webinar-ignition' ); ?></span>
 									<button type="button" class="btn wi_upload_image_btn btn-primary"><?php esc_attr_e( 'Choose Image', 'webinar-ignition' ); ?></button> 
 									<button type="button" class="btn wi_delete_image_btn btn-danger" style="display:<?php echo empty( $webinarignition_email_logo_url ) ? 'none' : 'inline'; ?>"><?php esc_attr_e( 'Delete Image', 'webinar-ignition' ); ?></button>
@@ -57,7 +57,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Header Image Alignment', 'webinar-ignition' ); ?></label>
 								<div class="col-sm-9">
 
-									<div class="wi-email-radio-group">
+									<div class="wi-email-radio-group" id="header_img_algnmnt">
 										<label class="wi-email-radio-choice">
 											<input type="radio" class="header_img_algnmnt" <?php echo ( ! empty( $header_img_algnmnt ) && 'left' === $header_img_algnmnt ) ? 'checked' : ''; ?> name="header_img_algnmnt" value="left">
 											<?php esc_html_e( 'Left', 'webinar-ignition' ); ?>
@@ -78,7 +78,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<div class="form-group">
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Enable max-width on header image?', 'webinar-ignition' ); ?></label>
 								<div class="col-sm-9">
-									<input type="checkbox" name="webinarignition_enable_header_img_max_width" <?php echo ( 'yes' === $webinarignition_enable_header_img_max_width ) ? 'checked' : ''; ?> value="yes">
+									<input type="checkbox" name="webinarignition_enable_header_img_max_width" id="webinarignition_enable_header_img_max_width" <?php echo ( 'yes' === $webinarignition_enable_header_img_max_width ) ? 'checked' : ''; ?> value="yes">
 								</div>
 							</div>
 
@@ -86,7 +86,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<div id="enable_header_img_max_width_div" class="form-group" style="display:<?php echo empty( $webinarignition_enable_header_img_max_width ) ? 'none' : 'block'; ?>">
 								<label class="col-sm-3 control-label"><?php esc_attr_e( 'Max-width', 'webinar-ignition' ); ?></label>
 								<div class="col-sm-9">
-									<input type="number" class="form-control" name="webinarignition_email_logo_max_width" value="<?php echo esc_attr( $webinarignition_email_logo_max_width ); ?>">
+									<input type="number" class="form-control" name="webinarignition_email_logo_max_width" id="webinarignition_email_logo_max_width" value="<?php echo esc_attr( $webinarignition_email_logo_max_width ); ?>">
 								</div>
 							</div>
 
@@ -110,7 +110,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 									<?php esc_html_e( 'Colors come from Site Editor → Styles.', 'webinar-ignition' ); ?>
 									<a href="<?php echo esc_url( $wi_email_site_editor_styles_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open Styles', 'webinar-ignition' ); ?></a>
 								</p>
-								<p class="description wi-email-theme-colors-sync-paused" id="wi-email-theme-colors-sync-paused" style="display:none;"><?php esc_html_e( 'Manual edit — sync paused.', 'webinar-ignition' ); ?></p>
+								<p class="description wi-email-theme-colors-sync-paused" id="wi-email-theme-colors-sync-paused" style="display:none;"><?php esc_html_e( 'Manual edit: sync paused.', 'webinar-ignition' ); ?></p>
 							</div>
 						</div>
 					</div>
@@ -119,7 +119,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 						<div class="col-sm-3"></div>
 						<div class="col-sm-9">
 							<p class="description wi-email-theme-colors-hint">
-								<?php esc_html_e( 'Your site uses a classic theme (not FSE). WebinarIgnition still applies FSE-style colors to registration pages, emails, and shortcodes. Set email colors here — pages and shortcodes use the same WebinarIgnition palette.', 'webinar-ignition' ); ?>
+								<?php esc_html_e( 'Your site uses a classic theme (not FSE). WebinarIgnition still applies FSE-style colors to registration pages, emails, and shortcodes. Set email colors here. Pages and shortcodes use the same WebinarIgnition palette.', 'webinar-ignition' ); ?>
 							</p>
 						</div>
 					</div>
@@ -138,7 +138,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Background color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_email_background_color" value="<?php echo ! empty( $webinarignition_email_background_color ) ? esc_html( $webinarignition_email_background_color ) : '#ffffff'; ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_email_background_color" id="webinarignition_email_background_color" value="<?php echo ! empty( $webinarignition_email_background_color ) ? esc_html( $webinarignition_email_background_color ) : '#ffffff'; ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_email_background_color', $wi_email_theme_palette );
@@ -150,7 +150,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Headings color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_headings_color" value="<?php echo ! empty( $webinarignition_headings_color ) ? esc_html( $webinarignition_headings_color ) : '#ffffff'; ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_headings_color" id="webinarignition_headings_color" value="<?php echo ! empty( $webinarignition_headings_color ) ? esc_html( $webinarignition_headings_color ) : '#ffffff'; ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_headings_color', $wi_email_theme_palette );
@@ -163,7 +163,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Heading background color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_heading_background_color" value="<?php echo ! empty( $webinarignition_heading_background_color ) ? esc_html( $webinarignition_heading_background_color ) : '#000000'; ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_heading_background_color" id="webinarignition_heading_background_color" value="<?php echo ! empty( $webinarignition_heading_background_color ) ? esc_html( $webinarignition_heading_background_color ) : '#000000'; ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_heading_background_color', $wi_email_theme_palette );
@@ -175,7 +175,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Heading text color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_heading_text_color" value="<?php echo esc_html( $webinarignition_heading_text_color ); ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_heading_text_color" id="webinarignition_heading_text_color" value="<?php echo esc_html( $webinarignition_heading_text_color ); ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_heading_text_color', $wi_email_theme_palette );
@@ -187,14 +187,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Heading font size', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="number" class="form-control wi-email-site-editor-sync-field" name="webinarignition_heading_font_size" value="<?php echo ! empty( $webinarignition_heading_font_size ) ? esc_html( $webinarignition_heading_font_size ) : '22'; ?>">
+							<input type="number" class="form-control wi-email-site-editor-sync-field" name="webinarignition_heading_font_size" id="webinarignition_heading_font_size" value="<?php echo ! empty( $webinarignition_heading_font_size ) ? esc_html( $webinarignition_heading_font_size ) : '22'; ?>">
 						</div>
 					</div>
 
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Body Background color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_email_body_background_color" value="<?php echo ! empty( $webinarignition_email_body_background_color ) ? esc_html( $webinarignition_email_body_background_color ) : '#ededed'; ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_email_body_background_color" id="webinarignition_email_body_background_color" value="<?php echo ! empty( $webinarignition_email_body_background_color ) ? esc_html( $webinarignition_email_body_background_color ) : '#ededed'; ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_email_body_background_color', $wi_email_theme_palette );
@@ -206,7 +206,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Text color', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control color_picker" name="webinarignition_email_text_color" value="<?php echo ! empty( $webinarignition_email_text_color ) ? esc_html( $webinarignition_email_text_color ) : '#3f3f3f'; ?>">
+							<input type="text" class="form-control color_picker" name="webinarignition_email_text_color" id="webinarignition_email_text_color" value="<?php echo ! empty( $webinarignition_email_text_color ) ? esc_html( $webinarignition_email_text_color ) : '#3f3f3f'; ?>">
 						
 							<?php if ( ! empty( $wi_email_theme_colors_available ) && ! empty( $wi_email_theme_palette ) ) {
 								wi_email_render_palette_swatches_for_field( 'webinarignition_email_text_color', $wi_email_theme_palette );
@@ -218,7 +218,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Body text font family', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control wi-email-site-editor-sync-field" name="webinarignition_email_font_family" value="<?php echo esc_attr( $webinarignition_email_font_family ); ?>">
+							<input type="text" class="form-control wi-email-site-editor-sync-field" name="webinarignition_email_font_family" id="webinarignition_email_font_family" value="<?php echo esc_attr( $webinarignition_email_font_family ); ?>">
 							<span class="help-block"><?php esc_attr_e( 'Synced from Site Editor → Styles → Typography when sync is on.', 'webinar-ignition' ); ?></span>
 						</div>
 					</div>
@@ -226,14 +226,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Body text font size', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="number" class="form-control wi-email-site-editor-sync-field" name="webinarignition_email_font_size" value="<?php echo ! empty( $webinarignition_email_font_size ) ? esc_html( $webinarignition_email_font_size ) : '14'; ?>">
+							<input type="number" class="form-control wi-email-site-editor-sync-field" name="webinarignition_email_font_size" id="webinarignition_email_font_size" value="<?php echo ! empty( $webinarignition_email_font_size ) ? esc_html( $webinarignition_email_font_size ) : '14'; ?>">
 						</div>
 					</div>
 
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Body text line-height', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control wi-email-site-editor-sync-field" name="webinarignition_body_text_line_height" value="<?php echo esc_html( $webinarignition_body_text_line_height ); ?>">
+							<input type="text" class="form-control wi-email-site-editor-sync-field" name="webinarignition_body_text_line_height" id="webinarignition_body_text_line_height" value="<?php echo esc_html( $webinarignition_body_text_line_height ); ?>">
 							<span class="help-block"><?php esc_attr_e( "Example values: 'normal', '1.6', '80%', '200%'", 'webinar-ignition' ); ?></span>
 						</div>
 					</div>
@@ -243,18 +243,56 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'From Name', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="text" class="form-control" name="webinarignition_email_templates_from_name" value="<?php echo esc_attr( $webinarignition_email_templates_from_name ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name', 'display' ) ); ?>">
-							<span class="help-block"><?php echo esc_html( sprintf( __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_bloginfo( 'name', 'display' ) ) ); ?></span>
+							<input type="text" class="form-control" name="webinarignition_email_templates_from_name" id="webinarignition_email_templates_from_name" value="<?php echo esc_attr( $webinarignition_email_templates_from_name ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name', 'display' ) ); ?>">
+							<span class="help-block"><?php echo esc_html( sprintf( /* translators: %s: default sender name */ __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_bloginfo( 'name', 'display' ) ) ); ?></span>
 						</div>
 					</div>
 
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'From Email', 'webinar-ignition' ); ?></label>
 						<div class="col-sm-9">
-							<input type="email" class="form-control" name="webinarignition_email_templates_from_email" value="<?php echo esc_attr( $webinarignition_email_templates_from_email ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>">
-							<span class="help-block"><?php echo esc_html( sprintf( __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_option( 'admin_email' ) ) ); ?></span>
+							<input type="email" class="form-control" name="webinarignition_email_templates_from_email" id="webinarignition_email_templates_from_email" value="<?php echo esc_attr( $webinarignition_email_templates_from_email ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>">
+							<span class="help-block"><?php echo esc_html( sprintf( /* translators: %s: default sender email */ __( 'Leave blank to use the WordPress default: %s', 'webinar-ignition' ), get_option( 'admin_email' ) ) ); ?></span>
 <?php if ( function_exists( 'wi_mail_resolve_effective_from' ) ) : $wi_effective_from = wi_mail_resolve_effective_from(); ?>
-							<p class="description" style="margin-top:8px;"><?php echo esc_html( sprintf( __( 'Currently sending as: %1$s <%2$s>', 'webinar-ignition' ), $wi_effective_from['name'], $wi_effective_from['email'] ) ); ?></p>
+							<p class="description" style="margin-top:8px;"><?php echo esc_html( sprintf( /* translators: %1$s: sender name, %2$s: sender email */ __( 'Currently sending as: %1$s <%2$s>', 'webinar-ignition' ), $wi_effective_from['name'], $wi_effective_from['email'] ) ); ?></p>
+<?php endif; ?>
+<?php
+$wi_from_override = function_exists( 'wi_mail_effective_from_override_notice' ) ? wi_mail_effective_from_override_notice() : null;
+if ( is_array( $wi_from_override ) ) :
+	$wi_override_fields = array();
+	if ( ! empty( $wi_from_override['force_name'] ) ) {
+		$wi_override_fields[] = __( 'sender name', 'webinar-ignition' );
+	}
+	if ( ! empty( $wi_from_override['force_email'] ) ) {
+		$wi_override_fields[] = __( 'sender email', 'webinar-ignition' );
+	}
+	if ( ! empty( $wi_override_fields ) ) :
+		$wi_override_template = ( 2 === count( $wi_override_fields ) )
+			? __( '%1$s forces the %2$s, so the two fields above have no effect.', 'webinar-ignition' )
+			: __( '%1$s forces the %2$s, so the field above has no effect.', 'webinar-ignition' );
+		?>
+<p class="description" style="margin-top:4px;">
+	<?php
+	echo esc_html( sprintf(
+		/* translators: %1$s: mail plugin name, %2$s: comma-separated forced fields (sender name, sender email) */
+		$wi_override_template,
+		$wi_from_override['label'],
+		implode( ', ', $wi_override_fields )
+	) );
+	if ( '' !== $wi_from_override['settings_url'] ) {
+		printf(
+			' <a href="%s">%s</a>',
+			esc_url( $wi_from_override['settings_url'] ),
+			esc_html( sprintf(
+				/* translators: %s: mail plugin name */
+				__( 'Open %s settings', 'webinar-ignition' ),
+				$wi_from_override['label']
+			) )
+		);
+	}
+	?>
+</p>
+	<?php endif; ?>
 <?php endif; ?>
 						</div>
 					</div>
@@ -262,7 +300,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 					<div class="form-group">
 						<label class="col-sm-3 control-label"><?php esc_attr_e( 'Reply-To Email', 'webinar-ignition' ); ?> <span class="description"><?php esc_html_e( '(optional)', 'webinar-ignition' ); ?></span></label>
 						<div class="col-sm-9">
-							<input type="email" class="form-control" name="webinarignition_email_templates_reply_to" value="<?php echo esc_attr( isset( $webinarignition_email_templates_reply_to ) ? $webinarignition_email_templates_reply_to : '' ); ?>">
+							<input type="email" class="form-control" name="webinarignition_email_templates_reply_to" id="webinarignition_email_templates_reply_to" value="<?php echo esc_attr( isset( $webinarignition_email_templates_reply_to ) ? $webinarignition_email_templates_reply_to : '' ); ?>">
 							<span class="help-block"><?php esc_html_e( 'Replies go here when set. Leave empty to omit Reply-To.', 'webinar-ignition' ); ?></span>
 						</div>
 					</div>
@@ -297,7 +335,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 						<div>
 							<h4 style="margin-top:45px; margin-bottom:15px; font-weight:bold;"><?php esc_attr_e( 'Live preview', 'webinar-ignition' ); ?></h4>
 							<p class="description" style="margin-bottom:0;"><?php esc_attr_e( 'Updates as you change settings. Placeholders are not replaced.', 'webinar-ignition' ); ?></p>
-						<p class="description" style="margin-bottom:12px;"><?php esc_html_e( 'Use {LINK} or {LINK:Your text} for the join button — colors follow Site Editor sync.', 'webinar-ignition' ); ?></p>
+						<p class="description" style="margin-bottom:12px;"><?php esc_html_e( 'Use {LINK} or {LINK:Your text} for the join button. Colors follow Site Editor sync.', 'webinar-ignition' ); ?></p>
 						</div>
 						<div class="wi-email-preview-device-switch" role="group" aria-label="<?php esc_attr_e( 'Preview device', 'webinar-ignition' ); ?>">
 							<button type="button" class="wi-email-preview-device-btn is-active" data-wi-preview-device="desktop" aria-pressed="true" title="<?php esc_attr_e( 'Desktop', 'webinar-ignition' ); ?>">
@@ -320,7 +358,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 							<input type="email" class="form-control wi-email-test-mail-recipient" id="wi-email-test-mail-recipient" name="wi_email_test_recipient" value="<?php echo esc_attr( $wi_email_test_recipient ); ?>">
 							<button type="button" class="button button-secondary" id="wi-email-send-test-mail"><?php esc_html_e( 'Send test mail', 'webinar-ignition' ); ?></button>
 						</div>
-						<p class="description"><?php esc_html_e( 'Sends the current template (including unsaved changes). Defaults to your account email — you can change it.', 'webinar-ignition' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Sends the current template (including unsaved changes). Defaults to your account email. You can change it.', 'webinar-ignition' ); ?></p>
 						<p class="wi-email-test-mail-status description" id="wi-email-test-mail-status" aria-live="polite"></p>
 					</div>
 				</div>

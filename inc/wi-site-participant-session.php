@@ -67,10 +67,20 @@ if ( ! function_exists( 'wi_site_participant_unpack' ) ) {
 	 * @return array|false
 	 */
 	function wi_site_participant_unpack( $raw ) {
-		if ( ! is_string( $raw ) || false === strpos( $raw, '.' ) ) {
+		if ( ! is_string( $raw ) ) {
 			return false;
 		}
-		list( $body, $sig ) = explode( '.', $raw, 2 );
+		// The signature is separated by the LAST dot, not the first: the body starts with
+		// the e-mail address, and every real address contains a dot ("name@example.com").
+		// Splitting at the first dot (the old code) cut the address in half, so the HMAC
+		// never matched and the cookie was unreadable for every real participant. The HMAC
+		// itself is hex, so it holds no dot and the last one is always the separator.
+		$pos = strrpos( $raw, '.' );
+		if ( false === $pos ) {
+			return false;
+		}
+		$body               = substr( $raw, 0, $pos );
+		$sig                = substr( $raw, $pos + 1 );
 		$expected           = hash_hmac( 'sha256', $body, wi_site_participant_key() );
 		if ( ! hash_equals( $expected, (string) $sig ) ) {
 			return false;
@@ -188,6 +198,35 @@ if ( ! function_exists( 'wi_site_participant_get' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_site_participant_refresh' ) ) {
+	/**
+	 * Sliding expiry: re-issue the site participant cookie with a fresh 30-day window.
+	 *
+	 * Called whenever an existing identity is read on an active visit (grid, registration,
+	 * identity lookup). Without this the cookie is fixed at registration time, so a
+	 * participant who keeps browsing is silently forgotten after 30 days and the grid
+	 * shows "Register" again. Only refreshes an identity that is already there — it never
+	 * creates one for a stranger.
+	 *
+	 * @return bool True when the cookie was re-issued.
+	 */
+	function wi_site_participant_refresh() {
+		static $done = false;
+		if ( $done || headers_sent() ) {
+			return false;
+		}
+		$identity = wi_site_participant_get();
+		if ( ! is_array( $identity ) || empty( $identity['email'] ) ) {
+			return false;
+		}
+		$done = true;
+		return wi_site_participant_set(
+			$identity['email'],
+			isset( $identity['display_name'] ) ? $identity['display_name'] : ''
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_participant_identity_from_wp_user' ) ) {
 	/**
 	 * Logged-in WP user as participant identity when no real TN session.
@@ -228,6 +267,11 @@ if ( ! function_exists( 'wi_participant_identity_get' ) ) {
 	function wi_participant_identity_get( $webinar_data = null ) {
 		$site = wi_site_participant_get();
 		if ( is_array( $site ) && ! empty( $site['email'] ) ) {
+			// Active participant recognized — slide the 30-day window forward so he is
+			// never forgotten while he keeps using the grid / registration pages.
+			if ( function_exists( 'wi_site_participant_refresh' ) ) {
+				wi_site_participant_refresh();
+			}
 			$identity = $site;
 		} else {
 			$identity = wi_participant_identity_from_wp_user( $webinar_data );
@@ -293,11 +337,11 @@ if ( ! function_exists( 'wi_participant_grid_register_url' ) ) {
 		if ( ! is_array( $identity ) ) {
 			$identity = wi_participant_identity_get( $webinar_data );
 		}
-		$default_registration_page_id = WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_data->id );
-		$saved_registration_page      = empty( $webinar_data->default_registration_page ) || 'page' !== get_post_type( $webinar_data->default_registration_page )
-			? absint( $default_registration_page_id )
-			: absint( $webinar_data->default_registration_page );
-		$reg_url                      = get_the_permalink( $saved_registration_page );
+		// Canonical resolver (status check, reachability, funnel slots, role check) instead of
+		// a local postID fallback — the local fallback used to hand out whatever page was
+		// created first for the campaign, thank-you page included, once default_registration_page
+		// was unset or pointed at a non-page.
+		$reg_url = function_exists( 'wi_url_registration' ) ? wi_url_registration( $webinar_data ) : '';
 		if ( ! is_array( $identity ) || empty( $identity['email'] ) ) {
 			return (string) $reg_url;
 		}
@@ -446,12 +490,66 @@ if ( ! function_exists( 'wi_participant_grid_bridge_enqueue' ) ) {
 			array(
 				'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
 				'security' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+				'logoutUrl' => function_exists( 'wi_site_participant_logout_url' ) ? wi_site_participant_logout_url() : '',
 				'labels'   => array(
 					'registered' => __( "You're Registered!", 'webinar-ignition' ),
 					'register'   => __( 'Register', 'webinar-ignition' ),
+					'signedInAs' => __( 'Signed in as', 'webinar-ignition' ),
+					'logout'     => __( 'Not you? Sign out', 'webinar-ignition' ),
 				),
 			)
 		);
 	}
 }
 add_action( 'wp_enqueue_scripts', 'wi_participant_grid_bridge_enqueue', 25 );
+
+if ( ! function_exists( 'wi_site_participant_logout_url' ) ) {
+	/**
+	 * Current-page "not you? sign out" link for the participant identity cookie.
+	 *
+	 * @return string
+	 */
+	function wi_site_participant_logout_url() {
+		$current = home_url( add_query_arg( array() ) );
+		return add_query_arg( 'wi_participant_logout', '1', $current );
+	}
+}
+
+if ( ! function_exists( 'wi_site_participant_maybe_logout' ) ) {
+	/**
+	 * Handle ?wi_participant_logout=1: clear the site-wide identity and every
+	 * per-campaign room cookie, then return to the same page, clean.
+	 *
+	 * A participant has no credentials and cannot "log out" like a WP user; this is
+	 * the one honest way to forget him on a shared device. Clearing a functional
+	 * cookie is harmless, so no nonce is required (and a nonce would break the page
+	 * cache on the public grid).
+	 *
+	 * @return void
+	 */
+	function wi_site_participant_maybe_logout() {
+		if ( empty( $_GET['wi_participant_logout'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		if ( headers_sent() ) {
+			return;
+		}
+		wi_site_participant_clear();
+		if ( function_exists( 'wi_webinar_cookie_clear' ) && defined( 'WI_WEBINAR_COOKIE_NAME' ) ) {
+			foreach ( array_keys( (array) $_COOKIE ) as $wi_cookie_name ) {
+				$wi_cookie_name = (string) $wi_cookie_name;
+				if ( 0 !== strpos( $wi_cookie_name, WI_WEBINAR_COOKIE_NAME . '_' ) ) {
+					continue;
+				}
+				$wi_cookie_id = absint( substr( $wi_cookie_name, strlen( WI_WEBINAR_COOKIE_NAME . '_' ) ) );
+				if ( $wi_cookie_id > 0 ) {
+					wi_webinar_cookie_clear( $wi_cookie_id );
+				}
+			}
+		}
+		$target = remove_query_arg( 'wi_participant_logout', home_url( add_query_arg( array() ) ) );
+		wp_safe_redirect( $target );
+		exit;
+	}
+	add_action( 'template_redirect', 'wi_site_participant_maybe_logout', 0 );
+}

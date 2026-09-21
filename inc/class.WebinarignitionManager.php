@@ -26,6 +26,70 @@ class WebinarignitionManager {
 	 */
 	private static $wi_participant_html_locale = '';
 
+	/**
+	 * One frame per webinarignition_set_locale(), newest last. Each frame remembers what
+	 * $wi_participant_html_locale held before that call and which scope pushed it, so a
+	 * restore_locale() can only take back its own frame.
+	 *
+	 * @var array
+	 */
+	private static $wi_participant_html_locale_stack = array();
+
+	/**
+	 * Locale of the page itself, set once on template_redirect and never taken back.
+	 *
+	 * @var string
+	 */
+	private static $wi_participant_page_locale = '';
+
+	/**
+	 * Foreign-block MO load guard (#ZWEITER-BLOCK-ERBT): while set, the load_translation_file
+	 * filter lets the block's own MO through instead of forcing the armed page locale back.
+	 *
+	 * @var bool
+	 */
+	private static $wi_block_locale_file_allow = false;
+
+	/**
+	 * Locales the WordPress core catalog was forced to, so it can be unwound in order.
+	 *
+	 * @var array
+	 */
+	private static $wi_core_locale_stack = array();
+
+	/**
+	 * Locale the WordPress core catalog currently holds, '' when untouched by us.
+	 *
+	 * @var string
+	 */
+	private static $wi_core_locale_active = '';
+
+	/**
+	 * Restore callback of the admin-bar user-locale scope, or null while no such scope is open.
+	 *
+	 * @var callable|null
+	 */
+	private static $wi_admin_bar_locale_restore = null;
+
+	/**
+	 * #TEMPO-LADELAST 13: per-request cache for webinarignition_get_webinar_data(), keyed by
+	 * campaign id. This method has ~36 call sites and re-ran the full trim/defaults/legacy-field
+	 * pipeline on the same already-fetched option every time. Cleared by
+	 * webinarignition_flush_webinar_data_cache() whenever the matching campaign option is written,
+	 * so a save-then-read within the same request still sees fresh data.
+	 *
+	 * @var array<int,mixed>
+	 */
+	private static $wi_webinar_data_cache = array();
+
+	/**
+	 * Campaign locales queued during this request whose WP core language pack should be
+	 * installed on shutdown (THEMA-wi-wp-standard-sprache, Tobias 2026-09-07).
+	 *
+	 * @var array<string,bool>
+	 */
+	private static $wi_wp_lang_pack_queue = array();
+
 	public static function webinarignition_is_webinarignition() {
 		global $post;
 
@@ -33,41 +97,41 @@ class WebinarignitionManager {
 			return false;
 		}
 
-		if ( ! empty( $_GET['webinar'] ) ) { // Maybe shortcode page
-			$webinar_id = urlencode( $_GET['webinar'] );
+		$webinar_id = 0;
+		if ( function_exists( 'wi_request_explicit_campaign_id_from_query' ) ) {
+			$webinar_id = (int) wi_request_explicit_campaign_id_from_query();
+		}
+		if ( $webinar_id < 1 && ! empty( $_GET['webinar'] ) && ! ( function_exists( 'wi_request_webinar_query_is_room_mode_flag' ) && wi_request_webinar_query_is_room_mode_flag() ) ) {
+			// Shortcode / hash id in ?webinar= (not the live-room flag webinar=1).
+			$webinar_id             = urlencode( $_GET['webinar'] );
 			$is_webinar_id_protected = self::webinarignition_is_webinar_id_protected( $webinar_id );
-
 			if ( ! empty( $is_webinar_id_protected ) ) {
 				$webinar_id = $is_webinar_id_protected;
 			}
-			$webinar_data = self::webinarignition_get_webinar_data( $webinar_id );
-
-			if (
-				! empty( $webinar_data )
-				&& WebinarignitionPowerupsShortcodes::webinarignition_is_enabled( $webinar_data )
-			) {
-				return $webinar_data;
+		}
+		if ( $webinar_id < 1 ) {
+			$webinar_id = absint( get_post_meta( $post->ID, 'webinarignitionx_webinar_id', true ) );
+			if ( $webinar_id < 1 ) {
+				$webinar_id = absint( get_post_meta( $post->ID, 'webinarignitionx_meta_box_select', true ) );
 			}
-		} else { // Maybe wi page
-			$webinar_id = absint( get_post_meta( $post->ID, 'webinarignitionx_meta_box_select', true ) ); // Check if webinar page
-
-			if ( empty( $webinar_id ) ) {
+		}
+		if ( empty( $webinar_id ) ) {
+			return false;
+		}
+		$is_webinar_id_protected = self::webinarignition_is_webinar_id_protected( $webinar_id );
+		if ( ! empty( $is_webinar_id_protected ) ) {
+			$webinar_id = $is_webinar_id_protected;
+		}
+		$webinar_data = self::webinarignition_get_webinar_data( $webinar_id );
+		if ( ! empty( $webinar_data ) ) {
+			if ( ! empty( $_GET['webinar'] ) && ! ( function_exists( 'wi_request_webinar_query_is_room_mode_flag' ) && wi_request_webinar_query_is_room_mode_flag() ) ) {
+				if ( WebinarignitionPowerupsShortcodes::webinarignition_is_enabled( $webinar_data ) ) {
+					return $webinar_data;
+				}
 				return false;
 			}
-
-			$is_webinar_id_protected = self::webinarignition_is_webinar_id_protected( $webinar_id );
-
-			if ( ! empty( $is_webinar_id_protected ) ) {
-				$webinar_id = $is_webinar_id_protected;
-			}
-
-			// Return Option Object:
-			$webinar_data = self::webinarignition_get_webinar_data( $webinar_id );
-
-			if ( ! empty( $webinar_data ) ) {
-				return $webinar_data;
-			}
-		}//end if
+			return $webinar_data;
+		}
 
 		return false;
 	}
@@ -78,10 +142,16 @@ class WebinarignitionManager {
 			return self::webinarignition_get_webinar_post_data( $id );
 		}
 
+		$wi_cache_key = (string) $id;
+		if ( array_key_exists( $wi_cache_key, self::$wi_webinar_data_cache ) ) {
+			return self::$wi_webinar_data_cache[ $wi_cache_key ];
+		}
+
 		$webinar_data = get_option( 'webinarignition_campaign_' . $id );
 		
 		// Safety check: If webinar_data is false, log and return false
 		if ( ! $webinar_data ) {
+			self::$wi_webinar_data_cache[ $wi_cache_key ] = false;
 			return false;
 		}
 		
@@ -115,7 +185,25 @@ class WebinarignitionManager {
 		if ( is_admin() && is_object( $webinar_data ) && (int) $id > 0 ) {
 			$webinar_data = self::webinarignition_normalize_admin_settings_language( $webinar_data, (int) $id );
 		}
+		self::$wi_webinar_data_cache[ $wi_cache_key ] = $webinar_data;
 		return $webinar_data;
+	}
+
+	/**
+	 * Flush the webinarignition_get_webinar_data() cache. Hooked to updated_option/added_option/
+	 * deleted_option so a write to webinarignition_campaign_{id} within the same request is
+	 * reflected on the next read instead of serving a stale cached object.
+	 *
+	 * @param string $option_name Option name from the triggering hook.
+	 * @return void
+	 */
+	public static function webinarignition_flush_webinar_data_cache( $option_name ) {
+		$option_name = (string) $option_name;
+		if ( 0 !== strpos( $option_name, 'webinarignition_campaign_' ) ) {
+			return;
+		}
+		$id = substr( $option_name, strlen( 'webinarignition_campaign_' ) );
+		unset( self::$wi_webinar_data_cache[ $id ] );
 	}
 
 	private static function webinarignition_apply_field_defaults( $webinar_data ) {
@@ -316,8 +404,29 @@ class WebinarignitionManager {
 			'timeout'   => 60
 			));
 		if ( is_wp_error( $response_room ) ) {
-			error_log( 'Request failed: ' . $response_room->get_error_message() );
+			error_log( 'WebinarIgnition: 100ms room request failed: ' . $response_room->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			return false;
+		}
+		// A stale self-signed token must not lock the host out while a valid manual
+		// token exists — retry once with it (mirrors remote_get_100ms).
+		$code = (int) wp_remote_retrieve_response_code( $response_room );
+		if ( in_array( $code, array( 401, 403 ), true )
+			&& function_exists( 'wi_100ms_should_fallback_to_manual_token' )
+			&& wi_100ms_should_fallback_to_manual_token( $bearer_token ) ) {
+			$manual        = function_exists( 'wi_100ms_get_stored_manual_token' ) ? wi_100ms_get_stored_manual_token() : '';
+			if ( '' !== $manual ) {
+				$response_room = wp_remote_post($url, array(
+					'method'    => 'POST',
+					'headers'   => array(
+						'Authorization' => 'Bearer ' . $manual,
+						'Content-Type'  => 'application/json',
+					),
+					'timeout'   => 60
+				));
+				if ( is_wp_error( $response_room ) ) {
+					return false;
+				}
+			}
 		}
 		$response_body = json_decode( wp_remote_retrieve_body( $response_room ), true );
 		return is_array( $response_body ) ? $response_body : false;
@@ -364,6 +473,30 @@ class WebinarignitionManager {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( in_array( $code, array( 401, 403 ), true ) ) {
+			// A stale self-signed token (app secret rotated/revoked) must not lock the host
+			// out while a valid manual management token exists — retry once with it.
+			if ( function_exists( 'wi_100ms_should_fallback_to_manual_token' ) && wi_100ms_should_fallback_to_manual_token( $bearer_token ) ) {
+				$manual      = function_exists( 'wi_100ms_get_stored_manual_token' ) ? wi_100ms_get_stored_manual_token() : '';
+				if ( '' !== $manual ) {
+					$response2 = wp_remote_get(
+						$url,
+						array(
+							'headers' => array(
+								'Authorization' => 'Bearer ' . $manual,
+								'Content-Type'  => 'application/json',
+							),
+							'timeout' => (int) $timeout,
+						)
+					);
+					if ( ! is_wp_error( $response2 ) ) {
+						$code2 = (int) wp_remote_retrieve_response_code( $response2 );
+						$body2 = json_decode( wp_remote_retrieve_body( $response2 ), true );
+						if ( $code2 >= 200 && $code2 < 300 ) {
+							return is_array( $body2 ) ? $body2 : array();
+						}
+					}
+				}
+			}
 			return new WP_Error(
 				'token_expired',
 				__( 'Token expired. Generate a new management token and paste it above.', 'webinar-ignition' ),
@@ -447,6 +580,13 @@ class WebinarignitionManager {
 			$trimmedArray = [];
 			// Loop through the array preserving the keys
 			foreach ($input as $key => $value) {
+				// F2 (Tobias 2026-09-13): long paragraph copy must not be flattened by the generic
+				// whitespace collapse below — a multi-paragraph description came back on one line
+				// on every read, even when the stored option held the blank lines.
+				if (in_array((string) $key, self::webinarignition_multiline_keys(), true) && is_string($value)) {
+					$trimmedArray[$key] = self::webinarignition_normalize_multiline($value);
+					continue;
+				}
 				// Skip keys that start with 'lp_optin_custom_select_' or 'webinar_tabs'
 				if (strpos($key, 'lp_optin_custom_select_') === 0 || strpos($key, ' webinar_tabs') === 0) {
 					$trimmedArray[$key] = $value;
@@ -459,6 +599,11 @@ class WebinarignitionManager {
 		// Check if input is an object
 		elseif (is_object($input)) {
 			foreach ($input as $key => $value) {
+				// F2 (Tobias 2026-09-13): same paragraph guard as the array branch above.
+				if (in_array((string) $key, self::webinarignition_multiline_keys(), true) && is_string($value)) {
+					$input->$key = self::webinarignition_normalize_multiline($value);
+					continue;
+				}
 				// Skip properties that start with 'lp_optin_custom_select_' or 'webinar_tabs'
 				if (strpos($key, 'lp_optin_custom_select_') !== 0 || strpos($key, ' webinar_tabs') === 0) {
 					$input->$key = self::webinarignition_trimObject($value);
@@ -473,6 +618,35 @@ class WebinarignitionManager {
 		
 		// Return the input if it's not an array, object, or string
 		return $input;
+	}
+
+	/**
+	 * Campaign fields that carry REAL paragraphs and must keep their line breaks on read (F2).
+	 *
+	 * The generic trim above runs `preg_replace('/\s+/', ' ', …)` on EVERY string. That is right
+	 * for names, ids, colours and single-line copy, but it silently flattens a multi-part
+	 * registration description: measured 13.09.2026, `webinar_desc` came back with 0 line breaks
+	 * although the option held `\n\n`. Keep this list in sync with
+	 * WI_Capability_Kernel::journey_copy_multiline_keys() (both are consulted on one round-trip).
+	 *
+	 * @return string[]
+	 */
+	private static function webinarignition_multiline_keys() {
+		return array('webinar_desc');
+	}
+
+	/**
+	 * Normalize a paragraph-carrying text field: keep `\n`, cap at one blank line, trim lines.
+	 *
+	 * @param string $value Raw string.
+	 * @return string
+	 */
+	private static function webinarignition_normalize_multiline($value) {
+		$value = str_replace(array("\r\n", "\r"), "\n", (string) $value);
+		$value = preg_replace('/[ \t]+/', ' ', $value);
+		$value = preg_replace('/ *\n */', "\n", $value);
+		$value = preg_replace('/\n{3,}/', "\n\n", $value);
+		return trim($value);
 	}
 	
 	/**
@@ -562,6 +736,61 @@ class WebinarignitionManager {
 		return sanitize_text_field( $locale );
 	}
 
+	/**
+	 * Most widespread shipped locale per base language, for regional fallback.
+	 *
+	 * Regional locales such as en_ZA, de_CH, pt_AO or es_CL have no translation of
+	 * their own. The bare language slug (de, es, pt) has none either, because the
+	 * shipped files are named with the full locale. Without this step the campaign
+	 * ends up with no translation at all and the UI shows half English.
+	 *
+	 * Public since 2026-08-05: the agent hand-off receives bare language slugs ("de", "es") from
+	 * the public planning page, and sanitize_agent_language_arg() in the capability kernel has to
+	 * turn them into a locale WI actually ships a file for. Same map, one place — a second copy in
+	 * the kernel would drift the moment a locale is added here.
+	 *
+	 * @param string $lang Base language slug like de, es, pt.
+	 * @return array Candidate locales, most widespread first.
+	 */
+	public static function webinarignition_locale_regional_fallbacks( $lang ) {
+		$primary = array(
+			'en' => array( 'en_GB', 'en_US' ),
+			'de' => array( 'de_DE' ),
+			'es' => array( 'es_ES', 'es_MX' ),
+			'pt' => array( 'pt_PT', 'pt_BR' ),
+			'fr' => array( 'fr_FR' ),
+			'it' => array( 'it_IT' ),
+			'nl' => array( 'nl_NL' ),
+			'pl' => array( 'pl_PL' ),
+			'ru' => array( 'ru_RU' ),
+			'tr' => array( 'tr_TR' ),
+			'zh' => array( 'zh_CN' ),
+			'bg' => array( 'bg_BG' ),
+			'hi' => array( 'hi_IN' ),
+			'hu' => array( 'hu_HU' ),
+			'id' => array( 'id_ID' ),
+			'nb' => array( 'nb_NO' ),
+			'ro' => array( 'ro_RO' ),
+		);
+
+		return isset( $primary[ $lang ] ) ? $primary[ $lang ] : array();
+	}
+
+	/**
+	 * The locale chain used for translation fallback: exact, base language, most widespread variant.
+	 *
+	 * Public so other WI code can reuse the one chain instead of inventing a second one. E-001 needs
+	 * it for WordPress core's timezone names (continents-cities-<locale>.mo), which are installed per
+	 * WP language and are missing for regional locales even when the base language is right there —
+	 * measured on staging: de_CH has none, de_DE does.
+	 *
+	 * @param string $locale Locale like de_CH.
+	 * @return string[] Candidates, closest first.
+	 */
+	public static function webinarignition_locale_variant_chain( $locale ) {
+		return self::webinarignition_locale_variants( $locale );
+	}
+
 	private static function webinarignition_locale_variants( $locale ) {
 		$locale   = trim( (string) $locale );
 		$variants = array();
@@ -572,6 +801,14 @@ class WebinarignitionManager {
 			$lang = strtolower( $m[1] );
 			if ( ! in_array( $lang, $variants, true ) ) {
 				$variants[] = $lang;
+			}
+			// en_US is the source language of every string, so it never falls back.
+			if ( 'en_US' !== $locale ) {
+				foreach ( self::webinarignition_locale_regional_fallbacks( $lang ) as $regional ) {
+					if ( ! in_array( $regional, $variants, true ) ) {
+						$variants[] = $regional;
+					}
+				}
 			}
 		}
 
@@ -585,6 +822,110 @@ class WebinarignitionManager {
 			WEBINARIGNITION_PATH . 'languages/' . $text_domain . '-' . $locale . '.mo',
 			WP_CONTENT_DIR . '/languages/plugins/' . $text_domain . '-' . $locale . '.mo',
 		);
+	}
+
+	/**
+	 * Report whether a chosen language is served by a different, translated one.
+	 *
+	 * Lets the UI say so out loud instead of leaving the host wondering why the
+	 * interface speaks a language he did not pick.
+	 *
+	 * @param string $locale Chosen locale, e.g. en_ZA.
+	 * @return array requested, effective, is_fallback, has_translation.
+	 */
+	public static function webinarignition_locale_fallback_info( $locale ) {
+		$requested = self::webinarignition_sanitize_locale_string( $locale );
+		$effective = self::webinarignition_resolve_participant_locale( $locale );
+		$found     = false;
+		if ( '' !== $effective ) {
+			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $effective, 'webinar-ignition' ) as $mo_file ) {
+				if ( is_readable( $mo_file ) ) {
+					$found = true;
+					break;
+				}
+			}
+		}
+
+		return array(
+			'requested'       => $requested,
+			'effective'       => $effective,
+			'is_fallback'     => ( '' !== $requested && $effective !== $requested ),
+			'has_translation' => $found,
+		);
+	}
+
+	/**
+	 * Human sentence for a language fallback, or empty string when none applies.
+	 *
+	 * @param string $locale       Chosen locale.
+	 * @param array  $translations Optional preloaded wp_get_available_translations().
+	 * @return string Translated notice for the host.
+	 */
+	public static function webinarignition_locale_fallback_notice( $locale, $translations = array() ) {
+		$info = self::webinarignition_locale_fallback_info( $locale );
+		// E-002, second half: a language WI ships NOTHING for was the one case that got no sentence
+		// at all. Measured on staging: all 26 shipped translations are complete (4570 of 4571 POT
+		// entries, the one gap being the header, which is not a string), and every regional locale
+		// from the brief lands correctly — en_ZA on en_GB, de_CH on de_DE, pt_AO on pt_PT, es_CL on
+		// es_ES. But sv_SE resolved to sv_SE, found no file, and said nothing: the host picks
+		// Swedish, reads English, and is told why by nobody. English is the last stop by design
+		// (wi-loco-all), so the honest thing is to name it. English itself needs no notice — it is
+		// the source language of every string.
+		if ( empty( $info['has_translation'] ) ) {
+			$requested = isset( $info['requested'] ) ? (string) $info['requested'] : '';
+			if ( '' === $requested || 0 === strpos( strtolower( $requested ), 'en' ) ) {
+				return '';
+			}
+
+			return sprintf(
+				/* translators: %1$s: language the host chose, named twice. */
+				__( 'There is no translation for %1$s yet, so the interface is shown in English. Dates and times still follow %1$s.', 'webinar-ignition' ),
+				self::webinarignition_locale_display_name( $requested, $translations )
+			);
+		}
+		if ( empty( $info['is_fallback'] ) ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: 1: language the host chose, 2: language actually used. */
+			__( 'There is no complete translation for %1$s, so %2$s is used for the interface. Dates and times still follow %1$s.', 'webinar-ignition' ),
+			self::webinarignition_locale_display_name( $info['requested'], $translations ),
+			self::webinarignition_locale_display_name( $info['effective'], $translations )
+		);
+	}
+
+	/**
+	 * Native language name for a locale, falling back to the raw code.
+	 *
+	 * @param string $locale       Locale code.
+	 * @param array  $translations Optional preloaded wp_get_available_translations().
+	 * @return string
+	 */
+	public static function webinarignition_locale_display_name( $locale, $translations = array() ) {
+		$locale = self::webinarignition_sanitize_locale_string( $locale );
+		if ( '' === $locale ) {
+			return '';
+		}
+		if ( 'en_US' === $locale ) {
+			return __( 'English', 'webinar-ignition' );
+		}
+		if ( ! empty( $translations[ $locale ]['native_name'] ) ) {
+			return (string) $translations[ $locale ]['native_name'];
+		}
+		if ( is_admin() ) {
+			if ( ! function_exists( 'wp_get_available_translations' ) && file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+			}
+			if ( function_exists( 'wp_get_available_translations' ) ) {
+				$translations = wp_get_available_translations();
+				if ( ! empty( $translations[ $locale ]['native_name'] ) ) {
+					return (string) $translations[ $locale ]['native_name'];
+				}
+			}
+		}
+
+		return $locale;
 	}
 
 	public static function webinarignition_resolve_participant_locale( $locale ) {
@@ -622,6 +963,93 @@ class WebinarignitionManager {
 		}
 
 		return self::webinarignition_resolve_participant_locale( $candidate );
+	}
+
+	/**
+	 * Country for the registration phone field, derived from the webinar's participant
+	 * language (webinar_lang, fallback settings_language — same precedence as
+	 * webinarignition_get_webinar_locale). Feeds intl-tel-input's data-wi-country
+	 * fallback (inc/lp/js/frontend.js): when the ipinfo lookup fails, the phone field
+	 * starts on this country instead of the neutral globe. A country is only returned
+	 * when the stored language names one — never a guess. The value changes only the
+	 * UI's start country, never the server-side wi_normalize_phone_e164().
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 * @return string Two-letter lowercase country code, or '' when not derivable.
+	 */
+	public static function webinarignition_get_webinar_phone_country( $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return '';
+		}
+
+		$locale = '';
+		if ( ! empty( $webinar_data->webinar_lang ) ) {
+			$locale = (string) $webinar_data->webinar_lang;
+		} elseif ( ! empty( $webinar_data->settings_language ) ) {
+			$locale = (string) $webinar_data->settings_language;
+		}
+		// settings_language legacy markers ('yes'/'no') carry no locale of their own and
+		// very old webinar_lang data may hold 'yes' too — none of them name a country.
+		if ( 'yes' === $locale || 'no' === $locale ) {
+			return '';
+		}
+
+		return self::webinarignition_locale_phone_country_from( $locale );
+	}
+
+	/**
+	 * Map one stored locale value to an ISO-3166-1 alpha-2 country (lowercase) for the
+	 * phone-field default. Only unambiguous values map; everything else returns '' so the
+	 * UI keeps the neutral globe state instead of guessing a country.
+	 *
+	 * Locale values that really occur in webinar_lang / settings_language:
+	 *  1. "lang_REGION" / "lang-REGION" (WP-style locale) — the region token IS the
+	 *     audience's country/territory: de_DE→de, en_US→us, en_GB→gb, es_MX→mx,
+	 *     pt_BR→br, fr_CA→ca, de_CH→ch, nb_NO→no, zh_CN→cn, de_DE_formal→de (the
+	 *     _formal suffix sits behind the region and is ignored).
+	 *  2. Bare language slug — mapped to the region of the plugin's single shipped
+	 *     regional variant, via webinarignition_locale_regional_fallbacks() (one source,
+	 *     no second map to drift): de→de (de_DE), fr→fr (fr_FR), it→it, nl→nl, pl→pl,
+	 *     ru→ru, tr→tr, zh→cn (zh_CN), bg→bg, hi→in, hu→hu, id→id, nb→no, ro→ro.
+	 *     Ships WI a second region for one of these later (e.g. fr_CA), the bare slug
+	 *     becomes ambiguous and automatically maps to '' again.
+	 *  3. Deliberately NO country (a guess, so the field stays neutral): bare 'en'
+	 *     (WI ships en_GB and en_US, audience global), bare 'es' (es_ES/es_MX), bare
+	 *     'pt' (pt_PT/pt_BR), and the bare-slug-only translations without any region
+	 *     (af, el, hr, ja, uk, ur, ...).
+	 *
+	 * @param string $locale Raw stored locale value.
+	 * @return string Two-letter lowercase country code, or '' when not derivable.
+	 */
+	public static function webinarignition_locale_phone_country_from( $locale ) {
+		$locale = trim( (string) $locale );
+		if ( '' === $locale || 'yes' === $locale || 'no' === $locale ) {
+			return '';
+		}
+
+		$country = '';
+
+		// WP-style locale with region: de_DE, en_US, nb_NO, de_DE_formal, ...
+		if ( preg_match( '/^[a-z]{2,3}[_-]([a-z]{2})(?:[_-]|$)/i', $locale, $region_m ) ) {
+			$country = strtolower( $region_m[1] );
+		} else {
+			// Bare language slug: only languages with exactly ONE shipped regional variant
+			// are unambiguous in the plugin context (see docblock rule 2).
+			$lang = strtolower( $locale );
+			if ( 1 === preg_match( '/^[a-z]{2,3}$/', $lang ) ) {
+				$fallbacks = self::webinarignition_locale_regional_fallbacks( $lang );
+				if ( 1 === count( $fallbacks )
+					&& preg_match( '/_([a-z]{2})$/i', (string) $fallbacks[0], $region_m ) ) {
+					$country = strtolower( $region_m[1] );
+				}
+			}
+		}
+
+		// Extensibility: a host/theme may pin or correct the country per raw locale. The
+		// boundary contract stays: '' or a well-formed two-letter code, never anything else.
+		$country = apply_filters( 'wi_webinar_lang_phone_country', $country, $locale );
+
+		return ( is_string( $country ) && 1 === preg_match( '/^[a-z]{2}$/', $country ) ) ? $country : '';
 	}
 
 	/**
@@ -723,21 +1151,23 @@ class WebinarignitionManager {
 	}
 
 	/**
-	 * Force webinar-ignition textdomain locale for the active admin dashboard screen.
+	 * No-op: the wp-admin UI (webinar settings, dashboard, editor, preflight) follows the WP
+	 * standard USER locale, not the campaign language (THEMA-wi-wp-standard-sprache, Tobias).
 	 *
-	 * @param object $webinar_data Campaign option object.
+	 * This used to force the whole admin screen into the campaign's "settings language"
+	 * (webinarignition_get_admin_webinar_locale) — that coercion is the "eins zu viel" that is
+	 * removed. The campaign language still governs participant surfaces and mails, which render
+	 * through webinarignition_set_locale() on their own (email-body previews etc.).
+	 *
+	 * The signature stays for compatibility: existing callers (UI/index.php, wi-admin-functions.php,
+	 * class-admin-scripts.php, wi-preflight-check.php) arm here and restore in their own function.
+	 * A restore_locale() without a matching frame is a no-op under the ownership rule (P-A), so
+	 * their paired restore stays harmless.
+	 *
+	 * @param object $webinar_data Campaign option object (unused).
 	 */
 	public static function webinarignition_arm_admin_dashboard_locale( $webinar_data ) {
-		if ( ! is_admin() || ! is_object( $webinar_data ) ) {
-			return;
-		}
-		$effective = self::webinarignition_get_admin_webinar_locale( $webinar_data );
-		if ( '' === $effective ) {
-			self::$wi_forced_admin_dashboard_locale = '';
-			return;
-		}
-		self::$wi_forced_admin_dashboard_locale = $effective;
-		self::webinarignition_set_locale( $webinar_data );
+		self::$wi_forced_admin_dashboard_locale = '';
 	}
 
 	/**
@@ -777,6 +1207,10 @@ class WebinarignitionManager {
 		if ( 'webinar-ignition' !== $domain ) {
 			return $file;
 		}
+		if ( self::$wi_block_locale_file_allow ) {
+			// #ZWEITER-BLOCK-ERBT: a foreign block loads its own MO while the page locale stays armed.
+			return $file;
+		}
 		$forced = '';
 		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
 			$forced = self::$wi_forced_admin_dashboard_locale;
@@ -804,6 +1238,58 @@ class WebinarignitionManager {
 					return $mo_file;
 				}
 			}
+			// Language on-demand (A, 2026-09-19): .mo is no longer shipped. Fetch the first
+			// matching variant once from the relay and return the cached path, so participant
+			// pages, room and mails keep their campaign language instead of falling back.
+			if ( function_exists( 'wi_l10n_ensure' ) ) {
+				$relay_mo = wi_l10n_ensure( $text_domain, $san );
+				if ( '' !== $relay_mo && is_readable( $relay_mo ) ) {
+					return $relay_mo;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Load the participant translation for a campaign language, without ever destroying the one already loaded.
+	 *
+	 * E-118: 36 call sites built the MO path by hand —
+	 * unload_textdomain( 'webinar-ignition' ) followed by
+	 * load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $lang . '.mo' ).
+	 * For a regional locale that file does not exist (hr_HR, de_AT, de_CH, es_CL), and for a language
+	 * WI ships nothing for (cs_CZ) there is no file at all. Because the unload ran BEFORE the failing
+	 * load, the translation that was correctly in place a moment earlier was gone too, and the
+	 * participant read English although we do ship his language.
+	 *
+	 * That is why the unload belongs INSIDE the guard: nothing is touched unless a readable MO file
+	 * was actually resolved. Falling back to English is a legitimate result; wiping a loaded
+	 * translation on the way there is not.
+	 *
+	 * This helper does not switch the locale — switch_to_locale()/restore_previous_locale() stay
+	 * where the caller had them.
+	 *
+	 * The unload MUST stay unreloadable (no second argument). Since WP 6.5 the WP_Translation_Controller
+	 * keeps a LIST of files per (locale, text domain) and locate_translation() answers with the one that
+	 * was loaded FIRST. unload_textdomain( $domain, true ) skips the controller's own unload, so the
+	 * earlier file stays in that list and keeps winning. Measured on staging: campaign hr_HR rendered,
+	 * then campaign en_GB in the same request still read "Dodaj u Google kalendar". One cron tick walks
+	 * every campaign (schedule_notifications.php), so the second host's participant would receive a mail
+	 * in the first host's language. The plain unload empties the list, which is what the hand-built call
+	 * sites did before E-118 and what keeps "last one wins" intact.
+	 *
+	 * @param string $lang        Campaign language, e.g. de_AT or the bare slug de.
+	 * @param string $text_domain Text domain to load.
+	 * @return string Effective locale actually loaded, or '' when nothing was loaded.
+	 */
+	public static function webinarignition_load_participant_textdomain( $lang, $text_domain = 'webinar-ignition' ) {
+		$locale = self::webinarignition_resolve_participant_locale( (string) $lang );
+		$mo     = self::webinarignition_get_mofile_for_locale( $locale, $text_domain );
+		if ( '' !== $mo && is_readable( $mo ) ) {
+			unload_textdomain( $text_domain );
+			load_textdomain( $text_domain, $mo );
+			return $locale;
 		}
 
 		return '';
@@ -816,14 +1302,15 @@ class WebinarignitionManager {
 	 * @return string
 	 */
 	private static function webinarignition_resolve_human_time_diff_locale( $webinar_data = null ) {
-		if ( is_object( $webinar_data ) ) {
-			$locale = is_admin()
-				? self::webinarignition_get_admin_webinar_locale( $webinar_data )
-				: self::webinarignition_get_webinar_locale( $webinar_data );
+		if ( is_object( $webinar_data ) && ! is_admin() ) {
+			// Front end: "X days ago" inside a participant surface follows the campaign language.
+			$locale = self::webinarignition_get_webinar_locale( $webinar_data );
 			if ( '' !== $locale ) {
 				return $locale;
 			}
 		}
+		// Admin (WP-Standard, THEMA-wi-wp-standard-sprache): "X days ago" in admin reports and
+		// the preflight UI follows the USER locale — no campaign-language coercion.
 		if ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) {
 			return self::$wi_forced_admin_dashboard_locale;
 		}
@@ -861,55 +1348,151 @@ class WebinarignitionManager {
 	}
 
 	/**
+	 * Load the WordPress core catalog for a locale after switch_to_locale() declined.
+	 *
+	 * switch_to_locale() returns false as soon as a determine_locale filter already reports
+	 * the target locale — which our own participant filter does. WordPress then skips the
+	 * load, so $wp_locale keeps the previous month and weekday names. Loading the core
+	 * catalog is not enough on its own: $wp_locale is an already built object and has to be
+	 * rebuilt to pick the names up.
+	 *
+	 * @param string $locale Target locale, e.g. de_DE.
+	 * @return bool True when the core catalog was switched and can be unwound.
+	 */
+	public static function webinarignition_push_core_locale( $locale ) {
+		$locale = (string) $locale;
+		if ( '' === $locale || ! function_exists( 'load_default_textdomain' ) || ! class_exists( 'WP_Locale' ) ) {
+			return false;
+		}
+
+		$previous = '' !== self::$wi_core_locale_active
+			? self::$wi_core_locale_active
+			: ( function_exists( 'get_locale' ) ? get_locale() : '' );
+		if ( $previous === $locale ) {
+			return false;
+		}
+
+		if ( ! load_default_textdomain( $locale ) ) {
+			// 13 of our 26 languages have no WordPress core package. load_default_textdomain()
+			// unloads before it tries, so put the previous catalog back instead of leaving
+			// the request with less than it had.
+			load_default_textdomain( $previous );
+			$GLOBALS['wp_locale'] = new WP_Locale();
+			return false;
+		}
+
+		self::$wi_core_locale_stack[] = $previous;
+		self::$wi_core_locale_active  = $locale;
+		$GLOBALS['wp_locale']         = new WP_Locale();
+
+		return true;
+	}
+
+	/**
+	 * Put the WordPress core catalog back the way webinarignition_push_core_locale() found it.
+	 *
+	 * @return bool True when a catalog was unwound.
+	 */
+	public static function webinarignition_pop_core_locale() {
+		if ( empty( self::$wi_core_locale_stack ) || ! function_exists( 'load_default_textdomain' ) || ! class_exists( 'WP_Locale' ) ) {
+			return false;
+		}
+
+		$previous = (string) array_pop( self::$wi_core_locale_stack );
+		// A failed load still unloads first, so English source strings take over — which is
+		// exactly right when going back to a locale without a core package (en_US has none).
+		load_default_textdomain( $previous );
+		self::$wi_core_locale_active = $previous;
+		$GLOBALS['wp_locale']        = new WP_Locale();
+
+		return true;
+	}
+
+	/**
+	 * Identity of the scope that is calling set_locale()/restore_locale().
+	 *
+	 * The record of how the *calling* function was entered stays the same for that whole call, so
+	 * a set_locale() and the restore_locale() that belongs to it produce the same key, while a
+	 * different function — or a partial included from somewhere else — produces a different one.
+	 * That is what lets restore_locale() find its own stack frame instead of a stranger's.
+	 *
+	 * @return string
+	 */
+	private static function wi_locale_scope_key() {
+		// 0 = this helper, 1 = set_locale()/restore_locale(), 2 = the scope that called it.
+		$trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 3 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- scope identity, not debug output.
+		if ( isset( $trace[2] ) ) {
+			$class = isset( $trace[2]['class'] ) ? $trace[2]['class'] : '';
+			$func  = isset( $trace[2]['function'] ) ? $trace[2]['function'] : '';
+			$file  = isset( $trace[2]['file'] ) ? $trace[2]['file'] : '';
+			$line  = isset( $trace[2]['line'] ) ? (int) $trace[2]['line'] : 0;
+			return $class . '::' . $func . '@' . $file . ':' . $line;
+		}
+		return 'global@' . ( isset( $trace[1]['file'] ) ? $trace[1]['file'] : '' );
+	}
+
+	/**
 	 * Set locale based on webinar
 	 *
-	 * @param obj $webinar_data The webinar data.
+	 * @param obj    $webinar_data The webinar data.
+	 * @param string $scope_key    Optional owner of the stack frame. Helpers that call this on
+	 *                             behalf of their own caller (webinarignition_arm_admin_dashboard_locale())
+	 *                             pass their caller's key, so that caller's restore_locale() pairs up.
 	 */
-	public static function webinarignition_set_locale( $webinar_data ) {
+	public static function webinarignition_set_locale( $webinar_data, $scope_key = null ) {
 		$text_domain = 'webinar-ignition';
 
-		if ( is_singular( 'page' ) && ! is_admin() && is_object( $webinar_data ) ) {
-			$page_id = (int) get_queried_object_id();
-			if ( $page_id < 1 ) {
-				$page_id = (int) get_the_ID();
-			}
-			if ( $page_id > 0 ) {
-				$linked_id = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
-				if ( $linked_id < 1 ) {
-					$linked_id = (int) get_post_meta( $page_id, 'webinarignitionx_meta_box_select', true );
-				}
-				if ( $linked_id > 0 && isset( $webinar_data->id ) && (int) $webinar_data->id !== $linked_id ) {
-					return;
-				}
-			}
-		}
+		// Every call pushes exactly one frame — also the early return below. A frame that
+		// changed nothing makes its own restore_locale() a no-op; without it that restore would
+		// take the frame of a stranger and hand back a language nobody asked for. 'switched'
+		// records whether THIS frame made a native switch, so restore_locale() can unwind only
+		// its own (P-A: nur der eigene Frame nimmt zurück — THEMA-wi-locale-globalprinzip.md).
+		$frame = array(
+			'previous' => self::$wi_participant_html_locale,
+			'scope'    => null === $scope_key ? self::wi_locale_scope_key() : (string) $scope_key,
+			'switched' => false,
+		);
 
 		$effective = is_admin()
 			? self::webinarignition_get_admin_webinar_locale( $webinar_data )
 			: self::webinarignition_get_webinar_locale( $webinar_data );
+
+		// The frame remembers what was active, so the matching webinarignition_restore_locale()
+		// can put it back. Without it the campaign that just finished keeps answering
+		// determine_locale() for everything rendered before the next campaign starts — a loop
+		// over campaigns (mail run, grid) then writes one host's language into another host's gap.
 		if ( '' === $effective ) {
-			self::$wi_participant_html_locale = '';
+			self::$wi_participant_html_locale_stack[] = $frame;
+			self::$wi_participant_html_locale        = '';
 			return;
 		}
 
+		// Every surface renders in the language of ITS campaign. A block, grid card or reg form
+		// of a campaign that is not the one the page is linked to ("foreign") used to only load
+		// its own MO and never switch the request locale — its strings then fell back to the page
+		// language (measured: evergreen reg form on a page linked to de_DE rendered German; grid
+		// cards on a linked page spoke the page language). The paired restore_locale() in the
+		// same scope brings the page language back after the surface, so switching here is safe
+		// and each surface keeps its own language. See THEMA-wi-locale-globalprinzip.md.
 		$current_locale = function_exists( 'get_locale' ) ? get_locale() : self::webinarignition_get_current_locale();
-		$switched       = false;
 		if ( $current_locale !== $effective && function_exists( 'switch_to_locale' ) ) {
-			$switched = (bool) switch_to_locale( $effective );
-			if ( $switched ) {
-				++self::$wi_locale_switch_depth;
-			}
+			$frame['switched'] = (bool) switch_to_locale( $effective );
+			// No core-catalog fallback here on purpose. 41 places call set_locale() but only 29
+			// call restore_locale() — a surface whose render is not paired leaves its frame on
+			// top and the page language armed, which is what a participant page wants. Forcing
+			// the core catalog here would never be unwound and would repaint the whole page
+			// (theme, search, comments) in the campaign language. Callers that need month and
+			// weekday names pair the two helpers themselves — see ty-ticket-date.php.
 		}
 
-		self::$wi_participant_html_locale = $effective;
+		self::$wi_participant_html_locale_stack[] = $frame;
+		self::$wi_participant_html_locale        = $effective;
 
-		$mo_file = self::webinarignition_get_mofile_for_locale( $effective, $text_domain );
-		if ( '' !== $mo_file ) {
-			unload_textdomain( $text_domain, true );
-			load_textdomain( $text_domain, $mo_file );
-			if ( function_exists( 'load_plugin_textdomain' ) && ( ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) || ( ! is_admin() && '' !== self::$wi_participant_html_locale ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() && '' !== self::$wi_participant_html_locale ) ) ) {
-				load_plugin_textdomain( $text_domain, false, dirname( plugin_basename( WEBINARIGNITION_PLUGIN_FILE ) ) . '/languages' );
-			}
+		// webinarignition_load_participant_textdomain() unloads the plain way (no second argument),
+		// so the WP_Translation_Controller list is emptied before the load and the block currently
+		// being rendered is the one that answers — "last one wins" for the second campaign block.
+		if ( '' !== self::webinarignition_load_participant_textdomain( $effective, $text_domain ) && function_exists( 'load_plugin_textdomain' ) && ( ( is_admin() && '' !== self::$wi_forced_admin_dashboard_locale ) || ( ! is_admin() && '' !== self::$wi_participant_html_locale ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() && '' !== self::$wi_participant_html_locale ) ) ) {
+			load_plugin_textdomain( $text_domain, false, dirname( plugin_basename( WEBINARIGNITION_PLUGIN_FILE ) ) . '/languages' );
 		}
 	}
 
@@ -920,17 +1503,168 @@ class WebinarignitionManager {
 	 */
 	public static function webinarignition_restore_locale( $webinar_data ) {
 		self::$wi_forced_admin_dashboard_locale = '';
-		if ( self::$wi_locale_switch_depth > 0 && function_exists( 'restore_previous_locale' ) ) {
-			restore_previous_locale();
-			--self::$wi_locale_switch_depth;
+
+		// Whoever pushes, pops — and only its own frame. Setters that never restore (the optin
+		// section free branch, the page primer) leave their frame on top; it opened inside this
+		// scope, so it goes away with this scope, but its remembered value is never handed back.
+		$own_index = -1;
+		$own_scope = self::wi_locale_scope_key();
+		for ( $i = count( self::$wi_participant_html_locale_stack ) - 1; $i >= 0; $i-- ) {
+			if ( isset( self::$wi_participant_html_locale_stack[ $i ]['scope'] ) && $own_scope === self::$wi_participant_html_locale_stack[ $i ]['scope'] ) {
+				$own_index = $i;
+				break;
+			}
 		}
+
+		if ( $own_index < 0 ) {
+			// No frame of this scope: nothing of ours was set, so nothing is taken back. In
+			// particular the armed $wi_participant_html_locale is LEFT ALONE — a straggler
+			// restore without a matching set (evergreen date partial custom-dates.php, builder
+			// sweep) must not overwrite the locale a surrounding surface render has armed, and
+			// must not pop a native switch it never made (measured C-1/C-2: evergreen form fell
+			// back to the page language because such a straggler restore clobbered the arm).
+			return;
+		}
+
+		$own_frame = self::$wi_participant_html_locale_stack[ $own_index ];
+		array_splice( self::$wi_participant_html_locale_stack, $own_index );
+
+		$previous_html_locale = isset( $own_frame['previous'] ) ? (string) $own_frame['previous'] : '';
+		// Put back the value that was active when the matching set_locale() ran. '' means
+		// nothing of ours was armed then; whatever armed the page (page prime) keeps holding,
+		// so a surface restore never drops a linked page below its own language.
+		self::$wi_participant_html_locale = $previous_html_locale;
+
+		// Ownership (P-A): only unwind the native switch THIS frame itself made. No global
+		// depth sweep — popping because some other scope happened to switch is what made a
+		// second surface speak the first surface's language or pop the wrong native level.
+		if ( ! empty( $own_frame['switched'] ) && function_exists( 'restore_previous_locale' ) ) {
+			restore_previous_locale();
+		}
+		// Deliberately no webinarignition_pop_core_locale() here: restore_locale() is called in
+		// places that never called set_locale(), so popping here would steal the entry of whoever
+		// pushed. Whoever pushes, pops.
 
 		$text_domain = 'webinar-ignition';
 		$mo_file     = self::webinarignition_get_mofile_for_locale( self::webinarignition_get_current_locale(), $text_domain );
 		if ( '' !== $mo_file ) {
-			unload_textdomain( $text_domain, true );
+			// Unreloadable on purpose — see webinarignition_set_locale() above.
+			unload_textdomain( $text_domain );
 			load_textdomain( $text_domain, $mo_file );
 		}
+	}
+
+	/**
+	 * Enter the campaign locale for the duration of one [wi_webinar_block] render.
+	 *
+	 * Per-block locale isolation (THEMA-wi-mehrere-reg-formulare-sprache, Weg A): every block
+	 * must render its strings in the language of ITS campaign — no matter how many other blocks
+	 * share the page or which campaign the page itself is linked to. WordPress resolves
+	 * translations by determine_locale(), so a genuine switch is required: a temporary MO load
+	 * alone is overwritten by the next just-in-time load, which the armed participant filter
+	 * (load_translation_file) then rewrites back to the page locale. Measured on staging: a page
+	 * linked to a de_DE campaign rendered its en_GB/fr_FR second and third blocks in German.
+	 *
+	 * Deliberately separate from set_locale()/restore_locale() and the scope-keyed stack: this is
+	 * the block path's own switch, opened and closed here, so mail, grid and admin flows keep
+	 * their existing behaviour. The render also arms $wi_participant_html_locale to the block
+	 * locale (the determine_locale / load_translation_file filters read it) and the returned
+	 * callback restores the previous value, so the page around the block keeps its own language.
+	 *
+	 * @param object $webinar_data Campaign data object.
+	 * @return callable|null Restore callback, or null when no locale change was needed.
+	 */
+	public static function webinarignition_enter_block_locale( $webinar_data ) {
+		$text_domain  = 'webinar-ignition';
+		$block_locale = self::webinarignition_get_webinar_locale( $webinar_data );
+		if ( '' === $block_locale ) {
+			return null;
+		}
+
+		$previous_participant_locale = self::$wi_participant_html_locale;
+		$did_switch                  = false;
+		// Compare against the filtered current locale: switch_to_locale() itself compares
+		// determine_locale(), which our filter above already returns as the armed participant
+		// locale — so this check is exactly the one switch_to_locale() will make.
+		$current_locale = self::webinarignition_get_current_locale();
+		if ( $current_locale !== $block_locale && function_exists( 'switch_to_locale' ) ) {
+			$did_switch = (bool) switch_to_locale( $block_locale );
+		}
+
+		self::$wi_participant_html_locale = $block_locale;
+
+		// The block renders under its own bypass so every just-in-time load inside this block
+		// passes the block MO through instead of being rewritten to the armed page locale.
+		self::$wi_block_locale_file_allow = true;
+		self::webinarignition_load_participant_textdomain( $block_locale, $text_domain );
+		self::$wi_block_locale_file_allow = false;
+
+		return function () use ( $previous_participant_locale, $did_switch, $text_domain ) {
+			self::$wi_participant_html_locale = $previous_participant_locale;
+			if ( $did_switch && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+			$mo_file = self::webinarignition_get_mofile_for_locale( $previous_participant_locale, $text_domain );
+			if ( '' !== $previous_participant_locale && '' !== $mo_file && is_readable( $mo_file ) ) {
+				unload_textdomain( $text_domain );
+				load_textdomain( $text_domain, $mo_file );
+			}
+		};
+	}
+
+	/**
+	 * Enter an explicit locale for the duration of one host-only block on a participant page.
+	 *
+	 * Sibling of webinarignition_enter_block_locale(), but for a locale that is NOT the campaign's:
+	 * the webinar room renders in the campaign language (armed via set_locale()), while the host
+	 * tools inside it must speak the WP user locale (THEMA-wi-wp-standard-sprache, §35). Same
+	 * mechanics as the block helper: the armed participant locale is the value the
+	 * determine_locale()/load_translation_file filters hand out, so it has to be pointed at the
+	 * host locale for the block — a plain switch_to_locale() alone is overruled by those filters.
+	 *
+	 * Returns a restore callback (or null when nothing changes, i.e. the locale is already active),
+	 * so the caller decides when the host block ends and the participant language resumes.
+	 *
+	 * @param string $locale Target locale, e.g. get_user_locale().
+	 * @return callable|null Restore callback, or null when no locale change was needed.
+	 */
+	public static function webinarignition_enter_locale( $locale ) {
+		$text_domain = 'webinar-ignition';
+		$locale      = self::webinarignition_resolve_participant_locale( (string) $locale );
+		if ( '' === $locale ) {
+			return null;
+		}
+
+		$current_locale = self::webinarignition_get_current_locale();
+		if ( $current_locale === $locale ) {
+			return null;
+		}
+
+		$previous_participant_locale = self::$wi_participant_html_locale;
+		$did_switch                  = false;
+		if ( function_exists( 'switch_to_locale' ) ) {
+			$did_switch = (bool) switch_to_locale( $locale );
+		}
+
+		self::$wi_participant_html_locale = $locale;
+
+		// Same bypass as the block helper: every just-in-time load inside this scope passes the
+		// host MO through instead of being rewritten to the armed page (campaign) locale.
+		self::$wi_block_locale_file_allow = true;
+		self::webinarignition_load_participant_textdomain( $locale, $text_domain );
+		self::$wi_block_locale_file_allow = false;
+
+		return function () use ( $previous_participant_locale, $did_switch, $text_domain ) {
+			self::$wi_participant_html_locale = $previous_participant_locale;
+			if ( $did_switch && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+			$mo_file = self::webinarignition_get_mofile_for_locale( $previous_participant_locale, $text_domain );
+			if ( '' !== $previous_participant_locale && '' !== $mo_file && is_readable( $mo_file ) ) {
+				unload_textdomain( $text_domain );
+				load_textdomain( $text_domain, $mo_file );
+			}
+		};
 	}
 
 	/**
@@ -1013,15 +1747,47 @@ class WebinarignitionManager {
 	 */
 
 	public static function webinarignition_ar_field_translated_name( $field_name, $applang = '', $placeholder = false ) {
-		if ( ! empty( $applang ) ) {
-			$resolved = self::webinarignition_resolve_participant_locale( $applang );
-			if ( '' !== $resolved && function_exists( 'switch_to_locale' ) ) {
-				switch_to_locale( $resolved );
-			}
-			$mo_file = self::webinarignition_get_mofile_for_locale( $applang );
-			if ( '' !== $mo_file ) {
-				unload_textdomain( 'webinar-ignition', true );
-				load_textdomain( 'webinar-ignition', $mo_file );
+		// Since WP 6.5 the translation controller keys every loaded file by the CURRENT locale, so
+		// the campaign locale has to be the current one while the four strings below are read.
+		// The old code got there with switch_to_locale(), which fails silently for the 13 of our
+		// 26 languages WordPress ships no core package for — en_GB, fr_FR, nl_NL, pl_PL and pt_BR
+		// then wrote the host's own language into the campaign ("Vorname eingeben" on an English
+		// registration page). Locking determine_locale() instead is the same trick
+		// webinarignition_human_time_diff() uses and needs no core package: measured on staging
+		// against all 26 shipped catalogues, 0 of 52 wrong.
+		//
+		// Once our own catalogue for that locale is loaded, the four strings are fixed for the rest
+		// of the request, so one lookup per locale and form is enough. That matters: a CSV import
+		// calls this 18 times per row (callback.php 3457-3524, 3756-3768) and the registration form
+		// 9 times per view — measured 80 ms per row without the cache, 0.22 ms with it, against
+		// 1.9 ms for the old code.
+		//
+		// The condition is load-bearing: ONLY a lookup that really loaded its own catalogue may be
+		// remembered. When no catalogue is loaded — an en_US campaign (the default when the host
+		// picks no language, and English is the source language, so we ship no file for it) or a
+		// language we do not ship — the four strings come from whatever the previous caller left
+		// behind. Remembering that would turn one wrong row of a CSV import into every wrong row.
+		static $cache = array();
+
+		$target_locale = '' !== (string) $applang ? self::webinarignition_resolve_participant_locale( $applang ) : '';
+		$cache_key     = $target_locale . '|' . ( $placeholder ? '1' : '0' );
+		if ( '' !== $target_locale && isset( $cache[ $cache_key ] ) ) {
+			return $cache[ $cache_key ][ $field_name ];
+		}
+
+		$restore_locale = '';
+		$lock_locale    = null;
+		$loaded_locale  = '';
+		if ( '' !== $target_locale ) {
+			$current_locale = self::webinarignition_get_current_locale();
+			// Already the current language — touching the catalogue would only cost a file read.
+			if ( $target_locale !== $current_locale ) {
+				$restore_locale = $current_locale;
+				$lock_locale    = function () use ( $target_locale ) {
+					return $target_locale;
+				};
+				add_filter( 'determine_locale', $lock_locale, 99999 );
+				$loaded_locale = self::webinarignition_load_participant_textdomain( $applang );
 			}
 		}
 
@@ -1041,6 +1807,27 @@ class WebinarignitionManager {
 			);	
 		}
 		
+		// Put the caller's language back. The old code restored nothing, so every call left the
+		// campaign catalogue loaded for whatever ran next — a cron tick walks all campaigns, and
+		// after a call for hr the German host UI went on reading Croatian (measured on staging).
+		//
+		// Reload only, NEVER unload when the previous locale has no catalogue of ours. During
+		// campaign creation switch_to_locale() in callback2.php:1068 can fail while its
+		// load_textdomain() right below succeeds — the campaign language is then loaded under the
+		// site locale, and an unload here would drop it. Everything written after the opt-in
+		// labels (Q&A notification subject and body, the thank-you page title) would land in the
+		// host's language instead of the campaign's: measured, a French campaign got a page named
+		// "Thank You" instead of "Merci".
+		if ( null !== $lock_locale ) {
+			remove_filter( 'determine_locale', $lock_locale, 99999 );
+		}
+		if ( '' !== $restore_locale ) {
+			self::webinarignition_load_participant_textdomain( $restore_locale );
+		}
+		if ( $loaded_locale === $target_locale && '' !== $loaded_locale ) {
+			$cache[ $cache_key ] = $ar_field_array;
+		}
+
 		return $ar_field_array[$field_name];
 	}
 
@@ -1136,6 +1923,7 @@ class WebinarignitionManager {
 			'lp_optin_headline',
 			'lp_webinar_host_block',
 			'lp_host_image',
+			'webinar_host_wp_user_id',
 			'lp_host_info',
 			'paid_status',
 			'ar_code',
@@ -1233,6 +2021,7 @@ class WebinarignitionManager {
 			'lp_fb_or',
 			'lp_optin_btn_image',
 			'lp_optin_btn',
+			'lp_optin_btn_short',
 			'custom_ty_url',
 			'ty_cta_video_url',
 			'ty_cta_video_code',
@@ -1415,6 +2204,7 @@ class WebinarignitionManager {
 			'lp_optin_headline',
 			'lp_webinar_host_block',
 			'lp_host_image',
+			'webinar_host_wp_user_id',
 			'lp_host_info',
 			'paid_status',
 			'ar_code',
@@ -1511,6 +2301,7 @@ class WebinarignitionManager {
 			'lp_fb_or',
 			'lp_optin_btn_image',
 			'lp_optin_btn',
+			'lp_optin_btn_short',
 			'custom_ty_url',
 			'ty_cta_video_url',
 			'ty_cta_video_code',
@@ -1753,6 +2544,8 @@ class WebinarignitionManager {
 		}
 
 		$is_time = 'time' === $webinar_data->auto_action;
+		// "Always Show CTA" (auto_action != time) means the CTA is permanent and needs no time.
+		$wi_cta_always_show = ! $is_time;
 
 		$return_data = array(
 			'is_time' => 'time' === $webinar_data->auto_action,
@@ -1773,14 +2566,16 @@ class WebinarignitionManager {
 		$cta_alignment_default = 'Center';
 
 		if (
-			! empty( $webinar_data->auto_action_time ) && (
+			( ! empty( $webinar_data->auto_action_time ) || $wi_cta_always_show ) && (
 				! empty( $webinar_data->auto_action_copy )
 				|| ( ! empty( $webinar_data->auto_action_btn_copy ) && ! empty( $webinar_data->auto_action_url ) )
 			)
 		) {
+			// Permanent CTA without an explicit time starts at the beginning of the webinar.
+			$wi_main_auto_action_time = ! empty( $webinar_data->auto_action_time ) ? $webinar_data->auto_action_time : '0:00';
 			$webinar_main_auto_action = array(
 				'is_main' => true,
-				'auto_action_time' => $webinar_data->auto_action_time,
+				'auto_action_time' => $wi_main_auto_action_time,
 				'auto_action_time_end' => !empty($webinar_data->auto_action_time_end) ? $webinar_data->auto_action_time_end : '',
 				'auto_action_copy' => !empty($webinar_data->auto_action_copy) ? $webinar_data->auto_action_copy : '',
 				'replay_order_color' => !empty($webinar_data->replay_order_color) ? $webinar_data->replay_order_color : '#6BBA40',
@@ -2061,6 +2856,18 @@ class WebinarignitionManager {
 			$page_id = isset( $webinar_data->custom_countdown_page ) ? absint( $webinar_data->custom_countdown_page ) : 0;
 		} elseif ( 'closed' === $page_type ) {
 			$page_id = isset( $webinar_data->custom_closed_page ) ? absint( $webinar_data->custom_closed_page ) : 0;
+			// #A1470: a closed page a guest cannot open must not win here. WP hands out the `?page_id=N`
+			// form for a draft/private page, and webinarignition_template_redirect_cb() redirects a lead
+			// straight onto it once webinar_switch is 'closed' or the time is over — a 404 instead of the
+			// ended page. Same gate registration already applies in webinarignition_get_permalink().
+			// Return 0 rather than falling through: the empty-slot fallback at the bottom would hand back
+			// the campaign page, and webinarignition_display_closed_page() then redirects that page onto
+			// itself (measured on campaign 283, ERR_TOO_MANY_REDIRECTS). 0 means "no usable closed page",
+			// which is exactly the state in which WI renders its own closed page (inc/lp/closed.php).
+			if ( $page_id > 0 && function_exists( 'wi_room_base_url_for_page_id' )
+				&& '' === wi_room_base_url_for_page_id( $page_id ) ) {
+				return 0;
+			}
 		} elseif ( 'replay' === $page_type ) {
 			$page_id = isset( $webinar_data->custom_replay_page ) ? absint( $webinar_data->custom_replay_page ) : 0;
 		} elseif ( 'thank_you' === $page_type || 'thankyou' === $page_type ) {
@@ -2104,9 +2911,14 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_get_permalink( $webinar_data, $page_type ) {
-		// Modern Room canonical base: prefer the shared resolver (custom_webinar_page -> registration
-		// permalink -> campaign post) so master switch, mail, calendar, and preview links never diverge
-		// from the room the participant actually sees. Falls through to legacy lookup only if empty.
+		// Modern Room canonical base: prefer the shared resolver so master switch, mail, calendar, and
+		// preview links never diverge from the room the participant actually sees. Falls through to the
+		// legacy lookup only when the resolver returns empty.
+		// Candidate order inside wi_resolve_webinar_room_base_url() (verified 2026-08-04 against the
+		// running staging site, not read off): attached default registration page -> $data->postID ->
+		// campaign post -> custom_registration_page entries -> custom_webinar_page LAST, as the final
+		// rescue. This comment used to claim the reverse (custom_webinar_page first); it never matched
+		// the code and sent readers looking in the wrong place.
 		if ( 'webinar' === $page_type && function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
 			$room_base_url = wi_resolve_webinar_room_base_url( $webinar_data );
 			if ( '' !== (string) $room_base_url ) {
@@ -2119,9 +2931,25 @@ class WebinarignitionManager {
 			// Prefer default_registration_page when set (e.g. GB page), even if it is not listed in
 			// custom_registration_page (shortcode picker). Legacy code replaced the default with the first
 			// shortcode page when the two lists diverged — see wi_get_default_registration_page_id_for_campaign().
+			// #A1401: skip a candidate a guest cannot open (draft/private/trashed). WP hands out the
+			// `?page_id=N` form for those, which answers 404 for participants while the host still sees it.
+			// #A1401: skip a candidate a guest cannot open. Plus the role: the fallbacks below never
+			// asked what the page is, and they are reached exactly when stage 1 refused a thank-you
+			// page — so the guard closed the door and the code climbed through the window. Only a
+			// proven thankyou/closed page is skipped; "unknown" and "room" still qualify.
+			$wi_reg_reachable = static function ( $candidate_id ) {
+				if ( function_exists( 'wi_page_role_blocks_registration_use' )
+					&& wi_page_role_blocks_registration_use( $candidate_id ) ) {
+					return false;
+				}
+				return function_exists( 'wi_room_base_url_for_page_id' )
+					? '' !== wi_room_base_url_for_page_id( $candidate_id )
+					: (int) $candidate_id > 0;
+			};
+
 			if ( is_object( $webinar_data ) && property_exists( $webinar_data, 'id' ) && function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 				$resolved = wi_get_default_registration_page_id_for_campaign( (int) $webinar_data->id );
-				if ( $resolved > 0 ) {
+				if ( $resolved > 0 && $wi_reg_reachable( $resolved ) ) {
 					return self::wi_ensure_absolute_email_url( get_the_permalink( $resolved ) );
 				}
 			}
@@ -2129,15 +2957,38 @@ class WebinarignitionManager {
 			$fallback = is_object( $webinar_data ) && property_exists( $webinar_data, 'id' )
 				? self::webinarignition_get_webinar_post_id( $webinar_data->id )
 				: 0;
-			if ( ! empty( $fallback ) ) {
+			if ( ! empty( $fallback ) && $wi_reg_reachable( $fallback ) ) {
 				return self::wi_ensure_absolute_email_url( get_the_permalink( $fallback ) );
 			}
 
 			if ( is_array( $page_id ) && ! empty( $page_id ) ) {
-				$first = (int) reset( $page_id );
-				if ( $first > 0 ) {
-					return self::wi_ensure_absolute_email_url( get_the_permalink( $first ) );
+				foreach ( $page_id as $wi_reg_candidate ) {
+					$wi_reg_candidate = (int) $wi_reg_candidate;
+					if ( $wi_reg_candidate > 0 && $wi_reg_reachable( $wi_reg_candidate ) ) {
+						return self::wi_ensure_absolute_email_url( get_the_permalink( $wi_reg_candidate ) );
+					}
 				}
+			}
+
+			// Nothing reachable: keep the historic result rather than dropping the link entirely —
+			// but not when that last resort is itself a thank-you or ended page. Handing one out
+			// here would undo every guard above, since this line runs precisely when they all said no.
+			if ( ! empty( $fallback )
+				&& ! ( function_exists( 'wi_page_role_blocks_registration_use' )
+					&& wi_page_role_blocks_registration_use( $fallback ) ) ) {
+				return self::wi_ensure_absolute_email_url( get_the_permalink( $fallback ) );
+			}
+		}
+
+		// #A1470: no usable closed page (none linked, or the linked one is a draft a guest cannot open —
+		// see the gate in webinarignition_get_webinar_page_id()). get_the_permalink( 0 ) would hand out
+		// the site's front page here, so use the campaign's own reachable base page instead. Same
+		// candidate walk the room already uses, so the participant stays inside this campaign.
+		if ( empty( $page_id ) && 'closed' === $page_type && is_object( $webinar_data )
+			&& function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
+			$wi_closed_base = (string) wi_resolve_webinar_room_base_url( $webinar_data );
+			if ( '' !== $wi_closed_base ) {
+				return $wi_closed_base;
 			}
 		}
 
@@ -2205,7 +3056,10 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_url_has_valid_lead_id() {
-		if ( isset( $_GET['lid'] ) ) {
+		// ?lid[]=a reaches trim() as an array, which is a TypeError under PHP 8: the participant
+		// surface answered 500 instead of the page. A lead id is always a plain value, so anything
+		// else is treated like a missing lid. Measured 2026-08-14 on staging.
+		if ( isset( $_GET['lid'] ) && is_scalar( $_GET['lid'] ) ) {
 			$lead_id = trim( $_GET['lid'] );
 			if ( ! empty( $lead_id ) ) {
 				return $lead_id;
@@ -2537,22 +3391,6 @@ class WebinarignitionManager {
 	}
 
 	/**
-	 * Override html lang/dir on participant surfaces after webinarignition_set_locale().
-	 *
-	 * @param string $output Default language_attributes() output.
-	 * @return string
-	 */
-	public static function webinarignition_filter_participant_language_attributes( $output ) {
-		$locale = self::$wi_participant_html_locale;
-		if ( '' === $locale ) {
-			return $output;
-		}
-		$lang = self::webinarignition_get_participant_html_lang_attr( $locale );
-		$dir  = self::webinarignition_locale_is_rtl( $locale ) ? ' dir="rtl"' : '';
-		return 'lang="' . esc_attr( $lang ) . '"' . $dir;
-	}
-
-	/**
 	 * Resolve campaign id on participant front-end requests (reg/TY/shortcode pages).
 	 *
 	 * @return int
@@ -2561,13 +3399,21 @@ class WebinarignitionManager {
 		if ( is_admin() ) {
 			return 0;
 		}
+		if ( function_exists( 'wi_request_explicit_campaign_id_from_query' ) ) {
+			$explicit = (int) wi_request_explicit_campaign_id_from_query();
+			if ( $explicit > 0 ) {
+				return $explicit;
+			}
+		}
 		if ( ! empty( $_GET['webinar'] ) ) {
 			$webinar_id = sanitize_text_field( wp_unslash( $_GET['webinar'] ) );
 			$protected  = self::webinarignition_is_webinar_id_protected( $webinar_id );
 			if ( ! empty( $protected ) ) {
 				return (int) $protected;
 			}
-			if ( is_numeric( $webinar_id ) ) {
+			// webinar=1 with live/preview is a room flag, not campaign id 1.
+			if ( ! ( function_exists( 'wi_request_webinar_query_is_room_mode_flag' ) && wi_request_webinar_query_is_room_mode_flag() )
+				&& is_numeric( $webinar_id ) ) {
 				return (int) $webinar_id;
 			}
 		}
@@ -2576,9 +3422,9 @@ class WebinarignitionManager {
 			$post_id = (int) get_queried_object_id();
 		}
 		if ( $post_id > 0 ) {
-			$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
+			$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
 			if ( $campaign_id < 1 ) {
-				$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+				$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
 			}
 			if ( $campaign_id > 0 ) {
 				return $campaign_id;
@@ -2592,37 +3438,167 @@ class WebinarignitionManager {
 	}
 
 	/**
-	 * Set campaign locale before theme outputs html lang/dir (block themes + GB reg pages).
+	 * WP-Standard document chrome (THEMA-wi-wp-standard-sprache, Tobias): logged-in user = user
+	 * locale, anonymous = site locale. `<html lang>`, theme and admin bar follow WordPress, NOT the
+	 * campaign language.
+	 *
+	 * This previously resolved the request's campaign (page meta / ?webinar / query var) and forced
+	 * the WHOLE document — theme chrome included — into the campaign language via an unpaired
+	 * set_locale(). That is what made multi-language block pages print `<html lang="es-ES">` while a
+	 * de_DE user was logged in, and what leaked a later block's campaign language into the chrome.
+	 *
+	 * The campaign language still governs WI surfaces (blocks, grid cards, forms, funnel content);
+	 * those arm it transiently themselves (enter_block_locale / set_locale) and restore afterwards.
+	 * We only make the document itself follow the WP standard: natively switch to the logged-in
+	 * user's locale on the front end. We deliberately do NOT arm $wi_participant_html_locale here —
+	 * that variable is the campaign/surface locale read by the surface filters and must stay empty
+	 * while chrome renders. The native switch makes WP core + theme translations resolve in the
+	 * user/site locale, and `<html lang>/dir` follow automatically via determine_locale().
 	 */
 	public static function webinarignition_prime_participant_html_locale_early() {
-		$webinar_id = self::wi_resolve_campaign_id_for_front_request();
-		if ( $webinar_id < 1 ) {
+		if ( is_admin() || ! is_user_logged_in() || ! function_exists( 'get_user_locale' ) || ! function_exists( 'switch_to_locale' ) ) {
 			return;
 		}
-		$webinar_data = self::webinarignition_get_webinar_data( $webinar_id );
-		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) ) {
-			$webinar_data = get_option( 'webinarignition_campaign_' . $webinar_id );
+		$user_locale = (string) get_user_locale();
+		if ( '' === $user_locale || $user_locale === get_locale() ) {
+			return;
 		}
-		if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) {
-			self::webinarignition_set_locale( $webinar_data );
-		}
+		switch_to_locale( $user_locale );
 	}
 
 	/**
-	 * Block themes may hardcode html lang; sync lang/dir on documentElement early in head.
+	 * Render the visible admin bar in the logged-in user's locale on WI participant pages.
+	 *
+	 * The campaign arm (webinarignition_set_locale) stays active for the whole request on a page
+	 * linked to a campaign, so determine_locale() hands the campaign language to everything that
+	 * renders after the participant surface — including WordPress' own admin bar in wp_footer.
+	 * The admin bar is chrome, not participant content: it follows the WP standard (logged-in
+	 * user locale), exactly like the host tools inside the room already do through
+	 * webinarignition_enter_locale() (THEMA-wi-wp-standard-sprache, §35).
+	 *
+	 * Deliberately narrow: only logged-in users, only while the participant arm is active, and
+	 * only for the duration of the admin bar build + render. The paired restore on
+	 * wp_after_admin_bar_render() puts the campaign language back, so the rest of the footer and
+	 * every participant string stay untouched. Guests and non-WI requests never enter this scope.
+	 *
+	 * Uses webinarignition_get_chrome_locale() — the profile language or the raw site locale, NOT
+	 * get_user_locale(), which falls back to the armed campaign language for a profile on
+	 * "Site Default" (the most common case, see that helper).
+	 *
+	 * @param WP_Admin_Bar|null $wp_admin_bar Admin bar instance (unused).
+	 * @return void
 	 */
-	public static function webinarignition_participant_html_lang_dir_early_print() {
-		$locale = self::$wi_participant_html_locale;
-		if ( '' === $locale ) {
-		 return;
+	public static function webinarignition_admin_bar_enter_user_locale( $wp_admin_bar = null ) {
+		if ( is_admin() || ! is_user_logged_in() || '' === self::$wi_participant_html_locale ) {
+			return;
 		}
-		$lang = self::webinarignition_get_participant_html_lang_attr( $locale );
-		$dir  = self::webinarignition_locale_is_rtl( $locale ) ? 'rtl' : 'ltr';
-		echo '<script>document.documentElement.setAttribute("lang",' . wp_json_encode( $lang ) . ');document.documentElement.setAttribute("dir",' . wp_json_encode( $dir ) . ');</script>' . "\n";
+		$chrome_locale = self::webinarignition_get_chrome_locale();
+		if ( '' === $chrome_locale ) {
+			return;
+		}
+		self::$wi_admin_bar_locale_restore = self::webinarignition_enter_locale( $chrome_locale );
 	}
 
 	/**
-	 * Prefer campaign locale over site / Accept-Language on participant pages.
+	 * Put the participant (campaign) locale back after the admin bar has rendered.
+	 *
+	 * Mirrors webinarignition_admin_bar_enter_user_locale(); a no-op when no scope was opened.
+	 *
+	 * @return void
+	 */
+	public static function webinarignition_admin_bar_restore_locale() {
+		if ( is_callable( self::$wi_admin_bar_locale_restore ) ) {
+			call_user_func( self::$wi_admin_bar_locale_restore );
+		}
+		self::$wi_admin_bar_locale_restore = null;
+	}
+
+	/**
+	 * `<html lang>` follows the logged-in user on WI participant pages (chrome, WP standard).
+	 *
+	 * get_bloginfo('language') resolves through determine_locale(), so while the campaign arm is
+	 * active it prints the campaign tag into the document — even though that tag (and the visible
+	 * admin bar) is chrome, not participant content. The participant surfaces keep the campaign
+	 * language through their own MO load and the determine_locale filter; only this one attribute
+	 * is corrected. Anonymous requests are untouched (site locale), and nothing outside a WI
+	 * participant request (arm empty) is affected.
+	 *
+	 * @param string $output  Space-separated language attributes.
+	 * @param string $doctype Doctype: 'html' or 'xhtml'.
+	 * @return string
+	 */
+	public static function webinarignition_filter_language_attributes_for_user_locale( $output, $doctype = 'html' ) {
+		if ( is_admin() || ! is_user_logged_in() || '' === self::$wi_participant_html_locale ) {
+			return $output;
+		}
+		$output = (string) $output;
+		if ( false === strpos( $output, 'lang="' ) ) {
+			return $output;
+		}
+		$tag = str_replace( '_', '-', self::webinarignition_get_chrome_locale() );
+		if ( '' === $tag ) {
+			return $output;
+		}
+		// Only the plain lang attribute is replaced (limit 1); a following xml:lang stays as is.
+		return preg_replace( '/\blang="[^"]*"/', 'lang="' . esc_attr( $tag ) . '"', $output, 1 );
+	}
+
+	/**
+	 * WP-standard chrome locale on a WI page: the logged-in user's PROFILE language, otherwise the
+	 * raw site locale — never the campaign language.
+	 *
+	 * Deliberately independent of the campaign arm: participant content follows the campaign
+	 * language, while the document chrome (admin bar, `<html lang>`) follows WordPress — user
+	 * locale when logged in, site locale for guests (THEMA-wi-wp-standard-sprache, §35/§15).
+	 *
+	 * The profile value is read straight from user meta. get_user_locale() cannot be used here:
+	 * since WP 6.x it ends in `$user->locale ?: get_locale()`, and once switch_to_locale() armed
+	 * the campaign, get_locale() IS the campaign language. A profile on "Site Default" (empty meta,
+	 * the most common case) would then hand the campaign language back as if it were the user's —
+	 * the very leak this chrome fix exists to remove. get_option('WPLANG') is read directly for the
+	 * same reason: it is the unswitched site default ('en_US' when unset).
+	 *
+	 * @return string Locale like de_DE, never empty.
+	 */
+	public static function webinarignition_get_chrome_locale() {
+		if ( is_user_logged_in() && function_exists( 'get_user_meta' ) && function_exists( 'get_current_user_id' ) ) {
+			$user_id = (int) get_current_user_id();
+			if ( $user_id > 0 ) {
+				$profile_locale = trim( (string) get_user_meta( $user_id, 'locale', true ) );
+				// 'site-default' is the profile dropdown's value for "Site Default"; both it and
+				// an empty value mean "no explicit user language".
+				if ( '' !== $profile_locale && 0 !== strcasecmp( $profile_locale, 'site-default' ) ) {
+					return $profile_locale;
+				}
+			}
+		}
+		$site_locale = trim( (string) get_option( 'WPLANG' ) );
+		return '' !== $site_locale ? $site_locale : 'en_US';
+	}
+
+	/**
+	 * `<html lang="…">` for the participant document chrome (user / site locale, not campaign).
+	 *
+	 * The standalone participant templates (lp/webinar-modern.php for room/replay,
+	 * thankyou_cp.php, auto-register.php, single_lead_notice_page.php) printed a hardcoded
+	 * `lang="en"`, so a campaign arm could never be corrected there and a non-English install
+	 * always claimed to be English. They echo this helper instead; the participant content itself
+	 * is untouched and every WI surface keeps its campaign language.
+	 *
+	 * @return string e.g. `lang="de-DE"`.
+	 */
+	public static function webinarignition_get_chrome_language_attributes() {
+		return 'lang="' . esc_attr( str_replace( '_', '-', self::webinarignition_get_chrome_locale() ) ) . '"';
+	}
+
+	/**
+	 * Prefer the active campaign surface locale over site / user locale while a WI surface renders.
+	 *
+	 * Kept from the locale-global-principle work: while a block / grid card / form is rendering it
+	 * arms $wi_participant_html_locale to ITS campaign language and this filter hands it out, so
+	 * the surface's WI strings (and core strings inside the surface) resolve in that language.
+	 * Outside any surface the variable is empty (the old whole-page campaign prime is gone) and the
+	 * request keeps the WP-standard locale — logged-in user on the front end, site otherwise.
 	 *
 	 * @param string $locale Default locale.
 	 * @return string
@@ -2643,10 +3619,240 @@ class WebinarignitionManager {
 	public static function webinarignition_clear_participant_html_locale() {
 		self::$wi_participant_html_locale = '';
 	}
+
+	/**
+	 * Map a campaign language to a concrete, installable WordPress core locale (fr -> fr_FR,
+	 * es -> es_ES, de_CH stays regional when a pack exists, else falls back to the primary).
+	 * English (en/en_US) and unsupported values return '' — WordPress has no core catalog to
+	 * install for English; WI strings are source English.
+	 *
+	 * @param string $lang Raw stored campaign language (webinar_lang / settings_language).
+	 * @return string Installable WP locale, or '' when nothing to install.
+	 */
+	public static function webinarignition_resolve_installable_wp_locale( $lang ) {
+		$lang   = trim( (string) $lang );
+		if ( '' === $lang ) {
+			return '';
+		}
+		$locale = self::webinarignition_resolve_participant_locale( $lang );
+		if ( '' === $locale || 'en' === strtolower( substr( $locale, 0, 2 ) ) ) {
+			return '';
+		}
+		if ( ! function_exists( 'get_available_languages' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		}
+		$installed = function_exists( 'get_available_languages' ) ? get_available_languages() : array();
+		if ( in_array( $locale, $installed, true ) ) {
+			return $locale;
+		}
+		if ( ! function_exists( 'wp_get_available_translations' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		}
+		$translations = function_exists( 'wp_get_available_translations' ) ? wp_get_available_translations() : array();
+		if ( isset( $translations[ $locale ] ) ) {
+			return $locale;
+		}
+		// Bare slug (fr/es/de/…): map to the first primary WP locale of that language.
+		$short = strtolower( (string) preg_replace( '/[_-].*$/', '', $locale ) );
+		if ( '' !== $short ) {
+			foreach ( array_keys( $translations ) as $wp_locale ) {
+				if ( 0 === strpos( strtolower( (string) $wp_locale ), $short . '_' ) ) {
+					return (string) $wp_locale;
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Install the WP core language pack for a campaign language when it is missing — the manual
+	 * create flow already does this via webinarignition_ajax_get_date_in_chosen_language
+	 * (inc/callback.php), the KI/AI create path and existing campaigns did not. Core month and
+	 * weekday names (date_i18n/wp_date) only localize once that pack is on the server, so a
+	 * French webinar on a German-only install rendered English months ("15. September 2026").
+	 *
+	 * Tobias 2026-09-07: NOT limited to languages WI translates itself — the create UI offers
+	 * both (languages WI ships AND languages only WordPress has). Any campaign language whose
+	 * WP core pack exists gets it, because the goal is the correct date/time format. The locale
+	 * is resolved via wp_get_available_translations(), so only real, installable WP locales are
+	 * ever downloaded.
+	 *
+	 * Idempotent + rate-limited: skips installed/site locales and remembers failed attempts for
+	 * 6h so saves cannot hammer wp.org.
+	 *
+	 * @param string $lang Raw campaign language.
+	 * @return string Installable locale attempted/installed, or ''.
+	 */
+	public static function webinarignition_ensure_campaign_wp_language_pack( $lang ) {
+		if ( ! function_exists( 'get_locale' ) || ! function_exists( 'get_transient' ) ) {
+			return '';
+		}
+		$locale = self::webinarignition_resolve_installable_wp_locale( $lang );
+		if ( '' === $locale || 'en_US' === $locale || $locale === get_locale() ) {
+			return $locale;
+		}
+		if ( ! function_exists( 'get_available_languages' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		}
+		$installed = function_exists( 'get_available_languages' ) ? get_available_languages() : array();
+		if ( in_array( $locale, $installed, true ) ) {
+			return $locale;
+		}
+		$transient_key = 'wi_wp_lang_pack_' . strtolower( (string) str_replace( array( '-', ' ' ), '_', $locale ) );
+		if ( get_transient( $transient_key ) ) {
+			return $locale;
+		}
+		require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		if ( ! function_exists( 'wp_download_language_pack' ) ) {
+			return $locale;
+		}
+		$result = wp_download_language_pack( $locale );
+		if ( ! is_wp_error( $result ) && ! empty( $result ) ) {
+			return $locale;
+		}
+		set_transient( $transient_key, 1, 6 * HOUR_IN_SECONDS );
+		return $locale;
+	}
+
+	/**
+	 * Queue a campaign's language for a deferred WP pack install when its option is saved.
+	 * Covers manual saves AND AI/KI webinar creation (both write webinarignition_campaign_{id}).
+	 *
+	 * @param string $option_name Option name from updated_option/added_option.
+	 * @return void
+	 */
+	public static function webinarignition_maybe_queue_campaign_wp_language_pack( $option_name ) {
+		$option_name = (string) $option_name;
+		if ( 0 !== strpos( $option_name, 'webinarignition_campaign_' ) ) {
+			return;
+		}
+		$webinar_data = get_option( $option_name );
+		if ( ! is_object( $webinar_data ) ) {
+			return;
+		}
+		$lang = '';
+		if ( ! empty( $webinar_data->webinar_lang ) ) {
+			$lang = trim( (string) $webinar_data->webinar_lang );
+		} elseif ( ! empty( $webinar_data->settings_language ) ) {
+			$lang = trim( (string) $webinar_data->settings_language );
+		}
+		if ( '' === $lang ) {
+			return;
+		}
+		$locale = self::webinarignition_resolve_installable_wp_locale( $lang );
+		if ( '' === $locale || 'en_US' === $locale || $locale === get_locale() ) {
+			return;
+		}
+		self::$wi_wp_lang_pack_queue[ $locale ] = true;
+	}
+
+	/**
+	 * Install every WP core language pack queued during this request (runs on shutdown so the
+	 * campaign save / AI creation response is not slowed by the download).
+	 *
+	 * @return void
+	 */
+	public static function webinarignition_process_queued_wp_language_packs() {
+		foreach ( array_keys( self::$wi_wp_lang_pack_queue ) as $locale ) {
+			self::webinarignition_ensure_campaign_wp_language_pack( $locale );
+		}
+		self::$wi_wp_lang_pack_queue = array();
+	}
+
+	/**
+	 * Backfill (Tobias 2026-09-07): install the WP core language pack for every EXISTING
+	 * campaign whose language is missing its pack, so already-published webinars get correct
+	 * month/weekday names too. Runs at most once an hour and installs up to two packs per run —
+	 * bounded work per request, self-completes over a few runs.
+	 *
+	 * @return void
+	 */
+	public static function webinarignition_backfill_campaign_wp_language_packs() {
+		if ( ! function_exists( 'get_transient' ) || ! function_exists( 'wp_doing_cron' ) ) {
+			return;
+		}
+		if ( get_option( 'wi_wp_lang_pack_backfill_done_v2' ) ) {
+			return;
+		}
+		// Only run where a download is welcome: admin pages, cron, or an explicit manage_options user.
+		$wi_is_admin_ctx = ( is_admin() && current_user_can( 'manage_options' ) ) || wp_doing_cron();
+		if ( ! $wi_is_admin_ctx ) {
+			return;
+		}
+		if ( get_transient( 'wi_wp_lang_pack_backfill_hour' ) ) {
+			return;
+		}
+		set_transient( 'wi_wp_lang_pack_backfill_hour', 1, HOUR_IN_SECONDS );
+
+		$remaining = get_option( 'wi_wp_lang_pack_backfill_queue_v2', false );
+		if ( false === $remaining ) {
+			global $wpdb;
+			$names = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+					'webinarignition_campaign_%'
+				)
+			);
+			$langs = array();
+			foreach ( (array) $names as $name ) {
+				$data = get_option( $name );
+				if ( ! is_object( $data ) ) {
+					continue;
+				}
+				$lang = '';
+				if ( ! empty( $data->webinar_lang ) ) {
+					$lang = trim( (string) $data->webinar_lang );
+				} elseif ( ! empty( $data->settings_language ) ) {
+					$lang = trim( (string) $data->settings_language );
+				}
+				if ( '' === $lang ) {
+					continue;
+				}
+				$locale = self::webinarignition_resolve_installable_wp_locale( $lang );
+				if ( '' !== $locale && 'en_US' !== $locale ) {
+					$langs[ $locale ] = true;
+				}
+			}
+			$remaining = array_keys( $langs );
+		}
+		$remaining = array_values( (array) $remaining );
+
+		if ( empty( $remaining ) ) {
+			delete_option( 'wi_wp_lang_pack_backfill_queue_v2' );
+			update_option( 'wi_wp_lang_pack_backfill_done_v2', 1, false );
+			return;
+		}
+
+		$done_now = array_splice( $remaining, 0, 2 );
+		foreach ( $done_now as $locale ) {
+			self::webinarignition_ensure_campaign_wp_language_pack( $locale );
+		}
+		if ( empty( $remaining ) ) {
+			delete_option( 'wi_wp_lang_pack_backfill_queue_v2' );
+			update_option( 'wi_wp_lang_pack_backfill_done_v2', 1, false );
+		} else {
+			update_option( 'wi_wp_lang_pack_backfill_queue_v2', $remaining, false );
+		}
+	}
 }
-add_filter( 'language_attributes', array( 'WebinarignitionManager', 'webinarignition_filter_participant_language_attributes' ), 20 );
 add_filter( 'determine_locale', array( 'WebinarignitionManager', 'webinarignition_filter_determine_locale_for_participant' ), 999 );
 add_filter( 'load_translation_file', array( 'WebinarignitionManager', 'webinarignition_filter_admin_dashboard_translation_file' ), 999, 3 );
 add_action( 'template_redirect', array( 'WebinarignitionManager', 'webinarignition_prime_participant_html_locale_early' ), 100 );
-add_action( 'wp_head', array( 'WebinarignitionManager', 'webinarignition_participant_html_lang_dir_early_print' ), 0 );
+// WP chrome on WI participant pages (THEMA-wi-wp-standard-sprache, §35): the visible admin bar
+// and <html lang> follow the logged-in user locale, while the participant content keeps the
+// campaign language. The admin bar scope opens before core builds its nodes and closes right
+// after the bar rendered, so nothing else in the footer is affected.
+add_action( 'admin_bar_menu', array( 'WebinarignitionManager', 'webinarignition_admin_bar_enter_user_locale' ), PHP_INT_MIN );
+add_action( 'wp_after_admin_bar_render', array( 'WebinarignitionManager', 'webinarignition_admin_bar_restore_locale' ), PHP_INT_MAX );
+add_filter( 'language_attributes', array( 'WebinarignitionManager', 'webinarignition_filter_language_attributes_for_user_locale' ), 999, 2 );
 add_action( 'shutdown', array( 'WebinarignitionManager', 'webinarignition_clear_participant_html_locale' ), 9999 );
+add_action( 'updated_option', array( 'WebinarignitionManager', 'webinarignition_flush_webinar_data_cache' ) );
+add_action( 'added_option', array( 'WebinarignitionManager', 'webinarignition_flush_webinar_data_cache' ) );
+add_action( 'deleted_option', array( 'WebinarignitionManager', 'webinarignition_flush_webinar_data_cache' ) );
+// WP core language packs for campaign languages (dates/months, THEMA-wi-wp-standard-sprache):
+// queue on every campaign save (manual + AI/KI creation), install on shutdown, plus a bounded
+// hourly backfill for campaigns that already exist without their pack.
+add_action( 'updated_option', array( 'WebinarignitionManager', 'webinarignition_maybe_queue_campaign_wp_language_pack' ) );
+add_action( 'added_option', array( 'WebinarignitionManager', 'webinarignition_maybe_queue_campaign_wp_language_pack' ) );
+add_action( 'shutdown', array( 'WebinarignitionManager', 'webinarignition_process_queued_wp_language_packs' ), 5 );
+add_action( 'init', array( 'WebinarignitionManager', 'webinarignition_backfill_campaign_wp_language_packs' ), 20 );

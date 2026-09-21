@@ -1,3 +1,112 @@
+= 4.20.00 — 21 September 2026 =
+
+**Since 4.19.560** — The assistant now writes your thank-you and closed-replay copy. Your colours follow onto the site and into mail, and every page stays readable. The package ships lean and updates cleanly.
+
+**What's in it for you:** Fewer clicks while you prepare, an assistant that tells you the truth about what it changed, readable colours on every surface, and a free build that always works. Nothing to reconfigure.
+
+= Copy you can write directly =
+
+* **Write your thank-you copy, your closed-replay text, your webinar info block.** All directly writable, even behind "Show all settings".
+* **Plain names in the answers.** You read "Google Calendar button label". You never read "ty_calendar_google".
+* **Mail changes come as a real draft.** A claim without the draft is not accepted.
+
+= Colours that follow you =
+
+* **Fixed colour roles.** Surface, ink, heading and CTA are derived from four host colours; existing webinars are migrated.
+* **The Site Editor follows.** Changing your brand colours also updates the active block theme's palette.
+* **Emails can differ from the site.** A new email target writes only the email colours.
+* **Contrast protection.** A WCAG check corrects only what is genuinely below AA, scoped to WebinarIgnition.
+
+= Publishing, packaging, reliability =
+
+* **Publishing from the chat fixed.** Publishing while registration is running now goes through.
+* **The room switch is a real switch.** The assistant names the state it actually set, and every phase change is rate-limited because participants see it at once.
+* **Leaner at the provider.** The kernel is split so the Freemius preprocessor no longer runs out of memory.
+* **The free build packages fully again.** No more missing admin menu.
+* **Smaller package.** The bundled Stripe library is gone; language files are fetched once and stored locally.
+
+= 4.06.07 → 4.19.556 — January to September 2026 =
+
+**Since 4.06.07** — The assistant moves into your live room. Your colours keep every page readable. The package ships lean and clean. Your path from signup to replay stays calm.
+
+**What's in it for you:** You spend less time clicking during the webinar. Your pages stay readable on every builder. Your updates arrive reliably, and your free build always works.
+
+= The assistant becomes your co-host =
+
+**What's in it for you:** Every change the assistant makes is confirmed for real, and it tells you honestly what it changed.
+
+* **Trust the confirmation.** Every write is read back from your database, not from memory.
+* **Plain names in the answers.** You read "Google Calendar button label". You never read "ty_calendar_google".
+* **Write your thank-you copy, your closed-replay text, your webinar info block.** All directly writable, even behind "Show all settings".
+* **No repeated questions.** The assistant asks only when the answer adds real depth. It never asks what it already knows.
+* **Mail changes come as a real draft.** A claim without the draft is not accepted.
+* **Honest limits.** When it cannot do something here, it says so in one line and hands you to the Studio.
+
+= Your colours keep every page readable =
+
+**What's in it for you:** Your text stays readable everywhere, on every page builder, without you checking contrast by hand.
+
+* **Four host colours become four roles.** Surface, ink, heading and call to action.
+* **Your templates read only the WI slugs.** Your existing webinars are migrated for you.
+* **Contrast protection on write and on display.** A WCAG check corrects only what is genuinely below AA.
+* **Scoped to your webinar.** Builder surfaces included, countdown tiles untouched.
+* **Ask for a colour in one sentence.** The server writes it right away. No "tell me the wording".
+
+= Your package ships lean and clean =
+
+**What's in it for you:** Your updates arrive reliably, your download gets smaller, and your free build always works.
+
+* **Publish from the chat, fixed.** Opening registration goes through the gate correctly. An undo button follows.
+* **The kernel is split into two files.** The Freemius preprocessor no longer runs out of memory.
+* **The free build packages fully again.** Flat paths, `@fs_premium_only` per file, no missing admin menu.
+* **Smaller by two libraries.** The bundled Stripe library is gone, and the 24 MB of language files ship on demand.
+* **Card payment runs directly over Stripe.** Your attendee stays on the page. 3D-Secure appears as an overlay.
+
+= A calmer path from signup to replay =
+
+**What's in it for you:** Fewer things stand between your attendee and your offer.
+
+* **Daily.co joins 100ms.** Pick the live-room provider per webinar, with credentials stored once.
+* **Your existing 100ms webinars stay unchanged.**
+* **Edit your registration page like any other page.** Headline, sales copy and host introduction are real text.
+* **Your own photo, your Gravatar, or none.** Never a stock image of someone else.
+* **The hero is a Gutenberg block pattern.** Animation instead of a demo video.
+* **Names in mails are always filled.** From one full name, {FIRSTNAME}/{LASTNAME} are derived and never sent raw.
+* **A fixed live-room order.** Header, CTA frame, prompter bar, controls.
+* **The mobile action button lands on every tap.**
+* **More date and placeholders.** {DATE}, {DATE_ONLY}, {TIME}, {TZ} and {CALENDAR} work everywhere.
+
+= Bring your legacy webinars across =
+
+* **Import an old WebinarIgnition webinar as a new one.** Pick a legacy webinar as a source in the Studio.
+* **One clickable question first.** Delete the old one and reuse the URL, keep both, or adopt your own pages.
+* **No import without that answer.**
+* **A clean import.** Foreign demo URLs are emptied and `hc`/`legacy` markers are normalised.
+* **Your working registration page is safe.** A legacy page without the WI shortcode is never adopted over it.
+
+= Before you go live =
+
+* **Modern live room only.** The legacy hardcoded room is gone.
+* **Your admin preview matches the room.**
+* **Open. Edit. Publish.** Published or draft shows right away.
+* **Setup that guides, not nags.** Readiness stays green.
+* **AI content stays production-safe.** Staging and localhost URLs are stripped on save.
+* **Check:** send one test reminder after updating. Tab 8 shows **Sent** when your mail plugin delivered.
+
+= After signup, mail and follow-up =
+
+* **Reminder status you can trust.** Tab 8 shows **Queued**, **Sent**, or **Failed** per slot, with a reason.
+* **The right time in every inbox.** Evergreen timezone, thank-you display and reminder dates stay in sync.
+* **Signing up feels quicker.** Confirmation and reminders run after the response.
+* **Sign-ups work in a subfolder.** No endless registration loop.
+* **The mail queue keeps moving.** Reminder scheduling runs in the background.
+
+= Peace of mind =
+
+* **Tested on the hosting stacks real customers use.** Cloudways/Nginx, Apache, LiteSpeed, IIS and WordPress.com-style.
+* **Fixes land in the current version first.** Updating is usually the fastest way to a fix that already shipped.
+* **Say where your funnel sticks.** Through the built-in chat at [joinwi.com](https://joinwi.com). On the latest version, your report can become the next fix.
+
 = 4.06.07 - 2026.01.23 =
 
 Small fix release before the next big AI content, Gutenberg, and shortcodes-anywhere release.

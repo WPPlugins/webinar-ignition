@@ -14,6 +14,48 @@
 		return false;
 	}
 
+	// Tobias 2026-09-15: date tags are mail-only ("im webinar macht es keinen sinn") — CTA
+	// editors filter the shared dashboard payload (which also feeds the mail editors).
+	function stripMailOnly(items) {
+		if (!Array.isArray(items)) {
+			return items;
+		}
+		return items.filter(function (it) {
+			return !(it && it.mail_only);
+		});
+	}
+
+	function defaultPlaceholderItems(profile) {
+		var items = [];
+		// The Date & time group belongs to the mail editors only — never offered in a CTA.
+		if (profile !== 'cta') {
+			items.push({ text: 'Date & time', menu: [
+				{ text: 'Date (full)', value: '{DATE}' },
+				{ text: 'Date only', value: '{DATE_ONLY}' },
+				{ text: 'Time', value: '{TIME}' },
+				{ text: 'Time zone', value: '{TZ}' },
+				{ text: 'Calendar link', value: '{CALENDAR}' },
+				{ text: 'Calendar link (custom label)', value: '{CALENDAR:Add to calendar}' }
+			] });
+		}
+		items.push(
+			{ text: 'Join & links', menu: [
+				{ text: 'Webinar HTML link', value: '{LINK}' },
+				{ text: 'Webinar URL', value: '{WEBINARURL}' }
+			] },
+			{ text: 'Webinar', menu: [
+				{ text: 'Title', value: '{TITLE}' },
+				{ text: 'Host', value: '{HOST}' }
+			] },
+			{ text: 'Participant', menu: [
+				{ text: 'Full Name', value: '{FULLNAME}' },
+				{ text: 'First Name', value: '{FIRSTNAME}' },
+				{ text: 'Email Address', value: '{EMAIL}' }
+			] }
+		);
+		return items;
+	}
+
 	function getProfileConfig(profile) {
 		var mergeItems = window.WEBINARIGNITION && window.WEBINARIGNITION.custom_dropdown_items
 			? window.WEBINARIGNITION.custom_dropdown_items
@@ -37,6 +79,9 @@
 			});
 		}
 		if (profile === 'cta') {
+			// Tobias 2026-09-15: date tags are mail-only — filter the shared dashboard
+			// payload for the CTA profile before it reaches the placeholder button.
+			base.custom_dropdown_items = stripMailOnly(base.custom_dropdown_items);
 			return $.extend({}, base, {
 				teeny: false,
 				height: 200,
@@ -57,7 +102,7 @@
 		});
 	}
 
-	function setupPlaceholderButton(editor, setting) {
+	function setupPlaceholderButton(editor, setting, profile) {
 		var dynamicValues = [];
 		if (setting) {
 			if (typeof setting === 'string') {
@@ -68,22 +113,22 @@
 				dynamicValues = Object.keys(setting).map(function (k) { return setting[k]; });
 			}
 		}
+		if (profile === 'cta') {
+			// Tobias 2026-09-15: date tags are mail-only — a CTA editor never offers them.
+			dynamicValues = stripMailOnly(dynamicValues);
+		}
 		if (!dynamicValues.length) {
-			dynamicValues = [
-				{ text: 'Webinar HTML link', value: '{LINK}' },
-				{ text: 'Webinar URL', value: '{WEBINARURL}' },
-				{ text: 'Date', value: '{DATE}' },
-				{ text: 'Title', value: '{TITLE}' },
-				{ text: 'Full Name', value: '{FULLNAME}' },
-				{ text: 'Email Address', value: '{EMAIL}' }
-			];
+			dynamicValues = defaultPlaceholderItems(profile);
 		}
 		editor.addButton('custom_dropdown', {
 			type: 'listbox',
 			text: 'Insert Placeholder',
 			icon: false,
 			onselect: function () {
-				editor.insertContent(this.value());
+				// Group items have no value — only insert real leaf tokens.
+				if (typeof this.value() === 'string' && this.value() !== '') {
+					editor.insertContent(this.value());
+				}
 				this.value(null);
 			},
 			values: dynamicValues
@@ -202,7 +247,7 @@
 			custom_dropdown_items: cfg.custom_dropdown_items,
 			setup: function (editor) {
 				if (cfg.placeholders) {
-					setupPlaceholderButton(editor, editor.settings.custom_dropdown_items);
+					setupPlaceholderButton(editor, editor.settings.custom_dropdown_items, profile);
 				}
 			}
 		};

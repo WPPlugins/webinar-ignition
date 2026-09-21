@@ -7,6 +7,8 @@
 
 namespace Blocksy\Editor {
 
+	defined( 'ABSPATH' ) || exit;
+
 	if ( ! function_exists( __NAMESPACE__ . '\\blocksy_get_wp_parent_theme' ) ) {
 		/**
 		 * @param mixed $a Unused.

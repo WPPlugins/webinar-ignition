@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function wi_node_service_default_base_url() {
-	return 'https://nodejs-small-wildflower-8030.fly.dev';
+	return 'https://rt.webinarignition.com';
 }
 
 /**
@@ -24,8 +24,19 @@ function wi_node_service_default_base_url() {
  * @return string
  */
 function wi_node_default_api_key() {
-	$key = '6e49a201c86e11e7c54352ba805204fcb05085250b6569adaec4ea35e943ba5a';
+	$key = '6c8db40a5a81037bd5f6d55ee39b5fc89fed3e9f72f4159c523ea648737d3102';
 	return (string) apply_filters( 'wi_node_default_api_key', $key );
+}
+
+/**
+ * Public socket token shipped with every install — separate from the real server secret.
+ * Used only for browser Socket.IO auth; never a credential for server-to-server routes.
+ *
+ * @return string
+ */
+function wi_node_default_socket_key() {
+	$key = '6e49a201c86e11e7c54352ba805204fcb05085250b6569adaec4ea35e943ba5a';
+	return (string) apply_filters( 'wi_node_default_socket_key', $key );
 }
 
 /**
@@ -69,6 +80,8 @@ function wi_node_get_wi_signal_url() {
 
 /**
  * API key for Node relay authentication. Set via WP option or constant.
+ * Default: the dedicated server secret (wi_node_default_api_key()) — stock installs without an
+ * option/constant now automatically send the real secret (Security-Option-B Stufe 2).
  *
  * @return string
  */
@@ -78,6 +91,17 @@ function wi_node_get_api_key() {
 	}
 	$key = get_option( 'webinarignition_node_api_key', '' );
 	$key = is_string( $key ) ? trim( $key ) : '';
+	// Self-heal: a stored copy of the OLD shared default is not a real override — it would
+	// keep this install on the legacy key that the relay stops accepting after the deadline.
+	// Ignore it so the dedicated server secret is used automatically. Real custom keys differ
+	// from the old default and stay untouched.
+	if ( '' !== $key && $key === wi_node_default_socket_key() ) {
+		// A stored copy of the OLD shared default is not a real override — the old path is
+		// retired. Remove it from the database so the install permanently uses the dedicated
+		// server secret. Real custom keys differ from the old default and stay untouched.
+		delete_option( 'webinarignition_node_api_key' );
+		$key = '';
+	}
 	if ( '' === $key ) {
 		$key = wi_node_default_api_key();
 	}
@@ -85,7 +109,14 @@ function wi_node_get_api_key() {
 }
 
 /**
- * Standard headers for WP → Node JSON POST calls (Content-Type + API key).
+ * Base headers for WP → Node JSON POST calls (Content-Type + API key) — NO licence token.
+ *
+ * Deliberately token-free: the realtime licence token is scoped `realtime` and the AI relay
+ * rejects it with 401 `token_wrong_scope` on every AI endpoint (`/wi-ai/chat`, `/wi-ai/quota`,
+ * `/v1/agent-learn`, `/v1/feedback`). AI callers therefore use this base and add their own
+ * `wi_ai_relay_auth_headers()`; realtime callers use `wi_node_realtime_json_headers()`.
+ * (Prüfer-Befund HOCH 1, 2026-09-12: the token used to be attached here for ALL calls and
+ * broke the host AI chat / learn book whenever the AI issuer option was empty.)
  *
  * @return array<string,string>
  */
@@ -99,8 +130,28 @@ function wi_node_json_headers() {
 }
 
 /**
+ * Headers for realtime-relay calls (WP → Node) — base headers plus the short-lived,
+ * site-bound `realtime` licence token. This is the real gate (Stufe 3): the key is embedded
+ * in every install, the token is not. Only ever attach this to the realtime relay
+ * (`wi_node_get_base_url()`); never to the AI relay (see `wi_node_json_headers()`).
+ *
+ * @return array<string,string>
+ */
+function wi_node_realtime_json_headers() {
+	$headers = wi_node_json_headers();
+	if ( function_exists( 'wi_node_license_token_get' ) ) {
+		$token = wi_node_license_token_get();
+		if ( '' !== $token ) {
+			$headers['Authorization']      = 'Bearer ' . $token;
+			$headers['X-WI-Token-Version'] = '1';
+		}
+	}
+	return $headers;
+}
+
+/**
  * Socket token for browser Socket.IO auth (shared with Node).
- * Falls back to API key if no dedicated socket token is defined.
+ * Separate public token (wi_node_default_socket_key()) — never the server secret.
  *
  * @return string
  */
@@ -108,8 +159,450 @@ function wi_node_get_socket_token() {
 	if ( defined( 'WI_NODE_SOCKET_TOKEN' ) && '' !== WI_NODE_SOCKET_TOKEN ) {
 		return WI_NODE_SOCKET_TOKEN;
 	}
-	return wi_node_get_api_key();
+	return wi_node_default_socket_key();
 }
+
+/**
+ * Token issuer for the realtime licence gate — the AI relay's `POST /wi-ai/token`.
+ *
+ * Deliberately its own option/filter (separate from the AI chat gate
+ * `webinarignition_ai_token_issuer_url`) so realtime can be secured without switching
+ * AI chat over to tokens, and vice versa. Default: the WI AI relay.
+ *
+ * @return string Base URL, no trailing slash.
+ */
+function wi_node_license_issuer_url() {
+	$url = get_option( 'webinarignition_node_license_issuer_url', '' );
+	$url = is_string( $url ) ? trim( $url ) : '';
+	if ( '' === $url ) {
+		$url = 'https://wi-node-ai-relay.fly.dev';
+	}
+	return (string) apply_filters( 'wi_node_license_issuer_url', rtrim( esc_url_raw( $url ), '/' ) );
+}
+
+/**
+ * Short-lived, site-bound licence token for the realtime relay (cached ~1 h).
+ *
+ * Paid installs send their Freemius licence key; free installs send the Freemius
+ * installation id — the issuer verifies the install server-side either way. The
+ * returned token is scoped `realtime` and never unlocks the AI budget. On issuer
+ * failure the last still-valid token is kept (offline grace) and failures are
+ * negative-cached 5 min so a cold issuer never hammers the relay.
+ *
+ * @param bool $force_refresh Skip cache and fetch fresh.
+ * @return string Token, or '' when unavailable.
+ */
+function wi_node_license_token_get( $force_refresh = false ) {
+	$cached = get_transient( 'wi_node_license_token' );
+	if ( ! $force_refresh && is_array( $cached ) ) {
+		if ( ! empty( $cached['token'] ) && ! empty( $cached['exp'] ) && time() < ( (int) $cached['exp'] - 60 ) ) {
+			return (string) $cached['token'];
+		}
+		if ( ! empty( $cached['fail_until'] ) && time() < (int) $cached['fail_until'] ) {
+			if ( ! empty( $cached['token'] ) && ! empty( $cached['exp'] ) && time() < (int) $cached['exp'] ) {
+				return (string) $cached['token'];
+			}
+			return '';
+		}
+	}
+
+	$site_key = function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '';
+	if ( '' === (string) $site_key ) {
+		return '';
+	}
+
+	$body = array(
+		'site_url'       => untrailingslashit( (string) home_url() ),
+		'site_key'       => $site_key,
+		'scope'          => 'realtime',
+		'plugin_version' => defined( 'WEBINARIGNITION_VERSION' ) ? (string) WEBINARIGNITION_VERSION : '',
+	);
+
+	// Multisite parity (Prüfer-Befund M1): wi_node_get_site_key() appends ':' . blog_id.
+	// The issuer must derive exactly the same value, so the blog id travels along — it is
+	// appended to the Freemius-verified site_url on the relay side and can never point a
+	// licence at a different site.
+	if ( is_multisite() ) {
+		$body['blog_id'] = (int) get_current_blog_id();
+	}
+
+	if ( function_exists( 'wi_ai_relay_license_key' ) ) {
+		$license_key = (string) wi_ai_relay_license_key();
+		if ( '' !== $license_key ) {
+			$body['license_key'] = $license_key;
+		}
+	}
+	if ( function_exists( 'wi_ai_relay_install_id' ) ) {
+		$install_id = (int) wi_ai_relay_install_id();
+		if ( $install_id > 0 ) {
+			$body['install_id'] = $install_id;
+		}
+	}
+
+	// Nothing the issuer could verify against — do not waste a round-trip.
+	if ( empty( $body['license_key'] ) && empty( $body['install_id'] ) ) {
+		return '';
+	}
+
+	$response = wp_remote_post(
+		wi_node_license_issuer_url() . '/wi-ai/token',
+		array(
+			'timeout' => 5,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode( $body ),
+		)
+	);
+
+	$grace = array();
+	if ( is_array( $cached ) && ! empty( $cached['token'] ) && ! empty( $cached['exp'] ) && time() < (int) $cached['exp'] ) {
+		$grace = array(
+			'token' => (string) $cached['token'],
+			'exp'   => (int) $cached['exp'],
+		);
+	}
+
+	if ( is_wp_error( $response ) ) {
+		set_transient(
+			'wi_node_license_token',
+			array_merge( $grace, array( 'fail_until' => time() + 5 * MINUTE_IN_SECONDS, 'error' => 'issuer_unreachable' ) ),
+			5 * MINUTE_IN_SECONDS
+		);
+		return isset( $grace['token'] ) ? $grace['token'] : '';
+	}
+
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	$data = json_decode( wp_remote_retrieve_body( $response ), true );
+
+	if ( 200 === $code && is_array( $data ) && ! empty( $data['ok'] ) && ! empty( $data['token'] ) ) {
+		$exp = isset( $data['exp'] ) ? (int) $data['exp'] : ( time() + HOUR_IN_SECONDS );
+		$ttl = max( MINUTE_IN_SECONDS, $exp - time() - MINUTE_IN_SECONDS );
+		set_transient(
+			'wi_node_license_token',
+			array(
+				'token' => (string) $data['token'],
+				'exp'   => $exp,
+				'plan'  => isset( $data['plan'] ) ? sanitize_key( (string) $data['plan'] ) : '',
+				'scope' => isset( $data['scope'] ) ? sanitize_key( (string) $data['scope'] ) : 'realtime',
+			),
+			$ttl
+		);
+		return (string) $data['token'];
+	}
+
+	$error = is_array( $data ) && ! empty( $data['error'] ) ? sanitize_key( (string) $data['error'] ) : 'issuer_http_' . $code;
+	// A 401 is an authoritative rejection (no licence, no valid install) — drop grace.
+	$is_license_reject = ( 401 === $code );
+	set_transient(
+		'wi_node_license_token',
+		array_merge(
+			$is_license_reject ? array() : $grace,
+			array( 'fail_until' => time() + 5 * MINUTE_IN_SECONDS, 'error' => $error )
+		),
+		5 * MINUTE_IN_SECONDS
+	);
+	return ( ! $is_license_reject && isset( $grace['token'] ) ) ? $grace['token'] : '';
+}
+
+/**
+ * Cached-only variant (no network round-trip) for callers that must not block render.
+ *
+ * @return string
+ */
+function wi_node_license_token_cached() {
+	$cached = get_transient( 'wi_node_license_token' );
+	if ( is_array( $cached ) && ! empty( $cached['token'] ) && ! empty( $cached['exp'] ) && time() < (int) $cached['exp'] ) {
+		return (string) $cached['token'];
+	}
+	return '';
+}
+
+/**
+ * Rate-limit the anonymous token refresh (Prüfer-Befund M2). The token itself is already
+ * public (it is printed into every participant page), so this is flood protection for the
+ * issuer path, not secrecy. The limit is deliberately generous: a single NAT/office IP can
+ * carry hundreds of participant tabs (measured premise: ~600 participants behind one IP),
+ * and the endpoint serves a cached token. Filterable for hosts with even larger ranges.
+ *
+ * @return bool True = too many requests from this IP.
+ */
+function wi_node_realtime_token_rate_limited() {
+	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+	if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+		$ip = 'unknown';
+	}
+	$max = (int) apply_filters( 'wi_node_realtime_token_rate_max', 600 );
+	if ( $max < 1 ) {
+		return false;
+	}
+	$key    = 'wi_rt_token_rl_' . md5( $ip );
+	$now    = time();
+	$bucket = get_transient( $key );
+	if ( ! is_array( $bucket ) || ! isset( $bucket['start'], $bucket['count'] ) || ( $now - (int) $bucket['start'] ) >= 60 ) {
+		$bucket = array(
+			'start' => $now,
+			'count' => 0,
+		);
+	}
+	$bucket['count'] = (int) $bucket['count'] + 1;
+	set_transient( $key, $bucket, 120 );
+	return $bucket['count'] > $max;
+}
+
+/**
+ * Permission check for the public realtime-token refresh (Prüfer-Befund M2).
+ *
+ * A participant page calls this same-origin (credentials: same-origin) and a same-origin
+ * GET sends no Origin header — so an empty Origin is allowed. A foreign Origin must NOT
+ * read a valid, site-bound token via reflected CORS credentials; it is rejected. No nonce
+ * is used on purpose: the participant page has no logged-in session and a nonce would
+ * break the anonymous refresh it depends on.
+ *
+ * @return true|\WP_Error
+ */
+function wi_node_realtime_token_permission() {
+	$origin = function_exists( 'get_http_origin' ) ? get_http_origin() : '';
+	if ( $origin ) {
+		$origin_host = wp_parse_url( $origin, PHP_URL_HOST );
+		$home_host   = wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( $origin_host && $home_host && strtolower( (string) $origin_host ) !== strtolower( (string) $home_host ) ) {
+			return new WP_Error( 'wi_token_foreign_origin', __( 'Forbidden.', 'webinar-ignition' ), array( 'status' => 403 ) );
+		}
+	}
+	if ( wi_node_realtime_token_rate_limited() ) {
+		return new WP_Error( 'wi_token_rate_limited', __( 'Too many requests. Please try again shortly.', 'webinar-ignition' ), array( 'status' => 429 ) );
+	}
+	return true;
+}
+
+/**
+ * Strip the reflected CORS credentials for the token route (Prüfer-Befund M2). WordPress
+ * REST reflects ANY Origin with `Access-Control-Allow-Credentials: true`; for this route
+ * that would let a foreign script read the token. Same-origin fetches do not need CORS
+ * headers at all, so removing them changes nothing legitimate.
+ *
+ * @param bool             $served  Whether the request has already been served.
+ * @param \WP_HTTP_Response $result  Response.
+ * @param \WP_REST_Request  $request Request.
+ * @param \WP_REST_Server   $server  Server.
+ * @return bool
+ */
+function wi_node_realtime_token_strip_cors( $served, $result, $request, $server ) {
+	if ( ! $request instanceof WP_REST_Request || '/wi/v1/realtime-token' !== $request->get_route() ) {
+		return $served;
+	}
+	header_remove( 'Access-Control-Allow-Origin' );
+	header_remove( 'Access-Control-Allow-Credentials' );
+	header_remove( 'Access-Control-Allow-Headers' );
+	return $served;
+}
+add_filter( 'rest_pre_serve_request', 'wi_node_realtime_token_strip_cors', 20, 4 );
+
+/**
+ * Public refresh endpoint for the realtime licence token (Prüfer-Befund MITTEL 5).
+ *
+ * A participant tab can stay open for days (evergreen / countdown). The token embedded at
+ * render time expires after ~1 h, so a socket that reconnects after the handshake grace
+ * would be refused once the licence gate is required. This endpoint returns the
+ * server-cached, currently valid token so the browser can refresh before reconnecting.
+ *
+ * The token is scoped `realtime` (never the AI budget), site-bound, and served from the
+ * ~1 h transient. It is NOT treated as a secret: it is printed into every participant page.
+ * M2 hardening only stops foreign origins (CORS credential reflect) and floods.
+ */
+function wi_node_register_realtime_token_route() {
+	register_rest_route(
+		'wi/v1',
+		'/realtime-token',
+		array(
+			'methods'             => 'GET',
+			'permission_callback' => 'wi_node_realtime_token_permission',
+			'callback'            => function () {
+				$token    = function_exists( 'wi_node_license_token_get' ) ? (string) wi_node_license_token_get() : '';
+				$response = new WP_REST_Response(
+					array(
+						'ok'    => ( '' !== $token ),
+						'token' => $token,
+					),
+					200
+				);
+				// Never cache a credential in a shared cache/CDN.
+				$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+				return $response;
+			},
+		)
+	);
+}
+add_action( 'rest_api_init', 'wi_node_register_realtime_token_route' );
+
+/**
+ * Browser-side token refresh (Prüfer-Befund MITTEL 5): Socket.IO `auth` becomes a function
+ * that reads the latest token, so every (re)connect re-reads it. A lightweight refresher
+ * fetches a fresh token from /wp-json/wi/v1/realtime-token every 20 minutes and when the tab
+ * becomes visible again. Wrapping window.io keeps the change in one place instead of touching
+ * every frontend socket.
+ */
+function wi_node_inline_realtime_auth() {
+	if ( is_admin() ) {
+		return;
+	}
+	if ( ! function_exists( 'wp_script_is' ) || ! wp_script_is( 'socket-io', 'enqueued' ) ) {
+		return;
+	}
+	$refresh_url = esc_url_raw( rest_url( 'wi/v1/realtime-token' ) );
+	$js          = <<<'JS'
+(function(){
+	if (window.WI_NODE_AUTH && window.WI_NODE_AUTH.ready) { return; }
+	var AUTH = window.WI_NODE_AUTH = window.WI_NODE_AUTH || { token: '', license_token: '', ready: true };
+	function pick(keys){
+		var objs = [window.WEBINARIGNITION, window.WI_PROMPTER, window.WI_INTERACTIVE];
+		for (var i = 0; i < objs.length; i++) {
+			var o = objs[i];
+			if (!o) { continue; }
+			for (var j = 0; j < keys.length; j++) {
+				if (o[keys[j]]) { return String(o[keys[j]]); }
+			}
+		}
+		return '';
+	}
+	if (!AUTH.token) { AUTH.token = pick(['node_socket_token', 'socket_token', 'nodeSocketToken']); }
+	if (!AUTH.license_token) { AUTH.license_token = pick(['node_license_token', 'license_token', 'nodeLicenseToken']); }
+
+	var url = '__WI_REFRESH_URL__';
+	var busy = false;
+	function refresh(){
+		if (busy || !url || !window.fetch) { return; }
+		busy = true;
+		fetch(url, { credentials: 'same-origin' })
+			.then(function(r){ return r.json(); })
+			.then(function(d){ if (d && d.token) { AUTH.license_token = String(d.token); } })
+			.catch(function(){})
+			.then(function(){ busy = false; });
+	}
+	// The embedded token may already be near expiry → refresh soon after load, then periodically.
+	setTimeout(refresh, 60000);
+	setInterval(refresh, 20 * 60 * 1000);
+	document.addEventListener('visibilitychange', function(){ if (!document.hidden) { refresh(); } });
+
+	function wrapAuth(staticAuth){
+		return function(cb){
+			var a = (staticAuth && typeof staticAuth === 'object') ? staticAuth : {};
+			var token = a.token || AUTH.token || '';
+			var lic = AUTH.license_token || a.license_token || '';
+			var out = {};
+			if (token) { out.token = token; }
+			if (lic) { out.license_token = lic; }
+			if (typeof cb === 'function') { cb(out); }
+		};
+	}
+	function install(){
+		var lib = window.io;
+		if (typeof lib !== 'function' || lib.__wiAuthWrapped) { return; }
+		var wrapped = function(url, opts){
+			opts = opts || {};
+			opts.auth = wrapAuth(opts.auth);
+			return lib(url, opts);
+		};
+		for (var k in lib) { if (Object.prototype.hasOwnProperty.call(lib, k)) { wrapped[k] = lib[k]; } }
+		if (!wrapped.connect) { wrapped.connect = wrapped; }
+		wrapped.__wiAuthWrapped = true;
+		window.io = wrapped;
+	}
+	install();
+	if (!window.io || !window.io.__wiAuthWrapped) {
+		var t = setInterval(function(){ install(); if (window.io && window.io.__wiAuthWrapped) { clearInterval(t); } }, 50);
+		setTimeout(function(){ clearInterval(t); }, 3000);
+	}
+})();
+JS;
+	$js          = str_replace( '__WI_REFRESH_URL__', $refresh_url, $js );
+	wp_add_inline_script( 'socket-io', $js, 'after' );
+}
+add_action( 'wp_footer', 'wi_node_inline_realtime_auth', 1 );
+
+// The announced end of the legacy-key transition. The relay ACCEPTS the old shared key while
+// this window is open (Tobias 2026-09-12, AGENTS §45), so pre-4.19.66 installs keep receiving
+// their realtime ticks (CTA, master switch, Q&A, 100ms). The relay's cutoff is CONDITIONAL: it
+// only bites when a release arms it (WI_LEGACY_KEY_CUTOFF_ARMED=1 on the Node services) — the
+// date below is what then applies. If the update for old installs is not out yet, move the
+// date instead of arming it. Keep in step with nodejs/config/legacyCutoff.js and
+// wi-node-ai-relay/src/token/cutoff.js.
+//
+// HARD DEPENDENCY (§45): arming the cutoff is ONLY permissible once a Freemius release that
+// ships the update for pre-4.19.66 installs is actually out BEFORE this date. If no such
+// release has shipped by 2026-11-06, WI_LEGACY_KEY_CUTOFF_ARMED must be set to 0 on BOTH Node
+// services (nodejs-small-wildflower-8030 and wi-node-ai-relay) — otherwise old installs that
+// never got the update are cut off, which violates AGENTS §45.
+if ( ! defined( 'WI_NODE_LEGACY_KEY_DEADLINE' ) ) {
+	define( 'WI_NODE_LEGACY_KEY_DEADLINE', '2026-11-06' );
+}
+
+/**
+ * First plugin version that authenticates to the relay with the dedicated server secret
+ * (wi_node_default_api_key). Everything below still sends the legacy shared key.
+ */
+if ( ! defined( 'WI_NODE_SERVER_SECRET_VERSION' ) ) {
+	define( 'WI_NODE_SERVER_SECRET_VERSION', '4.19.66' );
+}
+
+/**
+ * Handle the notice dismiss on admin_init (before headers are sent). Setting the user-meta
+ * flag here keeps the later admin_notices hook purely read/render — no redirect, no exit there.
+ */
+function wi_node_legacy_key_deadline_dismiss() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! isset( $_GET['wi_node_relay_notice_dismiss'] ) ) {
+		return;
+	}
+	check_admin_referer( 'wi_node_relay_notice_dismiss' );
+	update_user_meta( get_current_user_id(), 'wi_node_relay_notice_dismissed', 1 );
+	wp_safe_redirect( remove_query_arg( array( 'wi_node_relay_notice_dismiss', '_wpnonce' ) ) );
+	exit;
+}
+
+/**
+ * One-line admin notice (manage_options): the realtime relay is moving to a dedicated server
+ * secret. An install that still sends the old shared key KEEPS WORKING through the transition
+ * window (Tobias 2026-09-12, AGENTS §45) — the notice therefore names the deadline and the
+ * update, instead of claiming the install is already cut off (that was Prüfer-Befund N2's text;
+ * it described a hard rejection that §45 forbids).
+ * Render-only — dismissal is handled on admin_init (wi_node_legacy_key_deadline_dismiss).
+ */
+function wi_node_legacy_key_deadline_notice() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! function_exists( 'wi_node_third_party_enabled' ) || ! wi_node_third_party_enabled() ) {
+		return;
+	}
+	if ( get_user_meta( get_current_user_id(), 'wi_node_relay_notice_dismissed', true ) ) {
+		return;
+	}
+
+	// Conditional on purpose: only warn while the install still authenticates with the
+	// legacy shared key. An install that already runs a version sending the dedicated
+	// server secret (and therefore already holds the new key) has nothing to update for.
+	$wi_current_version = defined( 'WEBINARIGNITION_VERSION' ) ? (string) WEBINARIGNITION_VERSION : '';
+	$wi_version_is_new  = ( '' !== $wi_current_version && version_compare( $wi_current_version, WI_NODE_SERVER_SECRET_VERSION, '>=' ) );
+	$wi_uses_new_secret = ( wi_node_get_api_key() === wi_node_default_api_key() );
+	if ( $wi_version_is_new && $wi_uses_new_secret ) {
+		return;
+	}
+
+	$dismiss_url = wp_nonce_url( add_query_arg( 'wi_node_relay_notice_dismiss', '1' ), 'wi_node_relay_notice_dismiss' );
+	echo '<div class="notice notice-warning is-dismissible" style="padding-bottom:8px">';
+	echo '<p>' . esc_html( sprintf(
+		/* translators: %1$s: deadline date, %2$s: minimum plugin version that sends the new key, %3$s: installed plugin version */
+		__( 'WebinarIgnition: relay security upgrade — the realtime relay is moving to a dedicated server secret. This site still authenticates with the old shared key; realtime features (live updates, Q&A) keep working for now, but will need an update by %1$s. Please update to version %2$s or newer. Installed version: %3$s.', 'webinar-ignition' ),
+		WI_NODE_LEGACY_KEY_DEADLINE,
+		WI_NODE_SERVER_SECRET_VERSION,
+		( '' !== $wi_current_version ? $wi_current_version : '?' )
+	) ) . ' <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss', 'webinar-ignition' ) . '</a></p>';
+	echo '</div>';
+}
+add_action( 'admin_init', 'wi_node_legacy_key_deadline_dismiss' );
+add_action( 'admin_notices', 'wi_node_legacy_key_deadline_notice', 20 );
 
 /**
  * Stable per-WP-install key for Node relay room isolation (cloned sites / same webinar id).
@@ -164,7 +657,11 @@ function wi_node_cta_broadcast_body( $webinar_id, $extra = array() ) {
 		array(
 			'id'         => 'webinarID-' . $wid,
 			'webinar_id' => (string) $wid,
-			'site'       => site_url(),
+			// Must match the site the licence token was issued for. The token issuer signs
+			// `site` from home_url() (see wi_node_license_token_get()); the relay compares
+			// this field against that claim. site_url() differs from home_url() on subfolder
+			// installs and produced a spurious site_mismatch 401 (Prüfer-Befund MITTEL 4).
+			'site'       => home_url(),
 			'site_key'   => wi_node_get_site_key(),
 			'timestamp'  => current_time( 'c' ),
 			'hash'       => wi_compute_global_hash( $wid ),
@@ -180,6 +677,221 @@ function wi_node_cta_broadcast_body( $webinar_id, $extra = array() ) {
  */
 function wi_node_third_party_enabled() {
 	return 1 === (int) get_option( 'webinarignition_enable_third_party_server', 1 );
+}
+
+/**
+ * Whether the interactive webinar experience (script-position CTA triggers, participant votes,
+ * segment engagement) is enabled.
+ *
+ * Gated to staging on purpose: this is released/tested in parallel and must not run on live
+ * installs. Active when the WI_INTERACTIVE_WEBINAR_ENABLED constant is explicitly set to true
+ * OR WordPress reports environment type "staging". No host-name heuristics — .cloudwaysapps.com
+ * also serves production installs.
+ *
+ * @return bool
+ */
+function wi_interactive_webinar_enabled() {
+	if ( defined( 'WI_INTERACTIVE_WEBINAR_ENABLED' ) && WI_INTERACTIVE_WEBINAR_ENABLED ) {
+		return (bool) apply_filters( 'wi_interactive_webinar_enabled', true );
+	}
+	if ( function_exists( 'wp_get_environment_type' ) ) {
+		if ( 'staging' === (string) wp_get_environment_type() ) {
+			return (bool) apply_filters( 'wi_interactive_webinar_enabled', true );
+		}
+	}
+	return (bool) apply_filters( 'wi_interactive_webinar_enabled', false );
+}
+
+/**
+ * Shared preparation for the interactive prompter: builds the launch-kit teleprompter script +
+ * optional animated slides, registers/enqueues the shared console assets and injects the
+ * window.WI_PROMPTER data. Used by both the live console tab and the compact room strip.
+ *
+ * Returns null when the interactive webinar gate is off, otherwise the data array (which the
+ * caller needs for the markup translations / initial script).
+ *
+ * @param object $webinar_data Webinar campaign object.
+ * @return array|null
+ */
+function wi_interactive_prompter_prepare( $webinar_data ) {
+	if ( ! function_exists( 'wi_interactive_webinar_enabled' ) || ! wi_interactive_webinar_enabled() ) {
+		return null;
+	}
+
+	$wi_prompter_initial_script = '';
+	$wi_prompter_slides         = array();
+	$wi_prompter_kit            = function_exists( 'wi_launch_kit_get' ) ? wi_launch_kit_get( $webinar_data->id ) : null;
+	if ( is_array( $wi_prompter_kit ) && ! empty( $wi_prompter_kit['teleprompter'] ) ) {
+		$wi_tele  = $wi_prompter_kit['teleprompter'];
+		$wi_parts = array();
+		if ( ! empty( $wi_tele['opening'] ) ) {
+			$wi_parts[] = (string) $wi_tele['opening'];
+		}
+		if ( ! empty( $wi_tele['sections'] ) && is_array( $wi_tele['sections'] ) ) {
+			foreach ( $wi_tele['sections'] as $wi_sec ) {
+				if ( empty( $wi_sec['script'] ) ) {
+					continue;
+				}
+				if ( ! empty( $wi_sec['minute'] ) ) {
+					$wi_parts[] = "\n[" . $wi_sec['minute'] . '] ' . ( ! empty( $wi_sec['heading'] ) ? $wi_sec['heading'] : '' ) . "\n";
+				}
+				$wi_parts[] = (string) $wi_sec['script'];
+			}
+		}
+		if ( $wi_parts ) {
+			$wi_prompter_initial_script = implode( "\n\n", $wi_parts );
+		}
+	}
+	// The generated slide visuals live at the kit's top level (`wi_launch_kit_parse()` stores
+	// `$kit['slides']`). Reading them from `teleprompter.slides` found nothing, so every SLIDE
+	// beat fell back to the generic card and the host never saw the AI-drawn slide.
+	if ( is_array( $wi_prompter_kit ) && ! empty( $wi_prompter_kit['slides'] ) && is_array( $wi_prompter_kit['slides'] ) ) {
+		foreach ( $wi_prompter_kit['slides'] as $wi_name => $wi_html ) {
+			if ( is_string( $wi_html ) && '' !== trim( $wi_html ) ) {
+				$wi_prompter_slides[ (string) $wi_name ] = (string) $wi_html;
+			}
+		}
+	}
+
+	if ( ! wp_style_is( 'wi-interactive-console', 'registered' ) ) {
+		wp_register_style(
+			'wi-interactive-console',
+			WEBINARIGNITION_URL . 'assets/wi-interactive-console.css',
+			array(),
+			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
+		);
+	}
+	wp_enqueue_style( 'wi-interactive-console' );
+
+	if ( ! wp_script_is( 'socket-io', 'registered' ) ) {
+		wp_register_script( 'socket-io', WEBINARIGNITION_URL . 'assets/socket.io.min.js', array(), null, true );
+	}
+	$wi_interactive_console_deps = array( 'jquery', 'socket-io' );
+	if ( ! wp_script_is( 'wi-interactive-console', 'registered' ) ) {
+		wp_register_script(
+			'wi-interactive-console',
+			WEBINARIGNITION_URL . 'assets/wi-interactive-console.js',
+			$wi_interactive_console_deps,
+			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1',
+			true
+		);
+	}
+	wp_enqueue_script( 'wi-interactive-console' );
+
+	$_wi_prompter_data = array(
+		'webinar_id'           => (int) $webinar_data->id,
+		'ajaxurl'              => admin_url( 'admin-ajax.php' ),
+		'trigger_nonce'        => wp_create_nonce( 'webinarignition_interactive_trigger' ),
+		'node_socket_base_url' => function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : '',
+		'node_socket_token'    => function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '',
+		'node_license_token'   => function_exists( 'wi_node_license_token_get' ) ? wi_node_license_token_get() : '',
+		'site_key'             => function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '',
+		'cta_updated_url'      => function_exists( 'wi_node_get_cta_updated_url' ) ? esc_url_raw( wi_node_get_cta_updated_url() ) : '',
+		'wi_signal_url'        => function_exists( 'wi_node_get_wi_signal_url' ) ? esc_url_raw( wi_node_get_wi_signal_url() ) : '',
+		'engagement_url'       => function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) . 'v1/engagement' ) : '',
+		'initial_script'       => $wi_prompter_initial_script,
+		'slides'               => $wi_prompter_slides,
+		'lang'                 => function_exists( 'determine_locale' ) ? esc_attr( determine_locale() ) : 'en-US',
+		'beats_hint'           => esc_html__( 'Live dots show room interest per beat — a bigger, hotter dot means more participants hovered or clicked that slide. Low dots = talk through quickly; hot dots = go deeper. Arrow keys: ←/→ jump beats, ↑/↓ scroll the script.', 'webinar-ignition' ),
+		'skip_hint'            => esc_html__( 'Sections with low engagement are dimmed automatically. Use the Skip button to leave them quickly.', 'webinar-ignition' ),
+		'rate_output_url'      => esc_url_raw( rest_url( 'wi/v1/agent/rate-output' ) ),
+		'rate_nonce'           => wp_create_nonce( 'wp_rest' ),
+		'admin_presence_url'   => esc_url_raw( rest_url( 'wi/v1/admin-presence' ) ),
+		'admin_presence_nonce' => wp_create_nonce( 'wp_rest' ),
+		// Icon markup from the plugin's own SVG set — no emoji characters, so nothing here
+		// is ever swapped for an image fetched from an external CDN.
+		'icons'                => function_exists( 'wi_icon_js_map' ) ? wi_icon_js_map( array( 'mic', 'circle-pause' ) ) : array(),
+		'translations'         => array(
+			'load_kit'       => esc_html__( 'Load launch kit script', 'webinar-ignition' ),
+			'fire_line'      => /* translators: Prompter toggle — a script line at which a trigger fires. Not a line of fire. */ esc_html__( 'Fire line', 'webinar-ignition' ),
+			'fire'           => esc_html__( 'Trigger', 'webinar-ignition' ),
+			'fire_again'     => esc_html__( 'Trigger again', 'webinar-ignition' ),
+			'fired'          => esc_html__( 'Triggered', 'webinar-ignition' ),
+			'live_feed'      => esc_html__( 'Live engagement', 'webinar-ignition' ),
+			'no_beats'       => esc_html__( 'No trigger markers found in the script.', 'webinar-ignition' ),
+			'script_label'   => esc_html__( 'Teleprompter script', 'webinar-ignition' ),
+			'beats_label'    => esc_html__( 'Beats', 'webinar-ignition' ),
+			'edit'           => esc_html__( 'Edit', 'webinar-ignition' ),
+			'read'           => esc_html__( 'Read', 'webinar-ignition' ),
+			'paste_hint'     => esc_html__( 'Paste the teleprompter script here. Marker lines like [TRIGGER:POLL "…"], [TRIGGER:SLIDE "…"] and [TRIGGER:SKIP "…"] become live beats. Slides fire an embedded, animated html to participants; SKIP marks a section to leave quickly.', 'webinar-ignition' ),
+			'active_hint'    => esc_html__( 'The prompters of this room were listening — your triggers are being fired to the webinar in real time.', 'webinar-ignition' ),
+			'stt_on'         => esc_html__( 'Sprachauslöser starten', 'webinar-ignition' ),
+			'stt_off'        => esc_html__( 'Sprachauslöser aktiv – Satzname sprechen feuert', 'webinar-ignition' ),
+			'stt_unavailable' => esc_html__( 'Browser unterstützt kein Mikrofon', 'webinar-ignition' ),
+			'stt_denied'     => esc_html__( 'Mikrofon blockiert / aus', 'webinar-ignition' ),
+			'stt_lang'       => esc_html__( 'Sprache', 'webinar-ignition' ),
+			'stt_auto'       => esc_html__( 'Automatisch', 'webinar-ignition' ),
+			'stt_de'         => esc_html__( 'Deutsch', 'webinar-ignition' ),
+			'stt_en'         => esc_html__( 'English', 'webinar-ignition' ),
+			'stt_starting'   => esc_html__( 'Mikrofon wird gestartet…', 'webinar-ignition' ),
+			'stt_listening'  => esc_html__( 'Höre zu…', 'webinar-ignition' ),
+			'stt_paused'     => esc_html__( 'Pause — warte auf Sprache…', 'webinar-ignition' ),
+			'browser_notice' => esc_html__( 'Voice triggers (firing slides by speaking their name) need the browser’s speech recognition, which this browser does not offer. That’s the only missing piece — clicking/testing the overlay, firing beats manually and sending answers all work fine here.', 'webinar-ignition' ),
+			'skip_btn'       => esc_html__( 'Skip', 'webinar-ignition' ),
+			'skipped'        => esc_html__( 'Skipped', 'webinar-ignition' ),
+			'next'           => esc_html__( 'Next', 'webinar-ignition' ),
+			'prev'           => esc_html__( 'Prev', 'webinar-ignition' ),
+			'rating_me'      => esc_html__( 'Rate output', 'webinar-ignition' ),
+			'rating_what'    => esc_html__( 'What was wrong? (e.g. too much text)', 'webinar-ignition' ),
+			'rating_sent'    => esc_html__( 'Thanks — the next build will avoid that.', 'webinar-ignition' ),
+		),
+	);
+	wp_add_inline_script(
+		'wi-interactive-console',
+		'(function(){
+			var __wiPrompter = ' . wp_json_encode( $_wi_prompter_data ) . ';
+			window.WI_PROMPTER = Object.assign( {}, window.WI_PROMPTER || {}, __wiPrompter );
+		})();',
+		'before'
+	);
+
+	return $_wi_prompter_data;
+}
+
+/**
+ * Canonical Web Speech dictation-language list, shared by the KI-Agent dropdown
+ * (wi_agent_mic_lang_choices()) and the interactive Prompter dropdown — so both surfaces
+ * always offer the same set, straight from one source instead of drifting apart.
+ *
+ * @return array<string,string> 2-letter code => translated label
+ */
+function wi_mic_speech_lang_choices() {
+	return array(
+		'af' => __( 'Afrikaans', 'webinar-ignition' ),
+		'ar' => __( 'Arabic', 'webinar-ignition' ),
+		'bg' => __( 'Bulgarian', 'webinar-ignition' ),
+		'ca' => __( 'Catalan', 'webinar-ignition' ),
+		'cs' => __( 'Czech', 'webinar-ignition' ),
+		'da' => __( 'Danish', 'webinar-ignition' ),
+		'de' => __( 'German', 'webinar-ignition' ),
+		'el' => __( 'Greek', 'webinar-ignition' ),
+		'en' => __( 'English', 'webinar-ignition' ),
+		'es' => __( 'Spanish', 'webinar-ignition' ),
+		'fi' => __( 'Finnish', 'webinar-ignition' ),
+		'fr' => __( 'French', 'webinar-ignition' ),
+		'he' => __( 'Hebrew', 'webinar-ignition' ),
+		'hi' => __( 'Hindi', 'webinar-ignition' ),
+		'hr' => __( 'Croatian', 'webinar-ignition' ),
+		'hu' => __( 'Hungarian', 'webinar-ignition' ),
+		'id' => __( 'Indonesian', 'webinar-ignition' ),
+		'it' => __( 'Italian', 'webinar-ignition' ),
+		'ja' => __( 'Japanese', 'webinar-ignition' ),
+		'ko' => __( 'Korean', 'webinar-ignition' ),
+		'nb' => __( 'Norwegian', 'webinar-ignition' ),
+		'nl' => __( 'Dutch', 'webinar-ignition' ),
+		'pl' => __( 'Polish', 'webinar-ignition' ),
+		'pt' => __( 'Portuguese', 'webinar-ignition' ),
+		'ro' => /* translators: Language name (Romanian) in the list of supported languages. */ __( 'Romanian', 'webinar-ignition' ),
+		'ru' => __( 'Russian', 'webinar-ignition' ),
+		'sk' => __( 'Slovak', 'webinar-ignition' ),
+		'sv' => __( 'Swedish', 'webinar-ignition' ),
+		'th' => __( 'Thai', 'webinar-ignition' ),
+		'tr' => __( 'Turkish', 'webinar-ignition' ),
+		'uk' => __( 'Ukrainian', 'webinar-ignition' ),
+		'ur' => __( 'Urdu', 'webinar-ignition' ),
+		'vi' => __( 'Vietnamese', 'webinar-ignition' ),
+		'zh' => __( 'Chinese', 'webinar-ignition' ),
+	);
 }
 
 /**
@@ -233,7 +945,7 @@ function wi_node_push_questions_signal( $webinar_id, $extra = array() ) {
 
 	$request_args = array(
 		'method'      => 'POST',
-		'headers'     => wi_node_json_headers(),
+		'headers'     => wi_node_realtime_json_headers(),
 		'body'        => $body,
 		'timeout'     => 3,
 		'blocking'    => false,
@@ -269,7 +981,7 @@ function wi_node_push_live_qa_visibility_signal( $webinar_id, $visible, $front =
 		wi_node_get_wi_signal_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => wi_node_json_headers(),
+			'headers'     => wi_node_realtime_json_headers(),
 			'body'        => wp_json_encode(
 				array(
 					'kind'            => 'questions_refresh',
@@ -324,7 +1036,7 @@ function wi_node_push_live_qa_visibility_cta_compat_signal( $webinar_id, $visibl
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => wi_node_json_headers(),
+			'headers'     => wi_node_realtime_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -362,7 +1074,7 @@ function wi_node_push_master_switch_signal( $webinar_id, $status ) {
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => wi_node_json_headers(),
+			'headers'     => wi_node_realtime_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -608,6 +1320,8 @@ function wi_node_get_relay_tip_for_js() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return null;
 	}
+	// Host-only tooltip: its strings read in the WP user locale, not the campaign language (§35).
+	$wi_relay_tip_locale_restore = function_exists( 'wi_room_host_locale_enter' ) ? wi_room_host_locale_enter() : null;
 	$tz_string = get_user_meta( get_current_user_id(), 'timezone_string', true );
 	if ( ! is_string( $tz_string ) || '' === $tz_string ) {
 		$tz_string = wp_timezone_string();
@@ -618,7 +1332,7 @@ function wi_node_get_relay_tip_for_js() {
 	$q_ts = (int) get_option( 'webinarignition_node_last_questions_outbound_ts', 0 );
 	$c_ts = (int) get_option( 'webinarignition_node_last_cta_outbound_ts', 0 );
 
-	return array(
+	$wi_relay_tip = array(
 		'tz_label'                => $tz_string,
 		'last_questions_outbound' => wi_node_format_ts_for_current_user( $q_ts ),
 		'last_cta_outbound'       => wi_node_format_ts_for_current_user( $c_ts ),
@@ -646,8 +1360,13 @@ function wi_node_get_relay_tip_for_js() {
 			'btn_aria'         => __( 'Relay status', 'webinar-ignition' ),
 			'relay_state_ok'   => __( 'Node relay active', 'webinar-ignition' ),
 			'relay_state_bad'  => __( 'Node relay problem', 'webinar-ignition' ),
+			'relay_down_clear' => __( 'Node server unavailable — answers will take longer', 'webinar-ignition' ),
 		),
 	);
+	if ( is_callable( $wi_relay_tip_locale_restore ) ) {
+		call_user_func( $wi_relay_tip_locale_restore );
+	}
+	return $wi_relay_tip;
 }
 
 /**
@@ -783,7 +1502,7 @@ function wi_node_push_100ms_language_switch_signal( $webinar_id, $visible ) {
 		wi_node_get_cta_updated_url(),
 		array(
 			'method'      => 'POST',
-			'headers'     => wi_node_json_headers(),
+			'headers'     => wi_node_realtime_json_headers(),
 			'body'        => wp_json_encode(
 				wi_node_cta_broadcast_body(
 					$wid,
@@ -826,6 +1545,66 @@ function wi_node_ajax_100ms_language_switch_callback() {
 	);
 }
 add_action( 'wp_ajax_webinarignition_100ms_language_switch', 'wi_node_ajax_100ms_language_switch_callback' );
+
+/**
+ * AJAX: host fires an interactive trigger (CTA/poll/thumbs/slide) from the prompter console.
+ * Rich payloads are forwarded to the Node relay with the API key so they can only ever
+ * originate from the authenticated WP server — never directly from a browser.
+ */
+function wi_node_ajax_interactive_trigger_forward_callback() {
+	if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'edit_published_pages' ) ) {
+		wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+	}
+	if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_interactive_trigger' ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid security token' ), 403 );
+	}
+
+	$webinar_id = isset( $_POST['webinar_id'] ) ? absint( wp_unslash( $_POST['webinar_id'] ) ) : 0;
+	if ( $webinar_id < 1 ) {
+		wp_send_json_error( array( 'message' => 'Invalid webinar id' ), 400 );
+	}
+	$segment = isset( $_POST['segment'] ) ? sanitize_text_field( wp_unslash( $_POST['segment'] ) ) : '';
+	$id      = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : 'wi-interactive-' . $segment . '-' . time();
+
+	$trigger_raw = isset( $_POST['trigger'] ) ? (string) wp_unslash( $_POST['trigger'] ) : '';
+	$trigger     = json_decode( $trigger_raw, true );
+	if ( ! is_array( $trigger ) || empty( $trigger['type'] ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid trigger' ), 400 );
+	}
+	$sanitized_trigger = array( 'type' => sanitize_key( (string) $trigger['type'] ) );
+	foreach ( array( 'label', 'url', 'question', 'name' ) as $wi_field ) {
+		if ( isset( $trigger[ $wi_field ] ) && is_string( $trigger[ $wi_field ] ) ) {
+			$sanitized_trigger[ $wi_field ] = sanitize_text_field( $trigger[ $wi_field ] );
+		}
+	}
+	// slide_html is host-authored launch-kit content; pass through raw.
+	if ( isset( $trigger['slide_html'] ) && is_string( $trigger['slide_html'] ) ) {
+		$sanitized_trigger['slide_html'] = $trigger['slide_html'];
+	}
+
+	$payload = array(
+		'webinar_id' => (string) $webinar_id,
+		'id'         => $id,
+		'type'       => 'wi_interactive',
+		'segment'    => $segment,
+		'trigger'    => $sanitized_trigger,
+	);
+
+	wp_remote_post(
+		wi_node_get_cta_updated_url(),
+		array(
+			'method'      => 'POST',
+			'headers'     => wi_node_realtime_json_headers(),
+			'body'        => wp_json_encode( $payload ),
+			'timeout'     => 3,
+			'blocking'    => false,
+			'data_format' => 'body',
+		)
+	);
+
+	wp_send_json_success();
+}
+add_action( 'wp_ajax_webinarignition_interactive_trigger_forward', 'wi_node_ajax_interactive_trigger_forward_callback' );
 
 /**
  * Lightweight AJAX endpoint: return only the global hash for a webinar.
@@ -1040,9 +1819,12 @@ function wi_rest_presence_callback( $request ) {
 	$site_key = wi_node_get_site_key();
 	$transient_key = 'wi_presence_' . $site_key . '_' . $wid;
 	$cached = get_transient( $transient_key );
-	if ( false !== $cached ) {
+	if ( is_array( $cached ) ) {
+		$cached_count   = isset( $cached['count'] ) ? (int) $cached['count'] : 0;
+		$cached_viewers = isset( $cached['viewers'] ) ? (int) $cached['viewers'] : $cached_count;
 		return new WP_REST_Response( array(
-			'count'      => (int) $cached,
+			'count'      => $cached_count,
+			'viewers'    => $cached_viewers,
 			'source'     => 'cache',
 			'webinar_id' => $wid,
 		), 200 );
@@ -1053,24 +1835,30 @@ function wi_rest_presence_callback( $request ) {
 		$node_url,
 		array(
 			'timeout' => 3,
-			'headers' => wi_node_json_headers(),
+			'headers' => wi_node_realtime_json_headers(),
 		)
 	);
 
 	if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		$count = isset( $body['count'] ) ? absint( $body['count'] ) : 0;
-		set_transient( $transient_key, $count, 15 );
-		return new WP_REST_Response( array(
+		$count   = isset( $body['count'] ) ? absint( $body['count'] ) : 0;
+		$viewers = isset( $body['viewers'] ) ? absint( $body['viewers'] ) : $count;
+		set_transient( $transient_key, array( 'count' => (int) $count, 'viewers' => (int) $viewers ), 15 );
+		$payload = array(
 			'count'      => $count,
 			'source'     => 'node',
 			'webinar_id' => $wid,
-		), 200 );
+		);
+		if ( isset( $body['viewers'] ) ) {
+			$payload['viewers'] = absint( $body['viewers'] );
+		}
+		return new WP_REST_Response( $payload, 200 );
 	}
 
 	$db_attendees = wi_get_webinar_users_online_count( $wid );
-	$count        = $db_attendees > 0 ? ( $db_attendees + 1 ) : 0;
-	set_transient( $transient_key, $count, 15 );
+	$count        = $db_attendees;
+	$viewers      = $db_attendees;
+	set_transient( $transient_key, array( 'count' => (int) $count, 'viewers' => (int) $viewers ), 15 );
 	return new WP_REST_Response( array(
 		'count'      => $count,
 		'viewers'    => $db_attendees,

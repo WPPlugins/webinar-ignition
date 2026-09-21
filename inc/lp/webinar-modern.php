@@ -20,8 +20,16 @@ $wi_show_evergreen_host_header_tools = $wi_is_evergreen_webinar
 	&& function_exists( 'wi_request_live_webinar_query_flags_active' )
 	&& wi_request_live_webinar_query_flags_active();
 
-// Campaign type wins over URL flags: evergreen watch URLs may contain ?live&webinar for legacy routing.
-if ( $wi_is_evergreen_webinar && ! $wi_show_admin_bar_in_preview ) {
+// Live-room auto-close presence (B2 R2): while an admin/host keeps the room open (host
+// console or this admin room preview), it must not auto-close after its planned end — on
+// every install. Independent of the staging-only interactive prompter gate; enqueued only
+// for logged-in users with live-console access (never for participants/visitors/editors).
+if ( function_exists( 'wi_admin_presence_maybe_enqueue' ) ) {
+	wi_admin_presence_maybe_enqueue( $webinar_data );
+}
+
+// Campaign type wins over URL flags: hide WP admin bar for guests in live + evergreen rooms.
+if ( ! $wi_show_admin_bar_in_preview ) {
 	add_filter( 'show_admin_bar', '__return_false' );
 }
 
@@ -74,7 +82,7 @@ foreach ( $webinar_tabs_settings as $i => $webinar_tabs_setting ) {
 
 		if ( $is_qa_tab && 'hide' !== trim( $webinar_data->webinar_qa ) ) {
 			$has_qa_tab_in_settings = true;
-			$wi_tab_render          = webinarignition_get_webinar_qa( $webinar_data, true );
+			$wi_tab_render          = webinarignition_get_webinar_qa( $webinar_data, false );
 		} else {
 			$wi_tab_render = do_shortcode( wpautop( $tab_content ) );
 			if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
@@ -171,7 +179,7 @@ $webinar_live_bgcolor            = empty( $webinar_data->webinar_live_bgcolor ) 
 $lp_metashare_title              = isset( $webinar_data->lp_metashare_title ) ? $webinar_data->lp_metashare_title : '';
 $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $webinar_data->lp_metashare_desc : '';
 ?><!DOCTYPE html>
-<html lang="en">
+<html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
 <head>
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -190,7 +198,7 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 	<meta name="description" content="
 	<?php
 	if ( empty( $webinar_data->meta_desc_webinar ) ) {
-		webinarignition_display( $lp_metashare_desc, _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
+		webinarignition_display( $lp_metashare_desc, _x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_webinar );
 	}
@@ -215,6 +223,8 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 			margin: 0 !important;
 			padding: 0 !important;
 			overflow: hidden;
+			/* #A1041 — Room chrome stays WI gray; never FSE base/background white/cream. */
+			--wi-room-chrome-bg: <?php echo esc_html( $webinar_modern_background_color ); ?>;
 		}
 		body#webinarignition.webinar_page {
 			display: flex;
@@ -223,6 +233,7 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 			height: 100dvh;
 			padding-bottom: 0 !important;
 			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
+			background-color: var(--wi-room-chrome-bg, #ced4da) !important;
 		}
 		@media screen and (min-width: 783px) {
 			body.admin-bar#webinarignition.webinar_page,
@@ -243,19 +254,22 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 		}
 		#webinarHeader,
 		#webinarFooter {
-			flex: 0 0 auto;
+			flex: 0 0 auto !important;
 			position: static !important;
 			left: auto !important;
 			right: auto !important;
 			bottom: auto !important;
 			width: 100%;
+			height: auto !important;
+			max-height: none;
 		}
 		#webinarContent {
-			flex: 1 1 0;
+			flex: 1 1 0% !important;
 			height: auto !important;
 			min-height: 0;
 			overflow: hidden;
-			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
+			/* #A1042 — Room fill uses live/video bg so leftover space is not chrome-gray (looked like a tall footer). */
+			background-color: <?php echo esc_html( $webinar_live_bgcolor ); ?> !important;
 		}
 		#webinar-content-container-X,
 		#webinarVideo,
@@ -296,12 +310,14 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 		}
 
 		#webinarHeader > .wi-row.wi-bg-light,
-		#webinarFooter {
+		#webinarHeader,
+		#webinarHeader .webinar-modern-header-container,
+		#webinarFooter,
+		#webinarFooter .wi-row,
+		#webinarFooter .bottomArea,
+		#webinarFooter .wiContainer {
 			background-color: <?php echo esc_html( $webinar_modern_background_color ); ?> !important;
-		}
-
-		#webinarHeader {
-			background-color: transparent !important;
+			background-color: var(--wi-room-chrome-bg, #ced4da) !important;
 		}
 
 		#cta-controls-bar {
@@ -311,6 +327,85 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 		#cta-toggle-parent-container,
 		.toggle-icon-container {
 			background-color: transparent !important;
+		}
+
+		/* #A1042 — Footer hugs 1–N lines of content; never stretch into leftover viewport. */
+		#webinarFooter {
+			min-height: 0 !important;
+			height: auto !important;
+			flex: 0 0 auto !important;
+			align-self: stretch;
+			padding: 0 !important;
+			margin: 0 !important;
+			line-height: 1.2 !important;
+		}
+		#webinarFooter .wi-row,
+		#webinarFooter .wi-p-2 {
+			/* #A1046 — Slight top bias (middle of 8/2 and 2/10). */
+			padding-top: 4px !important;
+			padding-bottom: 5px !important;
+			padding-left: 8px !important;
+			padding-right: 8px !important;
+			margin: 0 !important;
+			min-height: 0 !important;
+			height: auto !important;
+			flex: 0 0 auto !important;
+		}
+		#webinarFooter .bottomArea,
+		#webinarFooter .wiContainer {
+			margin: 0 !important;
+			padding: 0 !important;
+			min-height: 0 !important;
+			height: auto !important;
+			line-height: 1.2 !important;
+		}
+		/* #A1043 — Bootstrap .container is ~1170px; margin:0 killed auto-center. Full width + text center. */
+		#webinarFooter .wiContainer,
+		#webinarFooter .wiContainer.container {
+			width: 100% !important;
+			max-width: none !important;
+			margin-left: 0 !important;
+			margin-right: 0 !important;
+			text-align: center !important;
+		}
+		#webinarFooter,
+		#webinarFooter .bottomArea,
+		#webinarFooter .wi-row,
+		#webinarFooter .wiContainer > div,
+		#webinarFooter p,
+		#webinarFooter .wi-footer-branding {
+			text-align: center !important;
+		}
+		#webinarFooter .bottomArea .wiContainer > div {
+			margin: 0 !important;
+		}
+		#webinarFooter .wi-footer-branding {
+			margin-top: 2px !important;
+			margin-bottom: 0 !important;
+			display: block;
+			padding-bottom: 0 !important;
+			font-size: 0.92em !important;
+		}
+		/* #A1042c — Footer height follows editor: separate <p> = separate lines; one <p> = one line. Do not force p inline. */
+		#webinarFooter p {
+			display: block !important;
+			margin: 0 !important;
+			padding: 0 !important;
+		}
+		/* Links stay inline inside a paragraph (theme may force a{display:block}). */
+		#webinarFooter a {
+			display: inline !important;
+			white-space: normal !important;
+		}
+		#webinarFooter .bottomArea .wiContainer > div {
+			display: block !important;
+			text-align: center !important;
+			white-space: normal !important;
+			line-height: 1.3 !important;
+		}
+		#webinarFooter b,
+		#webinarFooter strong {
+			font-weight: 700;
 		}
 
 		.showOnVideo{
@@ -362,29 +457,93 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 
 <body id="webinarignition" <?php body_class( $wi_show_evergreen_host_header_tools ? array( 'webinar_page', 'wi-evergreen-host-header-tools' ) : array( 'webinar_page' ) ); ?>>
 
+<?php
+// Lead resolved before the header for the participant's evergreen slot.
+// Same query count as before.
+$lead_hash = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+$leadInfo  = '' !== $lead_hash ? webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) : false;
+$wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown_anchor' )
+	? webinarignition_wi_event_countdown_anchor( $webinar_data, ( ! empty( $leadInfo ) && is_object( $leadInfo ) ) ? $leadInfo : null )
+	: null;
+?>
 <div id="webinarHeader">
-	<div class="webinar-modern-header-container<?php echo $wi_show_evergreen_host_header_tools ? ' wi-evergreen-host-header-row' : ''; ?>">
+	<?php if ( $wi_can_live_host_cta_controls && function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() && ( 'live' === $webinar_type ) ) : ?>
+		<?php // Host-only strip: live webinar only (Tobias 13.09.); renders in the WP user locale, not the campaign language (§35). ?>
+		<?php $wi_room_prompter_restore = wi_room_host_locale_enter(); ?>
+		<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/webinar-prompter-room.php'; ?>
+		<?php wi_room_host_locale_leave( $wi_room_prompter_restore ); ?>
+	<?php endif; ?>
+	<div class="webinar-modern-header-container<?php echo $wi_show_evergreen_host_header_tools ? ' wi-evergreen-host-header-row' : ''; ?><?php echo ! empty( $wi_room_countdown_anchor ) ? ' wi-has-room-countdown' : ''; ?>">
 		<div class="webinar-modern-title-container">
 			<div class="wi-h4 wi-mm-0">
 				<?php webinarignition_get_webinar_title( $webinar_data, true ); ?>
 			</div>
 		</div>
+	<?php if ( ! empty( $wi_room_countdown_anchor ) ) : ?>
+		<?php
+		echo webinarignition_render_wi_event_countdown( array( //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			'target_unix'   => $wi_room_countdown_anchor['target'],
+			'server_unix'   => $wi_room_countdown_anchor['server'],
+			'surface'       => 'room',
+			'variant'       => 'inline',
+			'precision'     => 'second',
+			'label'         => _x( 'Starts in', 'user_journey', 'webinar-ignition' ),
+			'elapsed_label' => _x( 'Running for', 'user_journey', 'webinar-ignition' ),
+			// Only count up while the broadcast is actually live. In countdown /
+			// replay / closed the counter stays put (the component renders nothing
+			// once the start has passed), so a past date never runs on as elapsed.
+			'show_elapsed'  => ( 'live' === (string)( $webinar_data->webinar_switch ?? '' ) ),
+		) );
+		?>
+	<?php endif; ?>
 	<?php if ( $wi_show_evergreen_host_header_tools ) : ?>
 		<div id="cta-toggle-parent-container" class="wi-evergreen-host-tools-slot"></div>
+		<?php
+		// #A1316 — the host CTA toggles are a row of their own no longer: they live in the title row
+		// (between title/countdown and host), so the room chrome above the video is ONE grey row.
+		// Same element id and same mount point for the host-chrome JS — only its place in the
+		// header moved. Participants never get this element (host + live only).
+		?>
+	<?php elseif ( ( 'live' === $webinar_type ) && $wi_can_live_host_cta_controls ) : ?>
+		<div id="cta-toggle-parent-container"></div>
 	<?php endif; ?>
 		<div class="webinar-host-name-container">
+			<span class="wi-host-avatar-group">
+				<?php
+				$wi_host_avatar_src = function_exists( 'webinarignition_get_host_image_url' ) ? webinarignition_get_host_image_url( $webinar_data ) : '';
+				$wi_gravatar_email  = function_exists( 'webinarignition_get_host_avatar_email' ) ? webinarignition_get_host_avatar_email( $webinar_data ) : '';
+				$wi_gravatar_url    = 'https://gravatar.com/';
+				if ( '' !== $wi_gravatar_email ) {
+					$wi_gravatar_url = add_query_arg( 'email', rawurlencode( $wi_gravatar_email ), $wi_gravatar_url );
+				}
+				$wi_host_placeholder_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path d="M224 256A128 128 0 1 0 224 0a128 128 0 1 0 0 256zm-96 55.2C54 332.9 0 401.3 0 482.3 0 498.7 13.3 512 29.7 512H418.3c16.4 0 29.7-13.3 29.7-29.7 0-81-54-149.4-128-171.1V362c6.6 1.8 13.5 2.7 20.5 2.7 26.8 0 50.4-14.8 62-36.3l10-20.2c4.4-8.9.7-19.5-8.2-23.9l-20.2-10c-8.9-4.4-19.5-.7-23.9 8.2l-10 20.2c-5.1 10.3-15.7 17.3-27 17.3H224z"/></svg>';
+
+				if ( $wi_can_live_host_cta_controls ) {
+					// Host (preview): the avatar slot is one click away from a photo. The
+					// person icon sits underneath as a clean placeholder; a real photo (own
+					// upload or Gravatar) renders on top and removes itself if it 404s. The
+					// whole slot links to Gravatar with the host email pre-filled, so setting
+					// the photo is one click. Attendees never get this box or link.
+					// Host tool: its title/aria strings follow the WP user locale (§35).
+					$wi_room_avatar_restore = wi_room_host_locale_enter();
+					echo '<a class="wi-host-avatar wi-host-avatar--placeholder" href="' . esc_url( $wi_gravatar_url ) . '" target="_blank" rel="noopener" title="' . esc_attr( __( 'Add or edit your host photo (Gravatar)', 'webinar-ignition' ) ) . '" aria-label="' . esc_attr( __( 'Add or edit your host photo (Gravatar)', 'webinar-ignition' ) ) . '">' . $wi_host_placeholder_svg;
+					if ( '' !== $wi_host_avatar_src ) {
+						echo '<img src="' . esc_attr( $wi_host_avatar_src ) . '" alt="" loading="lazy" decoding="async" onerror="this.remove()" />';
+					}
+					echo '</a>';
+					wi_room_host_locale_leave( $wi_room_avatar_restore );
+				} elseif ( '' !== $wi_host_avatar_src ) {
+					webinarignition_get_host_avatar( $webinar_data, true );
+				}
+				?>
+			</span>
 			<div class="wi-h4 wi-mm-0">
 				<?php webinarignition_get_host_name( $webinar_data, true ); ?>
 			</div>
 		</div>
 	</div>
-	<?php if ( ! $wi_show_evergreen_host_header_tools && ( 'live' === $webinar_type || $wi_is_live_webinar_url ) && $wi_can_live_host_cta_controls ) : ?>
-			<div id="cta-toggle-parent-container"></div>
-	<?php endif; ?>
 </div>
 <?php
-$lead_hash = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
-$leadInfo  = '' !== $lead_hash ? webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) : false;
 if ( ! empty( $leadInfo ) && ! get_option( 'webinarignition_lead_confirmed_' . $leadInfo->ID ) ) {
 	do_action( 'webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id );
 }
@@ -401,6 +560,8 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 <div id="webinarContent" style="overflow: hidden;">
 	<div class="wi-row wi-g-0" id="webinar-content-container-X">
 		<?php
+		$wi_has_aside_content = ( is_array( $webinar_aside ) && count( $webinar_aside ) > 0 )
+			|| ( isset( $webinar_cta_by_position['outer'] ) && is_array( $webinar_cta_by_position['outer'] ) && count( $webinar_cta_by_position['outer'] ) > 0 );
 		$is_aside_visible = true;
 
 		if ( count( $webinar_aside ) === 1 && $is_cta_aside && $is_cta_timed ) {
@@ -413,7 +574,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 
 		if ( ( wp_validate_boolean( $is_cta_aside ) || count( $webinar_aside ) > 0 ) && ( ! is_null( $webinar_aside ) || count( $webinar_cta_by_position['outer'] ) > 0 ) && $is_aside_visible ) {
 			?>
-		<main id="webinarVideo" class="wi-col-12 <?php echo ( ! is_null( $webinar_aside ) && count( $webinar_aside ) > 0 ) ? 'wi-col-lg-9' : ''; ?>">
+		<main id="webinarVideo" class="wi-col-12 <?php echo $wi_has_aside_content ? 'wi-col-lg-9' : ''; ?>">
 			<?php
 		} else {
 			?>
@@ -430,13 +591,19 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 		</main>
 		<?php
 		if ( 'live' === $webinar_type ) {
+			// D3 — aria-expanded describes the sidebar's OPEN state, not "content exists". The value
+			// printed here is exactly the state this markup renders one line below: the same
+			// variable decides the `wi-col-lg-3` class that means "expanded". After the first paint
+			// JS keeps it honest (webinar-modern-a312.js / webinar-cta.js /
+			// assets/webinarignition-cta-live-frontend-a312.js all write it from the live DOM).
+			$wi_sidebar_starts_expanded = (bool) $wi_has_aside_content;
 			?>
-			<div class="sidebar-toggle-container">
+			<button type="button" class="sidebar-toggle-container" aria-label="Toggle sidebar" aria-expanded="<?php echo $wi_sidebar_starts_expanded ? 'true' : 'false'; ?>">
 				<svg id="sidebarToggleIcon" width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 					<!-- Initially, this is the "Close" icon  -->
 					<path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 				</svg>
-			</div>
+			</button>
 			<?php
 		}
 		?>
@@ -462,7 +629,7 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 				$is_aside_visible = true;
 			}
 			?>
-			<aside id="webinarSidebar" class="wi-col-12 <?php echo count( $webinar_aside ) > 0 ? 'wi-col-lg-3' : ''; ?>" <?php echo ! $is_aside_visible ? ' style="display:none;"' : ''; ?>>
+			<aside id="webinarSidebar" class="wi-col-12 <?php echo $wi_has_aside_content ? 'wi-col-lg-3' : ''; ?>" <?php echo ! $is_aside_visible ? ' style="display:none;"' : ''; ?>>
 				<input value="<?php echo esc_attr($webinar_data->webinar_qa); ?>" type="hidden" id="qa-tab-webinar-modern" />
 				<input value="<?php echo esc_attr($webinar_data->webinar_giveaway_toggle); ?>" type="hidden" id="giveaway-tab-webinar-modern" />
 				<div class="wi-col-12">
@@ -644,17 +811,14 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 														$response_has_advanced_iframe = ( strpos( $cta_content, '[advanced_iframe' ) !== false );
 														$show_install_advanced_iframe = ( ! $advanced_iframe_active && $response_has_advanced_iframe );
 														if($show_install_advanced_iframe){
-															$advanced_iframe_install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=advanced-iframe' );
-															$install_advanced_iframe_text = __( 'Install Advanced Iframe', 'webinar-ignition' );
-															$refresh_msg = __( 'After installing and activating, refresh this page to see your content.', 'webinar-ignition' );
-															$refresh_btn = __( 'Refresh page', 'webinar-ignition' );
-															?>
-															<div class="wi-advanced-iframe-install-block" style="text-align: center; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; margin: 10px 0;">
-																<a href="<?php echo esc_url( $advanced_iframe_install_url ); ?>" target="_blank" rel="noopener noreferrer" class="wi-advanced-iframe-btn" ><?php echo esc_html( $install_advanced_iframe_text ); ?></a>
-																<p class="wi-advanced-iframe-refresh-msg" style="margin: 10px 0; color: #666; font-size: 14px;"><?php echo esc_html( $refresh_msg ); ?></p>
-																<button type="button" class="wi-advanced-iframe-refresh-btn" onclick="window.location.reload();"><?php echo esc_html( $refresh_btn ); ?></button>
-															</div>
-															<?php
+															$fallback_content = $cta_content;
+															if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+																$wi_cta_lead = isset( $lead ) ? $lead : null;
+																$fallback_content = webinarignition_cta_replace_placeholders( $fallback_content, $webinar_data, $wi_cta_lead, array(), true );
+															}
+															if ( function_exists( 'webinarignition_cta_native_iframe_fallback_html' ) ) {
+																echo webinarignition_cta_native_iframe_fallback_html( $fallback_content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes.
+															}
 														}
 														else{
 															include WEBINARIGNITION_PATH . 'inc/lp/partials/print_cta.php';

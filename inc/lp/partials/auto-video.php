@@ -10,24 +10,9 @@ if ( !defined( 'ABSPATH' ) ) {
 $main = false;
 $timeover = false;
 if ( isset( $_GET['lid'] ) ) {
-    $lead_id = sanitize_text_field( $_GET['lid'] );
-    $watch_time = get_option( 'wi_lead_watch_time_' . $lead_id, true );
-    $site_url = get_site_url();
-    $statusCheck = new stdClass();
-    $statusCheck->switch = 'free';
-    $statusCheck->slug = 'free';
-    $statusCheck->licensor = '';
-    $statusCheck->is_free = 1;
-    $statusCheck->is_dev = '';
-    $statusCheck->is_registered = '';
-    $statusCheck->title = 'Free';
-    $statusCheck->member_area = '';
-    $statusCheck->is_pending_activation = 1;
-    $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
-    $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
-    $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-    $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-    $statusCheck->name = '';
+    $lead_id = sanitize_text_field( wp_unslash( $_GET['lid'] ) );
+    // Plan watch caps (Essential/Ultimate) apply only to 100ms rooms — not evergreen MP4 embeds.
+    $wi_apply_plan_watch_cap = function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data );
 }
 //end if
 ?>
@@ -56,20 +41,7 @@ if ( !$timeover ) {
     ?>
 	<h3>
 	<?php 
-    $site_url = get_site_url();
-    $statusCheck = new stdClass();
-    $statusCheck->switch = 'free';
-    $statusCheck->slug = 'free';
-    $statusCheck->licensor = '';
-    $statusCheck->is_free = 1;
-    $statusCheck->is_dev = '';
-    $statusCheck->is_registered = '';
-    $statusCheck->title = 'Free';
-    $statusCheck->member_area = '';
-    $statusCheck->is_pending_activation = 1;
-    $statusCheck->upgrade_url = WEBINARIGNITION_UPGRADE_LINK;
-    $statusCheck->trial_url = WEBINARIGNITION_UPGRADE_LINK;
-    $statusCheck->reconnect_url = $site_url . '/wp-admin/admin.php?nonce=fc5eb326b0&fs_action=webinar-ignition_reconnect&page=webinarignition-dashboard';
-    $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
-    $statusCheck->name = '';
+    ?>
+	</h3>
+<?php 
 }

@@ -158,7 +158,7 @@ class WebinarignitionGdprNotice {
 		$dismiss = array();
 
 		if ( (bool) get_option( self::OPT_FLAG_WEBHOOK_GLOBAL, false ) && ! self::is_dismissed( $wid, 'webhook' ) ) {
-			$lines[]           = __( 'At least one webhook is active in WebinarIgnition settings — data may be sent to third-party URLs.', 'webinar-ignition' );
+			$lines[]           = __( 'At least one webhook is active in WebinarIgnition settings. Data may be sent to third-party URLs.', 'webinar-ignition' );
 			$dismiss['webhook'] = true;
 		}
 		$js_labels = array(
@@ -192,7 +192,9 @@ class WebinarignitionGdprNotice {
 		foreach ( $lines as $line ) {
 			echo '<li>' . esc_html( $line ) . '</li>';
 		}
-		echo '</ul><p>' . esc_html__( 'If you process personal data for marketing, tracking, or external services, you may need an explicit consent checkbox on your registration form (e.g. Art. 6(1)(a) GDPR). This is informal guidance only — consult a qualified advisor for your jurisdiction.', 'webinar-ignition' ) . '</p>';
+		echo '</ul><p>' . esc_html__( 'If you process personal data for marketing, tracking, or external services, you may need an explicit consent checkbox on your registration form (e.g. Art. 6(1)(a) GDPR). This is informal guidance only. Consult a qualified advisor for your jurisdiction.', 'webinar-ignition' ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'WebinarIgnition data summary (copy into your privacy policy)', 'webinar-ignition' ) . '</strong></p>';
+		echo '<textarea readonly rows="8" style="width:100%;font-family:monospace;font-size:12px;" onclick="this.select();">' . esc_textarea( self::privacy_summary_text() ) . '</textarea>';
 		echo '<p><a class="button button-primary" href="' . esc_url( $form_url ) . '">' . esc_html__( 'Open Registration Page tab (form builder)', 'webinar-ignition' ) . '</a></p>';
 		echo '<p class="wi-gdpr-dismiss-row" style="margin-top:10px;">';
 		foreach ( $dismiss as $type => $_on ) {
@@ -215,5 +217,22 @@ class WebinarignitionGdprNotice {
 			echo '<a class="button" style="margin-right:6px;margin-bottom:6px;" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a> ';
 		}
 		echo '</p></div>';
+	}
+
+	/**
+	 * Neutral, copyable summary of what WebinarIgnition stores, for the host's privacy policy.
+	 * Describes the data, cookies, retention and deletion; contains no legal advice.
+	 *
+	 * @return string Plain text.
+	 */
+	public static function privacy_summary_text() {
+		return __(
+			"WebinarIgnition stores the following data:\n"
+			. "- Registration data you enter (for example name, email address and optional fields) to run the webinar you signed up for and to send its confirmation and reminder emails. The legal basis is the consent you give at registration or the performance of the event you signed up for.\n"
+			. "- A pseudonymous analytics identifier: a SHA-256 hash built from your IP address, your user-agent string and the campaign ID, together with the campaign and page you reached. It is used to count registration-page visits and is not used to identify you.\n"
+			. "- Cookies and storage: wi_utm_<campaign> stores UTM campaign parameters for 30 days; wi_vl_<id> (1 year) and wi_vl (30 days) link a registration to the campaign for delivery and purchase attribution; we-trk-* are first-party registration/visit markers. The registration-page statistics beacon runs in the browser only when consent allows it (or no consent tool is present) and Do Not Track is off.\n"
+			. '- Retention and deletion: the pseudonymous analytics rows are deleted automatically after 400 days (changeable with the wi_funnel_retention_days filter). Uninstalling WebinarIgnition removes its analytics tables and analytics options; you can delete a lead at any time.',
+			'webinar-ignition'
+		);
 	}
 }

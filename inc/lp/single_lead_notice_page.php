@@ -5,13 +5,13 @@
 ?>
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly ?>
 <!DOCTYPE html>
-<html lang="en">
+<html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
 <head>
 
 	<!-- META INFO -->
 	<title><?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?></title>
 	<meta name="description" content="<?php webinarignition_display( $webinar_data->webinar_desc,
-	_x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
+	_x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) ); ?>">
 	<!-- SOCIAL INFO -->
 	<meta property="og:title" content="<?php webinarignition_display( $webinar_data->webinarURLName2, __( 'Webinar', 'webinar-ignition' ) ); ?>"/>
 	<meta property="og:image" content="<?php webinarignition_display( $webinar_data->ty_share_image, '' ); ?>"/>

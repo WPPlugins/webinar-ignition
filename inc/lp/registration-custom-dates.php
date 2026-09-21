@@ -1,7 +1,6 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	switch_to_locale( $webinar_data->webinar_lang );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 ?>
 <?php echo wi_evergreen_schedule_config_script_tag( $webinar_data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON script tag is built with wp_json_encode() and escaped attributes. ?>
 <div class="eventDate" style="border:none; margin:0px; padding: 0 0 10px 0;">

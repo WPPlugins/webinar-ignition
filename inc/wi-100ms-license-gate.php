@@ -62,7 +62,9 @@ function wi_license_is_freemius_trial() {
  * @return string[]
  */
 function wi_license_plan_slugs_unlimited_100ms() {
-	return array( 'ultimate_powerup_tier3a', 'ultimate_powerup_tier4a' );
+	return wi_plan_slugs_where( static function ( $row ) {
+		return ! empty( $row['hms_available'] ) && 0 === (int) $row['hms_seconds'];
+	} );
 }
 
 /**
@@ -71,7 +73,9 @@ function wi_license_plan_slugs_unlimited_100ms() {
  * @return string[]
  */
 function wi_license_plan_slugs_100ms_capped_40m() {
-	return array( 'ultimate_powerup_tier2a', 'ultimate_powerup' );
+	return wi_plan_slugs_where( static function ( $row ) {
+		return ! empty( $row['hms_available'] ) && 2400 === (int) $row['hms_seconds'];
+	} );
 }
 
 /**
@@ -80,7 +84,9 @@ function wi_license_plan_slugs_100ms_capped_40m() {
  * @return string[]
  */
 function wi_license_plan_slugs_essential_5m() {
-	return array( 'ultimate_powerup_tier1a' );
+	return wi_plan_slugs_where( static function ( $row ) {
+		return ! empty( $row['hms_available'] ) && 300 === (int) $row['hms_seconds'];
+	} );
 }
 
 /**
@@ -100,10 +106,9 @@ function wi_license_has_unlimited_100ms( $slug = null ) {
 	if ( wi_license_is_freemius_trial() ) {
 		return true;
 	}
-	if ( null === $slug ) {
-		$slug = wi_100ms_freemius_plan_slug();
-	}
-	return '' !== (string) $slug && in_array( (string) $slug, wi_license_plan_slugs_unlimited_100ms(), true );
+	// Aus der Tabelle: 100ms vorhanden UND ohne Deckel.
+	$slug = ( null === $slug ) ? wi_plan_slug() : (string) $slug;
+	return wi_plan_can( 'hms_available', $slug ) && 0 === wi_plan_value( 'hms_seconds', $slug );
 }
 
 /**
@@ -114,10 +119,10 @@ function wi_license_has_multi_cta( $slug = null ) {
 	if ( wi_license_is_freemius_trial() ) {
 		return true;
 	}
-	if ( null === $slug ) {
-		$slug = wi_100ms_freemius_plan_slug();
-	}
-	return '' !== (string) $slug && in_array( (string) $slug, wi_license_plan_slugs_multi_cta(), true );
+	// Aus der Tabelle: inc/wi-plan-matrix.php, Spalte multi_cta.
+	$result = wi_plan_can( 'multi_cta', null === $slug ? wi_plan_slug() : (string) $slug );
+	// Filterbar, damit der MCP-/Free-Smoke-Test eine Free/Downgrade-Lizenz erzwingen kann.
+	return (bool) apply_filters( 'wi_license_has_multi_cta', $result );
 }
 
 /**
@@ -133,11 +138,58 @@ function wi_license_has_unlimited_webinar_quota( $slug = null ) {
 	if ( null === $slug ) {
 		$slug = wi_100ms_freemius_plan_slug();
 	}
-	$slug = (string) $slug;
-	if ( '' === $slug ) {
-		return false;
+	// Aus der Tabelle: Spalte webinar_quota.
+	return wi_plan_can( 'webinar_quota', (string) $slug );
+}
+
+/**
+ * Registrant CSV export in the live console — paid licence only.
+ *
+ * Deliberately NOT granted during the Freemius trial, unlike every other trial feature:
+ * a trial can run a complete webinar, so an open export would let someone collect a full
+ * registrant list and cancel before the first payment. Nothing else the trial unlocks changes,
+ * and no registrant data is deleted — the export unlocks once the licence is active.
+ *
+ * @return bool
+ */
+function wi_license_can_export_leads() {
+	// Aus der Tabelle: Spalte export_leads. Der Trial hat dort sein eigenes Nein — er kann ein
+	// ganzes Webinar fahren, und ein offener Export liesse jemanden die Liste mitnehmen und
+	// vor der ersten Zahlung kuendigen. Essential steht ebenfalls auf Nein (Tobias 23.08.2026).
+	return wi_plan_premium_active() && wi_plan_can( 'export_leads' );
+}
+
+/**
+ * Where a host goes to unlock the export.
+ *
+ * Straight to checkout, not to the price list. Someone who is in the trial and wants their
+ * registrant list has already decided — they do not need to compare plans, they need a
+ * button. The trial parameter is deliberately left off: this is a purchase, and buying ends
+ * the trial early. That is the honest trade and it suits both sides — they export in the
+ * next minute, we get paid sooner.
+ *
+ * Falls back to the price list when Freemius cannot build a checkout link, so the button is
+ * never dead.
+ *
+ * @return string Empty when Freemius is unavailable.
+ */
+function wi_license_export_upgrade_url() {
+	// Nimmt den guenstigsten Plan, der den Export kann, merkt sich den Rueckweg und notiert,
+	// dass diese Wand geklickt wurde. Siehe inc/wi-plan-upgrade.php.
+	if ( function_exists( 'wi_plan_upgrade_url' ) ) {
+		$url = wi_plan_upgrade_url( 'export_leads' );
+		if ( '' !== $url ) {
+			return $url;
+		}
 	}
-	return in_array( $slug, wi_license_plan_slugs_multi_cta(), true );
+	if ( ! function_exists( 'webinarignition_fs' ) ) {
+		return '';
+	}
+	$fs = webinarignition_fs();
+	if ( is_object( $fs ) && method_exists( $fs, 'pricing_url' ) ) {
+		return (string) $fs->pricing_url();
+	}
+	return '';
 }
 
 
@@ -154,10 +206,10 @@ function wi_license_includes_100ms_admin_ui() {
 		return false;
 	}
 	$deny = array(
-		'ultimate_powerup_tier1a',
 		'onetimepro',
 	);
 	$allowed = array(
+		'ultimate_powerup_tier1a',
 		'ultimate_powerup_tier2a',
 		'ultimate_powerup',
 		'ultimate_powerup_tier3a',
@@ -183,6 +235,42 @@ function wi_license_includes_100ms_admin_ui() {
 		}
 	}
 	return false;
+}
+
+/**
+ * wp.org Free build only: show the 100ms upsell placeholder instead of settings.
+ *
+ * @return bool
+ */
+function wi_tab2_show_100ms_free_placeholder() {
+	return function_exists( 'webinarignition_fs' ) && ! webinarignition_fs()->is__premium_only();
+}
+
+/**
+ * Plans that may use the Daily.co live rooms in admin and live.
+ *
+ * Same plan gate as 100ms: Daily is a second live-room provider, not a separate plan feature.
+ * Which plans that is, is a product decision — change it through the filter, not here.
+ *
+ * @return bool
+ */
+function wi_license_includes_daily_admin_ui() {
+	$allowed = true;
+	if ( function_exists( 'webinarignition_fs' ) && ! webinarignition_fs()->is__premium_only() ) {
+		$allowed = false;
+	} elseif ( ! function_exists( 'wi_license_includes_100ms_admin_ui' ) || ! wi_license_includes_100ms_admin_ui() ) {
+		$allowed = false;
+	}
+	return (bool) apply_filters( 'wi_license_includes_daily_admin_ui', $allowed );
+}
+
+/**
+ * Same gate as admin for the live player path.
+ *
+ * @return bool
+ */
+function wi_license_includes_daily_live_player() {
+	return wi_license_includes_daily_admin_ui();
 }
 
 /**
@@ -215,8 +303,8 @@ function wi_license_includes_100ms_unlimited_usage() {
 function wi_get_video_integration_for_admin_tab( $webinar_data ) {
 	if ( is_object( $webinar_data ) && function_exists( 'wi_infer_current_webinar_streaming_type' ) ) {
 		$inferred = wi_infer_current_webinar_streaming_type( $webinar_data );
-		if ( '100_ms_integration' === $inferred ) {
-			return '100_ms_integration';
+		if ( '100_ms_integration' === $inferred || 'daily_integration' === $inferred ) {
+			return $inferred;
 		}
 	}
 	if ( ! wi_license_includes_100ms_admin_ui() ) {

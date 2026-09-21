@@ -59,7 +59,7 @@ if ( ! isset( $campaignID ) ) {
 		try {
 			return new DateTimeZone( $tz_raw );
 		} catch ( Exception $e ) {
-			error_log( 'Invalid timezone string: ' . $tz_raw ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			error_log( 'WebinarIgnition: invalid timezone string, falling back to UTC: ' . $tz_raw ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			return new DateTimeZone( 'UTC' );
 		}
 	};
@@ -110,7 +110,7 @@ if ( ! isset( $campaignID ) ) {
 				  AND ( {$check_col} = '' OR {$check_col} IS NULL )
 				  AND {$date_col}     <= %s
 				  AND {$date_col}     != ''
-				  AND ( lead_status IS NULL OR lead_status NOT IN ('complete','attending','watched') )
+				  AND ( lead_status IS NULL OR lead_status NOT IN ('complete','watched') )
 				LIMIT 200",
 				$campaignID,
 				$cutoff_mysql

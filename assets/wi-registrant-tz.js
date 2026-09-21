@@ -214,6 +214,9 @@
 			if (!$line || !$line.length) {
 				return;
 			}
+			// #A1226: the picker stands instead of the resting line, so closing it always brings
+			// the line (timezone name + "Not correct?") back.
+			$line.removeClass('wi-registrant-tz-line--picking');
 			$line.find('.wi-registrant-tz-picker')
 				.removeClass('wi-registrant-tz-picker--open')
 				.prop('hidden', true)
@@ -242,11 +245,26 @@
 			return $search;
 		},
 
+		// #A1226: the search field is the only visible control now, so it has to carry the current
+		// value at rest — same pattern as the WI admin timezone field.
+		// It shows what the resting line shows ("Panama, America (UTC-5)"), not the shorter option
+		// text ("Panama") — the field replaces that line, so it has to read the same.
+		getPickerCurrentLabel: function ($select) {
+			var label = this.formatTzLabel($select.val() || this.getStoredTimezone());
+			if (!label) {
+				var $option = $select.find('option:selected').first();
+				label = $option.length ? $.trim($option.text()) : '';
+			}
+			return label;
+		},
+
 		normalizeSearchText: function (value) {
+			// Ignore spaces / hyphens / underscores so "New York" ≡ "NewYork" ≡ "New_York", "100ms" ≡ "100 ms".
 			return $.trim(String(value || ''))
 				.toLowerCase()
 				.normalize('NFD')
-				.replace(/[\u0300-\u036f]/g, '');
+				.replace(/[\u0300-\u036f]/g, '')
+				.replace(/[\s\-_\.]+/g, '');
 		},
 
 		getPickerAliases: function (iana) {
@@ -256,6 +274,61 @@
 			return aliases[iana] || [];
 		},
 
+		editDistance: function (a, b) {
+			a = String(a || '');
+			b = String(b || '');
+			if (a === b) {
+				return 0;
+			}
+			var la = a.length;
+			var lb = b.length;
+			if (Math.abs(la - lb) > 1) {
+				return 2;
+			}
+			var i = 0;
+			var j = 0;
+			var edits = 0;
+			while (i < la && j < lb) {
+				if (a.charAt(i) === b.charAt(j)) {
+					i++;
+					j++;
+					continue;
+				}
+				edits++;
+				if (edits > 1) {
+					return 2;
+				}
+				if (la > lb) {
+					i++;
+				} else if (lb > la) {
+					j++;
+				} else {
+					i++;
+					j++;
+				}
+			}
+			if (i < la || j < lb) {
+				edits++;
+			}
+			return edits;
+		},
+
+		isNearSearchMatch: function (hay, needle) {
+			if (!hay || !needle || needle.length < 3) {
+				return false;
+			}
+			if (Math.abs(hay.length - needle.length) > 1) {
+				return false;
+			}
+			return this.editDistance(hay, needle) <= 1;
+		},
+
+		getPickerCityToken: function (value) {
+			var parts = String(value || '').split('/');
+			var city = parts.length ? parts[parts.length - 1] : value;
+			return this.normalizeSearchText(city);
+		},
+
 		getPickerOptionRank: function ($option, needle) {
 			if (!needle) {
 				return 0;
@@ -263,6 +336,7 @@
 			var self = this;
 			var optionText = this.normalizeSearchText($option.text());
 			var optionValue = this.normalizeSearchText($option.val());
+			var cityToken = this.getPickerCityToken($option.val());
 			var aliases = this.getPickerAliases($option.val()).map(function (alias) {
 				return self.normalizeSearchText(alias);
 			});
@@ -277,6 +351,14 @@
 			}
 			if (optionText.indexOf(needle) !== -1 || optionValue.indexOf(needle) !== -1) {
 				return 4;
+			}
+			if (needle.length >= 3) {
+				if (aliases.some(function (alias) { return self.isNearSearchMatch(alias, needle); })) {
+					return 5;
+				}
+				if (this.isNearSearchMatch(cityToken, needle) || this.isNearSearchMatch(optionText, needle)) {
+					return 5;
+				}
 			}
 			return 0;
 		},
@@ -293,40 +375,196 @@
 					return aliases[i];
 				}
 			}
+			for (var j = 0; j < aliases.length; j++) {
+				if (self.isNearSearchMatch(self.normalizeSearchText(aliases[j]), needle)) {
+					return aliases[j];
+				}
+			}
 			var text = $.trim($option.text());
-			return this.normalizeSearchText(text).indexOf(needle) === 0 ? text : '';
+			if (this.normalizeSearchText(text).indexOf(needle) === 0) {
+				return text;
+			}
+			var cityToken = this.getPickerCityToken($option.val());
+			if (this.isNearSearchMatch(cityToken, needle) || this.isNearSearchMatch(this.normalizeSearchText(text), needle)) {
+				return aliases.length ? aliases[0] : text;
+			}
+			return '';
 		},
 
-		filterPickerOptions: function ($select, query) {
+		// #A1215: ranked option list for the jQuery UI Autocomplete dropdown (replaces the old
+		// prop('hidden')/prop('disabled') filter on <option>, which Safari does not honour on
+		// <option> elements — everything stayed visible but disabled and nothing was clickable).
+		buildPickerRankedOptions: function ($select, query) {
 			var needle = this.normalizeSearchText(query);
-			var firstValue = '';
-			var firstRank = 99;
-			var firstIndex = 99999;
-			var firstCompletion = '';
+			var selectedValue = String($select.val() || '');
+			var matches = [];
 			$select.find('option').each(function (index) {
 				var $option = $(this);
-				var rank = WiRegistrantTz.getPickerOptionRank($option, needle);
-				$option.data('wiTzRank', rank);
-				if (needle && rank > 0 && $option.val() && rank < firstRank) {
-					firstValue = $option.val();
-					firstRank = rank;
-					firstIndex = index;
-					firstCompletion = WiRegistrantTz.getPickerCompletion($option, query);
-				} else if (needle && rank > 0 && $option.val() && rank === firstRank && index < firstIndex) {
-					firstValue = $option.val();
-					firstIndex = index;
-					firstCompletion = WiRegistrantTz.getPickerCompletion($option, query);
+				var val = String($option.val() || '');
+				if (!val) {
+					return;
+				}
+				var rank = needle ? WiRegistrantTz.getPickerOptionRank($option, needle) : 1;
+				var isSelected = selectedValue && val === selectedValue;
+				// #A1383: opening the picker with an empty query used to list every option in the
+				// <select>'s own order — alphabetical by continent, so "Abidjan" always led. The
+				// detected/current timezone belongs first instead, so it is visible without typing.
+				if (!needle && isSelected) {
+					rank = 0;
+				}
+				if (!needle || rank > 0 || isSelected) {
+					matches.push({
+						value: val,
+						label: $.trim($option.text()) || val,
+						rank: needle ? (rank || 6) : rank,
+						index: index
+					});
 				}
 			});
-			$select.find('option').each(function () {
-				var $option = $(this);
-				var rank = $option.data('wiTzRank') || 0;
-				var matched = !needle || (rank > 0 && rank === firstRank);
-				$option.prop('hidden', !matched).prop('disabled', !matched);
+			matches.sort(function (a, b) {
+				if (a.rank !== b.rank) {
+					return a.rank - b.rank;
+				}
+				return a.index - b.index;
 			});
-			$select.data('wiTzFirstMatch', firstValue);
-			$select.data('wiTzFirstCompletion', firstCompletion);
-			return firstValue;
+			return matches;
+		},
+
+		// #A1215: bind jQuery UI Autocomplete (WordPress core bundle, no extra download) to the
+		// picker's search field. The <select> stays in the DOM as the value holder and keeps
+		// receiving change events, so wi-registrant-tz.js downstream logic is unchanged.
+		ensurePickerAutocomplete: function ($picker, $select, $search) {
+			var self = this;
+			if (!$search.length || typeof $.fn.autocomplete !== 'function' || $search.data('wiTzAutocomplete')) {
+				return;
+			}
+			$search.data('wiTzAutocomplete', true);
+			$select.addClass('wi-tz-picker-select--enhanced');
+			$search.autocomplete({
+				minLength: 0,
+				autoFocus: true,
+				delay: 0,
+				classes: {
+					'ui-autocomplete': 'wi-tz-picker-autocomplete'
+				},
+				source: function (request, response) {
+					var matches = self.buildPickerRankedOptions($select, request.term);
+					response(matches.slice(0, 60).map(function (item) {
+						return { label: item.label, value: item.label, wiValue: item.value };
+					}));
+				},
+				select: function (event, ui) {
+					event.preventDefault();
+					$search.val(ui.item.label);
+					if (String($select.val() || '') !== ui.item.wiValue) {
+						$select.val(ui.item.wiValue).trigger('change');
+					}
+					return false;
+				},
+				change: function (event, ui) {
+					if (!ui.item) {
+						$search.val(self.getPickerCurrentLabel($select));
+					}
+				}
+			});
+			// #A1226: one field means the resting line is hidden while the picker is open — so
+			// leaving without a choice (Escape, clicking elsewhere) has to bring the line back.
+			$search.on('focus.wiRegTzPick', function () {
+				if (this.select) {
+					this.select();
+				}
+			});
+			$search.on('keydown.wiRegTzClose', function (ev) {
+				if (ev.key !== 'Escape' && ev.key !== 'Esc') {
+					return;
+				}
+				$search.val(self.getPickerCurrentLabel($select));
+				self.hidePicker($search.closest('.wi-registrant-tz-line, .wi-grid-tz-bar'));
+			});
+			$search.on('blur.wiRegTzClose', function () {
+				window.setTimeout(function () {
+					if ($search.is(':focus')) {
+						return;
+					}
+					var widget = $search.autocomplete('instance');
+					if (widget && widget.menu && widget.menu.element.is(':visible')) {
+						return;
+					}
+					$search.val(self.getPickerCurrentLabel($select));
+					self.hidePicker($search.closest('.wi-registrant-tz-line, .wi-grid-tz-bar'));
+				}, 150);
+			});
+			// Keep Tab / ArrowRight as an "accept the highlighted match" shortcut, matching the
+			// prior custom keyboard behaviour, driven by the widget's own active-item tracking.
+			$search.on('keydown.wiRegTzAccept', function (ev) {
+				if (ev.key !== 'Tab' && ev.key !== 'ArrowRight') {
+					return;
+				}
+				var widget = $search.autocomplete('instance');
+				if (!widget || !widget.menu || !widget.menu.active) {
+					return;
+				}
+				var item = widget.menu.active.data('ui-autocomplete-item');
+				if (!item) {
+					return;
+				}
+				if (ev.key !== 'Tab') {
+					ev.preventDefault();
+				}
+				widget._trigger('select', ev, { item: item });
+				$search.autocomplete('close');
+			});
+		},
+
+		// Minutes east of UTC for a timezone at a given moment, or null when unknown.
+		offsetMinutesAt: function (iana, date) {
+			if (!iana || iana === 'unknown') {
+				return null;
+			}
+			try {
+				var fmt = new Intl.DateTimeFormat('en-US', { timeZone: iana, timeZoneName: 'longOffset' });
+				var bit = fmt.formatToParts(date || new Date()).find(function (p) { return p.type === 'timeZoneName'; });
+				var raw = bit && bit.value ? bit.value : '';
+				if (/^(GMT|UTC)$/i.test(raw)) {
+					return 0;
+				}
+				var m = /^(?:GMT|UTC)([+-])(\d{1,2})(?::(\d{2}))?$/i.exec(raw);
+				if (!m) {
+					return null;
+				}
+				var minutes = (parseInt(m[2], 10) * 60) + (m[3] ? parseInt(m[3], 10) : 0);
+				return m[1] === '-' ? -minutes : minutes;
+			} catch (e) {
+				return null;
+			}
+		},
+
+		// Same UTC offset under another name (VPN exit) shows the same clock time, so the
+		// timezone hint is noise then — AH. Unknown offsets stay visible rather than hide too much.
+		tzOffsetsDiffer: function (ianaA, ianaB, date) {
+			if (!ianaA || !ianaB) {
+				return true;
+			}
+			if (ianaA === ianaB) {
+				return false;
+			}
+			var a = this.offsetMinutesAt(ianaA, date);
+			var b = this.offsetMinutesAt(ianaB, date);
+			if (a === null || b === null) {
+				return true;
+			}
+			return a !== b;
+		},
+
+		// True when the line knows its webinar timezone and the visitor sits on the same offset.
+		tzIsRedundantForLine: function ($line, iana) {
+			var webinarTz = $line.attr('data-wi-webinar-tz') || '';
+			if (!webinarTz) {
+				return false;
+			}
+			var ts = parseInt($line.attr('data-wi-event-ts') || '0', 10);
+			var at = (ts > 0) ? new Date(ts * 1000) : new Date();
+			return !this.tzOffsetsDiffer(iana, webinarTz, at);
 		},
 
 		updateTzLine: function ($line, iana) {
@@ -334,7 +572,16 @@
 				return;
 			}
 			$line.find('.wi-registrant-tz-name').text(this.formatTzLabel(iana));
-			$line.css('display', '');
+			var redundant = this.tzIsRedundantForLine($line, iana);
+			var $tzParts = $line.find('.wi-registrant-tz-label, .wi-registrant-tz-correct, .wi-registrant-tz-sep');
+			if (redundant) {
+				$tzParts.hide();
+			} else {
+				$tzParts.css('display', '');
+			}
+			// Nothing left to read (no duration next to it) — keep the whole line away.
+			var hasOtherContent = $line.find('.wi-registrant-duration').length > 0;
+			$line.css('display', (redundant && !hasOtherContent) ? 'none' : '');
 			if ($line.find('.wi-registrant-duration').length) {
 				$line.closest('.eventDate').find('.wi-instant-duration').hide();
 			}
@@ -402,13 +649,22 @@
 							$select.val(currentTz);
 						}
 					}
-					$search.val('');
-					self.filterPickerOptions($select, '');
+					// #A1215: jQuery UI Autocomplete drives search + selection now; the old
+					// prop('hidden')/prop('disabled') filter on <option> is gone (Safari never
+					// hid the non-matches, only disabled them — nothing stayed clickable).
+					self.ensurePickerAutocomplete($picker, $select, $search);
+					// #A1226: the field carries the current value instead of standing empty next
+					// to a second control that shows the same thing.
+					$search.val(self.getPickerCurrentLabel($select));
+					$line.addClass('wi-registrant-tz-line--picking');
 					$picker
 						.prop('hidden', false)
 						.addClass('wi-registrant-tz-picker--open')
 						.css('display', '');
 					$search.trigger('focus');
+					if ($search.data('wiTzAutocomplete')) {
+						$search.autocomplete('search', '');
+					}
 				};
 
 				if ($select.children().length) {
@@ -416,33 +672,6 @@
 					return;
 				}
 				self.loadPickerHtml({ locale: locale, currentTz: currentTz, webinarId: webinarId }, openPicker);
-			});
-
-			$root.off('input.wiRegTz', '.wi-tz-picker-search').on('input.wiRegTz', '.wi-tz-picker-search', function () {
-				var $picker = $(this).closest('.wi-registrant-tz-picker');
-				var $select = $picker.find('.wi-tz-picker-select');
-				var query = $(this).val();
-				var firstValue = self.filterPickerOptions($select, query);
-				if (self.normalizeSearchText(query).length >= 2 && firstValue) {
-					$select.val(firstValue);
-				}
-			});
-
-			$root.off('keydown.wiRegTz', '.wi-tz-picker-search').on('keydown.wiRegTz', '.wi-tz-picker-search', function (ev) {
-				var isAcceptKey = (ev.key === 'Enter' || ev.key === 'Tab' || ev.key === 'ArrowRight');
-				if (!isAcceptKey) {
-					return;
-				}
-				var $picker = $(this).closest('.wi-registrant-tz-picker');
-				var $select = $picker.find('.wi-tz-picker-select');
-				var firstValue = $select.data('wiTzFirstMatch') || '';
-				if (!firstValue) {
-					return;
-				}
-				if (ev.key !== 'Tab') {
-					ev.preventDefault();
-				}
-				$select.val(firstValue).trigger('change');
 			});
 
 			var commitPickerSelection = function ($select) {
@@ -465,7 +694,8 @@
 			$root.off('click.wiRegTzSelect', '.wi-tz-picker-select').on('click.wiRegTzSelect', '.wi-tz-picker-select', function () {
 				var $select = $(this);
 				var firstValue = $select.data('wiTzFirstMatch') || '';
-				if (firstValue && $select.val() === firstValue) {
+				var currentValue = $select.val() || '';
+				if ((firstValue && currentValue === firstValue) || (!firstValue && currentValue)) {
 					commitPickerSelection($select);
 				}
 			});
@@ -486,7 +716,8 @@
 				var $line = $(this);
 				var leadTz = ($line.attr('data-lead-tz') || '').trim();
 				var canChangeTz = $line.find('.wi-registrant-tz-correct').length > 0;
-				if (!leadTz || leadTz === 'unknown' || (!canChangeTz && leadTz === browserTz)) {
+				// Same offset under another name reads the same clock — not a difference worth showing.
+				if (!leadTz || leadTz === 'unknown' || (!canChangeTz && !self.tzOffsetsDiffer(leadTz, browserTz))) {
 					return;
 				}
 				self.showTzLine($line, leadTz);

@@ -475,7 +475,9 @@ input[type="checkbox"].required.errorField {
     margin-bottom: 0px;
 }
 
-.wiFormGroup .intl-tel-input {
+/* intl-tel-input v29: wrapper class is .iti (2026-09-07). */
+.wiFormGroup .iti {
+    display: block;
     width: 100%;
 }
 
@@ -815,6 +817,11 @@ select[multiple].input-lg {
         top: 10px;
         width: 100px;
         height: 100px;
+    }
+
+    .hostInfoBlock.hostInfoBlock--no-photo {
+        padding-left: 10px;
+        min-height: 0;
     }
 }
 
@@ -1221,22 +1228,6 @@ select[multiple].input-lg {
     -webkit-text-fill-color: #7f1d1d !important;
 }
 
-.wi-gutenberg-notice{
-    background-color: #f0f6fc; 
-    border: 1px solid #4a90e2; 
-    border-radius: 4px; 
-    padding: 12px; 
-    margin-bottom: 20px; 
-    text-align: center;
-}
-
-.wi-gutenberg-notice p{
-    margin: 0; 
-    color: #2c3e50; 
-    font-size: 14px; 
-    line-height: 1.4;
-}
-
 /* Small Devices, Tablets */
 @media only screen and (max-width : 768px) {
     #mobile-play-button-text {
@@ -1277,13 +1268,24 @@ select[multiple].input-lg {
 
 .powered_by_text_wrap{
     text-align: center;
-    margin-top: 5px;
+    margin-top: 16px;
+    padding-top: 10px;
     color: var(--wp--preset--color--contrast, #000);
-    font-size: 1rem;
+    font-size: clamp(12px, 2.2vw, 15px);
+    line-height: 1.5;
     font-family: inherit;
 }
 .powered_by_text_wrap a{
+    color: inherit;
     text-decoration: none;
+    text-underline-offset: .12em;
+}
+.powered_by_text_wrap a:hover,
+.powered_by_text_wrap a:focus-visible{
+    text-decoration: underline;
+}
+.powered_by_text_wrap b{
+    font-weight: 600;
 }
 .wi-ignore-fsc .powered_by_text_wrap{
     color: var(--wi-brand-contrast-color);

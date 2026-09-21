@@ -52,6 +52,21 @@ $wi_embed_multilingual_enabled = isset( $webinar_data->wi_embed_multilingual_ena
 $wi_embed_language_streams     = ( ! empty( $webinar_data->wi_embed_language_streams ) && is_array( $webinar_data->wi_embed_language_streams ) )
 	? array_values( $webinar_data->wi_embed_language_streams )
 	: array();
+if ( ! empty( $wi_embed_language_streams ) ) {
+	$wi_embed_language_streams = array_values(
+		array_filter(
+			$wi_embed_language_streams,
+			static function ( $wi_embed_row ) {
+				if ( ! is_array( $wi_embed_row ) ) {
+					return false;
+				}
+				$wi_embed_label = isset( $wi_embed_row['label'] ) ? trim( (string) $wi_embed_row['label'] ) : '';
+				$wi_embed_code  = isset( $wi_embed_row['embed_code'] ) ? trim( (string) $wi_embed_row['embed_code'] ) : '';
+				return '' !== $wi_embed_label || '' !== $wi_embed_code;
+			}
+		)
+	);
+}
 if ( empty( $wi_embed_language_streams ) ) {
 	$wi_embed_language_streams = array(
 		array(
@@ -65,13 +80,6 @@ if ( empty( $wi_embed_language_streams ) ) {
 			'is_default' => false,
 		),
 	);
-	for ( $wi_embed_pad = 0; $wi_embed_pad < 4; $wi_embed_pad++ ) {
-		$wi_embed_language_streams[] = array(
-			'label'      => '',
-			'embed_code' => '',
-			'is_default' => false,
-		);
-	}
 }
 $wi_embed_language_default = 0;
 foreach ( $wi_embed_language_streams as $wi_embed_index => $wi_embed_stream ) {

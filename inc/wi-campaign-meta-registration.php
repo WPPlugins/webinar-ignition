@@ -78,14 +78,17 @@ if ( ! function_exists( 'wi_campaign_meta_textarea_keys' ) ) {
 	 */
 	function wi_campaign_meta_textarea_keys() {
 		$keys = array(
+			'email_signup_sbj',
 			'email_signup_preview',
 			'email_signup_heading',
+			'qstn_notification_email_sbj',
 			'webinar_qa_thankyou',
 			'lp_optin_closed',
 			'replay_closed',
 			'lp_optin_spam',
 			'lp_sales_copy',
 			'lp_host_info',
+			'lp_offer_description',
 			'webinar_info_block_desc',
 			'lp_metashare_desc',
 			'meta_desc_ty',
@@ -95,6 +98,7 @@ if ( ! function_exists( 'wi_campaign_meta_textarea_keys' ) ) {
 		for ( $i = 1; $i <= 5; $i++ ) {
 			$keys[] = 'email_notiff_' . $i . '_preview';
 			$keys[] = 'email_notiff_' . $i . '_heading';
+			$keys[] = 'email_notiff_sbj_' . $i;
 		}
 		return $keys;
 	}

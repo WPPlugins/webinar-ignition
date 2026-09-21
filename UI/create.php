@@ -45,7 +45,7 @@ echo ( $wi_has_ai ? esc_html__( 'Create your webinar with AI', 'webinar-ignition
 if ( empty( $wi_has_ai ) ) {
     ?>
 						<span class="weCreateTitleSubHeadline wi-create-title-sub-headline"><?php 
-    esc_html_e( 'Pick a type, add a title and date — we handle the rest.', 'webinar-ignition' );
+    esc_html_e( 'Pick a type, add a title and date, we handle the rest.', 'webinar-ignition' );
     ?></span>
 						<?php 
 }
@@ -104,13 +104,844 @@ if ( !empty( $wi_has_ai ) ) {
     esc_html_e( 'Evergreen webinar', 'webinar-ignition' );
     ?></span>
 							<span class="wi-create-type-card__desc"><?php 
-    esc_html_e( 'Runs on a schedule for new sign-ups — no live hosting needed.', 'webinar-ignition' );
+    esc_html_e( 'Runs on a schedule for new sign-ups. No live hosting needed.', 'webinar-ignition' );
     ?></span>
 						</button>
 						<?php 
 }
 ?>
 					</div>
+					<?php 
+if ( function_exists( 'wi_create_preflight_capabilities' ) ) {
+    $wi_preflight = wi_create_preflight_capabilities();
+    ?>
+					<input type="hidden" name="wi_create_output_mode" id="wi_create_output_mode" value="<?php 
+    echo esc_attr( $wi_preflight['recommended_mode'] );
+    ?>" />
+					<div class="wi-create-mode-compare wi-admin-simple" id="wi-create-mode-compare" role="group" aria-label="<?php 
+    esc_attr_e( 'Registration page mode', 'webinar-ignition' );
+    ?>">
+						<p class="wi-create-mode-compare__title"><?php 
+    esc_html_e( '3 ways to build your registration page', 'webinar-ignition' );
+    ?></p>
+						<div class="wi-create-mode-compare__grid" id="wi-create-mode-cards">
+						<?php 
+    $wi_compare_i = 0;
+    foreach ( $wi_preflight['modes'] as $wi_mode_key => $wi_mode ) {
+        $wi_compare_i++;
+        $wi_visual_mod = 'full-gb';
+        $wi_visual_cap = __( 'Same as a normal WP page. Theme header and footer stay.', 'webinar-ignition' );
+        $wi_visual_sub = __( 'Full WordPress page', 'webinar-ignition' );
+        if ( 'wi_mode_gb_landing' === $wi_mode_key ) {
+            $wi_visual_mod = 'gb-landing';
+            $wi_visual_cap = __( 'Dedicated landing layout. No theme chrome. Still edited in the block editor.', 'webinar-ignition' );
+            $wi_visual_sub = __( 'Focused landing page', 'webinar-ignition' );
+        } elseif ( 'wi_mode_page_builder' === $wi_mode_key ) {
+            $wi_visual_mod = 'page-builder';
+            $wi_visual_cap = __( 'Your Elementor, Thrive, or other builder page. WI adds the registration shortcode.', 'webinar-ignition' );
+            $wi_visual_sub = __( 'Your page builder', 'webinar-ignition' );
+        }
+        $wi_is_sel = !empty( $wi_mode['recommended'] );
+        ?>
+						<button type="button" class="wi-create-mode-compare__row wi-create-mode-card<?php 
+        echo ( $wi_is_sel ? ' is-selected is-active' : '' );
+        ?>" data-wi-create-mode="<?php 
+        echo esc_attr( $wi_mode_key );
+        ?>" data-wi-compare-mode="<?php 
+        echo esc_attr( $wi_mode_key );
+        ?>" aria-pressed="<?php 
+        echo ( $wi_is_sel ? 'true' : 'false' );
+        ?>">
+							<?php 
+        if ( $wi_is_sel ) {
+            ?>
+							<span class="wi-create-mode-card__badge"><?php 
+            echo ( in_array( $wi_mode_key, array('wi_mode_full_gb', 'wi_mode_gb_landing'), true ) ? esc_html__( "Like WordPress's 5-minute install", 'webinar-ignition' ) : esc_html__( 'Suggested', 'webinar-ignition' ) );
+            ?></span>
+							<?php 
+        } elseif ( !empty( $wi_mode['minutes'] ) && (int) $wi_mode['minutes'] <= 5 ) {
+            ?>
+							<span class="wi-create-mode-card__badge wi-create-mode-card__badge--soft"><?php 
+            esc_html_e( "Like WordPress's 5-minute install", 'webinar-ignition' );
+            ?></span>
+							<?php 
+        }
+        ?>
+							<p class="wi-create-mode-compare__heading">
+								<span class="wi-create-mode-compare__num" aria-hidden="true"><?php 
+        echo (int) $wi_compare_i;
+        ?></span>
+								<strong class="wi-create-mode-compare__label"><?php 
+        echo esc_html( $wi_mode['label'] );
+        ?></strong>
+								<?php 
+        if ( !empty( $wi_mode['minutes'] ) ) {
+            ?>
+								<span class="wi-create-mode-compare__time"><?php 
+            echo esc_html( sprintf( 
+                /* translators: 1: setup time in minutes, 2: difficulty label */
+                __( '~%1$d min · %2$s', 'webinar-ignition' ),
+                (int) $wi_mode['minutes'],
+                $wi_mode['difficulty']
+             ) );
+            ?></span>
+								<?php 
+        }
+        ?>
+							</p>
+							<p class="wi-create-mode-compare__sub"><?php 
+        echo esc_html( $wi_visual_sub );
+        ?></p>
+							<p class="wi-create-mode-compare__desc"><?php 
+        echo esc_html( $wi_mode['description'] );
+        ?></p>
+							<div class="wi-create-mode-compare__visual wi-create-mode-compare__visual--<?php 
+        echo esc_attr( $wi_visual_mod );
+        ?>" aria-hidden="true">
+								<?php 
+        if ( 'full-gb' === $wi_visual_mod ) {
+            ?>
+								<div class="wi-wire wi-wire--full">
+									<div class="wi-wire__chrome">
+										<span class="wi-wire__tag">Header</span>
+										<span class="wi-wire__nav-text">Home · About · Blog</span>
+									</div>
+									<div class="wi-wire__main">
+										<div class="wi-wire__form">
+											<span class="wi-wire__line"></span><span class="wi-wire__line"></span><span class="wi-wire__line"></span>
+											<span class="wi-wire__btn"></span>
+										</div>
+										<div class="wi-wire__media"></div>
+									</div>
+									<div class="wi-wire__benefits"><span></span><span></span><span></span></div>
+									<div class="wi-wire__chrome wi-wire__chrome--foot">
+										<span class="wi-wire__tag">Footer</span>
+										<span class="wi-wire__nav-text">Privacy · Terms</span>
+									</div>
+								</div>
+								<?php 
+        } elseif ( 'gb-landing' === $wi_visual_mod ) {
+            ?>
+								<div class="wi-wire wi-wire--landing">
+									<div class="wi-wire__absent"><span class="wi-wire__tag wi-wire__tag--mute">No Header</span></div>
+									<div class="wi-wire__card">
+										<span class="wi-wire__avatar"></span>
+										<div class="wi-wire__form">
+											<span class="wi-wire__line"></span><span class="wi-wire__line"></span><span class="wi-wire__line"></span>
+											<span class="wi-wire__btn"></span>
+										</div>
+										<div class="wi-wire__benefits"><span></span><span></span><span></span></div>
+									</div>
+									<div class="wi-wire__absent"><span class="wi-wire__tag wi-wire__tag--mute">No Footer</span></div>
+								</div>
+								<?php 
+        } else {
+            ?>
+								<div class="wi-wire wi-wire--builder">
+									<div class="wi-wire__sidebar">
+										<span class="wi-wire__tag">Builder</span>
+										<span></span><span></span><span></span><span></span>
+									</div>
+									<div class="wi-wire__canvas">
+										<div class="wi-wire__hero"></div>
+										<div class="wi-wire__sc"><span class="wi-wire__sc-label">WI Shortcode</span></div>
+										<div class="wi-wire__benefits"><span></span><span></span><span></span></div>
+									</div>
+								</div>
+								<?php 
+        }
+        ?>
+							</div>
+							<p class="wi-create-mode-compare__caption"><?php 
+        echo esc_html( $wi_visual_cap );
+        ?></p>
+							<?php 
+        if ( !empty( $wi_mode['pro'] ) ) {
+            ?>
+							<span class="wi-create-mode-compare__pro"><?php 
+            echo esc_html( sprintf( 
+                /* translators: %s: advantage */
+                __( 'Pro: %s', 'webinar-ignition' ),
+                $wi_mode['pro']
+             ) );
+            ?></span>
+							<?php 
+        }
+        ?>
+							<?php 
+        if ( !empty( $wi_mode['con'] ) ) {
+            ?>
+							<span class="wi-create-mode-compare__con"><?php 
+            echo esc_html( sprintf( 
+                /* translators: %s: trade-off */
+                __( 'Con: %s', 'webinar-ignition' ),
+                $wi_mode['con']
+             ) );
+            ?></span>
+							<?php 
+        }
+        ?>
+						</button>
+						<?php 
+    }
+    ?>
+						</div>
+						<p class="wi-create-mode-compare__footer"><?php 
+    esc_html_e( 'Left and middle = Gutenberg only. Right = your page builder.', 'webinar-ignition' );
+    ?></p>
+					</div>
+					<?php 
+    // #A1073 inventory: logo + leads-first tips. Brand color source prefers the site
+    // logo (custom_logo / site_logo) and falls back to the site icon (favicon) when
+    // no logo is set — the Customize title_tagline section can only set the icon.
+    $wi_logo_id = (int) get_theme_mod( 'custom_logo' );
+    if ( !$wi_logo_id ) {
+        $wi_logo_id = (int) get_option( 'site_logo' );
+    }
+    $wi_logo_url = ( $wi_logo_id ? (string) wp_get_attachment_image_url( $wi_logo_id, 'medium' ) : '' );
+    $wi_icon_url = ( function_exists( 'get_site_icon_url' ) ? get_site_icon_url( 48 ) : '' );
+    $wi_customizer_url = add_query_arg( 'autofocus[section]', 'title_tagline', admin_url( 'customize.php' ) );
+    $wi_popup_maker_url = 'https://wordpress.org/plugins/popup-maker/';
+    $wi_ays_popup_url = 'https://wordpress.org/plugins/ays-popup-box/';
+    ?>
+					<div class="wi-create-inventory wi-admin-simple" id="wi-create-inventory"
+							data-brand-nonce="<?php 
+    echo esc_attr( wp_create_nonce( 'wi_fse_colors' ) );
+    ?>"
+							data-set-brand-label="<?php 
+    echo esc_attr__( 'Change logo or icon', 'webinar-ignition' );
+    ?>"
+							data-logo-upload-title="<?php 
+    echo esc_attr__( 'Choose a site logo', 'webinar-ignition' );
+    ?>"
+							data-icon-upload-title="<?php 
+    echo esc_attr__( 'Choose a site icon (favicon)', 'webinar-ignition' );
+    ?>"
+							data-saving="<?php 
+    echo esc_attr__( 'Saving…', 'webinar-ignition' );
+    ?>">
+						<p class="wi-create-inventory__title"><?php 
+    esc_html_e( 'What you already have', 'webinar-ignition' );
+    ?></p>
+						<p class="wi-create-inventory__logo" id="wi-create-inventory-logo"><?php 
+    esc_html_e( 'Your site logo and favicon are managed below under “2. Choose a source”. We sample brand colors from them.', 'webinar-ignition' );
+    ?></p>
+						<ul class="wi-create-inventory__tips">
+							<li><?php 
+    esc_html_e( 'You can collect registrations today, even while your webinar content is still in progress.', 'webinar-ignition' );
+    ?></li>
+							<li><?php 
+    esc_html_e( 'No finished webinar? Start with a Live Q&A. Meet the people who register, then build from there.', 'webinar-ignition' );
+    ?></li>
+							<li><?php 
+    esc_html_e( 'No video yet? Use a recording you already have as your Evergreen, or run one Live and reuse the recording.', 'webinar-ignition' );
+    ?></li>
+						</ul>
+					</div>
+					<div class="wi-create-existing-page wi-admin-simple" id="wi-create-existing-page" data-nonce="<?php 
+    echo esc_attr( wp_create_nonce( 'wi_create_pages' ) );
+    ?>" data-color-nonce="<?php 
+    echo esc_attr( wp_create_nonce( 'wi_fse_colors' ) );
+    ?>" style="display:<?php 
+    echo ( 'wi_mode_page_builder' === $wi_preflight['recommended_mode'] ? 'block' : 'none' );
+    ?>;">
+						<label class="wi-create-existing-page__toggle" for="wi-create-existing-page-toggle">
+							<input type="checkbox" id="wi-create-existing-page-toggle" />
+							<span><?php 
+    esc_html_e( 'I already have a page people visit (homepage or a topic landing page works)', 'webinar-ignition' );
+    ?></span>
+						</label>
+						<p class="wi-create-existing-page__hint"><?php 
+    esc_html_e( 'We add webinar registration there. Example: a page for an in-person event can also register people for your online evergreen. Visitors you already have, no new page to promote. We finish the shortcodes together in the editor.', 'webinar-ignition' );
+    ?></p>
+						<p class="wi-create-existing-page__popup"><?php 
+    echo wp_kses( sprintf( 
+        /* translators: 1: Popup Maker URL, 2: AYS Popup Box URL */
+        __( 'No page to edit yet? Put the registration shortcode in a site-wide exit popup (any normal popup plugin that accepts shortcodes, not a Gutenberg-only block). A headline plus the form is enough. Leads first; webinar content and streaming can wait. Try <a href="%1$s" target="_blank" rel="noopener noreferrer">Popup Maker</a> or <a href="%2$s" target="_blank" rel="noopener noreferrer">Popup Box</a>.', 'webinar-ignition' ),
+        esc_url( $wi_popup_maker_url ),
+        esc_url( $wi_ays_popup_url )
+     ), array(
+        'a' => array(
+            'href'   => true,
+            'target' => true,
+            'rel'    => true,
+        ),
+    ) );
+    ?></p>
+						<div class="wi-create-existing-page__search" id="wi-create-existing-page-search" style="display:none;">
+							<input type="text" class="inputField inputFieldDash2" id="wi-create-existing-page-query" placeholder="<?php 
+    esc_attr_e( 'Search by page ID or title…', 'webinar-ignition' );
+    ?>" autocomplete="off" />
+							<select class="wi-create-existing-page__select" id="wi-create-existing-page-select" size="8" aria-label="<?php 
+    esc_attr_e( 'Select an existing page', 'webinar-ignition' );
+    ?>"></select>
+						</div>
+						<input type="hidden" name="wi_create_existing_page_id" id="wi_create_existing_page_id" value="" />
+					</div>
+					<?php 
+}
+?>
+					<?php 
+// #A1095: Before = live Site Editor (not WI-confirmed). Form left, grids right. No art stub.
+$wi_before = ( function_exists( 'wi_fse_get_live_editor_color_roles' ) ? wi_fse_get_live_editor_color_roles() : (( function_exists( 'wi_fse_get_suggested_color_roles' ) ? wi_fse_get_suggested_color_roles() : array() )) );
+$wi_builder_packs = ( function_exists( 'wi_builder_get_color_packs' ) ? wi_builder_get_color_packs() : array() );
+$wi_color_packs = array();
+if ( !empty( $wi_before['button_fill'] ) ) {
+    $wi_color_packs[] = array(
+        'builder'     => 'Site Editor',
+        'source'      => 'site',
+        'label'       => __( 'Current Site Editor colors', 'webinar-ignition' ),
+        'background'  => ( isset( $wi_before['background'] ) ? $wi_before['background'] : '#ffffff' ),
+        'text'        => ( isset( $wi_before['text'] ) ? $wi_before['text'] : '#1d2327' ),
+        'button_fill' => $wi_before['button_fill'],
+        'button_text' => ( isset( $wi_before['button_text'] ) ? $wi_before['button_text'] : '#ffffff' ),
+        'heading'     => ( isset( $wi_before['heading'] ) ? $wi_before['heading'] : (( isset( $wi_before['text'] ) ? $wi_before['text'] : '#1d2327' )) ),
+    );
+}
+foreach ( (array) $wi_builder_packs as $wi_pack ) {
+    if ( empty( $wi_pack['button_fill'] ) ) {
+        continue;
+    }
+    $dup = false;
+    foreach ( $wi_color_packs as $wi_have ) {
+        if ( strtolower( (string) $wi_pack['button_fill'] ) === strtolower( (string) $wi_have['button_fill'] ) && strtolower( (string) $wi_pack['text'] ) === strtolower( (string) $wi_have['text'] ) ) {
+            $dup = true;
+            break;
+        }
+    }
+    if ( !$dup ) {
+        if ( empty( $wi_pack['heading'] ) ) {
+            $wi_pack['heading'] = ( isset( $wi_pack['text'] ) ? $wi_pack['text'] : '#1d2327' );
+        }
+        $wi_color_packs[] = $wi_pack;
+    }
+}
+// #A1073: brand color source = site logo (custom_logo / site_logo); fall back to
+// the site icon (favicon) when no logo is set. Icon label differs from logo.
+$wi_logo_id = (int) get_theme_mod( 'custom_logo' );
+if ( !$wi_logo_id ) {
+    $wi_logo_id = (int) get_option( 'site_logo' );
+}
+if ( !isset( $wi_logo_url ) ) {
+    $wi_logo_url = ( $wi_logo_id ? (string) wp_get_attachment_image_url( $wi_logo_id, 'medium' ) : '' );
+}
+if ( !isset( $wi_icon_url ) ) {
+    $wi_icon_url = ( function_exists( 'get_site_icon_url' ) ? get_site_icon_url( 48 ) : '' );
+}
+// #A1073: always render color shell (placeholder when no packs / no page yet).
+if ( true ) {
+    $wi_bbg = ( isset( $wi_before['background'] ) ? $wi_before['background'] : '#ffffff' );
+    $wi_btx = ( isset( $wi_before['text'] ) ? $wi_before['text'] : '#1d2327' );
+    $wi_bbf = ( isset( $wi_before['button_fill'] ) ? $wi_before['button_fill'] : '#2271b1' );
+    $wi_bbt = ( isset( $wi_before['button_text'] ) ? $wi_before['button_text'] : '#ffffff' );
+    $wi_bhd = ( isset( $wi_before['heading'] ) ? $wi_before['heading'] : $wi_btx );
+    $wi_default_i = ( !empty( $wi_color_packs ) ? ( count( $wi_color_packs ) > 1 ? 1 : 0 ) : 0 );
+    $wi_first = ( !empty( $wi_color_packs[$wi_default_i] ) ? $wi_color_packs[$wi_default_i] : array(
+        'background'  => $wi_bbg,
+        'text'        => $wi_btx,
+        'heading'     => $wi_bhd,
+        'button_fill' => $wi_bbf,
+        'button_text' => $wi_bbt,
+    ) );
+    $wi_scene = static function (
+        $bg,
+        $tx,
+        $bf,
+        $bt,
+        $hd = ''
+    ) {
+        if ( '' === $hd ) {
+            $hd = $tx;
+        }
+        ?>
+							<div class="wi-create-color-box__scene" style="--wi-cc-bg:<?php 
+        echo esc_attr( $bg );
+        ?>;--wi-cc-tx:<?php 
+        echo esc_attr( $tx );
+        ?>;--wi-cc-hd:<?php 
+        echo esc_attr( $hd );
+        ?>;--wi-cc-bf:<?php 
+        echo esc_attr( $bf );
+        ?>;--wi-cc-bt:<?php 
+        echo esc_attr( $bt );
+        ?>">
+								<div class="wi-create-color-box__reg">
+									<p class="wi-create-color-box__reg-title"><?php 
+        esc_html_e( 'Your WordPress webinar on your own site', 'webinar-ignition' );
+        ?></p>
+									<p class="wi-create-color-box__reg-copy"><?php 
+        esc_html_e( 'Register once. Get the join link and reminders automatically.', 'webinar-ignition' );
+        ?></p>
+									<p class="wi-create-color-box__reg-meta"><?php 
+        esc_html_e( 'Jul 22, 2026 · 11:30 · 60 min', 'webinar-ignition' );
+        ?></p>
+									<label class="wi-create-color-box__reg-label"><?php 
+        esc_html_e( 'First name', 'webinar-ignition' );
+        ?>
+										<input type="text" class="wi-create-color-box__reg-input" disabled value="" placeholder="<?php 
+        echo esc_attr__( 'Your name', 'webinar-ignition' );
+        ?>" />
+									</label>
+									<label class="wi-create-color-box__reg-label"><?php 
+        esc_html_e( 'Email', 'webinar-ignition' );
+        ?>
+										<input type="email" class="wi-create-color-box__reg-input" disabled value="" placeholder="you@example.com" />
+									</label>
+									<span class="wi-create-color-box__reg-btn"><?php 
+        esc_html_e( 'Reserve my spot', 'webinar-ignition' );
+        ?></span>
+									<p class="wi-create-color-box__reg-foot"><?php 
+        esc_html_e( 'Your data stays private. Used only for your link and reminders.', 'webinar-ignition' );
+        ?></p>
+								</div>
+								<div class="wi-create-color-box__grids" aria-hidden="true">
+									<article class="wi-create-color-box__grid-card">
+										<div class="wi-create-color-box__grid-media">
+											<span class="wi-create-color-box__grid-badge"><?php 
+        esc_html_e( 'Free', 'webinar-ignition' );
+        ?></span>
+											<span class="wi-create-color-box__grid-badge wi-create-color-box__grid-badge--status"><?php 
+        esc_html_e( 'Live', 'webinar-ignition' );
+        ?></span>
+										</div>
+										<strong class="wi-create-color-box__grid-title"><?php 
+        esc_html_e( 'Webinars with WordPress', 'webinar-ignition' );
+        ?></strong>
+										<p class="wi-create-color-box__grid-desc"><?php 
+        esc_html_e( 'Calm registration to join. On your site.', 'webinar-ignition' );
+        ?></p>
+										<ul class="wi-create-color-box__grid-meta">
+											<li><?php 
+        esc_html_e( 'Date: Jul 23, 2026', 'webinar-ignition' );
+        ?></li>
+											<li><?php 
+        esc_html_e( 'Time: 7:30 pm', 'webinar-ignition' );
+        ?></li>
+											<li><?php 
+        esc_html_e( 'Language: English', 'webinar-ignition' );
+        ?></li>
+										</ul>
+										<span class="wi-create-color-box__grid-cta"><?php 
+        esc_html_e( 'Register', 'webinar-ignition' );
+        ?></span>
+									</article>
+									<article class="wi-create-color-box__grid-card">
+										<div class="wi-create-color-box__grid-media">
+											<span class="wi-create-color-box__grid-badge"><?php 
+        esc_html_e( 'Free', 'webinar-ignition' );
+        ?></span>
+											<span class="wi-create-color-box__grid-badge wi-create-color-box__grid-badge--status"><?php 
+        esc_html_e( 'Coming soon', 'webinar-ignition' );
+        ?></span>
+										</div>
+										<strong class="wi-create-color-box__grid-title"><?php 
+        esc_html_e( 'Evergreen webinar', 'webinar-ignition' );
+        ?></strong>
+										<p class="wi-create-color-box__grid-desc"><?php 
+        esc_html_e( 'Same look. Background, text, and button together.', 'webinar-ignition' );
+        ?></p>
+										<ul class="wi-create-color-box__grid-meta">
+											<li><?php 
+        esc_html_e( 'Date: Anytime', 'webinar-ignition' );
+        ?></li>
+											<li><?php 
+        esc_html_e( 'Time: Your timezone', 'webinar-ignition' );
+        ?></li>
+											<li><?php 
+        esc_html_e( 'Language: English', 'webinar-ignition' );
+        ?></li>
+										</ul>
+										<span class="wi-create-color-box__grid-cta"><?php 
+        esc_html_e( 'Register', 'webinar-ignition' );
+        ?></span>
+									</article>
+								</div>
+							</div>
+							<?php 
+    };
+    ?>
+					<div class="wi-create-color-box wi-admin-simple" id="wi-create-color-box"
+						data-nonce="<?php 
+    echo esc_attr( wp_create_nonce( 'wi_fse_colors' ) );
+    ?>"
+						data-confirmed-label="<?php 
+    echo esc_attr__( 'Applied. Your webinar pages now use these colors.', 'webinar-ignition' );
+    ?>"
+						data-empty-label="<?php 
+    echo esc_attr__( 'We could not read solid colors from this page. Shrink this window, use Pick from screen on your page, or paste a hex color, and we build your set from that.', 'webinar-ignition' );
+    ?>"
+						data-page-hint="<?php 
+    echo esc_attr__( 'Found colors on your page. Check them in the preview above, then apply once. Registration and the webinar grid update together.', 'webinar-ignition' );
+    ?>"
+						data-default-hint="<?php 
+    echo esc_attr__( 'Right now WebinarIgnition uses the colors in the preview below (Site Editor / current). They may not be YOUR brand yet. Pick a source under the preview; the preview updates so you can apply your colors in a few clicks.', 'webinar-ignition' );
+    ?>"
+						data-logo-url="<?php 
+    echo esc_url( $wi_logo_url );
+    ?>"
+						data-logo-source="logo"
+						data-logo-label="<?php 
+    echo esc_attr__( 'From your logo', 'webinar-ignition' );
+    ?>"
+						data-icon-url="<?php 
+    echo esc_url( $wi_icon_url );
+    ?>"
+						data-icon-source="icon"
+						data-icon-label="<?php 
+    echo esc_attr__( 'From your favicon', 'webinar-ignition' );
+    ?>"
+						data-logo-missing="<?php 
+    echo esc_attr__( 'Your logo has no strong brand color (often a grey or line-art mark). Upload a colourful logo under Appearance → Customize, or pick colors from your homepage.', 'webinar-ignition' );
+    ?>"
+						data-icon-missing="<?php 
+    echo esc_attr__( 'Your favicon has no strong brand color (often a grey or line-art mark). Upload a colourful site icon under Appearance → Customize, or pick colors from your homepage.', 'webinar-ignition' );
+    ?>"
+						data-logo-flat="<?php 
+    echo esc_attr__( 'Your site logo has no strong brand color (often a grey mark). Upload a colorful logo under Appearance → Customize, or pick colors from your homepage.', 'webinar-ignition' );
+    ?>"
+						data-swap-hint="<?php 
+    echo esc_attr__( 'Swapped. Tip: click a swatch to edit it; double-click or press-and-hold another swatch in this set to swap.', 'webinar-ignition' );
+    ?>"
+						data-before-background="<?php 
+    echo esc_attr( $wi_bbg );
+    ?>"
+						data-before-text="<?php 
+    echo esc_attr( $wi_btx );
+    ?>"
+						data-before-button-fill="<?php 
+    echo esc_attr( $wi_bbf );
+    ?>"
+						data-before-button-text="<?php 
+    echo esc_attr( $wi_bbt );
+    ?>"
+						data-before-heading="<?php 
+    echo esc_attr( $wi_bhd );
+    ?>"
+						data-brand-label="<?php 
+    echo esc_attr__( 'My color %d', 'webinar-ignition' );
+    ?>"
+						data-eyedrop-unsupported="<?php 
+    echo esc_attr__( 'Screen pick needs Chrome, Edge or Firefox. Paste a hex color instead.', 'webinar-ignition' );
+    ?>"
+						data-eyedrop-fail="<?php 
+    echo esc_attr__( 'Could not pick a color. Try again or paste a hex value.', 'webinar-ignition' );
+    ?>"
+						data-eyedrop-pick="<?php 
+    echo esc_attr__( 'Select which screen to pick colors from', 'webinar-ignition' );
+    ?>"
+						data-eyedrop-cancel="<?php 
+    echo esc_attr__( 'Cancel', 'webinar-ignition' );
+    ?>"
+						data-eyedrop-guide="<?php 
+    echo esc_attr__( 'Move the cursor over your page (or any screen) and click to pick that color. Esc or right-click to cancel.', 'webinar-ignition' );
+    ?>"
+						data-slot-background="<?php 
+    echo esc_attr__( '1. Background', 'webinar-ignition' );
+    ?>"
+						data-slot-text="<?php 
+    echo esc_attr__( '2. Text', 'webinar-ignition' );
+    ?>"
+						data-slot-button="<?php 
+    echo esc_attr__( '3. Button', 'webinar-ignition' );
+    ?>"
+						data-slot-editing="<?php 
+    echo esc_attr__( 'Editing: %s', 'webinar-ignition' );
+    ?>"
+						data-slot-none="<?php 
+    echo esc_attr__( 'No color field selected. Click a swatch to edit it, or pick a color to add a new set.', 'webinar-ignition' );
+    ?>"
+						data-slot-locked="<?php 
+    echo esc_attr__( 'Locked: this set comes from the site and cannot be changed here.', 'webinar-ignition' );
+    ?>"
+						data-placeholder-label="<?php 
+    echo esc_attr__( 'From your page', 'webinar-ignition' );
+    ?>"
+						data-placeholder-hint="<?php 
+    echo esc_attr__( 'Waiting for your page. Pick it above and these slots fill with the colors we find.', 'webinar-ignition' );
+    ?>"
+						data-looking-label="<?php 
+    echo esc_attr__( 'Looking for colors on your page…', 'webinar-ignition' );
+    ?>"
+					>
+						<p class="wi-create-color-box__title"><?php 
+    esc_html_e( 'Your brand colors on your webinar pages', 'webinar-ignition' );
+    ?></p>
+						<p class="wi-create-color-box__hint" id="wi-create-color-box-hint"><?php 
+    esc_html_e( 'Right now WebinarIgnition uses the colors in the preview below (Site Editor / current). They may not be YOUR brand yet. Pick a source under the preview; the preview updates so you can apply your colors in a few clicks.', 'webinar-ignition' );
+    ?></p>
+						<?php 
+    $wi_text_override = ( function_exists( 'wi_fse_get_text_override_diagnostics' ) ? wi_fse_get_text_override_diagnostics() : null );
+    if ( is_array( $wi_text_override ) && ($wi_text_override['text_override_reason'] ?? '') === 'low_contrast' ) {
+        $wi_ov_ratio = ( isset( $wi_text_override['text_contrast_ratio'] ) ? (float) $wi_text_override['text_contrast_ratio'] : 0.0 );
+        $wi_ov_req = ( isset( $wi_text_override['text_requested'] ) ? (string) $wi_text_override['text_requested'] : '' );
+        $wi_ov_used = ( isset( $wi_text_override['text_used'] ) ? (string) $wi_text_override['text_used'] : '#1d2327' );
+        $wi_ov_ratio_txt = ( $wi_ov_ratio > 0 ? number_format_i18n( $wi_ov_ratio, 1 ) : '—' );
+        $wi_styles_url = ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array('WebinarIgnition_Theme_Manager', 'get_wi_site_editor_styles_url') ) ? WebinarIgnition_Theme_Manager::get_wi_site_editor_styles_url() : admin_url( 'site-editor.php?p=/styles' ) );
+        ?>
+						<div class="wi-create-color-box__contrast-note" id="wi-create-color-box-contrast-note" role="status">
+							<strong><?php 
+        esc_html_e( 'Text color adjusted for readability', 'webinar-ignition' );
+        ?></strong>
+							<p><?php 
+        echo esc_html( sprintf( 
+            /* translators: %s: contrast ratio number, e.g. 3.2 */
+            __( 'Your Site Editor text color does not contrast enough with the page background (about %s:1). WebinarIgnition uses black for body and grid text so labels stay readable. Buttons and section highlights still use your button color.', 'webinar-ignition' ),
+            $wi_ov_ratio_txt
+         ) );
+        ?></p>
+							<?php 
+        if ( $wi_ov_req !== '' && $wi_ov_used !== '' ) {
+            ?>
+							<p class="wi-create-color-box__contrast-swatches" aria-hidden="true">
+								<span class="wi-fse-color-confirm__swatch" style="background:<?php 
+            echo esc_attr( $wi_ov_req );
+            ?>"></span>
+								<span aria-hidden="true">→</span>
+								<span class="wi-fse-color-confirm__swatch" style="background:<?php 
+            echo esc_attr( $wi_ov_used );
+            ?>"></span>
+							</p>
+							<?php 
+        }
+        ?>
+							<p><?php 
+        esc_html_e( 'To keep your color for body text: choose a darker shade in Styles → Colors → Text. Or keep black for body text and use the button color for headlines (recommended).', 'webinar-ignition' );
+        ?>
+								<a href="<?php 
+        echo esc_url( $wi_styles_url );
+        ?>"><?php 
+        esc_html_e( 'Open Site Editor → Styles', 'webinar-ignition' );
+        ?></a>
+							</p>
+						</div>
+						<?php 
+    }
+    ?>
+						<p class="wi-create-color-box__step"><?php 
+    esc_html_e( '1. See it: current colors vs your pick (drag up)', 'webinar-ignition' );
+    ?></p>
+						<div class="wi-create-color-box__compare" id="wi-create-color-box-compare">
+							<p class="wi-create-color-box__compare-label wi-create-color-box__compare-label--before"><?php 
+    esc_html_e( 'Right now (Site Editor / current)', 'webinar-ignition' );
+    ?></p>
+							<div class="wi-create-color-box__compare-stack">
+								<div class="wi-create-color-box__layer wi-create-color-box__layer--before" id="wi-create-color-box-before">
+									<?php 
+    $wi_scene(
+        $wi_bbg,
+        $wi_btx,
+        $wi_bbf,
+        $wi_bbt,
+        $wi_bhd
+    );
+    ?>
+								</div>
+								<div class="wi-create-color-box__layer wi-create-color-box__layer--after" id="wi-create-color-box-after" style="clip-path:inset(72% 0 0 0)">
+									<?php 
+    $wi_fhd = ( isset( $wi_first['heading'] ) ? $wi_first['heading'] : $wi_first['text'] );
+    $wi_scene(
+        $wi_first['background'],
+        $wi_first['text'],
+        $wi_first['button_fill'],
+        $wi_first['button_text'],
+        $wi_fhd
+    );
+    ?>
+								</div>
+								<input type="range" class="wi-create-color-box__compare-range" id="wi-create-color-box-range" min="0" max="100" value="72" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" aria-label="<?php 
+    echo esc_attr__( 'Before and after color preview', 'webinar-ignition' );
+    ?>" />
+								<div class="wi-create-color-box__compare-line" id="wi-create-color-box-line" style="top:72%"></div>
+							</div>
+							<p class="wi-create-color-box__compare-label wi-create-color-box__compare-label--after"><?php 
+    esc_html_e( 'Your pick for WebinarIgnition', 'webinar-ignition' );
+    ?></p>
+						</div>
+						<p class="wi-create-color-box__step"><?php 
+    esc_html_e( '2. Choose a source (few clicks)', 'webinar-ignition' );
+    ?></p>
+						<div class="wi-create-color-box__brand-thumbs" id="wi-create-color-box-brand-thumbs">
+							<button type="button" class="wi-create-color-box__brand-thumb" data-wi-brand-kind="logo" title="<?php 
+    esc_attr_e( 'Click to change the site logo', 'webinar-ignition' );
+    ?>">
+								<?php 
+    if ( $wi_logo_url ) {
+        ?>
+								<img class="wi-create-color-box__brand-thumb-img" src="<?php 
+        echo esc_url( $wi_logo_url );
+        ?>" alt="<?php 
+        esc_attr_e( 'Site logo', 'webinar-ignition' );
+        ?>" />
+								<?php 
+    }
+    ?>
+								<span class="wi-create-color-box__brand-thumb-label"><?php 
+    echo ( $wi_logo_url ? esc_html_e( 'Logo', 'webinar-ignition' ) : esc_html_e( 'Add a site logo', 'webinar-ignition' ) );
+    ?></span>
+							</button>
+							<button type="button" class="wi-create-color-box__brand-thumb" data-wi-brand-kind="icon" title="<?php 
+    esc_attr_e( 'Click to change the site icon (favicon)', 'webinar-ignition' );
+    ?>">
+								<?php 
+    if ( $wi_icon_url ) {
+        ?>
+								<img class="wi-create-color-box__brand-thumb-img" src="<?php 
+        echo esc_url( $wi_icon_url );
+        ?>" alt="<?php 
+        esc_attr_e( 'Site icon (favicon)', 'webinar-ignition' );
+        ?>" />
+								<?php 
+    }
+    ?>
+								<span class="wi-create-color-box__brand-thumb-label"><?php 
+    echo ( $wi_icon_url ? esc_html_e( 'Favicon', 'webinar-ignition' ) : esc_html_e( 'Add a site icon (favicon)', 'webinar-ignition' ) );
+    ?></span>
+							</button>
+						</div>
+						<div class="wi-create-color-box__brand-row" id="wi-create-color-box-brand-row">
+							<button type="button" class="button wi-create-color-box__eyedrop" id="wi-create-color-box-eyedrop" title="<?php 
+    echo esc_attr__( 'Tip: Make this browser window smaller first. Then click colors on your homepage (or any page) around the wizard. A full-size window only shows wizard colors.', 'webinar-ignition' );
+    ?>" aria-describedby="wi-create-color-box-brand-hint"><?php 
+    esc_html_e( 'Pick from screen', 'webinar-ignition' );
+    ?></button>
+							<label class="wi-create-color-box__hex-label" for="wi-create-color-box-hex">
+								<span class="screen-reader-text"><?php 
+    esc_html_e( 'Brand color hex', 'webinar-ignition' );
+    ?></span>
+								<input type="text" class="wi-create-color-box__hex" id="wi-create-color-box-hex" maxlength="7" placeholder="#2271b1" spellcheck="false" autocomplete="off" />
+							</label>
+							<button type="button" class="button wi-create-color-box__brand-add" id="wi-create-color-box-brand-add"><?php 
+    esc_html_e( 'Add as new color set', 'webinar-ignition' );
+    ?></button>
+						</div>
+						<p class="wi-create-color-box__brand-hint" id="wi-create-color-box-brand-hint"><?php 
+    esc_html_e( 'Tip: shrink this window so your homepage shows beside it. Click a swatch to edit it. Double-click or press-and-hold another swatch in the same set to swap. Use Pick from screen or paste hex + “Add as new color set” to sample.', 'webinar-ignition' );
+    ?></p>
+						<p class="wi-create-color-box__slot-status" id="wi-create-color-box-slot-status" aria-live="polite"></p>
+						<div class="wi-create-color-box__packs-row">
+						<div class="wi-create-color-box__packs" id="wi-create-color-box-packs">
+							<button type="button" class="wi-create-color-box__pack wi-create-color-box__pack--placeholder" id="wi-create-color-box-placeholder" aria-disabled="true" title="<?php 
+    echo esc_attr__( 'Waiting for your page. Pick it above and these slots fill with the colors we find.', 'webinar-ignition' );
+    ?>">
+								<span class="wi-create-color-box__strip">
+									<span class="wi-create-color-box__swatch-btn wi-create-color-box__swatch-btn--empty" data-slot="background" aria-hidden="true"></span>
+									<span class="wi-create-color-box__swatch-btn wi-create-color-box__swatch-btn--empty" data-slot="text" aria-hidden="true"></span>
+									<span class="wi-create-color-box__swatch-btn wi-create-color-box__swatch-btn--empty" data-slot="button_fill" aria-hidden="true"></span>
+								</span>
+								<span class="wi-create-color-box__pack-label"><?php 
+    esc_html_e( 'From your page', 'webinar-ignition' );
+    ?></span>
+							</button>
+							<?php 
+    foreach ( $wi_color_packs as $wi_i => $wi_pack ) {
+        ?>
+							<label class="wi-create-color-box__pack">
+								<input type="radio" name="wi_create_color_pack" value="<?php 
+        echo (int) $wi_i;
+        ?>"<?php 
+        checked( $wi_default_i, $wi_i );
+        ?>
+									data-source="<?php 
+        echo esc_attr( ( isset( $wi_pack['source'] ) ? $wi_pack['source'] : '' ) );
+        ?>"
+									data-background="<?php 
+        echo esc_attr( $wi_pack['background'] );
+        ?>"
+									data-text="<?php 
+        echo esc_attr( $wi_pack['text'] );
+        ?>"
+									data-heading="<?php 
+        echo esc_attr( ( isset( $wi_pack['heading'] ) ? $wi_pack['heading'] : $wi_pack['text'] ) );
+        ?>"
+									data-button-fill="<?php 
+        echo esc_attr( $wi_pack['button_fill'] );
+        ?>"
+									data-button-text="<?php 
+        echo esc_attr( $wi_pack['button_text'] );
+        ?>" />
+								<span class="wi-create-color-box__strip">
+									<button type="button" class="wi-create-color-box__swatch-btn" data-slot="background" style="background:<?php 
+        echo esc_attr( $wi_pack['background'] );
+        ?>" title="<?php 
+        echo esc_attr__( '1. Background', 'webinar-ignition' );
+        ?>" aria-label="<?php 
+        echo esc_attr__( '1. Background', 'webinar-ignition' );
+        ?>"></button>
+									<button type="button" class="wi-create-color-box__swatch-btn" data-slot="text" style="background:<?php 
+        echo esc_attr( $wi_pack['text'] );
+        ?>" title="<?php 
+        echo esc_attr__( '2. Text', 'webinar-ignition' );
+        ?>" aria-label="<?php 
+        echo esc_attr__( '2. Text', 'webinar-ignition' );
+        ?>"></button>
+									<button type="button" class="wi-create-color-box__swatch-btn" data-slot="button_fill" style="background:<?php 
+        echo esc_attr( $wi_pack['button_fill'] );
+        ?>" title="<?php 
+        echo esc_attr__( '3. Button', 'webinar-ignition' );
+        ?>" aria-label="<?php 
+        echo esc_attr__( '3. Button', 'webinar-ignition' );
+        ?>"></button>
+								</span>
+								<span class="wi-create-color-box__pack-label"><?php 
+        echo esc_html( $wi_pack['label'] );
+        ?></span>
+							</label>
+							<?php 
+    }
+    ?>
+						</div>
+						<aside class="wi-create-color-box__legend" id="wi-create-color-box-legend" tabindex="0">
+							<p class="wi-create-color-box__legend-title"><?php 
+    esc_html_e( 'Swatch order', 'webinar-ignition' );
+    ?></p>
+							<ul class="wi-create-color-box__legend-list">
+								<li>
+									<span class="wi-create-color-box__legend-num">1</span>
+									<span class="wi-create-color-box__legend-short"><?php 
+    esc_html_e( 'Background', 'webinar-ignition' );
+    ?></span>
+									<span class="wi-create-color-box__legend-long"><?php 
+    esc_html_e( 'Page and form surface behind the fields.', 'webinar-ignition' );
+    ?></span>
+								</li>
+								<li>
+									<span class="wi-create-color-box__legend-num">2</span>
+									<span class="wi-create-color-box__legend-short"><?php 
+    esc_html_e( 'Text', 'webinar-ignition' );
+    ?></span>
+									<span class="wi-create-color-box__legend-long"><?php 
+    esc_html_e( 'Labels, body copy, and headings.', 'webinar-ignition' );
+    ?></span>
+								</li>
+								<li>
+									<span class="wi-create-color-box__legend-num">3</span>
+									<span class="wi-create-color-box__legend-short"><?php 
+    esc_html_e( 'Button', 'webinar-ignition' );
+    ?></span>
+									<span class="wi-create-color-box__legend-long"><?php 
+    esc_html_e( 'Register CTA and grid buttons.', 'webinar-ignition' );
+    ?></span>
+								</li>
+							</ul>
+							<p class="wi-create-color-box__legend-hover"><?php 
+    esc_html_e( 'Hover for details', 'webinar-ignition' );
+    ?></p>
+						</aside>
+						</div>
+						<p class="wi-create-color-box__step"><?php 
+    esc_html_e( '3. Apply once to your webinar pages', 'webinar-ignition' );
+    ?></p>
+						<button type="button" class="button button-primary" id="wi-create-color-box-apply"><?php 
+    esc_html_e( 'Apply to my webinar pages', 'webinar-ignition' );
+    ?></button>
+						<span class="wi-fse-color-confirm__status" id="wi-create-color-box-status"></span>
+					</div>
+					<script type="application/json" id="wi-create-color-box-base-packs"><?php 
+    echo wp_json_encode( array_values( $wi_color_packs ) );
+    ?></script>
+					<?php 
+}
+?>
 					<div class="ai-genrated-area" style="display:none;">
 						<?php 
 echo do_shortcode( '[wi_ai_generator]' );
@@ -171,22 +1002,36 @@ $current_user_last_name = ( $current_user->user_lastname ?: '' );
 $current_user_name = ( $current_user->user_firstname && $current_user->user_lastname ? $current_user_first_name . ' ' . $current_user_last_name : $current_user->display_name );
 $locale = get_user_locale();
 $is_de = strpos( $locale, 'de_' ) === 0;
-$date_formats = ( $is_de ? array(
-    'j. F Y',
+// WP-Standard-Default (THEMA-wi-wp-standard-sprache, Tobias): a NEW webinar
+// defaults to the locale-correct base date format WITH the SHORT weekday (D),
+// matching the date-format tab preview ("D, …"). The host can still pick any
+// other preset or remove the day afterwards.
+//
+// Tobias 2026-09-07 ("wirklich international"): the base must come from the
+// locale's OWN core date format (WiEventSchedule::wi_locale_default_format,
+// the same function every empty-format fallback uses) — NOT from the WI
+// translation of the sample key "F j, Y", which fell back to English
+// (es/it/ru/pl/pt/nl/tr/ja/zh …) or produced broken samples. The weekday is
+// prepended at the front there (the standard position in written dates);
+// day/month/year order comes from each language's own format.
+$wi_create_df_default = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::wi_locale_default_format( 'date', $locale ) : (( $is_de ? 'D, j. F Y' : 'D, F j, Y' )) );
+$date_formats = ( $is_de ? array_values( array_unique( array(
+    $wi_create_df_default,
     'd.m.Y',
     'Y-m-d',
     'd/m/Y'
-) : array(
-    __( 'F j, Y', 'webinar-ignition' ),
+) ) ) : array_values( array_unique( array(
+    $wi_create_df_default,
     'Y-m-d',
-    'm/d/Y',
-    'd/m/Y'
-) );
+    'd/m/Y',
+    'm/d/Y'
+) ) ) );
 $default_date_format = $date_formats[0];
 $wp_time_format = get_option( 'time_format', 'g:i a' );
 $time_formats = array('g:i a', 'g:i A', 'H:i');
 $time_format = ( in_array( $wp_time_format, $time_formats, true ) ? $wp_time_format : $time_formats[0] );
-$templates = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_db_name}" ), ARRAY_A );
+$templates = $wpdb->get_results( "SELECT * FROM {$table_db_name}", ARRAY_A );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 $templates = array_reverse( $templates );
 foreach ( $templates as $template ) {
     $id = stripslashes( $template['ID'] );
@@ -250,6 +1095,11 @@ if ( !empty( $templates ) ) {
 							<div class="wi-create-other-ways__import">
 								<button type="button" class="button wi-create-other-btn" data-wi-create-type="import"><?php 
 esc_html_e( 'Import from another site', 'webinar-ignition' );
+?></button>
+							</div>
+							<div class="wi-create-other-ways__submit">
+								<button type="button" class="button button-primary wi-create-other-submit"><?php 
+esc_html_e( 'Create webinar', 'webinar-ignition' );
 ?></button>
 							</div>
 						</div>
@@ -359,7 +1209,9 @@ $all_wp_languages = array_keys( wp_get_available_translations() );
 
 
 								<!-- Fully Translated Section -->
-								<optgroup label="Fully Translated">
+								<optgroup label="<?php 
+esc_attr_e( 'Fully Translated', 'webinar-ignition' );
+?>">
 									<?php 
 foreach ( $available_languages as $language ) {
     ?>
@@ -378,7 +1230,9 @@ foreach ( $available_languages as $language ) {
 								</optgroup>
 
 								<!-- Date & Time Only Section -->
-								<optgroup label="Date & Time Only">
+								<optgroup label="<?php 
+esc_attr_e( 'Dates and times in this language, interface in the closest translated one', 'webinar-ignition' );
+?>">
 									<?php 
 foreach ( $all_wp_languages as $language ) {
     if ( !in_array( $language, $available_languages ) ) {
@@ -403,43 +1257,28 @@ foreach ( $all_wp_languages as $language ) {
 esc_html_e( 'You can choose your preferred language for internationalization.', 'webinar-ignition' );
 ?></p>
 
-						</div>
-
-
-
-
-						<div class="wi-input-wrap">
-							<div class="createTitleCopy1 flex items-center">
-
-								<svg width="16px" height="16px" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.--><path d="M259.1 73.5C262.1 58.7 275.2 48 290.4 48L350.2 48C365.4 48 378.5 58.7 381.5 73.5L396 143.5C410.1 149.5 423.3 157.2 435.3 166.3L503.1 143.8C517.5 139 533.3 145 540.9 158.2L570.8 210C578.4 223.2 575.7 239.8 564.3 249.9L511 297.3C511.9 304.7 512.3 312.3 512.3 320C512.3 327.7 511.8 335.3 511 342.7L564.4 390.2C575.8 400.3 578.4 417 570.9 430.1L541 481.9C533.4 495 517.6 501.1 503.2 496.3L435.4 473.8C423.3 482.9 410.1 490.5 396.1 496.6L381.7 566.5C378.6 581.4 365.5 592 350.4 592L290.6 592C275.4 592 262.3 581.3 259.3 566.5L244.9 496.6C230.8 490.6 217.7 482.9 205.6 473.8L137.5 496.3C123.1 501.1 107.3 495.1 99.7 481.9L69.8 430.1C62.2 416.9 64.9 400.3 76.3 390.2L129.7 342.7C128.8 335.3 128.4 327.7 128.4 320C128.4 312.3 128.9 304.7 129.7 297.3L76.3 249.8C64.9 239.7 62.3 223 69.8 209.9L99.7 158.1C107.3 144.9 123.1 138.9 137.5 143.7L205.3 166.2C217.4 157.1 230.6 149.5 244.6 143.4L259.1 73.5zM320.3 400C364.5 399.8 400.2 363.9 400 319.7C399.8 275.5 363.9 239.8 319.7 240C275.5 240.2 239.8 276.1 240 320.3C240.2 364.5 276.1 400.2 320.3 400z"/></svg>
-								<span>
-									<?php 
-esc_html_e( 'Use webinar language in webinar settings?', 'webinar-ignition' );
+							<?php 
+if ( function_exists( 'wi_free_language_is_free' ) && wi_free_language_is_free() ) {
+    ?>
+							<p class="createTitleCopy2" style="color:#856404;background:#fff3cd;border:1px solid #f0c040;border-radius:4px;padding:6px 10px;margin-top:6px;">
+								<?php 
+    $wi_active = wi_free_language_get_active();
+    $wi_name = wi_free_language_get_name( $wi_active );
+    echo sprintf( 
+        /* translators: %1$s: active language name */
+        esc_html__( 'Free: Deine aktive Sprache ist "%1$s". Alle veröffentlichten Webinare verwenden diese Sprache. Upgrade auf Plus für mehrere Sprachen.', 'webinar-ignition' ),
+        esc_html( $wi_name )
+     );
+    ?>
+							</p>
+							<?php 
+}
 ?>
-								</span>
-							</div>
-							<select class="inputField inputFieldDash2" id="settings_language" name="settings_language" autocomplete="off" ?>>
-								<option value="no"><?php 
-esc_html_e( 'No', 'webinar-ignition' );
-?></option>
-								<option value="yes" selected="selected"><?php 
-esc_html_e( 'Yes', 'webinar-ignition' );
-?></option>
-							</select>
-							<p class="createTitleCopy2"><?php 
-esc_html_e( 'Legacy option: keep only if you intentionally want webinar settings in your WordPress site language instead of the webinar language.', 'webinar-ignition' );
-?></p>
-						</div>
-
-						<input type="hidden" name="site_default_language" id="site_default_language" value="<?php 
-echo esc_attr( determine_locale() );
-?>">
-
-
-
-
 
 						</div>
+
+
+					</div>
 					</details>
 
 					<div class="importArea" style="display:none;">
@@ -488,7 +1327,7 @@ echo esc_html__( 'Date and Time Format', 'webinar-ignition' );
 									<div class="flex flex-col">
 										<span class="wi-title">Date Format </span>
 										<span class="formatPreview" id="date_format_preview_tab"><?php 
-echo esc_html( date_i18n( 'D ' . $default_date_format ) );
+echo esc_html( date_i18n( $default_date_format ) );
 ?></span>
 									</div>
 
@@ -704,7 +1543,7 @@ esc_html_e( 'When is your webinar?', 'webinar-ignition' );
 ?></h2>
 
 						<p style="margin:0px; margin-top: 3px;"><?php 
-esc_html_e( 'Title, host name, and schedule — you can change these anytime.', 'webinar-ignition' );
+esc_html_e( 'Title, host name, and schedule. You can change these anytime.', 'webinar-ignition' );
 ?></p>
 					</div>
 

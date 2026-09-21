@@ -114,7 +114,7 @@ function webinarignition_get_pending_notifications_count(  $menu_item = "all"  )
     if ( $menu_item == "changelog" ) {
         return $notif_count;
     }
-    if ( !$is_pending_activation && !$is_registered ) {
+    if ( ( function_exists( 'wi_optin_pending_ui_menu_visible' ) ? wi_optin_pending_ui_menu_visible() : !$is_pending_activation && !$is_registered ) ) {
         $notif_count++;
     }
     return $notif_count;
@@ -153,13 +153,115 @@ function wi_redirect_missing_campaign_dashboard() {
     $table = $wpdb->prefix . 'webinarignition';
     $exists = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$table} WHERE ID = %d LIMIT 1", $id ) );
     if ( !$exists ) {
+        set_transient( 'wi_admin_notice_missing_campaign_' . get_current_user_id(), $id, 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
         exit;
     }
 }
 
 add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_redirect_missing_campaign_dashboard' );
+/**
+ * Show a one-time admin notice after a missing-campaign redirect.
+ *
+ * The transient is set only in the redirect branch above, so this notice never
+ * fires on a normal overview load. It is per user, expires after ~60s, and is
+ * deleted right here after rendering — hence it shows exactly once.
+ *
+ * @return void
+ */
+function wi_admin_notice_missing_campaign() {
+    if ( !current_user_can( 'edit_posts' ) ) {
+        return;
+    }
+    $transient_key = 'wi_admin_notice_missing_campaign_' . get_current_user_id();
+    $id = absint( get_transient( $transient_key ) );
+    if ( $id <= 0 ) {
+        return;
+    }
+    delete_transient( $transient_key );
+    printf( '<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html( sprintf( __( 'Webinar #%d existiert nicht – vermutlich gelöscht. Du bist jetzt auf der Übersicht.', 'webinar-ignition' ), $id ) ) );
+}
+
+add_action( 'admin_notices', 'wi_admin_notice_missing_campaign' );
+/**
+ * Streaming menu redirect — runs before the admin head, like the siblings above.
+ *
+ * The submenu slug is `webinarignition_streaming` under the toplevel `webinarignition-dashboard`
+ * (registered via add_menu_page with menu_title "WebinarIgnition"), so its page hook suffix is
+ * `webinarignition_page_webinarignition_streaming` — hence this load-hook name.
+ *
+ * Destination:
+ *  - Host can use 100ms → the per-campaign 100ms settings (Video tab, wi_tab=tab2). There is no
+ *    global 100ms settings page, so point at the NEWEST campaign (same id=0 → newest pattern as
+ *    UI/index.php); when none exists yet, the list view is the only sensible landing spot.
+ *  - Otherwise → the external detail page. wp_safe_redirect() would block the external host and
+ *    silently fall back to wp-admin, so wp_redirect(302) is used — it also keeps the
+ *    #live-streaming-webinars anchor intact.
+ *
+ * The target is never `webinarignition_streaming` again, so there is no redirect loop.
+ *
+ * @return void
+ */
+function wi_redirect_streaming_menu() {
+    if ( !current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    if ( empty( $_GET['page'] ) || 'webinarignition_streaming' !== $_GET['page'] ) {
+        return;
+    }
+    if ( function_exists( 'wi_license_includes_100ms_admin_ui' ) && wi_license_includes_100ms_admin_ui() ) {
+        global $wpdb;
+        $wi_streaming_table = $wpdb->prefix . 'webinarignition';
+        $wi_streaming_id = absint( $wpdb->get_var( "SELECT ID FROM {$wi_streaming_table} ORDER BY ID DESC LIMIT 1" ) );
+        if ( $wi_streaming_id > 0 ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $wi_streaming_id . '&wi_tab=tab2' ) );
+            exit;
+        }
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
+        exit;
+    }
+    wp_redirect( 'https://webinarignition.com/webinarignition-details/#live-streaming-webinars', 302 );
+    exit;
+}
+
+add_action( 'load-webinarignition_page_webinarignition_streaming', 'wi_redirect_streaming_menu', 1 );
 add_action( 'admin_menu', 'webinarignition_admin_menu' );
+/**
+ * Remove Freemius' own "Account" submenu row so the WI "Konto"/"Account" entry (inc/menu.php) is
+ * the only one. Runs last on admin_menu, after Freemius registered its item
+ * (WP_FS__LOWEST_PRIORITY). The account page itself stays registered and Freemius' visibility flag
+ * is untouched, so accessing it does not trigger Freemius' "account hidden -> redirect" path.
+ *
+ * The row must keep the page slug (not a full URL): WordPress resolves the parent menu and the
+ * access hookname from it. WI's own row is added early (admin_menu priority 10), Freemius' later,
+ * so this keeps the first row and drops the duplicates. remove_submenu_page() would drop the
+ * first match, i.e. ours.
+ *
+ * @return void
+ */
+function wi_optin_remove_duplicate_freemius_account_menu() {
+    if ( !is_admin() ) {
+        return;
+    }
+    global $submenu;
+    $menu_slug = 'webinarignition-dashboard';
+    $page_slug = 'webinarignition-dashboard-account';
+    if ( empty( $submenu[$menu_slug] ) || !is_array( $submenu[$menu_slug] ) ) {
+        return;
+    }
+    $seen = false;
+    foreach ( $submenu[$menu_slug] as $i => $item ) {
+        if ( isset( $item[2] ) && $page_slug === $item[2] ) {
+            if ( $seen ) {
+                unset($submenu[$menu_slug][$i]);
+            } else {
+                $seen = true;
+            }
+        }
+    }
+}
+
+add_action( 'admin_menu', 'wi_optin_remove_duplicate_freemius_account_menu', PHP_INT_MAX );
 // 2. Add the notification bubble using the 'admin_menu' filter
 add_filter( 'admin_menu', function () {
     global $menu;
@@ -178,6 +280,9 @@ add_filter( 'admin_menu', function () {
         }
     }
 } );
+// Custom class mapping laeuft NACH wi_agent_admin_menu (prio 20): Seit der Create-Seite = KI-Agent
+// wird der "Create Webinar"-Eintrag dort registriert (nicht mehr hier bei prio 10), die Closure
+// muss ihn daher spaeter sehen, sonst verliert der Menuepunkt seine Highlight-Klasse.
 add_action( 'admin_menu', function () {
     global $submenu;
     if ( isset( $submenu['webinarignition-dashboard'] ) ) {
@@ -195,7 +300,7 @@ add_action( 'admin_menu', function () {
             }
         }
     }
-} );
+}, 30 );
 function webinarignition_admin_menu() {
     // Create a new stdClass object
     $site_url = get_site_url();
@@ -275,12 +380,33 @@ function webinarignition_admin_menu() {
         'webinarignition-dashboard',
         'webinarignition_dashboard'
     );
+    // #Create-Seite = KI-Agent (Tobias 2026-09-08): Der Menüpunkt "Create Webinar" IST die
+    // Agent-Seite. Dafür registriert wi_agent_admin_menu() (inc/wi-agent-rest.php, prio 20) den
+    // Punkt mit diesem Label direkt hinter "Webinars" und mit dem slug webinarignition_agent,
+    // damit WordPress den Menüpunkt beim Besuch der Agent-Seite korrekt hervorhebt.
+    // Hier wird der Eintrag NUR im Fallback angelegt: ist der Agent deaktiviert
+    // (WI_AGENT_FORCE_DISABLE / wi_agent_is_enabled()=false), führt "Create Webinar" zum
+    // klassischen Wizard (dashboard&create). Ist der Agent aktiv, kommt der Eintrag aus
+    // wi_agent_admin_menu() — doppelte Registrierung wäre sichtbar als zwei Einträge.
+    if ( !(function_exists( 'wi_agent_is_enabled' ) && wi_agent_is_enabled()) ) {
+        add_submenu_page(
+            'webinarignition-dashboard',
+            __( 'Create Webinar', 'webinar-ignition' ),
+            __( 'Create Webinar', 'webinar-ignition' ),
+            'manage_options',
+            esc_url( admin_url( 'admin.php?page=webinarignition-dashboard&create' ) )
+        );
+    }
+    // Streaming (100ms) — the former "NEW Built in Meeting" entry, back as a real menu item.
+    // The page itself is only a landing stub: the actual jump happens on the
+    // load-webinarignition_page_webinarignition_streaming hook before the admin head renders.
     add_submenu_page(
         'webinarignition-dashboard',
-        __( 'Create Webinar', 'webinar-ignition' ),
-        __( 'Create Webinar', 'webinar-ignition' ),
+        __( 'Streaming', 'webinar-ignition' ),
+        __( 'Streaming', 'webinar-ignition' ),
         'manage_options',
-        esc_url( admin_url( 'admin.php?page=webinarignition-dashboard&create' ) )
+        'webinarignition_streaming',
+        'webinarignition_streaming_submenu_page'
     );
     add_submenu_page(
         'webinarignition-dashboard',
@@ -290,41 +416,67 @@ function webinarignition_admin_menu() {
         'webinarignition_settings',
         'webinarignition_settings_submenu_page'
     );
-    $is_pending_activation = webinarignition_fs()->is_pending_activation();
     $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
-    if ( !$is_pending_activation && !$is_registered ) {
-        global $submenu;
+    // ONE permanent account entry (Tobias 2026-09-11 — "saugut"). Before the opt-in it opens the
+    // opt-in modal (label "Opt-in 4 success", badge kept — the host's guaranteed way back into the
+    // connect flow). Once connected (registered + tracking) it becomes the single "Account" entry
+    // and points at the Freemius account page, where the host manages everything. Never two
+    // entries, never hidden in either state.
+    global $submenu;
+    if ( $is_registered && method_exists( webinarignition_fs(), 'get_account_url' ) ) {
+        // Use the page SLUG, not get_account_url(). WordPress derives both the menu parent and
+        // the access hookname from this third value: a full URL leaves get_admin_page_parent()
+        // empty, so user_can_access_admin_page() computes "admin_page_…" while the page is
+        // registered as "webinarignition_page_…" and the account page dies with "not allowed".
+        $submenu['webinarignition-dashboard'][] = array(
+            //phpcs:ignore
+            sprintf( '<span class="wi-account-menu-item">%s</span>', __( 'Account', 'webinar-ignition' ) ),
+            'manage_options',
+            'webinarignition-dashboard-account',
+            __( 'Account', 'webinar-ignition' ),
+        );
+        // Freemius also registers its own "Account" submenu (very late on admin_menu); the
+        // file-scope hook wi_optin_remove_duplicate_freemius_account_menu() drops that duplicate.
+        // The page itself stays registered and its visibility flag untouched, so it does NOT
+        // redirect to the settings page (Freemius redirects away only when account is invisible).
+    } else {
+        $optin_menu_url = ( function_exists( 'wi_optin_pending_ui_reopen_url' ) ? wi_optin_pending_ui_reopen_url( false ) : 'admin.php?page=webinarignition-dashboard#opt-in-box' );
         $submenu['webinarignition-dashboard'][] = array(
             //phpcs:ignore
             sprintf( '<span class="opt-in-menu-item">%s <span class="update-plugins">1</span></span>', __( 'Opt-in 4 success', 'webinar-ignition' ) ),
             'manage_options',
-            'admin.php?page=webinarignition-dashboard#opt-in-box',
+            $optin_menu_url,
+            __( 'Opt-in 4 success', 'webinar-ignition' ),
         );
     }
-    add_submenu_page(
-        'webinarignition-dashboard',
-        __( 'Grid View', 'webinar-ignition' ),
-        __( 'Grid View', 'webinar-ignition' ),
-        'manage_options',
-        'webinarignition_grid',
-        'webinarignition_grid_submenu_page'
-    );
-    // KB for new integration
-    add_submenu_page(
-        'webinarignition-dashboard',
-        __( 'NEW Built in Meeting', 'webinar-ignition' ),
-        __( 'NEW Built in Meeting', 'webinar-ignition' ),
-        'manage_options',
-        '__integrated-meeting',
-        '__return_false'
-    );
-    add_submenu_page(
-        'webinarignition-dashboard',
-        __( 'Solution & Support', 'webinar-ignition' ),
+    // "Grid View" im Menue ist NICHT das Grid — es ist die Upgrade-Seite dazu
+    // (admin/views/tabs/grid.php). Sie gehoert deshalb genau denen, die das Grid NICHT haben.
+    // Wer es hat, braucht keine Werbung dafuer; bei dem laedt stattdessen der Grid-Code
+    // (inc/class-webinarignition.php). Frueher stand hier ein leerer if-Zweig mit dem
+    // Menue im else — richtig gedacht, aber nicht lesbar, und die Bedingung war eine andere
+    // als drueben. Jetzt entscheidet beide Male dieselbe Spalte: wi_plan_matrix(), 'grid'.
+    $wi_has_grid = function_exists( 'wi_plan_can' ) && wi_plan_is_paid() && wi_plan_can( 'grid' );
+    if ( !$wi_has_grid ) {
+        add_submenu_page(
+            'webinarignition-dashboard',
+            __( 'Grid View', 'webinar-ignition' ),
+            __( 'Grid View', 'webinar-ignition' ),
+            'manage_options',
+            'webinarignition_grid',
+            'webinarignition_grid_submenu_page'
+        );
+    }
+    // Support ist KEINE eigene Seite mehr (Tobias 2026-09-12): der Eintrag ist ein Auslöser,
+    // der den Mini-Agenten dort öffnet, wo der Host gerade steht; ist dort keiner verfügbar,
+    // führt er auf die Webinar-Übersicht, wo der Mini-Chat sich ebenfalls öffnet. Kein
+    // Handbuch-iframe, kein Seiten-Reload. Die alte Callback-Funktion bleibt unregistriert
+    // stehen (kein stilles Löschen von Code, §45).
+    $submenu['webinarignition-dashboard'][] = array(
+        //phpcs:ignore
         __( 'Support', 'webinar-ignition' ),
         'manage_options',
-        'webinarignition_support',
-        'webinarignition_support_submenu_page'
+        'admin.php?page=webinarignition-dashboard#wi-support',
+        __( 'Support', 'webinar-ignition' ),
     );
     add_submenu_page(
         'webinarignition-dashboard',
@@ -353,7 +505,7 @@ function webinarignition_admin_menu() {
 
 if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
     /**
-     * Add "WI Webinar" (and optional "— Custom pages" child) under the admin bar "+ New" menu.
+     * Add "WI Webinar" (and optional "—Custom pages" child) under the admin bar "+ New" menu.
      *
      * Uses `wp_before_admin_bar_render` so the parent `new-content` node already exists (Core adds it
      * on `admin_bar_menu` priority 70). Core calls `do_action( 'wp_before_admin_bar_render' )` with no
@@ -370,7 +522,7 @@ if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
             return;
         }
         /**
-         * Filter whether to show the "+ New → WI Webinar → — Custom pages" admin bar item.
+         * Filter whether to show the "+ New → WI Webinar → —Custom pages" admin bar item.
          *
          * @param bool $show Whether the current user should see the link. Default: edit_posts.
          */
@@ -385,7 +537,10 @@ if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
             return;
         }
         if ( !$wp_admin_bar->get_node( 'new-wi-webinar' ) ) {
-            $parent_href = ( $show ? admin_url( 'admin.php?page=webinarignition-dashboard&create' ) : '#' );
+            // #Create-Seite = KI-Agent (Tobias 2026-09-08): konsistenter KI-Einstieg wie der
+            // Menüpunkt "Create Webinar". Ohne aktiven Agent fällt der Link auf dashboard&create
+            // (klassischer Wizard) zurück.
+            $parent_href = ( $show ? ( function_exists( 'wi_agent_is_enabled' ) && wi_agent_is_enabled() ? admin_url( 'admin.php?page=webinarignition_agent' ) : admin_url( 'admin.php?page=webinarignition-dashboard&create' ) ) : '#' );
             $wp_admin_bar->add_node( array(
                 'parent' => 'new-content',
                 'id'     => 'new-wi-webinar',
@@ -398,7 +553,7 @@ if ( !function_exists( 'wi_admin_bar_menu_new_webinar' ) ) {
             $wp_admin_bar->add_node( array(
                 'parent' => 'new-wi-webinar',
                 'id'     => 'new-wi-webinar-registration',
-                'title'  => esc_html__( '— Custom pages', 'webinar-ignition' ),
+                'title'  => esc_html__( 'Custom pages', 'webinar-ignition' ),
                 'href'   => $reg_href,
             ) );
         }
@@ -451,20 +606,22 @@ if ( !function_exists( 'wi_settings_admin_default_tab_redirect' ) ) {
 
     add_action( 'admin_init', 'wi_settings_admin_default_tab_redirect', 1 );
 }
-// KB for new integration
 add_action( 'admin_head', 'webinarignition_modify_submenu_link' );
 function webinarignition_modify_submenu_link() {
+    $wi_menu_pricing_href = ( function_exists( 'wi_get_upgrade_link' ) ? wi_get_upgrade_link( array(
+        'currency' => 'auto',
+    ) ) : 'admin.php?page=webinarignition-dashboard-pricing&currency=auto' );
+    if ( function_exists( 'wi_freemius_pricing_url_should_include_trial' ) && wi_freemius_pricing_url_should_include_trial() && !function_exists( 'wi_get_upgrade_link' ) ) {
+        $wi_menu_pricing_href = 'admin.php?page=webinarignition-dashboard-pricing&trial=true&currency=auto';
+    }
     ?>
 		<script>
 			document.addEventListener("DOMContentLoaded", function() {
-				const menuItem = document.querySelector("a[href='admin.php?page=__integrated-meeting']");
-				if (menuItem) {
-					menuItem.setAttribute("target", "_blank"); // Open in new tab
-					menuItem.setAttribute("href", "https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution"); // Set external link
-				}
 				const menuupgrade = document.querySelector("a[href='admin.php?page=webinarignition-dashboard-pricing']");
 				if (menuupgrade) {
-					menuupgrade.setAttribute("href", "admin.php?page=webinarignition-dashboard-pricing&trial=paid"); // Set external link
+					menuupgrade.setAttribute("href", <?php 
+    echo wp_json_encode( $wi_menu_pricing_href );
+    ?>);
 				}
 				const menuSettings = document.querySelector("a[href='admin.php?page=webinarignition_settings']");
 				if (menuSettings) {
@@ -503,11 +660,11 @@ function webinar_ignition_table_list_output() {
 }
 
 function webinar_ignition_table_list_form() {
-    include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/webhooks_form.php';
+    include_once wi_premium_path( 'admin/views/tabs/webhooks_form.php' );
 }
 
 function webinarignition_display_webhooks_tab() {
-    include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/webhooks.php';
+    include_once wi_premium_path( 'admin/views/tabs/webhooks.php' );
 }
 
 function webinarignition_display_spam_test_tab() {
@@ -651,6 +808,8 @@ function webinarignition_display_general_settings_tab() {
         $webinarignition_enable_honeypot_field = ( $webinarignition_enable_honeypot_field ? absint( $webinarignition_enable_honeypot_field ) : 0 );
         update_option( 'webinarignition_enable_honeypot_field', $webinarignition_enable_honeypot_field );
         update_option( 'webinarignition_registration_shortcode', $webinarignition_registration_shortcode );
+        update_option( 'webinarignition_turnstile_site_key', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_turnstile_site_key' ) ) );
+        update_option( 'webinarignition_turnstile_secret_key', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_turnstile_secret_key' ) ) );
         $post_webinarignition_auto_login_password_email = absint( filter_input( INPUT_POST, 'webinarignition_auto_login_password_email' ) );
         if ( 0 === $post_webinarignition_registration_auto_login ) {
             $post_webinarignition_auto_login_password_email = 0;
@@ -668,6 +827,19 @@ function webinarignition_display_general_settings_tab() {
         update_option( 'webinarignition_footer_text_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_footer_text_color' ) ) );
         update_option( 'webinarignition_brand_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_color' ) ) );
         update_option( 'webinarignition_brand_contrast_color', sanitize_text_field( filter_input( INPUT_POST, 'webinarignition_brand_contrast_color' ) ) );
+        // Unchecked checkboxes are not sent at all — "not present" means "off" here, not "leave unchanged".
+        $wi_usage_insights_enabled = ( isset( $_POST['wi_usage_insights_enabled'] ) ? 1 : 0 );
+        update_option( 'wi_usage_insights_opt_out', ( $wi_usage_insights_enabled ? 0 : 1 ) );
+        $wi_admin_advanced_mode = ( isset( $_POST['wi_admin_advanced_mode'] ) ? 'yes' : 'no' );
+        update_user_meta( get_current_user_id(), 'wi_admin_advanced_mode', $wi_admin_advanced_mode );
+        // On by default: hide other plugins' notices on WI screens unless the host unchecks the box.
+        update_option( 'wi_admin_focus_mode', ( isset( $_POST['wi_admin_focus_mode'] ) ? 'on' : '' ) );
+        // Off by default: WebinarIgnition's own screens never rely on emoji images anyway,
+        // and switching this on changes how every other plugin renders too.
+        update_option( 'wi_disable_emoji_images', ( isset( $_POST['wi_disable_emoji_images'] ) ? 'on' : '' ) );
+        // On by default: the AI assistant may write emoji into participant-facing copy
+        // unless the host unchecks the box (unchecked checkboxes are not sent at all).
+        update_option( 'wi_agent_emojis_enabled', ( isset( $_POST['wi_agent_emojis_enabled'] ) ? 'on' : '' ) );
     }
     //end if
     $webinarignition_show_footer_branding = get_option( 'webinarignition_show_footer_branding' );
@@ -725,4 +897,22 @@ function webinarignition_changelog_submenu_page() {
 
 function webinarignition_grid_submenu_page() {
     include_once plugin_dir_path( __DIR__ ) . 'admin/views/tabs/grid.php';
+}
+
+/**
+ * Streaming submenu landing stub. The real jump happens on
+ * load-webinarignition_page_webinarignition_streaming (wi_redirect_streaming_menu) before the
+ * admin head renders; this callback is only ever reached if that redirect did not fire.
+ */
+function webinarignition_streaming_submenu_page() {
+    ?>
+	<div class="wrap">
+		<h1><?php 
+    esc_html_e( 'Streaming', 'webinar-ignition' );
+    ?></h1>
+		<p><?php 
+    esc_html_e( 'Opening streaming settings…', 'webinar-ignition' );
+    ?></p>
+	</div>
+	<?php 
 }

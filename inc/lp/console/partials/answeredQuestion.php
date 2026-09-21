@@ -112,8 +112,17 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 		<?php if ( ! $is_support ) : ?>
 			<div class="questionBlockIcons qbi-removeDone"
 				qaID="<?php echo esc_attr( $questionDone->ID ); ?>">
-				<i data-toggle="tooltip" data-placement="top" title="<?php esc_attr_e( 'Delete question', 'webinar-ignition' ); ?>"
-					class="icon-remove icon-large"></i>
+				<?php echo wi_fa3_icon(
+					'remove',
+					array(
+						'em' => '1.3333333333333333em',
+						'attrs' => array(
+							'data-toggle'   => 'tooltip',
+							'data-placement' => 'top',
+							'title'         => esc_attr__( 'Delete question', 'webinar-ignition' ),
+						),
+					)
+				); ?>
 			</div>
 		<?php endif; ?>
 
@@ -126,8 +135,15 @@ if ( ! WebinarignitionPowerups::webinarignition_is_two_way_qa_enabled( $webinar_
 					title="<?php esc_html_e( 'Respond to attendee question', 'webinar-ignition' ); ?>"
 					data-questionid="<?php echo esc_attr( $questionDone->ID ); ?>"
 					data-attendee-name="<?php echo esc_attr( $wi_q_display_name ); ?>"
-					data-attendee-email="<?php echo esc_attr( $questionDone->email ); ?>"><i
-							class="icon-comments icon-large"></i></a>
+					data-attendee-email="<?php echo esc_attr( $questionDone->email ); ?>"><?php echo wi_fa3_icon(
+							'comments',
+							array(
+								'em' => '1.3333333333333333em',
+								'attrs' => array(
+									'aria-hidden' => 'true',
+								),
+							)
+						); ?></a>
 			</div>
 			<?php
 		}

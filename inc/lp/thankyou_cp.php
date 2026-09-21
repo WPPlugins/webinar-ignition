@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  */
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
 <head>
 	<meta charset="utf-8">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<meta name="description" content="
 	<?php
 	if ( empty( $webinar_data->meta_desc_ty ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
+		webinarignition_display( $webinar_data->lp_metashare_desc, _x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_ty );
 	}
@@ -43,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 <body class="page-thankyou_cp" id="webinarignition">
 <?php if ( is_user_logged_in() && ( current_user_can( 'edit_theme_options' ) || current_user_can( 'manage_options' ) ) ) :
 	$_wi_fab_style   = 'display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#0f172a;color:#fff;border:2px solid #ffc107;box-shadow:0 0 0 1px rgba(255,193,7,.35),0 4px 14px rgba(15,23,42,.45);text-decoration:none;line-height:0;box-sizing:border-box;';
-	$_wi_stack_style = 'position:fixed;top:' . ( is_admin_bar_showing() ? '44px' : '8px' ) . ';right:8px;z-index:1000002;display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
+	$_wi_stack_style = 'position:fixed;top:' . ( is_admin_bar_showing() ? '44px' : '8px' ) . ';right:8px;z-index:var(--wi-z-icons,99910);display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
 	$_wi_styles_url  = function_exists( 'wi_get_site_editor_global_styles_url' ) ? wi_get_site_editor_global_styles_url() : admin_url( 'site-editor.php?p=%2Fstyles' );
 	$_wi_gear_url    = function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' );
 	if ( ! empty( $webinar_data->id ) ) {

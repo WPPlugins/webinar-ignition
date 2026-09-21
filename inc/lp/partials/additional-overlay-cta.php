@@ -10,9 +10,23 @@ $webinar_cta_by_position = WebinarignitionManager::webinarignition_get_webinar_c
 
 
 
+// "Always Show CTA" (auto_action != time) has no start time — the CTA is permanent, so it must
+// render here too. get_webinar_cta_by_position() returns the main action for it under 'overlay'
+// when the campaign position is Overlay (timed CTAs keep the hidden off-canvas wrapper that JS
+// reveals at their scheduled time).
+$wi_cta_always_show = is_array( $webinar_cta_by_position ) && empty( $webinar_cta_by_position['is_time'] );
+$wi_cta_wrapper_class = 'Test_Class_HOLA additional_autoaction_item timedUnderArea timedUnderAreaOverlay wi-cta-tab';
+$wi_cta_wrapper_style = 'z-index:-1;';
+if ( $wi_cta_always_show ) {
+	// Permanent CTA: visible immediately, no timed slide-in from the off-canvas position.
+	// The marker class tells the room JS/CSS to skip the timed-CTA hide pass (webinar-cta.js
+	// hides every .timedUnderAreaOverlay on ready; an always-show CTA has no schedule event).
+	$wi_cta_wrapper_class .= ' active wi-cta-always-show';
+	$wi_cta_wrapper_style  = 'z-index:100; left:0; right:0;';
+}
+
 if (
 	empty( $webinar_cta_by_position )
-	|| empty( $webinar_cta_by_position['is_time'] )
 	|| empty( $webinar_cta_by_position['overlay'] )
 ) {
 	$additional_autoactions = array();
@@ -64,8 +78,10 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 		$cta_transparency_single = 100;
 	}
 	$cta_shadow_transparency = 100 - $cta_transparency_single;
-	$cta_transparency_single = $cta_shadow_transparency / 100;
-	$background_style =  ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . $cta_transparency_single . ') !important;': '';
+	// Alpha, not a colour: the white CTA frame lives in CSS (webinar-modern.css), the campaign only
+	// moves its alpha. 100 % transparency = 0 (fully see-through), 0 % = 1 (opaque white).
+	$cta_frame_alpha  = $cta_shadow_transparency / 100;
+	$alpha_style      = ( $cta_frame_alpha < 1 ) ? '--wi-cta-frame-alpha: ' . floatval( $cta_frame_alpha ) . ';' : '';
 	?>
 	<style>
 		.timedUnderAreaOverlay {
@@ -74,12 +90,10 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 		.timedUnderArea.timedUnderAreaOverlay, .additional_autoaction_item{
 		}
 		#wi-cta-<?php echo absint( $index ); ?>-tab{
-			<?php
-				echo ( $cta_transparency_single < 1 ) ? 'background-color: rgba(255, 255, 255, ' . floatval( $cta_transparency_single ) . ') !important;' : '';	
-			?>
+			<?php echo esc_html( $alpha_style ); ?>
 		}
 	</style>
-	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="Test_Class_HOLA additional_autoaction_item timedUnderArea timedUnderAreaOverlay wi-cta-tab <?php echo esc_attr( $align_class ); ?>" style="z-index:-1; <?php echo esc_attr( $max_width );?> <?php echo esc_attr( $align_style ); ?>">
+	<div id="wi-cta-<?php echo absint( $index ); ?>-tab" class="<?php echo esc_attr( $wi_cta_wrapper_class . ' ' . $align_class ); ?>" style="<?php echo esc_attr( $wi_cta_wrapper_style ); ?> <?php echo esc_attr( $max_width );?> <?php echo esc_attr( $align_style ); ?>">
 		<div class="wig_overlayOrderBTNCopy hola" id="overlayOrderBTNCopy_<?php echo absint( $index ); ?>">
 		<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/wi-cta-iframe-loading.php'; ?>
 			<?php
@@ -96,17 +110,14 @@ foreach ( $additional_autoactions as $index => $additional_autoaction ) {
 			$show_install_advanced_iframe = ( ! $advanced_iframe_active && $response_has_advanced_iframe );
 			
 			if ( $show_install_advanced_iframe ) {
-				$advanced_iframe_install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=advanced-iframe' );
-				$install_advanced_iframe_text = __( 'Install Advanced Iframe', 'webinar-ignition' );
-				$refresh_msg = __( 'After installing and activating, refresh this page to see your content.', 'webinar-ignition' );
-				$refresh_btn = __( 'Refresh page', 'webinar-ignition' );
-				?>
-				<div class="wi-advanced-iframe-install-block" style="text-align: center; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; margin: 10px 0;">
-					<a href="<?php echo esc_url( $advanced_iframe_install_url ); ?>" target="_blank" rel="noopener noreferrer" class="wi-advanced-iframe-btn" ><?php echo esc_html( $install_advanced_iframe_text ); ?></a>
-					<p class="wi-advanced-iframe-refresh-msg" style="margin: 10px 0; color: #666; font-size: 14px;"><?php echo esc_html( $refresh_msg ); ?></p>
-					<button type="button" class="wi-advanced-iframe-refresh-btn" onclick="window.location.reload();" ><?php echo esc_html( $refresh_btn ); ?></button>
-				</div>
-				<?php
+				$fallback_content = $cta_content;
+				if ( function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
+					$wi_cta_lead = isset( $lead ) ? $lead : null;
+					$fallback_content = webinarignition_cta_replace_placeholders( $fallback_content, $webinar_data, $wi_cta_lead, array(), true );
+				}
+				if ( function_exists( 'webinarignition_cta_native_iframe_fallback_html' ) ) {
+					echo webinarignition_cta_native_iframe_fallback_html( $fallback_content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes.
+				}
 			} else {
 				include WEBINARIGNITION_PATH . 'inc/lp/partials/print_cta.php';
 			}

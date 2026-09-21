@@ -54,25 +54,10 @@ var isPreview = new URLSearchParams(window.location.search).has('preview');
 				if ($getTrackingCookie != "tracked") {
 					// No Cookie Set - Track View
 					$.cookie('we-trk-live-' + webinar.id, "tracked", {expires: 30});
-					var data = {
-						action: 'webinarignition_track_view',
-						security:nonce, 
-						id: webinar.id,
-						page: "live"
-					};
-					$.post(ajaxurl, data, function (results) {
-					});
+					// P102: legacy track_view replaced by funnel beacon / live join events.
 				}
 			}
-			// Track +1 Total
-			var data = {
-				action: 'webinarignition_track_view_total',
-				security:nonce, 
-				id: webinar.id,
-				page: "live"
-			};
-			$.post(ajaxurl, data, function (results) {
-			});
+			// P102: legacy track_view_total no-op (funnel chart owns reach counts).
 		}
 
 		// VIDEO FIXES:
@@ -83,20 +68,49 @@ var isPreview = new URLSearchParams(window.location.search).has('preview');
 		var $is_user_registered = window.WEBINARIGNITION.is_user_registered;
 		
 		if ( ( $is_user_registered || ! $is_auto_login_enabled ) && ( $is_webinar_page || $is_alt_webinar_page ) )  {
-			if (typeof $.cookie === "function") {
-				// Track Event Attendance
-				$checkCookie = $.cookie('we-trk-' + webinar.id );
-				// Post & Track
-				$.post(ajaxurl, {
-					action: 'webinarignition_update_view_status',
-					security: nonce, 
-					id: webinar.id, 
-					lead_id: $lead_id 
-				});
-			}
+			// #ATT30: delay attendance until 30s of engaged (visible+focused) watching (filters mail-bots).
+			if ( $lead_id ) {
+				var wiAttendedTimerDone = false;
+				var wiAttendedElapsed = 0;
+				var wiAttendedLastTick = null;
 
-			if ( lead_info !== '' ) { 
-				webinarignition_mark_lead_status('attending');
+				function wiIsEngaged() {
+					return !document.hidden && document.hasFocus();
+				}
+
+				function wiAttendedTick() {
+					if (wiAttendedTimerDone) return;
+					var now = (window.performance && performance.now) ? performance.now() : Date.now();
+					if (wiAttendedLastTick !== null && wiIsEngaged()) {
+						var delta = now - wiAttendedLastTick;
+						if (delta > 0 && delta < 5000) {
+							wiAttendedElapsed += delta;
+						}
+					}
+					wiAttendedLastTick = now;
+					if (wiAttendedElapsed >= 30000) {
+						wiAttendedTimerDone = true;
+						$.post(ajaxurl, {
+							action: 'webinarignition_update_view_status',
+							security: nonce,
+							id: webinar.id,
+							lead_id: $lead_id,
+							online_secs: 30
+						});
+						if (typeof $.cookie === "function") {
+							$.cookie('we-trk-' + webinar.id, "tracked", {expires: 30});
+						}
+						if ( lead_info !== '' ) {
+							webinarignition_mark_lead_status('attending');
+						}
+					}
+				}
+
+				wiAttendedLastTick = (window.performance && performance.now) ? performance.now() : Date.now();
+				setInterval(wiAttendedTick, 1000);
+				document.addEventListener('visibilitychange', function () {
+					wiAttendedLastTick = (window.performance && performance.now) ? performance.now() : Date.now();
+				});
 			}
 
 			if ( 'hide' !== webinar.webinar_qa ) {

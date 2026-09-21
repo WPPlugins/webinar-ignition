@@ -13,8 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * @var $user_info
  */
 	switch_to_locale( $webinar_data->webinar_lang );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 	webinarignition_get_lp_header( $webinarId, $template_number, $webinar_data );
 ?>
 

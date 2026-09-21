@@ -296,11 +296,20 @@ class PK_HELPER {
 
 		// Replace
 		$emailBody = str_replace( '{DATE}', $autoDate_format . ' ' . webinarignition_get_time_tz( $results->webinar_start_time, $results->time_format, $results->webinar_timezone, false, empty( $results->time_suffix ) ), $emailBody );
+		// Additive datetime tags (2026-09-15): same pieces as {DATE}; tag stays byte-identical.
+		$wi_pk_time = webinarignition_get_time_tz( $results->webinar_start_time, $results->time_format, $results->webinar_timezone, false, empty( $results->time_suffix ) );
+		$wi_pk_ctx  = array(
+			'date'     => $autoDate_format,
+			'time'     => $wi_pk_time,
+			'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $results, null ) : '',
+			'calendar' => '',
+		);
+		$emailBody = wi_mail_apply_datetime_tags( $emailBody, $wi_pk_ctx );
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
 
 		$wi_pk_date_plain = trim( wp_strip_all_tags( $autoDate_format . ' ' . webinarignition_get_time_tz( $results->webinar_start_time, $results->time_format, $results->webinar_timezone, false, empty( $results->time_suffix ) ) ) );
-		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain );
+		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain, $wi_pk_ctx );
 
 		return true;
 	}
@@ -428,22 +437,34 @@ class PK_HELPER {
 
 		$email_template_date = $autoDate_format . ' ' . webinarignition_get_time_tz( $webinar_start_time, $results->time_format, $post['timezone'], false, empty( $results->time_suffix ) );
 		$emailBody = str_replace( '{DATE}', $email_template_date, $emailBody );
+		// Additive datetime tags (2026-09-15): same pieces as {DATE}; tag stays byte-identical.
+		$wi_pk_eg_time = webinarignition_get_time_tz( $webinar_start_time, $results->time_format, $post['timezone'], false, empty( $results->time_suffix ) );
+		$wi_pk_eg_ctx  = array(
+			'date'     => $autoDate_format,
+			'time'     => $wi_pk_eg_time,
+			'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $results, null ) : '',
+			'calendar' => '',
+		);
+		$emailBody = wi_mail_apply_datetime_tags( $emailBody, $wi_pk_eg_ctx );
 
 		$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $results, $lid, $emailBody );
 
 		$wi_pk_date_plain = trim( wp_strip_all_tags( $email_template_date ) );
-		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain );
+		$this->webinarignition_send_registration_email( $emailBody, $results, $post, $lid, $wi_pk_date_plain, $wi_pk_eg_ctx );
 
 		return true;
 	}
 
-	private function webinarignition_send_registration_email( $emailBody, $results, $post, $lead_id = 0, $date_plain = '' ) {
+	private function webinarignition_send_registration_email( $emailBody, $results, $post, $lead_id = 0, $date_plain = '', $datetime_ctx = array() ) {
 		$headers = function_exists( 'wi_mail_default_headers' ) ? wi_mail_default_headers() : array( 'Content-Type: text/html; charset=UTF-8' );
 		$subject = isset( $results->email_signup_sbj ) ? $results->email_signup_sbj : '';
 		if ( $lead_id > 0 && '' !== $subject ) {
 			$wi_field_args = array();
 			if ( '' !== $date_plain ) {
 				$wi_field_args['date_plain'] = $date_plain;
+			}
+			if ( is_array( $datetime_ctx ) && ! empty( $datetime_ctx ) ) {
+				$wi_field_args['datetime_ctx'] = $datetime_ctx;
 			}
 			$subject = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $results, $lead_id, $subject, $wi_field_args );
 		}

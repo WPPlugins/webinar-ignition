@@ -276,7 +276,7 @@ function wi_mail_cron_evaluate_last_run() {
 		$message_html = wi_mail_cron_kses_message(
 			sprintf(
 				/* translators: 1: bold minutes ago phrase, 2: bold interval minutes */
-				__( 'WI reminder cron stale: last run %1$s. Check server cron — not WP-Cron disabled alone.', 'webinar-ignition' ),
+				__( 'WI reminder cron stale: last run %1$s. Check server cron. Not WP-Cron disabled alone.', 'webinar-ignition' ),
 				wi_mail_cron_minutes_ago_phrase( $age_sec )
 			)
 		);
@@ -312,7 +312,7 @@ function wi_mail_cron_evaluate_last_run() {
 	}
 
 	$ext_note = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
-		? ' ' . __( '(external/server cron — OK)', 'webinar-ignition' )
+		? ' ' . __( '(external/server cron: OK)', 'webinar-ignition' )
 		: '';
 
 	$message_html = wi_mail_cron_kses_message(
@@ -429,13 +429,46 @@ function wi_mail_cron_get_trigger_gaps() {
 	if ( null === $host_gap && 'server_cron' === $source && null !== $last_gap ) {
 		$host_gap = $last_gap;
 	}
-	if ( null === $wi_gap && in_array( $source, array( 'self_cron', 'global_tick', 'heartbeat' ), true ) && null !== $last_gap ) {
+	if ( null === $wi_gap && in_array( $source, array( 'self_cron', 'global_tick' ), true ) && null !== $last_gap ) {
 		$wi_gap = $last_gap;
 	}
 	return array(
 		'host' => is_numeric( $host_gap ) ? (int) $host_gap : null,
 		'wi'   => is_numeric( $wi_gap ) ? (int) $wi_gap : null,
 	);
+}
+
+/**
+ * Measured host-cron gap only (never WI pulse).
+ *
+ * @return int|null
+ */
+function wi_mail_cron_host_gap_sec() {
+	$gaps = wi_mail_cron_get_trigger_gaps();
+	return is_numeric( $gaps['host'] ) ? (int) $gaps['host'] : null;
+}
+
+/**
+ * Whether a pulse source is page-load only (not a timer).
+ *
+ * @param string $source Source slug.
+ * @return bool
+ */
+function wi_mail_cron_is_page_load_source( $source ) {
+	return in_array( (string) $source, array( 'heartbeat', 'traffic', 'nudge' ), true );
+}
+
+/**
+ * Last timer-based WI trigger (self_cron, global_tick, server_cron).
+ *
+ * @return string
+ */
+function wi_mail_cron_last_timer_source() {
+	$timer = get_option( 'wi_mail_impulse_last_timer', array() );
+	if ( is_array( $timer ) && ! empty( $timer['source'] ) ) {
+		return (string) $timer['source'];
+	}
+	return '';
 }
 
 /**
@@ -463,7 +496,7 @@ function wi_mail_cron_driver_option_label_wi() {
  * @return bool
  */
 function wi_mail_cron_wi_available_for_switch( $snap ) {
-	if ( ! empty( $snap['wi_active'] ) ) {
+	if ( ! empty( $snap['wi_active'] ) || ! empty( $snap['wi_timer_rel'] ) ) {
 		return true;
 	}
 	if ( ! empty( $snap['host_active'] ) && ! empty( $snap['run_fresh'] ) ) {
@@ -534,10 +567,7 @@ function wi_mail_cron_driver_switch_payload( $snap ) {
  * @return bool
  */
 function wi_mail_cron_external_runs_every_minute() {
-	if ( ! function_exists( 'wi_mail_pulse_server_cron_stable' ) || ! wi_mail_pulse_server_cron_stable() ) {
-		return false;
-	}
-	$gap = wi_mail_cron_measured_gap_sec();
+	$gap = wi_mail_cron_host_gap_sec();
 	if ( null === $gap ) {
 		return false;
 	}
@@ -550,10 +580,7 @@ function wi_mail_cron_external_runs_every_minute() {
  * @return bool
  */
 function wi_mail_cron_external_runs_slow() {
-	if ( ! function_exists( 'wi_mail_pulse_server_cron_stable' ) || ! wi_mail_pulse_server_cron_stable() ) {
-		return false;
-	}
-	$gap = wi_mail_cron_measured_gap_sec();
+	$gap = wi_mail_cron_host_gap_sec();
 	if ( null === $gap ) {
 		return false;
 	}
@@ -702,10 +729,10 @@ function wi_mail_cron_effective_driver( $snap = null ) {
 function wi_mail_cron_fallback_note( $snap ) {
 	$mode = wi_mail_cron_driver();
 	if ( 'external' === $mode && wi_mail_cron_host_primary_unhealthy( $snap ) ) {
-		return __( 'Host cron pinned — WI 1-min is helping until host cron is stable again.', 'webinar-ignition' );
+		return __( 'Host cron pinned. WI 1-min is helping until host cron is stable again.', 'webinar-ignition' );
 	}
 	if ( 'wi_pulse' === $mode && wi_mail_cron_wi_primary_unhealthy( $snap ) && ! empty( $snap['host_active'] ) && ! empty( $snap['run_fresh'] ) ) {
-		return __( 'WI cron pinned — host cron is helping until WI pulse is stable again.', 'webinar-ignition' );
+		return __( 'WI cron pinned. Host cron is helping until WI pulse is stable again.', 'webinar-ignition' );
 	}
 	if ( 'auto' === $mode ) {
 		return __( 'Auto picks the faster stable trigger. Pin Host or WI below to override.', 'webinar-ignition' );
@@ -807,15 +834,17 @@ function wi_mail_cron_trigger_snapshot() {
 	$run_eval       = wi_mail_cron_evaluate_last_run();
 	$age_sec        = ( is_array( $last ) && ! empty( $last['ts'] ) ) ? ( time() - (int) $last['ts'] ) : 99999;
 	$run_fresh      = in_array( $run_eval['value'], array( 'ok', 'slow_gap' ), true ) || ( 'never' !== $run_eval['value'] && $age_sec <= (int) $limits['max_age'] );
-	$ext_one_min    = function_exists( 'wi_mail_cron_external_runs_every_minute' ) && wi_mail_cron_external_runs_every_minute();
-	$ext_slow       = function_exists( 'wi_mail_cron_external_runs_slow' ) && wi_mail_cron_external_runs_slow();
+	$ext_one_min    = wi_mail_cron_external_runs_every_minute();
+	$ext_slow       = wi_mail_cron_external_runs_slow();
 	$server_stable  = function_exists( 'wi_mail_pulse_server_cron_stable' ) && wi_mail_pulse_server_cron_stable();
 	$snap           = get_option( 'wi_mail_cron_stability_snapshot', array() );
 	$verify_ok_at   = ( is_array( $snap ) && ! empty( $snap['verify_ok_at'] ) ) ? (int) $snap['verify_ok_at'] : 0;
 	$verify_recent  = $verify_ok_at > 0 && ( time() - $verify_ok_at ) < 86400;
-	$wi_last        = in_array( $last_source, array( 'self_cron', 'global_tick', 'heartbeat' ), true );
 	$host_last_hit  = ( 'server_cron' === $last_source );
-	$host_active    = $server_stable && ( $host_last_hit || $verify_recent || $ext_one_min );
+	$host_gap       = wi_mail_cron_host_gap_sec();
+	$host_active    = $host_last_hit || ( $verify_recent && null !== $host_gap ) || ( null !== $host_gap && $ext_one_min );
+	$wi_timer_src   = wi_mail_cron_last_timer_source();
+	$wi_timer_rel   = wi_mail_cron_wi_runs_every_minute();
 	$partial        = array(
 		'run_fresh'    => $run_fresh,
 		'host_active'  => $host_active,
@@ -826,7 +855,11 @@ function wi_mail_cron_trigger_snapshot() {
 	);
 	$self_needed    = wi_mail_cron_self_schedule_needed_for_snap( $partial );
 	$self_scheduled = $self_needed && wp_next_scheduled( 'wi_mail_self_pulse_hook' );
-	$wi_active      = $self_scheduled || ( $run_fresh && $wi_last );
+	$wi_active      = $wi_timer_rel;
+	if ( ! $wi_active && (bool) $self_scheduled && $run_fresh && in_array( $wi_timer_src, array( 'self_cron', 'global_tick' ), true ) ) {
+		$wi_active = true;
+	}
+	$wi_page_only   = $run_fresh && wi_mail_cron_is_page_load_source( $last_source ) && ! $wi_timer_rel && ! $wi_active;
 	$both_active    = $host_active && $wi_active;
 	$redundant      = $both_active && $ext_one_min && ! $ext_slow;
 
@@ -840,6 +873,8 @@ function wi_mail_cron_trigger_snapshot() {
 		'host_last_hit'  => $host_last_hit,
 		'wi_active'      => $wi_active,
 		'wi_scheduled'   => (bool) $self_scheduled,
+		'wi_timer_rel'   => $wi_timer_rel,
+		'wi_page_only'   => $wi_page_only,
 		'both_active'    => $both_active,
 		'redundant'      => $redundant,
 		'host_label'     => wi_mail_cron_driver_option_label_host(),
@@ -857,29 +892,29 @@ function wi_mail_cron_trigger_lines( $snap ) {
 	$gaps  = wi_mail_cron_get_trigger_gaps();
 	$lines = array();
 	if ( ! empty( $snap['host_active'] ) ) {
-		if ( ! empty( $snap['host_one_min'] ) ) {
+		if ( ! empty( $snap['host_one_min'] ) && null !== $gaps['host'] ) {
 			$text   = sprintf(
 				/* translators: %s: measured gap phrase */
-				__( 'On — about every minute (%s)', 'webinar-ignition' ),
+				__( 'On: about every minute (%s)', 'webinar-ignition' ),
 				wi_mail_cron_gap_display( $gaps['host'], false )
 			);
 			$status = 'green';
-		} elseif ( ! empty( $snap['host_slow'] ) ) {
+		} elseif ( ! empty( $snap['host_slow'] ) && null !== $gaps['host'] ) {
 			$text   = sprintf(
 				/* translators: %s: measured gap phrase */
-				__( 'On — slower host cron (%s)', 'webinar-ignition' ),
+				__( 'On: slower host cron (%s)', 'webinar-ignition' ),
 				wi_mail_cron_gap_display( $gaps['host'], true )
 			);
 			$status = 'yellow';
 		} elseif ( ! empty( $snap['host_verified'] ) && empty( $snap['host_last_hit'] ) ) {
-			$text   = __( 'Confirmed — verify check passed', 'webinar-ignition' );
+			$text   = __( 'Confirmed: verify check passed', 'webinar-ignition' );
 			$status = 'green';
 		} else {
 			$text   = __( 'On', 'webinar-ignition' );
 			$status = 'green';
 		}
 	} else {
-		$text   = __( 'Not detected — set up host cron (wp-cron.php) in your hosting panel.', 'webinar-ignition' );
+		$text   = __( 'Not detected: no host cron on this server.', 'webinar-ignition' );
 		$status = 'yellow';
 	}
 	$lines[] = array(
@@ -890,46 +925,59 @@ function wi_mail_cron_trigger_lines( $snap ) {
 	);
 
 	if ( ! empty( $snap['wi_active'] ) ) {
-		if ( ! empty( $snap['wi_scheduled'] ) ) {
+		if ( ! empty( $snap['wi_timer_rel'] ) ) {
 			$text = sprintf(
 				/* translators: %s: measured gap phrase */
-				__( 'On — scheduled every minute (%s)', 'webinar-ignition' ),
+				__( 'On: scheduled every minute (%s)', 'webinar-ignition' ),
 				wi_mail_cron_gap_display( $gaps['wi'], false )
 			);
+			$status = 'green';
+		} elseif ( ! empty( $snap['wi_scheduled'] ) ) {
+			$text   = __( 'Scheduled: waiting for first timed run', 'webinar-ignition' );
+			$status = 'yellow';
 		} else {
-			$src  = wi_mail_cron_source_label( (string) $snap['last_source'] );
+			$src  = wi_mail_cron_source_label( wi_mail_cron_last_timer_source() );
 			$text = sprintf(
-				/* translators: 1: last WI trigger label, 2: measured gap phrase */
-				__( 'On — last trigger: %1$s (%2$s)', 'webinar-ignition' ),
+				/* translators: 1: last WI timer label, 2: measured gap phrase */
+				__( 'On: last timer: %1$s (%2$s)', 'webinar-ignition' ),
 				$src,
 				wi_mail_cron_gap_display( $gaps['wi'], false )
 			);
+			$status = 'green';
 		}
+	} elseif ( ! empty( $snap['wi_page_only'] ) && ! empty( $snap['host_one_min'] ) ) {
+		$text   = __( 'Available: host cron runs every minute', 'webinar-ignition' );
 		$status = 'green';
+	} elseif ( ! empty( $snap['wi_page_only'] ) && ! empty( $snap['host_active'] ) ) {
+		$text   = __( 'Standby: host cron active, enable WI 1-min for reliable timing', 'webinar-ignition' );
+		$status = 'yellow';
+	} elseif ( ! empty( $snap['wi_page_only'] ) ) {
+		$text   = __( 'Page load only. Not a timer. Reminders need WI 1-min cron or host cron.', 'webinar-ignition' );
+		$status = 'red';
 	} elseif ( ! empty( $snap['host_active'] ) ) {
 		$wi_gap_phrase = wi_mail_cron_gap_display( is_numeric( $gaps['wi'] ) ? (int) $gaps['wi'] : 60, false );
 		if ( ! empty( $snap['host_one_min'] ) ) {
 			$text = sprintf(
 				/* translators: %s: WI 1-min gap phrase */
-				__( 'Available — every minute (%s), select below to use', 'webinar-ignition' ),
+				__( 'Available: every minute (%s), select below to use', 'webinar-ignition' ),
 				$wi_gap_phrase
 			);
 		} elseif ( ! empty( $snap['host_slow'] ) ) {
 			$text = sprintf(
 				/* translators: %s: WI 1-min gap phrase */
-				__( 'Available — every minute (%s), select below for faster timing', 'webinar-ignition' ),
+				__( 'Available: every minute (%s), select below for faster timing', 'webinar-ignition' ),
 				$wi_gap_phrase
 			);
 		} else {
 			$text = sprintf(
 				/* translators: %s: WI 1-min gap phrase */
-				__( 'Available — every minute (%s), select below to use', 'webinar-ignition' ),
+				__( 'Available: every minute (%s), select below to use', 'webinar-ignition' ),
 				$wi_gap_phrase
 			);
 		}
 		$status = 'green';
 	} else {
-		$text   = __( 'Off — enable WI 1-min cron', 'webinar-ignition' );
+		$text   = __( 'Off: enable WI 1-min cron', 'webinar-ignition' );
 		$status = 'yellow';
 	}
 	$lines[] = array(
@@ -965,7 +1013,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 		return array(
 			'message'           => sprintf(
 				/* translators: 1: active trigger label, 2: measured gap phrase */
-				__( 'Auto cron — using %1$s (%2$s).', 'webinar-ignition' ),
+				__( 'Auto cron: using %1$s (%2$s).', 'webinar-ignition' ),
 				$acting,
 				$speed
 			),
@@ -979,7 +1027,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 	if ( $switch ) {
 		$note = $fallback;
 		if ( ! empty( $snap['both_active'] ) && 'auto' !== $mode ) {
-			$note = __( 'Both triggers are running — pick one below for WI mail timing.', 'webinar-ignition' );
+			$note = __( 'Both triggers are running. Pick one below for WI mail timing.', 'webinar-ignition' );
 		}
 		if ( 'auto' === $mode ) {
 			$acting = ( 'external' === $effective ) ? $host_label : $wi_label;
@@ -987,7 +1035,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 			return array(
 				'message'            => sprintf(
 					/* translators: 1: active trigger label, 2: measured gap phrase */
-					__( 'Auto cron — using %1$s (%2$s).', 'webinar-ignition' ),
+					__( 'Auto cron: using %1$s (%2$s).', 'webinar-ignition' ),
 					$acting,
 					$speed
 				),
@@ -1037,12 +1085,12 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 
 	$note = '';
 	if ( ! empty( $snap['redundant'] ) ) {
-		$note = __( 'Both triggers are active — redundant but safe. Host cron every minute is enough on its own.', 'webinar-ignition' );
+		$note = __( 'Both triggers are active. Redundant but safe. Host cron every minute is enough on its own.', 'webinar-ignition' );
 	}
 	if ( ! empty( $snap['both_active'] ) ) {
 		if ( ! empty( $snap['host_slow'] ) ) {
 			return array(
-				'message'          => __( 'Mail timing OK — WI 1-min cron active; host cron is slower (~5 min).', 'webinar-ignition' ),
+				'message'          => __( 'Mail timing OK. WI 1-min cron active; host cron is slower (~5 min).', 'webinar-ignition' ),
 				'status'           => 'green',
 				'value'            => 'both_host_slow',
 				'cron_enable_wi'   => false,
@@ -1051,7 +1099,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 		}
 		if ( ! empty( $snap['redundant'] ) ) {
 			return array(
-				'message'          => __( 'Mail timing OK — host cron and WI 1-min cron are both active.', 'webinar-ignition' ),
+				'message'          => __( 'Mail timing OK. Host cron and WI 1-min cron are both active.', 'webinar-ignition' ),
 				'status'           => 'green',
 				'value'            => 'both_redundant',
 				'cron_enable_wi'   => false,
@@ -1059,7 +1107,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 			);
 		}
 		return array(
-			'message'          => __( 'Mail timing OK — host cron and WI 1-min cron are both active.', 'webinar-ignition' ),
+			'message'          => __( 'Mail timing OK. Host cron and WI 1-min cron are both active.', 'webinar-ignition' ),
 			'status'           => 'green',
 			'value'            => 'both_active',
 			'cron_enable_wi'   => false,
@@ -1068,7 +1116,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 	}
 	if ( ! empty( $snap['host_active'] ) && ! empty( $snap['host_one_min'] ) ) {
 		return array(
-			'message'          => __( 'Mail timing OK — host cron every minute.', 'webinar-ignition' ),
+			'message'          => __( 'Mail timing OK: host cron every minute.', 'webinar-ignition' ),
 			'status'           => 'green',
 			'value'            => 'host_cron',
 			'cron_enable_wi'   => false,
@@ -1077,7 +1125,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 	}
 	if ( ! empty( $snap['wi_active'] ) ) {
 		return array(
-			'message'          => __( 'Mail timing OK — WI 1-min cron active.', 'webinar-ignition' ),
+			'message'          => __( 'Mail timing OK: WI 1-min cron active.', 'webinar-ignition' ),
 			'status'           => 'green',
 			'value'            => 'wi_pulse',
 			'cron_enable_wi'   => false,
@@ -1086,7 +1134,7 @@ function wi_mail_cron_message_from_snapshot( $snap ) {
 	}
 	if ( ! empty( $snap['host_active'] ) ) {
 		return array(
-			'message'          => __( 'Mail timing OK — host cron detected.', 'webinar-ignition' ),
+			'message'          => __( 'Mail timing OK. Host cron detected.', 'webinar-ignition' ),
 			'status'           => 'green',
 			'value'            => 'host_cron',
 			'cron_enable_wi'   => true,
@@ -1161,7 +1209,7 @@ function wi_mail_cron_verify_watch_poll() {
 		return array(
 			'done'    => true,
 			'ok'      => false,
-			'message' => __( 'Verify watch expired — no new server cron run detected.', 'webinar-ignition' ),
+			'message' => __( 'Verify watch expired. No new server cron run detected.', 'webinar-ignition' ),
 		);
 	}
 	$last       = get_option( 'wi_mail_cron_last_run', array() );
@@ -1180,7 +1228,7 @@ function wi_mail_cron_verify_watch_poll() {
 		}
 		$hook_ok = ( 'server_cron' === $imp_source );
 		delete_option( 'wi_mail_cron_verify_watch' );
-		if ( $fresh && ( $hook_ok || wi_mail_pulse_server_cron_stable() ) ) {
+		if ( $fresh && $hook_ok ) {
 			$snap = get_option( 'wi_mail_cron_stability_snapshot', array() );
 			if ( ! is_array( $snap ) ) {
 				$snap = array();
@@ -1206,7 +1254,7 @@ function wi_mail_cron_verify_watch_poll() {
 		return array(
 			'done'    => true,
 			'ok'      => false,
-			'message' => __( 'Verify timed out — no new WI cron run. Save Cloudways cron, wait 2–5 minutes, try again.', 'webinar-ignition' ),
+			'message' => __( 'Verify timed out. No new WI cron run. Save Cloudways cron, wait 2–5 minutes, try again.', 'webinar-ignition' ),
 		);
 	}
 
@@ -1257,11 +1305,19 @@ function wi_mail_cron_stability_details( $stability ) {
 		);
 	}
 	if ( is_array( $imp ) && ! empty( $imp['source'] ) ) {
+		$timer_src = wi_mail_cron_last_timer_source();
+		$display   = '' !== $timer_src ? $timer_src : (string) $imp['source'];
+		if ( wi_mail_cron_is_page_load_source( $display ) && '' !== $timer_src ) {
+			$display = $timer_src;
+		}
 		$lines[] = sprintf(
 			/* translators: %s: trigger source label */
 			__( 'Last WI trigger: %s', 'webinar-ignition' ),
-			wi_mail_cron_source_label( (string) $imp['source'] )
+			wi_mail_cron_source_label( $display )
 		);
+		if ( wi_mail_cron_is_page_load_source( (string) $imp['source'] ) && '' === $timer_src ) {
+			$lines[] = __( 'Page-load trigger only. Not a reliable timer for reminder mail.', 'webinar-ignition' );
+		}
 	}
 	if ( is_array( $snap ) && ! empty( $snap['verify_log'] ) ) {
 		$lines[] = (string) $snap['verify_log'];
@@ -1330,7 +1386,7 @@ function wi_mail_cron_evaluate_stability() {
 		}
 	}
 	if ( ! $run_fresh ) {
-		$msg = __( 'WI mail cron stale — no recent run. WI 1-min cron is being enabled automatically.', 'webinar-ignition' );
+		$msg = __( 'WI mail cron stale. No recent run. WI 1-min cron is being enabled automatically.', 'webinar-ignition' );
 		$out = array_merge(
 			$base,
 			array(
@@ -1342,8 +1398,8 @@ function wi_mail_cron_evaluate_stability() {
 				'cron_trigger_note' => '',
 			)
 		);
-	} elseif ( ! $disable_wp_cron && $run_fresh && empty( $snap_triggers['host_active'] ) && empty( $snap_triggers['wi_active'] ) && 'traffic' === $last_source ) {
-		$msg = __( 'WP-Cron on page visits only — reminders stop without traffic. Prefer WI 1-min cron or host cron (wp-cron.php).', 'webinar-ignition' );
+	} elseif ( ! $disable_wp_cron && $run_fresh && empty( $snap_triggers['host_active'] ) && empty( $snap_triggers['wi_active'] ) && wi_mail_cron_is_page_load_source( $last_source ) ) {
+		$msg = __( 'WP-Cron on page visits only. Reminders stop without traffic. Prefer WI 1-min cron or host cron (wp-cron.php).', 'webinar-ignition' );
 		$out = array_merge(
 			$base,
 			array(
@@ -1355,7 +1411,7 @@ function wi_mail_cron_evaluate_stability() {
 				'cron_trigger_note' => '',
 			)
 		);
-	} elseif ( $disable_wp_cron && 'traffic' === $last_source && empty( $snap_triggers['wi_active'] ) ) {
+	} elseif ( $disable_wp_cron && wi_mail_cron_is_page_load_source( $last_source ) && empty( $snap_triggers['wi_active'] ) ) {
 		$msg = __( 'Mail runs only when someone loads the site. Enable WI 1-min cron or set up host cron (wp-cron.php).', 'webinar-ignition' );
 		$out = array_merge(
 			$base,
@@ -1414,7 +1470,7 @@ function wi_mail_cron_evaluate_stability() {
 function wi_preflight_item_mail_server_cron() {
 	$stability = wi_mail_cron_evaluate_stability();
 	$hint      = __( 'Green: host cron (wp-cron.php) and/or WI 1-min cron. Both triggers are listed when active.', 'webinar-ignition' );
-	$hint_span = ' <span class="wi-preflight-info-tip" title="' . esc_attr( $hint ) . '" style="cursor:help;opacity:0.75;">ℹ</span>';
+	$hint_span = function_exists( 'wi_preflight_info_tip_html' ) ? wi_preflight_info_tip_html( $hint ) : '';
 
 	$item = array(
 		'key'     => 'mail_server_cron',
@@ -1466,6 +1522,12 @@ function wi_preflight_item_mail_server_cron() {
 	if ( ! empty( $stability['cron_url'] ) ) {
 		$item['cron_host_examples'] = wi_mail_cron_host_examples( (string) $stability['cron_url'] );
 	}
+	if ( function_exists( 'wi_mail_cron_visitor_trigger_payload' ) ) {
+		$visitor_trigger = wi_mail_cron_visitor_trigger_payload();
+		if ( null !== $visitor_trigger ) {
+			$item['cron_visitor_trigger'] = $visitor_trigger;
+		}
+	}
 	return $item;
 }
 
@@ -1498,6 +1560,95 @@ function wi_preflight_item_mail_impulse_source() {
 }
 
 /**
+ * Shared red/gray wording for failed mail jobs in any WI queue.
+ *
+ * Nothing else in the admin surfaces this — a mail can permanently fail
+ * (bad timezone, missing lead, template error) and sit invisible in the
+ * Action Scheduler table forever, with no participant ever getting told.
+ * Returns null when there is nothing to report, so each caller keeps its
+ * own green wording.
+ *
+ * @param array<string,int|bool> $stats From wi_lead_mail_async_failed_stats().
+ * @return array<string,string>|null
+ */
+function wi_preflight_mail_failed_state( $stats ) {
+	$failed  = isset( $stats['failed'] ) ? (int) $stats['failed'] : 0;
+	$days    = isset( $stats['window_days'] ) ? (int) $stats['window_days'] : 7;
+	$older   = isset( $stats['failed_all_time'] ) ? max( 0, (int) $stats['failed_all_time'] - $failed ) : 0;
+	$last_ts = isset( $stats['failed_last_ts'] ) ? (int) $stats['failed_last_ts'] : 0;
+	$last    = $last_ts > 0 ? wp_date( get_option( 'date_format', 'M j, Y' ), $last_ts ) : '';
+	if ( $failed > 0 ) {
+		// Only the window cap belongs on the window number.
+		$shown = empty( $stats['failed_capped'] ) ? (string) $failed : $failed . '+';
+		if ( '' !== $last ) {
+			/* translators: 1: number of failed mail jobs, 2: number of days in the window, 3: date of the most recent failure. */
+			$message = sprintf( _n( '%1$s mail failed to send in the last %2$d days (last: %3$s).', '%1$s mails failed to send in the last %2$d days (last: %3$s).', $failed, 'webinar-ignition' ), $shown, $days, $last );
+		} else {
+			/* translators: 1: number of failed mail jobs, 2: number of days in the window. */
+			$message = sprintf( _n( '%1$s mail failed to send in the last %2$d days.', '%1$s mails failed to send in the last %2$d days.', $failed, 'webinar-ignition' ), $shown, $days );
+		}
+		return array(
+			'status'  => 'red',
+			'message' => $message,
+			'value'   => $shown,
+			'grayed'  => false,
+		);
+	}
+	if ( $older > 0 ) {
+		// Only the all-time cap belongs on the "older entries" number.
+		$shown_older = empty( $stats['failed_all_time_capped'] ) ? (string) $older : $older . '+';
+		if ( '' !== $last ) {
+			/* translators: 1: number of days in the window, 2: number of older failed mail jobs, 3: date of the most recent failure. */
+			$message = sprintf( _n( 'No mail failures in the last %1$d days (%2$s older entry, last %3$s).', 'No mail failures in the last %1$d days (%2$s older entries, last %3$s).', $older, 'webinar-ignition' ), $days, $shown_older, $last );
+		} else {
+			/* translators: 1: number of days in the window, 2: number of older failed mail jobs. */
+			$message = sprintf( _n( 'No mail failures in the last %1$d days (%2$s older entry).', 'No mail failures in the last %1$d days (%2$s older entries).', $older, 'webinar-ignition' ), $days, $shown_older );
+		}
+		return array(
+			'status'  => 'green',
+			'message' => $message,
+			'value'   => '0',
+			'grayed'  => true,
+		);
+	}
+	return null;
+}
+
+/**
+ * Preflight row: stuck confirmation/reminder mail jobs in the WI queue.
+ *
+ * @return array<string,string>
+ */
+function wi_preflight_item_mail_failed_queue() {
+	$status = function_exists( 'wi_lead_mail_async_health_status' ) ? wi_lead_mail_async_health_status() : array();
+	$hint   = __( 'Confirmation and reminder mail jobs that permanently failed to send (checked on every dashboard load). A stuck job means a registrant never got that email.', 'webinar-ignition' );
+	$hint_span = function_exists( 'wi_preflight_info_tip_html' ) ? wi_preflight_info_tip_html( $hint ) : '';
+	$state  = wi_preflight_mail_failed_state( $status );
+	if ( is_array( $state ) ) {
+		$item = array(
+			'key'          => 'mail_failed_queue',
+			'status'       => $state['status'],
+			'message'      => $state['message'],
+			'message_html' => esc_html( $state['message'] ) . $hint_span,
+			'value'        => $state['value'],
+		);
+		if ( ! empty( $state['grayed'] ) ) {
+			$item['grayed'] = true;
+		}
+		return $item;
+	}
+	$message = __( 'No stuck confirmation/reminder mails.', 'webinar-ignition' );
+	return array(
+		'key'          => 'mail_failed_queue',
+		'status'       => 'green',
+		'message'      => $message,
+		'message_html' => esc_html( $message ) . $hint_span,
+		'value'        => '0',
+		'grayed'       => true,
+	);
+}
+
+/**
  * Preflight info row: WI-only mail scope disclaimer.
  *
  * @return array<string,string>
@@ -1505,7 +1656,7 @@ function wi_preflight_item_mail_impulse_source() {
 function wi_preflight_item_mail_wi_scope() {
 	$hint    = __( 'Measures WebinarIgnition wp_mail() timing only. Other plugins (Groundhog, WooCommerce) may share your SMTP provider and affect delivery limits; WI does not count those sends.', 'webinar-ignition' );
 	$message = __( 'WI mail scope: WebinarIgnition reminders and confirmations only.', 'webinar-ignition' );
-	$hint_span = ' <span class="wi-preflight-info-tip" title="' . esc_attr( $hint ) . '" style="cursor:help;opacity:0.75;">ℹ</span>';
+	$hint_span = function_exists( 'wi_preflight_info_tip_html' ) ? wi_preflight_info_tip_html( $hint ) : '';
 	return array(
 		'key'          => 'mail_wi_scope',
 		'status'       => 'green',
@@ -1514,6 +1665,120 @@ function wi_preflight_item_mail_wi_scope() {
 		'value'        => 'wi_only',
 		'grayed'       => true,
 	);
+}
+
+/**
+ * Visitor-triggered WP-Cron preference: 'on' (WordPress default — a visitor request may spawn
+ * wp-cron.php) or 'off' (only a confirmed real server cron runs background work; WordPress core
+ * no longer spawns anything from traffic). Off is opt-in and only offered once server cron is
+ * measured stable — see wi_mail_cron_visitor_trigger_eligible().
+ *
+ * @return string on|off
+ */
+function wi_mail_cron_visitor_trigger_state() {
+	$state = get_option( 'wi_mail_cron_visitor_trigger', 'on' );
+	return ( 'off' === $state ) ? 'off' : 'on';
+}
+
+/**
+ * Whether WordPress may run its own wp-cron.php spawn for this request.
+ *
+ * @return bool
+ */
+function wi_mail_cron_visitor_trigger_enabled() {
+	return 'on' === wi_mail_cron_visitor_trigger_state();
+}
+
+/**
+ * Real server cron confirmed frequent and fresh enough to safely take over from visitor traffic.
+ * Mirrors the "green" bar in wi_mail_cron_evaluate_last_run() plus the host-cron trigger snapshot,
+ * so the toggle only appears once there is real runtime evidence, not a guess.
+ *
+ * @return bool
+ */
+function wi_mail_cron_visitor_trigger_eligible() {
+	$run = wi_mail_cron_evaluate_last_run();
+	if ( 'ok' !== $run['value'] ) {
+		return false;
+	}
+	if ( ! function_exists( 'wi_mail_cron_trigger_snapshot' ) ) {
+		return false;
+	}
+	$snap = wi_mail_cron_trigger_snapshot();
+	return ! empty( $snap['run_fresh'] ) && ! empty( $snap['host_active'] ) && ! empty( $snap['host_one_min'] );
+}
+
+/**
+ * Save the visitor-cron preference. Refuses to turn it off without a fresh eligibility check —
+ * the AJAX/UI layer is not trusted alone, this is the actual gate.
+ *
+ * @param string $value on|off.
+ * @return bool True when saved as requested.
+ */
+function wi_mail_cron_set_visitor_trigger( $value ) {
+	$value = ( 'off' === $value ) ? 'off' : 'on';
+	if ( 'off' === $value && ! wi_mail_cron_visitor_trigger_eligible() ) {
+		return false;
+	}
+	update_option( 'wi_mail_cron_visitor_trigger', $value, true );
+	if ( 'on' === $value ) {
+		delete_option( 'wi_mail_cron_visitor_trigger_autorevert' );
+	}
+	return true;
+}
+
+/**
+ * Turn visitor-assisted WP-Cron back on the moment server cron looks stale — a silently dead
+ * server cron must never leave a site with no background trigger at all. Cheap: only touches
+ * already-autoloaded options, no HTTP calls, and only does anything while the preference is off.
+ *
+ * @return void
+ */
+function wi_mail_cron_visitor_trigger_watchdog() {
+	if ( wi_mail_cron_visitor_trigger_enabled() ) {
+		return;
+	}
+	if ( wi_mail_cron_visitor_trigger_eligible() ) {
+		return;
+	}
+	update_option( 'wi_mail_cron_visitor_trigger', 'on', true );
+	update_option(
+		'wi_mail_cron_visitor_trigger_autorevert',
+		array(
+			'ts' => time(),
+		),
+		false
+	);
+}
+add_action( 'init', 'wi_mail_cron_visitor_trigger_watchdog', 1 );
+
+/**
+ * Preflight sub-payload for the visitor-cron toggle, only added to the mail_server_cron row
+ * when it is currently off (so the admin can always turn it back on) or eligible to turn off.
+ *
+ * @return array<string,mixed>|null
+ */
+function wi_mail_cron_visitor_trigger_payload() {
+	$state    = wi_mail_cron_visitor_trigger_state();
+	$eligible = wi_mail_cron_visitor_trigger_eligible();
+	if ( 'on' === $state && ! $eligible ) {
+		return null;
+	}
+	$payload = array(
+		'value'    => $state,
+		'eligible' => $eligible,
+		'label'    => __( 'Let the server run background work instead of your visitors', 'webinar-ignition' ),
+		'hint'     => _x(
+			'Your server cron is confirmed and running every minute. Turn this on and WordPress stops spawning a background request on every visit — the server keeps doing it on its own schedule.',
+			'admin_marketing',
+			'webinar-ignition'
+		),
+	);
+	$autorevert = get_option( 'wi_mail_cron_visitor_trigger_autorevert', array() );
+	if ( is_array( $autorevert ) && ! empty( $autorevert['ts'] ) && ( time() - (int) $autorevert['ts'] ) < DAY_IN_SECONDS ) {
+		$payload['autorevert_note'] = __( 'Switched back on automatically: server cron went quiet, so visitors are helping again.', 'webinar-ignition' );
+	}
+	return $payload;
 }
 
 /**
@@ -1628,3 +1893,28 @@ function wi_ajax_preflight_cron_driver_callback() {
 	);
 }
 add_action( 'wp_ajax_wi_preflight_cron_driver', 'wi_ajax_preflight_cron_driver_callback' );
+
+/**
+ * AJAX: turn the visitor-triggered WP-Cron spawn on/off. Refuses "off" server-side unless
+ * wi_mail_cron_visitor_trigger_eligible() is true, regardless of what the request claims.
+ *
+ * @return void
+ */
+function wi_ajax_preflight_cron_visitor_trigger_callback() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Permission denied.', 'webinar-ignition' ) ), 403 );
+	}
+	if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'webinar-ignition' ) ), 403 );
+	}
+	$value = isset( $_POST['value'] ) ? sanitize_key( wp_unslash( $_POST['value'] ) ) : 'on';
+	$saved = wi_mail_cron_set_visitor_trigger( $value );
+	if ( ! $saved ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Server cron is not confirmed stable yet. Run the server cron check first.', 'webinar-ignition' ) ),
+			409
+		);
+	}
+	wp_send_json_success( array( 'value' => wi_mail_cron_visitor_trigger_state() ) );
+}
+add_action( 'wp_ajax_wi_preflight_cron_visitor_trigger', 'wi_ajax_preflight_cron_visitor_trigger_callback' );

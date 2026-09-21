@@ -166,9 +166,27 @@ final class WI_Save_Dispatcher {
 	}
 
 	private static function normalise_non_wi_post( $post_id ) {
-		update_post_meta( $post_id, '_wi_page_shortcodes', array() );
-		update_post_meta( $post_id, '_wi_page_mode', 'none' );
-		delete_post_meta( $post_id, '_wi_surfaces' );
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		// #A1097: skip redundant meta writes on every non-WI page save.
+		$mode = (string) get_post_meta( $post_id, '_wi_page_mode', true );
+		$sc   = get_post_meta( $post_id, '_wi_page_shortcodes', true );
+		$has_surfaces = metadata_exists( 'post', $post_id, '_wi_surfaces' );
+		$sc_clean     = ( is_array( $sc ) && empty( $sc ) ) || '' === $sc || null === $sc;
+		if ( 'none' === $mode && $sc_clean && ! $has_surfaces ) {
+			return;
+		}
+		if ( ! $sc_clean ) {
+			update_post_meta( $post_id, '_wi_page_shortcodes', array() );
+		}
+		if ( 'none' !== $mode ) {
+			update_post_meta( $post_id, '_wi_page_mode', 'none' );
+		}
+		if ( $has_surfaces ) {
+			delete_post_meta( $post_id, '_wi_surfaces' );
+		}
 	}
 
 	private static function callback_matches_context( $callback, $context ) {

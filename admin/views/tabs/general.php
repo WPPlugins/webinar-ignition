@@ -81,13 +81,14 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 		<?php endif; ?>
 
-		<div class="form-group">
+		<div class="form-group" style="display:none" aria-hidden="true">
 			<label
 			class="col-sm-3 control-label"><?php esc_attr_e( 'Footer Text color', 'webinar-ignition' ); ?></label>
 			<div class="col-sm-9">
-			<input type="text" class="form-control color_picker"
+			<input type="hidden"
 			name="webinarignition_footer_text_color"
-			value="<?php echo ! empty( $webinarignition_footer_text_color ) ? esc_html( $webinarignition_footer_text_color ) : '#3f3f3f'; ?>">
+			value="<?php echo ! empty( $webinarignition_footer_text_color ) ? esc_attr( $webinarignition_footer_text_color ) : '#3f3f3f'; ?>">
+			<span class="help-block"><?php esc_attr_e( 'Deprecated: footer text color follows global/scene colors and stays readable automatically.', 'webinar-ignition' ); ?></span>
 			</div>
 		</div>
 
@@ -119,9 +120,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 				<p class="help-block" style="margin-top: 10px;">
 					<?php
 					if ( $wi_is_block_theme ) {
-						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Open the latest registration page to preview the layout, then adjust colors in the Styles sidebar.', 'webinar-ignition' );
+						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Open the latest registration page to preview the layout, then adjust colors in the Styles sidebar. Footer legal text uses these colors and keeps itself readable.', 'webinar-ignition' );
 					} else {
-						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid.', 'webinar-ignition' );
+						esc_html_e( 'Use “Global colors” for palette changes that apply to webinar pages and the grid. Footer legal text uses these colors and keeps itself readable.', 'webinar-ignition' );
 					}
 					?>
 				</p>
@@ -177,15 +178,15 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 			</div>
 		</div>
 
-		<div class="form-group">
+		<div class="form-group" style="display:none" aria-hidden="true">
 			<label
 				class="col-sm-3 control-label"><?php esc_attr_e( 'Branding Background color', 'webinar-ignition' ); ?></label>
 			<div class="col-sm-9">
-				<input type="text" class="form-control color_picker"
+				<input type="hidden"
 					name="webinarignition_branding_background_color"
-					value="<?php echo ! empty( $webinarignition_branding_background_color ) ? esc_html( $webinarignition_branding_background_color ) : '#000'; ?>">
+					value="<?php echo ! empty( $webinarignition_branding_background_color ) ? esc_attr( $webinarignition_branding_background_color ) : '#000000'; ?>">
 				<span
-					class="help-block"><?php esc_attr_e( 'Background color for branding. Make sure your branding text is visible to avail free registrations.', 'webinar-ignition' ); ?></span>
+					class="help-block"><?php esc_attr_e( 'Deprecated: legal and branding footer text now share scene contrast on the page background. This value is kept only for email/legacy.', 'webinar-ignition' ); ?></span>
 			</div>
 		</div>
 
@@ -274,6 +275,43 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 </div>
 <div class="form-group">
 	<label
+		class="col-sm-3 control-label"><?php esc_html_e( 'Cloudflare Turnstile (bot check)', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<input type="text" class="form-control" id="webinarignition_turnstile_site_key"
+			name="webinarignition_turnstile_site_key" placeholder="<?php esc_attr_e( 'Site Key', 'webinar-ignition' ); ?>"
+			value="<?php echo esc_attr( get_option( 'webinarignition_turnstile_site_key', '' ) ); ?>" style="margin-bottom:8px;">
+		<input type="password" class="form-control" id="webinarignition_turnstile_secret_key"
+			name="webinarignition_turnstile_secret_key" placeholder="<?php esc_attr_e( 'Secret Key', 'webinar-ignition' ); ?>"
+			value="<?php echo esc_attr( get_option( 'webinarignition_turnstile_secret_key', '' ) ); ?>" autocomplete="off">
+		<span class="help-block">
+			<?php
+			printf(
+				/* translators: %s: link to Cloudflare Turnstile signup */
+				esc_html__( 'Checks each visitor once, invisibly, before they submit the registration form. Leave both fields empty to keep it off. %s', 'webinar-ignition' ),
+				'<a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get free keys from Cloudflare', 'webinar-ignition' ) . '</a>'
+			);
+			?><br>
+			<?php esc_html_e( 'If the check itself cannot be reached, registration still goes through. It only stops answering bots, it never locks out real visitors.', 'webinar-ignition' ); ?>
+			<?php
+			$wi_turnstile_outage_count = (int) get_option( 'webinarignition_turnstile_outage_count', 0 );
+			if ( $wi_turnstile_outage_count > 0 ) :
+				$wi_turnstile_outage_last = get_option( 'webinarignition_turnstile_outage_last', array() );
+				?>
+				<br>
+				<?php
+				printf(
+					/* translators: 1: outage count, 2: human-readable date/time */
+					esc_html__( 'The check was unreachable %1$d time(s); the last was %2$s. Registrations went through anyway.', 'webinar-ignition' ),
+					$wi_turnstile_outage_count,
+					esc_html( isset( $wi_turnstile_outage_last['time'] ) ? gmdate( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $wi_turnstile_outage_last['time'] ) : '-' )
+				);
+				?>
+			<?php endif; ?>
+		</span>
+	</div>
+</div>
+<div class="form-group">
+	<label
 		class="col-sm-3 control-label"><?php esc_attr_e( 'Auto Login Registration shortcode', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<input type="text" class="form-control" id="webinarignition_registration_shortcode"
@@ -293,7 +331,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	<label class="col-sm-3 control-label"><?php esc_html_e( 'Troubleshooting', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<p class="help-block">
-			<?php esc_html_e( 'If the browser console shows JavaScript errors mentioning your_user_id or Hotjar identify(), that comes from your site’s Hotjar / Google Tag Manager snippet — not from WebinarIgnition’s cookie options. Fix or remove the snippet in GTM or your theme, or define a real user id variable before Hotjar runs.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'If the browser console shows JavaScript errors mentioning your_user_id or Hotjar identify(), that comes from your site’s Hotjar / Google Tag Manager snippet. Not from WebinarIgnition’s cookie options. Fix or remove the snippet in GTM or your theme, or define a real user id variable before Hotjar runs.', 'webinar-ignition' ); ?>
 		</p>
 	</div>
 </div>
@@ -370,7 +408,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 			name="webinarignition_enable_third_party_server"
 			value="1" <?php checked( 1 === absint(get_option('webinarignition_enable_third_party_server', 1)), true ); ?>>
 		<span class="help-block">
-			<?php esc_html_e( 'Uses a lightweight relay for impulses your WordPress server should not carry alone—live CTA updates, chat/Q&A refresh signals, and similar events. Browsers use a WebSocket so traffic and load spike only when an impulse happens, instead of constant heavy polling against your site.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'Uses a lightweight relay for impulses your WordPress server should not carry alone. Live CTA updates, chat/Q&A refresh signals, and similar events. Browsers use a WebSocket so traffic and load spike only when an impulse happens, instead of constant heavy polling against your site.', 'webinar-ignition' ); ?>
 		</span>
 	</div>
 </div>
@@ -433,6 +471,40 @@ if ( is_array( $wi_node_capacity ) ) :
 </div>
 
 <div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Emoji images', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<label>
+			<input type="checkbox" name="wi_disable_emoji_images" value="1" <?php checked( 'on' === get_option( 'wi_disable_emoji_images', '' ) ); ?>
+				<?php disabled( defined( 'WI_DISABLE_EMOJI_IMAGES' ) ); ?>>
+			<?php esc_html_e( 'Stop WordPress from loading emoji images from an external server (whole site)', 'webinar-ignition' ); ?>
+		</label>
+		<span class="help-block">
+			<?php esc_html_e( 'WordPress normally replaces emoji characters with small images fetched from a content delivery network. Switch this on and emoji are drawn by the device instead, with nothing loaded from outside. WebinarIgnition\'s own screens never use those images either way, so leave this off unless you want it to apply to your whole site.', 'webinar-ignition' ); ?>
+			<?php if ( defined( 'WI_DISABLE_EMOJI_IMAGES' ) ) : ?>
+				<br><em><?php esc_html_e( 'Currently set in wp-config.php (WI_DISABLE_EMOJI_IMAGES), so this checkbox is read-only.', 'webinar-ignition' ); ?></em>
+			<?php endif; ?>
+		</span>
+	</div>
+</div>
+
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Emojis in AI copy', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<label>
+			<input type="checkbox" name="wi_agent_emojis_enabled" value="1" <?php checked( function_exists( 'wi_agent_emojis_enabled' ) && wi_agent_emojis_enabled() ); ?>
+				<?php disabled( defined( 'WI_AGENT_EMOJIS_ENABLED' ) ); ?>>
+			<?php esc_html_e( 'Let the AI assistant add subtle emojis to webinar titles, emails and pages', 'webinar-ignition' ); ?>
+		</label>
+		<span class="help-block">
+			<?php esc_html_e( 'Controls whether the AI assistant may write emoji into participant-facing copy (webinar titles, emails, landing pages, buttons). Switch off for plain text only. This is separate from the Emoji images option above, which controls how WordPress renders emoji as images across the whole site.', 'webinar-ignition' ); ?>
+			<?php if ( defined( 'WI_AGENT_EMOJIS_ENABLED' ) ) : ?>
+				<br><em><?php esc_html_e( 'Currently set in wp-config.php (WI_AGENT_EMOJIS_ENABLED), so this checkbox is read-only.', 'webinar-ignition' ); ?></em>
+			<?php endif; ?>
+		</span>
+	</div>
+</div>
+
+<div class="form-group">
 	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Advanced technical options', 'webinar-ignition' ); ?></label>
 	<div class="col-sm-9">
 		<label>
@@ -443,12 +515,34 @@ if ( is_array( $wi_node_capacity ) ) :
 	</div>
 </div>
 
+<div class="form-group">
+	<label class="col-sm-3 control-label"><?php esc_attr_e( 'Focus mode', 'webinar-ignition' ); ?></label>
+	<div class="col-sm-9">
+		<label>
+			<input type="checkbox" name="wi_admin_focus_mode" value="1" <?php checked( function_exists( 'wi_admin_focus_enabled' ) && wi_admin_focus_enabled() ); ?>>
+			<?php esc_attr_e( 'Hide other plugins\' admin notices on WebinarIgnition screens (keeps WebinarIgnition, WP2LEADS and Freemius/Premium notices)', 'webinar-ignition' ); ?>
+		</label>
+		<span class="help-block"><?php esc_attr_e( 'WordPress safety notices (recovery mode, paused plugins, weak admin password) stay visible; only update/privacy nags and other plugins\' promos are hidden. Switch off to see all plugin notices again.', 'webinar-ignition' ); ?></span>
+	</div>
+</div>
+
 	<input type="hidden" name="submit-webinarignition-general-settings" value="1">
 	<p>
 		<?php submit_button( esc_attr__( 'Save', 'webinar-ignition' ), 'primary', 'submit-webinarignition-general-settings', false ); ?>
 	</p>
 	<?php wp_nonce_field( 'webinarignition-general-settings-save', 'webinarignition-general-settings-save-nonce' ); ?>
 </form>
+
+<?php
+// #outbound (2026-09-13): the durable AI connector (MCP) state — status, Enable/Disable and
+// Disconnect, reachable from the normal settings (Tobias: "gefühlt abspeichern in WP … eine
+// verbindungssektion in den generellen einstellungen"). The full interactive page stays under
+// WebinarIgnition → AI connection.
+if ( function_exists( 'wi_mcp_outbound_render_connection_section' ) ) {
+	wi_mcp_outbound_render_connection_section();
+}
+?>
+
 </div>
 </div>
 </div>

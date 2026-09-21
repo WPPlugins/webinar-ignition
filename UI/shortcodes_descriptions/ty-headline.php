@@ -16,8 +16,8 @@ $webinarId = $webinar_data->id;
 		</p>
 
 		<div class="wi-congrats wi-desc-top">
-			<h2><?php webinarignition_display($webinar_data->ty_ticket_headline, _x('You are registered — we are glad you are joining us', 'user_journey', 'webinar-ignition')); ?></h2>
-			<h3 style=""><?php webinarignition_display($webinar_data->ty_ticket_subheadline, _x('Everything you need is below — save your link and add the date to your calendar.', 'user_journey', 'webinar-ignition')); ?></h3>
+			<h2><?php webinarignition_display($webinar_data->ty_ticket_headline, _x('You are registered. We are glad you are joining us', 'user_journey', 'webinar-ignition')); ?></h2>
+			<h3 style=""><?php webinarignition_display($webinar_data->ty_ticket_subheadline, _x('Everything you need is below. Save your link and add the date to your calendar.', 'user_journey', 'webinar-ignition')); ?></h3>
 		</div>
 	<?php } ?>
 

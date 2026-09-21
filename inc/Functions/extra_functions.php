@@ -365,7 +365,21 @@ function webinarignition_export_leads() {
 			wp_die( esc_html__( 'Security check failed.', 'webinar-ignition' ) );
 		}
 	}
-	
+
+	// Paid licence only — the trial deliberately cannot export. See wi_license_can_export_leads().
+	if ( function_exists( 'wi_license_can_export_leads' ) && ! wi_license_can_export_leads() ) {
+		$wi_export_denied = _x(
+			'Downloading your registrant list needs an active paid licence. Your registrants stay right here in this webinar — nothing is lost, and the download unlocks the moment your licence is active.',
+			'admin_marketing',
+			'webinar-ignition'
+		);
+		if ( wp_doing_ajax() ) {
+			wp_send_json_error( array( 'message' => $wi_export_denied ), 403 );
+			wp_die();
+		}
+		wp_die( esc_html( $wi_export_denied ) );
+	}
+
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex.php';
 }
 
@@ -480,6 +494,12 @@ function webinarignition_should_use_videojs( $results ) {
 		return false;
 	}
 
+	// don't use Videojs if the YouTube evergreen player is selected — it uses the same
+	// responsive live-style YouTube player instead (see webinar-auto-youtube-video-content.php).
+	if ( isset( $results->webinar_source_toggle ) && $results->webinar_source_toggle === 'youtube' ) {
+		return false;
+	}
+
 	return true;
 }
 
@@ -550,13 +570,73 @@ function webinarignition_is_auto( $webinar ) {
 	return isset( $webinar->webinar_date ) && ( $webinar->webinar_date === 'AUTO' );
 }
 
+if ( ! function_exists( 'wi_registration_requires_phone_field' ) ) {
+	/**
+	 * Does this campaign render a phone input on its registration form?
+	 *
+	 * Mirrors the optin-form-generate.php loop: the `.wi_phone_number` element is only
+	 * rendered when `ar_fields_order` contains `ar_phone`. Used to decide whether the
+	 * intl-tel-input library (~316 KB) is worth loading at all — a campaign without the
+	 * field must not pay for it (measured on befreiedeinpotential.com, 2026-09-10:
+	 * intlTelInput alone ~2.8 s on Slow-4G, while the delivered page contained no
+	 * `.wi_phone_number` field).
+	 *
+	 * @param object $webinar_data Campaign row object.
+	 * @return bool
+	 */
+	function wi_registration_requires_phone_field( $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return false;
+		}
+		return isset( $webinar_data->ar_fields_order )
+			&& is_array( $webinar_data->ar_fields_order )
+			&& in_array( 'ar_phone', $webinar_data->ar_fields_order, true );
+	}
+}
+
+if ( ! function_exists( 'wi_registration_requires_evergreen_dates' ) ) {
+	/**
+	 * Does this campaign render a date/time selection (the `.webinar_start_date` select)?
+	 *
+	 * Only evergreen (webinar_date === 'AUTO') registration pages carry that select and
+	 * therefore need luxon + wi-evergreen-dates.js. A live campaign with a fixed slot
+	 * renders its date/time as static text (live-dates.php) — luxon is never called there
+	 * (the only luxon use in registration-page.js is the evergreen time-select path).
+	 *
+	 * @param object $webinar_data Campaign row object.
+	 * @return bool
+	 */
+	function wi_registration_requires_evergreen_dates( $webinar_data ) {
+		return is_object( $webinar_data ) && webinarignition_is_auto( $webinar_data );
+	}
+}
+
+if ( ! function_exists( 'wi_thankyou_requires_phone_field' ) ) {
+	/**
+	 * Does this campaign render the thank-you SMS reminder phone field
+	 * (`.wi_phone_number` in partials/thank_you_page/partials/sms-form.php)?
+	 *
+	 * Both SMS reminder templates gate the form on `txt_area === 'on'`.
+	 *
+	 * @param object $webinar_data Campaign row object.
+	 * @return bool
+	 */
+	function wi_thankyou_requires_phone_field( $webinar_data ) {
+		return is_object( $webinar_data )
+			&& ! empty( $webinar_data->txt_area )
+			&& 'on' === $webinar_data->txt_area;
+	}
+}
+
 if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
 	/**
 	 * Default Privacy Policy checkbox label HTML with a link.
 	 *
-	 * Uses the WordPress privacy policy URL when set; otherwise a reserved-placeholder URL
-	 * (filterable) so the label stays a real anchor and hosts can replace it in the campaign
-	 * option or by assigning a WP privacy page later.
+	 * Uses the WordPress privacy policy URL when set. If the host keeps privacy and imprint on
+	 * one page and never assigned it under Settings > Privacy, the same combined page is used —
+	 * a participant has to tick this box, so the link behind it must lead somewhere real.
+	 * Only when no legal page exists at all does the reserved placeholder URL (filterable) stay,
+	 * so the label remains a real anchor and can be replaced in the campaign option later.
 	 *
 	 * @return string HTML fragment.
 	 */
@@ -569,6 +649,13 @@ if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
 			$candidate = get_privacy_policy_url();
 			if ( is_string( $candidate ) ) {
 				$url = trim( $candidate );
+			}
+		}
+
+		if ( '' === $url && function_exists( 'wi_get_legal_footer_links' ) ) {
+			$legal_links = wi_get_legal_footer_links();
+			if ( isset( $legal_links['privacy_policy_url'] ) && is_string( $legal_links['privacy_policy_url'] ) ) {
+				$url = trim( $legal_links['privacy_policy_url'] );
 			}
 		}
 
@@ -650,6 +737,211 @@ if ( ! function_exists( 'wi_normalize_autoresponder_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_private_campaign_field_keys' ) ) {
+	/**
+	 * #AS: campaign fields that must NEVER reach a participant's browser.
+	 *
+	 * Two kinds live in here. Secrets (provider keys, tokens) — handing those to every visitor of a
+	 * public registration page means handing them to anyone. And the host's own agent conversation
+	 * (`wi_agent_thread_json`), which is his private working material, word for word.
+	 *
+	 * Every key on this list was checked against the shipped participant JavaScript first: none of
+	 * them is read there. `node_socket_token` deliberately is NOT on the list — the participant
+	 * browser really does need it to reach the realtime relay, and it travels as its own top-level
+	 * entry, not inside the campaign record.
+	 *
+	 * The 100ms room codes are the third kind: they are not secrets in the API-key sense, they are
+	 * *entry*. A 100ms room code is enough to join that room in the role it was minted for, so
+	 * `admin_meeting_code` in a public page source lets any visitor walk into the host's own room
+	 * with broadcaster rights, and `attendee_meeting_code` lets one in without ever registering.
+	 * The room partial reads both server-side and already picks between them by host context
+	 * (`webinar-live-video-content-hunderedms.php`) — nothing in the shipped JavaScript reads
+	 * either, so removing them from the browser copy costs the journey nothing. Measured on the
+	 * public registration page of campaign 221: both codes were present, twice each.
+	 *
+	 * `hundered_ms_management_token_webinar` is the per-webinar management token — empty on our
+	 * staging, but set on a configured install, which is exactly why it belongs here rather than
+	 * waiting for a customer to prove it.
+	 *
+	 * The launch kit (4.17.207) is the fourth kind and the same mistake as the agent thread:
+	 * material written FOR the host, not for his visitors. `wi_launch_kit_json` holds the four
+	 * invitation emails and the full teleprompter script; `wi_launch_kit_pending_json` holds the
+	 * facts they are about to be written from, including the host's own request word for word.
+	 * Measured on the public registration page of campaign 286 before this: `wi_launch_kit_json`
+	 * twice in the page source, and with it the "last call" email nobody had sent yet and the
+	 * talk nobody had given yet. Nothing in the shipped participant JavaScript reads either key.
+	 *
+	 * @return array<int,string>
+	 */
+	function wi_private_campaign_field_keys() {
+		return apply_filters(
+			'webinarignition_private_campaign_field_keys',
+			array(
+				'wi_agent_thread_json',
+				'wi_launch_kit_json',
+				'wi_launch_kit_pending_json',
+				'video_sdk_api_key',
+				'video_sdk_secret_key',
+				'video_sdk_token',
+				'hundered_ms_token',
+				'hundered_ms_management_token_webinar',
+				'admin_meeting_code',
+				'attendee_meeting_code',
+				'stripe_secret_key',
+				'twilio_token',
+				'fb_secret',
+				'csv_key',
+				'paid_code',
+				'custom_registration_pages',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_strip_private_campaign_fields' ) ) {
+	/**
+	 * #AS: remove the fields above from a campaign record before it is handed to the browser.
+	 *
+	 * Deliberately a removal list, not an allow list: the participant pages read dozens of fields
+	 * off this record, and an allow list built without measuring every one of them would break the
+	 * registration, the room or the replay. This closes the leak without touching anything the
+	 * journey depends on. Narrowing it to an allow list stays worth doing — separately, measured.
+	 *
+	 * @param object|array|null $record Campaign record as it would go out.
+	 * @return object|array|null Same shape, minus the private fields.
+	 */
+	function wi_strip_private_campaign_fields( $record ) {
+		if ( empty( $record ) ) {
+			return $record;
+		}
+		$keys = wi_private_campaign_field_keys();
+		if ( is_object( $record ) ) {
+			$clone = clone $record;
+			foreach ( $keys as $key ) {
+				if ( isset( $clone->$key ) || property_exists( $clone, $key ) ) {
+					unset( $clone->$key );
+				}
+			}
+			if ( isset( $clone->wi_100ms_language_streams ) ) {
+				$clone->wi_100ms_language_streams = wi_strip_private_stream_codes( $clone->wi_100ms_language_streams );
+			}
+			return $clone;
+		}
+		if ( is_array( $record ) ) {
+			foreach ( $keys as $key ) {
+				unset( $record[ $key ] );
+			}
+			if ( isset( $record['wi_100ms_language_streams'] ) ) {
+				$record['wi_100ms_language_streams'] = wi_strip_private_stream_codes( $record['wi_100ms_language_streams'] );
+			}
+			return $record;
+		}
+		return $record;
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_option_never_autoloads' ) ) {
+	/**
+	 * A campaign record must never ride along on every page view.
+	 *
+	 * `webinarignition_campaign_<id>` is created by `add_option( $name, '' )` — empty. WordPress
+	 * decides the autoload value at that moment, sees a tiny value and says "autoload". The record
+	 * is filled in afterwards by `update_option()`, which does NOT revisit that decision. So a
+	 * campaign that grows to 140 KB keeps being loaded into memory on every single request for the
+	 * rest of its life, admin and participant alike.
+	 *
+	 * Measured on staging before this filter: 6.25 MB of autoloaded options, of which 5.77 MB
+	 * (92.3%) were 68 campaign records. Nothing needs them in bulk — every read in the plugin is
+	 * `get_option( 'webinarignition_campaign_' . $id )` for one known id, and nothing anywhere
+	 * walks `wp_load_alloptions()`.
+	 *
+	 * The filter is WordPress 6.6+; on older cores it simply never fires and the behaviour is
+	 * unchanged. Existing rows are corrected once in `inc/migrations.php`.
+	 *
+	 * @param string|bool|null $autoload Autoload value WordPress has settled on so far.
+	 * @param string           $option   Option name.
+	 * @return string|bool|null False for campaign records, untouched otherwise.
+	 */
+	function wi_campaign_option_never_autoloads( $autoload, $option ) {
+		if ( is_string( $option ) && 0 === strpos( $option, 'webinarignition_campaign_' ) ) {
+			return false;
+		}
+		return $autoload;
+	}
+}
+add_filter( 'wp_default_autoload_value', 'wi_campaign_option_never_autoloads', 10, 2 );
+
+if ( ! function_exists( 'wi_lead_confirmed_option_never_autoloads' ) ) {
+	/**
+	 * The same mistake one row per registrant: a confirmation flag on every page view.
+	 *
+	 * `webinarignition_lead_confirmed_<lead id>` is one boolean per registrant, written by
+	 * `update_option()` on signup and on confirm. WordPress autoloads it, so the set grows by one
+	 * row per registration and is read into memory on every single request for the life of the
+	 * site — including every participant page view, where all but one of the flags are irrelevant.
+	 *
+	 * Measured on this staging before this filter: 748 of the site's 1877 autoloaded options were
+	 * these flags — 26 KB carried into memory on every request, and 174 of them belonged to
+	 * registrants who no longer exist.
+	 *
+	 * Nothing needs them in bulk. All eight read sites are
+	 * `get_option( 'webinarignition_lead_confirmed_' . $lead_id )` for one known registrant
+	 * (thank-you, room, replay, evergreen dispatch, auto mail schedule), and nothing anywhere
+	 * walks `wp_load_alloptions()` for this prefix.
+	 *
+	 * The filter is WordPress 6.6+; on older cores it never fires and behaviour is unchanged.
+	 * Existing rows are corrected once in `inc/migrations.php`.
+	 *
+	 * @param string|bool|null $autoload Autoload value WordPress has settled on so far.
+	 * @param string           $option   Option name.
+	 * @return string|bool|null False for registrant confirmation flags, untouched otherwise.
+	 */
+	function wi_lead_confirmed_option_never_autoloads( $autoload, $option ) {
+		if ( is_string( $option ) && 0 === strpos( $option, 'webinarignition_lead_confirmed_' ) ) {
+			return false;
+		}
+		return $autoload;
+	}
+}
+add_filter( 'wp_default_autoload_value', 'wi_lead_confirmed_option_never_autoloads', 10, 2 );
+
+if ( ! function_exists( 'wi_strip_private_stream_codes' ) ) {
+	/**
+	 * #AS: the same room codes again, one level deeper.
+	 *
+	 * On a multilingual webinar each language stream carries its own `hms_admin_code` /
+	 * `hms_attendee_code`, and the removal list above only unsets top-level keys — so the top-level
+	 * copy went away while the per-language copy kept shipping. Measured on the public registration
+	 * page of campaign 174 after the first fix: field name `admin_meeting_code` 0 hits, the code
+	 * value itself still 2, inside `wi_100ms_language_streams`. Searching for the value rather than
+	 * the field name is what surfaced it.
+	 *
+	 * The label / language_code / room_id stay: they are what a language switcher legitimately
+	 * needs, and a room id without a code is not an entry ticket. The room builds its embed URLs
+	 * server-side (`wi_100ms_get_language_streams_for_embed`), so it never reads these from the
+	 * browser copy.
+	 *
+	 * @param mixed $streams Language stream list as stored on the campaign.
+	 * @return mixed Same shape, minus the join codes.
+	 */
+	function wi_strip_private_stream_codes( $streams ) {
+		if ( ! is_array( $streams ) ) {
+			return $streams;
+		}
+		foreach ( $streams as $index => $stream ) {
+			if ( is_array( $stream ) ) {
+				unset( $stream['hms_admin_code'], $stream['hms_attendee_code'] );
+				$streams[ $index ] = $stream;
+			} elseif ( is_object( $stream ) ) {
+				$stream = clone $stream;
+				unset( $stream->hms_admin_code, $stream->hms_attendee_code );
+				$streams[ $index ] = $stream;
+			}
+		}
+		return $streams;
+	}
+}
+
 function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarData ) {
 	$webinarId = absint( $webinarId );
 	if ( ! $webinarId && ! empty( $rawWebinarData->id ) ) {
@@ -658,7 +950,9 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 	$w = $rawWebinarData;
 
 	if ( ! empty( $w->paid_status ) ) :
-		$paidCode = $w->paid_status === 'paid' ? '&' . urlencode( $w->paid_code ) : '';
+		// paid_code kann bei paid_status='paid' fehlen (Altbestand/Import) — sonst
+		// "Undefined property: stdClass::$paid_code" auf jeder Paid-TY-Seite (gemessen 2026-09-19).
+		$paidCode = ( 'paid' === $w->paid_status && ! empty( $w->paid_code ) ) ? '&' . urlencode( (string) $w->paid_code ) : '';
 	else :
 		$paidCode = '';
 	endif;
@@ -752,7 +1046,11 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 		'skipThankYouPage'          => false, // skip_ty_page setting removed in 4.09.0
 		'useCustomThankYouUrl'      => $useCustomThankYouUrl,
 		'arUrl'                     => function_exists( 'wi_normalize_autoresponder_url' ) ? wi_normalize_autoresponder_url( $w->ar_url ?? '' ) : ( ! empty( $w->ar_url ) ? $w->ar_url : 'none' ),
-		'paidCode'                  => ! empty( $rawWebinarData->paid_code ) ? $rawWebinarData->paid_code : '',
+		// #AS4: the paid code is the access gate (?<code> unlocks a paid webinar), so it only goes to
+		// the browser when the webinar is actually paid — the same condition the server already uses
+		// above and in WebinarignitionPowerupsShortcodes. Free campaigns carry a generated code too;
+		// shipping it on every public registration page handed it out for nothing.
+		'paidCode'                  => ( isset( $w->paid_status ) && 'paid' === $w->paid_status && ! empty( $rawWebinarData->paid_code ) ) ? $rawWebinarData->paid_code : '',
 		'isPaidWebinar'             => isset( $w->paid_status ) && $w->paid_status === 'paid',
 		'isSigningUpWithFB'         => false,
 		'fbUserData'                => array(),
@@ -800,11 +1098,131 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 	}
 	$parsed['gdpr_field_visibility'] = $wi_gdpr_vis;
 	$parsed['webinar_timezone_identifier'] = ! empty( $rawWebinarData->webinar_timezone ) ? (string) $rawWebinarData->webinar_timezone : '';
-	$parsed['eu_tz_identifiers']     = function_exists( 'webinarignition_get_eu_timezone_identifier_list' ) ? webinarignition_get_eu_timezone_identifier_list() : array();
+	$parsed['eu_tz_identifiers']     = function_exists( 'webinarignition_get_privacy_timezone_identifier_list' )
+		? webinarignition_get_privacy_timezone_identifier_list()
+		: ( function_exists( 'webinarignition_get_eu_timezone_identifier_list' ) ? webinarignition_get_eu_timezone_identifier_list() : array() );
+
+	// Ownership (P-A, THEMA-wi-wp-standard-sprache): the set_locale() above armed the campaign
+	// locale for the duration of this data build so the participant-facing JS strings are
+	// translated in the campaign language. Restore here — otherwise the arm stays on the global
+	// stack and leaks the campaign language into the page chrome (measured: <html lang> + theme
+	// followed a later block's campaign language on multi-language pages). The translated strings
+	// above are already captured; this only puts the request locale back.
+	if ( class_exists( 'WebinarignitionManager' ) ) {
+		WebinarignitionManager::webinarignition_restore_locale( $rawWebinarData );
+	}
 
 	return $parsed;
 }
 
+
+/**
+ * WEBINAR-TITEL UND GASTGEBER (Tobias 2026-08-06, Entscheidung): "pruefen dass Host und Titel
+ * gefuellt ist". Beide Werte stehen auf Teilnehmer-Oberflaechen. Leer heisst dort nicht "kein
+ * Name" — es weckt die Platzhalter-Anleitung, die fuer den Gastgeber im Backend gedacht war:
+ * die Danke-Seite schreibt dem Teilnehmer "Host: Your host"
+ * (inc/lp/partials/thank_you_page/ty-ticket-host.php), Bestaetigungsmail und alle fuenf
+ * Erinnerungen schreiben "Hosts:" und dahinter nichts
+ * (inc/class.WebinarignitionEmailManager.php), und wer so eine Kampagne klont, bekommt den
+ * abgebrochenen Satz "Du bist eingeladen, gemeinsam mit" (inc/callback2.php).
+ *
+ * Das Anlegen ist seit 2026-08-05 verriegelt (WI_Capability_Kernel, "WER HAELT DAS WEBINAR").
+ * Diese Funktion ist derselbe Riegel fuer das AENDERN, den es dort noch nicht gab.
+ *
+ * DER RIEGEL GREIFT NUR BEIM TATSAECHLICH GELEERTEN FELD, nicht bei jedem leeren Wert.
+ * Gemessen auf Staging am 2026-08-06: von 209 Kampagnen tragen 6 schon heute keinen Gastgeber
+ * und 2 keinen Titel. Das Uebersichtsformular speichert alle Felder in EINEM Zug — ein Riegel,
+ * der jeden leeren Wert ablehnt, koennte an diesen Kampagnen also keine einzige andere
+ * Einstellung mehr speichern, bis der Name nachgetragen ist. Ob ein Gastgeber dazu gezwungen
+ * wird, ist eine Produktentscheidung und gehoert nicht hierher. Dieser Riegel verhindert nur,
+ * dass NEUE leere Faelle entstehen.
+ *
+ * @param array $posted Posted values keyed like the campaign fields.
+ * @param mixed $stored Stored campaign object. Anything else means nothing can be judged.
+ * @return array<string,string> field key => plain label. Empty array = the save may pass.
+ */
+function wi_required_campaign_identity_emptied( $posted, $stored ) {
+	$emptied = array();
+	if ( ! is_array( $posted ) || ! is_object( $stored ) ) {
+		return $emptied;
+	}
+	// Same msgids the agent already uses for these two fields (humanize_changed_fields in
+	// inc/wi-capability-kernel.php), so no catalog entry is orphaned by adding this.
+	$required = array(
+		'webinarURLName2' => __( 'Webinar title', 'webinar-ignition' ),
+		'webinar_host'    => __( 'Host name', 'webinar-ignition' ),
+	);
+	foreach ( $required as $key => $label ) {
+		// A save that does not carry the field at all is not judged: the dashboard form posts
+		// both every time, but other callers legitimately touch one single setting.
+		//
+		// DERSELBE SCHLUESSEL, DEN DIE SCHREIBSCHLEIFE SCHREIBT (Prueferbefund 2026-08-06):
+		// tool_update_settings() in inc/wi-capability-kernel.php normalisiert jeden Feldnamen
+		// erst mit sanitize_key() und schreibt dann. Ein buchstabengenauer Vergleich liess
+		// darum `Webinar_Host`, `WEBINAR_HOST` und `webinar_host ` durch — nach sanitize_key()
+		// landen alle drei im Feld `webinar_host`, und der Gastgebername einer laufenden
+		// Kampagne war leer. Deshalb wird normalisiert gegen normalisiert verglichen. Nur die
+		// eine Seite zu normalisieren reicht nicht: sanitize_key( 'webinarURLName2' ) ergibt
+		// `webinarurlname2`, das Uebersichtsformular postet aber die Grossschreibung.
+		$needle  = sanitize_key( $key );
+		$carried = false;
+		$new     = '';
+		foreach ( $posted as $posted_key => $posted_value ) {
+			if ( sanitize_key( (string) $posted_key ) !== $needle ) {
+				continue;
+			}
+			// Mehrere Schreibweisen in einem Zug: die Schleife dort schreibt sie der Reihe
+			// nach, der letzte Wert bleibt stehen. Genau den beurteilen wir.
+			$carried = true;
+			$new     = is_scalar( $posted_value ) ? trim( (string) $posted_value ) : '';
+		}
+		if ( ! $carried || '' !== $new ) {
+			continue;
+		}
+		$old = isset( $stored->{$key} ) ? trim( (string) $stored->{$key} ) : '';
+		if ( '' === $old ) {
+			continue;
+		}
+		$emptied[ $key ] = $label;
+	}
+
+	return $emptied;
+}
+
+/**
+ * The one sentence a host reads when wi_required_campaign_identity_emptied() found something.
+ * Shared by the dashboard save and the agent tool so both say the same thing.
+ *
+ * @param array<string,string> $emptied Output of wi_required_campaign_identity_emptied().
+ * @return string
+ */
+function wi_required_campaign_identity_message( $emptied ) {
+	return sprintf(
+		/* translators: %s: comma separated field names, for example "Webinar title, Host name". */
+		__( 'Please fill in: %s. Left empty, your registrants see placeholder text instead of a name on the thank-you page and in every reminder email.', 'webinar-ignition' ),
+		implode( ', ', array_values( (array) $emptied ) )
+	);
+}
+
+/**
+ * One short sentence per offending field, for the line the host reads directly AT the field.
+ * The summary sentence above names the reason once; this one only says which field is meant.
+ *
+ * @param array<string,string> $emptied Output of wi_required_campaign_identity_emptied().
+ * @return array<string,string> field key => sentence.
+ */
+function wi_required_campaign_identity_field_notes( $emptied ) {
+	$notes = array();
+	foreach ( (array) $emptied as $key => $label ) {
+		$notes[ $key ] = sprintf(
+			/* translators: %s: field name, for example "Host name". */
+			__( '%s cannot be empty.', 'webinar-ignition' ),
+			$label
+		);
+	}
+
+	return $notes;
+}
 
 // ARRAY TO OBJECT FUNCTION::
 function webinarignition_array_to_object( $array ) {
@@ -923,7 +1341,7 @@ function webinarignition_cron_exec() {
 	if ( function_exists( 'wi_cron_record_last_run' ) ) {
 		wi_cron_record_last_run();
 	}
-	include WEBINARIGNITION_PATH . 'inc/schedule_notifications.php';
+	include_once WEBINARIGNITION_PATH . 'inc/schedule_notifications.php';
 	if ( function_exists( 'wi_mail_batch_run_due_in_request' ) ) {
 		wi_mail_batch_run_due_in_request();
 	}
@@ -1418,7 +1836,11 @@ function webinarignition_hide_trash_button_in_editor() {
 }
 
 if ( isset( $_GET['page'] ) && $_GET['page'] == 'webinarignition-dashboard' && isset( $_GET['i_confirmed'] ) && ( $_GET['i_confirmed'] == 'true' || $_GET['i_confirmed'] == true ) ) {
-	update_option( 'wi_optin_confirmed', true );
+	if ( function_exists( 'wi_optin_pending_ui_dismiss' ) ) {
+		wi_optin_pending_ui_dismiss();
+	} else {
+		update_option( 'wi_optin_confirmed', true );
+	}
 }
 
 if ( isset( $_GET['page'] ) && $_GET['page'] == 'webinarignition-dashboard' && isset( $_GET['wi_support_confirmed'] ) && ( $_GET['wi_support_confirmed'] == 'true' || $_GET['wi_support_confirmed'] == true ) ) {
@@ -1551,32 +1973,32 @@ function wi_format_duration( $minutes ) {
 	$prefix  = substr( $locale, 0, 2 );
 
 	$cjk_min = array(
-		'ja'    => "å",
-		'ja_JP' => "å",
-		'zh_CN' => "åé",
-		'zh_TW' => "åé",
-		'zh_HK' => "åé",
-		'ko'    => "ë¶",
-		'ko_KR' => "ë¶",
+		'ja'    => "分",
+		'ja_JP' => "分",
+		'zh_CN' => "分钟",
+		'zh_TW' => "分鐘",
+		'zh_HK' => "分鐘",
+		'ko'    => "분",
+		'ko_KR' => "분",
 	);
 	$cjk_h = array(
-		'ja'    => "æé",
-		'ja_JP' => "æé",
-		'zh_CN' => "å°æ¶",
-		'zh_TW' => "å°æ",
-		'zh_HK' => "å°æ",
-		'ko'    => "ìê°",
-		'ko_KR' => "ìê°",
+		'ja'    => "時間",
+		'ja_JP' => "時間",
+		'zh_CN' => "小时",
+		'zh_TW' => "小時",
+		'zh_HK' => "小時",
+		'ko'    => "시간",
+		'ko_KR' => "시간",
 	);
 	$pfx_min = array(
-		'ja' => "å",
-		'zh' => "åé",
-		'ko' => "ë¶",
+		'ja' => "分",
+		'zh' => "分钟",
+		'ko' => "분",
 	);
 	$pfx_h = array(
-		'ja' => "æé",
-		'zh' => "å°æ¶",
-		'ko' => "ìê°",
+		'ja' => "時間",
+		'zh' => "小时",
+		'ko' => "시간",
 	);
 
 	$min_unit = isset( $cjk_min[ $locale ] ) ? $cjk_min[ $locale ] : ( isset( $pfx_min[ $prefix ] ) ? $pfx_min[ $prefix ] : null );
@@ -1680,6 +2102,13 @@ function wi_enqueue_registrant_tz_i18n( $webinar_data = null ) {
 			'searchTimezone' => __( 'Search timezone', 'webinar-ignition' ),
 		)
 	);
+
+	// Ownership (P-A, THEMA-wi-wp-standard-sprache): the set_locale() above armed the campaign
+	// locale only to translate these two registrant-facing strings. Restore right after the
+	// localization so the arm cannot leak into the surrounding page chrome.
+	if ( class_exists( 'WebinarignitionManager' ) && is_object( $webinar_data ) ) {
+		WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+	}
 }
 
 /**
@@ -1742,10 +2171,14 @@ function wi_lead_participant_tz_iana_from_field( $raw ) {
 /**
  * Whether the participant chose a TZ different from browser-detected at registration.
  *
+ * Different name but same UTC offset is no difference the participant can see, so it does
+ * not count — same rule as WiEventSchedule::tz_offsets_differ().
+ *
  * @param object|array|null $lead Lead row.
+ * @param int|null          $ts   Event moment for the offset comparison; null = now.
  * @return bool
  */
-function wi_lead_tz_differs_discovered_from_chosen( $lead ) {
+function wi_lead_tz_differs_discovered_from_chosen( $lead, $ts = null ) {
 	if ( is_array( $lead ) ) {
 		$lead = (object) $lead;
 	}
@@ -1759,6 +2192,9 @@ function wi_lead_tz_differs_discovered_from_chosen( $lead ) {
 	$discovered = wi_lead_participant_tz_iana_from_field( isset( $lead->lead_browser_and_os ) ? $lead->lead_browser_and_os : '' );
 	if ( '' === $discovered ) {
 		return false;
+	}
+	if ( class_exists( 'WiEventSchedule' ) ) {
+		return WiEventSchedule::tz_offsets_differ( $chosen, $discovered, $ts );
 	}
 	return $chosen !== $discovered;
 }
@@ -1788,19 +2224,21 @@ function wi_mail_participant_tz_label_for_lead( $lead ) {
  * HTML block for mail {DATE}: duration line, optional " · TZ" when chosen ≠ discovered.
  *
  * @param object|array|null $lead Lead row.
- * @param object|null       $webinar_data Campaign row (unused; signature parity).
+ * @param object|null       $webinar_data Campaign row; supplies the moment for the offset check.
  * @param string            $duration_txt Escaped duration text (e.g. "⏱︎ 46 Min.").
  * @return string Empty or "<br>46 Min." or "<br>46 Min. · Berlin, Europe (UTC+2)".
  */
 function wi_mail_date_duration_tz_block( $lead, $webinar_data, $duration_txt ) {
-	unset( $webinar_data );
+	$wi_event_ts = ( ! empty( $webinar_data ) && is_object( $webinar_data ) && class_exists( 'WiEventSchedule' ) )
+		? WiEventSchedule::participant_event_ts( $webinar_data, is_object( $lead ) ? $lead : null )
+		: null;
 	$duration_txt = trim( (string) $duration_txt );
 	if ( '' === $duration_txt ) {
 		return '';
 	}
 	// Inline suffix — no leading <br> (callers put <br> before the calendar link).
 	$suffix = ' · ' . $duration_txt;
-	if ( ! wi_lead_tz_differs_discovered_from_chosen( $lead ) ) {
+	if ( ! wi_lead_tz_differs_discovered_from_chosen( $lead, $wi_event_ts ) ) {
 		return $suffix;
 	}
 	$label = wi_mail_participant_tz_label_for_lead( $lead );
@@ -1833,6 +2271,272 @@ function wi_mail_date_calendar_html_block( $datetime_line, $calendar_url_html, $
 		return $line;
 	}
 	return $line . '<br><br>' . $cal;
+}
+
+/**
+ * Calendar anchor for the {CALENDAR} / {CALENDAR:Label} merge-tags.
+ *
+ * Reuses the href the caller already built (a full <a> anchor, e.g. the mail {DATE} calendar
+ * block) or accepts a bare URL. With an explicit label it returns the same button look as the
+ * mail {DATE} calendar block; without one it hands the given HTML through unchanged.
+ *
+ * @param string $calendar_html Calendar <a> anchor or URL ('' = no calendar).
+ * @param string $label         Optional custom link label.
+ * @return string
+ */
+function wi_mail_calendar_anchor_with_label( $calendar_html, $label ) {
+	$calendar_html = trim( (string) $calendar_html );
+	$label         = trim( (string) $label );
+	if ( '' === $calendar_html ) {
+		return '';
+	}
+	if ( preg_match( '/href="([^"]+)"/', $calendar_html, $m ) ) {
+		$url = esc_url_raw( $m[1] );
+	} elseif ( false !== strpos( $calendar_html, 'http' ) ) {
+		$url = esc_url_raw( $calendar_html );
+	} else {
+		return $calendar_html;
+	}
+	if ( '' === $label ) {
+		return $calendar_html;
+	}
+	return '<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="' . esc_url_raw( $url ) . '" class="small button wiButton wiButton-info wiButton-block" target="_blank">' . esc_html( $label ) . '</a>';
+}
+
+/**
+ * Canonical calendar <a> anchor for the new {CALENDAR} tag (participant journey label).
+ *
+ * Same look as the calendar block the legacy mail {DATE} replacement builds, generated from
+ * the campaign + lead so call sites without an already-built $wi_calendar_url (plain fields,
+ * evergreen args) get an identical anchor. Never used to change {DATE} itself.
+ *
+ * @param object      $webinar_data Campaign data object.
+ * @param string|int  $ics_lid      Lead id/hash for the calendar link.
+ * @return string Empty when the campaign has no permalink.
+ */
+function wi_mail_calendar_anchor( $webinar_data, $ics_lid ) {
+	if ( ! is_object( $webinar_data ) || ! method_exists( 'WebinarignitionManager', 'webinarignition_get_permalink' ) ) {
+		return '';
+	}
+	$base = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+	if ( '' === (string) $base ) {
+		return '';
+	}
+	$url = add_query_arg(
+		array(
+			'googlecalendar' => '1',
+			'lid'            => (string) $ics_lid,
+		),
+		$base
+	);
+	$label = '';
+	if ( function_exists( 'webinarignition_display' ) ) {
+		ob_start();
+		webinarignition_display(
+			isset( $webinar_data->ty_calendar_google ) ? $webinar_data->ty_calendar_google : '',
+			_x( 'Add to Google Calendar', 'user_journey', 'webinar-ignition' )
+		);
+		$label = (string) ob_get_clean();
+	}
+	if ( '' === trim( $label ) ) {
+		$label = esc_html__( 'Add to Google Calendar', 'webinar-ignition' );
+	}
+	return '<a style="color: rgba(102, 102, 102, 1); text-decoration: underline" href="' . esc_url_raw( $url ) . '" class="small button wiButton wiButton-info wiButton-block" target="_blank">' . trim( $label ) . '</a>';
+}
+
+/**
+ * Participant timezone label for the new {TZ} tag (lead TZ, fallback campaign TZ).
+ *
+ * Uses the same participant label as the rest of the journey ("Berlin, Europe (UTC+2)"); falls
+ * back to the IANA name, then to the raw value, then to the WP default timezone.
+ *
+ * @param object|null $webinar_data Campaign data object.
+ * @param object|null $lead         Lead row.
+ * @return string
+ */
+function wi_mail_datetime_tz_label( $webinar_data, $lead = null ) {
+	$iana = '';
+	if ( is_object( $lead ) && ! empty( $lead->lead_timezone ) ) {
+		$iana = function_exists( 'wi_lead_participant_tz_iana_from_field' )
+			? wi_lead_participant_tz_iana_from_field( (string) $lead->lead_timezone )
+			: (string) $lead->lead_timezone;
+	}
+	if ( '' === $iana && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_timezone ) ) {
+		$iana = function_exists( 'wi_lead_participant_tz_iana_from_field' )
+			? wi_lead_participant_tz_iana_from_field( (string) $webinar_data->webinar_timezone )
+			: (string) $webinar_data->webinar_timezone;
+	}
+	if ( '' !== $iana ) {
+		$label = function_exists( 'wi_participant_timezone_display_label' ) ? wi_participant_timezone_display_label( $iana ) : '';
+		return '' !== (string) $label ? (string) $label : $iana;
+	}
+	if ( is_object( $webinar_data ) && ! empty( $webinar_data->webinar_timezone ) ) {
+		return (string) $webinar_data->webinar_timezone;
+	}
+	return wp_timezone_string();
+}
+
+/**
+ * New datetime merge-tags {DATE_ONLY}, {TIME}, {TZ}, {CALENDAR} / {CALENDAR:Label}.
+ *
+ * Additive (Tobias 2026-09-15): the legacy {DATE} tag is NEVER touched here — callers keep
+ * their existing {DATE} replacement so it stays byte-identical (§45). This is the one central
+ * place that defines what each tag renders; call sites only feed the pieces they already
+ * computed for {DATE}. A missing/empty ctx key renders empty so a leftover tag never reaches a
+ * participant literally.
+ *
+ * @param string $text Text that may contain the new tags.
+ * @param array  $ctx  Keys: date, time, tz, calendar. Optional 'plain' => true (SMS/TXT):
+ *                     {CALENDAR:Label} reduziert sich auf die nackte URL statt HTML-Anker.
+ * @return string
+ */
+function wi_mail_apply_datetime_tags( $text, $ctx ) {
+	$text = (string) $text;
+	if ( '' === $text || false === strpos( $text, '{' ) ) {
+		return $text;
+	}
+	$ctx   = is_array( $ctx ) ? $ctx : array();
+	$date  = isset( $ctx['date'] ) ? (string) $ctx['date'] : '';
+	$time  = isset( $ctx['time'] ) ? (string) $ctx['time'] : '';
+	$tz    = isset( $ctx['tz'] ) ? (string) $ctx['tz'] : '';
+	$cal   = isset( $ctx['calendar'] ) ? (string) $ctx['calendar'] : '';
+	$plain = ! empty( $ctx['plain'] ); // SMS/TXT: kein HTML-Anker.
+	// {CALENDAR:Label} first (needs its own callback), then the bare tags.
+	$text = (string) preg_replace_callback(
+		'/\{CALENDAR\s*:\s*([^{}]*)\}/u',
+		function ( $m ) use ( $cal, $plain ) {
+			$label = isset( $m[1] ) ? trim( $m[1] ) : '';
+			if ( $plain ) {
+				// SMS/TXT (Pruefer 2026-09-15): die Label-Form reduziert sich auf die nackte
+				// URL — exakt das, was {CALENDAR} rendert; nie Markup in einem TXT-Body.
+				return $cal;
+			}
+			return wi_mail_calendar_anchor_with_label( $cal, $label );
+		},
+		$text
+	);
+	return str_replace( array( '{DATE_ONLY}', '{TIME}', '{TZ}', '{CALENDAR}' ), array( $date, $time, $tz, $cal ), $text );
+}
+
+/**
+ * Single source of truth for the "Insert Placeholder" dropdown in every WI editor.
+ *
+ * Grouped structure (Tobias 2026-09-15): Mail editor, notification editors, live CTA
+ * editor/console and the frontend console all build their placeholder dropdown from this
+ * function, so the shared date tags {DATE_ONLY}, {TIME}, {TZ}, {CALENDAR} / {CALENDAR:Label}
+ * appear everywhere without per-editor copies. Group items carry `menu` (no `value`, they
+ * open a flyout), leaf items carry `value` — the shape TinyMCE 4 ListBox renders as nested
+ * submenus and wi-rich-text-lite renders as <optgroup>/<option>.
+ *
+ * $context exists because of Tobias' 2026-09-15 decision: the "Date & time" tags describe
+ * the webinar *before* it starts and therefore belong only in the mail/notification editors.
+ * In in-webinar CTAs they are not offered at all ("im webinar macht es keinen sinn"). For
+ * `$context === 'cta'` the whole mail-only group is omitted server-side; the group is marked
+ * `mail_only` in every other context so JS CTA readers (which share one dashboard payload
+ * with the mail editors) can filter it client-side too.
+ *
+ * @see wi_mail_apply_datetime_tags() for what each date tag renders.
+ *
+ * @param object|null $webinar  Campaign data; ar_fields_order drives the Participant group.
+ * @param string      $context  Editor context: 'mail' (default) or 'cta'.
+ * @return array
+ */
+function wi_merge_tag_dropdown_items( $webinar = null, $context = 'mail' ) {
+	$items = array();
+
+	// Date & time — mail-only (Tobias 2026-09-15): the group is skipped entirely in CTA
+	// context; elsewhere it carries `mail_only => true` so the JS CTA readers can filter it.
+	if ( 'cta' !== $context ) {
+		$items[] = array(
+			'text'      => __( 'Date & time', 'webinar-ignition' ),
+			'mail_only' => true,
+			'menu'      => array(
+				array( 'text' => __( 'Date (full)', 'webinar-ignition' ), 'value' => '{DATE}' ),
+				array( 'text' => __( 'Date only', 'webinar-ignition' ), 'value' => '{DATE_ONLY}' ),
+				array( 'text' => __( 'Time', 'webinar-ignition' ), 'value' => '{TIME}' ),
+				array( 'text' => __( 'Time zone', 'webinar-ignition' ), 'value' => '{TZ}' ),
+				array( 'text' => __( 'Calendar link', 'webinar-ignition' ), 'value' => '{CALENDAR}' ),
+				array( 'text' => __( 'Calendar link (custom label)', 'webinar-ignition' ), 'value' => '{CALENDAR:' . __( 'Add to calendar', 'webinar-ignition' ) . '}' ),
+			),
+		);
+	}
+
+	$items[] = array(
+		'text' => __( 'Join & links', 'webinar-ignition' ),
+		'menu' => array(
+			array( 'text' => __( 'Webinar join button', 'webinar-ignition' ), 'value' => '{LINK}' ),
+			array( 'text' => __( 'Join button (custom label)', 'webinar-ignition' ), 'value' => '{LINK:Join now}' ),
+			array( 'text' => __( 'Webinar URL', 'webinar-ignition' ), 'value' => '{WEBINARURL}' ),
+			array( 'text' => __( 'Webinar Description', 'webinar-ignition' ), 'value' => '{WEBINARDESC}' ),
+		),
+	);
+
+	$items[] = array(
+		'text' => __( 'Webinar', 'webinar-ignition' ),
+		'menu' => array(
+			array( 'text' => __( 'Title', 'webinar-ignition' ), 'value' => '{TITLE}' ),
+			array( 'text' => __( 'Host', 'webinar-ignition' ), 'value' => '{HOST}' ),
+		),
+	);
+	// Participant group: {FULLNAME} was always offered before (it sat in the flat base list),
+	// so it stays regardless — plus the registration fields the campaign actually has. Without
+	// a campaign object the historic console fallback set is kept (no silent tag removal, §45).
+	$participant = array(
+		array( 'text' => __( 'Full Name', 'webinar-ignition' ), 'value' => '{FULLNAME}' ),
+	);
+	if ( is_object( $webinar ) && ! empty( $webinar->ar_fields_order ) && is_array( $webinar->ar_fields_order ) ) {
+		foreach ( $webinar->ar_fields_order as $_field ) {
+			switch ( $_field ) {
+				case 'ar_name':
+					$participant[] = array( 'text' => __( 'First Name', 'webinar-ignition' ), 'value' => '{FIRSTNAME}' );
+					break;
+				case 'ar_lname':
+					$participant[] = array( 'text' => __( 'Last Name', 'webinar-ignition' ), 'value' => '{LASTNAME}' );
+					break;
+				case 'ar_email':
+					$participant[] = array( 'text' => __( 'Email Address', 'webinar-ignition' ), 'value' => '{EMAIL}' );
+					break;
+				case 'ar_phone':
+					$participant[] = array( 'text' => __( 'Phone No', 'webinar-ignition' ), 'value' => '{PHONENUM}' );
+					break;
+				case 'ar_salutation':
+					$participant[] = array( 'text' => __( 'Title/Salutation', 'webinar-ignition' ), 'value' => '{SALUTATION}' );
+					break;
+				case 'ar_reason':
+					$participant[] = array( 'text' => __( 'Participation Reason', 'webinar-ignition' ), 'value' => '{REASON}' );
+					break;
+				case 'ar_custom_1':
+				case 'ar_custom_2':
+				case 'ar_custom_3':
+				case 'ar_custom_4':
+				case 'ar_custom_5':
+				case 'ar_custom_6':
+				case 'ar_custom_7':
+				case 'ar_custom_15':
+				case 'ar_custom_16':
+				case 'ar_custom_17':
+				case 'ar_custom_18':
+					$index = str_replace( 'ar_custom_', '', $_field );
+					/* translators: %s: custom field number */
+					$participant[] = array( 'text' => sprintf( __( 'Custom Field %s', 'webinar-ignition' ), $index ), 'value' => '{CUSTOM' . $index . '}' );
+					break;
+				default:
+					break;
+			}
+		}
+	} elseif ( ! is_object( $webinar ) ) {
+		$participant[] = array( 'text' => __( 'First Name', 'webinar-ignition' ), 'value' => '{FIRSTNAME}' );
+		$participant[] = array( 'text' => __( 'Last Name', 'webinar-ignition' ), 'value' => '{LASTNAME}' );
+		$participant[] = array( 'text' => __( 'Email Address', 'webinar-ignition' ), 'value' => '{EMAIL}' );
+		$participant[] = array( 'text' => __( 'Phone No', 'webinar-ignition' ), 'value' => '{PHONENUM}' );
+		$participant[] = array( 'text' => __( 'Title/Salutation', 'webinar-ignition' ), 'value' => '{SALUTATION}' );
+		$participant[] = array( 'text' => __( 'Participation Reason', 'webinar-ignition' ), 'value' => '{REASON}' );
+	}
+	$items[] = array(
+		'text' => __( 'Participant', 'webinar-ignition' ),
+		'menu' => $participant,
+	);
+	return $items;
 }
 
 /**
@@ -3101,3 +3805,260 @@ function wi_email_signature_image_send_to_editor( $html, $id, $caption, $title, 
 	return $image ? $image : $html;
 }
 add_filter( 'image_send_to_editor', 'wi_email_signature_image_send_to_editor', 10, 8 );
+
+if ( ! function_exists( 'wi_durable_mark_get' ) ) {
+	/**
+	 * #A1451: an expiring mark that survives an object-cache flush.
+	 *
+	 * Same idea as wi_mail_cron_log_state_already_written() in schedule_email_live.php, but with
+	 * the plain get/set/delete shape of the transient API so a call site only swaps the function
+	 * name. On a site with a persistent object cache (Redis — the Cloudways and Kinsta default) a
+	 * transient WITH an expiry is stored ONLY in that cache: measured on staging, get_transient()
+	 * returned the mark while wp_options held no row at all. Every flush (deploy, plugin update,
+	 * cache purge) therefore drops it.
+	 *
+	 * For a cache that is fine — it is rebuilt. For a mark that guards a side effect it is not:
+	 * the four call sites moved over here each pay for a lost mark with a duplicate mail, a
+	 * duplicate integration hook, a duplicate webinar, or a banner the host never sees again.
+	 *
+	 * An option is read through the object cache just the same, but falls back to the database
+	 * row, so a flush costs one query instead of a wrong side effect. Autoload stays off — none of
+	 * these are needed on a front-end request.
+	 *
+	 * @param string $key Mark name (unchanged from the transient key it replaces).
+	 * @return mixed Stored value, or false when absent or expired.
+	 */
+	function wi_durable_mark_get( $key ) {
+		$key = (string) $key;
+		if ( '' === $key ) {
+			return false;
+		}
+		$row = get_option( $key, null );
+		if ( ! is_array( $row ) || ! isset( $row['exp'] ) ) {
+			// Upgrade window: a mark set as a transient before this release is still honoured,
+			// so the release itself cannot cause the very duplicate this guard exists to stop.
+			return get_transient( $key );
+		}
+		if ( (int) $row['exp'] > 0 && time() >= (int) $row['exp'] ) {
+			delete_option( $key );
+			return false;
+		}
+		return isset( $row['v'] ) ? $row['v'] : true;
+	}
+}
+
+if ( ! function_exists( 'wi_durable_mark_set' ) ) {
+	/**
+	 * Store an expiring mark that survives a cache flush. See wi_durable_mark_get().
+	 *
+	 * @param string $key   Mark name.
+	 * @param mixed  $value Value to remember (true when the mark itself is the information).
+	 * @param int    $ttl   Seconds until the mark expires (0 = no expiry).
+	 * @return void
+	 */
+	function wi_durable_mark_set( $key, $value = true, $ttl = 0 ) {
+		$key = (string) $key;
+		if ( '' === $key ) {
+			return;
+		}
+		$ttl = (int) $ttl;
+		update_option(
+			$key,
+			array(
+				'v'   => $value,
+				'exp' => $ttl > 0 ? time() + $ttl : 0,
+			),
+			false
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_durable_mark_delete' ) ) {
+	/**
+	 * Remove an expiring mark. See wi_durable_mark_get().
+	 *
+	 * @param string $key Mark name.
+	 * @return void
+	 */
+	function wi_durable_mark_delete( $key ) {
+		$key = (string) $key;
+		if ( '' === $key ) {
+			return;
+		}
+		delete_option( $key );
+		// The legacy transient of the same name may still exist during the upgrade window.
+		delete_transient( $key );
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Saving a campaign merges into what is stored — it does not replace it.
+//
+// Why (measured 2026-08-27, customer site webinar.campfiremarketing.de, campaign 22): the save
+// path rebuilt the whole campaign object from $_POST and wrote it over the option row. Every
+// field the form did not carry was gone in one write. Three hand-kept "restore this key"
+// lists had grown in inc/callback2.php, one per incident — and all three only fire when the
+// key is MISSING. Campaign 22 lost all six mail templates with the keys PRESENT and empty,
+// so none of them caught it. The default was the defect: these helpers turn it around.
+// ---------------------------------------------------------------------------------------------
+
+if ( ! function_exists( 'wi_campaign_declared_form_scope' ) ) {
+	/**
+	 * Field names the submitted editApp form actually rendered.
+	 *
+	 * The browser sends this list with every save (`wi_form_fields`, `wi_form_checkboxes`).
+	 * Only a name on that list may be emptied by the save; anything else keeps what is stored,
+	 * because the host never had it in front of them and cannot have meant to clear it.
+	 *
+	 * @param string $raw Comma separated field names as posted.
+	 * @return string[] Unique field names, array brackets removed.
+	 */
+	function wi_campaign_declared_form_scope( $raw ) {
+		$raw = is_string( $raw ) ? $raw : '';
+		if ( '' === $raw ) {
+			return array();
+		}
+		$names = array();
+		foreach ( explode( ',', $raw ) as $name ) {
+			$name = trim( (string) $name );
+			if ( '[]' === substr( $name, -2 ) ) {
+				$name = substr( $name, 0, -2 );
+			}
+			$name = preg_replace( '/[^A-Za-z0-9_\-]/', '', $name );
+			if ( '' !== $name ) {
+				$names[ $name ] = true;
+			}
+		}
+		return array_keys( $names );
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_value_is_blank' ) ) {
+	/**
+	 * Whether a stored campaign value carries nothing a reader would see.
+	 *
+	 * An editor left alone often holds `<p></p>` or a non-breaking space; that counts as blank.
+	 * A body that holds only an image or an embed does not — there is content, just no words.
+	 *
+	 * @param mixed $value Stored or incoming value.
+	 * @return bool
+	 */
+	function wi_campaign_value_is_blank( $value ) {
+		if ( is_array( $value ) ) {
+			return empty( $value );
+		}
+		if ( ! is_string( $value ) ) {
+			return ( '' === (string) $value );
+		}
+		if ( preg_match( '/<(img|iframe|video|source|table|hr)\b/i', $value ) ) {
+			return false;
+		}
+		$text = str_replace( array( '&nbsp;', "\xc2\xa0" ), ' ', wp_strip_all_tags( $value ) );
+		return ( '' === trim( $text ) );
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_content_guard_keys' ) ) {
+	/**
+	 * Campaign fields that hold the host's own wording.
+	 *
+	 * A save may fill or change these freely. Turning one from filled to blank is a deletion,
+	 * and a deletion gets asked about once instead of happening quietly — see
+	 * wi_campaign_merge_form_save().
+	 *
+	 * @return string[]
+	 */
+	function wi_campaign_content_guard_keys() {
+		$keys = array();
+		if ( function_exists( 'wi_campaign_meta_html_body_keys' ) ) {
+			$keys = array_merge( $keys, wi_campaign_meta_html_body_keys() );
+		}
+		if ( function_exists( 'wi_campaign_meta_textarea_keys' ) ) {
+			$keys = array_merge( $keys, wi_campaign_meta_textarea_keys() );
+		}
+		$keys = array_merge(
+			$keys,
+			array(
+				'lp_main_headline',
+				'lp_webinar_subheadline',
+				'cd_headline',
+				'webinar_desc',
+				'webinar_host',
+				'lp_metashare_title',
+				// Not wording, but it decides which mail template renders. Campaign 22 lost this
+				// one together with the texts, which would have flipped every mail back to the
+				// legacy layout even after the texts came back.
+				'templates_version',
+			)
+		);
+		/**
+		 * Filter the fields protected against a silent clear on save.
+		 *
+		 * @param string[] $keys Field names.
+		 */
+		return array_values( array_unique( array_filter( (array) apply_filters( 'wi_campaign_content_guard_keys', $keys ) ) ) );
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_merge_form_save' ) ) {
+	/**
+	 * Merge one editApp submit into the stored campaign.
+	 *
+	 * Order of precedence, highest first:
+	 *   1. what the browser actually sent,
+	 *   2. a rendered checkbox that was not sent — that is a deliberate "off",
+	 *   3. what is already stored.
+	 *
+	 * Without a declared scope (a stale cached page, or a caller that is not editApp) the
+	 * function returns the submit untouched, so nothing behaves differently than before.
+	 *
+	 * @param object   $posted     Object built from the submit.
+	 * @param object   $stored     Campaign as it stands in the database.
+	 * @param string[] $declared   Field names the form rendered.
+	 * @param string[] $checkboxes Field names rendered as checkboxes.
+	 * @param bool     $allow_clear Host confirmed the clear on the previous attempt.
+	 * @return array{object:object,kept:string[]} Merged object and the fields kept against a blank.
+	 */
+	function wi_campaign_merge_form_save( $posted, $stored, $declared, $checkboxes = array(), $allow_clear = false ) {
+		$result = array(
+			'object' => $posted,
+			'kept'   => array(),
+		);
+		if ( ! is_object( $posted ) || ! is_object( $stored ) || empty( $declared ) ) {
+			return $result;
+		}
+
+		$merged = new stdClass();
+		foreach ( get_object_vars( $stored ) as $key => $value ) {
+			$merged->{$key} = $value;
+		}
+		foreach ( get_object_vars( $posted ) as $key => $value ) {
+			$merged->{$key} = $value;
+		}
+		foreach ( (array) $checkboxes as $checkbox ) {
+			if ( ! property_exists( $posted, $checkbox ) ) {
+				$merged->{$checkbox} = '';
+			}
+		}
+
+		// The submit envelope is not campaign data. Older campaigns carry it from the years
+		// before it was stripped, and it must not travel back in through the stored blob.
+		foreach ( array( 'security', 'action', 'wi_form_fields', 'wi_form_checkboxes', 'wi_allow_clear' ) as $envelope_key ) {
+			unset( $merged->{$envelope_key} );
+		}
+
+		if ( ! $allow_clear ) {
+			foreach ( wi_campaign_content_guard_keys() as $key ) {
+				$was = property_exists( $stored, $key ) ? $stored->{$key} : '';
+				$now = property_exists( $merged, $key ) ? $merged->{$key} : '';
+				if ( ! wi_campaign_value_is_blank( $was ) && wi_campaign_value_is_blank( $now ) ) {
+					$merged->{$key} = $was;
+					$result['kept'][] = $key;
+				}
+			}
+		}
+
+		$result['object'] = $merged;
+		return $result;
+	}
+}

@@ -22,23 +22,30 @@ if ( ! function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
 		if ( $post_id <= 0 ) {
 			return 0;
 		}
-		global $wpdb;
-		$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
-		);
-		foreach ( (array) $rows as $option_name ) {
-			$data = get_option( $option_name );
-			if ( is_array( $data ) ) {
-				$data = json_decode( wp_json_encode( $data ), false );
-			}
-			if ( ! is_object( $data ) || empty( $data->custom_thankyou_page ) ) {
-				continue;
-			}
-			if ( (int) $data->custom_thankyou_page === $post_id ) {
-				return isset( $data->id ) ? (int) $data->id : (int) str_replace( 'webinarignition_campaign_', '', $option_name );
+		// #A1133 P1: build reverse map once per request (was LIKE+loop per permalink).
+		static $map = null;
+		if ( null === $map ) {
+			$map = array();
+			global $wpdb;
+			$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+			);
+			foreach ( (array) $rows as $option_name ) {
+				$data = get_option( $option_name );
+				if ( is_array( $data ) ) {
+					$data = json_decode( wp_json_encode( $data ), false );
+				}
+				if ( ! is_object( $data ) || empty( $data->custom_thankyou_page ) ) {
+					continue;
+				}
+				$ty_id = (int) $data->custom_thankyou_page;
+				if ( $ty_id <= 0 || isset( $map[ $ty_id ] ) ) {
+					continue;
+				}
+				$map[ $ty_id ] = isset( $data->id ) ? (int) $data->id : (int) str_replace( 'webinarignition_campaign_', '', $option_name );
 			}
 		}
-		return 0;
+		return isset( $map[ $post_id ] ) ? (int) $map[ $post_id ] : 0;
 	}
 }
 

@@ -55,8 +55,30 @@ function wi_date_difference(  $date_1, $date_2, $difference_in = 'days'  ) {
 }
 
 // --------------------------------------------------------------------------------------
-function webinarignition_dashboard() {
-    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
+/**
+ * Dashboard redirects that must run BEFORE the admin <head> is rendered.
+ *
+ * The render callback `webinarignition_dashboard()` runs after headers are already sent,
+ * so calling wp_safe_redirect() there produced "headers already sent" warnings and a blank
+ * page. These two redirects therefore run on `load-toplevel_page_webinarignition-dashboard`,
+ * like the siblings in inc/menu.php (wi_redirect_legacy_webinars_dashboard_param and
+ * wi_redirect_missing_campaign_dashboard already cover the `webinars` legacy param and the
+ * missing-campaign case here).
+ *
+ * Priority 5 preserves the original order: webinars-param (menu.php, 0) → this (5) →
+ * missing-campaign (menu.php, 10).
+ *
+ * @return void
+ */
+function wi_redirect_dashboard_pre_render() {
+    if ( !current_user_can( 'edit_posts' ) ) {
+        return;
+    }
+    if ( empty( $_GET['page'] ) || 'webinarignition-dashboard' !== $_GET['page'] ) {
+        return;
+    }
+    // (a) Explicit id=0 → point at the newest campaign, or the plain list when none exists
+    // yet. The target always carries a real id (or none), so id=0 never re-triggers itself.
     if ( isset( $_GET['id'] ) && 0 === absint( $_GET['id'] ) ) {
         global $wpdb;
         $_wi_table = $wpdb->prefix . 'webinarignition';
@@ -68,21 +90,23 @@ function webinarignition_dashboard() {
         wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
         exit;
     }
-    $create = ( isset( $_GET['create'] ) ? sanitize_text_field( wp_unslash( $_GET['create'] ) ) : null );
-    // Sanitize as plain text
-    if ( isset( $_GET['webinars'] ) && !isset( $_GET['id'] ) && !isset( $_GET['create'] ) ) {
-        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
+    // (c) After a downgrade the host can have published webinars in several languages while
+    // the free tier allows one. Asking politely in a banner does not work — the banner gets
+    // ignored and everything stays published. So the settings stay shut until he has picked
+    // the language he keeps. The list itself stays reachable, because that is where he picks.
+    // Target has no id/create, so it never re-triggers (no redirect loop).
+    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
+    if ( ($id > 0 || isset( $_GET['create'] )) && function_exists( 'wi_free_language_decision_pending' ) && wi_free_language_decision_pending() ) {
+        wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard&wi_lang_choice=1' ) );
         exit;
     }
-    if ( $id > 0 ) {
-        global $wpdb;
-        $_wi_table = $wpdb->prefix . 'webinarignition';
-        $_wi_row_id = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$_wi_table} WHERE ID = %d LIMIT 1", $id ) );
-        if ( !$_wi_row_id ) {
-            wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
-            exit;
-        }
-    }
+}
+
+add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_redirect_dashboard_pre_render', 5 );
+function webinarignition_dashboard() {
+    $id = ( isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0 );
+    $create = ( isset( $_GET['create'] ) ? sanitize_text_field( wp_unslash( $_GET['create'] ) ) : null );
+    // Sanitize as plain text
     // fix :: notice on outdated PHP version
     // --------------------------------------------------------------------------------------
     webinarIgnition_dbug();
@@ -92,13 +116,22 @@ function webinarignition_dashboard() {
         $wi_dashboard_locale_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $id );
         if ( !empty( $wi_dashboard_locale_webinar ) ) {
             WebinarignitionManager::webinarignition_arm_admin_dashboard_locale( $wi_dashboard_locale_webinar );
+            // #0ß 2026-07-28 — Admin pages are never page-cached, so resolve the host
+            // Gravatar verdict here, on the same $webinar_data object the registration
+            // page reads, before a participant's first (cacheable) page render can lock
+            // in the "no photo yet" state. webinarignition_get_host_image_url() with
+            // verified_only=true reuses an already-stored verdict / only schedules the
+            // existing one-off cron check — no synchronous network call happens here.
+            if ( function_exists( 'webinarignition_get_host_image_url' ) ) {
+                webinarignition_get_host_image_url( $wi_dashboard_locale_webinar, true );
+            }
         }
     }
     // Universal Variables
     $sitePath = WEBINARIGNITION_URL;
     // UI FRAMEWORK
     include 'ui-core.php';
-    include 'ui-com2.php';
+    include wi_premium_path( 'UI/ui-com2.php' );
     // The whole code of js-core.php is transferred to webinarignition-admin-dashboard.php File
     //include 'js-core.php';
     update_option( 'webinarignition_activated', 0 );
@@ -122,18 +155,14 @@ function webinarignition_dashboard() {
     $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
     $statusCheck->name = '';
     $webinarignition_dashboard_link = admin_url( '?page=webinarignition-dashboard' );
-    $wi_is_webinars_list_view = 0 === $id && !isset( $create );
     $wi_show_freemius_account = false;
     if ( webinarignition_fs()->is__premium_only() && function_exists( 'webinarignition_fs' ) && !webinarignition_fs()->is_pending_activation() && webinarignition_fs()->is_registered() ) {
         $wi_show_freemius_account = $statusCheck && !empty( $statusCheck->account_url );
     }
     $wi_show_manage_license = $statusCheck && !(empty( $statusCheck ) || '' === $statusCheck->switch || !empty( $statusCheck->is_fs ) || empty( $statusCheck->keyused ));
-    $wi_success_rail_partial = ( defined( 'WEBINARIGNITION_PATH' ) ? WEBINARIGNITION_PATH . 'UI/partials/webinars-success-rail.php' : '' );
     ?>
 	<div id="mWrapper">
-		<div id="mHeader"<?php 
-    echo ( $wi_is_webinars_list_view ? ' class="wi-header--webinars-list"' : '' );
-    ?> style="background-color: #353337;">
+		<div id="mHeader" style="background-color: #353337;">
 			<div id="mLogo">
 				<div class="webinar_logo_license_cont">
 					<div class="mLogoIMG">
@@ -211,11 +240,6 @@ function webinarignition_dashboard() {
 				<?php 
     }
     ?>
-				<a href="<?php 
-    echo esc_url( get_admin_url() . 'admin.php?page=webinarignition_support' );
-    ?>" class="btn btn-primary mSupport"><i class="icon-question-sign" style="margin-right: 5px;"></i> <?php 
-    esc_html_e( 'Solution Center', 'webinar-ignition' );
-    ?></a>
 				</div>
 				<?php 
     if ( $wi_show_manage_license ) {
@@ -225,26 +249,17 @@ function webinarignition_dashboard() {
     }
     ?>
 			</div>
-			<?php 
-    if ( $wi_is_webinars_list_view && $wi_success_rail_partial && is_readable( $wi_success_rail_partial ) ) {
-        ?>
-				<?php 
-        include $wi_success_rail_partial;
-        ?>
-			<?php 
-    }
-    ?>
 		</div>
 
 		<div id="container">
 			<?php 
     // Edit App
     if ( $id > 0 ) {
-        include 'editapp.php';
+        include wi_premium_path( 'UI/editapp.php' );
     } elseif ( isset( $create ) ) {
         include 'create.php';
     } else {
-        include 'webinars-list.php';
+        include wi_premium_path( 'UI/webinars-list.php' );
     }
     ?>
 

@@ -127,5 +127,23 @@ if ( ! class_exists( 'Webinar_Ignition_Helper' ) ) {
 			);
 			return ! empty( $query );
 		}
+
+		/**
+		 * Translate the "webinarignition_branding_copy" option value if it still holds one of the
+		 * two hardcoded English defaults this plugin has ever written (activation, or the
+		 * "toggle branding" action). A host who edited the field keeps their own wording untouched;
+		 * only the untouched, never-customized default gets a real translation (#GEDANKENSTRICH).
+		 *
+		 * @param string $value Raw option value.
+		 * @return string
+		 */
+		public static function webinarignition_translated_branding_copy( $value ) {
+			$value = (string) $value;
+			$known_defaults = array( 'Webinar powered by WebinarIgnition', 'Webinar Powered By WebinarIgnition' );
+			if ( in_array( $value, $known_defaults, true ) ) {
+				return __( 'Webinar powered by WebinarIgnition', 'webinar-ignition' );
+			}
+			return $value;
+		}
 	}
 }//end if

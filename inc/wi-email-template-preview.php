@@ -246,9 +246,36 @@ function wi_ajax_email_template_send_test_mail() {
 
 	$overrides = wi_email_template_preview_collect_overrides( wp_unslash( $_POST ) );
 	$html      = wi_email_template_preview_render( $overrides );
+
+	// F3 (THEMA-ki-agent-vollausbau.md:75): die Test-Mail aus den globalen
+	// Template-Einstellungen hat keinen Kampagnen-Kontext — der Vorschau-Body
+	// traegt dann Platzhalter wie {DATE} bis in den Posteingang. Ehrlich ersetzen
+	// statt rohen Tag senden: Datum/Zeit sind hier unbekannt (Hinweistext, kein
+	// stiller Roh-Tag), der Kalender-Link ist ohne Webinar leer, Name/Titel/Host
+	// auf die sichtbaren Werte dieser Seite.
+	if ( function_exists( 'wi_mail_apply_datetime_tags' ) ) {
+		$no_date = __( 'The date and time of your webinar appear here.', 'webinar-ignition' );
+		$html    = str_replace( '{DATE}', $no_date, $html );
+		$html    = wi_mail_apply_datetime_tags(
+			$html,
+			array(
+				'date'     => $no_date,
+				'time'     => $no_date,
+				'tz'       => '',
+				'calendar' => '',
+			)
+		);
+	}
+	$site_name = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	$html      = str_replace(
+		array( '{FULLNAME}', '{FIRSTNAME}', '{NAME}', '{TITLE}', '{HOST}' ),
+		array( 'Test', 'Test', 'Test', $site_name, $site_name ),
+		$html
+	);
+
 	$subject   = sprintf(
 		/* translators: %s: site name */
-		__( '[WebinarIgnition] Email template test — %s', 'webinar-ignition' ),
+		__( '[WebinarIgnition] Email template test, %s', 'webinar-ignition' ),
 		wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
 	);
 	$headers = wi_email_template_test_mail_build_headers( $overrides );

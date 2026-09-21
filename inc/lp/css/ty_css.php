@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 	}
 
 	.mainWrapper{
-		background-color: #eceff1;
+		background-color: var(--wi-fse-surface-bg, #eceff1);
 	}
 
 	<?php
@@ -40,7 +40,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 .bottomArea {
   text-align: center;
   padding: 16px 0;
-  background: #eceff1;
+  background: var(--wi-fse-surface-bg, #eceff1);
 }
 .bottomArea .wiContainer {
   max-width: 960px;
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 .cpWrapperWrapper {
   padding: 0 0 48px;
-  background-color: #eceff1;
+  background-color: var(--wi-fse-surface-bg, #eceff1);
 }
 .wiContainer, .wiContainer.container {
   max-width: 960px;
@@ -62,7 +62,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
   box-sizing: border-box;
 }
 .cpWrapper {
-  background: #fff;
+  background: var(--wi-fse-card-bg, #fff);
   box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 12px 28px -8px rgba(15, 23, 42, 0.1);
   border: 1px solid rgba(15, 23, 42, 0.06);
   border-radius: 16px;

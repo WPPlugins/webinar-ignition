@@ -62,17 +62,55 @@ if ( $shouldGenerateLiveCtas ) {
 $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
 $live_ctas = ( !empty( $webinar_data->live_ctas ) ? $webinar_data->live_ctas : [] );
 // print_r($live_ctas);
+// #0p Teil 2: CTA slot 1 ships with a stock Freemius example so a host who never sold anything
+// inside a webinar can see what it looks like (Tobias, 2026-07-28). It must never read like the
+// host's own offer, so flag it here while it is still untouched — the console JS turns this into
+// a visible hint next to slot 1 and drops it the moment the host writes their own content.
+$wi_stock_cta_example_hint = array(
+    'ctaId' => '1',
+    'show'  => ( isset( $live_ctas['1'] ) && function_exists( 'wi_webinarignition_live_cta_slot_is_stock_example' ) ? wi_webinarignition_live_cta_slot_is_stock_example( $live_ctas['1'] ) : false ),
+    'text'  => __( 'Example offer, so you can see what selling inside a webinar looks like. Replace it with your own before you go live.', 'webinar-ignition' ),
+);
+// #0s: CTA slot 2 ships (Trial/Unlimited+, Democracy Poll plugin active) with a ready-made
+// audience poll example — same "example, untouched" hint pattern as slot 1 above. If the
+// plugin is later deactivated, the slot's own stock check still fires, so we show an
+// install hint instead of the plain example text (never a raw shortcode to participants —
+// that guard lives in wi_build_live_ctas_payload_shared(), inc/callback.php).
+$wi_democracy_poll_active = ( function_exists( 'shortcode_exists' ) ? shortcode_exists( 'democracy' ) : false );
+$wi_poll_stock_default = ( function_exists( 'wi_webinarignition_default_live_cta_poll_example' ) ? wi_webinarignition_default_live_cta_poll_example() : array() );
+$wi_poll_stock_response = ( isset( $wi_poll_stock_default['2']['response'] ) ? $wi_poll_stock_default['2']['response'] : '[democracy id="1"]' );
+$wi_stock_cta_poll_example_hint = array(
+    'ctaId'        => '2',
+    'show'         => ( isset( $live_ctas['2'] ) && function_exists( 'wi_webinarignition_live_cta_slot_is_stock_example' ) ? wi_webinarignition_live_cta_slot_is_stock_example( $live_ctas['2'], $wi_poll_stock_response ) : false ),
+    'pluginActive' => $wi_democracy_poll_active,
+    'text'         => __( 'Example poll, so you can see how to involve your audience live. Switch it on to try it, replace or delete it before you go live.', 'webinar-ignition' ),
+    'installUrl'   => esc_url( self_admin_url( 'plugin-install.php?tab=plugin-information&plugin=democracy-poll' ) ),
+    'installText'  => __( 'Install Democracy Poll', 'webinar-ignition' ),
+);
 ?>
 <script>
     const existingCTAs = <?php 
 echo json_encode( $live_ctas );
+?>;
+    const wiStockCtaExampleHint = <?php 
+echo wp_json_encode( $wi_stock_cta_example_hint );
+?>;
+    const wiStockCtaPollExampleHint = <?php 
+echo wp_json_encode( $wi_stock_cta_poll_example_hint );
 ?>;
 </script>
 <div id="onairTab" style="display:none;" class="consoleTabs">
 	<div class="statsDashbord">
 		<div class="statsTitle statsTitle-Air">
 			<div class="statsTitleIcon">
-				<i class="icon-microphone icon-2x"></i>
+				<?php 
+echo wi_fa3_icon( 'microphone', array(
+    'em'    => '28px',
+    'attrs' => array(
+        'style' => 'display:block;',
+    ),
+) );
+?>
 			</div>
 
 			<div class="statsTitleCopy">
@@ -110,7 +148,9 @@ esc_html_e( 'Close', 'webinar-ignition' );
 
 				<div class="btn-container-new">
 					<button id="add-cta" class="button button-primary">+ Create New CTA</button>
-					<button id="save-cta" class="button button-primary" style="background: #6bba40;"><i class="icon-save"></i> 
+					<button id="save-cta" class="button button-primary" style="background: #6bba40;"><?php 
+echo wi_fa3_icon( 'save' );
+?> 
 						<span id="saveAirText"><?php 
 esc_html_e( 'Save', 'webinar-ignition' );
 ?></span>
@@ -144,18 +184,35 @@ esc_html_e( 'Save', 'webinar-ignition' );
 			</h4>
 			<div class="wi-cta-header-actions">
 				<button type="button" class="blue-btn-44 btn clone-cta" data-cta-id="{{ctaId}}" style="color:#FFF;">
-					<i class="icon-copy"></i> <span><?php 
+					<?php 
+echo wi_fa3_icon( 'copy' );
+?> <span><?php 
 esc_html_e( 'copy', 'webinar-ignition' );
 ?></span>
 				</button>
 				<button type="button" class="blue-btn btn remove_cta" style="color:#FFF;">
-					<i class="icon-remove"></i> <span><?php 
+					<?php 
+echo wi_fa3_icon( 'remove' );
+?> <span><?php 
 esc_html_e( 'delete', 'webinar-ignition' );
 ?></span>
 				</button>
 			</div>
-			<i class="icon-arrow-up"></i>
-			<i class="icon-arrow-down" style="display: none;"></i>
+			<?php 
+echo wi_fa3_icon( 'arrow-up', array(
+    'class' => 'icon-arrow-up',
+    'em'    => '12px',
+) );
+?>
+			<?php 
+echo wi_fa3_icon( 'arrow-down', array(
+    'class' => 'icon-arrow-down',
+    'em'    => '12px',
+    'attrs' => array(
+        'style' => 'display: none;',
+    ),
+) );
+?>
 		</div>
 		<div class="auto_action_body">
 			<div class="airSwitch">
@@ -252,21 +309,21 @@ esc_html_e( 'Hint: Above shortcodes needs to be loaded in iframe to work.', 'web
 					<p><?php 
 esc_html_e( 'External services examples:', 'webinar-ignition' );
 ?></p>
-					<code class="copy-code" data-code='[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://your-shop.example.com/checkout/?email={EMAIL}&amp;first_name={FIRSTNAME}&amp;last_name={LASTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://your-shop.example.com/checkout/?email={EMAIL}&amp;first_name={FIRSTNAME}&amp;last_name={LASTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"] Replace the URL with your own checkout / order page — any provider that accepts name / e-mail as URL parameters works.</code>
 						<br>
 						<br>
-					<code class="copy-code" data-code='[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://www.digistore24.com/product/581652?quantity=1&email={EMAIL}&first_name={FIRSTNAME}&last_name={LASTNAME}&aff=&affiliate=&voucher=" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]</code>
 						<br><br>
-					<code class="copy-code" data-code='[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] Do answer questions directly in their app. Needs an free https://www.tawk.to/ account. For little money they offer AI...</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://tawk.to/chat/60041d64a9a34e36b96d49b5/1es8166a2" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"] Do answer questions directly in their app. Needs an free https://www.tawk.to/ account. For little money they offer AI...</code>
 						<br><br>
-					<code class="copy-code" data-code='[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] No URL parameter needed we handover name / email. If WebinarIgnition and WooCommerce are on the same domain, the fields are filled automatically. Other cases need a same site tweak see KB.</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://demo.webinarignition.com/checkout/?add-to-cart=296&alg_apply_coupon=50off" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"] No URL parameter needed we handover name / email. If WebinarIgnition and WooCommerce are on the same domain, the fields are filled automatically. Other cases need a same site tweak see KB.</code>
 						<br><br>
 					<p><?php 
 esc_html_e( 'External interaction services examples:', 'webinar-ignition' );
 ?></p>
-					<code class="copy-code" data-code='[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] Tidycal.com link. Hint: Keep text short.</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://tidycal.com/hajocampfiremarketing/strategiegespraech-webinar-45min-wi-m8ejqn2?email={EMAIL}&name={FIRSTNAME}&lastname={LASTNAME}&phone={PHONENUM}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"] Tidycal.com link. Hint: Keep text short.</code>
 						<br>
-					<code class="copy-code" data-code='[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"]'>[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width=”100%” height="100%" transparency="true" use_shortcode_attributes_only=”true” scrolling="auto"] calendly.com. Hint: Keep text short.</code>
+					<code class="copy-code" data-code='[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]'>[advanced_iframe src="https://calendly.com/your-meeting-link?name={FIRSTNAME}%20{LASTNAME}&email={EMAIL}&a1={PHONE}&a2=&a3=" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"] calendly.com. Hint: Keep text short.</code>
 						<br>
 				</div>
 			</details>
@@ -473,8 +530,21 @@ echo esc_html__( 'CTA ', 'webinar-ignition' );
                     <span class="cta_position_desc_holder"></span>
                     <span class="cta_position_desc_holder_comma"></span>
                     <span class="auto_action_desc_holder"></span>
-                    <i class="icon-arrow-up"></i>
-                    <i class="icon-arrow-down" style="display :none;"></i>
+                    <?php 
+echo wi_fa3_icon( 'arrow-up', array(
+    'class' => 'icon-arrow-up',
+    'em'    => '12px',
+) );
+?>
+                    <?php 
+echo wi_fa3_icon( 'arrow-down', array(
+    'class' => 'icon-arrow-down',
+    'em'    => '12px',
+    'attrs' => array(
+        'style' => 'display :none;',
+    ),
+) );
+?>
                 </h4>
             </div>
             <div class="auto_action_body">

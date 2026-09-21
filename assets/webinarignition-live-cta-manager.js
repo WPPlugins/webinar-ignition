@@ -251,21 +251,32 @@
                     });
                 }
             }
+            // Tobias 2026-09-15: date tags are mail-only ("im webinar macht es keinen sinn") —
+            // the dashboard payload is shared with the mail editors, so the CTA reader drops
+            // the mail_only group itself (top-level items only; groups live at the top level).
+            if (Array.isArray(dynamicValues)) {
+                dynamicValues = dynamicValues.filter(function (it) {
+                    return !(it && it.mail_only);
+                });
+            }
             if (!dynamicValues || dynamicValues.length === 0) {
                 dynamicValues = [
-                    { text: 'Email Address', value: '{EMAIL}' },
-                    { text: 'Participation Reason', value: '{REASON}' },
-                    { text: 'Webinar URL', value: '{WEBINARURL}' },
-                    { text: 'Webinar Description', value: '{WEBINARDESC}' },
-                    { text: 'Title/Salutation', value: '{SALUTATION}' },
-                    { text: 'Webinar HTML link', value: '{LINK}' },
-                    { text: 'Date', value: '{DATE}' },
-                    { text: 'Title', value: '{TITLE}' },
-                    { text: 'Host', value: '{HOST}' },
-                    { text: 'Full Name', value: '{FULLNAME}' },
-                    { text: 'First Name', value: '{FIRSTNAME}' },
-                    { text: 'Last Name', value: '{LASTNAME}' },
-                    { text: 'Phone No', value: '{PHONENUM}' }
+                    { text: 'Join & links', menu: [
+                        { text: 'Webinar HTML link', value: '{LINK}' },
+                        { text: 'Webinar URL', value: '{WEBINARURL}' },
+                        { text: 'Webinar Description', value: '{WEBINARDESC}' }
+                    ] },
+                    { text: 'Webinar', menu: [
+                        { text: 'Title', value: '{TITLE}' },
+                        { text: 'Host', value: '{HOST}' }
+                    ] },
+                    { text: 'Participant', menu: [
+                        { text: 'Full Name', value: '{FULLNAME}' },
+                        { text: 'First Name', value: '{FIRSTNAME}' },
+                        { text: 'Last Name', value: '{LASTNAME}' },
+                        { text: 'Email Address', value: '{EMAIL}' },
+                        { text: 'Phone No', value: '{PHONENUM}' }
+                    ] }
                 ];
             }
             return dynamicValues;
@@ -587,7 +598,7 @@
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                 },
                 error: () => {
-                    alert('Error saving CTAs');
+                    alert(WEBINARIGNITION.translations.error_saving_ctas);
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                 }
             });
@@ -661,6 +672,17 @@
                 show_alert = !(only_allowed_shortcodes && (contains_iframe || shortcodes.length > 0));
                 if (this.checkContentForShortcodesOrIframes(contenta_lower)) show_alert = false;
 
+                // If the content contains a generic WP shortcode but no own iframe
+                // (advanced_iframe / <iframe>), always load the CTA in an iframe —
+                // laden im iframe schadet nicht. This prevents the "advance iframe"
+                // warning from blocking the save and stops the repetitive message.
+                // The manual toggle stays visible for content the host wants to
+                // iframe explicitly.
+                const ctaHasOwnIframe = contains_iframe || shortcodes.includes('advanced_iframe');
+                if (!ctaHasOwnIframe && shortcodes.length > 0 && this.hasGenericWpShortcode(contenta_lower)) {
+                    this.updateCtaIframeToggleUI($block, ctaId, 'on');
+                    show_alert = false;
+                }
 
                 if (!hasWiWebinarBlock && shortcodes.includes("advanced_iframe") && !hasFreemiusAdvancedIframe && WEBINARIGNITION.show_advance_iframe_message) {
                     var message = WEBINARIGNITION.translations.adv_ifram_plus_not_working_shortcode;
@@ -675,7 +697,7 @@
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 
                     var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid';
+                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=true&currency=auto';
 
                     var anchor = $('<a></a>')
                         .attr('href', pluginLink)
@@ -717,7 +739,7 @@
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
 
                     var link = WEBINARIGNITION.translations.adv_iframe_activate_link;
-                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=paid';
+                    var pluginLink = WEBINARIGNITION.home_url + '/wp-admin/admin.php?page=webinarignition-dashboard-pricing&trial=true&currency=auto';
 
                     var anchor = $('<a></a>')
                         .attr('href', pluginLink)
@@ -875,7 +897,7 @@
 
         deleteCTA(e) {
             const $block = $(e.target).closest('.additional_auto_action_item');
-            if (confirm('Are you sure you want to delete this CTA?')) {
+            if (confirm(WEBINARIGNITION.translations.delete_cta_confirm)) {
                 // const deletedData = this.getBlockData($block);
                 const editorId = 'aircodyEditor' + $block.data('cta-id');
                 $('#wp-' + editorId + '-wrap').remove();
@@ -1111,16 +1133,18 @@
                     console.log(editorContent);
                 }
 
-                // Check if content starts with [advanced_iframe and auto-turn off air_amelia_toggle
+                // If content already embeds its own iframe ([advanced_iframe ...] or <iframe>), never wrap again.
                 let wiCtaIframeToggle = $block.find('#wiCtaIframeToggle' + ctaId).val();
                 const iframeUserSet = $block.data('wi-iframe-user-set') === 1 || $block.data('wi-iframe-user-set') === '1';
-                if (editorContent && (editorContent.trim().startsWith('<p>[advanced_iframe') || editorContent.trim().startsWith('[advanced_iframe'))) {
-                    console.log(`CTA ${ctaId}: Content starts with [advanced_iframe, forcing air_amelia_toggle to OFF`);
+                const trimmedContent = (editorContent || '').trim();
+                const hasOwnIframe = trimmedContent.includes('[advanced_iframe') || /<iframe[\s>]/i.test(trimmedContent);
+                if (hasOwnIframe) {
+                    console.log(`CTA ${ctaId}: Content embeds its own iframe, forcing air_amelia_toggle to OFF`);
                     wiCtaIframeToggle = 'off';
 
                     // Update UI to reflect the change
                     this.updateCtaIframeToggleUI($block, ctaId, 'off');
-                } else if (!iframeUserSet && this.hasGenericWpShortcode(editorContent)) {
+                } else if (this.hasGenericWpShortcode(editorContent)) {
                     wiCtaIframeToggle = 'on';
                     this.updateCtaIframeToggleUI($block, ctaId, 'on');
                 }
@@ -1175,6 +1199,39 @@
             console.log(`Updated CTA ${ctaId} CTA iFrame Toggle UI to: ${status}`);
         }
 
+        // #0p Teil 2: label CTA slot 1 as an example while it still carries our shipped
+        // Freemius content (inc/lp/console/air.php computes wiStockCtaExampleHint from the
+        // saved data, comparing it against the same default the slot was seeded with — never
+        // shown for participants, admin-console only, and gone as soon as the host's own
+        // content is saved into that slot).
+        applyStockCtaExampleHint($block, ctaId) {
+            if (typeof wiStockCtaExampleHint !== 'undefined' && wiStockCtaExampleHint && wiStockCtaExampleHint.show &&
+                $block && $block.length && String(ctaId) === String(wiStockCtaExampleHint.ctaId) &&
+                !$block.find('.wi-stock-cta-example-hint').length) {
+                const $hint = $('<p class="airSwitchInfo wi-stock-cta-example-hint"></p>').text(wiStockCtaExampleHint.text);
+                $block.find('.auto_action_header').first().after($hint);
+            }
+
+            // #0s: same "still our untouched example" hint for CTA slot 2's Democracy Poll
+            // (inc/lp/console/air.php computes wiStockCtaPollExampleHint) — shows an install
+            // link instead of the plain text when the Democracy Poll plugin isn't active.
+            if (typeof wiStockCtaPollExampleHint !== 'undefined' && wiStockCtaPollExampleHint && wiStockCtaPollExampleHint.show &&
+                $block && $block.length && String(ctaId) === String(wiStockCtaPollExampleHint.ctaId) &&
+                !$block.find('.wi-stock-cta-example-hint').length) {
+                const $hint = $('<p class="airSwitchInfo wi-stock-cta-example-hint"></p>');
+                if (wiStockCtaPollExampleHint.pluginActive) {
+                    $hint.text(wiStockCtaPollExampleHint.text);
+                } else {
+                    $hint.append(
+                        $('<a target="_blank" class="wi-advanced-iframe-btn"></a>')
+                            .attr('href', wiStockCtaPollExampleHint.installUrl)
+                            .text(wiStockCtaPollExampleHint.installText)
+                    );
+                }
+                $block.find('.auto_action_header').first().after($hint);
+            }
+        }
+
         loadExistingCTAs() {
             if (!this.existingCTAs || Object.keys(this.existingCTAs).length === 0) {
                 return;
@@ -1197,6 +1254,7 @@
                     ...ctaData,
                     openOnAdd: false
                 });
+                this.applyStockCtaExampleHint($addedBlock, ctaId);
 
                 // Verify the data attribute was set correctly after adding
                 const $verifyBlock = this.$container.find(`.additional_auto_action_item[data-cta-id="${ctaId}"]`);

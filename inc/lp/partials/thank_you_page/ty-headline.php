@@ -16,8 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @var $liveEventDateDigit
  */
 	switch_to_locale( $webinar_data->webinar_lang );
-	unload_textdomain( 'webinar-ignition' );
-	load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+	WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 $prefix = 'tyHeadlineContainer-';
 $uid    = wp_unique_id( $prefix );
 ?>
@@ -30,10 +29,10 @@ $uid    = wp_unique_id( $prefix );
 			</div>
 			<div class="tyHeadlineTextStack">
 				<div class="optinHeadline1 wiOptinHeadline1">
-					<?php webinarignition_display( $webinar_data->ty_ticket_headline, _x( 'You are registered — we are glad you are joining us', 'user_journey', 'webinar-ignition' ) ); ?>
+					<?php webinarignition_display( $webinar_data->ty_ticket_headline, _x( 'You are registered. We are glad you are joining us', 'user_journey', 'webinar-ignition' ) ); ?>
 				</div>
 				<div class="optinHeadline2 wiOptinHeadline2">
-					<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, _x( 'Everything you need is below — save your link and add the date to your calendar.', 'user_journey', 'webinar-ignition' ) ); ?>
+					<?php webinarignition_display( $webinar_data->ty_ticket_subheadline, _x( 'Everything you need is below. Save your link and add the date to your calendar.', 'user_journey', 'webinar-ignition' ) ); ?>
 				</div>
 			</div>
 		</div>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Template Name: WebinarIgnition
+ * Template Name: Landing Page & Webinar
  * 
  * Custom page template for webinar registration pages
  * This template removes the header and footer for a clean registration experience
@@ -10,6 +10,11 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+
+// Exact signal for the asset guard: this template is the one actually rendering the request.
+// Set before wp_head() runs, so WI_Asset_Guard can tell "WI renders the shell" (theme wrapper
+// styles are dead weight here) from "the theme renders a Gutenberg WI page" (theme must stay).
+$GLOBALS['wi_reg_shell_active'] = true;
 
 // Get the webinar ID from page meta
 $webinar_id = get_post_meta(get_the_ID(), 'webinarignitionx_meta_box_select', true);

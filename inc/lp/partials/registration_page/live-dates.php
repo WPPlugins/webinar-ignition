@@ -27,7 +27,7 @@ $_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists(
 	? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang )
 	: (string) $webinar_data->webinar_lang;
 ?>
-<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap" data-wi-type="live" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_live_dates_lang ); ?>"
+<div class="eventDate <?php echo esc_attr( $uid ); ?> wi-live-dates-wrap<?php echo ! empty( $is_compact ) ? ' wi-live-dates-wrap--compact' : ''; ?>" data-wi-type="live" data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_live_dates_lang ); ?>"
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
@@ -52,9 +52,6 @@ $_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists(
 			</div>
 	</div>
 
-	<?php
-	if ( ! $is_compact ) {
-		?>
 		<div class="dateInfo wi_date_time_wrap">
 			<div class="dateHeadline"
 				<?php if ( !empty( $wi_shortcode_contrast_color ) ) : ?>
@@ -112,7 +109,4 @@ $_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists(
 			unset( $_wi_tz_live_reg_layout );
 			?>
 		</div>
-		<?php
-	}
-	?>
 </div>

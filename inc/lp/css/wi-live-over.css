@@ -39,7 +39,7 @@ body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) .wi-live-over-shel
 	transform: translateY(-6vh);
 }
 
-body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) .wi-live-over-shell > .wp-block-heading {
+body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) .wi-live-over-shell .wp-block-heading {
 	margin-top: 0;
 	margin-bottom: 0;
 	width: 100%;
@@ -53,6 +53,62 @@ body.wi-live-over-page .wi-live-over-body {
 
 body.wi-live-over-page .wi-live-over-body:empty {
 	display: none;
+}
+
+body.wi-live-over-page .wi-live-over-shell h1.wp-block-heading,
+body.wi-live-over-page .wi-live-over-shell .wp-block-heading {
+	text-align: center !important;
+	width: 100%;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+body.wi-live-over-page .wi-live-over-home {
+	margin-top: var(--wp--preset--spacing--30, 1.5rem);
+	justify-content: center !important;
+	display: flex !important;
+	width: 100%;
+}
+
+body.wi-live-over-page .wi-live-over-home .wp-block-button__link {
+	display: inline-block;
+	min-width: 160px;
+	padding: 0.75rem 2rem;
+	background-color: #1e293b;
+	color: #fff !important;
+	text-decoration: none !important;
+	border-radius: 6px;
+	border: 0;
+	line-height: 1.3;
+	font-weight: 600;
+	text-align: center;
+	box-sizing: border-box;
+}
+
+body.wi-live-over-page .wi-live-over-home .wp-block-button__link:hover,
+body.wi-live-over-page .wi-live-over-home .wp-block-button__link:focus {
+	background-color: #0f172a;
+	color: #fff !important;
+	text-decoration: none !important;
+}
+
+/* Theme may wrap block groups in .wp-block-group__inner-container (Oxygen/Breakdance). */
+body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) #page.site > main#primary.site-main > .wp-block-group,
+body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) #page.site > main#primary.site-main > main.wp-block-group {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	width: 100%;
+}
+
+body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) #page.site > main#primary.site-main > .wp-block-group > .wp-block-group__inner-container,
+body.wi-live-over-page:not(.wi-live-over-can-see-admin-hints) #page.site > main#primary.site-main > main.wp-block-group > .wp-block-group__inner-container {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	width: 100%;
 }
 
 body.wi-live-over-page.wi-live-over-can-see-admin-hints main .entry-content.wp-block-post-content,
@@ -76,7 +132,7 @@ body.wi-live-over-page.wi-live-over-can-see-admin-hints main .wp-block-post-cont
 	margin-right: auto;
 }
 
-body.wi-live-over-page.wi-live-over-can-see-admin-hints .wi-live-over-shell > .wp-block-heading {
+body.wi-live-over-page.wi-live-over-can-see-admin-hints .wi-live-over-shell .wp-block-heading {
 	margin-bottom: var(--wp--preset--spacing--40, 2rem);
 }
 

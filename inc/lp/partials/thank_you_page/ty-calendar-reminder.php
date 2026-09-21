@@ -9,23 +9,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @var $leadId
  */
 
-$show_gb_mesasage = true;
-if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
-	$show_gb_mesasage = false;
-} elseif ( function_exists( 'webinarignition_is_site_editor_request' ) && webinarignition_is_site_editor_request() ) {
-	$show_gb_mesasage = false;
-}
-
-if ( $show_gb_mesasage && is_user_logged_in() && current_user_can( 'manage_options' ) ) {
-	?>
-	<div class="wi-gutenberg-notice">
-		<p style="margin: 0; color: #2c3e50; font-size: 14px; line-height: 1.4;">
-			<?php echo esc_html__( 'Do Styles Look Ugly? (whether its a Font size, Button colors, etc) Use Our Built-in editable Gutenberg Pages', 'webinar-ignition' ); ?>
-		</p>
-	</div>
-	<?php
-}
-
 $wi_calendar_option = ! empty( $webinar_data->ty_add_to_calendar_option ) ? $webinar_data->ty_add_to_calendar_option : 'enable';
 $thankyou_url       = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
 $calendar_disabled  = class_exists( 'WiCalendarExport' ) && WiCalendarExport::is_ty_calendar_disabled();
@@ -109,7 +92,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 		?>
 		<div class="wi-btns-wrap wi-calendar-smart">
 			<a href="<?php echo esc_url( $google_calendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
-				<i class="icon-google-plus" aria-hidden="true"></i>
+				<?php echo wi_fa3_icon( 'google-plus', array( 'attrs' => array( 'aria-hidden' => 'true' ) ) ); ?>
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_google,
@@ -118,8 +101,9 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				?>
 			</a>
 			<a href="<?php echo esc_url( $icalendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
-				<i class="icon-calendar" aria-hidden="true"></i>
-				<?php echo esc_html_x( 'Apple and Outlook (download)', 'user_journey', 'webinar-ignition' ); ?>
+				<?php echo wi_fa3_icon( 'calendar', array( 'attrs' => array( 'aria-hidden' => 'true' ) ) ); ?>
+				<span class="wi-cal-btn-label wi-cal-btn-label--full"><?php echo esc_html_x( 'Apple and Outlook (download)', 'user_journey', 'webinar-ignition' ); ?></span>
+				<span class="wi-cal-btn-label wi-cal-btn-label--short"><?php echo esc_html_x( 'Apple / Outlook', 'user_journey', 'webinar-ignition' ); ?></span>
 			</a>
 		</div>
 		<p class="wi-calendar-expectation" style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: #555;">
@@ -130,7 +114,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 		?>
 		<div class="wi-btns-wrap">
 			<a href="<?php echo esc_url( $google_calendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
-				<i class="icon-google-plus" aria-hidden="true"></i>
+				<?php echo wi_fa3_icon( 'google-plus', array( 'attrs' => array( 'aria-hidden' => 'true' ) ) ); ?>
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_google,
@@ -139,7 +123,7 @@ if ( 'enable' !== trim( $wi_calendar_option ) ) {
 				?>
 			</a>
 			<a href="<?php echo esc_url( $icalendar_url ); ?>" class="wp-block-button__link wp-element-button small button wi-fse-primary-cta wiButton wiButton-block" target="_blank" rel="noopener noreferrer">
-				<i class="icon-calendar" aria-hidden="true"></i>
+				<?php echo wi_fa3_icon( 'calendar', array( 'attrs' => array( 'aria-hidden' => 'true' ) ) ); ?>
 				<?php
 				webinarignition_display(
 					$webinar_data->ty_calendar_ical,

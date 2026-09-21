@@ -32,6 +32,19 @@ function wiShowMutedAutoplayBlock() {
     }
 }
 
+function wiPlaceVideoJsMuteToggle($btn) {
+    if (!$btn || !$btn.length) {
+        return;
+    }
+    var $combined = $('.webinarVideoCtaCombined').first();
+    if ($combined.length) {
+        $btn.appendTo($combined);
+    } else {
+        $btn.appendTo('#autoReplay');
+    }
+    $btn.css({ pointerEvents: 'auto', zIndex: 100051 });
+}
+
 function wiSyncMuteToggle(myPlayer) {
     var muteToggle = document.getElementById('wi-videojs-mute-toggle');
     if (!muteToggle) {
@@ -42,6 +55,7 @@ function wiSyncMuteToggle(myPlayer) {
     muteToggle.setAttribute('aria-pressed', muted ? 'true' : 'false');
     muteToggle.setAttribute('aria-label', muted ? 'Unmute webinar audio' : 'Mute webinar audio');
     muteToggle.className = muted ? 'wi-videojs-mute-toggle wi-videojs-mute-toggle--muted' : 'wi-videojs-mute-toggle';
+    wiPlaceVideoJsMuteToggle($(muteToggle));
 }
 
     var is_auto_login_enabled = webinarParams.is_auto_login_enabled;
@@ -226,13 +240,13 @@ function wiSyncMuteToggle(myPlayer) {
                 myPlayer.ready(function () {
                     no_autoplay_block.appendTo('#autoReplay');
                     muted_autoplay_block.appendTo('#autoReplay');
-                    if (mute_toggle_button.length) {
-                        mute_toggle_button.appendTo('#autoReplay');
-                    }
                     if ($('.webinarVideoCTA.webinarVideoCTAActive').parent().hasClass('webinarVideoCtaCombined')
                         && !$('.webinarVideoCTA .timedUnderAreaOverlay.wi-cta-tab').length) {
-                        $('.webinarVideoCTA.webinarVideoCTAActive').appendTo('#autoReplay');
+                        // Keep CTA shell from capturing mute clicks after move into the player.
+                        $('.webinarVideoCTA.webinarVideoCTAActive').css('pointer-events', 'none').appendTo('#autoReplay');
                     }
+                    // #A1116 — mute FAB on combined layer (above muted overlay + CTA)
+                    wiPlaceVideoJsMuteToggle(mute_toggle_button);
 
                     myPlayer.currentTime(videoResumeTime);
 

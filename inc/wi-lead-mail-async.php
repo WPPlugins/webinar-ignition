@@ -68,6 +68,10 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_signup' ) ) {
 		if ( ! in_array( $type, array( 'live', 'evergreen' ), true ) ) {
 			return false;
 		}
+		// #A1041 Draft mail pause: do not queue signup mail for non-allowlisted recipients.
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_lead' ) && wi_campaign_mail_is_paused_for_lead( (int) $webinar_id, (int) $lead_id, 'evergreen' === $type ) ) {
+			return false;
+		}
 		as_enqueue_async_action(
 			'wi_send_signup_mail',
 			array( $type, (int) $lead_id, (int) $webinar_id ),
@@ -163,6 +167,10 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_eg_slot' ) ) {
 		$lead_id    = (int) $lead_id;
 		$webinar_id = (int) $webinar_id;
 		if ( $slot_num < 1 || $slot_num > 5 || $lead_id < 1 || $webinar_id < 1 ) {
+			return false;
+		}
+		// #A1041 Draft mail pause: do not queue evergreen slot mail for non-allowlisted recipients.
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_lead' ) && wi_campaign_mail_is_paused_for_lead( $webinar_id, $lead_id, true ) ) {
 			return false;
 		}
 		$args = array( $slot_num, $lead_id, $webinar_id );
@@ -261,6 +269,10 @@ if ( ! function_exists( 'wi_lead_mail_async_schedule_live_notif' ) ) {
 		if ( $num < 1 || $lead_id < 1 || $webinar_id < 1 ) {
 			return false;
 		}
+		// #A1041 Draft mail pause: do not queue live notifications for non-allowlisted recipients.
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_lead' ) && wi_campaign_mail_is_paused_for_lead( $webinar_id, $lead_id, false ) ) {
+			return false;
+		}
 		$args = array( $num, $lead_id, $webinar_id );
 		if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( 'wi_send_live_notif', $args, 'wi-lead-mail' ) ) {
 			return true;
@@ -286,6 +298,84 @@ if ( ! function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' ) ) {
 	 */
 	function wi_lead_mail_async_live_notif_finalize_defer_key( $webinar_id, $num ) {
 		return 'wi_lnf_def_' . absint( $webinar_id ) . '_' . absint( $num );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_finalize_defer_get' ) ) {
+
+	/**
+	 * Read the finalize defer attempt count.
+	 *
+	 * Stored as an option, not a transient: with a persistent object cache a
+	 * transient never reaches wp_options, so any cache flush reset this counter
+	 * to 0. The caller only reaches the finalize block (which marks the slot
+	 * done and releases the send claim) once the count passes its ceiling, so a
+	 * reset counter meant the job rescheduled itself indefinitely and the slot
+	 * was never finalized. Measured on staging: 29 -> wp_cache_flush() -> 0,
+	 * with a plain option surviving the same flush as the control. Same reason
+	 * as #A1441 above.
+	 *
+	 * The stored timestamp reproduces the old 20-minute TTL exactly, so a run
+	 * that stalls for longer still starts over as before.
+	 *
+	 * @param string $defer_key Key from wi_lead_mail_async_live_notif_finalize_defer_key().
+	 * @return int
+	 */
+	function wi_lead_mail_async_finalize_defer_get( $defer_key ) {
+		if ( '' === $defer_key ) {
+			return 0;
+		}
+		$row = get_option( $defer_key, false );
+		if ( ! is_array( $row ) || ! isset( $row['n'], $row['t'] ) ) {
+			// Pre-update runs may still hold the count in the old transient.
+			return (int) get_transient( $defer_key );
+		}
+		if ( ( time() - (int) $row['t'] ) > 20 * MINUTE_IN_SECONDS ) {
+			wi_lead_mail_async_finalize_defer_clear( $defer_key );
+			return 0;
+		}
+		return (int) $row['n'];
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_finalize_defer_set' ) ) {
+
+	/**
+	 * Store the finalize defer attempt count.
+	 *
+	 * @param string $defer_key Key from wi_lead_mail_async_live_notif_finalize_defer_key().
+	 * @param int    $attempt   New attempt count.
+	 * @return void
+	 */
+	function wi_lead_mail_async_finalize_defer_set( $defer_key, $attempt ) {
+		if ( '' === $defer_key ) {
+			return;
+		}
+		$row = array(
+			'n' => (int) $attempt,
+			't' => time(),
+		);
+		if ( false === add_option( $defer_key, $row, '', 'no' ) ) {
+			update_option( $defer_key, $row, false );
+		}
+		delete_transient( $defer_key );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_finalize_defer_clear' ) ) {
+
+	/**
+	 * Drop the finalize defer attempt count (both stores).
+	 *
+	 * @param string $defer_key Key from wi_lead_mail_async_live_notif_finalize_defer_key().
+	 * @return void
+	 */
+	function wi_lead_mail_async_finalize_defer_clear( $defer_key ) {
+		if ( '' === $defer_key ) {
+			return;
+		}
+		delete_option( $defer_key );
+		delete_transient( $defer_key );
 	}
 }
 
@@ -452,10 +542,43 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 	}
 }
 
+	if ( ! function_exists( 'wi_lead_mail_log_signup_lead_missing' ) ) {
+		/**
+		 * Record a confirmation mail that was dropped because the lead lookup came back empty.
+		 *
+		 * Without this the registration succeeds, no confirmation goes out and nothing says so.
+		 * Mirrors the existing notice in wi_lead_mail_send_admin_registration_notice().
+		 *
+		 * @param int        $webinar_id Campaign ID.
+		 * @param string|int $lead_ref   Lead ID or lead hash the lookup was given.
+		 * @param string     $scope      live|eg — selects the matching log channel.
+		 */
+		function wi_lead_mail_log_signup_lead_missing( $webinar_id, $lead_ref, $scope ) {
+			if ( ! class_exists( 'WebinarIgnition_Logs' ) ) {
+				return;
+			}
+			$wi_log_const = ( 'eg' === $scope ) ? WebinarIgnition_Logs::AUTO_EMAIL : WebinarIgnition_Logs::LIVE_EMAIL;
+			WebinarIgnition_Logs::add(
+				sprintf(
+					/* translators: %s: lead id or lead hash used for the lookup. */
+					__( 'Confirmation email skipped: lead %s was not found for this campaign.', 'webinar-ignition' ),
+					sanitize_text_field( (string) $lead_ref )
+				),
+				(int) $webinar_id,
+				$wi_log_const
+			);
+		}
+	}
+
 	function wi_lead_mail_send_live_signup( $out, $webinar_id ) {
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 		$leadInfo = webinarignition_get_lead_info( $out, $webinar_data, false );
 		if ( empty( $leadInfo ) ) {
+			wi_lead_mail_log_signup_lead_missing( $webinar_id, $out, 'live' );
+			return;
+		}
+		// #A1041 Draft mail pause: only deliver the confirmation to allowlisted recipients.
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_recipient' ) && wi_campaign_mail_is_paused_for_recipient( $webinar_data, isset( $leadInfo->email ) ? $leadInfo->email : '' ) ) {
 			return;
 		}
 		if ( isset( $webinar_data->email_signup ) && 'off' === $webinar_data->email_signup ) {
@@ -465,13 +588,18 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 		if ( '' !== $wi_reg_fp && function_exists( 'wi_mail_lead_live_was_sent' ) && wi_mail_lead_live_was_sent( (int) $webinar_id, (int) $leadInfo->ID, 'registration', $wi_reg_fp ) ) {
 			return;
 		}
+		// #B1-R2: short (5-min) window — the reuse branch re-arms the permanent mark above so a
+		// later same-email re-registration re-fires; this window stops a rapid double-submit from
+		// sending the confirmation twice in the gap between re-arm and re-mark.
+		if ( function_exists( 'wi_mail_lead_live_short_is_blocked' ) && wi_mail_lead_live_short_is_blocked( (int) $webinar_id, (int) $leadInfo->ID, 'registration' ) ) {
+			return;
+		}
 		$time_format = $webinar_data->time_format;
 		$hash_ID = $leadInfo->hash_ID;
 		if ( ! empty( $webinar_data->webinar_lang ) ) {
 			$applang = $webinar_data->webinar_lang;
 			switch_to_locale( $applang );
-			unload_textdomain( 'webinar-ignition' );
-			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $applang );
 		}
 		$is_lead_protected          = wi_is_lead_id_protected();
 		if ( $is_lead_protected ) {
@@ -523,8 +651,16 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 		$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
 		$wi_signup_subject_date = trim( wp_strip_all_tags( $localized_date . ' ' . $converted_time ) );
 		$wi_signup_preview_date = trim( wp_strip_all_tags( $localized_date . ' ' . $converted_time . wp_strip_all_tags( $wi_date_duration_tz ) ) );
-		$wi_field_subject_args  = array( 'date_plain' => $wi_signup_subject_date );
-		$wi_field_preview_args  = array( 'date_plain' => $wi_signup_preview_date );
+		// Additive datetime tags (2026-09-15): {DATE_ONLY}/{TIME}/{TZ}/{CALENDAR} in subject and
+		// preview draw from the same pieces as {DATE} so the values always match.
+		$wi_signup_datetime_ctx = array(
+			'date'     => $localized_date,
+			'time'     => $converted_time,
+			'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, $leadInfo ) : '',
+			'calendar' => $wi_calendar_url,
+		);
+		$wi_field_subject_args  = array( 'date_plain' => $wi_signup_subject_date, 'datetime_ctx' => $wi_signup_datetime_ctx );
+		$wi_field_preview_args  = array( 'date_plain' => $wi_signup_preview_date, 'datetime_ctx' => $wi_signup_datetime_ctx );
 
 		if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( 'yes' === $webinar_data->use_new_email_signup_template ) ) ) {
 				// use new templates
@@ -543,6 +679,8 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 				$emailBody .= '</html>';
 		}
 		$emailBody = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $localized_date . ' ' . $converted_time . $wi_date_duration_tz, $wi_calendar_url, $leadInfo, $webinar_data ), $emailBody );
+		// Additive datetime tags (2026-09-15) in the signup body; {DATE} above stays byte-identical.
+		$emailBody = wi_mail_apply_datetime_tags( $emailBody, $wi_signup_datetime_ctx );
 		$send_mail = true;
 		// Format current datetime
 		$wi_live_timezone = ! empty( $webinar_data->webinar_timezone ) ? (string) $webinar_data->webinar_timezone : wp_timezone_string();
@@ -616,8 +754,16 @@ if ( ! function_exists( 'webinarignition_queue_live_notif_as' ) ) {
 
 
 if($send_mail){
+				// #B1-R2: open the short window before the send so a concurrent double-submit is
+				// blocked; closed again below if the send actually fails (so a retry can go out).
+				if ( function_exists( 'wi_mail_lead_live_short_mark' ) ) {
+					wi_mail_lead_live_short_mark( (int) $webinar_id, (int) $leadInfo->ID, 'registration' );
+				}
 				try {
 						if ( ! wi_mail_wp_send_tracked( (int) $leadInfo->ID, 'live', 'registration', $leadInfo->email, $email_signup_sbj, $emailBody, $headers, $attachments, $leadInfo ) ) {
+								if ( function_exists( 'wi_mail_lead_live_short_clear' ) ) {
+									wi_mail_lead_live_short_clear( (int) $webinar_id, (int) $leadInfo->ID, 'registration' );
+								}
 								WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->email}", WebinarIgnition_Logs::LIVE_EMAIL );
 						} else {
 								if ( '' !== $wi_reg_fp && function_exists( 'wi_mail_lead_live_mark_sent' ) ) {
@@ -626,6 +772,9 @@ if($send_mail){
 								WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::LIVE_EMAIL );
 						}
 				} catch ( Exception $e ) {
+						if ( function_exists( 'wi_mail_lead_live_short_clear' ) ) {
+							wi_mail_lead_live_short_clear( (int) $webinar_id, (int) $leadInfo->ID, 'registration' );
+						}
 						WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->email}", WebinarIgnition_Logs::LIVE_EMAIL );
 				}
 		}
@@ -637,6 +786,13 @@ if($send_mail){
 
 	function wi_lead_mail_send_evergreen_signup( $out, $webinar_id ) {
 		global $wpdb;
+		// The signup path runs outside the reminder cron, so schedule_email_live_fn.php (home of
+		// wi_mail_eg_instant_dateless()) was never loaded here — function_exists() was false and a
+		// campaign carrying {DATE} in subject/heading/preview shipped it literally. Load the stack
+		// first (same as wi_lead_mail_async_run_eg_notif_slot).
+		if ( function_exists( 'wi_lead_mail_ensure_send_stack_loaded' ) ) {
+			wi_lead_mail_ensure_send_stack_loaded();
+		}
 		$table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
 
 		$wi_eg_signup_sent_key = 'wi_eg_signup_sent_' . (int) $out;
@@ -647,23 +803,35 @@ if($send_mail){
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 		$leadInfo = webinarignition_get_lead_info( $out, $webinar_data, false );
 		if ( empty( $leadInfo ) ) {
+			wi_lead_mail_log_signup_lead_missing( $webinar_id, $out, 'eg' );
+			return;
+		}
+		// #A1041 Draft mail pause: only deliver the confirmation to allowlisted recipients.
+		if ( function_exists( 'wi_campaign_mail_is_paused_for_recipient' ) && wi_campaign_mail_is_paused_for_recipient( $webinar_data, isset( $leadInfo->email ) ? $leadInfo->email : '' ) ) {
+			return;
+		}
+		// #A1441: the transient above was the ONLY thing standing between this registrant and a
+		// second confirmation. With a persistent object cache a transient lives only in that cache,
+		// so any flush — plugin update, purge, deploy — dropped the mark and the same mail went out
+		// again. Measured on staging with the send intercepted: first call 1 mail, second call still
+		// 1 (the transient held), one wp_cache_flush() in between and the third call produced a
+		// SECOND identical mail to the same address. The live confirmation has had a durable,
+		// option-backed mark for exactly this reason; evergreen never got one. Same storage, own
+		// mail key, and the fingerprint is the slot the registrant picked — pick a new slot and the
+		// fresh confirmation still goes out, which is the one case where a second mail is correct.
+		$wi_eg_reg_fp = 'eg|' . (string) ( ! empty( $leadInfo->date_picked_and_live_gmt )
+			? $leadInfo->date_picked_and_live_gmt
+			: ( isset( $leadInfo->date_picked_and_live ) ? $leadInfo->date_picked_and_live : '' ) );
+		if ( function_exists( 'wi_mail_lead_live_was_sent' )
+			&& wi_mail_lead_live_was_sent( (int) $webinar_id, (int) $leadInfo->ID, 'registration_eg', $wi_eg_reg_fp )
+		) {
 			return;
 		}
 		$instant = $leadInfo->trk8;
-		if ( 'yes' === (string) $instant ) {
-			WebinarIgnition_Logs::add( __( 'Instant start — skipping sign-up email (live reminder sent separately)', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
-			return;
-		}
-		if ( ! empty( $leadInfo->date_picked_and_live ) && function_exists( 'wi_mail_notif_is_immediate_start' ) ) {
-			$wi_eg_stored_tz = ! empty( $leadInfo->lead_timezone ) ? (string) $leadInfo->lead_timezone : wp_timezone_string();
-			$wi_eg_stored_dt = function_exists( 'wi_notif_dst_safe_create' )
-				? wi_notif_dst_safe_create( (string) $leadInfo->date_picked_and_live, $wi_eg_stored_tz )
-				: DateTimeImmutable::createFromFormat( 'Y-m-d H:i', (string) $leadInfo->date_picked_and_live );
-			if ( $wi_eg_stored_dt instanceof DateTimeImmutable && wi_mail_notif_is_immediate_start( $wi_eg_stored_dt, 5, $wi_eg_stored_tz ) ) {
-				WebinarIgnition_Logs::add( __( 'Immediate start — skipping sign-up email (live reminder #3 sent separately)', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
-				return;
-			}
-		}
+		// B2 (2026-09-11): instant-access leads now receive the confirmation too. The live slot
+		// mail ("we are live", slot #3) is a separate mail, not a replacement for email_signup —
+		// the old skip below suppressed the confirmation completely (Tobias 2026-09-11). $instant
+		// is still needed for the {DATE} handling further down.
 		$time_format = $webinar_data->time_format;
 		$date_format = ! empty( $webinar_data->date_format ) ? $webinar_data->date_format : 'l, F j, Y';
 		$wi_eg_timezone = ! empty( $leadInfo->lead_timezone ) ? (string) $leadInfo->lead_timezone : wp_timezone_string();
@@ -677,8 +845,7 @@ if($send_mail){
 		if ( ! empty( $webinar_data->webinar_lang ) ) {
 			$applang = $webinar_data->webinar_lang;
 			switch_to_locale( $applang );
-			unload_textdomain( 'webinar-ignition' );
-			load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $applang . '.mo' );
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $applang );
 		}
 
 		$is_lead_protected          = wi_is_lead_id_protected();
@@ -718,8 +885,15 @@ if($send_mail){
 				if ( isset( $date ) && ! empty( $date ) ) {
 						$translated_date = webinarignition_get_translated_date( sanitize_text_field( $date ), 'Y-m-d', $date_format );
 				}
+				// Instant access (trk8=yes) has no upcoming date, but it does name the day the
+				// registrant walks into right now. Fill {DATE} with that localized weekday
+				// ("Am Dienstag um 18:00", "on Tuesday") instead of emptying it — an empty slot
+				// made a host template read "Am um 18:00" (#U1, 2026-09-11).
+				$wi_eg_instant_label = ( 'yes' === $instant && function_exists( 'wi_mail_eg_instant_weekday' ) )
+					? wi_mail_eg_instant_weekday( $webinar_data, $leadInfo )
+					: '';
 				$wi_eg_subject_date = ( 'yes' === $instant )
-					? ( empty( $webinar_data->auto_translate_instant ) ? __( 'Watch Replay', 'webinar-ignition' ) : (string) $webinar_data->auto_translate_instant )
+					? $wi_eg_instant_label
 					: trim( wp_strip_all_tags( $translated_date . ' ' . ( isset( $time ) ? webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, true ) : '' ) ) );
 				$wi_eg_preview_date = $wi_eg_subject_date;
 				if ( 'yes' !== $instant ) {
@@ -728,13 +902,32 @@ if($send_mail){
 						$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
 						$wi_eg_preview_date = trim( wp_strip_all_tags( $translated_date . ' ' . ( isset( $time ) ? webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, true ) : '' ) . wp_strip_all_tags( $wi_date_duration_tz ) ) );
 				}
-				$wi_eg_field_subject_args = array( 'date_plain' => $wi_eg_subject_date );
-				$wi_eg_field_preview_args = array( 'date_plain' => $wi_eg_preview_date );
+				// Additive datetime tags (2026-09-15): same pieces as {DATE}; for instant access the
+				// "date" is the localized weekday, there is no time to announce.
+				$wi_eg_datetime_ctx = array(
+					'date'     => ( 'yes' === $instant ) ? $wi_eg_instant_label : $translated_date,
+					'time'     => ( 'yes' === $instant || ! isset( $time ) ) ? '' : webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, true ),
+					'tz'       => function_exists( 'wi_mail_datetime_tz_label' ) ? wi_mail_datetime_tz_label( $webinar_data, $leadInfo ) : '',
+					'calendar' => function_exists( 'wi_mail_calendar_anchor' ) ? wi_mail_calendar_anchor( $webinar_data, $ics_lid ) : '',
+				);
+				$wi_eg_field_subject_args = array( 'date_plain' => $wi_eg_subject_date, 'datetime_ctx' => $wi_eg_datetime_ctx );
+				$wi_eg_field_preview_args = array( 'date_plain' => $wi_eg_preview_date, 'datetime_ctx' => $wi_eg_datetime_ctx );
 
 				if ( ! empty( $webinar_data->templates_version ) || ( isset( $webinar_data->use_new_email_signup_template ) && 'yes' === $webinar_data->use_new_email_signup_template ) ) {
 						// Use new templates
 						$webinar_data->emailheading     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_heading, $wi_eg_field_preview_args );
 						$webinar_data->emailpreview     = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_preview, $wi_eg_field_preview_args );
+						// Instant access: the date slot above is the localized weekday, so a {DATE}
+						// left in heading/preview must carry it too (canonical date lines still drop).
+						if ( 'yes' === $instant && function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+								$webinar_data->emailheading = wi_mail_eg_instant_dateless( $webinar_data->emailheading, $wi_eg_instant_label );
+								$webinar_data->emailpreview = wi_mail_eg_instant_dateless( $webinar_data->emailpreview, $wi_eg_instant_label );
+						} elseif ( 'yes' === $instant ) {
+								// Fallback when the send stack could not be loaded: {DATE} must not reach
+								// the participant literally.
+								$webinar_data->emailheading = str_replace( '{DATE}', $wi_eg_instant_label, $webinar_data->emailheading );
+								$webinar_data->emailpreview = str_replace( '{DATE}', $wi_eg_instant_label, $webinar_data->emailpreview );
+						}
 						$webinar_data->bodyContent      = $webinar_data->email_signup_body;
 						$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer ) ? $webinar_data->local_email_signup_footer : '';
 
@@ -772,11 +965,16 @@ if($send_mail){
 
 				// Replace
 				if ( 'yes' === $instant ) {
-						if ( empty( $webinar_data->auto_translate_instant ) ) {
-								$emailBody = str_replace( '{DATE}', 'Watch Replay', $emailBody );
+						// Instant access: there is no upcoming date to announce, but the localized
+						// weekday does belong in {DATE} — "Am {DATE} um 18:00" must read
+						// "Am Dienstag um 18:00". Canonical date lines are still dropped.
+						if ( function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+								$emailBody = wi_mail_eg_instant_dateless( $emailBody, $wi_eg_instant_label );
 						} else {
-								$emailBody = str_replace( '{DATE}', $webinar_data->auto_translate_instant.' '.$wi_calendar_url, $emailBody );
+								$emailBody = str_replace( '{DATE}', $wi_eg_instant_label, $emailBody );
 						}
+						// Additive datetime tags (2026-09-15) on the instant body; {DATE} above stays as-is.
+						$emailBody = wi_mail_apply_datetime_tags( $emailBody, $wi_eg_datetime_ctx );
 				} else {
 						$timeonly = true;
 						if ( ! isset( $webinar_duration ) ) {
@@ -789,6 +987,8 @@ if($send_mail){
 							$wi_date_duration_tz = function_exists( 'wi_mail_date_duration_tz_block' ) ? wi_mail_date_duration_tz_block( $leadInfo, $webinar_data, $duration_txt ) : ( ' · ' . $duration_txt );
 						}
 						$emailBody = str_replace( '{DATE}', wi_mail_date_calendar_html_block( $translated_date . ' ' . webinarignition_get_time_tz( $time, $time_format, $wi_eg_timezone, false, $timeonly ) . $wi_date_duration_tz, $wi_calendar_url, $leadInfo, $webinar_data ), $emailBody );
+						// Additive datetime tags (2026-09-15) in the evergreen notif body; {DATE} stays byte-identical.
+						$emailBody = wi_mail_apply_datetime_tags( $emailBody, $wi_eg_datetime_ctx );
 						// Format current datetime
 						$current_datetime = new DateTime('now', new DateTimeZone($wi_eg_timezone));
 						$webinar_datetime = DateTime::createFromFormat(
@@ -805,8 +1005,9 @@ if($send_mail){
 						}
 						if ( $webinar_datetime instanceof DateTimeInterface ) {
 								$diff_in_seconds = $webinar_datetime->getTimestamp() - $current_datetime->getTimestamp();
+								$wi_sandbox_active = function_exists( 'wi_webinar_sandbox_is_active' ) && wi_webinar_sandbox_is_active( $webinar_data );
 
-								if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 ) {
+								if ( $diff_in_seconds <= 300 && $diff_in_seconds > 0 && ! $wi_sandbox_active ) {
 										$send_mail = false;
 								}
 						}
@@ -824,8 +1025,13 @@ if($send_mail){
 ) );
 
 $watch_type = 'live';
-				$additional_email_query_params = 'event=OI3shBXlqsw';
-				$additional_email_query_params .= "&watch_type={$watch_type}";
+				$additional_email_query_params = array(
+					'event'    => 'OI3shBXlqsw',
+					'wi_state' => $watch_type,
+				);
+				if ( ! empty( $webinar_data->id ) ) {
+					$additional_email_query_params['wi_id'] = absint( $webinar_data->id );
+				}
 				
 				$event_data = [
 						'id'				  		=> $ics_lid,
@@ -850,6 +1056,14 @@ $watch_type = 'live';
 				$emailBody = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $out, $emailBody, $additional_email_query_params );
 				$wi_eg_field_subject_args['additional_params'] = $additional_email_query_params;
 				$email_signup_sbj = WebinarignitionManager::webinarignition_replace_email_field_placeholders( $webinar_data, $out, $webinar_data->email_signup_sbj, $wi_eg_field_subject_args );
+				// Instant access: the subject's date slot above is the localized weekday, so a
+				// {DATE} left in the subject must carry it too.
+				if ( 'yes' === $instant && function_exists( 'wi_mail_eg_instant_dateless' ) ) {
+						$email_signup_sbj = wi_mail_eg_instant_dateless( $email_signup_sbj, $wi_eg_instant_label );
+				} elseif ( 'yes' === $instant ) {
+						// Fallback when the send stack could not be loaded: never ship a literal {DATE}.
+						$email_signup_sbj = str_replace( '{DATE}', $wi_eg_instant_label, $email_signup_sbj );
+				}
 				$attachments = [$ics_file];
 				if($send_mail){
 						try {
@@ -858,6 +1072,10 @@ $watch_type = 'live';
 								} else {
 										WebinarIgnition_Logs::add( __( 'Registration email has been sent.', 'webinar-ignition' ), $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
 								set_transient( $wi_eg_signup_sent_key, 1, 15 * MINUTE_IN_SECONDS );
+								// #A1441: the durable half of the same mark — survives a cache flush.
+								if ( function_exists( 'wi_mail_lead_live_mark_sent' ) ) {
+									wi_mail_lead_live_mark_sent( (int) $webinar_id, (int) $leadInfo->ID, 'registration_eg', $wi_eg_reg_fp );
+								}
 								}
 						} catch ( Exception $e ) {
 								WebinarIgnition_Logs::add( __( 'Registration email could not be sent to', 'webinar-ignition' ) . " {$leadInfo->lemail}", $webinar_id, WebinarIgnition_Logs::AUTO_EMAIL );
@@ -882,6 +1100,11 @@ if ( ! function_exists( 'wi_lead_mail_async_run_signup_mail' ) ) {
 	 */
 	function wi_lead_mail_async_run_signup_mail( $type, $lead_id, $webinar_id ) {
 		$type = sanitize_key( (string) $type );
+		// Both signup mails build on helpers from schedule_email_live_fn.php; make sure the stack
+		// is present when AS runs the job without a prior reminder cron pass.
+		if ( function_exists( 'wi_lead_mail_ensure_send_stack_loaded' ) ) {
+			wi_lead_mail_ensure_send_stack_loaded();
+		}
 		if ( 'live' === $type ) {
 			wi_lead_mail_send_live_signup( $lead_id, $webinar_id );
 			return;
@@ -958,32 +1181,26 @@ if ( ! function_exists( 'wi_lead_mail_async_run_live_notif_finalize' ) ) {
 		$defer_key = function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' )
 			? wi_lead_mail_async_live_notif_finalize_defer_key( $webinar_id, $num )
 			: '';
-		$attempt   = '' !== $defer_key ? (int) get_transient( $defer_key ) : 0;
+		$attempt   = wi_lead_mail_async_finalize_defer_get( $defer_key );
 		$max_retry = (int) apply_filters( 'wi_live_notif_finalize_max_defer', 30, $webinar_id, $num );
 		$tally_key = function_exists( 'wi_mail_notif_tally_option_key' ) ? wi_mail_notif_tally_option_key( $webinar_id, $num ) : '';
 		$tally_row = '' !== $tally_key ? get_option( $tally_key, array() ) : array();
 		$sent_ok   = is_array( $tally_row ) && isset( $tally_row['sent_ok'] ) ? (int) $tally_row['sent_ok'] : 0;
 		if ( $pending > 0 && $attempt < $max_retry ) {
-			if ( '' !== $defer_key ) {
-				set_transient( $defer_key, $attempt + 1, 20 * MINUTE_IN_SECONDS );
-			}
+			wi_lead_mail_async_finalize_defer_set( $defer_key, $attempt + 1 );
 			if ( function_exists( 'wi_lead_mail_async_reschedule_live_notif_finalize' ) ) {
 				wi_lead_mail_async_reschedule_live_notif_finalize( $num, $webinar_id, 15 );
 			}
 			return;
 		}
 		if ( 0 === $sent_ok && $attempt < 3 ) {
-			if ( '' !== $defer_key ) {
-				set_transient( $defer_key, $attempt + 1, 20 * MINUTE_IN_SECONDS );
-			}
+			wi_lead_mail_async_finalize_defer_set( $defer_key, $attempt + 1 );
 			if ( function_exists( 'wi_lead_mail_async_reschedule_live_notif_finalize' ) ) {
 				wi_lead_mail_async_reschedule_live_notif_finalize( $num, $webinar_id, 10 );
 			}
 			return;
 		}
-		if ( '' !== $defer_key ) {
-			delete_transient( $defer_key );
-		}
+		wi_lead_mail_async_finalize_defer_clear( $defer_key );
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 		if ( function_exists( 'wi_mail_wave_end_live' ) && ( 1 === $num || 2 === $num ) ) {
 			wi_mail_wave_end_live();
@@ -1018,6 +1235,27 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 		if ( $lead_id <= 0 || $webinar_id <= 0 ) {
 			return;
 		}
+		// #A1441: wi_lead_mail_admin_notice_already_sent() existed and was never called by anyone —
+		// the mark was written after every successful send (see below) and never read, so the guard
+		// did nothing at all. Measured on staging with the send intercepted: calling this twice
+		// produced two identical "new registration" mails to the host, no cache flush needed. Both
+		// entry points reach this function directly (the dispatcher when nothing is deferred, and
+		// the Action Scheduler callback), so a retried job simply mails the host again. Reading the
+		// mark here is the whole fix; it is stored as an option so a cache flush cannot reopen the
+		// window either. The key carries live/evergreen because a campaign that was switched
+		// between the two has a lead of that ID in both tables.
+		$wi_adm_key = 'admin_notice_' . ( 'evergreen' === $type ? 'eg' : 'live' );
+		if ( function_exists( 'wi_mail_lead_live_was_sent' )
+			&& wi_mail_lead_live_was_sent( $webinar_id, $lead_id, $wi_adm_key, '1' )
+		) {
+			return;
+		}
+		// #B1-R2: short (5-min) window — the reuse branch re-arms the permanent mark above so a
+		// later same-email re-registration re-fires the notice; this window stops a rapid
+		// double-submit from mailing the host twice in the gap.
+		if ( function_exists( 'wi_mail_lead_live_short_is_blocked' ) && wi_mail_lead_live_short_is_blocked( $webinar_id, $lead_id, $wi_adm_key ) ) {
+			return;
+		}
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 		if ( empty( $webinar_data ) ) {
 			if ( class_exists( 'WebinarIgnition_Logs' ) ) {
@@ -1031,6 +1269,16 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 				WebinarIgnition_Logs::add( 'Admin registration notice skipped: disabled or invalid notification email.', $webinar_id, WebinarIgnition_Logs::LIVE_EMAIL );
 			}
 			return;
+		}
+		// #A1041 Draft mail pause: restrict admin notice recipients to the allowlist while in Draft.
+		if ( function_exists( 'wi_draft_mail_filter_recipients_string' ) ) {
+			$notice_recipients = wi_draft_mail_filter_recipients_string( $webinar_data, $notice_recipients );
+			if ( '' === $notice_recipients ) {
+				if ( class_exists( 'WebinarIgnition_Logs' ) ) {
+					WebinarIgnition_Logs::add( 'Admin registration notice paused: campaign is unpublished (Draft).', $webinar_id, WebinarIgnition_Logs::LIVE_EMAIL );
+				}
+				return;
+			}
 		}
 		$is_auto = WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data );
 		$leadInfo = webinarignition_get_lead_info( $lead_id, $webinar_data, $is_auto );
@@ -1077,7 +1325,30 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 				}
 				if ( isset( $lead_field_data['label'] ) && 'wi_webinar_ty_url' === $lead_field_data['label'] ) {
 					$ty_value = isset( $lead_field_data['value'] ) ? (string) $lead_field_data['value'] : '';
-					$emailBody .= '<br><br>' . esc_html( $lead_field_data['label'] ) . ': ' . esc_html( $ty_value . '?live&webinar&lid=' . $hash_ID );
+					// #A1466: this glued '?live&webinar&lid=' onto the stored value by hand. That value is the
+					// thank-you URL and it always arrives with a query already (…/slug/?confirmed or ?thankyou —
+					// optin-form-generate.php appends it), so the hand-made '?' produced a second one:
+					// …/?thankyou?live&webinar&lid=… . PHP then parses the first parameter as the nonsense key
+					// "thankyou?live", losing BOTH flags, and the host who clicks his own "new registration"
+					// notice lands on the registration form (measured on staging, campaign 8: webinarContent=0,
+					// optinBTN=9). The appended flags say "live room", so the link is built by the canonical
+					// join builder — the same one {WEBINARURL} uses — which resolves the room base and lets
+					// add_query_arg() pick the separator. The stored thank-you URL stays as the fallback for the
+					// rare case the builder cannot resolve a room (no lead hash, no public room page).
+					$join_url = function_exists( 'wi_url_live_join' )
+						? (string) wi_url_live_join( $webinar_data, (string) $hash_ID, 'live' )
+						: '';
+					if ( '' === $join_url && '' !== $ty_value ) {
+						$join_url = add_query_arg(
+							array(
+								'live'    => '1',
+								'webinar' => '1',
+								'lid'     => $hash_ID,
+							),
+							$ty_value
+						);
+					}
+					$emailBody .= '<br><br>' . esc_html( $lead_field_data['label'] ) . ': ' . esc_html( $join_url );
 				} else {
 					$label = isset( $lead_field_data['label'] ) ? (string) $lead_field_data['label'] : (string) $lead_field_key;
 					$value = isset( $lead_field_data['value'] ) ? (string) $lead_field_data['value'] : '';
@@ -1096,12 +1367,28 @@ if ( ! function_exists( 'wi_lead_mail_send_admin_registration_notice' ) ) {
 			}
 		}
 		$emailBody .= '</body></html>';
+		// #B1-R2: open the short window before the send so a concurrent double-submit is blocked;
+		// closed again below if the send actually fails (so a retry can go out).
+		if ( function_exists( 'wi_mail_lead_live_short_mark' ) ) {
+			wi_mail_lead_live_short_mark( $webinar_id, $lead_id, $wi_adm_key );
+		}
 		try {
 			$sent = wp_mail( $notice_recipients, $subj, $emailBody, $headers );
 			if ( $sent ) {
 				set_transient( wi_lead_mail_admin_notice_sent_transient_key( $webinar_id, $lead_id ), 1, 10 * MINUTE_IN_SECONDS );
+				// #A1441: the durable half — this is the mark the guard at the top reads.
+				if ( function_exists( 'wi_mail_lead_live_mark_sent' ) ) {
+					wi_mail_lead_live_mark_sent( $webinar_id, $lead_id, $wi_adm_key, '1' );
+				}
+			} else {
+				if ( function_exists( 'wi_mail_lead_live_short_clear' ) ) {
+					wi_mail_lead_live_short_clear( $webinar_id, $lead_id, $wi_adm_key );
+				}
 			}
 		} catch ( Exception $e ) {
+			if ( function_exists( 'wi_mail_lead_live_short_clear' ) ) {
+				wi_mail_lead_live_short_clear( $webinar_id, $lead_id, $wi_adm_key );
+			}
 			if ( function_exists( 'error_log' ) ) {
 				error_log( 'WebinarIgnition: admin signup notification mail failed: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			}
@@ -1118,6 +1405,13 @@ if ( ! function_exists( 'wi_lead_mail_async_run_queue_once' ) ) {
 	 * @return void
 	 */
 	function wi_lead_mail_async_run_queue_once() {
+		// Action Scheduler only registers its table names on 'init' (action_scheduler_init).
+		// Called before that — e.g. from the shutdown heartbeat after an early fatal — the
+		// runner builds SQL against empty table names and fatals ("UPDATE t1 JOIN ( SELECT
+		// action_id from  WHERE …"). Skip until AS is ready; the next normal request runs it.
+		if ( ! did_action( 'action_scheduler_init' ) ) {
+			return;
+		}
 		if ( class_exists( 'ActionScheduler' ) && is_callable( array( ActionScheduler::runner(), 'run' ) ) ) {
 			ActionScheduler::runner()->run();
 			return;
@@ -1128,18 +1422,145 @@ if ( ! function_exists( 'wi_lead_mail_async_run_queue_once' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_mail_async_real_mail_hooks' ) ) {
+
+	/**
+	 * Action Scheduler hooks in the wi-lead-mail group that really send a mail.
+	 *
+	 * wi_live_notif_finalize and wi_lead_mail_queue_health share the group but send
+	 * nothing, so a failure there must never read as "a registration mail failed".
+	 *
+	 * @return array<int,string>
+	 */
+	function wi_lead_mail_async_real_mail_hooks() {
+		return array(
+			'wi_send_signup_mail',
+			'wi_send_admin_registration_notice',
+			'wi_send_eg_notif_slot',
+			'wi_send_live_notif',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_failed_last_ts' ) ) {
+
+	/**
+	 * Newest last-attempt timestamp (UTC) out of the given failed action IDs.
+	 *
+	 * @param array<int,int|string> $action_ids Failed action IDs.
+	 * @return int Unix timestamp, 0 when unknown.
+	 */
+	function wi_lead_mail_async_failed_last_ts( $action_ids ) {
+		if ( empty( $action_ids ) || ! class_exists( 'ActionScheduler' ) ) {
+			return 0;
+		}
+		$latest = 0;
+		foreach ( $action_ids as $action_id ) {
+			try {
+				$date = ActionScheduler::store()->get_date( (int) $action_id );
+			} catch ( Exception $e ) {
+				continue;
+			}
+			if ( ! is_a( $date, 'DateTime' ) ) {
+				continue;
+			}
+			$ts = (int) $date->getTimestamp();
+			if ( $ts > $latest ) {
+				$latest = $ts;
+			}
+		}
+		return $latest;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_mail_async_failed_stats' ) ) {
+
+	/**
+	 * Failed-job stats for one Action Scheduler group, counting real mail hooks only.
+	 *
+	 * Two separate caps: 'failed_capped' belongs to the recent window,
+	 * 'failed_all_time_capped' to the all-time total. Mixing them would put a "+"
+	 * on a window count that is exact.
+	 *
+	 * @param string            $group       Action Scheduler group slug.
+	 * @param array<int,string> $hooks       Hooks that really send a mail.
+	 * @param int               $window_days Recent window in days.
+	 * @return array<string,int|bool>
+	 */
+	function wi_lead_mail_async_failed_stats( $group, $hooks, $window_days = 7 ) {
+		$window_days = max( 1, (int) $window_days );
+		$stats       = array(
+			'failed'                 => 0,
+			'failed_all_time'        => 0,
+			'failed_capped'          => false,
+			'failed_all_time_capped' => false,
+			'failed_last_ts'         => 0,
+			'window_days'            => $window_days,
+		);
+		if ( ! function_exists( 'as_get_scheduled_actions' ) || ! class_exists( 'ActionScheduler_Store' ) ) {
+			return $stats;
+		}
+		$cutoff_gmt = gmdate( 'Y-m-d H:i:s', time() - ( $window_days * DAY_IN_SECONDS ) );
+		$newest_ids = array();
+		foreach ( (array) $hooks as $mail_hook ) {
+			$failed_all = as_get_scheduled_actions(
+				array(
+					'group'    => $group,
+					'hook'     => $mail_hook,
+					'status'   => ActionScheduler_Store::STATUS_FAILED,
+					'per_page' => 25,
+					'orderby'  => 'modified',
+					'order'    => 'DESC',
+				),
+				'ids'
+			);
+			$failed_all = is_array( $failed_all ) ? $failed_all : array();
+			if ( empty( $failed_all ) ) {
+				continue;
+			}
+			if ( count( $failed_all ) >= 25 ) {
+				$stats['failed_all_time_capped'] = true;
+			}
+			$stats['failed_all_time'] += count( $failed_all );
+			$newest_ids[]              = (int) reset( $failed_all );
+
+			// last_attempt_gmt is when the job really failed, not when it was scheduled.
+			$failed_recent = as_get_scheduled_actions(
+				array(
+					'group'            => $group,
+					'hook'             => $mail_hook,
+					'status'           => ActionScheduler_Store::STATUS_FAILED,
+					'per_page'         => 25,
+					'modified'         => $cutoff_gmt,
+					'modified_compare' => '>=',
+				),
+				'ids'
+			);
+			$failed_recent = is_array( $failed_recent ) ? $failed_recent : array();
+			if ( count( $failed_recent ) >= 25 ) {
+				$stats['failed_capped'] = true;
+			}
+			$stats['failed'] += count( $failed_recent );
+		}
+		$stats['failed_last_ts'] = wi_lead_mail_async_failed_last_ts( $newest_ids );
+		return $stats;
+	}
+}
+
 if ( ! function_exists( 'wi_lead_mail_async_health_status' ) ) {
 
 	/**
 	 * Current WI mail queue status for admin diagnostics.
 	 *
-	 * @return array<string,int|string>
+	 * Failures are counted per real mail hook and split into a recent window and
+	 * an all-time total, so one old incident cannot keep the row red forever.
+	 *
+	 * @return array<string,int|string|bool>
 	 */
 	function wi_lead_mail_async_health_status() {
 		$status = array(
 			'ts'      => time(),
 			'pending' => 0,
-			'failed'  => 0,
 			'group'   => 'wi-lead-mail',
 		);
 		if ( function_exists( 'as_get_scheduled_actions' ) && class_exists( 'ActionScheduler_Store' ) ) {
@@ -1151,18 +1572,9 @@ if ( ! function_exists( 'wi_lead_mail_async_health_status' ) ) {
 				),
 				'ids'
 			);
-			$failed = as_get_scheduled_actions(
-				array(
-					'group'    => 'wi-lead-mail',
-					'status'   => ActionScheduler_Store::STATUS_FAILED,
-					'per_page' => 25,
-				),
-				'ids'
-			);
 			$status['pending'] = is_array( $pending ) ? count( $pending ) : 0;
-			$status['failed']  = is_array( $failed ) ? count( $failed ) : 0;
 		}
-		return $status;
+		return array_merge( $status, wi_lead_mail_async_failed_stats( 'wi-lead-mail', wi_lead_mail_async_real_mail_hooks() ) );
 	}
 }
 
@@ -1227,6 +1639,18 @@ if ( ! function_exists( 'wi_lead_mail_async_run_queue_after_enqueue' ) ) {
 
 		if ( $ran || ! apply_filters( 'wi_lead_mail_async_run_queue_after_enqueue', true ) ) {
 			return;
+		}
+		// Never block the participant's own registration response: draining the whole AS
+		// queue here can take several seconds (SMTP handshake, other pending jobs) and was
+		// measured to add ~10s to the live webinarignition_add_lead AJAX call, delaying the
+		// browser redirect to the confirmation/live page. Action Scheduler already dispatches
+		// its own non-blocking async runner on enqueue, so mail still goes out promptly; this
+		// synchronous drain remains for other (non participant-facing) callers below.
+		if ( wp_doing_ajax() && isset( $_POST['action'] ) ) {
+			$doing_action = sanitize_key( wp_unslash( $_POST['action'] ) );
+			if ( in_array( $doing_action, array( 'webinarignition_add_lead', 'webinarignition_add_lead_auto' ), true ) ) {
+				return;
+			}
 		}
 		if ( get_transient( 'wi_lead_mail_async_queue_drain_lock' ) ) {
 			return;
@@ -1389,10 +1813,18 @@ if ( ! function_exists( 'wi_mail_traffic_heartbeat' ) ) {
 		if ( ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return;
 		}
+		if ( function_exists( 'wi_mail_pulse_finish_response_early' ) ) {
+			wi_mail_pulse_finish_response_early();
+		}
 		if ( function_exists( 'wi_mail_pulse_run' ) ) {
 			wi_mail_pulse_run( 'traffic' );
 		}
 	}
 }
-add_action( 'template_redirect', 'wi_mail_traffic_heartbeat', 99 );
-add_action( 'admin_init', 'wi_mail_traffic_heartbeat', 99 );
+// Runs on 'shutdown', not 'template_redirect'/'admin_init': admin_init also fires for every
+// admin-ajax.php call, including a public registration submit — a visitor should never wait on
+// a full reminder-cron round just because the host has no server cron yet. 'shutdown' runs after
+// WordPress has already produced the response (and after fastcgi_finish_request() when the host
+// supports it, see wi_mail_pulse_finish_response_early() in wi-mail-pulse.php), so the same
+// traffic-driven fallback keeps working without costing the visitor any wait time.
+add_action( 'shutdown', 'wi_mail_traffic_heartbeat', 5 );

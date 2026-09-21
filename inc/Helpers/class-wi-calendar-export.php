@@ -83,13 +83,15 @@ class WiCalendarExport {
 		$key = ( 'google' === $service ) ? 'googlecalendar' : 'ics';
 
 		$base_url = WebinarignitionManager::webinarignition_get_permalink( $calendar_webinar, 'webinar' );
-		$url      = add_query_arg(
-			array(
-				$key => '1',
-				'lid' => $lid,
-			),
-			$base_url
+		$cal_args = array(
+			$key  => '1',
+			'lid' => $lid,
 		);
+		// #A1207: funnel calendar_added resolver + join routing need campaign id on export URLs.
+		if ( $campaign_id > 0 ) {
+			$cal_args['wi_id'] = (int) $campaign_id;
+		}
+		$url = add_query_arg( $cal_args, $base_url );
 
 		return array(
 			'url'     => $url,
@@ -212,6 +214,7 @@ class WiCalendarExport {
 		$host_name = self::resolve_host_name( $webinar );
 		if ( '' !== $host_name ) {
 			$parts[] = sprintf(
+				/* translators: %s: host name */
 				__( 'Hosted by %s', 'webinar-ignition' ),
 				$host_name
 			);
@@ -249,9 +252,16 @@ class WiCalendarExport {
 			if ( '' === $lead_id ) {
 				return $custom_base;
 			}
-			$sep      = ( false !== strpos( $custom_base, '?' ) ) ? '&' : '?';
-			$resolved = $custom_base . $sep . 'confirmed&lid=' . rawurlencode( $lead_id ) . '&webinar=1';
-			return esc_url_raw( $resolved );
+			$cid  = self::campaign_id_from_webinar( $webinar );
+			$args = array();
+			if ( $cid > 0 ) {
+				$args['wi_id'] = (int) $cid;
+			}
+			$args['confirmed'] = '';
+			$args['lid']       = $lead_id;
+			// WI_LEGACY_ROOM_QUERY: accepted until WI_LEGACY_ROOM_QUERY_UNTIL — delete after.
+			$args['webinar'] = '1';
+			return esc_url_raw( add_query_arg( $args, $custom_base ) );
 		}
 		$live_base = '';
 		if ( class_exists( 'WebinarignitionManager' ) ) {
@@ -266,9 +276,16 @@ class WiCalendarExport {
 		if ( '' === $lead_id ) {
 			return esc_url_raw( $live_base );
 		}
-		$sep      = ( false !== strpos( $live_base, '?' ) ) ? '&' : '?';
-		$resolved = esc_url_raw( $live_base . $sep . 'confirmed&lid=' . rawurlencode( $lead_id ) . '&webinar=1' );
-		return $resolved;
+		$cid  = self::campaign_id_from_webinar( $webinar );
+		$args = array();
+		if ( $cid > 0 ) {
+			$args['wi_id'] = (int) $cid;
+		}
+		$args['confirmed'] = '';
+		$args['lid']       = $lead_id;
+		// WI_LEGACY_ROOM_QUERY: accepted until WI_LEGACY_ROOM_QUERY_UNTIL — delete after.
+		$args['webinar'] = '1';
+		return esc_url_raw( add_query_arg( $args, $live_base ) );
 	}
 
 	public static function build_event_meta( $webinar, $lead, DateTimeImmutable $start_utc, DateTimeImmutable $end_utc, string $join_url = '' ): array {
@@ -308,6 +325,7 @@ class WiCalendarExport {
 			$wi_sched = WiEventSchedule::format_datetime_parts_for_lead( $webinar, $lead_obj );
 			if ( ! empty( $wi_sched['date'] ) && ! empty( $wi_sched['time'] ) ) {
 				$description .= "\n\n" . sprintf(
+					/* translators: %1$s: date, %2$s: time, %3$s: timezone */
 					__( 'Scheduled: %1$s at %2$s (%3$s)', 'webinar-ignition' ),
 					$wi_sched['date'],
 					$wi_sched['time'],
@@ -335,17 +353,24 @@ class WiCalendarExport {
 	}
 
 	public static function is_ty_calendar_disabled(): bool {
-		if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		$lid_raw = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
+		// Placeholder lid from dashboard preview: no personal calendar link yet.
+		if ( '[lead_id]' === $lid_raw ) {
 			return true;
 		}
-		$lid_raw = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
-		if ( '[lead_id]' === $lid_raw ) {
+		// #A1207: logged-in host/tester with a real (or host-preview) lid may exercise calendar mid-journey.
+		$lid_usable = ( '' !== trim( $lid_raw ) && '[lead_id]' !== $lid_raw );
+		if ( $lid_usable && is_user_logged_in() && ( current_user_can( 'edit_posts' ) || current_user_can( 'manage_options' ) ) ) {
+			return false;
+		}
+		if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
 			return true;
 		}
 		if (
 			isset( $_GET['preview'] )
 			&& wp_validate_boolean( wp_unslash( $_GET['preview'] ) )
 			&& current_user_can( 'edit_posts' )
+			&& ! $lid_usable
 		) {
 			return true;
 		}
@@ -358,7 +383,7 @@ class WiCalendarExport {
 	}
 
 	public static function calendar_expectation_line(): string {
-		return __( 'For calendar reminders, use the download option — Google only adds the event time.', 'webinar-ignition' );
+		return __( 'For calendar reminders, use the download option. Google only adds the event time.', 'webinar-ignition' );
 	}
 
 	public static function calendar_preview_hint(): string {
@@ -434,11 +459,12 @@ class WiCalendarExport {
 		DateTimeImmutable $end_utc,
 		string $tzid = ''
 	): string {
+		// text/details/location embed #, & and newlines — add_query_arg does not encode values
+		// (WP build_query urlencode=false). Unencoded # truncates the URL as a fragment; raw &
+		// in the join URL inside details splits Google query params (empty Ort/Beschreibung).
 		$args = array(
-			'action'  => 'TEMPLATE',
-			'text'    => $title,
-			'details' => $desc,
-			'trp'     => 'false',
+			'action' => 'TEMPLATE',
+			'trp'    => 'false',
 		);
 		$tz_param = self::ics_tzid_param( $tzid );
 		if ( '' !== $tz_param ) {
@@ -453,8 +479,10 @@ class WiCalendarExport {
 			$args['dates'] = $start_utc->format( $fmt ) . '/' . $end_utc->format( $fmt );
 		}
 		$base = add_query_arg( $args, 'https://calendar.google.com/calendar/render' );
-		// Nested query string in location must be fully encoded or Google parses &webinar/&lid as its own params.
-		return $base . '&location=' . rawurlencode( $location );
+		return $base
+			. '&text=' . rawurlencode( $title )
+			. '&details=' . rawurlencode( $desc )
+			. '&location=' . rawurlencode( $location );
 	}
 
 	public static function google_url_from_meta( array $meta, DateTimeImmutable $start_utc, DateTimeImmutable $end_utc, string $tzid = '' ): string {
@@ -469,6 +497,29 @@ class WiCalendarExport {
 			$end_utc,
 			$tzid
 		);
+	}
+
+	/**
+	 * Redirect to a Google Calendar TEMPLATE URL without wp_sanitize_redirect wiping %0A.
+	 * Host must already be calendar.google.com. Percent-encoded newlines are required for
+	 * details= line breaks (same structure as ICS DESCRIPTION); they are not raw CR/LF.
+	 *
+	 * @param string $google_url Absolute https://calendar.google.com/... URL.
+	 * @return void
+	 */
+	public static function redirect_to_google_calendar( string $google_url ): void {
+		if ( 'calendar.google.com' !== wp_parse_url( $google_url, PHP_URL_HOST ) ) {
+			status_header( 400 );
+			exit;
+		}
+		// Defense: reject literal CR/LF (header injection). Encoded %0A/%0D stay intact.
+		if ( preg_match( '/[\r\n]/', $google_url ) ) {
+			status_header( 400 );
+			exit;
+		}
+		nocache_headers();
+		header( 'Location: ' . $google_url, true, 302 );
+		exit;
 	}
 
 

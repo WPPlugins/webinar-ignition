@@ -130,22 +130,15 @@ class WebinarIgnition_Logs {
 		global $wpdb;
 
 		$table = $wpdb->prefix . self::$table_name;
-		$logs = $wpdb->get_results(
+		// #A1133 P2: date-based DELETE instead of unbounded SELECT *.
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( 14 * DAY_IN_SECONDS ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query(
 			$wpdb->prepare(
-				"SELECT * FROM $table",
-				$table
-			),
-			ARRAY_A
-		);		$now   = new DateTime( 'now' );
-
-		foreach ( $logs as $log ) {
-			$created    = new DateTime( $log['date'] );
-			$difference = $created->diff( $now )->days;
-
-			if ( $difference > 14 ) {
-				$wpdb->delete( $table, array( 'campaign_id' => $log['campaign_id'] ) );
-			}
-		}
+				"DELETE FROM `{$table}` WHERE `date` < %s",
+				$cutoff
+			)
+		);
 	}
 
 
@@ -160,45 +153,45 @@ class WebinarIgnition_Logs {
 
 	public static function webinarignition_getLogs( $campaign_id, $type, $page = 0, $timezone = false, $orderby = 'date', $orderbydirection = 'ASC' ) {
 		global $wpdb;
-		$table = $wpdb->prefix . self::$table_name;
-		if ( is_array( $type ) ) {
-			$type = implode( ' OR type = ', $type );
+		$table       = $wpdb->prefix . self::$table_name;
+		$campaign_id = absint( $campaign_id );
+		$types       = is_array( $type ) ? array_values( array_map( 'absint', $type ) ) : array( absint( $type ) );
+		if ( empty( $types ) ) {
+			self::webinarignition_setTotal( 0 );
+			self::webinarignition_setNumberOfRows( 0 );
+			return array();
 		}
-		// echo "SELECT count(*) as total, date, message FROM $table WHERE campaign_id = $campaign_id AND type = $type ORDER BY $orderby $orderbydirection LIMIT $limit";
+		// #A1133 P2: safe IN() for multi-type instead of broken implode into single %s.
+		$type_ph = implode( ',', array_fill( 0, count( $types ), '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$total = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT count(*) as total FROM {$table} WHERE campaign_id = %d AND type = %s",
-				$campaign_id,
-				$type
+				"SELECT count(*) as total FROM {$table} WHERE campaign_id = %d AND type IN ({$type_ph})",
+				array_merge( array( $campaign_id ), $types )
 			)
 		);
-		if(isset($total)){
+		if ( isset( $total ) ) {
 			self::webinarignition_setTotal( $total->total );
 		}
 
 		$date_querystr = 'date';
 		if ( $timezone ) {
-			$svr_tz  = date_default_timezone_get();
-			$svr_utc = gmdate( 'P', time() );
-			if ( $timezone != '' ) {
-				$utc_to_time_abbr = webinarignition_utc_to_abrc( $timezone );
-				
-			}
-			$webinar_utc = gmdate( 'P', time() );
-			
+			$svr_utc       = gmdate( 'P', time() );
+			$webinar_utc   = gmdate( 'P', time() );
 			$date_querystr = "CONVERT_TZ(date,'{$svr_utc}','{$webinar_utc}') as date";
 		}
 
 		self::webinarignition_setPage( $page );
 
-		$offset = ( $page - 1 ) * self::$per_page;
+		$orderby          = in_array( (string) $orderby, array( 'date', 'id', 'type' ), true ) ? (string) $orderby : 'date';
+		$orderbydirection = ( 'DESC' === strtoupper( (string) $orderbydirection ) ) ? 'DESC' : 'ASC';
+		$offset           = ( $page - 1 ) * self::$per_page;
+		$per_page         = self::webinarignition_getPerPage();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$logs = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT {$date_querystr}, message FROM {$table} WHERE campaign_id = %d AND (type = %s) ORDER BY {$orderby} {$orderbydirection} LIMIT %d, %d",
-				$campaign_id,
-				$type,
-				$offset,
-				self::webinarignition_getPerPage()
+				"SELECT {$date_querystr}, message FROM {$table} WHERE campaign_id = %d AND type IN ({$type_ph}) ORDER BY {$orderby} {$orderbydirection} LIMIT %d, %d",
+				array_merge( array( $campaign_id ), $types, array( $offset, $per_page ) )
 			),
 			OBJECT
 		);

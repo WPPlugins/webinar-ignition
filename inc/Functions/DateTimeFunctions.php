@@ -4,6 +4,21 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 // Try to move all date and time related functions into this file, then see how they can be improved.
 
+if ( ! function_exists( 'wi_lead_date_picked_and_live_string' ) ) {
+	/**
+	 * Safe read of evergreen lead slot datetime (preview stubs may omit the field).
+	 *
+	 * @param object|null $lead Lead row.
+	 * @return string
+	 */
+	function wi_lead_date_picked_and_live_string( $lead ) {
+		if ( ! is_object( $lead ) || ! isset( $lead->date_picked_and_live ) ) {
+			return '';
+		}
+		return trim( (string) $lead->date_picked_and_live );
+	}
+}
+
 /*
  *  Translate month name if possible else just return english month
  *  @param $date string mm-dd-yyyy e.g. 12-25-2016
@@ -85,7 +100,12 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 		if ( empty( $lead ) ) {
 			return '';
 		}
-		$timeString = explode( ' ', $lead->date_picked_and_live )[1];
+		$wi_picked_live = wi_lead_date_picked_and_live_string( $lead );
+		if ( '' === $wi_picked_live ) {
+			return '';
+		}
+		$timeString = explode( ' ', $wi_picked_live );
+		$timeString = isset( $timeString[1] ) ? $timeString[1] : '';
 	} else {
 		$timeString = gmdate( 'H:i', strtotime( $webinar->webinar_start_time ) );
 	}
@@ -160,7 +180,11 @@ function webinarignition_display_date( $webinar, $lead = null ) {
 			return '';
 		}
 
-		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
+		$wi_picked_live = wi_lead_date_picked_and_live_string( $lead );
+		if ( '' === $wi_picked_live ) {
+			return '';
+		}
+		$dateTimeString = explode( ' ', $wi_picked_live );
 
 	} else {
 		$dateTimeString = array( '' );
@@ -180,7 +204,11 @@ function webinarignition_event_month( $webinar, $lead = null ) {
 			return '';
 		}
 
-		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
+		$wi_picked_live = wi_lead_date_picked_and_live_string( $lead );
+		if ( '' === $wi_picked_live ) {
+			return '';
+		}
+		$dateTimeString = explode( ' ', $wi_picked_live );
 
 	} else {
 		$dateTimeString = array( '' );
@@ -198,7 +226,11 @@ function webinarignition_event_day( $webinar, $lead = null ) {
 			return '';
 		}
 
-		$dateTimeString = explode( ' ', $lead->date_picked_and_live );
+		$wi_picked_live = wi_lead_date_picked_and_live_string( $lead );
+		if ( '' === $wi_picked_live ) {
+			return '';
+		}
+		$dateTimeString = explode( ' ', $wi_picked_live );
 
 	} else {
 		$dateTimeString = array( '' );
@@ -414,7 +446,22 @@ function webinarignition_create_tz_select_list( $selected_zone, $locale = null )
 	// Load translations for continents and cities.
 	if ( ! $mo_loaded || $locale !== $locale_loaded ) {
 		$locale_loaded = $locale ? $locale : get_locale();
-		$mofile        = WP_LANG_DIR . '/continents-cities-' . $locale_loaded . '.mo';
+		// E-001: WordPress ships these names per installed language, so a regional locale often has
+		// none even when its base language is right there on the same install — measured on staging,
+		// continents-cities-de_CH.mo is missing while continents-cities-de_DE.mo exists, and a
+		// Swiss-German host therefore read "Adak — America" on an otherwise German screen. Walk the
+		// same fallback chain the webinar language already uses (E-002) instead of giving up on the
+		// exact match. Only the visible names change; the option values stay the IANA identifiers.
+		$mofile = WP_LANG_DIR . '/continents-cities-' . $locale_loaded . '.mo';
+		if ( ! is_readable( $mofile ) && method_exists( 'WebinarignitionManager', 'webinarignition_locale_variant_chain' ) ) {
+			foreach ( WebinarignitionManager::webinarignition_locale_variant_chain( $locale_loaded ) as $wi_tz_variant ) {
+				$wi_tz_candidate = WP_LANG_DIR . '/continents-cities-' . $wi_tz_variant . '.mo';
+				if ( is_readable( $wi_tz_candidate ) ) {
+					$mofile = $wi_tz_candidate;
+					break;
+				}
+			}
+		}
 		unload_textdomain( 'continents-cities' );
 		load_textdomain( 'continents-cities', $mofile );
 		$mo_loaded = true;
@@ -438,13 +485,16 @@ function webinarignition_create_tz_select_list( $selected_zone, $locale = null )
 		$exists[5] = ( $exists[2] && $exists[3] );
 
 		// phpcs:disable WordPress.WP.I18n.LowLevelTranslationFunction,WordPress.WP.I18n.NonSingularStringLiteralText
+		// Translate against the 'continents-cities' textdomain the .mo file above was loaded into
+		// (WP core's own domain for this data) — 'webinar-ignition' has no matching strings, so
+		// translate() was silently falling back to the untranslated English identifier.
 		$zonen[] = array(
 			'continent'   => ( $exists[0] ? $zone[0] : '' ),
 			'city'        => ( $exists[1] ? $zone[1] : '' ),
 			'subcity'     => ( $exists[2] ? $zone[2] : '' ),
-			't_continent' => ( $exists[3] ? translate( str_replace( '_', ' ', $zone[0] ), 'webinar-ignition' ) : '' ),
-			't_city'      => ( $exists[4] ? translate( str_replace( '_', ' ', $zone[1] ), 'webinar-ignition' ) : '' ),
-			't_subcity'   => ( $exists[5] ? translate( str_replace( '_', ' ', $zone[2] ), 'webinar-ignition' ) : '' ),
+			't_continent' => ( $exists[3] ? translate( str_replace( '_', ' ', $zone[0] ), 'continents-cities' ) : '' ),
+			't_city'      => ( $exists[4] ? translate( str_replace( '_', ' ', $zone[1] ), 'continents-cities' ) : '' ),
+			't_subcity'   => ( $exists[5] ? translate( str_replace( '_', ' ', $zone[2] ), 'continents-cities' ) : '' ),
 		);
 		// phpcs:enable
 	}//end foreach
@@ -578,7 +628,11 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 	// Legacy fallback (no kernel).
 	global $wp_locale;
 	if ( $lead && ( webinarignition_is_auto( $webinar_data ) ) ) {
-		$autoDate_info     = explode( ' ', $lead->date_picked_and_live );
+		$wi_picked_live = wi_lead_date_picked_and_live_string( $lead );
+		if ( '' === $wi_picked_live ) {
+			return null;
+		}
+		$autoDate_info     = explode( ' ', $wi_picked_live );
 		$webinarDateObject = DateTime::createFromFormat( 'Y-m-d', $autoDate_info[0], new DateTimeZone( 'UTC' ) );
 	} elseif ( property_exists( $webinar_data, 'lp_schedule_type' ) && 'fixed' === $webinar_data->lp_schedule_type ) {
 		$ds = isset( $webinar_data->auto_date_fixed_submit ) ? trim( (string) $webinar_data->auto_date_fixed_submit ) : '';
@@ -652,7 +706,7 @@ function webinarignition_get_translated_date( $date_string, $date_format, $webin
 
         if ($date_obj === false) {
             // If the date format doesn't match, log the error and return empty
-            error_log('Invalid date format');
+            error_log('WebinarIgnition: invalid date format "' . $date_format . '" for "' . $date_string . '"'); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
             return '';
         }
 
@@ -822,50 +876,62 @@ function webinarignition_convert_wp_to_js_date_format( $webinar_id ) {
 		$date_format                = __( 'F j, Y', 'webinar-ignition' );
 	}
 
-				$patterns = array();
-				$patterns[] = '/\\\d/';
-				$patterns[] = '/\\\e/';
-				$patterns[] = '/l/';
-				$patterns[] = '/F/';
-				$patterns[] = '/Y/';
-				$patterns[] = '/d\s/';
-				$patterns[] = '/j/';
+				// Single pass: every source character is translated once, so no rule can re-read
+				// text an earlier rule wrote (see the php_to_js variant above). The "/D/" rule was
+				// missing here, so the German create default "D, j. F Y" rendered its weekday as a
+				// day-of-month ("14, 14. September 2026") in the admin preview — same bug class as
+				// the registration dropdown. D -> ddd now, matching the php_to_js sibling.
+				$token_map = array(
+					'l' => 'dddd',
+					'F' => 'mmmm',
+					'Y' => 'yyyy',
+					'j' => 'd',
+					'D' => 'ddd',
+				);
 
-				$replacements = array();
-				$replacements[] = '!d';
-				$replacements[] = 'e';
-				$replacements[] = 'dddd';
-				$replacements[] = 'mmmm';
-				$replacements[] = 'yyyy';
-				$replacements[] = 'dd ';
-				$replacements[] = 'd';
-
-				return preg_replace( $patterns, $replacements, $date_format );
+				return preg_replace_callback(
+					'/\\\\([de])|(d)(\s)|([lFYjD])/',
+					function ( $match ) use ( $token_map ) {
+						if ( ! empty( $match[1] ) ) {
+							return ( 'd' === $match[1] ) ? '!d' : 'e';
+						}
+						if ( ! empty( $match[2] ) ) {
+							return 'dd ';
+						}
+						return $token_map[ $match[4] ];
+					},
+					$date_format
+				);
 }
 
 function webinarignition_convert_php_to_js_date_format( $date_format ) {
 
-				$patterns = array();
-				$patterns[] = '/\\\d/';
-				$patterns[] = '/\\\e/';
-				$patterns[] = '/l/';
-				$patterns[] = '/F/';
-				$patterns[] = '/Y/';
-				$patterns[] = '/d\s/';
-				$patterns[] = '/j/';
-				$patterns[] = '/D/';
+				// Single pass: every source character is translated once, so no rule can re-read
+				// text an earlier rule wrote. The old chained preg_replace let the "l" -> "dddd"
+				// output be picked up again by the "d\s" -> "dd " rule, which produced one
+				// day-letter too many ("l F" came out as "ddddd mmmm"). Escapes stay as before:
+				// "\d" -> "!d", "\e" -> "e".
+				$token_map = array(
+					'l' => 'dddd',
+					'F' => 'mmmm',
+					'Y' => 'yyyy',
+					'j' => 'd',
+					'D' => 'ddd',
+				);
 
-				$replacements = array();
-				$replacements[] = '!d';
-				$replacements[] = 'e';
-				$replacements[] = 'dddd';
-				$replacements[] = 'mmmm';
-				$replacements[] = 'yyyy';
-				$replacements[] = 'dd ';
-				$replacements[] = 'd';
-				$replacements[] = 'ddd';
-
-				return preg_replace( $patterns, $replacements, $date_format );
+				return preg_replace_callback(
+					'/\\\\([de])|(d)(\s)|([lFYjD])/',
+					function ( $match ) use ( $token_map ) {
+						if ( ! empty( $match[1] ) ) {
+							return ( 'd' === $match[1] ) ? '!d' : 'e';
+						}
+						if ( ! empty( $match[2] ) ) {
+							return 'dd ';
+						}
+						return $token_map[ $match[4] ];
+					},
+					$date_format
+				);
 }
 
 function webinarignition_convert_wp_to_js_time_format( $wp_time_format = '' ) {

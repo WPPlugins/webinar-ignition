@@ -262,7 +262,7 @@ if ( ! function_exists( 'wi_prepare_registration_page_content_for_save' ) ) {
 			return '';
 		}
 		$imported = preg_replace(
-			'/(\[wi_webinar_block\b[^]]*?\bid=")(\d+)(")/',
+			'/(\[wi_webinar_block\b[^]]*?\bid=\\\\?")(\d+|\[WEBINAR_ID\])(\\\\?")/',
 			'${1}' . $campaign_id . '${3}',
 			$imported
 		);
@@ -271,6 +271,13 @@ if ( ! function_exists( 'wi_prepare_registration_page_content_for_save' ) ) {
 		} else {
 			$imported = str_replace( '[WEBINAR_ID]', (string) $campaign_id, $imported );
 		}
+		$wi_repair_data = class_exists( 'WebinarignitionManager' )
+			? WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id )
+			: null;
+		$imported = wi_registration_content_apply_privacy_note(
+			$imported,
+			( is_object( $wi_repair_data ) && isset( $wi_repair_data->webinar_lang ) ) ? (string) $wi_repair_data->webinar_lang : ''
+		);
 		return wi_strip_private_urls_from_content( $imported );
 	}
 }
@@ -378,6 +385,220 @@ if ( ! function_exists( 'wi_repair_campaign_registration_pages' ) ) {
 			update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );
 		}
 		return $fixed;
+	}
+}
+
+if ( ! function_exists( 'wi_registration_content_apply_privacy_note' ) ) {
+	/**
+	 * Resolve the {PRIVACY_NOTE} token from the shipped base-template JSON.
+	 *
+	 * The JSON fixtures cannot run PHP, so the privacy line travels as a token and is
+	 * translated here, under the campaign locale — the same way the PHP registration
+	 * templates translate it while they are baked into a page. Without this a German
+	 * campaign would carry one English line under its opt-in button.
+	 *
+	 * @param string $content      Gutenberg HTML about to become post_content.
+	 * @param string $webinar_lang Campaign language (webinar_lang); empty = site default.
+	 * @return string
+	 */
+	function wi_registration_content_apply_privacy_note( $content, $webinar_lang = '' ) {
+		if ( ! is_string( $content ) || '' === $content || false === strpos( $content, '{PRIVACY_NOTE}' ) ) {
+			return $content;
+		}
+		$wi_locale_data = (object) array( 'webinar_lang' => (string) $webinar_lang );
+		$wi_switched    = false;
+		if ( '' !== (string) $webinar_lang && class_exists( 'WebinarignitionManager' ) ) {
+			WebinarignitionManager::webinarignition_set_locale( $wi_locale_data );
+			$wi_switched = true;
+		}
+		$note = esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
+		if ( $wi_switched ) {
+			WebinarignitionManager::webinarignition_restore_locale( $wi_locale_data );
+		}
+		return str_replace( '{PRIVACY_NOTE}', $note, $content );
+	}
+}
+
+if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
+	/**
+	 * Write the campaign's own host photo (lp_host_image) into the saved registration markup.
+	 *
+	 * #E-147: registration pages BAKE the host portrait into their content — nothing reads it
+	 * again at render time. A photo the host stores after the pages were built therefore never
+	 * reaches a visitor unless the saved markup is rewritten, which is what this does.
+	 *
+	 * Without a stored photo nothing happens at all: the Gravatar fallback (and "no photo",
+	 * which is a deliberate answer, not a gap) stays exactly as it is.
+	 *
+	 * @param int         $campaign_id  Campaign id.
+	 * @param object|null $webinar_data Optional pre-loaded campaign (fresh save path).
+	 * @return int Number of registration pages actually rewritten.
+	 */
+	function wi_sync_host_photo_into_registration_pages( $campaign_id, $webinar_data = null ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return 0;
+		}
+		if ( ! is_object( $webinar_data ) ) {
+			if ( ! class_exists( 'WebinarignitionManager' ) ) {
+				return 0;
+			}
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		}
+		if ( ! is_object( $webinar_data ) ) {
+			return 0;
+		}
+		$host_photo  = '';
+		$wi_explicit = ! empty( $webinar_data->lp_host_image );
+		if ( $wi_explicit ) {
+			$host_photo = esc_url_raw( (string) $webinar_data->lp_host_image );
+		} elseif ( function_exists( 'webinarignition_get_host_image_url' ) ) {
+			// #Host-Bild (Tobias 2026-09-18): Ohne eigenes Foto traegt die Kette das
+			// Gravatar des Hosts (webinar_host_wp_user_id bzw. Host-Benachrichtigungs-
+			// Adresse) — genau wie die Seiten-Erzeugung. Den Verdict vorher einmal
+			// aufloesen, damit die Seite kein kaputtes Bild bekommt (default=404).
+			if ( function_exists( 'webinarignition_prime_host_gravatar_verdict' ) ) {
+				webinarignition_prime_host_gravatar_verdict( $webinar_data );
+			}
+			$host_photo = webinarignition_get_host_image_url( $webinar_data, true );
+		}
+		$host_photo = is_string( $host_photo ) ? esc_url_raw( $host_photo ) : '';
+		if ( '' === $host_photo ) {
+			return 0;
+		}
+		$page_ids = array();
+		if ( ! empty( $webinar_data->custom_registration_page ) ) {
+			foreach ( (array) $webinar_data->custom_registration_page as $wi_page_id ) {
+				$page_ids[] = absint( $wi_page_id );
+			}
+		}
+		if ( ! empty( $webinar_data->custom_registration_pages ) ) {
+			foreach ( (array) $webinar_data->custom_registration_pages as $wi_slot ) {
+				$wi_slot = (array) $wi_slot;
+				if ( ! empty( $wi_slot['page_id'] ) ) {
+					$page_ids[] = absint( $wi_slot['page_id'] );
+				}
+			}
+		}
+		$page_ids = array_values( array_unique( array_filter( $page_ids ) ) );
+		if ( empty( $page_ids ) ) {
+			return 0;
+		}
+		// The two addresses the AI builder falls back to when it finds no photo of its own:
+		// a verified Gravatar of the host mail address, else a transparent 1x1 GIF. Pages built
+		// before the portrait address was recorded are still reachable through them.
+		$wi_builder_fallbacks = array( 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' );
+		if ( function_exists( 'webinarignition_get_host_image_url' ) ) {
+			$wi_builder_gravatar = webinarignition_get_host_image_url(
+				(object) array( 'lp_host_image' => '', 'host_questions_notifications_email' => '' ),
+				true
+			);
+			if ( '' !== $wi_builder_gravatar ) {
+				$wi_builder_fallbacks[] = $wi_builder_gravatar;
+			}
+		}
+		$synced = 0;
+		foreach ( $page_ids as $page_id ) {
+			if ( 'page' !== get_post_type( $page_id ) ) {
+				continue;
+			}
+			$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
+			if ( '' === $content ) {
+				continue;
+			}
+			$stored     = (string) get_post_meta( $page_id, '_wi_host_portrait_src', true );
+			$candidates = ( '' !== $stored ) ? array( $stored ) : $wi_builder_fallbacks;
+			// Kommt das Host-Bild nur aus dem Gravatar-Fallback (kein eigenes lp_host_image),
+			// darf es ein echtes, bereits eingebackenes Seitenfoto NIE ueberschreiben.
+			if ( ! $wi_explicit && '' !== $stored
+				&& 0 !== strpos( $stored, 'data:' )
+				&& false === strpos( $stored, 'gravatar.com/avatar/' ) ) {
+				continue;
+			}
+			$updated    = $content;
+			foreach ( $candidates as $candidate ) {
+				if ( '' === $candidate || $candidate === $host_photo ) {
+					continue;
+				}
+				$updated = str_replace( $candidate, $host_photo, $updated );
+			}
+			if ( $updated === $content ) {
+				continue; // Nothing of ours in there — a page the host built himself stays untouched.
+			}
+			// #E-154 (Tobias A): this is the ONLY wp_update_post in the whole product that rewrites
+			// content we did not create here. The updated markup is byte-for-byte the page's own
+			// stored content plus a sanitized image URL — no foreign text enters. Running the normal
+			// KSES sanitizer on it would strip the <svg> icon row that the AI templates ship with
+			// (icons survive only because the building admin holds unfiltered_html). On hardened
+			// servers (DISALLOW_UNFILTERED_HTML) every host would silently lose their icon row when
+			// they store a photo. So we bypass KSES for exactly this one write, scoped and toggled
+			// around the call — nothing else in the request is affected.
+			$wi_had_kses = has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+			if ( $wi_had_kses ) {
+				remove_filter( 'content_save_pre', 'wp_filter_post_kses' );
+			}
+			wp_update_post(
+				array(
+					'ID'           => $page_id,
+					'post_content' => $updated,
+				)
+			);
+			if ( $wi_had_kses ) {
+				add_filter( 'content_save_pre', 'wp_filter_post_kses' );
+			}
+			update_post_meta( $page_id, '_wi_host_portrait_src', $host_photo );
+			$synced++;
+		}
+		return $synced;
+	}
+}
+
+if ( ! function_exists( 'wi_registration_privacy_note_page_id' ) ) {
+	/**
+	 * Default registration page of a campaign whose pages ALL carry the privacy line.
+	 *
+	 * Pages built from the current templates hold the line as an editable paragraph
+	 * (`wi-reg-privacy-note`), and the opt-in form then stays silent on them. Only when
+	 * EVERY linked registration page carries it is the dashboard field truly dead — a host
+	 * who adds one page of his own still gets the built-in line from `lp_optin_spam` there,
+	 * so the input has to stay reachable. Campaigns without the marker are untouched.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return int Default registration page id, or 0 when the field must stay visible.
+	 */
+	function wi_registration_privacy_note_page_id( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return 0;
+		}
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+			return 0;
+		}
+		$default_id = ! empty( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
+		$page_ids   = array( $default_id );
+		if ( ! empty( $webinar_data->custom_registration_page ) ) {
+			foreach ( (array) $webinar_data->custom_registration_page as $wi_page_id ) {
+				$page_ids[] = absint( $wi_page_id );
+			}
+		}
+		$page_ids = array_values( array_unique( array_filter( $page_ids ) ) );
+		$verified = array();
+		foreach ( $page_ids as $page_id ) {
+			if ( 'page' !== get_post_type( $page_id ) ) {
+				continue; // Stale id — say nothing about it either way.
+			}
+			$raw = (string) get_post_field( 'post_content', $page_id, 'raw' );
+			if ( false === strpos( $raw, 'wi-reg-privacy-note' ) ) {
+				return 0; // One page still prints the built-in line: keep the field.
+			}
+			$verified[] = (int) $page_id;
+		}
+		if ( empty( $verified ) ) {
+			return 0;
+		}
+		// Link the host to his default registration page, not to whichever page came first.
+		return in_array( $default_id, $verified, true ) ? (int) $default_id : (int) $verified[0];
 	}
 }
 

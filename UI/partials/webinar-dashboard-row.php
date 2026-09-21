@@ -16,6 +16,9 @@ $results2    = $wi_list_data;
 $campaign_id = (int) $wi_campaign_id;
 $ID          = $campaign_id;
 
+$wi_is_locked = ! empty( $wi_list_locked );
+$wi_is_paused = function_exists( 'wi_free_language_is_paused' ) && is_object( $results2 ) && wi_free_language_is_paused( $results2 );
+
 $webinar_icon = ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && webinarignition_is_auto( $results2 ) ) ? 'refresh' : 'microphone';
 $wi_is_ai_created_webinar = false;
 if ( is_object( $results2 ) ) {
@@ -34,9 +37,13 @@ $webinar_url  = add_query_arg(
 	admin_url( 'admin.php' )
 );
 ?>
-			<div class="wi-webinar editableSectionHeading editableSectionHeadingDASH" webinarID="<?php echo absint( $campaign_id ); ?>" editsection="we_edit_webinar_settings" style="margin-right: 0px; margin-left: 0px;">
+			<div class="wi-webinar editableSectionHeading editableSectionHeadingDASH<?php echo $wi_is_locked ? ' wi-webinar--locked' : ''; ?>" webinarID="<?php echo absint( $campaign_id ); ?>" editsection="we_edit_webinar_settings" style="margin-right: 0px; margin-left: 0px;<?php echo $wi_is_locked ? 'opacity:0.55;' : ''; ?>">
 
+				<?php if ( $wi_is_locked ) : ?>
+				<span class="wi-webinar-row-locked" style="cursor:not-allowed;">
+				<?php else : ?>
 				<a href="<?php echo esc_url( $webinar_url ); ?>">
+				<?php endif; ?>
 					<div class="webinar-icon-title-wrap">
 						<span class="editableSectionIcon wi-editable-section-icon-wrap">
 							<i class="icon-<?php echo esc_attr( $webinar_icon ); ?> icon-2x" aria-hidden="true"></i>
@@ -63,24 +70,42 @@ $webinar_url  = add_query_arg(
 									$language_name = isset( $translations[ $language_code ] ) ? $translations[ $language_code ]['native_name'] : $language_code;
 								}
 								?>
-								<span class="editableSectionTitleSmall"><strong><?php esc_html_e( 'Language', 'webinar-ignition' ); ?>:</strong> <?php echo esc_html( $language_name ); ?></span>
+							<span class="editableSectionTitleSmall"><strong><?php esc_html_e( 'Language', 'webinar-ignition' ); ?>:</strong> <?php echo esc_html( $language_name ); ?>
+							<?php if ( $wi_is_paused ) : ?>
+								<span style="display:inline-block;font-size:10px;background:#8c8f94;color:#fff;padding:1px 6px;border-radius:3px;margin-left:4px;vertical-align:middle;"><?php esc_html_e( 'Paused', 'webinar-ignition' ); ?></span>
+							<?php endif; ?>
+							<?php
+							if ( function_exists( 'wi_free_language_is_free' ) && wi_free_language_is_free() && is_object( $results2 ) && isset( $results2->webinar_lang ) ) {
+								$wi_active = wi_free_language_get_active();
+								$wi_webinar_root = wi_free_language_primary( (string) $results2->webinar_lang );
+								$wi_active_root  = wi_free_language_primary( (string) $wi_active );
+								if ( '' !== $wi_webinar_root && '' !== $wi_active_root && $wi_webinar_root !== $wi_active_root ) {
+									echo ' <span style="display:inline-block;font-size:10px;background:#f0ad4e;color:#fff;padding:1px 6px;border-radius:3px;margin-left:4px;vertical-align:middle;">' . esc_html__( 'Plus', 'webinar-ignition' ) . '</span>';
+								}
+							}
+							?>
+							</span>
 							</span>
 
 							<span class="appedit">
 								<?php
-								global $wpdb;
-								if ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && webinarignition_is_auto( $results2 ) ) {
-									$table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
+								$ID = intval( $ID );
+								if ( isset( $wi_dashboard_lead_counts ) && is_array( $wi_dashboard_lead_counts ) && array_key_exists( $ID, $wi_dashboard_lead_counts ) ) {
+									$lead_count = (int) $wi_dashboard_lead_counts[ $ID ];
 								} else {
-									$table_db_name = $wpdb->prefix . 'webinarignition_leads';
-								}
-								$ID         = intval( $ID );
+									global $wpdb;
+									if ( $results2 && is_object( $results2 ) && isset( $results2->webinar_date ) && webinarignition_is_auto( $results2 ) ) {
+										$table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
+									} else {
+										$table_db_name = $wpdb->prefix . 'webinarignition_leads';
+									}
 								$lead_count = (int) $wpdb->get_var(
 									$wpdb->prepare(
-										"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d",
+										"SELECT COUNT(*) FROM `{$table_db_name}` WHERE `app_id` = %d AND email_bounced = 0",
 										$ID
 									)
 								);
+								}
 								$totalLeads = number_format( $lead_count );
 								?>
 								<?php
@@ -102,21 +127,18 @@ $webinar_url  = add_query_arg(
 								?>
 								<span class="ctrl" style="margin-right: 6px;"><span style="font-weight:normal;"><?php esc_html_e( 'Total Registrants', 'webinar-ignition' ); ?>:</span> <?php echo esc_html( $totalLeads ); ?></span>
 								<?php
-								if ( function_exists( 'wi_setup_checklist_list_badge' ) ) {
-									$wi_setup_list_badge = wi_setup_checklist_list_badge( $campaign_id, $results2, $row );
-									if ( is_array( $wi_setup_list_badge ) && ! empty( $wi_setup_list_badge['label'] ) ) {
-										?>
-										<span class="ctrl wi-list-setup-progress<?php echo ! empty( $wi_setup_list_badge['complete'] ) ? ' is-complete' : ''; ?>" style="margin-right: 6px;"><?php echo esc_html( $wi_setup_list_badge['label'] ); ?></span>
-										<?php
-									}
-								}
+								// #A1135: checklist badge omitted on list (N× page scans). Progress stays on editor Overview.
 								?>
 							</span>
 						</span>
 					</div>
 
 					<span class="editableSectionToggle">
-						<?php if ( $results2 && is_object( $results2 ) && ! empty( $results2->webinar_status ) && ( 'draft' === $results2->webinar_status ) ) : ?>
+						<?php if ( $wi_is_locked ) : ?>
+							<i class="toggleIcon icon-lock icon-2x" title="<?php esc_attr_e( 'Locked until you choose a language', 'webinar-ignition' ); ?>"></i>
+						<?php elseif ( $wi_is_paused ) : ?>
+							<i class="toggleIcon icon-pause icon-2x" title="<?php esc_attr_e( 'Paused', 'webinar-ignition' ); ?>"></i>
+						<?php elseif ( $results2 && is_object( $results2 ) && ! empty( $results2->webinar_status ) && ( 'draft' === $results2->webinar_status ) ) : ?>
 							<i class="toggleIcon icon-edit-sign icon-2x" title="<?php esc_attr_e( 'Draft', 'webinar-ignition' ); ?>"></i>
 						<?php else : ?>
 							<i class="toggleIcon icon-edit-sign icon-2x published" title="<?php esc_attr_e( 'Published', 'webinar-ignition' ); ?>"></i>
@@ -124,5 +146,16 @@ $webinar_url  = add_query_arg(
 					</span>
 
 
-				</a>
+				<?php if ( $wi_is_locked ) : ?></span><?php else : ?></a><?php endif; ?>
+				<?php
+				if ( function_exists( 'wi_funnel_counts' ) ) {
+					$wi_funnel_campaign_id = $campaign_id;
+					$wi_funnel_compact     = true;
+					$data                  = $results2;
+					$wi_funnel_partial     = WEBINARIGNITION_PATH . 'UI/partials/wi-funnel-chart.php';
+					if ( file_exists( $wi_funnel_partial ) ) {
+						include $wi_funnel_partial;
+					}
+				}
+				?>
 			</div>

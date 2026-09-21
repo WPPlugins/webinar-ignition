@@ -128,7 +128,7 @@ function wi_notif_eg_count_due_leads( $app_id, $slot_num ) {
 			  AND {$check_col} = ''
 			  AND {$date_col}  <= %s
 			  AND {$date_col}  != ''
-			  AND lead_status NOT IN ('complete','attending','watched')",
+			  AND lead_status NOT IN ('complete','watched')",
 			$app_id,
 			$cutoff
 		)
@@ -211,7 +211,7 @@ function wi_notif_eg_dispatch_chunk_handler( $args ) {
 			  AND {$check_col} = ''
 			  AND {$date_col}  <= %s
 			  AND {$date_col}  != ''
-			  AND lead_status NOT IN ('complete','attending','watched')
+			  AND lead_status NOT IN ('complete','watched')
 			  AND ID > %d
 			ORDER BY ID ASC
 			LIMIT 200",

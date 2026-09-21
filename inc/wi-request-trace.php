@@ -44,6 +44,11 @@ final class WI_Request_Trace {
 	private static $markers = array();
 
 	/**
+	 * @var array<string, int>
+	 */
+	private static $nopriv_hits = array();
+
+	/**
 	 * Bootstrap hooks.
 	 */
 	public static function init() {
@@ -56,6 +61,7 @@ final class WI_Request_Trace {
 		self::ensure_log_dir();
 
 		add_filter( 'template_include', array( __CLASS__, 'capture_template_include' ), 99999 );
+		add_action( 'init', array( __CLASS__, 'maybe_log_nopriv_ajax_action' ), 0 );
 		add_action( 'wp_ajax_webinarignition_create', array( __CLASS__, 'marker_create' ), 0 );
 		add_action( 'wp_ajax_webinarignition_edit', array( __CLASS__, 'marker_edit' ), 0 );
 		add_action( 'wp_ajax_webinarignition_add_lead', array( __CLASS__, 'marker_add_lead' ), 0 );
@@ -94,6 +100,32 @@ final class WI_Request_Trace {
 	 */
 	public static function marker_add_lead() {
 		self::add_marker( 'webinarignition_add_lead' );
+	}
+
+	/**
+	 * Generic counter for every wp_ajax_nopriv_* action, so high-traffic webinar-room
+	 * endpoints (heartbeat/poll/track_*) show up without hardcoding each action name.
+	 * Hooked on 'init' priority 0 — runs before admin-ajax.php dispatches the nopriv
+	 * action, and only ever calls error_log(), never echo/print, so it cannot corrupt
+	 * a JSON ajax response body.
+	 *
+	 * @return void
+	 */
+	public static function maybe_log_nopriv_ajax_action() {
+		if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX || is_user_logged_in() ) {
+			return;
+		}
+		if ( empty( $_REQUEST['action'] ) ) {
+			return;
+		}
+		$action = sanitize_key( (string) wp_unslash( $_REQUEST['action'] ) );
+		if ( '' === $action ) {
+			return;
+		}
+		self::$nopriv_hits[ $action ] = isset( self::$nopriv_hits[ $action ] ) ? self::$nopriv_hits[ $action ] + 1 : 1;
+		self::add_marker( 'nopriv:' . $action );
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		error_log( sprintf( '[WI_TRACE] nopriv_ajax session=%s action=%s hits=%d', self::$session_id, $action, self::$nopriv_hits[ $action ] ) );
 	}
 
 	/**
@@ -161,6 +193,7 @@ final class WI_Request_Trace {
 			'memory_peak_mb' => (int) round( memory_get_peak_usage( true ) / 1048576 ),
 			'template'       => self::rel_plugin_path( self::$template_path ),
 			'markers'        => self::$markers,
+			'nopriv_hits'    => self::$nopriv_hits,
 			'included_files' => self::plugin_included_files(),
 			'slow_queries'   => self::slow_queries_top5(),
 		);

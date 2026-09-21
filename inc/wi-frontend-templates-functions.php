@@ -4,6 +4,36 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
+if ( !function_exists( 'wi_lp_partial_is_available' ) ) {
+    /**
+     * Guard for template partial loads on public pages.
+     *
+     * A partial can be absent after an incomplete upload or a stripped build.
+     * An unguarded require/include then fatals the public page (white screen)
+     * or prints the server path into the participant UI. Skipping the block
+     * keeps the rest of the page alive. Logged once per path per request.
+     *
+     * @param string $relative_path Path below WEBINARIGNITION_PATH.
+     * @return bool
+     */
+    function wi_lp_partial_is_available(  $relative_path  ) {
+        if ( file_exists( WEBINARIGNITION_PATH . $relative_path ) ) {
+            return true;
+        }
+        // Premium partials moved to premium/ — resolve there when the plain path is gone.
+        if ( function_exists( 'wi_premium_path' ) && file_exists( wi_premium_path( $relative_path ) ) ) {
+            return true;
+        }
+        static $reported = array();
+        if ( !isset( $reported[$relative_path] ) ) {
+            $reported[$relative_path] = true;
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log( 'WebinarIgnition: missing template partial, block skipped: ' . $relative_path );
+        }
+        return false;
+    }
+
+}
 if ( !function_exists( 'webinarignition_get_lp_header' ) ) {
     function webinarignition_get_lp_header(  $webinarId, $template_number, $webinar_data  ) {
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
@@ -12,7 +42,9 @@ if ( !function_exists( 'webinarignition_get_lp_header' ) ) {
         if ( '02' === $template_number ) {
             $custom_lp_css_path = WEBINARIGNITION_PATH . 'inc/lp/css/ss_css.php';
         }
-        include WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/header.php';
+        if ( wi_lp_partial_is_available( 'inc/lp/partials/registration_page/header.php' ) ) {
+            include WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/header.php';
+        }
         WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
     }
 
@@ -26,7 +58,9 @@ if ( !function_exists( 'webinarignition_get_lp_footer' ) ) {
     ) {
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-        include WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/footer.php';
+        if ( wi_lp_partial_is_available( 'inc/lp/partials/registration_page/footer.php' ) ) {
+            include WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/footer.php';
+        }
         WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
     }
 
@@ -61,6 +95,221 @@ if ( !function_exists( 'webinarignition_get_host_name' ) ) {
         }
         echo wp_kses_post( $html );
         //phpcs:ignore
+    }
+
+}
+if ( !function_exists( 'webinarignition_get_host_avatar_email' ) ) {
+    /**
+     * The mail address the host Gravatar is derived from, in this order:
+     * 1. the WP user assigned as host (webinar_host_wp_user_id) — so the person who
+     *    actually holds the webinar gets their own Gravatar, never the site admin's
+     * 2. the webinar's own host notification address (host_questions_notifications_email)
+     * 3. nothing — never a fallback to the site admin / from-address, which would show
+     *    an unrelated avatar (e.g. the logged-in site admin instead of the real host)
+     *
+     * @return string Empty when no usable address exists.
+     */
+    function webinarignition_get_host_avatar_email(  $webinar_data  ) {
+        $assigned_user_id = ( !empty( $webinar_data->webinar_host_wp_user_id ) ? absint( $webinar_data->webinar_host_wp_user_id ) : 0 );
+        if ( $assigned_user_id > 0 ) {
+            $user = get_userdata( $assigned_user_id );
+            if ( $user && !empty( $user->user_email ) ) {
+                return $user->user_email;
+            }
+        }
+        $host_email = ( !empty( $webinar_data->host_questions_notifications_email ) ? $webinar_data->host_questions_notifications_email : '' );
+        return ( !empty( $host_email ) && is_email( $host_email ) ? $host_email : '' );
+    }
+
+}
+if ( !function_exists( 'webinarignition_normalize_host_name_tokens' ) ) {
+    /**
+     * Normalize a host name into comparable word tokens, so a WP user can be
+     * matched against the webinar's host name without tripping over case, umlauts,
+     * whitespace or separator characters.
+     *
+     * Strict on purpose: "Wagenblast" normalizes to ["wagenblast"] and
+     * "Wagenblass" to ["wagenblass"] — they differ, so no user is preselected when
+     * the spelling does not match exactly. Only a clear token-equality counts.
+     *
+     * @param string $name Host or user display/full name.
+     * @return array<int,string>
+     */
+    function webinarignition_normalize_host_name_tokens(  $name  ) {
+        $name = (string) $name;
+        $name = html_entity_decode( $name, ENT_QUOTES, 'UTF-8' );
+        $name = mb_strtolower( trim( $name ), 'UTF-8' );
+        $name = preg_replace( '/\\s+/u', ' ', $name );
+        $name = strtr( $name, array(
+            'ä' => 'a',
+            'ö' => 'o',
+            'ü' => 'u',
+            'ß' => 'ss',
+            'à' => 'a',
+            'á' => 'a',
+            'â' => 'a',
+            'ã' => 'a',
+            'å' => 'a',
+            'è' => 'e',
+            'é' => 'e',
+            'ê' => 'e',
+            'ë' => 'e',
+            'ì' => 'i',
+            'í' => 'i',
+            'î' => 'i',
+            'ï' => 'i',
+            'ò' => 'o',
+            'ó' => 'o',
+            'ô' => 'o',
+            'õ' => 'o',
+            'ù' => 'u',
+            'ú' => 'u',
+            'û' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            'ÿ' => 'y',
+        ) );
+        $tokens = preg_split( '/[\\s\\.\\-\'_]+/u', $name );
+        $tokens = array_values( array_filter( (array) $tokens, static function ( $token ) {
+            return '' !== $token;
+        } ) );
+        return $tokens;
+    }
+
+}
+if ( !function_exists( 'webinarignition_get_host_image_url' ) ) {
+    /**
+     * Resolve the host photo for the header, in this order:
+     * 1. the photo stored on the webinar ("Webinar Host Photo URL", tab3)
+     * 2. the Gravatar of the host mail address
+     * 3. nothing — the header then shows the name only, never a placeholder icon
+     *
+     * The Gravatar URL is requested with default=404 on purpose: when no Gravatar
+     * exists the image simply fails to load and the markup removes itself, so no
+     * extra HTTP request happens while the room is rendering.
+     *
+     * $size only changes the pixels Gravatar delivers. The availability verdict is
+     * always keyed on the 96px URL, so every caller shares one cached answer and one
+     * cron check no matter which size it renders.
+     */
+    function webinarignition_get_host_image_url(  $webinar_data, $verified_only = false, $size = 96  ) {
+        if ( !empty( $webinar_data->lp_host_image ) ) {
+            return esc_url( $webinar_data->lp_host_image );
+        }
+        $host_email = webinarignition_get_host_avatar_email( $webinar_data );
+        if ( '' === $host_email ) {
+            return '';
+        }
+        $avatar = get_avatar_url( $host_email, array(
+            'size'    => 96,
+            'default' => '404',
+        ) );
+        if ( !$avatar ) {
+            return '';
+        }
+        if ( $verified_only && !webinarignition_host_gravatar_is_available( $avatar ) ) {
+            return '';
+        }
+        $size = absint( $size );
+        if ( $size > 0 && 96 !== $size ) {
+            $sized = get_avatar_url( $host_email, array(
+                'size'    => $size,
+                'default' => '404',
+            ) );
+            if ( $sized ) {
+                return esc_url( $sized );
+            }
+        }
+        return esc_url( $avatar );
+    }
+
+}
+if ( !function_exists( 'webinarignition_host_gravatar_is_available' ) ) {
+    /**
+     * Callers that cannot keep an onerror attribute (anything routed through
+     * wp_kses_post, e.g. the registration host block) must know beforehand whether
+     * the Gravatar really exists — the URL is requested with default=404, so a
+     * missing avatar would render a broken image instead of nothing.
+     *
+     * The answer is stored as a non-autoloaded option, not a transient: on sites with
+     * a persistent object cache a transient would be dropped by every cache purge, and
+     * the first visitor after each purge would see no photo again.
+     *
+     * On a miss the verdict is resolved by a one-off cron event, so a participant page
+     * render never waits for gravatar.com; it shows no photo until the check has run.
+     */
+    function webinarignition_host_gravatar_is_available(  $avatar_url  ) {
+        $stored = get_option( 'wi_host_gravatar_' . md5( $avatar_url ), array() );
+        $ttl = ( is_array( $stored ) && !empty( $stored['ok'] ) ? WEEK_IN_SECONDS : 12 * HOUR_IN_SECONDS );
+        if ( is_array( $stored ) && isset( $stored['ok'], $stored['checked'] ) && time() - (int) $stored['checked'] < $ttl ) {
+            return (bool) $stored['ok'];
+        }
+        if ( !wp_next_scheduled( 'webinarignition_verify_host_gravatar_event', array($avatar_url) ) ) {
+            wp_schedule_single_event( time() + 30, 'webinarignition_verify_host_gravatar_event', array($avatar_url) );
+        }
+        return is_array( $stored ) && !empty( $stored['ok'] );
+    }
+
+}
+if ( !function_exists( 'webinarignition_verify_host_gravatar' ) ) {
+    function webinarignition_verify_host_gravatar(  $avatar_url  ) {
+        $response = wp_remote_head( $avatar_url, array(
+            'timeout'     => 5,
+            'redirection' => 2,
+        ) );
+        $exists = !is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response );
+        update_option( 'wi_host_gravatar_' . md5( $avatar_url ), array(
+            'ok'      => ( $exists ? 1 : 0 ),
+            'checked' => time(),
+        ), false );
+    }
+
+}
+add_action( 'webinarignition_verify_host_gravatar_event', 'webinarignition_verify_host_gravatar' );
+if ( !function_exists( 'webinarignition_prime_host_gravatar_verdict' ) ) {
+    /**
+     * Registration pages bake the host photo into their saved markup, so the verdict
+     * has to exist *before* the page is built — a later render cannot take a broken
+     * image back out again. Callers are page builders (admin action, once per build),
+     * never a participant request, so one HEAD request is affordable here.
+     *
+     * Does nothing when an answer is already stored or no Gravatar is involved.
+     */
+    function webinarignition_prime_host_gravatar_verdict(  $webinar_data  ) {
+        if ( !empty( $webinar_data->lp_host_image ) ) {
+            return;
+        }
+        $host_email = webinarignition_get_host_avatar_email( $webinar_data );
+        if ( '' === $host_email ) {
+            return;
+        }
+        $avatar = get_avatar_url( $host_email, array(
+            'size'    => 96,
+            'default' => '404',
+        ) );
+        if ( !$avatar ) {
+            return;
+        }
+        $stored = get_option( 'wi_host_gravatar_' . md5( $avatar ), array() );
+        if ( is_array( $stored ) && isset( $stored['ok'], $stored['checked'] ) ) {
+            return;
+        }
+        webinarignition_verify_host_gravatar( $avatar );
+    }
+
+}
+if ( !function_exists( 'webinarignition_get_host_avatar' ) ) {
+    function webinarignition_get_host_avatar(  $webinar_data, $display = false  ) {
+        $src = webinarignition_get_host_image_url( $webinar_data );
+        if ( '' === $src ) {
+            return '';
+        }
+        $html = '<span class="wi-host-avatar"><img src="' . esc_attr( $src ) . '" alt="" loading="lazy" decoding="async" onerror="this.parentNode.remove()" /></span>';
+        if ( !$display ) {
+            return $html;
+        }
+        echo $html;
+        //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL escaped above, onerror attribute must survive wp_kses.
     }
 
 }
@@ -239,18 +488,346 @@ if ( !function_exists( 'webinarignition_get_lp_main_headline' ) ) {
     }
 
 }
+if ( !function_exists( 'wi_cta_embed_is_youtube_src' ) ) {
+    /**
+     * #A_youtube_autoplay: detect a YouTube (or privacy-enhanced youtube-nocookie / youtu.be) iframe src.
+     *
+     * @param string $url Iframe src.
+     * @return bool
+     */
+    function wi_cta_embed_is_youtube_src(  $url  ) {
+        if ( !is_string( $url ) || '' === $url ) {
+            return false;
+        }
+        $host = wp_parse_url( $url, PHP_URL_HOST );
+        if ( !$host ) {
+            return false;
+        }
+        $host = strtolower( $host );
+        return false !== strpos( $host, 'youtube.com' ) || false !== strpos( $host, 'youtube-nocookie.com' ) || false !== strpos( $host, 'youtu.be' );
+    }
+
+}
+if ( !function_exists( 'wi_cta_embed_youtube_autoplay_url' ) ) {
+    /**
+     * #A_youtube_autoplay: rewrite a pasted YouTube embed URL to the privacy-enhanced
+     * youtube-nocookie.com host with muted autoplay params (mirrors the live-room YouTube
+     * player in assets/webinarignition-cta-live-frontend-a312.js). Muted autoplay is the
+     * only autoplay browsers allow; the visible "Audio On" button (wi_videoPlayerUnmute)
+     * unmutes via postMessage once enablejsapi=1 is set here.
+     *
+     * @param string $url Original YouTube embed src.
+     * @return string Rewritten URL, or the original URL if it could not be parsed.
+     */
+    function wi_cta_embed_youtube_autoplay_url(  $url  ) {
+        $parts = wp_parse_url( $url );
+        if ( empty( $parts['path'] ) ) {
+            return $url;
+        }
+        $query = array();
+        if ( !empty( $parts['query'] ) ) {
+            parse_str( $parts['query'], $query );
+        }
+        $query['autoplay'] = '1';
+        $query['mute'] = '1';
+        $query['playsinline'] = '1';
+        $query['enablejsapi'] = '1';
+        $origin = home_url();
+        if ( $origin ) {
+            $query['origin'] = $origin;
+        }
+        $new_url = 'https://www.youtube-nocookie.com' . $parts['path'] . '?' . http_build_query( $query, '', '&' );
+        if ( !empty( $parts['fragment'] ) ) {
+            $new_url .= '#' . $parts['fragment'];
+        }
+        return $new_url;
+    }
+
+}
+if ( !function_exists( 'wi_cta_extract_youtube_video_id_from_any' ) ) {
+    /**
+     * #A_youtube_autoplay P2 (Tobias 2026-07-31): pull the video id out of whatever the host pasted —
+     * a full <iframe> embed block, a bare watch/share/embed URL, or (via the "Webinar Video URL .MP4"
+     * field / custom_video_url shortcode attr) a plain YouTube link typed where an .mp4 is normally
+     * expected. Mirrors wi_youtube_extract_video_id() (live room), extended for the src-inside-iframe
+     * and youtube-nocookie.com cases that field does not need to handle.
+     *
+     * @param string $raw Pasted embed code or URL.
+     * @return string Video id, or '' if none found.
+     */
+    function wi_cta_extract_youtube_video_id_from_any(  $raw  ) {
+        if ( !is_string( $raw ) || '' === trim( $raw ) ) {
+            return '';
+        }
+        $candidate = '';
+        if ( preg_match( '/<iframe\\b[^>]*\\bsrc\\s*=\\s*(["\'])([^"\']+)\\1/i', $raw, $m ) ) {
+            $candidate = html_entity_decode( $m[2], ENT_QUOTES );
+        } elseif ( preg_match( '#https?://[^\\s"\'<>]+#i', $raw, $m2 ) ) {
+            $candidate = $m2[0];
+        } else {
+            $candidate = trim( $raw );
+        }
+        if ( '' === $candidate ) {
+            return '';
+        }
+        if ( function_exists( 'wi_youtube_extract_video_id' ) ) {
+            $id = wi_youtube_extract_video_id( $candidate );
+            if ( '' !== $id ) {
+                return $id;
+            }
+        }
+        // wi_youtube_extract_video_id() does not know the privacy-enhanced host — same parse pattern.
+        if ( preg_match( '#youtube-nocookie\\.com/embed/([A-Za-z0-9_-]{6,})#i', $candidate, $m3 ) ) {
+            return $m3[1];
+        }
+        return '';
+    }
+
+}
+if ( !function_exists( 'wi_cta_embed_youtube_autoplay_explicitly_off' ) ) {
+    /**
+     * #A_youtube_autoplay P2: the host's own pasted code/URL wins over our default. If it already
+     * carries autoplay=0 (or autoplay=false), we leave autoplay off — otherwise our default is on.
+     *
+     * @param string $raw Pasted embed code or URL (before we rebuild it).
+     * @return bool
+     */
+    function wi_cta_embed_youtube_autoplay_explicitly_off(  $raw  ) {
+        if ( !is_string( $raw ) || '' === $raw ) {
+            return false;
+        }
+        return (bool) preg_match( '/\\bautoplay\\s*=\\s*(["\']?)(0|false)\\1/i', $raw );
+    }
+
+}
+if ( !function_exists( 'wi_cta_embed_youtube_player_html' ) ) {
+    /**
+     * #A_youtube_autoplay P2 (Tobias 2026-07-31): direct <iframe>, muted-autoplay via URL params —
+     * the browser honors this regardless of any JS handshake, which is why it is reliable. A follow-up
+     * attempt built this from a placeholder <div> via `new YT.Player(id, {videoId, playerVars})` (the
+     * live room's approach, for reliable getCurrentTime()/seekTo() to support resume-after-reload) —
+     * measured on staging: onReady never fired and autoplay stayed dark for a full 25s (video frozen
+     * at 0:00), a real regression against the working muted-autoplay this function replaced. Reverted
+     * back to the direct iframe; resume-after-reload is dropped, not shipped half-working.
+     *
+     * @param string $video_id    YouTube video id.
+     * @param bool   $autoplay_on Whether to autoplay (muted) or leave native YouTube behavior/volume.
+     * @return string Iframe HTML, or '' if no valid video id.
+     */
+    function wi_cta_embed_youtube_player_html(  $video_id, $autoplay_on  ) {
+        $video_id = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $video_id );
+        if ( '' === $video_id ) {
+            return '';
+        }
+        $query = array(
+            'playsinline' => '1',
+            'enablejsapi' => '1',
+            'rel'         => '0',
+        );
+        if ( $autoplay_on ) {
+            $query['autoplay'] = '1';
+            $query['mute'] = '1';
+        }
+        $origin = home_url();
+        if ( $origin ) {
+            $query['origin'] = $origin;
+        }
+        $src = 'https://www.youtube-nocookie.com/embed/' . rawurlencode( $video_id ) . '?' . http_build_query( $query, '', '&' );
+        $dom_id = wp_unique_id( 'wi-cta-yt-' );
+        return sprintf(
+            '<iframe id="%1$s" width="500" height="281" src="%2$s" data-wi-cta-url="%2$s" data-wi-cta-youtube="1" data-wi-cta-video-id="%3$s" data-no-lazy="1" loading="eager" class="skip-lazy no-lazy" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>',
+            esc_attr( $dom_id ),
+            esc_url( $src ),
+            esc_attr( $video_id )
+        );
+    }
+
+}
+if ( !function_exists( 'webinarignition_harden_cta_embed_html' ) ) {
+    /**
+     * Mark CTA iframes as eager / no-lazy and keep a WI-owned URL for restore after lazy rewriters.
+     *
+     * @param string $html Embed HTML (iframe/oEmbed).
+     * @return string
+     */
+    function webinarignition_harden_cta_embed_html(  $html  ) {
+        if ( !is_string( $html ) || '' === trim( $html ) ) {
+            return $html;
+        }
+        return preg_replace_callback( '/<iframe\\b([^>]*)>/i', static function ( $m ) {
+            $attrs = $m[1];
+            $src = '';
+            if ( preg_match( '/\\bsrc\\s*=\\s*(["\'])([^"\']+)\\1/i', $attrs, $sm ) ) {
+                $src = $sm[2];
+            } elseif ( preg_match( '/\\bdata-breeze\\s*=\\s*(["\'])([^"\']+)\\1/i', $attrs, $sm ) ) {
+                $src = $sm[2];
+            } elseif ( preg_match( '/\\bdata-src\\s*=\\s*(["\'])([^"\']+)\\1/i', $attrs, $sm ) ) {
+                $src = $sm[2];
+            }
+            // #A_youtube_autoplay: privacy-enhanced host + muted autoplay params for pasted
+            // YouTube CTA embeds. Non-YouTube iframes (Vimeo, etc.) are untouched.
+            if ( $src && wi_cta_embed_is_youtube_src( $src ) ) {
+                $yt_src = wi_cta_embed_youtube_autoplay_url( $src );
+                if ( $yt_src && $yt_src !== $src ) {
+                    $src = $yt_src;
+                    if ( preg_match( '/\\bsrc\\s*=\\s*(["\'])[^"\']*\\1/i', $attrs ) ) {
+                        $attrs = preg_replace(
+                            '/\\bsrc\\s*=\\s*(["\'])[^"\']*\\1/i',
+                            'src="' . esc_url( $src ) . '"',
+                            $attrs,
+                            1
+                        );
+                    }
+                    if ( preg_match( '/\\bdata-breeze\\s*=\\s*(["\'])[^"\']*\\1/i', $attrs ) ) {
+                        $attrs = preg_replace(
+                            '/\\bdata-breeze\\s*=\\s*(["\'])[^"\']*\\1/i',
+                            'data-breeze="' . esc_attr( esc_url( $src ) ) . '"',
+                            $attrs,
+                            1
+                        );
+                    }
+                    if ( preg_match( '/\\bdata-src\\s*=\\s*(["\'])[^"\']*\\1/i', $attrs ) ) {
+                        $attrs = preg_replace(
+                            '/\\bdata-src\\s*=\\s*(["\'])[^"\']*\\1/i',
+                            'data-src="' . esc_attr( esc_url( $src ) ) . '"',
+                            $attrs,
+                            1
+                        );
+                    }
+                    if ( preg_match( '/\\ballow\\s*=\\s*(["\'])([^"\']*)\\1/i', $attrs, $am ) ) {
+                        $allow_val = trim( $am[2] );
+                        if ( false === stripos( $allow_val, 'autoplay' ) ) {
+                            $allow_val = ( '' === $allow_val ? 'autoplay' : $allow_val . '; autoplay' );
+                        }
+                        $attrs = preg_replace(
+                            '/\\ballow\\s*=\\s*(["\'])([^"\']*)\\1/i',
+                            'allow="' . esc_attr( $allow_val ) . '"',
+                            $attrs,
+                            1
+                        );
+                    } else {
+                        $attrs .= ' allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"';
+                    }
+                    $attrs .= ' data-wi-cta-youtube="1"';
+                }
+            }
+            if ( $src ) {
+                if ( !preg_match( '/\\bdata-wi-cta-url\\s*=/i', $attrs ) ) {
+                    $attrs .= ' data-wi-cta-url="' . esc_attr( esc_url( $src ) ) . '"';
+                }
+                if ( !preg_match( '/\\bsrc\\s*=/i', $attrs ) ) {
+                    $attrs .= ' src="' . esc_url( $src ) . '"';
+                }
+            }
+            if ( !preg_match( '/\\bdata-no-lazy\\s*=/i', $attrs ) ) {
+                $attrs .= ' data-no-lazy="1"';
+            }
+            if ( !preg_match( '/\\bloading\\s*=/i', $attrs ) ) {
+                $attrs .= ' loading="eager"';
+            }
+            if ( preg_match( '/\\bclass\\s*=\\s*(["\'])([^"\']*)\\1/i', $attrs, $cm ) ) {
+                $cls = $cm[2];
+                if ( false === strpos( $cls, 'skip-lazy' ) ) {
+                    $attrs = preg_replace(
+                        '/\\bclass\\s*=\\s*(["\'])([^"\']*)\\1/i',
+                        'class="' . esc_attr( trim( $cls . ' skip-lazy no-lazy' ) ) . '"',
+                        $attrs,
+                        1
+                    );
+                }
+            } else {
+                $attrs .= ' class="skip-lazy no-lazy"';
+            }
+            return '<iframe' . $attrs . '>';
+        }, $html );
+    }
+
+}
+if ( !function_exists( 'webinarignition_print_cta_embed_html' ) ) {
+    /**
+     * Print CTA embed with iframe attrs that survive kses + inline src restore for lazy plugins.
+     *
+     * @param string $html Embed HTML.
+     * @param string $fallback_img Absolute URL for novideo placeholder.
+     * @return void
+     */
+    function webinarignition_print_cta_embed_html(  $html, $fallback_img  ) {
+        $html = webinarignition_harden_cta_embed_html( ( is_string( $html ) ? $html : '' ) );
+        $allowed = array_merge( wp_kses_allowed_html( 'post' ), array(
+            'iframe' => array(
+                'src'                 => true,
+                'width'               => true,
+                'height'              => true,
+                'class'               => true,
+                'style'               => true,
+                'frameborder'         => true,
+                'allow'               => true,
+                'allowfullscreen'     => true,
+                'loading'             => true,
+                'title'               => true,
+                'data-wi-cta-url'     => true,
+                'data-no-lazy'        => true,
+                'data-breeze'         => true,
+                'data-src'            => true,
+                'data-video-id'       => true,
+                'data-wi-cta-youtube' => true,
+            ),
+            'img'    => array(
+                'src'          => true,
+                'alt'          => true,
+                'class'        => true,
+                'width'        => true,
+                'height'       => true,
+                'loading'      => true,
+                'data-no-lazy' => true,
+            ),
+            'video'  => array(
+                'src'             => true,
+                'controls'        => true,
+                'autoplay'        => true,
+                'muted'           => true,
+                'playsinline'     => true,
+                'preload'         => true,
+                'poster'          => true,
+                'width'           => true,
+                'height'          => true,
+                'class'           => true,
+                'loop'            => true,
+                'data-wi-cta-url' => true,
+                'data-no-lazy'    => true,
+            ),
+            'source' => array(
+                'src'             => true,
+                'type'            => true,
+                'data-wi-cta-url' => true,
+                'data-no-lazy'    => true,
+            ),
+        ) );
+        $safe = wp_kses( $html, $allowed );
+        if ( '' === trim( wp_strip_all_tags( $safe ) ) && false === strpos( $safe, '<iframe' ) && false === strpos( $safe, '<video' ) ) {
+            echo '<img src="' . esc_url( $fallback_img ) . '" alt="" />';
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            return;
+        }
+        echo $safe;
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        if ( function_exists( 'wp_add_inline_script' ) && wp_script_is( 'webinarignition_registration_js', 'registered' ) ) {
+            wp_add_inline_script( 'webinarignition_registration_js', '(function(){function wiFixCtaEmbed(){var r=document.getElementById("wi_ctaVideo");if(!r){return;}var f=r.querySelectorAll("iframe");for(var i=0;i<f.length;i++){var el=f[i],u=el.getAttribute("data-wi-cta-url")||el.getAttribute("data-breeze")||el.getAttribute("data-src")||"";if(u){if(!el.getAttribute("src")){el.setAttribute("src",u);}}if(el.classList){el.classList.remove("br-lazy");}}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",wiFixCtaEmbed);}else{wiFixCtaEmbed();}})();', 'before' );
+        }
+    }
+
+}
 if ( !function_exists( 'webinarignition_get_video_area' ) ) {
     function webinarignition_get_video_area(  $webinar_data, $display = false, $content_width = null  ) {
         global $webinarignition_shortcode_params;
         $webinar_lang = ( isset( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : '' );
         if ( !empty( $webinar_lang ) ) {
             switch_to_locale( $webinar_lang );
-            unload_textdomain( 'webinar-ignition' );
-            load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_lang . '.mo' );
+            WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_lang );
         }
         $uid = wp_unique_id( 'ctaAreaVideo-' );
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
-        $shortcode_params = ( !is_null( $webinarignition_shortcode_params ) ? (array) $webinarignition_shortcode_params[$webinar_data->id] : array() );
+        $shortcode_params = ( !is_null( $webinarignition_shortcode_params ) && isset( $webinarignition_shortcode_params[$webinar_data->id] ) ? (array) $webinarignition_shortcode_params[$webinar_data->id] : array() );
         $video_source = ( !empty( $shortcode_params['custom_video_url'] ) ? esc_url( $shortcode_params['custom_video_url'] ) : (( property_exists( $webinar_data, 'lp_cta_video_url' ) ? esc_url( $webinar_data->lp_cta_video_url ) : '' )) );
         $no_border = ( !empty( $shortcode_params['border'] ) ? wp_validate_boolean( $shortcode_params['border'] ) : false );
         ob_start();
@@ -260,38 +837,62 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
         echo ( !$no_border ? ' no-player-border' : '' );
         ?>">
 			<?php 
-        if ( !empty( $content_width ) && property_exists( $webinar_data, 'lp_cta_video_code' ) && has_shortcode( $webinar_data->lp_cta_video_code, 'video' ) ) {
+        $wi_lp_cta_video_code = ( isset( $webinar_data->lp_cta_video_code ) ? (string) $webinar_data->lp_cta_video_code : '' );
+        if ( !empty( $content_width ) && '' !== $wi_lp_cta_video_code && has_shortcode( $wi_lp_cta_video_code, 'video' ) ) {
             $GLOBALS['content_width'] = $content_width;
             // see /wp-includes/media.php::wp_video_shortcode();
         }
         ?>
 
 			<?php 
-        if ( empty( $webinar_data->lp_cta_type ) || 'video' === $webinar_data->lp_cta_type || !empty( $shortcode_params['custom_video_url'] ) ) {
-            if ( !empty( $video_source ) ) {
+        $wi_cta_type_legacy = ( isset( $webinar_data->lp_cta_type ) ? (string) $webinar_data->lp_cta_type : '' );
+        if ( 'hero_animation' === $wi_cta_type_legacy && empty( $shortcode_params['custom_video_url'] ) ) {
+            // #Animation-only (Tobias 2026-09-18): the animation is the CTA. Legacy templates
+            // carry no animation block, so the CTA takes no space instead of falling through to
+            // the noctaimage.png placeholder. The invisible marker keeps the `.ctaArea.video`
+            // layout selectors working — the same marker the Gutenberg block emits.
+            echo '<div class="ctaArea video wi-cta-empty no-player-border" style="display:none" aria-hidden="true"></div>';
+        } elseif ( empty( $webinar_data->lp_cta_type ) || 'video' === $webinar_data->lp_cta_type || !empty( $shortcode_params['custom_video_url'] ) ) {
+            // #A_youtube_autoplay: unmute button/class shared by the MP4 <video> branch and the
+            // YouTube/iframe embed branch below, so both use one "Audio On" control.
+            $btn_color = $webinar_data->lp_optin_btn_color;
+            $color_array = webinarignition_btn_color( $btn_color );
+            $hover_color = $color_array['hover_color'];
+            $text_color = $color_array['text_color'];
+            $wi_fse_native_cta = function_exists( 'webinarignition_use_fse_theme_for_registration_shortcode_output' ) && webinarignition_use_fse_theme_for_registration_shortcode_output();
+            // Add dynamic inline styles only when btn_color is configured (not on FSE native — theme primary CTA).
+            if ( !$wi_fse_native_cta && !empty( $btn_color ) ) {
+                $dynamic_css = "\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button {\n\t\t\t\t\t\t\tbackground-color: {$btn_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button:hover {\n\t\t\t\t\t\t\tbackground-color: {$hover_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t";
+                $wi_inline_handle = 'webinarignition_main';
+                wp_add_inline_style( $wi_inline_handle, $dynamic_css );
+            }
+            if ( !$wi_fse_native_cta && !empty( $btn_color ) ) {
+                $button_style = 'style="background-color: ' . esc_attr( $btn_color ) . ' !important; color: ' . esc_attr( $text_color ) . ';"';
+            } else {
+                $button_style = '';
+            }
+            $wi_cta_unmute_class = 'wi_arrow_button button wiButton wiButton-block wiButton-lg addedArrow wi_videoPlayerUnmute wp-block-button__link';
+            if ( $wi_fse_native_cta ) {
+                $wi_cta_unmute_class .= ' wi-fse-primary-cta';
+            }
+            // #A_youtube_autoplay P2 (Tobias 2026-07-31): MP4 always wins if the "Webinar Video URL
+            // .MP4" field / custom_video_url shortcode attr genuinely holds an .mp4 — but a host can
+            // also drop a plain YouTube link into that same field, so check before assuming .mp4.
+            $wi_video_source_yt_id = ( '' !== $video_source ? wi_cta_extract_youtube_video_id_from_any( $video_source ) : '' );
+            $wi_cta_mp4_wins = '' !== $video_source && '' === $wi_video_source_yt_id;
+            if ( $wi_cta_mp4_wins ) {
                 $is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-                wp_enqueue_style( 'webinarignition_video_css' );
-                wp_enqueue_script( 'webinarignition_video_js' );
-                $btn_color = $webinar_data->lp_optin_btn_color;
-                $color_array = webinarignition_btn_color( $btn_color );
-                $hover_color = $color_array['hover_color'];
-                $text_color = $color_array['text_color'];
-                $wi_fse_native_cta = function_exists( 'webinarignition_use_fse_theme_for_registration_shortcode_output' ) && webinarignition_use_fse_theme_for_registration_shortcode_output();
-                // Add dynamic inline styles only when btn_color is configured (not on FSE native — theme primary CTA).
-                if ( !$wi_fse_native_cta && !empty( $btn_color ) ) {
-                    $dynamic_css = "\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button {\n\t\t\t\t\t\t\tbackground-color: {$btn_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t\t#wi_ctaVideo .wi_arrow_button:hover {\n\t\t\t\t\t\t\tbackground-color: {$hover_color} !important;\n\t\t\t\t\t\t\tcolor: {$text_color} !important;\n\t\t\t\t\t\t}\n\t\t\t\t\t";
-                    $wi_inline_handle = 'webinarignition_main';
-                    wp_add_inline_style( $wi_inline_handle, $dynamic_css );
-                }
-                if ( !$wi_fse_native_cta && !empty( $btn_color ) ) {
-                    $button_style = 'style="background-color: ' . esc_attr( $btn_color ) . ' !important; color: ' . esc_attr( $text_color ) . ';"';
-                } else {
-                    $button_style = '';
-                }
-                $wi_cta_unmute_class = 'wi_arrow_button button wiButton wiButton-block wiButton-lg addedArrow wi_videoPlayerUnmute wp-block-button__link';
-                if ( $wi_fse_native_cta ) {
-                    $wi_cta_unmute_class .= ' wi-fse-primary-cta';
-                }
+                // Native <video autoplay muted> player — no video.js. Playback starts
+                // browser-native, so it survives defer/delay/concatenate by cache plugins
+                // (the previous video.js stack depended on load order and broke under
+                // Jetpack Boost, #A216x measured 2026-08-14 on Campfire).
+                wp_enqueue_script(
+                    'wi-cta-video-native',
+                    WEBINARIGNITION_URL . 'assets/wi-cta-video-native.js',
+                    array(),
+                    wi_asset_version( 'assets/wi-cta-video-native.js' ),
+                    true
+                );
                 ?>
 
 					<div id="wi_ctaVideo">
@@ -307,18 +908,69 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
 						<button class="wi_videoPlayerMute">
 							<img src="<?php 
                 echo esc_url( $assets . 'images/mute.svg' );
-                ?>" />
+                ?>" data-no-lazy="1" class="skip-lazy no-lazy" loading="eager" alt="" />
 						</button>
-						<video id="wi_ctaVideoPlayer" class="video-js vjs-default-skin wi_videoPlayer" disablePictureInPicture oncontextmenu="return false;" src="<?php 
+						<video id="wi_ctaVideoPlayer" class="wi_videoPlayer skip-lazy no-lazy" autoplay muted playsinline preload="auto" disablePictureInPicture oncontextmenu="return false;" data-wi-cta-url="<?php 
                 echo esc_url( $video_source );
-                ?>" playsinline preload="auto" type="video/mp4"></video>
+                ?>" data-no-lazy="1" loading="eager" src="<?php 
+                echo esc_url( $video_source );
+                ?>" type="video/mp4"></video>
 					</div>
 					<?php 
             } else {
+                // #A_youtube_autoplay P2: pull the video id from wherever the host put a YouTube
+                // link/embed — the .mp4 field (misused for YouTube) takes priority over the embed
+                // code textarea, matching "MP4 field wins the slot" even when it is not an .mp4.
+                $wi_yt_source_raw = ( '' !== $wi_video_source_yt_id ? $video_source : do_shortcode( $wi_lp_cta_video_code ) );
+                $wi_yt_video_id = ( '' !== $wi_video_source_yt_id ? $wi_video_source_yt_id : wi_cta_extract_youtube_video_id_from_any( $wi_yt_source_raw ) );
                 ?>
 					<div id="wi_ctaVideo" class="wi-cta-video-embed">
 					<?php 
-                webinarignition_display( do_shortcode( ( isset( $webinar_data->lp_cta_video_code ) ? $webinar_data->lp_cta_video_code : '' ) ), '<img src="' . esc_url( $assets . 'images/novideo.png' ) . '" />' );
+                if ( '' !== $wi_yt_video_id ) {
+                    ?>
+						<?php 
+                    $wi_yt_autoplay_on = !wi_cta_embed_youtube_autoplay_explicitly_off( $wi_yt_source_raw );
+                    if ( $wi_yt_autoplay_on ) {
+                        // #A_youtube_autoplay: same mute/unmute pair as the MP4 branch — wire it
+                        // here as well so the buttons still work when registration-page.js is
+                        // present but failed to bind (e.g. an earlier error in that file) or
+                        // when the CTA video area renders outside pages that load it. native.js
+                        // skips when registration-page.js already bound the pair
+                        // (data-wi-mute-wired on #wi_ctaVideo).
+                        wp_enqueue_script(
+                            'wi-cta-video-native',
+                            WEBINARIGNITION_URL . 'assets/wi-cta-video-native.js',
+                            array(),
+                            wi_asset_version( 'assets/wi-cta-video-native.js' ),
+                            true
+                        );
+                        ?>
+							<button type="button" class="<?php 
+                        echo esc_attr( $wi_cta_unmute_class );
+                        ?>" <?php 
+                        echo wp_kses_post( $button_style );
+                        ?> >
+								<?php 
+                        echo esc_html( apply_filters( 'wi_cta_video_unmute_text', __( 'Audio On', 'webinar-ignition' ) ) );
+                        ?>
+							</button>
+							<button class="wi_videoPlayerMute">
+								<img src="<?php 
+                        echo esc_url( $assets . 'images/mute.svg' );
+                        ?>" data-no-lazy="1" class="skip-lazy no-lazy" loading="eager" alt="" />
+							</button>
+							<?php 
+                    }
+                    echo wi_cta_embed_youtube_player_html( $wi_yt_video_id, $wi_yt_autoplay_on );
+                    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already escaped inside.
+                } else {
+                    $wi_cta_embed_html = do_shortcode( $wi_lp_cta_video_code );
+                    if ( function_exists( 'webinarignition_print_cta_embed_html' ) ) {
+                        webinarignition_print_cta_embed_html( $wi_cta_embed_html, $assets . 'images/novideo.png' );
+                    } else {
+                        webinarignition_display( $wi_cta_embed_html, '<img src="' . esc_url( $assets . 'images/novideo.png' ) . '" />' );
+                    }
+                }
                 ?>
 					</div>
 					<?php 
@@ -463,6 +1115,7 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -477,6 +1130,7 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -553,8 +1207,7 @@ if ( !function_exists( 'webinarignition_get_lp_sales_copy' ) ) {
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
         ob_start();
         switch_to_locale( $webinar_data->webinar_lang );
-        unload_textdomain( 'webinar-ignition' );
-        load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+        WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
         ?>
 		<div class="wiSalesCopy">
 			<?php 
@@ -574,6 +1227,138 @@ if ( !function_exists( 'webinarignition_get_lp_sales_copy' ) ) {
 
 }
 //end if
+if ( !function_exists( 'wi_draft_is_visitor_view' ) ) {
+    /**
+     * #A1502: is the person looking at this draft campaign a plain visitor?
+     *
+     * A host with preview rights is not a visitor. We reuse the plugin's own detection
+     * (`wi_user_can_bypass_wi_funnel_guest_redirects`) instead of inventing a second one, and we
+     * keep the historic `edit_posts` gate as well, so this can only ever narrow the visitor group,
+     * never widen it.
+     */
+    function wi_draft_is_visitor_view(  $webinar_data  ) {
+        if ( !isset( $webinar_data->webinar_status ) || 'draft' !== $webinar_data->webinar_status ) {
+            return false;
+        }
+        if ( current_user_can( 'edit_posts' ) ) {
+            return false;
+        }
+        if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) && wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_the_ID() ) ) {
+            return false;
+        }
+        return true;
+    }
+
+}
+if ( !function_exists( 'wi_draft_visitor_overview_url' ) ) {
+    /**
+     * #A1502: where a visitor is sent when the campaign is still a draft.
+     *
+     * Prefers the webinar overview page the plugin creates itself (`wi_grid_page_id`, title
+     * "Webinars"). Falls back to the site home when that page is missing, unpublished or is the
+     * page we are already on. Never invents a destination.
+     */
+    function wi_draft_visitor_overview_url() {
+        $url = '';
+        $page_id = (int) get_option( 'wi_grid_page_id', 0 );
+        if ( $page_id > 0 && $page_id !== (int) get_the_ID() && 'page' === get_post_type( $page_id ) && 'publish' === get_post_status( $page_id ) ) {
+            $candidate = get_permalink( $page_id );
+            if ( is_string( $candidate ) && '' !== $candidate ) {
+                $url = $candidate;
+            }
+        }
+        $is_overview = '' !== $url;
+        if ( '' === $url ) {
+            $url = home_url( '/' );
+        }
+        return array(
+            'url'         => (string) apply_filters( 'wi_draft_visitor_overview_url', $url, $is_overview ),
+            'is_overview' => $is_overview,
+        );
+    }
+
+}
+if ( !function_exists( 'wi_render_draft_visitor_notice' ) ) {
+    /**
+     * #A1502: what a logged-out visitor sees on a draft campaign.
+     *
+     * Before this, every visitor read "This Webinar Is Unpublished. Publish It To Show" plus a link
+     * into a host help article: an instruction written for the host, shown to the wrong person on
+     * 85 of 195 registration pages (measured 2026-08-01). The host still reads that sentence in his
+     * own orange notice; only the visitor view changed.
+     */
+    function wi_render_draft_visitor_notice(  $webinar_data  ) {
+        $target = wi_draft_visitor_overview_url();
+        ?>
+		<div class="wi-webinar-not-open" style="margin:0 auto;padding:18px 16px;max-width:34rem;text-align:center;line-height:1.5;">
+			<p class="wi-webinar-not-open__title" style="margin:0 0 6px;font-weight:700;font-size:1.05em;"><?php 
+        echo esc_html_x( 'This webinar is not open yet.', 'user_journey', 'webinar-ignition' );
+        ?></p>
+			<p class="wi-webinar-not-open__text" style="margin:0 0 12px;opacity:0.85;"><?php 
+        echo esc_html_x( 'The host is still putting this one together. Come back a little later.', 'user_journey', 'webinar-ignition' );
+        ?></p>
+			<p class="wi-webinar-not-open__link" style="margin:0;"><a href="<?php 
+        echo esc_url( $target['url'] );
+        ?>"><?php 
+        echo ( $target['is_overview'] ? esc_html_x( 'See all webinars', 'user_journey', 'webinar-ignition' ) : esc_html_x( 'Go to the homepage', 'user_journey', 'webinar-ignition' ) );
+        ?></a></p>
+		</div>
+		<?php 
+        wi_draft_visitor_redirect_script( $target['url'] );
+    }
+
+}
+if ( !function_exists( 'wi_draft_visitor_redirect_script' ) ) {
+    /**
+     * #A1502: send the visitor onwards after 20 seconds.
+     *
+     * Printed in the footer, not inside the notice, because both opt-in renderers run their markup
+     * through `wp_kses_post`, which drops a `<script>` tag. The script bails out when the page still
+     * has something to fill in, and a keystroke or a click into a field cancels it, so nobody is
+     * pulled out of an action they started.
+     */
+    function wi_draft_visitor_redirect_script(  $target  ) {
+        static $done = false;
+        if ( $done || !is_string( $target ) || '' === $target ) {
+            return;
+        }
+        $done = true;
+        $safe = esc_url_raw( $target );
+        if ( '' === $safe ) {
+            return;
+        }
+        add_action( 'wp_footer', function () use($safe) {
+            ?>
+<script id="wi-draft-visitor-redirect">
+(function () {
+	if (!document.querySelector('.wi-webinar-not-open')) { return; }
+	// Something to fill in = an opt-in form or a real entry field. Deliberately not <select>:
+	// measured on staging, the video player alone puts nine vjs_select_* menus on the page and the
+	// timezone picker adds a tenth, none of which is anything a visitor is in the middle of.
+	// Touching any control still cancels the move, see focusin below.
+	var fields = '#optinBTN, .wi-optin-form, .optinFormArea, input:not([type="hidden"]), textarea';
+	if (document.querySelector('#optinBTN, .wi-optin-form, .optinFormArea')) { return; }
+	var roots = document.querySelectorAll('#webinarignition, .wi-registration-wrapper, .wi-sc-hosted, .wi-sc-form-wrap');
+	for (var i = 0; i < roots.length; i++) {
+		if (roots[i].querySelector(fields)) { return; }
+	}
+	var target = <?php 
+            echo wp_json_encode( $safe );
+            ?>;
+	var timer = window.setTimeout(function () { window.location.href = target; }, 20000);
+	var cancel = function () { window.clearTimeout(timer); };
+	document.addEventListener('keydown', cancel, { once: true });
+	document.addEventListener('focusin', function (e) {
+		var t = e.target;
+		if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.nodeName)) { cancel(); }
+	});
+}());
+</script>
+				<?php 
+        }, 99 );
+    }
+
+}
 if ( !function_exists( 'webinarignition_get_lp_optin_section' ) ) {
     function webinarignition_get_lp_optin_section(  $webinar_data, $display = false  ) {
         if ( isset( $_GET['register-now'] ) && !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ) {
@@ -715,6 +1500,7 @@ if ( !function_exists( 'webinarignition_get_lp_optin_section' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -729,6 +1515,7 @@ if ( !function_exists( 'webinarignition_get_lp_optin_section' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -802,7 +1589,6 @@ if ( !function_exists( 'webinarignition_get_lp_optin_form_compact' ) ) {
 if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
     function webinarignition_generate_optin_form(  $webinar_data, $display = false  ) {
         $html = webinarignition_get_lp_block_template( $webinar_data, 'optin-form-generate.php' );
-        WebinarignitionManager::webinarignition_set_locale( $webinar_data );
         if ( !$display ) {
             return $html;
         }
@@ -932,6 +1718,7 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -946,6 +1733,7 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -1149,6 +1937,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -1163,6 +1952,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -1376,6 +2166,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates_compact' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -1390,6 +2181,7 @@ if ( !function_exists( 'webinarignition_get_lp_event_dates_compact' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -1591,6 +2383,7 @@ if ( !function_exists( 'webinarignition_get_lp_auto_event_dates' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -1605,6 +2398,7 @@ if ( !function_exists( 'webinarignition_get_lp_auto_event_dates' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -1775,8 +2569,14 @@ if ( !function_exists( 'webinarignition_get_lp_block_template' ) ) {
         //phpcs:ignore
         ob_start();
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-        require WEBINARIGNITION_PATH . "inc/lp/partials/registration_page/{$path}";
-        // WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
+        if ( wi_lp_partial_is_available( "inc/lp/partials/registration_page/{$path}" ) ) {
+            require wi_premium_path( "inc/lp/partials/registration_page/{$path}" );
+        }
+        // #J12 (Tobias B, 2026-08-30): restore is active again — only the WI block renders in the
+        // campaign language, the rest of the page keeps the site language. The scope-keyed stack in
+        // WebinarignitionManager (set_locale/restore_locale) makes this safe: restore only pops its
+        // own frame, so a second campaign block on the same page still speaks its own language.
+        WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
         $html = ob_get_clean();
         return $html;
     }
@@ -1819,7 +2619,9 @@ if ( !function_exists( 'webinarignition_get_lp_templates_vars' ) ) {
             $user_info = array();
             $loginUrl = '';
             if ( !empty( $webinar_data->fb_id ) && !empty( $webinar_data->fb_secret ) ) {
-                include WEBINARIGNITION_PATH . 'inc/lp/fbaccess.php';
+                if ( wi_lp_partial_is_available( 'inc/lp/fbaccess.php' ) ) {
+                    include WEBINARIGNITION_PATH . 'inc/lp/fbaccess.php';
+                }
                 /**
                  * @var $user_info
                  */
@@ -2045,6 +2847,7 @@ if ( !function_exists( 'webinarignition_get_ty_message_area' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -2059,6 +2862,7 @@ if ( !function_exists( 'webinarignition_get_ty_message_area' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -2193,7 +2997,13 @@ if ( !function_exists( 'webinarignition_get_ty_calendar_reminder_google' ) ) {
         ?>"
 		   class="wp-block-button__link wp-element-button"
 		   target="_blank" rel="noopener noreferrer">
-			<i class="icon-google-plus" aria-hidden="true"></i>
+			<?php 
+        echo wi_fa3_icon( 'google-plus', array(
+            'attrs' => array(
+                'aria-hidden' => 'true',
+            ),
+        ) );
+        ?>
 			<?php 
         webinarignition_display( $webinar_data->ty_calendar_google, __( 'Google Calendar', 'webinar-ignition' ) );
         ?>
@@ -2271,7 +3081,13 @@ if ( !function_exists( 'webinarignition_get_ty_calendar_reminder_outlook' ) ) {
         ?>"
 		   class="wp-block-button__link wp-element-button"
 		   target="_blank" rel="noopener noreferrer">
-			<i class="icon-calendar" aria-hidden="true"></i>
+			<?php 
+        echo wi_fa3_icon( 'calendar', array(
+            'attrs' => array(
+                'aria-hidden' => 'true',
+            ),
+        ) );
+        ?>
 			<?php 
         webinarignition_display( $webinar_data->ty_calendar_ical, __( 'iCal / Outlook', 'webinar-ignition' ) );
         ?>
@@ -2472,6 +3288,7 @@ if ( !function_exists( 'webinarignition_get_ty_webinar_url' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -2486,6 +3303,7 @@ if ( !function_exists( 'webinarignition_get_ty_webinar_url' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -2717,6 +3535,215 @@ if ( !function_exists( 'webinarignition_get_ty_countdown_compact' ) ) {
     }
 
 }
+if ( !function_exists( 'webinarignition_register_wi_event_countdown_assets' ) ) {
+    /**
+     * Register the shared countdown assets. Safe to call more than once.
+     */
+    function webinarignition_register_wi_event_countdown_assets() {
+        if ( !wp_script_is( 'wi_event_countdown_js', 'registered' ) ) {
+            wp_register_script(
+                'wi_event_countdown_js',
+                WEBINARIGNITION_URL . 'inc/lp/js/wi-event-countdown.js',
+                array(),
+                ( function_exists( 'wi_asset_version' ) ? wi_asset_version( 'inc/lp/js/wi-event-countdown.js' ) : WEBINARIGNITION_VERSION ),
+                true
+            );
+            wp_localize_script( 'wi_event_countdown_js', 'wiEventCountdownL10n', array(
+                'dh' => _x( '%1$dd %2$dh', 'countdown duration days and hours', 'webinar-ignition' ),
+                'hm' => _x( '%1$dh %2$dm', 'countdown duration hours and minutes', 'webinar-ignition' ),
+                'm'  => _x( '%1$dm', 'countdown duration minutes', 'webinar-ignition' ),
+            ) );
+        }
+        if ( !wp_style_is( 'wi_event_countdown_css', 'registered' ) ) {
+            wp_register_style(
+                'wi_event_countdown_css',
+                WEBINARIGNITION_URL . 'inc/lp/css/wi-event-countdown.css',
+                array(),
+                ( function_exists( 'wi_asset_version' ) ? wi_asset_version( 'inc/lp/css/wi-event-countdown.css' ) : WEBINARIGNITION_VERSION )
+            );
+        }
+    }
+
+}
+if ( !function_exists( 'webinarignition_enqueue_wi_event_countdown_assets' ) ) {
+    function webinarignition_enqueue_wi_event_countdown_assets() {
+        webinarignition_register_wi_event_countdown_assets();
+        wp_enqueue_script( 'wi_event_countdown_js' );
+        wp_enqueue_style( 'wi_event_countdown_css' );
+    }
+
+}
+if ( !function_exists( 'webinarignition_render_wi_event_countdown' ) ) {
+    /**
+     * Shared, page-agnostic event countdown.
+     *
+     * Deliberately uses include (not include_once): several surfaces may render
+     * more than one instance on the same page.
+     *
+     * @param array $args See inc/lp/partials/shared/wi-event-countdown.php.
+     * @return string
+     */
+    function webinarignition_render_wi_event_countdown(  $args  ) {
+        $args = ( is_array( $args ) ? $args : array() );
+        if ( empty( $args['target_unix'] ) ) {
+            return '';
+        }
+        $wi_cd_target_unix = (int) $args['target_unix'];
+        $wi_cd_server_unix = ( isset( $args['server_unix'] ) ? (int) $args['server_unix'] : time() );
+        $wi_cd_surface = ( isset( $args['surface'] ) ? (string) $args['surface'] : 'reg' );
+        $wi_cd_variant = ( isset( $args['variant'] ) ? (string) $args['variant'] : 'inline' );
+        $wi_cd_precision = ( isset( $args['precision'] ) ? (string) $args['precision'] : 'second' );
+        $wi_cd_label = ( isset( $args['label'] ) ? (string) $args['label'] : '' );
+        $wi_cd_elapsed_label = ( isset( $args['elapsed_label'] ) ? (string) $args['elapsed_label'] : '' );
+        $wi_cd_started_label = ( isset( $args['started_label'] ) ? (string) $args['started_label'] : '' );
+        $wi_cd_show_elapsed = !empty( $args['show_elapsed'] );
+        $wi_cd_extra_class = ( isset( $args['extra_class'] ) ? (string) $args['extra_class'] : '' );
+        $wi_cd_style = ( isset( $args['style'] ) ? (string) $args['style'] : '' );
+        // Assets load only where a countdown is actually rendered.
+        webinarignition_enqueue_wi_event_countdown_assets();
+        ob_start();
+        include WEBINARIGNITION_PATH . 'inc/lp/partials/shared/wi-event-countdown.php';
+        return ob_get_clean();
+    }
+
+}
+if ( !function_exists( 'webinarignition_ty_countdown_unit_labels' ) ) {
+    /**
+     * Singular/plural unit labels for the thank-you countdown boxes.
+     *
+     * Replaces the label arrays the old jquery-countdown received via
+     * webinarData (labels/labels1). Rendered into the block markup, so the
+     * engine only swaps singular/plural at runtime.
+     *
+     * @return array[] { d/h/m/s: array{ one: string, many: string } }
+     */
+    function webinarignition_ty_countdown_unit_labels() {
+        return array(
+            'd' => array(
+                'one'  => __( 'Day', 'webinar-ignition' ),
+                'many' => __( 'Days', 'webinar-ignition' ),
+            ),
+            'h' => array(
+                'one'  => __( 'Hour', 'webinar-ignition' ),
+                'many' => __( 'Hours', 'webinar-ignition' ),
+            ),
+            'm' => array(
+                'one'  => __( 'Minute', 'webinar-ignition' ),
+                'many' => __( 'Minutes', 'webinar-ignition' ),
+            ),
+            's' => array(
+                'one'  => __( 'Second', 'webinar-ignition' ),
+                'many' => __( 'Seconds', 'webinar-ignition' ),
+            ),
+        );
+    }
+
+}
+if ( !function_exists( 'webinarignition_render_ty_countdown_blocks' ) ) {
+    /**
+     * Thank-you page countdown in the classic "Kästen" look (days / hours /
+     * minutes / seconds boxes) — server-rendered, driven by the shared
+     * wi-event-countdown engine instead of the old jquery-countdown plugin.
+     *
+     * The emitted DOM mirrors what jquery-countdown used to build into
+     * #defaultCountdown (.countdown_row / .countdown_section /
+     * .countdown_amount), so every existing TY countdown stylesheet
+     * (ty-countdown-grid.css, countdown-ty.css, …) keeps applying unchanged.
+     *
+     * @param object      $webinar_data Campaign row.
+     * @param object|null $lead         Lead row, when one exists.
+     * @param array|null  $anchor       Pre-resolved WiEventSchedule anchor (optional).
+     * @return string HTML for the #defaultCountdown container (empty boxes only when no anchor).
+     */
+    function webinarignition_render_ty_countdown_blocks(  $webinar_data, $lead = null, $anchor = null  ) {
+        if ( !is_array( $anchor ) || empty( $anchor['target'] ) ) {
+            if ( !is_object( $webinar_data ) || !class_exists( 'WiEventSchedule' ) ) {
+                return '<div id="defaultCountdown" class="hasCountdown"></div>';
+            }
+            $anchor = WiEventSchedule::ty_countdown_anchor_unix( $webinar_data, ( is_object( $lead ) ? $lead : null ) );
+        }
+        if ( !is_array( $anchor ) || empty( $anchor['target'] ) ) {
+            return '<div id="defaultCountdown" class="hasCountdown"></div>';
+        }
+        $target = (int) $anchor['target'];
+        $server = ( !empty( $anchor['server'] ) ? (int) $anchor['server'] : time() );
+        // Assets load only where a countdown is actually rendered.
+        if ( function_exists( 'webinarignition_enqueue_wi_event_countdown_assets' ) ) {
+            webinarignition_enqueue_wi_event_countdown_assets();
+        }
+        $diff = max( 0, $target - $server );
+        $days = (int) floor( $diff / 86400 );
+        $secs = $diff % 86400;
+        $hours = (int) floor( $secs / 3600 );
+        $mins = (int) floor( $secs % 3600 / 60 );
+        $secs2 = $secs % 60;
+        $labels = ( function_exists( 'webinarignition_ty_countdown_unit_labels' ) ? webinarignition_ty_countdown_unit_labels() : array() );
+        // Units to render. The old plugin hid the day box once fewer than 24h
+        // were left ('d' in the format only shows while non-zero).
+        $units = array();
+        if ( $days > 0 ) {
+            $units[] = array('d', $days);
+        }
+        $units[] = array('h', $hours);
+        $units[] = array('m', $mins);
+        $units[] = array('s', $secs2);
+        $show_class = ( count( $units ) > 3 ? 'countdown_show4' : 'countdown_show3' );
+        $html = '<div id="defaultCountdown" class="hasCountdown"';
+        $html .= ' data-wi-cd-target-unix="' . esc_attr( (string) $target ) . '"';
+        $html .= ' data-wi-cd-server-unix="' . esc_attr( (string) $server ) . '"';
+        $html .= ' data-wi-cd-precision="second" data-wi-cd-elapsed="0">';
+        $html .= '<span class="countdown_row ' . $show_class . '">';
+        foreach ( $units as $unit_def ) {
+            list( $unit, $amount ) = $unit_def;
+            $amount = (int) $amount;
+            $label = ( isset( $labels[$unit] ) ? $labels[$unit] : array(
+                'one'  => '',
+                'many' => '',
+            ) );
+            $html .= '<span class="countdown_section" data-wi-cd-unit="' . esc_attr( $unit ) . '"';
+            $html .= ' data-wi-cd-label-one="' . esc_attr( $label['one'] ) . '"';
+            $html .= ' data-wi-cd-label-many="' . esc_attr( $label['many'] ) . '">';
+            $html .= '<span class="countdown_amount">' . esc_html( (string) $amount ) . '</span><br/>';
+            $html .= esc_html( ( 1 === $amount && '' !== $label['one'] ? $label['one'] : $label['many'] ) );
+            $html .= '</span>';
+        }
+        $html .= '</span></div>';
+        return $html;
+    }
+
+}
+if ( !function_exists( 'webinarignition_wi_event_countdown_anchor' ) ) {
+    /**
+     * Start anchor for the countdown. Returns null whenever there is no single
+     * definite start time (evergreen without a lead, incomplete campaign data).
+     *
+     * @param object      $webinar_data Campaign row.
+     * @param object|null $lead         Lead row, when one exists.
+     * @return array|null
+     */
+    function webinarignition_wi_event_countdown_anchor(  $webinar_data, $lead = null  ) {
+        if ( !is_object( $webinar_data ) || !class_exists( 'WiEventSchedule' ) ) {
+            return null;
+        }
+        $anchor = WiEventSchedule::ty_countdown_anchor_unix( $webinar_data, ( is_object( $lead ) ? $lead : null ) );
+        if ( !is_array( $anchor ) || empty( $anchor['target'] ) ) {
+            return null;
+        }
+        return $anchor;
+    }
+
+}
+if ( !function_exists( 'webinarignition_get_reg_countdown' ) ) {
+    function webinarignition_get_reg_countdown(  $webinar_data, $display = false  ) {
+        $html = webinarignition_get_lp_block_template( $webinar_data, 'reg-countdown.php' );
+        if ( !$display ) {
+            return $html;
+        }
+        echo wp_kses_post( $html );
+        //phpcs:ignore
+    }
+
+}
 if ( !function_exists( 'webinarignition_get_ty_share_gift' ) ) {
     function webinarignition_get_ty_share_gift(  $webinar_data, $display = false  ) {
         if ( isset( $webinar_data->ty_share_toggle ) && 'none' === $webinar_data->ty_share_toggle ) {
@@ -2752,7 +3779,9 @@ if ( !function_exists( 'webinarignition_get_ty_block_template' ) ) {
         extract( (array) webinarignition_get_ty_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        require_once WEBINARIGNITION_PATH . "inc/lp/partials/thank_you_page/{$path}";
+        if ( wi_lp_partial_is_available( "inc/lp/partials/thank_you_page/{$path}" ) ) {
+            require_once wi_premium_path( "inc/lp/partials/thank_you_page/{$path}" );
+        }
         return ob_get_clean();
     }
 
@@ -3085,7 +4114,9 @@ if ( !function_exists( 'webinarignition_get_replay_block_template' ) ) {
         extract( webinarignition_get_replay_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        require_once WEBINARIGNITION_PATH . "inc/lp/partials/replay_page/{$path}";
+        if ( wi_lp_partial_is_available( "inc/lp/partials/replay_page/{$path}" ) ) {
+            require_once wi_premium_path( "inc/lp/partials/replay_page/{$path}" );
+        }
         return ob_get_clean();
     }
 
@@ -3121,7 +4152,9 @@ if ( !function_exists( 'webinarignition_get_closed_block_template' ) ) {
         extract( webinarignition_get_closed_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        require_once WEBINARIGNITION_PATH . "inc/lp/partials/closed_page/{$path}";
+        if ( wi_lp_partial_is_available( "inc/lp/partials/closed_page/{$path}" ) ) {
+            require_once wi_premium_path( "inc/lp/partials/closed_page/{$path}" );
+        }
         return ob_get_clean();
     }
 
@@ -3286,6 +4319,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_cta_comb' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -3476,6 +4510,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_cta_sidebar' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -3490,6 +4525,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_cta_sidebar' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -3666,6 +4702,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_cta' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -3680,6 +4717,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_cta' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -3856,6 +4894,7 @@ if ( !function_exists( 'webinarignition_get_webinar_sidebar' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -3870,6 +4909,7 @@ if ( !function_exists( 'webinarignition_get_webinar_sidebar' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -4100,6 +5140,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_under_cta' ) ) {
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -4114,6 +5155,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_under_cta' ) ) {
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -4288,6 +5330,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_under_overlay_cta' ) )
                 'type',
                 'value',
                 'name',
+                'for',
                 'target',
                 'action',
                 'method',
@@ -4302,6 +5345,7 @@ if ( !function_exists( 'webinarignition_get_webinar_video_under_overlay_cta' ) )
                 'lang',
                 'xml:lang',
                 'aria-label',
+                'aria-required',
                 'role',
                 'data-*',
                 'aria-hidden',
@@ -4393,7 +5437,9 @@ if ( !function_exists( 'webinarignition_get_webinar_block_template' ) ) {
         extract( (array) webinarignition_get_webinar_templates_vars( $webinar_data ) );
         //phpcs:ignore
         ob_start();
-        require WEBINARIGNITION_PATH . "inc/lp/partials/webinar_page/{$path}";
+        if ( wi_lp_partial_is_available( "inc/lp/partials/webinar_page/{$path}" ) ) {
+            require wi_premium_path( "inc/lp/partials/webinar_page/{$path}" );
+        }
         return ob_get_clean();
     }
 
@@ -4541,14 +5587,29 @@ if ( !function_exists( 'webinarignition_get_global_templates_vars' ) ) {
                 }
             }
             if ( !is_object( $lead ) ) {
-                $wi_host_preview_lead = ( function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null );
-                if ( is_object( $wi_host_preview_lead ) ) {
-                    $lead = $wi_host_preview_lead;
-                    $leadId = ( !empty( $wi_host_preview_lead->hash_ID ) ? (string) $wi_host_preview_lead->hash_ID : '11111' );
-                } elseif ( !empty( $is_preview ) ) {
+                if ( !empty( $is_preview ) && class_exists( 'WebinarignitionPowerupsShortcodes' ) ) {
                     $lead = WebinarignitionPowerupsShortcodes::webinarignition_get_dummy_lead( $webinar_data );
                     $leadId = $lead->ID;
+                } else {
+                    $wi_host_preview_lead = ( function_exists( 'wi_live_room_host_identity' ) ? wi_live_room_host_identity( $webinar_data ) : null );
+                    if ( is_object( $wi_host_preview_lead ) ) {
+                        $lead = $wi_host_preview_lead;
+                        $leadId = ( !empty( $wi_host_preview_lead->hash_ID ) ? (string) $wi_host_preview_lead->hash_ID : '11111' );
+                    }
                 }
+            } elseif ( !empty( $is_preview ) && is_object( $webinar_data ) && function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) && class_exists( 'WebinarignitionPowerupsShortcodes' ) && '' === wi_lead_date_picked_and_live_string( $lead ) ) {
+                $dummy = WebinarignitionPowerupsShortcodes::webinarignition_get_dummy_lead( $webinar_data );
+                if ( !empty( $lead->name ) ) {
+                    $dummy->name = (string) $lead->name;
+                }
+                if ( !empty( $lead->email ) ) {
+                    $dummy->email = (string) $lead->email;
+                }
+                if ( !empty( $lead->wi_host_preview ) ) {
+                    $dummy->wi_host_preview = true;
+                }
+                $lead = $dummy;
+                $leadId = (string) $dummy->ID;
             }
             $webinarignition_global_templates_vars['leadId'] = $leadId;
             $webinarignition_global_templates_vars['lead'] = $lead;
@@ -4580,6 +5641,10 @@ if ( !function_exists( 'webinarignition_get_lead_status' ) ) {
         $watch_type = 'live';
         if ( !empty( filter_input( INPUT_GET, 'watch_type', FILTER_SANITIZE_SPECIAL_CHARS ) ) ) {
             $watch_type = sanitize_text_field( trim( filter_input( INPUT_GET, 'watch_type', FILTER_SANITIZE_SPECIAL_CHARS ) ) );
+        } elseif ( function_exists( 'wi_request_surface_state_from_query' ) && 'replay' === wi_request_surface_state_from_query() ) {
+            // Clean room URLs carry ?wi_state=replay and no ?watch_type — without this the
+            // replay link opened the live view (measured 2026-08-13 on HC and GB staging).
+            $watch_type = 'replay';
         }
         if ( webinarignition_is_auto( $webinar_data ) ) {
             // Get lead status from the URL when pre-viewing
@@ -4661,7 +5726,7 @@ if ( !function_exists( 'webinarignition_showGDPRHeading' ) ) {
             echo ( !empty( $inline_style ) ? 'style="' . esc_attr( $inline_style ) . '"' : '' );
             ?>>
 					<?php 
-            echo ( !empty( $webinar->gdpr_heading ) ? esc_attr( $webinar->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
+            echo ( !empty( $webinar->gdpr_heading ) ? esc_attr( $webinar->gdpr_heading ) : esc_html__( 'Please confirm the following', 'webinar-ignition' ) );
             ?>
 				</div>
 			<?php 

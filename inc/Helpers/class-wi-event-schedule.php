@@ -36,8 +36,17 @@ class WiEventSchedule {
 	 * @return string Valid IANA timezone identifier.
 	 */
 	public static function normalize_tz( $tz ) {
-		if ( empty( $tz ) ) {
-			return wp_timezone_string();
+		$tz = trim( (string) $tz );
+		if ( '' === $tz ) {
+			$tz = function_exists( 'wp_timezone_string' ) ? trim( (string) wp_timezone_string() ) : 'UTC';
+		}
+		// WP site timezone UI labels like "(UTC+0)" are not valid PHP identifiers.
+		if ( preg_match( '/^\((.+)\)$/', $tz, $wi_tz_wrap ) ) {
+			$tz = trim( (string) $wi_tz_wrap[1] );
+		}
+		// UTC / UTC+0 / UTC+00 / UTC+0:00 / "UTC +0" → canonical UTC (PHP rejects bare UTC+0 on some builds).
+		if ( '' === $tz || 0 === strcasecmp( $tz, 'UTC' ) || preg_match( '/^UTC\s*[+-]\s*0{1,2}(?::0{1,2})?$/i', $tz ) ) {
+			return 'UTC';
 		}
 
 		static $wi_iana_identifiers = null;
@@ -64,14 +73,24 @@ class WiEventSchedule {
 			try {
 				new DateTimeZone( $tz );
 				return $tz;
-			} catch ( Exception $e ) {
+			} catch ( Throwable $e ) {
 				// fall through
 			}
 		}
 
-		// "+HH:MM" offset without IANA — convert to UTC±… that PHP accepts.
+		// "+HH:MM" offset without IANA — only return the UTC±… form when PHP really accepts it.
 		if ( preg_match( '/^([+-])(\d{2}):(\d{2})$/', $tz, $matches ) ) {
-			return 'UTC' . $matches[1] . (int) $matches[2] . ( (int) $matches[3] ? ':' . $matches[3] : '' );
+			if ( 0 === (int) $matches[2] && 0 === (int) $matches[3] ) {
+				return 'UTC';
+			}
+			$wi_utc_style = 'UTC' . $matches[1] . (int) $matches[2] . ( (int) $matches[3] ? ':' . $matches[3] : '' );
+			try {
+				new DateTimeZone( $wi_utc_style );
+				return $wi_utc_style;
+			} catch ( Throwable $e ) {
+				// PHP 8 rejects "UTC+2"; the raw "+02:00" offset is valid and carries the same offset.
+				return $tz;
+			}
 		}
 
 		$alias = self::timezone_alias( $tz );
@@ -79,7 +98,22 @@ class WiEventSchedule {
 			return $alias;
 		}
 
-		return wp_timezone_string();
+		$fallback = function_exists( 'wp_timezone_string' ) ? trim( (string) wp_timezone_string() ) : 'UTC';
+		if ( preg_match( '/^\((.+)\)$/', $fallback, $wi_fb_wrap ) ) {
+			$fallback = trim( (string) $wi_fb_wrap[1] );
+		}
+		if ( '' === $fallback || 0 === strcasecmp( $fallback, 'UTC' ) || preg_match( '/^UTC\s*[+-]\s*0{1,2}(?::0{1,2})?$/i', $fallback ) ) {
+			return 'UTC';
+		}
+		if ( in_array( $fallback, $wi_iana_identifiers, true ) ) {
+			return $fallback;
+		}
+		try {
+			new DateTimeZone( $fallback );
+			return $fallback;
+		} catch ( Throwable $e ) {
+			return 'UTC';
+		}
 	}
 
 	/**
@@ -119,7 +153,7 @@ class WiEventSchedule {
 		$normalized = self::normalize_tz( $tz );
 		try {
 			return new DateTimeZone( $normalized );
-		} catch ( Exception $e ) {
+		} catch ( Throwable $e ) {
 			return new DateTimeZone( 'UTC' );
 		}
 	}
@@ -874,8 +908,9 @@ class WiEventSchedule {
 	 * Build the data array consumed by the frontend countdown JS.
 	 *
 	 * Replaces the ad-hoc gmdate(strtotime(...)) block in wi-frontend-functions.php.
-	 * The countdown.js UTCDate() function expects local broken-down parts plus a
-	 * tzOffset in minutes relative to UTC.
+	 * The parts feed the webinarData ex* keys the TY countdown used to consume
+	 * (legacy jquery-countdown UTCDate: local broken-down parts plus a tzOffset
+	 * in minutes relative to UTC).
 	 *
 	 * @param object $webinar Campaign data object (live webinar).
 	 * @return array{exYear:int,exMonth:int,exDay:int,exHr:int,exMin:int,tzOffset:int}|null
@@ -891,7 +926,7 @@ class WiEventSchedule {
 		$dtz   = new DateTimeZone( $iana );
 		$local = $dt->setTimezone( $dtz );
 
-		// tzOffset: minutes offset from UTC, matching the value countdown.js expects.
+		// tzOffset: minutes offset from UTC (same convention the legacy countdown used).
 		$tz_offset = (int) round( $dtz->getOffset( $local ) / 60 );
 
 		return array(
@@ -956,7 +991,7 @@ class WiEventSchedule {
 
 	/**
 	 * Countdown parts for evergreen thank-you: per-lead slot in effective TZ.
-	 * Matches shapes of to_countdown_parts() for after-footer.js / countdown.js UTCDate().
+	 * Matches shapes of to_countdown_parts() for the webinarData ex* keys.
 	 *
 	 * @param object      $webinar Campaign object.
 	 * @param object      $lead    Lead row (date_picked_and_live, lead_timezone).
@@ -1022,7 +1057,14 @@ class WiEventSchedule {
 		// Only switch when it looks like a real locale (es, es_ES). Some flows
 		// store 'yes'/'no' in settings_language — those must never switch locale.
 		if ( '' === $locale || ! preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $locale ) || ! function_exists( 'switch_to_locale' ) ) {
-			return '' !== (string) $site ? (string) $site : $hard;
+			$fmt = '' !== (string) $site ? (string) $site : $hard;
+			// B4 (2026-07-27): this early return skipped the short-weekday prefix below,
+			// so English/no-locale campaigns showed a bare date ("November 15, 2025")
+			// while locale-switched campaigns showed "D, ..." — inconsistent per Tobias.
+			if ( ! $is_time && '' !== $fmt && ! preg_match( '/^\s*[lD]\b/', $fmt ) ) {
+				$fmt = 'D, ' . $fmt;
+			}
+			return $fmt;
 		}
 
 		$switched = switch_to_locale( $locale );
@@ -1042,6 +1084,17 @@ class WiEventSchedule {
 				$fmt = 'H:i';
 			}
 		}
+
+		// #A1281: the SHORT weekday belongs in the default date — for live and evergreen,
+		// hand-built and AI-built alike. Tobias: "Ich kann persönlich mit dem dritten
+		// Achten nix anfangen, aber mit Donnerstag um neun Uhr. Es gibt unterschiedliche
+		// Leute, die unterschiedlich denken." A weekday turns an abstract number into a
+		// point in the reader's own week, which is what decides whether they show up.
+		// Only prepend when the format does not already start with a weekday token.
+		if ( ! $is_time && '' !== (string) $fmt && ! preg_match( '/^\s*[lD]\b/', (string) $fmt ) ) {
+			$fmt = 'D, ' . $fmt;
+		}
+
 		return (string) $fmt;
 	}
 
@@ -1061,6 +1114,20 @@ class WiEventSchedule {
 				$locale = (string) $webinar->settings_language;
 			}
 		}
+
+		// #A1281: the format the host CHOSE wins. This used to jump straight to the locale
+		// default, so a campaign saved as "D, j. F Y" showed the weekday on the settings
+		// screen but not on the registration page or in the grid — the setting looked
+		// broken because display never read it. Tobias: "Das muss eben so sein wie bei
+		// den Einstellungen."
+		if ( $webinar && is_object( $webinar ) ) {
+			$stored_key = ( 'time' === $type ) ? 'time_format' : 'date_format';
+			$stored     = isset( $webinar->$stored_key ) ? trim( (string) $webinar->$stored_key ) : '';
+			if ( '' !== $stored ) {
+				return $stored;
+			}
+		}
+
 		return self::wi_locale_default_format( $type, $locale );
 	}
 
@@ -1108,12 +1175,12 @@ class WiEventSchedule {
 			if ( function_exists( 'switch_to_locale' ) && get_locale() !== $locale ) {
 				$switched = (bool) switch_to_locale( $locale );
 			}
-			$mo_file = class_exists( 'WebinarignitionManager' )
-				? WebinarignitionManager::webinarignition_get_mofile_for_locale( $locale )
-				: WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $locale . '.mo';
-			if ( '' !== $mo_file ) {
-				unload_textdomain( 'webinar-ignition', true );
-				load_textdomain( 'webinar-ignition', $mo_file );
+			// One cron tick walks every campaign, so this runs repeatedly in the same request.
+			// The helper unloads reloadable-free (otherwise the first campaign's file keeps
+			// winning inside WP_Translation_Controller) and only touches the catalogue when a
+			// readable MO was resolved.
+			if ( class_exists( 'WebinarignitionManager' ) ) {
+				WebinarignitionManager::webinarignition_load_participant_textdomain( $locale );
 			}
 		}
 		$result = (string) call_user_func( $cb );
@@ -1158,7 +1225,7 @@ class WiEventSchedule {
 		if ( '' === $iana ) {
 			$iana = self::normalize_tz( isset( $webinar->webinar_timezone ) ? $webinar->webinar_timezone : '' );
 		}
-		return new DateTimeZone( $iana );
+		return self::make_dtz( $iana );
 	}
 
 	/**
@@ -1280,7 +1347,33 @@ class WiEventSchedule {
 		} elseif ( isset( $webinar->webinar_timezone ) ) {
 			$tz = (string) $webinar->webinar_timezone;
 		}
-		return new DateTimeZone( self::normalize_tz( $tz ) );
+		return self::make_dtz( $tz );
+	}
+
+	/**
+	 * Whether two timezones really show a different clock time at a given moment.
+	 *
+	 * Same UTC offset under another name (VPN exit America/New_York while sitting in
+	 * America/Panama) is no difference the participant can see, so it must not trigger a
+	 * timezone hint. Compared at the event moment, not "now", so DST is respected.
+	 *
+	 * @param string   $tz_a First timezone (IANA or legacy).
+	 * @param string   $tz_b Second timezone (IANA or legacy).
+	 * @param int|null $ts   Moment to compare at; null = now.
+	 * @return bool True when the offsets really differ.
+	 */
+	public static function tz_offsets_differ( $tz_a, $tz_b, $ts = null ) {
+		$name_a = self::normalize_tz( $tz_a );
+		$name_b = self::normalize_tz( $tz_b );
+		if ( $name_a === $name_b ) {
+			return false;
+		}
+		try {
+			$moment = new DateTime( '@' . (int) ( null === $ts ? time() : $ts ) );
+			return self::make_dtz( $name_a )->getOffset( $moment ) !== self::make_dtz( $name_b )->getOffset( $moment );
+		} catch ( Throwable $e ) {
+			return true;
+		}
 	}
 
 	/**
@@ -1319,7 +1412,7 @@ class WiEventSchedule {
 			'datetime'     => trim( $date . ' ' . $time ),
 			'iana'         => $display_iana,
 			'webinar_iana' => $webinar_iana,
-			'tz_differs'   => ( ! $is_preview && $display_iana !== $webinar_iana ),
+			'tz_differs'   => ( ! $is_preview && self::tz_offsets_differ( $display_iana, $webinar_iana, $ts ) ),
 			'is_preview'   => (bool) $is_preview,
 		);
 	}
@@ -1542,8 +1635,7 @@ class WiEventSchedule {
 	 * @return string e.g. "11.5.2026, 5:37 Uhr" or "May 11, 2026, 5:37 AM".
 	 */
 	public static function format_current_time_in_tz( $tz_string = '', $date_format = '', $time_format = '' ) {
-		$iana = self::normalize_tz( $tz_string );
-		$tz   = new \DateTimeZone( $iana );
+		$tz = self::make_dtz( $tz_string );
 
 		if ( empty( $date_format ) ) {
 			$date_format = get_option( 'date_format', 'F j, Y' );

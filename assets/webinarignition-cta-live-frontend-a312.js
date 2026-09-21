@@ -20,6 +20,44 @@
         return '.orderBTNCopy, [id^="orderBTNCopy"], [id^="overlayOrderBTNCopy"], .wi-cta-fill';
     }
 
+    // Host controls (chat toggle, master switch, 100ms room switcher, admin FABs) read their
+    // labels from the host-scoped object, which the server localizes in the WP user locale.
+    // Participant strings keep the campaign-language `translations`; fall back to it when the
+    // host object is absent (guest or older cached payload) so nothing renders empty.
+    function wiHostTranslations() {
+        var w = window.WEBINARIGNITION || {};
+        var host = w.hostTranslations;
+        if (host && typeof host === 'object' && Object.keys(host).length) {
+            return host;
+        }
+        return w.translations || {};
+    }
+
+    // Attribute-safe escaping for host labels that are spliced into an HTML string via template
+    // literals (console/FAB title + aria). Translated labels can carry quotes or angle brackets;
+    // raw interpolation would break the attribute. Values read through jQuery .attr()/.text()
+    // must NOT pass through here (they would be double-escaped).
+    function wiEscapeHtmlAttr(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // D3 — participant-facing labels come from the plugin's own string source: the server
+    // localizes the `webinar-ignition` text domain into WEBINARIGNITION.translations
+    // (class-frontend-scripts.php, the same array the room already reads for other room UI
+    // labels). The English source string stays the fallback, so an older cached payload or a
+    // locale without that entry never renders an empty aria-label.
+    function wiParticipantLabel(key, fallback) {
+        var translations = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) || {};
+        var value = translations && typeof translations[key] === 'string' ? translations[key] : '';
+        value = String(value).trim();
+        return value || fallback;
+    }
+
     function wiCtaResolveCopy($el) {
         if (!$el || !$el.length) {
             return $();
@@ -30,6 +68,22 @@
 
     function isCtaIframeMounted(iframeEl) {
         return !!(iframeEl && iframeEl.getAttribute && iframeEl.getAttribute('data-wi-cta-mounted') === '1');
+    }
+
+    function isCtaIframeSameOrigin(iframeEl) {
+        if (!iframeEl) {
+            return true;
+        }
+        try {
+            var raw = (iframeEl.getAttribute && iframeEl.getAttribute('src')) ? iframeEl.getAttribute('src') : (iframeEl.src || '');
+            if (!raw || raw === 'about:blank' || String(raw).indexOf('http') !== 0) {
+                return true;
+            }
+            var url = new URL(String(raw), window.location.href);
+            return url.origin === window.location.origin;
+        } catch (e) {
+            return true;
+        }
     }
 
     function markCtaIframeMounted($iframe) {
@@ -82,7 +136,47 @@
         if (!src || src === 'about:blank' || ctaIframeSrcNeedsPrefill(src)) {
             return false;
         }
-        return isCtaIframeMounted(iframeEl) || !!iframeEl.complete;
+        if (isCtaIframeMounted(iframeEl)) {
+            return true;
+        }
+        if (!isCtaIframeSameOrigin(iframeEl)) {
+            return false;
+        }
+        try {
+            if (iframeEl.contentDocument && iframeEl.contentDocument.readyState === 'complete') {
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function wiScheduleCtaIframeLoadTimeout($copy) {
+        if (!$copy || !$copy.length || $copy.data('wiCtaLoadTimeoutBound')) {
+            return;
+        }
+        $copy.data('wiCtaLoadTimeoutBound', 1);
+        setTimeout(function () {
+            if (!$copy.length || wiCtaCopyIsContentReady($copy)) {
+                return;
+            }
+            var $iframe = $copy.find('iframe').first();
+            if ($iframe.length) {
+                var src = $iframe.attr('src') || $iframe.attr('data-wi-lazy-src') || '';
+                if (src && src !== 'about:blank' && ctaIframeSrcNeedsPrefill(src)) {
+                    return;
+                }
+                if (src && src !== 'about:blank') {
+                    markCtaIframeMounted($iframe);
+                }
+            }
+            wiMarkCtaCopyReady($copy);
+            if ($copy.find('.wi-cta-native-iframe-open').length === 0 && $iframe.length) {
+                var openSrc = $iframe.attr('src') || '';
+                if (openSrc && openSrc.indexOf('http') === 0) {
+                    $copy.append('<p class="wi-cta-native-iframe-open" style="margin:10px 0;text-align:center;"><a href="' + String(openSrc).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">Open offer</a></p>');
+                }
+            }
+        }, 8000);
     }
 
     function tryMarkCtaIframeMounted($iframe) {
@@ -251,6 +345,10 @@
                 }
                 $iframe.data('wiCtaCopyReadyBound', 1);
                 var mark = function () {
+                    if (!isCtaIframeSameOrigin(this)) {
+                        markCtaIframeMounted($(this));
+                        return;
+                    }
                     if (isCtaIframeLoadedStable(this)) {
                         wiMarkCtaCopyReady(wiCtaResolveCopy($iframe));
                     }
@@ -322,6 +420,7 @@
         if (!$copy.children('.wi-cta-iframe-loading').length) {
             $copy.prepend(WI_CTA_IFRAME_LOADING_HTML);
         }
+        wiScheduleCtaIframeLoadTimeout($copy);
     }
 
     function wiSyncCtaIframeLoading($container) {
@@ -499,6 +598,12 @@
             this.presencePollIntervalMs = 30000;
             this.lastKnownHash = (window.WEBINARIGNITION && window.WEBINARIGNITION.wi_global_hash) || '';
             this.wiCtaDeferHydrationBatch = false;
+            /** True while a passive apply runs (seed/poll/socket): must never steal the active tab. */
+            this.wiCtaPassiveApply = false;
+            /** CTA id that must be pulled to the front once the current passive apply is done. */
+            this.wiCtaPendingFrontCtaId = '';
+            /** href of the tab the user deliberately picked (real click / Q&A "1."); '' = no choice. */
+            this.wiCtaUserPickedTabHref = '';
             this.startupFetchTimer = null;
             this.overlayLayoutRaf = null;
             this.overlayFocusSeq = 110;
@@ -532,7 +637,9 @@
                 if (allowCtaCore) {
                     this.joinCtasSeededFromPage = this.applyInitialLiveCtasSeed();
                 }
-                this.scheduleSidebarToggleSync();
+                if (!this.shouldDeferSidebarSyncToEvergreenCta()) {
+                    this.scheduleSidebarToggleSync();
+                }
                 if (mountHostChrome && !this.isEvergreenHostHeaderTools()) {
                     const selfHost = this;
                     setTimeout(function () {
@@ -573,7 +680,7 @@
                 }
             } catch (e) { }
 
-            if (!thirdPartyOn || !nodeAvailable) {
+            if (!thirdPartyOn) {
                 this.fallbackToPolling();
             } else {
                 this.startSocketConnection();
@@ -583,6 +690,15 @@
 
         isEvergreenHostHeaderTools() {
             return $('#wi-evergreen-host-header-tools').val() === '1';
+        }
+
+        isEvergreenTimedWebinar() {
+            const webinar = this.settings && this.settings.webinar;
+            return !!(webinar && webinar.webinar_date === 'AUTO');
+        }
+
+        shouldDeferSidebarSyncToEvergreenCta() {
+            return this.isEvergreenHostHeaderTools() || this.isEvergreenTimedWebinar();
         }
 
         shouldInitialize() {
@@ -610,10 +726,23 @@
 
             this.setupToggleBarHandler();
             this.setupConsoleIconHandler();
+            this.setupPrompterFabHandler();
             this.setupToggleButtonHandler();
             this.setupReloadIframeHandler();
             this.setupAdvancedIframeRefreshHandler();
             this.bindPremiumBadgeHandler();
+            // A real user click on a sidebar tab marks that tab as a deliberate choice, so the
+            // passive front-tab rule protects it (a merely server-rendered active tab does not
+            // count). Programmatic .trigger('click') carries no originalEvent and is ignored.
+            $(document).on('click.wiCtaHost', '#webinarTabs a[data-toggle="tab"]', (event) => {
+                if (!event.originalEvent) {
+                    return;
+                }
+                const h = event.currentTarget.getAttribute('href') || '';
+                if (h) {
+                    this.wiCtaUserPickedTabHref = h;
+                }
+            });
             $(document).on('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]', (event) => {
                 this.enforceSingleSidebarTabPane($(event.target));
                 this.applySidebarCtaPaneStash();
@@ -648,6 +777,7 @@
             $(document).off('click', '#wi-live-qa-front-btn');
             $(document).off('change', '#wi-live-master-switch-select');
             $(document).off('shown.bs.tab', '#webinarTabs a[data-toggle="tab"]');
+            $(document).off('click.wiCtaHost', '#webinarTabs a[data-toggle="tab"]');
         }
 
         setupAdvancedIframeRefreshHandler() {
@@ -666,6 +796,11 @@
                 // Ensure chat is on and the Q&A tab becomes the front/active tab. Admin reflects this
                 // immediately (forceActivate); participants follow via the live_qa_front Node signal.
                 this.applyLiveQaSidebarVisibility(true, true);
+                // Deliberate host choice: protect the Q&A tab from the passive front-tab rule.
+                const $qa = $('#webinarTabs li.wi-live-qa-sidebar a[data-toggle="tab"]').first();
+                if ($qa.length) {
+                    this.wiCtaUserPickedTabHref = $qa.attr('href') || '';
+                }
                 this.persistLiveQaSidebarVisibility(true, { front: true });
             });
 
@@ -923,15 +1058,36 @@
         setupConsoleIconHandler() {
             const consoleTitle = this.getConsoleIconTitle();
             $('.console-icon-air').attr('title', consoleTitle).attr('aria-label', consoleTitle);
-            $('body').on('click.wiCtaHost', '.console-icon-air', (e) => {
+            // Fallback only. When console_url is present the icon is a real <a href>
+            // built server-side by wi_get_console_url(), which names the campaign.
+            // The old handler dropped the whole query string, so on a room URL like
+            // /?page_id=780&wi_id=22 nothing was left to identify the webinar and
+            // the console request fell through to the start page.
+            $('body').on('click.wiCtaHost', 'div.console-icon-air', (e) => {
                 e.preventDefault();
-                const consoleUrl = window.location.origin + window.location.pathname + '?console#/dashboard';
+                const search = window.location.search;
+                const consoleUrl = window.location.origin + window.location.pathname
+                    + search + (search ? '&' : '?') + 'console=1#/dashboard';
                 window.open(consoleUrl, '_blank');
             });
         }
 
         getConsoleIconTitle() {
-            return window.WEBINARIGNITION?.translations?.live_console_icon_title || 'Console: Participant, CTAs, Questions';
+            const fabs = (window.WEBINARIGNITION && window.WEBINARIGNITION.wi_live_admin_fabs) || {};
+            return fabs.console_label
+                || (window.WEBINARIGNITION?.hostTranslations?.live_console_icon_title)
+                || window.WEBINARIGNITION?.translations?.live_console_icon_title
+                || 'Console: Participant, CTAs, Questions';
+        }
+
+        buildConsoleIconHtml() {
+            const fabs = (window.WEBINARIGNITION && window.WEBINARIGNITION.wi_live_admin_fabs) || {};
+            const title = wiEscapeHtmlAttr(this.getConsoleIconTitle());
+            const letter = '<span class="wi-console-icon-letter" aria-hidden="true">C</span>';
+            if (fabs.console_url) {
+                return `<a class="down-icon console-icon-air" href="${fabs.console_url}" target="_blank" rel="noopener noreferrer" title="${title}" aria-label="${title}">${letter}</a>`;
+            }
+            return `<div class="down-icon console-icon-air" title="${title}" aria-label="${title}">${letter}</div>`;
         }
 
         buildLiveAdminFabIconsHtml() {
@@ -940,14 +1096,55 @@
             const gearSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
             let html = '';
             if (fabs.styles_url) {
-                const lbl = fabs.styles_label || 'Styles';
+                const lbl = wiEscapeHtmlAttr(fabs.styles_label || 'Styles');
                 html += `<a class="down-icon wi-live-admin-fab wi-live-admin-fab--styles" href="${fabs.styles_url}" target="_blank" rel="noopener noreferrer" title="${lbl}" aria-label="${lbl}">${paletteSvg}</a>`;
             }
             if (fabs.settings_url) {
-                const lbl = fabs.settings_label || 'Settings';
+                const lbl = wiEscapeHtmlAttr(fabs.settings_label || 'Settings');
                 html += `<a class="down-icon wi-live-admin-fab wi-live-admin-fab--settings" href="${fabs.settings_url}" target="_blank" rel="noopener noreferrer" title="${lbl}" aria-label="${lbl}">${gearSvg}</a>`;
             }
             return html;
+        }
+
+        /**
+         * Round (T) button for the room's floating icon cluster: the one opener/closer of the host
+         * teleprompter strip (#prompterTab). Rendered ONLY where that strip actually exists, i.e.
+         * under the same server-side gate (host + live + interactive), so the button can never
+         * appear without a panel and never click into nothing.
+         */
+        buildPrompterFabHtml() {
+            if (!document.getElementById('prompterTab')) {
+                return '';
+            }
+            const label = wiEscapeHtmlAttr(wiHostTranslations().teleprompter_icon_title || 'Teleprompter');
+            return `<button type="button" class="down-icon wi-prompter-fab" id="wiPrompterFab" aria-expanded="false" aria-controls="wiPrompterRoomBody" title="${label}" aria-label="${label}"><span class="wi-prompter-icon-letter" aria-hidden="true">T</span></button>`;
+        }
+
+        /**
+         * The (T) button only dispatches; the strip's own inline script owns open/close state.
+         * Delegated, so it is bound no matter when the cluster is built.
+         */
+        setupPrompterFabHandler() {
+            if (!document.getElementById('prompterTab')) {
+                return;
+            }
+            const sync = (open) => {
+                $('.wi-prompter-fab').attr('aria-expanded', open ? 'true' : 'false');
+            };
+            $('body')
+                .off('click.wiPrompterFab', '.wi-prompter-fab')
+                .on('click.wiPrompterFab', '.wi-prompter-fab', (e) => {
+                    e.preventDefault();
+                    const body = document.getElementById('wiPrompterRoomBody');
+                    const open = !!(body && !body.hidden);
+                    window.dispatchEvent(new Event(open ? 'wi:prompter:close' : 'wi:prompter:open'));
+                    sync(!open);
+                });
+            $(window)
+                .off('wi:prompter:open.wiPrompterFab')
+                .on('wi:prompter:open.wiPrompterFab', () => sync(true))
+                .off('wi:prompter:close.wiPrompterFab')
+                .on('wi:prompter:close.wiPrompterFab', () => sync(false));
         }
 
 
@@ -1136,7 +1333,7 @@
             const position = liveCta && liveCta.cta_position ? String(liveCta.cta_position) : '';
             if (position === 'overlay') {
                 if (state === 'on') {
-                    this.showOverlayCTA(ctaId, { focus: true });
+                    this.showOverlayCTA(ctaId, { focus: true, force: true });
                 } else {
                     this.hideOverlayCTA(ctaId);
                 }
@@ -1157,7 +1354,7 @@
             }
             if (state === 'on') {
                 if ($(`#overlayCta${ctaId}`).length) {
-                    this.showOverlayCTA(ctaId, { focus: true });
+                    this.showOverlayCTA(ctaId, { focus: true, force: true });
                 } else if (this.outerCtaDomExists(ctaId)) {
                     this.showOuterCTA(ctaId);
                 } else if (window.liveCtas && window.liveCtas[ctaId] && window.liveCtas[ctaId].cta_position !== 'overlay') {
@@ -1408,6 +1605,139 @@
             });
         }
 
+        /**
+         * Slot number of a sidebar CTA tab element (li or its anchor), or null.
+         * JS-family ids are slot based (tab-cta-sidebar-tab<slot>); the legacy
+         * server-rendered family is 0-based (wi-cta-<slot-1>-tab).
+         */
+        ctaSlotFromTabEl(el) {
+            const $el = $(el);
+            if (!$el.length) {
+                return null;
+            }
+            const ids = [$el.attr('id') || ''];
+            const $anchor = $el.is('a') ? $el : $el.find('a[data-toggle="tab"]').first();
+            if ($anchor.length) {
+                ids.push($anchor.attr('id') || '');
+            }
+            for (let i = 0; i < ids.length; i++) {
+                const id = ids[i];
+                if (!id) {
+                    continue;
+                }
+                let m = id.match(/^tab-cta-sidebar-tab(\d+)$/);
+                if (m) {
+                    return parseInt(m[1], 10);
+                }
+                m = id.match(/^wi-cta-(\d+)-tab$/);
+                if (m) {
+                    return parseInt(m[1], 10) + 1;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Lowest visible (= switched-on) CTA tab link. Front-tab rule: the lowest active
+         * slot owns the sidebar unless someone deliberately picks another tab.
+         */
+        getLowestActiveCtaTabLink() {
+            const self = this;
+            let $best = $();
+            let bestSlot = null;
+            $('#webinarTabs li.wi-cta-tab:visible a[data-toggle="tab"]').each(function () {
+                const slot = self.ctaSlotFromTabEl(this);
+                if (slot === null) {
+                    return;
+                }
+                if (bestSlot === null || slot < bestSlot) {
+                    bestSlot = slot;
+                    $best = $(this);
+                }
+            });
+            return $best;
+        }
+
+        /**
+         * True when a CTA tab itself is the active (front) tab. Used by the passive guard:
+         * an active CTA tab must not be stolen (lowest slot wins), while a merely
+         * server-rendered active Q&A/custom tab must NOT block the CTA.
+         */
+        hasActiveVisibleCtaTab() {
+            return $('#webinarTabs li.wi-cta-tab:visible a.active').filter(function () {
+                return !$(this).closest('li').hasClass('wi-qa-tab-hidden');
+            }).length > 0;
+        }
+
+        /**
+         * The tab the user deliberately picked (real click / Q&A "1." button), if it is
+         * still the active, visible tab. An empty set means "no protected user choice".
+         */
+        getUserPickedActiveTab() {
+            if (!this.wiCtaUserPickedTabHref) {
+                return $();
+            }
+            const $link = $(`#webinarTabs a[href="${this.wiCtaUserPickedTabHref}"]`).first();
+            if (!$link.length || !$link.hasClass('active')) {
+                return $();
+            }
+            const $li = $link.closest('li');
+            if (!$li.length || !$li.is(':visible') || $li.hasClass('wi-qa-tab-hidden')) {
+                return $();
+            }
+            return $link;
+        }
+
+        /**
+         * Keep the CTA tabs in ascending slot order (slot 1 leftmost). Only CTA tabs are
+         * moved; QA/custom tabs keep their place. Replaces the old prepend order, where
+         * the most recently created (highest) slot ended up first.
+         */
+        sortCtaTabsBySlot() {
+            const $list = $('#webinarTabs');
+            if (!$list.length) {
+                return;
+            }
+            const $ctas = $list.children('li.wi-cta-tab');
+            if ($ctas.length < 2) {
+                return;
+            }
+            const self = this;
+            const sorted = $ctas.get().sort(function (a, b) {
+                const sa = self.ctaSlotFromTabEl(a);
+                const sb = self.ctaSlotFromTabEl(b);
+                const va = (sa === null) ? Number.MAX_SAFE_INTEGER : sa;
+                const vb = (sb === null) ? Number.MAX_SAFE_INTEGER : sb;
+                return va - vb;
+            });
+            const $anchor = $list.children('li').filter(function () {
+                return !$(this).hasClass('wi-cta-tab');
+            }).first();
+            if ($anchor.length) {
+                $anchor.before($(sorted));
+            } else {
+                $list.append($(sorted));
+            }
+        }
+
+        /**
+         * Consume a "bring this CTA to front" wish that arrived over the socket
+         * (host toggled a CTA on). Runs AFTER the passive apply so the explicit
+         * activation is not swallowed by wiCtaPassiveApply.
+         */
+        consumePendingFrontCta() {
+            const pending = this.wiCtaPendingFrontCtaId;
+            if (!pending) {
+                return;
+            }
+            this.wiCtaPendingFrontCtaId = '';
+            const resolved = this.resolveOuterCtaTabPane(pending);
+            if (!resolved || !resolved.$tab.closest('li').is(':visible')) {
+                return;
+            }
+            this.showOuterCTA(pending);
+        }
+
         resolveOuterCtaTabPane(ctaId) {
             const key = String(ctaId);
             const jsTab = $(`#tab-cta-sidebar-tab${key}`);
@@ -1565,6 +1895,9 @@
         }
 
         syncSidebarToggleFromVisibleTabs() {
+            if (this.shouldDeferSidebarSyncToEvergreenCta()) {
+                return;
+            }
             const $sidebar = $('#webinarSidebar');
             const $toggle = $('.sidebar-toggle-container');
             const $video = $('#webinarVideo');
@@ -1608,6 +1941,18 @@
             if (!sidebar.length || !icon.length || !toggleContainer.length) {
                 return;
             }
+
+            // D3 — the toggle's aria-expanded mirrors the state the arrow is drawn from
+            // (`wi-col-lg-3` = expanded). Written BEFORE the early return below, so a sidebar that
+            // is hidden/empty reports false instead of a stale "true". Same rule in
+            // inc/lp/js/webinar-modern-a312.js and inc/lp/js/webinar-cta.js — all three read the
+            // live DOM, none owns state.
+            toggleContainer.each(function () {
+                const open = sidebar.hasClass('wi-col-lg-3')
+                    && !$(this).hasClass('showOnVideo')
+                    && !!(sidebar[0] && sidebar[0].offsetParent !== null);
+                $(this).attr('aria-expanded', open ? 'true' : 'false');
+            });
 
             if (!toggleContainer.hasClass('sidebar-visible')) {
                 if (typeof window.wiScheduleLiveSidebarToggleEdgeSync === 'function') {
@@ -1698,13 +2043,13 @@
                 return;
             }
             const adminFabIcons = this.buildLiveAdminFabIconsHtml();
-            const consoleTitle = this.getConsoleIconTitle();
+            const consoleIcon = this.buildConsoleIconHtml();
+            const prompterFab = this.buildPrompterFabHtml();
             if (this.isEvergreenHostHeaderTools()) {
                 const toolsOnly = `
                     <div class="toggle-icon-container wi-evergreen-host-tools-row">
-                        <div class="down-icon console-icon-air" title="${consoleTitle}" aria-label="${consoleTitle}">
-                            <span class="wi-console-icon-letter" aria-hidden="true">C</span>
-                        </div>
+                        ${consoleIcon}
+                        ${prompterFab}
                         ${adminFabIcons}
                     </div>
                 `;
@@ -1730,9 +2075,8 @@
                             </g>
                         </svg>
                     </div>
-                    <div class="down-icon console-icon-air" title="${consoleTitle}" aria-label="${consoleTitle}">
-                        <span class="wi-console-icon-letter" aria-hidden="true">C</span>
-                    </div>
+                    ${consoleIcon}
+                    ${prompterFab}
                     ${adminFabIcons}
                 </div>
             `;
@@ -1765,6 +2109,21 @@
                 return;
             }
             const w = window.WEBINARIGNITION || {};
+            const wb = this.settings.webinar || w.webinar || {};
+            const isEvergreen = wb.webinar_date === 'AUTO';
+            // The live-room QA toggle (host console) and the 100ms default-off exist for LIVE
+            // rooms only. Evergreen rooms render the two-way Q&A as a regular sidebar tab —
+            // never hide it here (the webinar_qa setting is the evergreen control).
+            if (isEvergreen) {
+                $qaLis.removeClass('wi-qa-tab-hidden');
+                $qaLis.each(function () {
+                    const href = $(this).find('a[data-toggle="tab"]').attr('href');
+                    if (href) {
+                        $(href).removeClass('wi-qa-tab-hidden');
+                    }
+                });
+                return;
+            }
             if (w.wi_live_qa_visibility_set === '1') {
                 this.applyLiveQaSidebarVisibility(w.wi_live_qa_visible === '1');
                 return;
@@ -1887,6 +2246,18 @@
         }
 
         ensureOneSidebarTabActive() {
+            // A deliberate user choice (Q&A "1." / real tab click) always wins.
+            if (this.getUserPickedActiveTab().length) {
+                return;
+            }
+            // Front tab = lowest active CTA slot; a merely server-rendered active tab does not win.
+            const $lowest = this.getLowestActiveCtaTabLink();
+            if ($lowest.length) {
+                if (!$lowest.hasClass('active')) {
+                    $lowest.trigger('click');
+                }
+                return;
+            }
             const $already = $('#webinarTabs li:visible a.active').filter(function () {
                 return !$(this).closest('li').hasClass('wi-qa-tab-hidden');
             });
@@ -1896,12 +2267,6 @@
             const $pref = this.getRememberedNonQaSidebarTab();
             if ($pref.length) {
                 $pref.trigger('click');
-                return;
-            }
-            const $ctaLi = $('#webinarTabs li.wi-cta-tab:not(.wi-qa-tab-hidden):visible a[data-toggle="tab"]')
-                .first();
-            if ($ctaLi.length) {
-                $ctaLi.trigger('click');
                 return;
             }
             const $nonQa = $('#webinarTabs li:not(.wi-live-qa-sidebar):not(.wi-qa-tab-hidden):visible a[data-toggle="tab"]')
@@ -1984,10 +2349,13 @@
                 '#wi-node-relay-info-tip.wi-node-relay-info-tip:hover{' +
                 'display:block!important;' +
                 '}' +
-                '.wi-node-relay-info-btn.wi-node-relay-state-ok{background:#2e7d32!important;color:#fff!important;border-color:#1b5e20!important;' +
+                '.wi-node-relay-info-btn.wi-node-relay-state-ok{background:rgba(76,175,80,0.5)!important;color:#fff!important;border-color:rgba(76,175,80,0.7)!important;' +
                 '}' +
-                '.wi-node-relay-info-btn.wi-node-relay-state-bad{background:#c62828!important;color:#fff!important;border-color:#8e0000!important;' +
-                '}';
+                '.wi-node-relay-info-btn.wi-node-relay-state-bad{background:rgba(244,67,54,0.5)!important;color:#fff!important;border-color:rgba(244,67,54,0.7)!important;' +
+                '}' +
+                '.wi-node-relay-down-label{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:6px;' +
+                'background:rgba(255,152,0,0.22)!important;color:#ffc107!important;border:1px solid rgba(255,193,7,0.55)!important;' +
+                'font-size:11px!important;line-height:1.3!important;font-weight:600!important;vertical-align:middle;max-width:240px;}';
             let el = document.getElementById('wi-node-relay-tip-base-css');
             if (el) {
                 el.textContent = css;
@@ -2110,7 +2478,7 @@
                 last_wp_questions: 'Last Q&A tick sent to Node (this site)',
                 last_wp_cta: 'Last CTA notify sent to Node (this site)',
                 last_inbound: 'Last push received in this tab',
-                relay_off: 'Third-party relay disabled — WordPress polling only.',
+                relay_off: 'Third-party relay disabled: WordPress polling only.',
                 none: '—',
                 state_socket: 'Socket active',
                 state_polling: 'Polling (no socket)',
@@ -2120,7 +2488,8 @@
                 state_failed: 'Connection failed',
                 state_other: 'Idle',
                 relay_state_ok: 'Node relay active',
-                relay_state_bad: 'Node relay problem'
+                relay_state_bad: 'Node relay problem',
+                relay_down_clear: 'Node server unavailable — answers will take longer'
             };
         }
 
@@ -2162,7 +2531,7 @@
             }
             this.ensureWiNodeRelayTooltipBaseCss();
             this.ensureWiNodeRelayTipParsed();
-            const t = window.WEBINARIGNITION?.translations || {};
+            const t = wiHostTranslations();
             const label = t.live_room_chat_toggle || 'Room chat';
             const onTxt = t.live_room_chat_on || 'Chat: on';
             const offTxt = t.live_room_chat_off || 'Chat: off';
@@ -2214,7 +2583,7 @@
                 const hidden = $qaLis.first().hasClass('wi-qa-tab-hidden');
                 const statusText = hidden ? offTxt : onTxt;
                 const activeClass = hidden ? '' : ' active';
-                const bg = hidden ? 'rgba(244,67,54,0.45)' : 'rgba(76,175,80,0.5)';
+                const bg = hidden ? 'rgba(244,67,54,0.5)' : 'rgba(76,175,80,0.5)';
                 // Chat on/off toggle (left, rounded only on the left to connect with the "1." front button).
                 const $btn = $(
                     '<button type="button" id="wi-live-qa-toggle-btn" class="wi-live-qa-toggle-btn tooltip-btn' +
@@ -2245,10 +2614,11 @@
             if (!Array.isArray(hms.streams) || hms.streams.length < 2) {
                 return;
             }
+            const t = wiHostTranslations();
             const visible = hms.languageSwitchVisible !== false;
             const $btn = $('<button type="button" class="toggle-btn wi-100ms-language-admin-toggle"></button>');
-            $btn.text(visible ? 'Rooms: on' : 'Rooms: off')
-                .attr('aria-label', 'Room switcher')
+            $btn.text(visible ? (t.rooms_on || 'Rooms: on') : (t.rooms_off || 'Rooms: off'))
+                .attr('aria-label', t.room_switcher || 'Room switcher')
                 .attr('aria-pressed', visible ? 'true' : 'false')
                 .toggleClass('active', visible)
                 .on('click', (event) => {
@@ -2272,7 +2642,7 @@
                 }
             }
             $('.wi-100ms-language-admin-toggle')
-                .text(visible ? 'Rooms: on' : 'Rooms: off')
+                .text(visible ? (wiHostTranslations().rooms_on || 'Rooms: on') : (wiHostTranslations().rooms_off || 'Rooms: off'))
                 .attr('aria-pressed', visible ? 'true' : 'false')
                 .toggleClass('active', !!visible);
         }
@@ -2314,14 +2684,20 @@
         }
 
         mountMasterSwitchAdminDropdown($wrap) {
+            const t = wiHostTranslations();
             const current = String((window.WEBINARIGNITION && (window.WEBINARIGNITION.webinar_switch_status || (window.WEBINARIGNITION.webinar && window.WEBINARIGNITION.webinar.webinar_switch))) || 'countdown');
-            const $select = $('<select id="wi-live-master-switch-select" class="wi-live-master-switch-select" aria-label="Webinar status"></select>');
+            const replayFlag = window.WEBINARIGNITION && window.WEBINARIGNITION.replay_available;
+            const replayAvailable = replayFlag === true || replayFlag === 1 || replayFlag === '1';
+            const $select = $('<select id="wi-live-master-switch-select" class="wi-live-master-switch-select" aria-label="' + (t.webinar_status || 'Webinar status') + '"></select>');
             [
-                ['countdown', 'Countdown'],
-                ['live', 'Live'],
-                ['replay', 'Replay'],
-                ['closed', 'Closed']
+                ['countdown', t.status_countdown || 'Countdown'],
+                ['live', t.status_live || 'Live'],
+                ['replay', t.status_replay || 'Replay'],
+                ['closed', t.status_closed || 'Closed']
             ].forEach(function (row) {
+                if (row[0] === 'replay' && !replayAvailable && current !== 'replay') {
+                    return;
+                }
                 $select.append($('<option></option>').attr('value', row[0]).text(row[1]));
             });
             $select.val(current);
@@ -2486,9 +2862,39 @@
             }
         }
 
+        refreshNodeRelayAdminDownLabel() {
+            const $wrap = $('.wi-node-relay-admin-wrap');
+            if (!$wrap.length) {
+                return;
+            }
+            if (this.relayHudStartedAt === undefined) {
+                this.relayHudStartedAt = Date.now();
+            }
+            let $label = $wrap.find('.wi-node-relay-down-label');
+            const showAlarm =
+                this.isNodeRelayPushEnabled() &&
+                !this.isNodeRelayHealthy() &&
+                (this.connectionState === 'failed' || (Date.now() - this.relayHudStartedAt) >= 2500);
+            if (!showAlarm) {
+                if ($label.length) {
+                    $label.remove();
+                }
+                return;
+            }
+            if (!$label.length) {
+                $label = $('<span class="wi-node-relay-down-label" role="status"></span>');
+                $wrap.append($label);
+            }
+            const fb = this.relayTipStringsFallback();
+            const tip = window.WEBINARIGNITION && window.WEBINARIGNITION.wi_node_relay_tip;
+            const st = (tip && tip.strings) ? Object.assign({}, fb, tip.strings) : fb;
+            $label.text(st.relay_down_clear || 'Node server unavailable — answers will take longer');
+        }
+
         refreshNodeRelayAdminHud() {
             const $tip = $('#wi-node-relay-info-tip');
             this.refreshNodeRelayButtonState();
+            this.refreshNodeRelayAdminDownLabel();
             if (!$tip.length) {
                 return;
             }
@@ -2552,7 +2958,7 @@
         }
 
         getLiveChatStatus() {
-            const t = window.WEBINARIGNITION?.translations || {};
+            const t = wiHostTranslations();
             const hcr = window.WI_HCR || {};
             const w = window.WEBINARIGNITION?.webinar || this.settings?.webinar || {};
             const qaType = String(w.webinar_qa || hcr.webinar_qa || '').trim();
@@ -2599,12 +3005,12 @@
             if (!$btn.length) {
                 return;
             }
-            const t = window.WEBINARIGNITION?.translations || {};
+            const t = wiHostTranslations();
             const onTxt = t.live_room_chat_on || 'Chat: on';
             const offTxt = t.live_room_chat_off || 'Chat: off';
             $btn.toggleClass('active', !!visible)
                 .attr('aria-pressed', visible ? 'true' : 'false')
-                .css('background', visible ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.45)')
+                .css('background', visible ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)')
                 .find('span').text(visible ? onTxt : offTxt);
         }
 
@@ -2674,6 +3080,9 @@
                     } else {
                         this.activateSidebarTabLink($qaLink);
                     }
+                    // Explicit "bring chat to front" (host button or live_qa_front broadcast):
+                    // protect the Q&A tab from the next passive CTA poll stealing it back.
+                    this.wiCtaUserPickedTabHref = $qaLink.attr('href') || '';
                     this.recordAdminActivation($qaLink.attr('href') || $qaLink.attr('aria-controls') || '');
                     this.enforceSingleSidebarTabPane($qaLink);
                 }
@@ -2762,18 +3171,14 @@
          * Includes install link and refresh-after-activate message.
          */
         getInstallAdvancedIframeMarkup() {
-            const url = this.settings.advancedIframeInstallUrl || (typeof window.WEBINARIGNITION !== 'undefined' && window.WEBINARIGNITION.advanced_iframe_install_url) || '';
-            const text = this.settings.installAdvancedIframeText || (typeof window.WEBINARIGNITION !== 'undefined' && window.WEBINARIGNITION.install_advanced_iframe_text) || 'Install Advanced Iframe';
-            const refreshMsg = 'After installing and activating, refresh this page to see your content.';
-            const refreshBtn = 'Refresh page';
-            if (!url) {
-                return '<p class="wi-advanced-iframe-message">' + refreshMsg + '</p>';
+            // Prefer native offer fallback over admin-only install UX for participants.
+            const fallback = (typeof window.WEBINARIGNITION !== 'undefined' && window.WEBINARIGNITION.cta_ai_fallback_html) || '';
+            if (fallback) {
+                return fallback;
             }
-            return '<div class="wi-advanced-iframe-install-block">' +
-                '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="wi-advanced-iframe-btn">' + text + '</a>' +
-                '<p class="wi-advanced-iframe-refresh-msg">' + refreshMsg + '</p>' +
-                '<button type="button" class="wi-advanced-iframe-refresh-btn">' + refreshBtn + '</button>' +
-                '</div>';
+            const openOffer = 'Open offer';
+            return '<div class="wi-cta-native-iframe-fallback"><p class="wi-cta-native-iframe-open" style="margin:10px 0;text-align:center;">' +
+                openOffer + ' is available once Advanced iFrame is active, or use the CTA button below.</p></div>';
         }
 
         updateCTAControls(liveCtas) {
@@ -3005,6 +3410,74 @@
         isAdminLiveRoom() {
             const el = document.getElementById('is-user-admin');
             return !!(el && el.value === '1');
+        }
+
+        isPreviewSurface() {
+            if (this.settings.isPreview) {
+                return true;
+            }
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('preview') === 'true') {
+                return true;
+            }
+            const wi = window.WEBINARIGNITION;
+            if (wi && (wi.is_preview === true || wi.is_preview === 1 || wi.is_preview === '1')) {
+                return true;
+            }
+            const lids = [params.get('lid'), wi && wi.leadId, wi && wi.lid];
+            for (let i = 0; i < lids.length; i++) {
+                if (lids[i] === undefined || lids[i] === null) {
+                    continue;
+                }
+                const s = String(lids[i]);
+                if (s === '11111' || s === '[lead_id]') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        masterSwitchIgnoredRedirectMessage(status) {
+            switch (status) {
+                case 'countdown':
+                    return 'Redirect impulse to the thank-you page. Ignored.';
+                case 'live':
+                    return 'Redirect impulse to the live room. Ignored.';
+                case 'replay':
+                    return 'Redirect impulse to the replay. Ignored.';
+                case 'closed':
+                    return 'Redirect impulse to the closed page. Ignored.';
+                default:
+                    return 'Redirect impulse ignored.';
+            }
+        }
+
+        showPreviewRedirectToast(status) {
+            const message = this.masterSwitchIgnoredRedirectMessage(status);
+            $('.wi-ms-preview-toast').remove();
+            const toast = $(`
+                <div class="wi-ms-preview-toast wi-socket-notification wi-notification-info" style="
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #2196f3;
+                    color: white;
+                    padding: 12px 20px;
+                    border-radius: 4px;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+                    z-index: 10000;
+                    font-size: 14px;
+                    max-width: 300px;
+                    word-wrap: break-word;
+                "></div>
+            `);
+            toast.text(message);
+            $('body').append(toast);
+            setTimeout(() => {
+                toast.fadeOut(300, () => {
+                    toast.remove();
+                });
+            }, 4000);
         }
 
         hasClientLeadPlaceholderMap() {
@@ -3406,13 +3879,20 @@
                 return;
             }
             $orderBtn.addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+            // D2 — the stashed panel stays mounted (only shifted off-screen, #A957) so the
+            // checkout iframe survives the hide. Everything inside it is aria-hidden now, and a
+            // focusable child in an aria-hidden subtree is a focus trap for screen readers: the
+            // "Hide offer" (X) icon must leave the tab order while the panel is hidden.
+            this.setOverlayCtaHideIconHidden($orderBtn, true);
             if (this.overlayCopyHasLoadedIframe(ctaId)) {
                 $orderBtn.addClass('wi-overlay-cta-stashed');
+                $orderBtn[0].style.removeProperty('display');
                 $(`#orderBTNCopy${ctaId} iframe`).each(function () {
                     tryMarkCtaIframeMounted($(this));
                 });
             } else {
                 $orderBtn.removeClass('wi-overlay-cta-stashed');
+                $orderBtn[0].style.setProperty('display', 'none', 'important');
             }
         }
 
@@ -3420,6 +3900,25 @@
             const $orderBtn = $(`#orderBTN${ctaId}`);
             if ($orderBtn.length) {
                 $orderBtn.removeClass('wi-cta-user-hidden wi-overlay-cta-stashed').removeAttr('aria-hidden');
+                $orderBtn[0].style.removeProperty('display');
+                this.setOverlayCtaHideIconHidden($orderBtn, false);
+            }
+        }
+
+        /**
+         * D2 — mirror the panel's hidden state on its own hide icon (X): while the panel is
+         * aria-hidden/stashed the icon must not be focusable, and when the offer is shown again
+         * it must be reachable by keyboard exactly as before (the markup ships tabindex="0").
+         */
+        setOverlayCtaHideIconHidden($orderBtn, hidden) {
+            const $icon = $orderBtn.find('.cta-overlay-hide-icon');
+            if (!$icon.length) {
+                return;
+            }
+            if (hidden) {
+                $icon.attr('tabindex', '-1').attr('aria-hidden', 'true');
+            } else {
+                $icon.attr('tabindex', '0').removeAttr('aria-hidden');
             }
         }
 
@@ -3706,6 +4205,13 @@
                 out = out.split('e=EMAIL').join('e=' + encodeURIComponent(email));
                 out = out.split('&email=EMAIL').join('&email=' + encodeURIComponent(email));
                 out = out.split('e={EMAIL}').join('e=' + encodeURIComponent(email));
+            } else {
+                // No e-mail known: empty the parameter instead of leaving the token in the
+                // embedded form (a raw EMAIL token is worse than an empty field).
+                out = out.split('user_email=EMAIL').join('user_email=');
+                out = out.split('email=EMAIL').join('email=');
+                out = out.split('e=EMAIL').join('e=');
+                out = out.split('e={EMAIL}').join('e=');
             }
             if (first) {
                 out = out.split('user_firstname=FIRSTNAME').join('user_firstname=' + encodeURIComponent(first));
@@ -3714,19 +4220,34 @@
                 out = out.split('n={FIRSTNAME}').join('n=' + encodeURIComponent(first));
                 out = out.split('&n=NAME').join('&n=' + encodeURIComponent(first));
                 out = out.split('first=NAME').join('first=' + encodeURIComponent(first));
+            } else {
+                out = out.split('user_firstname=FIRSTNAME').join('user_firstname=');
+                out = out.split('name=FIRSTNAME').join('name=');
+                out = out.split('n=FIRSTNAME').join('n=');
+                out = out.split('n={FIRSTNAME}').join('n=');
             }
             if (last) {
                 out = out.split('user_lastname=LASTNAME').join('user_lastname=' + encodeURIComponent(last));
                 out = out.split('lastname=LASTNAME').join('lastname=' + encodeURIComponent(last));
                 out = out.split('ln=LASTNAME').join('ln=' + encodeURIComponent(last));
+            } else {
+                out = out.split('user_lastname=LASTNAME').join('user_lastname=');
+                out = out.split('lastname=LASTNAME').join('lastname=');
+                out = out.split('ln=LASTNAME').join('ln=');
             }
             const reason = map['{REASON}'];
             if (reason) {
                 out = out.split('r=REASON').join('r=' + encodeURIComponent(reason));
                 out = out.split('r={REASON}').join('r=' + encodeURIComponent(reason));
+            } else {
+                out = out.split('r=REASON').join('r=');
+                out = out.split('r={REASON}').join('r=');
             }
             if (phone) {
                 out = out.split('phone=PHONENUM').join('phone=' + encodeURIComponent(phone));
+            } else {
+                out = out.split('phone=PHONENUM').join('phone=');
+                out = out.split('phone={PHONENUM}').join('phone=');
             }
             return out;
         }
@@ -3760,6 +4281,28 @@
             return true;
         }
 
+        currentMasterSwitchSurface() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const wiState = String(params.get('wi_state') || '').toLowerCase();
+                if (wiState === 'live' || wiState === 'replay') {
+                    return wiState;
+                }
+                if (params.has('replay') || params.get('watch_type') === 'replay') {
+                    return 'replay';
+                }
+                if (params.has('live') || params.has('webinar')) {
+                    return 'live';
+                }
+                if (params.has('confirmed') || params.has('thankyou') || params.has('countdown')) {
+                    return 'countdown';
+                }
+            } catch (eSurf) {
+                // ignore
+            }
+            return '';
+        }
+
         buildMasterSwitchRedirectUrl(status) {
             const normalized = String(status || '').toLowerCase();
             const current = new URL(window.location.href);
@@ -3769,11 +4312,14 @@
             params.delete('countdown');
             params.delete('confirmed');
             params.delete('watch_type');
+            params.delete('wi_state');
             params.set('webinar', '');
             if (normalized === 'live') {
+                params.set('wi_state', 'live');
                 params.set('live', '');
                 params.set('watch_type', 'live');
             } else if (normalized === 'replay') {
+                params.set('wi_state', 'replay');
                 params.set('replay', '');
             } else if (normalized === 'countdown') {
                 params.set('countdown', '');
@@ -3814,27 +4360,24 @@
             window.WEBINARIGNITION = window.WEBINARIGNITION || {};
             window.WEBINARIGNITION.webinar_switch_status = status;
             this.updateMasterSwitchAdminDropdown(status);
-            if (!this.isAdminLiveRoom()) {
-                const currentLive = new URLSearchParams(window.location.search).has('live');
+            if (!this.isPreviewSurface()) {
+                const surface = this.currentMasterSwitchSurface();
+                if (status === surface) {
+                    return true;
+                }
                 const masterUrls = window.WEBINARIGNITION && window.WEBINARIGNITION.masterSwitchUrls;
                 const targetUrl = (masterUrls && masterUrls[status]) || this.buildMasterSwitchRedirectUrl(status);
-                if (status === 'live' && currentLive) {
-                    try {
-                        const u = new URL(window.location.href);
-                        u.searchParams.set('wi_ms', String(Date.now()));
-                        window.location.replace(u.toString());
-                    } catch (eMsCta) {
-                        window.location.reload();
-                    }
-                } else if (status !== 'live' || !currentLive) {
+                if (targetUrl && targetUrl !== window.location.href) {
                     window.location.href = targetUrl;
                 }
+            } else if (this.isPreviewSurface()) {
+                this.showPreviewRedirectToast(status);
             }
             return true;
         }
 
         startMasterSwitchFallbackPolling() {
-            if (this.masterSwitchFallbackInterval || this.isAdminLiveRoom()) {
+            if (this.masterSwitchFallbackInterval || this.isPreviewSurface()) {
                 return;
             }
             this.masterSwitchFallbackInterval = setInterval(() => {
@@ -4006,12 +4549,20 @@
             try {
                 const rawBase = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_socket_base_url)
                     ? String(window.WEBINARIGNITION.node_socket_base_url)
-                    : 'https://nodejs-small-wildflower-8030.fly.dev/';
+                    : 'https://rt.webinarignition.com/';
                 const socketUrl = rawBase.endsWith('/') ? rawBase : (rawBase + '/');
                 console.log('Socket URL:', socketUrl);
 
                 // Socket.io connection with proper configuration
                 var socketToken = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_socket_token) || '';
+                var licenseToken = (window.WEBINARIGNITION && window.WEBINARIGNITION.node_license_token) || '';
+                var socketAuth = {};
+                if (socketToken) {
+                    socketAuth.token = socketToken;
+                }
+                if (licenseToken) {
+                    socketAuth.license_token = licenseToken;
+                }
                 this.socket = io(socketUrl, {
                     transports: ['websocket', 'polling'],
                     upgrade: true,
@@ -4023,7 +4574,7 @@
                     reconnectionDelay: 1000,
                     reconnectionDelayMax: 5000,
                     maxReconnectionAttempts: 5,
-                    auth: socketToken ? { token: socketToken } : {}
+                    auth: socketAuth
                 });
 
                 // Connection state management
@@ -4082,6 +4633,13 @@
                     const handledMasterSwitch = this.handleMasterSwitchPayload(payload);
                     const handledLiveQa = this.applyLiveQaVisibilityFromPayload(payload);
                     const handledLanguageSwitch = this.apply100msLanguageSwitchFromPayload(payload);
+                    // A host toggled a CTA ON elsewhere: remember the explicit "bring to front"
+                    // wish. Consumed after the passive apply (handlePollResponse/handleCTAsUpdate),
+                    // so it is not swallowed by wiCtaPassiveApply.
+                    const wiToggleOn = payload && (payload.new_state === 'on' || payload.new_state === 1 || payload.new_state === '1' || payload.new_state === true);
+                    if (payload && payload.action === 'cta_toggle_changed' && payload.cta_id && wiToggleOn) {
+                        this.wiCtaPendingFrontCtaId = String(payload.cta_id);
+                    }
                     if (payload && payload.action === 'iframe_version_bumped' && payload.cta_id) {
                         const reloadCtaId = String(payload.cta_id);
                         this.ctaTrace({ phase: 'inbound', source: 'socket-version-bump', ctaId: reloadCtaId, action: 'iframe_version_bumped' });
@@ -4189,7 +4747,9 @@
 
                 this.socket.on('webinar_closed', () => {
                     console.log('Webinar closed via Socket.io');
-                    window.location.reload();
+                    if (this.currentMasterSwitchSurface() === 'live' && !this.isPreviewSurface()) {
+                        window.location.reload();
+                    }
                 });
 
                 this.socket.on('reconnect_attempt', (attemptNumber) => {
@@ -4287,24 +4847,30 @@
                 }
             }
 
-            // Process each CTA
-            if (Object.keys(liveCtas).length > 0) {
-                for (const ctaId in liveCtas) {
-                    if (liveCtas.hasOwnProperty(ctaId)) {
-                        this.displayedCTAs[ctaId] = true;
-                        const cta = this.applyLeadPlaceholdersToCta(liveCtas[ctaId]);
+            // Process each CTA — passive: creating/updating tabs must not steal the active tab.
+            this.wiCtaPassiveApply = true;
+            try {
+                if (Object.keys(liveCtas).length > 0) {
+                    for (const ctaId in liveCtas) {
+                        if (liveCtas.hasOwnProperty(ctaId)) {
+                            this.displayedCTAs[ctaId] = true;
+                            const cta = this.applyLeadPlaceholdersToCta(liveCtas[ctaId]);
 
-                        if (cta.cta_position === 'overlay') {
-                            this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
-                        } else if (cta.cta_position === 'outer') {
-                            this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
+                            if (cta.cta_position === 'overlay') {
+                                this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
+                            } else if (cta.cta_position === 'outer') {
+                                this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
+                            }
                         }
                     }
+                } else {
+                    this.handleNoCTAs();
                 }
-            } else {
-                this.handleNoCTAs();
+            } finally {
+                this.wiCtaPassiveApply = false;
             }
             this.syncSidebarToggleFromVisibleTabs();
+            this.consumePendingFrontCta();
         }
 
         // Show notification to user
@@ -4674,7 +5240,13 @@
             console.log("jsonobj: ", jsonobj)
 
             if (jsonobj.webinar_closed === 'YES') {
-                window.location.reload();
+                // "Not live" is the steady state on replay/countdown/closed surfaces; the
+                // server answers every CTA poll with webinar_closed=YES there, so reloading
+                // unconditionally blinks the page on every tick. Only the live room reloads;
+                // master-switch payloads handle real surface changes.
+                if (this.currentMasterSwitchSurface() === 'live' && !this.isPreviewSurface()) {
+                    window.location.reload();
+                }
                 return;
             }
 
@@ -4735,7 +5307,7 @@
                     // Visibility-only while OFF — preserve stored hash; no content rebuild on each poll.
                 } else if (cta.air_toggle === 'on') {
                     needsUpdate = true;
-                    reason = 'CTA is ON without hash — build sidebar/overlay DOM';
+                    reason = 'CTA is ON without hash, build sidebar/overlay DOM';
                 }
 
                 if (needsUpdate) {
@@ -4757,24 +5329,31 @@
                 }
             }
 
-            // Process each CTA
-            if (Object.keys(liveCtas).length > 0) {
-                for (const ctaId in liveCtas) {
-                    if (liveCtas.hasOwnProperty(ctaId)) {
-                        this.displayedCTAs[ctaId] = true;
-                        const cta = this.applyLeadPlaceholdersToCta(liveCtas[ctaId]);
+            // Process each CTA — passive: creating/updating tabs must not steal the active tab.
+            this.wiCtaPassiveApply = true;
+            try {
+                if (Object.keys(liveCtas).length > 0) {
+                    for (const ctaId in liveCtas) {
+                        if (liveCtas.hasOwnProperty(ctaId)) {
+                            this.displayedCTAs[ctaId] = true;
+                            const cta = this.applyLeadPlaceholdersToCta(liveCtas[ctaId]);
 
-                        if (cta.cta_position === 'overlay') {
-                            this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
-                            console.log("handle overlay cta overlay CTA !");
-                        } else if (cta.cta_position === 'outer') {
-                            this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
+                            if (cta.cta_position === 'overlay') {
+                                this.handleOverlayCTA(ctaId, cta, ctaIdsToUpdate);
+                                console.log("handle overlay cta overlay CTA !");
+                            } else if (cta.cta_position === 'outer') {
+                                this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
+                            }
                         }
                     }
+                } else {
+                    this.handleNoCTAs();
                 }
-            } else {
-                this.handleNoCTAs();
+            } finally {
+                this.wiCtaPassiveApply = false;
             }
+            // Explicit "host toggled this CTA on" wish: pull it forward now (not passive).
+            this.consumePendingFrontCta();
 
             const $activeSidebarLink = $('#webinarTabs li:visible a.active').filter(function () {
                 return !$(this).closest('li').hasClass('wi-qa-tab-hidden');
@@ -4874,29 +5453,19 @@
                     return;
                 }
             }
-            const targetId = activeOuterIds[activeOuterIds.length - 1];
-            const resolved = this.resolveOuterCtaTabPane(targetId);
-            if (resolved && resolved.$tab.hasClass('active')) {
-                const href = resolved.$tab.attr('href');
-                const paneId = (href && href.charAt(0) === '#') ? href.substring(1) : (resolved.$tab.attr('aria-controls') || '');
-                const $copy = paneId ? $('#' + paneId).find(wiCtaCopySelector()).first() : $();
-                if ($copy.length && this.isContainerLoadedStable($copy)) {
-                    this.ctaTrace({ phase: 'apply', source: 'activateLatestVisibleSidebarCTA', ctaId: targetId, action: 'already-active-stable', stable: true });
-                    return;
-                }
+            // Rule (Tobias 2026-09-13): front tab is the LOWEST active CTA slot; a deliberate
+            // user pick (Q&A "1." / real click) stays untouched.
+            if (this.getUserPickedActiveTab().length) {
+                this.ctaTrace({ phase: 'apply', source: 'activateLatestVisibleSidebarCTA', action: 'keep-user-tab' });
+                return;
             }
-            if (resolved) {
-                const href = resolved.$tab.attr('href');
-                const paneId = (href && href.charAt(0) === '#') ? href.substring(1) : (resolved.$tab.attr('aria-controls') || '');
-                const $copy = paneId ? $('#' + paneId).find(wiCtaCopySelector()).first() : $();
-                if ($copy.length && this.isContainerLoadedStable($copy)) {
-                    this.ctaTrace({ phase: 'apply', source: 'activateLatestVisibleSidebarCTA', ctaId: targetId, action: 'show-stable', stable: true });
-                    this.showOuterCTA(targetId);
-                    return;
-                }
+            const $lowest = this.getLowestActiveCtaTabLink();
+            if ($lowest.length) {
+                this.ctaTrace({ phase: 'apply', source: 'activateLatestVisibleSidebarCTA', action: 'activate-lowest' });
+                this.activateSidebarTabLink($lowest);
+                return;
             }
-            this.ctaTrace({ phase: 'apply', source: 'activateLatestVisibleSidebarCTA', ctaId: targetId, action: 'activate-tab' });
-            this.activateSidebarCTATab(targetId);
+            this.ensureOneSidebarTabActive();
         }
 
         hideSidebarTabPaneEl(el) {
@@ -5178,9 +5747,10 @@
                     }
                     return;
                 }
-                const needsFront = this.isOverlayManuallyHidden(ctaId, cta) || this.isOverlayObscured(ctaId);
-                if (needsFront) {
-                    this.setOverlayManuallyHidden(ctaId, false);
+                // Respect a participant's manual X-hide: a remote reload must not undo it.
+                // Only bring the CTA forward when it is obscured but not user-hidden.
+                const isManHiddenReload = this.isOverlayManuallyHidden(ctaId, cta);
+                if (!isManHiddenReload && this.isOverlayObscured(ctaId)) {
                     this.showOverlayCTA(ctaId, { focus: true });
                 }
                 const $overlayCopy = $(`#orderBTNCopy${ctaId}`);
@@ -5242,7 +5812,7 @@
             const tabsHtml = `
                 <ul class="wi-nav wi-nav-tabs wi-bg-light wi-px-1 wi-pt-1" id="webinarTabs" role="tablist" kt-hidden-height="48" style="">
                     <li class="wi-nav-item nav-item wi-cta-tab">
-                        <a class="wi-nav-link nav-link active" id="tab-cta-sidebar-tab${ctaId}" data-toggle="tab" href="#tab-new-tab-content${ctaId}" role="tab" aria-controls="tab-new-tab-content${ctaId}" aria-selected="true">
+                        <a class="wi-nav-link nav-link" id="tab-cta-sidebar-tab${ctaId}" data-toggle="tab" href="#tab-new-tab-content${ctaId}" role="tab" aria-controls="tab-new-tab-content${ctaId}" aria-selected="false">
                             ${tabText}
                         </a>
                     </li>
@@ -5251,7 +5821,7 @@
 
             const sidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
             const tabsContentHtml = `
-                <div class="wi-tab-pane active" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
+                <div class="wi-tab-pane" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
                     <div class="timedUnderArea test-7 tabContented" id="orderBTNSidebar${ctaId}" style="margin: auto; width: 100%;">
                         <div class="orderBTNCopy">${WI_CTA_IFRAME_LOADING_HTML}${this.deferIframeSrcInHtml(sidebarContent)}</div>
                         ${buttonHTML ? `<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>` : ''}
@@ -5262,6 +5832,8 @@
             $('#webinarSidebar .wi-col-12').prepend(tabsHtml);
             $('#webinarTabsContent .webinarTabsContent-inner .wi-tab-content').append(tabsContentHtml);
 
+            this.sortCtaTabsBySlot();
+            this.ensureOneSidebarTabActive();
             this.syncSidebarToggleFromVisibleTabs();
         }
         createOuterCTA(ctaId, cta, btnColorA) {
@@ -5406,27 +5978,18 @@
                 // Create the new tab (this is first time creation)
                 const newTab = `
                     <li class="wi-nav-item nav-item wi-cta-tab">
-                        <a class="wi-nav-link nav-link active tab-new-tab-content-new" id="tab-cta-sidebar-tab${ctaId}" data-toggle="tab" href="#tab-new-tab-content${ctaId}" role="tab" aria-controls="tab-new-tab-content${ctaId}" aria-selected="true">
+                        <a class="wi-nav-link nav-link tab-new-tab-content-new" id="tab-cta-sidebar-tab${ctaId}" data-toggle="tab" href="#tab-new-tab-content${ctaId}" role="tab" aria-controls="tab-new-tab-content${ctaId}" aria-selected="false">
                             ${tabText}
                         </a>
                     </li>
                 `;
                 $("#webinarTabs").prepend(newTab);
 
-                // Remove 'active' class from other tabs
-                $("#webinarTabs .wi-nav-link")
-                    .not(`#tab-cta-sidebar-tab${ctaId}`)
-                    .removeClass("active")
-                    .attr("aria-selected", "false");
-
-                // Remove 'active' class from other content divs
-                $(".wi-tab-content .wi-tab-pane").removeClass("active show");
-
                 // Append the new content (or show Install Advanced Iframe block when shortcode used but plugin inactive)
                 const buttonHTML = this.buildTimedCtaButtonHtml(cta);
                 const newTabSidebarContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
                 const newDiv = `
-                    <div class="wi-tab-pane active tab-new-tab-content-new" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
+                    <div class="wi-tab-pane tab-new-tab-content-new" id="tab-new-tab-content${ctaId}" aria-labelledby="tab-cta-sidebar-tab${ctaId}" role="tabpanel">
                         <div class="timedUnderArea test-7 tabContented" id="orderBTNSidebar${ctaId}">
                             <div class="orderBTNCopy">${WI_CTA_IFRAME_LOADING_HTML}${this.deferIframeSrcInHtml(newTabSidebarContent)}</div>
                             ${buttonHTML ? `<div id="orderBTNAreaPanel${ctaId}">${buttonHTML}</div>` : ''}
@@ -5434,6 +5997,10 @@
                     </div>
                 `;
                 $(".wi-tab-content").prepend(newDiv);
+
+                // Keep slot order ascending; only activate a CTA if nothing is active yet.
+                this.sortCtaTabsBySlot();
+                this.ensureOneSidebarTabActive();
 
                 // Remove any old internal reload buttons from CTA content (sidebar)
                 $(`#tab-new-tab-content${ctaId} .orderBTNCopy .wi-iframe-reload-btn`).remove();
@@ -5539,7 +6106,7 @@
 
                 const overlayCTA = `
                     <div id="overlayCta${ctaId}">
-                        <div class="cta-overlay-show-icon" data-cta-id="${ctaId}">
+                        <div class="cta-overlay-show-icon" data-cta-id="${ctaId}" role="button" aria-label="${wiEscapeHtmlAttr(wiParticipantLabel('show_offer', 'Show offer'))}" tabindex="0">
                             <svg fill="#000000" width="34px" height="33px" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
                             <g id="eye">
                                     <path d="M32.513,13.926c10.574,0.15 19.141,9.894 23.487,18.074c0,0 -1.422,2.892 -2.856,4.895c-0.694,0.969 -1.424,1.913 -2.191,2.826c-0.547,0.65 -1.112,1.283 -1.698,1.898c-5.237,5.5 -12.758,9.603 -20.7,8.01c-8.823,-1.77 -15.732,-9.498 -20.058,-17.629c0,0 1.248,-2.964 2.69,-4.964c0.646,-0.897 1.324,-1.77 2.034,-2.617c0.544,-0.649 1.108,-1.282 1.691,-1.897c4.627,-4.876 10.564,-8.63 17.601,-8.596Zm-0.037,4c-5.89,-0.022 -10.788,3.267 -14.663,7.35c-0.527,0.555 -1.035,1.127 -1.527,1.713c-0.647,0.772 -1.265,1.569 -1.854,2.386c-0.544,0.755 -1.057,1.805 -1.451,2.59c3.773,6.468 9.286,12.323 16.361,13.742c6.563,1.317 12.688,-2.301 17.016,-6.846c0.529,-0.555 1.04,-1.128 1.534,-1.715c0.7,-0.833 1.366,-1.694 1.999,-2.579c0.557,-0.778 1.144,-1.767 1.588,-2.567c-3.943,-6.657 -10.651,-13.944 -19.003,-14.074Z"/>
@@ -5547,8 +6114,8 @@
                             </g>
                         </svg>
                         </div>
-                        <div class="timedUnderArea test-7 hippopotemus" id="orderBTN${ctaId}" style="width: ${overlayWidth}; display: none;margin:auto;">
-                            <div class="cta-overlay-hide-icon" data-cta-id="${ctaId}">
+                        <div class="timedUnderArea test-7 hippopotemus" id="orderBTN${ctaId}" style="width: ${overlayWidth}; display: none;">
+                            <div class="cta-overlay-hide-icon" data-cta-id="${ctaId}" role="button" aria-label="${wiEscapeHtmlAttr(wiParticipantLabel('hide_offer', 'Hide offer'))}" tabindex="0">
                                 <svg width="32px" height="32px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path fill-rule="evenodd" clip-rule="evenodd" d="M3.61399 4.21063C3.17804 3.87156 2.54976 3.9501 2.21069 4.38604C1.87162 4.82199 1.95016 5.45027 2.38611 5.78934L4.66386 7.56093C3.78436 8.54531 3.03065 9.68043 2.41854 10.896L2.39686 10.9389C2.30554 11.1189 2.18764 11.3514 2.1349 11.6381C2.09295 11.8661 2.09295 12.1339 2.1349 12.3618C2.18764 12.6485 2.30554 12.881 2.39686 13.0611L2.41854 13.104C4.35823 16.956 7.71985 20 12.0001 20C14.2313 20 16.2129 19.1728 17.8736 17.8352L20.3861 19.7893C20.8221 20.1284 21.4503 20.0499 21.7894 19.6139C22.1285 19.178 22.0499 18.5497 21.614 18.2106L3.61399 4.21063ZM16.2411 16.5654L14.4434 15.1672C13.7676 15.6894 12.9201 16 12.0001 16C9.79092 16 8.00006 14.2091 8.00006 12C8.00006 11.4353 8.11706 10.898 8.32814 10.4109L6.24467 8.79044C5.46659 9.63971 4.77931 10.6547 4.20485 11.7955C4.17614 11.8525 4.15487 11.8948 4.13694 11.9316C4.12114 11.964 4.11132 11.9853 4.10491 12C4.11132 12.0147 4.12114 12.036 4.13694 12.0684C4.15487 12.1052 4.17614 12.1474 4.20485 12.2045C5.9597 15.6894 8.76726 18 12.0001 18C13.5314 18 14.9673 17.4815 16.2411 16.5654ZM10.0187 11.7258C10.0064 11.8154 10.0001 11.907 10.0001 12C10.0001 13.1046 10.8955 14 12.0001 14C12.2667 14 12.5212 13.9478 12.7538 13.8531L10.0187 11.7258Z" fill="#0F1729"/>
                                     <path d="M10.9506 8.13908L15.9995 12.0661C15.9999 12.0441 16.0001 12.022 16.0001 12C16.0001 9.79085 14.2092 7.99999 12.0001 7.99999C11.6369 7.99999 11.285 8.04838 10.9506 8.13908Z" fill="#0F1729"/>
@@ -5575,7 +6142,10 @@
 
                 if ($overlayTarget.length) {
                     $overlayTarget.append(overlayCTA);
-                } else {
+                } else if (document.getElementById('webinarContent')) {
+                    // Room pages must have a host to attach the overlay CTA to. Registration, thank-you
+                    // and embed pages have none of the room's video markup and no overlay CTA either —
+                    // warning there only produced noise in the participant's console.
                     console.error("Target element '.webinarVideoCTA .ctaArea' not found in the DOM.");
                 }
             }
@@ -5642,17 +6212,23 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 });
             }
 
-            $timedUnderArea.css({
-                display: 'flex',
+            const panelUserHidden = $timedUnderArea.hasClass('wi-cta-user-hidden');
+            const panelLayoutCss = {
                 'flex-direction': 'column',
                 'align-items': 'stretch',
-            });
+            };
+            if (!panelUserHidden) {
+                panelLayoutCss.display = 'flex';
+            }
+            $timedUnderArea.css(panelLayoutCss);
 
             // Set box alignment
             if (boxAlignment && boxAlignment.trim() === "flex-end") {
                 $timedUnderArea.css({
                     'right': '10px',
-                    'left': 'auto'
+                    'left': 'auto',
+                    'margin-top': '0',
+                    'margin-bottom': '0'
                 });
             } else if (boxAlignment && boxAlignment.trim() === "flex-start") {
                 $timedUnderArea.css({
@@ -5660,14 +6236,17 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                     'margin': '0'
                 });
             } else if (boxAlignment && boxAlignment.trim() === "center") {
+                // Vertical auto-margins would centre an absolutely positioned box that already
+                // has top:0;bottom:0;height:slot — with a zero-height host that resolves to a
+                // NEGATIVE margin and pushes the CTA half above the video. Only centre horizontally.
                 $timedUnderArea.css({
-                    'margin': 'auto',
+                    'margin': '0 auto',
                     'left': '0',
                     'right': '0'
                 });
             } else {
                 $timedUnderArea.css({
-                    'margin': 'auto',
+                    'margin': '0 auto',
                     'left': '0',
                     'right': '0'
                 });
@@ -5690,17 +6269,24 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 : availableHeight;
             const useFillHeight = (isRoomFill && widthIsPercent) || (isStackedOverlay && widthIsPercent);
             const usePixelOverlayFill = (isRoomFill && !widthIsPercent) || (isStackedOverlay && !widthIsPercent);
+            // Live room: anchor the CTA box at the video bottom and let it take the height its
+            // content needs (max the slot). It grows upward when an iframe grows via AJAX.
+            const roomFillAnchored = isRoomFill && (useFillHeight || usePixelOverlayFill);
             const btnAreaEl = document.getElementById('orderBTNArea' + ctaId);
             const btnAreaH = btnAreaEl ? Math.ceil(btnAreaEl.getBoundingClientRect().height) : 0;
             const copySlotPx = Math.max(120, overlaySlotPx - btnAreaH);
             $timedUnderArea.css({
-                'max-height': overlaySlotPx + 'px',
-                'min-height': (useFillHeight || usePixelOverlayFill) ? overlaySlotPx + 'px' : '0',
-                height: (useFillHeight || usePixelOverlayFill) ? overlaySlotPx + 'px' : 'auto',
-                overflow: (useFillHeight || usePixelOverlayFill) ? 'hidden' : 'auto',
+                /* Anchored in the live room: the zone itself is the cap (#A1315); the JS pixel slot
+                   stays only where the panel is inset (stacked/pixel-width) and needs the number. */
+                'max-height': roomFillAnchored ? '100%' : overlaySlotPx + 'px',
+                'min-height': roomFillAnchored ? '0' : ((useFillHeight || usePixelOverlayFill) ? overlaySlotPx + 'px' : '0'),
+                height: roomFillAnchored ? 'auto' : ((useFillHeight || usePixelOverlayFill) ? overlaySlotPx + 'px' : 'auto'),
+                'overflow-x': 'hidden',
+                'overflow-y': 'auto',
                 position: 'absolute',
-                top: isStackedOverlay ? stackedInsetPx + 'px' : (useFillHeight ? '0' : '20px'),
-                bottom: isStackedOverlay ? stackedInsetPx + 'px' : (useFillHeight ? '0' : 'auto'),
+                top: isStackedOverlay ? stackedInsetPx + 'px' : (roomFillAnchored ? 'auto' : (useFillHeight ? '0' : '20px')),
+                bottom: isStackedOverlay ? stackedInsetPx + 'px' : (roomFillAnchored ? '0' : (useFillHeight ? '0' : 'auto')),
+                'justify-content': '',
                 padding: '10px',
                 'box-sizing': 'border-box',
             });
@@ -5710,7 +6296,8 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 'min-height': '0',
                 'max-height': usePixelOverlayFill ? copySlotPx + 'px' : (useFillHeight ? 'none' : overlaySlotPx + 'px'),
                 height: usePixelOverlayFill ? copySlotPx + 'px' : (useFillHeight ? '' : 'auto'),
-                'overflow-y': useFillHeight ? 'auto' : 'visible',
+                'overflow-x': 'hidden',
+                'overflow-y': 'auto',
                 'box-sizing': 'border-box',
                 display: 'flex',
                 'flex-direction': 'column',
@@ -5722,20 +6309,31 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 const isCross = typeof window.wiIsCrossOriginTabIframe === 'function'
                     ? window.wiIsCrossOriginTabIframe(this)
                     : (this.src && this.src.indexOf('checkout.freemius.com') !== -1);
-                if ((isRoomFill || isStackedOverlay) && isCross) {
+                if (isCross) {
+                    if (isRoomFill || isStackedOverlay) {
+                        $(this).css({
+                            flex: '1 1 0',
+                            'min-height': '0',
+                            width: '100%',
+                        });
+                        return;
+                    }
+                    this.removeAttribute('height');
                     $(this).css({
-                        flex: '1 1 0',
+                        flex: '1 1 auto',
                         'min-height': '0',
                         width: '100%',
+                        height: '',
+                        'max-height': 'none',
                     });
                     return;
                 }
-                this.removeAttribute('height');
+                // Same-origin CTA iframes (Advanced iFrame, [democracy], …) report their own
+                // height — never clear or force it here, or they collapse to the default 150px.
                 $(this).css({
-                    flex: '1 1 auto',
+                    flex: '0 0 auto',
                     'min-height': '0',
                     width: '100%',
-                    height: '',
                     'max-height': 'none',
                 });
             });
@@ -5777,7 +6375,8 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
             const isManuallyHidden = this.isOverlayManuallyHidden(ctaId, cta);
             if (!isManuallyHidden) {
                 $('#webinarVideoCTA').addClass('webinarVideoCTAActive');
-                orderBTN.removeClass('wi-cta-user-hidden').css('display', 'flex');
+                this.clearOverlayCtaUserHide(ctaId);
+                orderBTN.css('display', 'flex');
                 $(`#overlayCta${ctaId}`).removeClass('wi-cta-user-hidden');
                 showIcon.hide();
                 $(`#wi-cta-${ctaId - 1}-tab`).removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
@@ -5807,12 +6406,12 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                     const iframeDocument = this.contentDocument || this.contentWindow.document;
                     if (iframeDocument) {
                         const htmlElement = iframeDocument.documentElement;
-                        const copyEl = $(`#orderBTNCopy${ctaId}`).get(0);
-                        const ph = copyEl
-                            ? Math.max(180, Math.floor(copyEl.getBoundingClientRect().height))
-                            : 180;
                         htmlElement.style.setProperty("margin-top", "0px", "important");
-                        htmlElement.style.setProperty("height", `${ph}px`, "important");
+                        // Do NOT force the inner document to the copy-slot height: same-origin CTA
+                        // iframes (Advanced iFrame, [democracy], …) must report their own content
+                        // height so the box can take exactly the height it needs. Cross-origin
+                        // frames throw above and keep their outer slot height.
+                        htmlElement.style.removeProperty("height");
                     }
                 } catch (e) {
                     // Cross-origin; cannot access iframe's document — outer height set in syncLiveOverlayCtaIframeHeights
@@ -5865,31 +6464,18 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
         }
 
         setBackgroundTransparency(element, transparency) {
-            // Ensure transparency is between 0 and 100
-            transparency = Math.max(0, Math.min(100, transparency));
+            // The white CTA frame lives in CSS (background-color: rgba(255,255,255,var(--wi-cta-frame-alpha)));
+            // this only moves the alpha. 0 % transparency = 1 (opaque white), 100 % = 0 (fully
+            // see-through). Reading the element's own background colour and swapping its alpha turned
+            // an unset frame — rgba(0,0,0,0) — into a black frame, with hard black fallbacks.
+            const t = Math.max(0, Math.min(100, Number(transparency) || 0));
+            const alpha = 1 - (t / 100);
 
-            // Convert transparency to a scale from 0 (fully opaque) to 1 (fully transparent)
-            let alpha = 1 - (transparency / 100);
-
-            // Get the current background color of the element
-            let currentBgColor = $(element).css("background-color");
-
-            // If the current background color is not rgba, convert it
-            if (currentBgColor && !currentBgColor.includes("rgba")) {
-                let rgb = currentBgColor.match(/\d+/g); // Extract RGB values
-                if (rgb && rgb.length >= 3) {
-                    currentBgColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
-                } else {
-                    // Fallback to black if background color is undefined or invalid
-                    currentBgColor = `rgba(0, 0, 0, ${alpha})`;
+            $(element).each(function () {
+                if (this.style) {
+                    this.style.setProperty('--wi-cta-frame-alpha', String(alpha));
                 }
-            } else {
-                // Update the alpha value if it's already rgba
-                currentBgColor = currentBgColor.replace(/[\d\.]+\)$/g, alpha + ")");
-            }
-
-            // Apply the new background color with transparency
-            $(element).css("background-color", currentBgColor);
+            });
         }
         getCTAHash(ctaId) {
             return sessionStorage.getItem(`hash${ctaId}`) || '';
@@ -6019,22 +6605,15 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
             tabElement.closest('.wi-nav-item').remove();
             $(`#tab-new-tab-content${ctaId}`).remove();
 
-            // If the removed tab was active, activate another tab
+            // If the removed tab was active, the lowest active CTA tab takes over.
             if (wasActive) {
-                const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
-                if (visibleNavItems.length > 0) {
-                    const firstVisibleTab = visibleNavItems.first();
-                    // Get the content ID from the href attribute (removes the # prefix)
-                    // Fallback to aria-controls if href is not available
-                    let firstContentId = firstVisibleTab.attr('href');
-                    if (firstContentId && firstContentId.startsWith('#')) {
-                        firstContentId = firstContentId.substring(1);
-                    } else {
-                        firstContentId = firstVisibleTab.attr('aria-controls');
-                    }
-
-                    if (firstContentId) {
-                        this.activateSidebarTabLink(firstVisibleTab);
+                const $lowest = this.getLowestActiveCtaTabLink();
+                if ($lowest.length) {
+                    this.activateSidebarTabLink($lowest);
+                } else {
+                    const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
+                    if (visibleNavItems.length > 0) {
+                        this.activateSidebarTabLink(visibleNavItems.first());
                     }
                 }
             }
@@ -6063,22 +6642,15 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 resolved.$pane.removeClass('active show');
                 this.hideSidebarTabPaneEl(resolved.$pane[0]);
             }
-            // If the hidden tab was active, activate another visible tab
+            // If the hidden tab was active, the lowest active CTA tab takes over.
             if (wasActive) {
-                const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
-                if (visibleNavItems.length > 0) {
-                    const firstVisibleTab = visibleNavItems.first();
-                    // Get the content ID from the href attribute (removes the # prefix)
-                    // Fallback to aria-controls if href is not available
-                    let firstContentId = firstVisibleTab.attr('href');
-                    if (firstContentId && firstContentId.startsWith('#')) {
-                        firstContentId = firstContentId.substring(1);
-                    } else {
-                        firstContentId = firstVisibleTab.attr('aria-controls');
-                    }
-
-                    if (firstContentId) {
-                        this.activateSidebarTabLink(firstVisibleTab);
+                const $lowest = this.getLowestActiveCtaTabLink();
+                if ($lowest.length) {
+                    this.activateSidebarTabLink($lowest);
+                } else {
+                    const visibleNavItems = $('#webinarTabs .wi-nav-item:visible .wi-nav-link');
+                    if (visibleNavItems.length > 0) {
+                        this.activateSidebarTabLink(visibleNavItems.first());
                     }
                 }
             }
@@ -6105,29 +6677,42 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
             const $navItem = existingTab.closest('.wi-nav-item');
             const wasHidden = $navItem.css('display') === 'none' || !$navItem.is(':visible');
 
-            $navItem.css('display', 'block');
-            if (wasHidden) {
-                this.setParticipantSidebarCollapsed(false);
-                this.revealLiveSidebarFromEmpty();
-            }
-            this.syncSidebarToggleFromVisibleTabs();
+			$navItem.css('display', 'block');
+			if (wasHidden) {
+				this.setParticipantSidebarCollapsed(false);
+				this.revealLiveSidebarFromEmpty();
+			}
+			this.syncSidebarToggleFromVisibleTabs();
 
-            if (wasHidden) {
-                const paneSel = resolved.scheme === 'js' ? ('#tab-new-tab-content' + ctaId) : ('#wi-cta-' + ctaId);
-                const $stableCopy = $(paneSel).find(wiCtaCopySelector()).first();
-                if ($stableCopy.length && this.isContainerLoadedStable($stableCopy)) {
-                    this.ctaTrace({ phase: 'apply', source: 'showOuterCTA', ctaId: String(ctaId), action: 'show-stable-tab', stable: true });
-                    this.activateSidebarTabLink(resolved.$tab);
-                    this.recordAdminActivation(paneSel);
-                } else {
-                    this.activateSidebarCTATab(ctaId, { force: true });
-                    this.recordAdminActivation(paneSel);
-                }
-            }
+			// Explicit actions (toggle on, reload, tab click, QA "1.") bring the CTA to front.
+			// Passive applies (initial seed, poll, socket create/configure) activate the CTA
+			// when the current front tab is merely server-rendered (e.g. Q&A marked active by
+			// PHP) — only an active CTA tab or a deliberate user pick is protected. So the
+			// lowest active CTA slot becomes the front tab on room entry.
+			if (this.wiCtaPassiveApply && (this.hasActiveVisibleCtaTab() || this.getUserPickedActiveTab().length)) {
+				this.syncSidebarToggleArrowState();
+				return true;
+			}
 
-            this.syncSidebarToggleArrowState();
-            return true;
-        }
+			// Always bring this CTA tab to front when shown. Restricting activation to
+			// wasHidden left already-visible tabs stuck behind the previously active CTA
+			// (admin room buttons looked dead after the first toggle cycle).
+			const paneSel = resolved.scheme === 'js' ? ('#tab-new-tab-content' + ctaId) : ('#wi-cta-' + ctaId);
+			const $stableCopy = $(paneSel).find(wiCtaCopySelector()).first();
+			if ($stableCopy.length && this.isContainerLoadedStable($stableCopy)) {
+				this.ctaTrace({ phase: 'apply', source: 'showOuterCTA', ctaId: String(ctaId), action: 'show-stable-tab', stable: true });
+				this.activateSidebarTabLink(resolved.$tab);
+				this.recordAdminActivation(paneSel);
+				this.wiCtaUserPickedTabHref = existingTab.attr('href') || '';
+			} else {
+				this.activateSidebarCTATab(ctaId, { force: true });
+				this.recordAdminActivation(paneSel);
+				this.wiCtaUserPickedTabHref = existingTab.attr('href') || '';
+			}
+
+			this.syncSidebarToggleArrowState();
+			return true;
+		}
 
         usesFsePrimaryCta() {
             const w = typeof window !== 'undefined' ? window.WEBINARIGNITION : null;
@@ -6265,10 +6850,16 @@ this.preserveOverlayIframesOnSidebarToggle();
         showOverlayCTA(ctaId, options) {
             options = options || {};
             const existingOverlay = $(`#overlayCta${ctaId}`);
+            const isManHidden = this.isOverlayManuallyHidden(ctaId, window.liveCtas && window.liveCtas[ctaId]);
+
+            // A participant's manual X-hide is the source of truth: a poll/socket rebuild must
+            // never undo it. Only an explicit host action (options.force) lifts the flag.
+            if (isManHidden && !options.force) {
+                return;
+            }
 
             if (existingOverlay.length) {
                 this.preserveOverlayIframesOnSidebarToggle();
-                const isManHidden = this.isOverlayManuallyHidden(ctaId, window.liveCtas && window.liveCtas[ctaId]);
 if (isManHidden) {
                     // Admin explicitly re-enabled via toggle -> lift the user-hide flag.
                     this.setOverlayManuallyHidden(ctaId, false);
@@ -6475,6 +7066,25 @@ if (isManHidden) {
             var $ytContainer = $('#' + containerId).closest('.youtube-video-container');
             var controlsBlocked = ($ytContainer.data('wi-video-controls-blocked') == '1');  // eslint-disable-line eqeqeq
 
+            // P121: evergreen — seek to the simulated-live position (server offset + resume cookie),
+            // same cookie convention as inc/lp/js/webinar-auto-video-inline.js. Live keeps start:0.
+            var wiIsEvergreen = ($ytContainer.data('wi-evergreen') == '1');  // eslint-disable-line eqeqeq
+            var wiEgLid = '';
+            var wiEgStartOffset = 0;
+            var wiEgHasTriggeredPlay = false;
+            var wiEgResumeSaveInterval = null;
+            if (wiIsEvergreen) {
+                wiEgLid = (window.webinarParams && window.webinarParams.lid) || '';
+                var wiEgResumeCookie = (wiEgLid && $.cookie) ? $.cookie('videoResumeTime-' + wiEgLid) : undefined;
+                var wiEgIndividualOffset = (window.webinarParams && window.webinarParams.individual_offset) ? parseFloat(window.webinarParams.individual_offset) : 0;
+                wiEgStartOffset = (typeof wiEgResumeCookie !== 'undefined' && wiEgResumeCookie !== null && wiEgResumeCookie !== '')
+                    ? parseFloat(wiEgResumeCookie)
+                    : wiEgIndividualOffset;
+                if (!(wiEgStartOffset > 0) || isNaN(wiEgStartOffset)) {
+                    wiEgStartOffset = 0;
+                }
+            }
+
             var playerVars = {
                     autoplay: 1,
                     controls: controlsBlocked ? 0 : 1,
@@ -6487,7 +7097,7 @@ if (isManHidden) {
                     cc_load_policy: 0,
                     playsinline: 1,
                     mute: 1,
-                    start: 0,
+                    start: wiIsEvergreen ? Math.floor(wiEgStartOffset) : 0,
                     enablejsapi: 1
             };
             if (pageOrigin) {
@@ -6527,8 +7137,9 @@ if (isManHidden) {
                         event.target.setVolume(0);
                         event.target.playVideo();
 
-                        // ── Resume on soft tab reload ──────────────────────────────────────
-                        if (window.WiYTResume) {
+                        // ── Resume on soft tab reload (live YouTube only — evergreen has its own
+                        // simulated-live seek + resume cookie below) ────────────────────────
+                        if (!wiIsEvergreen && window.WiYTResume) {
                             if (window.WiYTResume.shouldResume(wiResumeEnabled, wiPhpHardReload, wiForceRestart)) {
                                 var wiStored = window.WiYTResume.read(wiWebinarId, videoId);
                                 if (wiStored && wiStored.t > 3) {
@@ -6551,6 +7162,39 @@ if (isManHidden) {
                                                 player.getPlayerState() === YT.PlayerState.PLAYING) {
                                             var wiT = player.getCurrentTime();
                                             if (wiT > 1) { window.WiYTResume.write(wiWebinarId, videoId, wiT); }
+                                        }
+                                    } catch (e) {}
+                                }, 2000);
+                            }
+                        }
+                        // ──────────────────────────────────────────────────────────────────
+
+                        // ── Evergreen: seek to the simulated-live position + wire the CTA time-
+                        // source bridge (inc/lp/js/after-footer.js scheduleAdditionalAutoactions).
+                        // Driving CTAs off real getCurrentTime() means a YouTube ad simply pauses
+                        // the timer — CTAs wait and stay in sync, they never fire early.
+                        if (wiIsEvergreen) {
+                            if (wiEgStartOffset > 1) {
+                                try {
+                                    var wiEgDur = event.target.getDuration();
+                                    if (!wiEgDur || wiEgStartOffset < wiEgDur - 1) {
+                                        event.target.seekTo(wiEgStartOffset, true);
+                                    }
+                                } catch (e) {}
+                            }
+                            if (typeof window.wiRegisterExternalVideoTimeSource === 'function') {
+                                window.wiRegisterExternalVideoTimeSource(
+                                    function () { try { return event.target.getCurrentTime(); } catch (e) { return undefined; } },
+                                    function () { try { return event.target.getPlayerState() !== YT.PlayerState.PLAYING; } catch (e) { return false; } },
+                                    function () { try { return event.target.getDuration(); } catch (e) { return 0; } }
+                                );
+                            }
+                            if (wiEgLid) {
+                                wiEgResumeSaveInterval = setInterval(function () {
+                                    try {
+                                        if (event.target.getPlayerState && event.target.getPlayerState() === YT.PlayerState.PLAYING) {
+                                            var wiEgT = event.target.getCurrentTime();
+                                            if (wiEgT > 1 && $.cookie) { $.cookie('videoResumeTime-' + wiEgLid, wiEgT); }
                                         }
                                     } catch (e) {}
                                 }, 2000);
@@ -6591,6 +7235,16 @@ if (isManHidden) {
                         if (event.data === YT.PlayerState.ENDED && window.WiYTResume) {
                             window.WiYTResume.clear(wiWebinarId, videoId);
                             if (wiSaveInterval) { clearInterval(wiSaveInterval); wiSaveInterval = null; }
+                        }
+                        if (wiIsEvergreen) {
+                            if (event.data === YT.PlayerState.PLAYING && !wiEgHasTriggeredPlay) {
+                                wiEgHasTriggeredPlay = true;
+                                $(document.body).trigger('wi_player_play');
+                            }
+                            if (event.data === YT.PlayerState.ENDED) {
+                                if (wiEgResumeSaveInterval) { clearInterval(wiEgResumeSaveInterval); wiEgResumeSaveInterval = null; }
+                                $(document.body).trigger('wi_video_ended');
+                            }
                         }
                     }
                 }
@@ -6634,6 +7288,17 @@ if (isManHidden) {
                 return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
             }
 
+            // Das Host-Teleprompter-Panel bringt eigene Bedienelemente mit (Ladekit, Fire line,
+            // Prev/Trigger/Next, Schliessen-×). Der Blocker darf deren native Space-Aktivierung nicht
+            // schlucken — sonst gilt die Zusage "Enter/Space" nur halb (gemessen 2026-09-17:
+            // Space auf fokussiertem #wiPrompterClose erreichte window/document nicht, Panel blieb
+            // offen; Enter schloss). Ausserhalb des Panels bleibt die Sperre unveraendert.
+            // Der zweite, zuerst feuernde Blocker (window-capture) traegt dieselbe Ausnahme:
+            // inc/lp/js/after-footer.js#wiMediaBlockCapture.
+            function wiYtIsPrompterPanelTarget(target) {
+                return !!(target && target.closest && target.closest('#wiPrompterRoomBody'));
+            }
+
             function wiYtIsMediaKeyEvent(e) {
                 return (
                     e.code === 'Space' || e.key === ' ' ||
@@ -6648,7 +7313,7 @@ if (isManHidden) {
             }
 
             $(window).off('keydown' + ns).on('keydown' + ns, function(e) {
-                if (wiYtIsTypingTarget(e.target)) {
+                if (wiYtIsTypingTarget(e.target) || wiYtIsPrompterPanelTarget(e.target)) {
                     return;
                 }
                 if (!wiYtIsMediaKeyEvent(e)) {
@@ -6760,6 +7425,7 @@ if (isManHidden) {
             var $muteControls = $container.find('.youtube-mute-controls');
             if ($muteTop.length && $muteControls.length) {
                 $muteTop.append($muteControls);
+                $muteControls.find('.mute-unmute-btn, .unmute-btn').css('pointer-events', 'auto');
             }
             var videoId = $container.data('video-id');
             var containerId = $container.find('[id^="youtube-player-"]').attr('id');

@@ -170,7 +170,7 @@ function wi_notif_registry_live_status_key( $num ) {
  *
  * @param string $wall_clock 'Y-m-d H:i' or 'Y-m-d H:i:s' in the given TZ.
  * @param string $iana_tz    IANA timezone string (e.g. 'Europe/Berlin').
- * @return DateTimeImmutable Always returns a valid object (UTC fallback on total failure).
+ * @return DateTimeImmutable|false DateTimeImmutable on success, false when $wall_clock is not a readable date/time (caller must check).
  */
 function wi_notif_dst_safe_create( $wall_clock, $iana_tz ) {
 	$wall_clock = trim( (string) $wall_clock );
@@ -188,7 +188,11 @@ function wi_notif_dst_safe_create( $wall_clock, $iana_tz ) {
 		$dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $wall_clock, $dtz );
 	}
 	if ( ! $dt instanceof DateTimeImmutable ) {
-		$dt = new DateTimeImmutable( $wall_clock, $dtz );
+		try {
+			$dt = new DateTimeImmutable( $wall_clock, $dtz );
+		} catch ( Exception $e ) {
+			return false; // Unreadable wall-clock value (e.g. an unresolved date placeholder) — caller must reject cleanly instead of crashing.
+		}
 	}
 
 	// DST-gap detection: PHP adjusts time silently when a wall-clock time does

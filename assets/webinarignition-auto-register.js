@@ -92,8 +92,20 @@
 			userTimezone:   timezone,
 			email:  email,
 			ip: ip,
-			source: "AutoReg"
+			source: "AutoReg",
+			cf_turnstile_token: window.wiTurnstileToken || ''
 		};
+		// #A1UTM: always track UTM parameters when present on the page URL.
+		var _wiAutRegUtmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+		try {
+			var _wiAutRegParams = new URLSearchParams(window.location.search);
+			for (var _wiAutRegI = 0; _wiAutRegI < _wiAutRegUtmKeys.length; _wiAutRegI++) {
+				var _wiAutRegVal = _wiAutRegParams.get(_wiAutRegUtmKeys[_wiAutRegI]);
+				if (_wiAutRegVal && String(_wiAutRegVal).trim() !== '') {
+					data[_wiAutRegUtmKeys[_wiAutRegI]] = String(_wiAutRegVal).trim();
+				}
+			}
+		} catch (e) {}
 		
 		if( webinar_type == 'live' ){
 			if ($('#full_name_pot').length) {
@@ -140,7 +152,7 @@
 					},
 					success: function (response) {
 						if (response && response.email_valid === false) {
-							alert(response.message || 'Please use a real email address for your webinar access.');
+							alert(response.message || translations.email_real_access);
 							return;
 						}
 						if (!email_verification_enabled) {

@@ -114,9 +114,7 @@ class WebinarignitionUpdates {
 			}
 		}
 		
-		$leads = $wpdb->get_results($wpdb->prepare(
-			"SELECT ID, app_id, email FROM $table_name"
-		), ARRAY_A);
+		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! empty( $leads ) ) {
 			foreach ( $leads as $lead ) {
 				$lead_hashed_id = sha1( $lead['app_id'] . $lead['email'] );
@@ -150,7 +148,7 @@ class WebinarignitionUpdates {
 		}
 
 		
-		$leads = $wpdb->get_results( $wpdb->prepare( "SELECT ID, app_id, email FROM $table_name" ), ARRAY_A );
+		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( ! empty( $leads ) ) {
 			foreach ( $leads as $lead ) {
@@ -226,6 +224,10 @@ class WebinarignitionUpdates {
 	}
 
 	private static function webinarignition_check_2_5_0_update() {
+		if ( defined( 'WI_SCHEMA_VERSION' ) && (int) get_option( 'webinarignition_schema_version', 0 ) >= WI_SCHEMA_VERSION ) {
+			update_option( 'webinarignition_2_5_0_update', 1 );
+			return;
+		}
 		global $wpdb;
 		$table_name          = $wpdb->prefix . 'webinarignition_questions';
 		if ( self::webinarignition_is_db_column_exist( $table_name, 'parent_id' ) === false ) {
@@ -272,6 +274,10 @@ class WebinarignitionUpdates {
 	}
 
 	private static function webinarignition_check_2_6_5_update() {
+		if ( defined( 'WI_SCHEMA_VERSION' ) && (int) get_option( 'webinarignition_schema_version', 0 ) >= WI_SCHEMA_VERSION ) {
+			update_option( 'webinarignition_2_6_5_update', 1 );
+			return;
+		}
 		global $wpdb;
 		$table_name          = $wpdb->prefix . 'webinarignition_users_online';
 
@@ -303,6 +309,10 @@ class WebinarignitionUpdates {
 	}
 
 	private static function webinarignition_check_2_6_8_update() {
+		if ( defined( 'WI_SCHEMA_VERSION' ) && (int) get_option( 'webinarignition_schema_version', 0 ) >= WI_SCHEMA_VERSION ) {
+			update_option( 'webinarignition_2_6_8_update', 1 );
+			return;
+		}
 		global $wpdb;
 		$table_name          = $wpdb->prefix . 'webinarignition_questions';
 
@@ -380,107 +390,17 @@ class WebinarignitionUpdates {
 	}
 
 	public static function webinarignition_setupWebhooks() {
-		global $wpdb;
-		// Create table webinarignition_webhooks
-		$table_name = $wpdb->prefix . 'webinarignition_webhooks';
-		$charset_collate = $wpdb->get_charset_collate();
-
-		// Hot path: schema already complete — avoid INFORMATION_SCHEMA work every request (#A127).
-		if ( $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) === $table_name
-			&& self::webinarignition_is_db_column_exist( $table_name, 'integration' )
-			&& self::webinarignition_is_db_column_exist( $table_name, 'conditions' )
-		) {
-			return;
-		}
-
-		if ( $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) != $table_name ) {
-			$sql = "CREATE TABLE `{$table_name}` (
-				  `id` int(11) NOT NULL AUTO_INCREMENT,
-				  `name` varchar(255) DEFAULT NULL,
-				  `trigger` varchar(255) NOT NULL,
-				  `url` text NOT NULL,
-				  `request_method` tinyint(1) DEFAULT 0 COMMENT '0=GET,1=POST',
-				  `request_format` tinyint(1) DEFAULT 0 COMMENT '0=JSON,1=FORM',
-				  `secret` text DEFAULT NULL,
-				  `is_active` tinyint(1) DEFAULT 0 COMMENT '0=INACTIVE,1=ACTIVE',
-				  `modified` datetime DEFAULT NULL,
-				  PRIMARY KEY (`id`)
-				) {$charset_collate}";
-
-			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-			dbDelta( $sql );
-		}
-		// Create table webinarignition_webhooks - END
-
-		// Add new column "integration", if not exists
-		if ( self::webinarignition_is_db_column_exist( $table_name, 'integration' ) === false ) {
-			$column_name = 'integration';
-
-			// Check if the column already exists
-			$column_exists = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT COUNT(*)
-					 FROM INFORMATION_SCHEMA.COLUMNS
-					 WHERE TABLE_NAME = %s AND COLUMN_NAME = %s",
-					$table_name,
-					$column_name
-				)
-			);
-			
-			if (!$column_exists) {
-				// Add the column only if it doesn't exist
-				$wpdb->query("
-					ALTER TABLE `{$table_name}` 
-					ADD COLUMN `{$column_name}` VARCHAR(255) DEFAULT 'default' NULL 
-					COMMENT 'default,fluentcrm,other custom integrations' 
-					AFTER `trigger`;
-				");
-			}
-		}
-		// Add new column "integration" - END
-
-		if ( self::webinarignition_is_db_column_exist( $table_name, 'conditions' ) === false ) {
-			$column_name = 'conditions';
-			$after_column = 'is_active'; // The column after which the new column will be added
-			
-			// Check if the table and columns exist
-			$table_columns = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT COLUMN_NAME
-					 FROM INFORMATION_SCHEMA.COLUMNS
-					 WHERE TABLE_NAME = %s",
-					$table_name
-				)
-			);
-			
-			$column_exists = false;
-			$after_column_exists = false;
-			
-			if ($table_columns) {
-				foreach ($table_columns as $column) {
-					if (property_exists($column, 'COLUMN_NAME') && $column->COLUMN_NAME === $column_name) {
-						$column_exists = true;
-					}
-					if (property_exists($column, 'COLUMN_NAME') && $column->COLUMN_NAME === $after_column) {
-						$after_column_exists = true;
-					}
-				}
-			}
-			
-			if (!$column_exists && $after_column_exists) {
-				// Add the column only if it doesn't exist and the 'after' column exists
-				$wpdb->query("
-					ALTER TABLE `{$table_name}` 
-					ADD COLUMN `{$column_name}` TEXT NULL 
-					COMMENT 'Holds fields conditions and mappings' 
-					AFTER `{$after_column}`;
-				");
-			} 
+		if ( function_exists( 'wi_schema_apply_all' ) ) {
+			wi_schema_apply_all();
 		}
 	}
 
 	private static function webinarignition_check_2_12_0_update() {
 
+		if ( defined( 'WI_SCHEMA_VERSION' ) && (int) get_option( 'webinarignition_schema_version', 0 ) >= WI_SCHEMA_VERSION ) {
+			update_option( 'webinarignition_2_12_0_update', 1 );
+			return;
+		}
 		global $wpdb;
 		$table_name = $wpdb->prefix . 'webinarignition_leads';
 
@@ -536,6 +456,10 @@ class WebinarignitionUpdates {
 	 * `wp_webinarignition_leads` which is hit on every page load.
 	 */
 	private static function webinarignition_check_4_08_11_update() {
+		if ( defined( 'WI_SCHEMA_VERSION' ) && (int) get_option( 'webinarignition_schema_version', 0 ) >= WI_SCHEMA_VERSION ) {
+			update_option( 'webinarignition_4_08_11_update', 1 );
+			return;
+		}
 		global $wpdb;
 
 		$tables_indexes = array(

@@ -25,40 +25,32 @@ function wi_reminder_health_item_as_queue() {
 		return array(
 			'key'     => 'reminder_as_queue',
 			'status'  => 'yellow',
-			'message' => __( 'Action Scheduler not available — reminders use WP-Cron fallback. Install Action Scheduler for reliable scheduling at scale.', 'webinar-ignition' ),
+			'message' => __( 'Action Scheduler not available. Reminders use WP-Cron fallback. Install Action Scheduler for reliable scheduling at scale.', 'webinar-ignition' ),
 			'value'   => 'no_lib',
 		);
 	}
 
-	$failed = as_get_scheduled_actions(
-		array(
-			'group'    => 'webinar-ignition-notif',
-			'status'   => \ActionScheduler_Store::STATUS_FAILED,
-			'per_page' => 10,
-			'orderby'  => 'date',
-			'order'    => 'DESC',
-		),
-		'ARRAY_A'
-	);
+	// Same disease as the confirmation/reminder row: without a time window and a hook
+	// filter this went red forever over one old incident, and wi_notif_eg_smtp_probe is
+	// a throughput probe, not a mail to a registrant.
+	$stats = function_exists( 'wi_lead_mail_async_failed_stats' )
+		? wi_lead_mail_async_failed_stats( 'webinar-ignition-notif', array( 'wi_notif_eg_dispatch_chunk' ) )
+		: array();
+	$state = function_exists( 'wi_preflight_mail_failed_state' ) ? wi_preflight_mail_failed_state( $stats ) : null;
 
-	if ( ! empty( $failed ) ) {
-		$count   = count( $failed );
-		$last_id = ! empty( $failed[0]['id'] ) ? (int) $failed[0]['id'] : 0;
-		return array(
+	if ( is_array( $state ) ) {
+		$item = array(
 			'key'     => 'reminder_as_queue',
-			'status'  => 'red',
-			'message' => sprintf(
-				_n(
-					'%d Action Scheduler reminder job failed — check Action Scheduler logs.',
-					'%d Action Scheduler reminder jobs failed — check Action Scheduler logs.',
-					$count,
-					'webinar-ignition'
-				),
-				$count
-			),
-			'value'   => 'failed:' . $count,
-			'details' => 'Last failed job ID: ' . $last_id . '. View in WP Admin → Tools → Scheduled Actions.',
+			'status'  => $state['status'],
+			'message' => $state['message'],
+			'value'   => 'failed:' . $state['value'],
 		);
+		if ( ! empty( $state['grayed'] ) ) {
+			$item['grayed'] = true;
+		} else {
+			$item['details'] = 'View in WP Admin → Tools → Scheduled Actions.';
+		}
+		return $item;
 	}
 
 	$pending = as_get_scheduled_actions(
@@ -77,6 +69,7 @@ function wi_reminder_health_item_as_queue() {
 		'status'  => 'green',
 		'message' => $pending_count > 0
 			? sprintf(
+				/* translators: %d: number of pending reminder jobs */
 				_n(
 					'Action Scheduler: %d reminder job pending, 0 failed.',
 					'Action Scheduler: %d reminder jobs pending, 0 failed.',

@@ -101,24 +101,8 @@
 						settings.cookie.name = url;
 					}
 
-					if(!$.cookie) {
-						$.getScript("https://rawgithub.com/carhartl/jquery-cookie/master/jquery.cookie.js", function() {
-							pu_log("Loaded the cookies handler script", 2);
-							if($.cookie(settings.cookie.name)) {
-								pu_log("Not runatonce and have cookie value", 2);
-								reset_timer($.cookie(settings.cookie.name));
-							} else {
-								pu_log("Not runatonce, but no cookie value", 2);
-								reset_timer(timerInterval);
-							}
-						}).fail(function() {
-							pu_log("Could not load the cookies handler script", 1);
-							reset_timer(timerInterval);
-						});
-					} else {
-						if($.cookie(settings.cookie.name)) {
-							reset_timer($.cookie(settings.cookie.name));
-						}
+					if($.cookie && $.cookie(settings.cookie.name)) {
+						reset_timer($.cookie(settings.cookie.name));
 					}
 				}
 

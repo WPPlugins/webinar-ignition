@@ -296,10 +296,10 @@ if ( ! function_exists( 'wi_preflight_item_mail_throughput_tier' ) ) {
 		$p    = wi_mail_throughput_get_profile();
 		$tier = wi_mail_throughput_active_tier();
 		$hint = __( 'Measured from WI test bursts on your mail path. Other plugins (Groundhog, WooCommerce) are not counted but may share SMTP limits.', 'webinar-ignition' );
-		$hint_span = ' <span class="wi-preflight-info-tip" title="' . esc_attr( $hint ) . '" style="cursor:help;opacity:0.75;">ℹ</span>';
+		$hint_span = function_exists( 'wi_preflight_info_tip_html' ) ? wi_preflight_info_tip_html( $hint ) : '';
 
 		if ( empty( $p['measured_at'] ) ) {
-			$message = __( 'WI throughput tier not measured — click Refresh to run the burst probe.', 'webinar-ignition' );
+			$message = __( 'WI throughput tier not measured. Click Refresh to run the burst probe.', 'webinar-ignition' );
 			return array(
 				'key'          => 'mail_throughput_tier',
 				'status'       => 'yellow',
@@ -337,8 +337,8 @@ if ( ! function_exists( 'wi_preflight_item_upcoming_wi_mail_load' ) ) {
 	 */
 	function wi_preflight_item_upcoming_wi_mail_load() {
 		$stats = wi_mail_preflight_upcoming_load_stats();
-		$hint  = __( 'Counts WebinarIgnition reminder slots only — not total participant emails.', 'webinar-ignition' );
-		$hint_span = ' <span class="wi-preflight-info-tip" title="' . esc_attr( $hint ) . '" style="cursor:help;opacity:0.75;">ℹ</span>';
+		$hint  = __( 'Counts WebinarIgnition reminder slots only, not total participant emails.', 'webinar-ignition' );
+		$hint_span = function_exists( 'wi_preflight_info_tip_html' ) ? wi_preflight_info_tip_html( $hint ) : '';
 
 		$message = (string) $stats['label'];
 		$queued  = (int) $stats['queued_slots'];

@@ -501,9 +501,14 @@ function wi_email_get_join_button_style_vars() {
  * @return string
  */
 function wi_email_render_join_button( $url, $label = '' ) {
-	$url = esc_url( $url );
-	if ( $url === '' ) {
-		return '';
+	$raw = is_string( $url ) ? trim( $url ) : '';
+	$url = '' !== $raw ? esc_url( $raw ) : '';
+	if ( '' === $url && '' !== $raw ) {
+		$url = esc_url( esc_url_raw( $raw ) );
+	}
+	// #A1136: never href="#" — Apple Mail maps fragments to x-webdoc://UUID#.
+	if ( '' === $url || '#' === $url ) {
+		$url = esc_url( home_url( '/' ) );
 	}
 	if ( $label === '' ) {
 		$label = __( 'Join the webinar!', 'webinar-ignition' );
@@ -732,13 +737,13 @@ function wi_global_colors_admin_notice_maybe_show() {
 	$dismiss    = wp_nonce_url( add_query_arg( 'wi_global_colors_notice_dismiss', '1' ), 'wi_global_colors_notice_dismiss' );
 
 	echo '<div class="notice notice-info" style="padding-bottom:8px">';
-	echo '<p><strong>' . esc_html__( 'WebinarIgnition — your colors live in one place now', 'webinar-ignition' ) . '</strong></p>';
-	echo '<p>' . esc_html__( 'From version 4.07, shortcodes and emails use the same palette as your site: WordPress → Design → Styles. Change a color once — registration pages, grids, and email templates follow.', 'webinar-ignition' ) . '</p>';
+	echo '<p><strong>' . esc_html__( 'WebinarIgnition: your colors live in one place now', 'webinar-ignition' ) . '</strong></p>';
+	echo '<p>' . esc_html__( 'From version 4.07, shortcodes and emails use the same palette as your site: WordPress → Design → Styles. Change a color once. Registration pages, grids, and email templates follow.', 'webinar-ignition' ) . '</p>';
 	echo '<p>' . esc_html__( 'Good to know: Styles works even when the page block editor is turned off. That is your new color home.', 'webinar-ignition' ) . '</p>';
 	echo '<p>';
 	echo '<a class="button button-primary" href="' . esc_url( $styles_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open Styles', 'webinar-ignition' ) . '</a> ';
 	echo '<a class="button button-secondary" href="' . esc_url( $email_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Email colors', 'webinar-ignition' ) . '</a> ';
-	echo '<a href="' . esc_url( $dismiss ) . '" style="margin-left:8px">' . esc_html__( 'Got it — hide this', 'webinar-ignition' ) . '</a>';
+	echo '<a href="' . esc_url( $dismiss ) . '" style="margin-left:8px">' . esc_html__( 'Got it: hide this', 'webinar-ignition' ) . '</a>';
 	echo '</p></div>';
 }
 

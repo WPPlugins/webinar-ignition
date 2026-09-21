@@ -2,14 +2,17 @@
 /**
  * WebinarIgnition — Cache Compatibility Layer
  *
- * Ensures participant-facing WI pages (registration, thank-you, live, replay)
- * are excluded from full-page caches and JS optimizers across the most common
- * cache plugins: LiteSpeed Cache, WP Rocket, Breeze, W3 Total Cache, Autoptimize,
- * SG Optimizer, and any plugin that honors WordPress nocache_headers().
+ * Excludes personalized participant surfaces from full-page caches and JS
+ * optimizers (LiteSpeed Cache, WP Rocket, Breeze, W3 Total Cache, WP Fastest
+ * Cache, Autoptimize, SG Optimizer, Jetpack Boost, and anything that honors
+ * WordPress nocache_headers()).
  *
- * Hardcoded (Shortcode / Legacy) and Gutenberg/FSE pages are handled by the
- * same central helper — page detection relies on WI query vars and URL signals,
- * not on markup differences between the two rendering paths.
+ * Clean anonymous registration URLs (no journey query, no wi_psn / wi_wcx_*)
+ * may be page-cached. Thank-you, live/replay room, lid URLs, Grid prefill
+ * queries, and requests with participant cookies stay uncached.
+ *
+ * Hardcoded (Shortcode / Legacy) and Gutenberg/FSE pages share the same helper
+ * — detection uses WI query vars, cookies, and URL signals.
  *
  * @package Webinar_Ignition
  */
@@ -24,26 +27,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 	/**
-	 * Returns true when the current request is a participant-facing WI page that
-	 * must never be served from a full-page cache.
+	 * Returns true when this request must not be full-page cached.
 	 *
-	 * Covers both Hardcoded/Shortcode (Legacy) and Gutenberg/FSE rendering paths.
-	 * Called at priority 1 of template_redirect — after WP core resolves query vars
-	 * but before theme templates run.
+	 * Clean anonymous registration (webinar page, no journey/prefill query, no
+	 * participant cookies) returns false so Breeze/Varnish may cache it.
 	 *
 	 * @return bool
 	 */
 	function wi_is_participant_cache_bypass_request() {
-		// Registration pages: any page with a WI webinar attached.
-		if ( function_exists( 'webinarignition_post_has_webinar_id' ) ) {
-			$webinar_id = webinarignition_post_has_webinar_id();
-			if ( ! empty( $webinar_id ) ) {
-				return true;
-			}
-		}
-
-		// Confirmed / TY / live / replay via query string — covers external links
-		// where the post itself may not carry the meta (e.g. custom TY pages).
+		// TY / live / replay / lid — never share a cache entry with clean REG.
 		$bypass_params = array( 'confirmed', 'live', 'webinar', 'lid', 'thankyou', 'replay' );
 		foreach ( $bypass_params as $param ) {
 			if ( isset( $_GET[ $param ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -51,10 +43,35 @@ if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 			}
 		}
 
-		// WI query var already set by an earlier hook (e.g. template_redirect priority 0).
-		$wi_page = get_query_var( 'webinarignition_page' );
-		if ( ! empty( $wi_page ) ) {
+		// Grid / admin prefill queries render PII into HTML (optin-form-generate).
+		if ( isset( $_GET['register-now'] ) || isset( $_GET['artest'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return true;
+		}
+
+		// Returning participant: session cookies also prefill name/email server-side.
+		// Without bypass, that HTML could enter the shared guest page cache (PII leak).
+		if ( isset( $_COOKIE['wi_psn'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			return true;
+		}
+		if ( ! empty( $_COOKIE ) && is_array( $_COOKIE ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			foreach ( array_keys( $_COOKIE ) as $cookie_name ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				if ( 0 === strpos( (string) $cookie_name, 'wi_wcx_' ) ) {
+					return true;
+				}
+			}
+		}
+
+		// WI query var already set by an earlier hook (e.g. template_redirect priority 0).
+		// $GLOBALS['wp_query'] only exists after plugins_loaded. get_query_var() has no guard of
+		// its own (unlike is_singular() below), so calling it earlier is a fatal on every page,
+		// frontend and wp-admin alike. The option filters at the bottom of this file are read by
+		// whoever asks for them — an optimizer booting on plugins_loaded can land exactly there.
+		// Missing query = no WI query var yet, so fall through instead of bailing out.
+		if ( isset( $GLOBALS['wp_query'] ) ) {
+			$wi_page = get_query_var( 'webinarignition_page' );
+			if ( ! empty( $wi_page ) ) {
+				return true;
+			}
 		}
 
 		// DOI email bridge: ?doi_token or ?wi_doi used by some ESPs.
@@ -62,6 +79,54 @@ if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 			return true;
 		}
 
+		// Host preview / console must not populate the public page cache.
+		// #A2134: the console has its own address now (/wi-console/<id>/) — checking ?console alone
+		// let the pretty URL be cached, so hosts saw stale leads and a stale console.
+		if ( isset( $_GET['preview'] ) || ( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return true;
+		}
+
+		// Dedicated custom TY pages (e.g. /thank-you) without ?lid in the URL.
+		if ( is_singular( 'page' ) && function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
+			$ty_post_id = (int) get_queried_object_id();
+			if ( $ty_post_id > 0 && (int) wi_lookup_campaign_id_for_custom_thankyou_page( $ty_post_id ) > 0 ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_needs_participant_js_protection' ) ) {
+	/**
+	 * True on every participant-facing WI surface, cacheable or not.
+	 *
+	 * Page caching and JS optimizing are two different things and must not share a
+	 * condition. Until 2026-07-31 the JS exclusion filters below reused
+	 * wi_is_participant_cache_bypass_request(), so a CLEAN anonymous registration
+	 * page — the one surface we deliberately allow to be page-cached — received no
+	 * JS exclusions at all. An optimizer was then free to delay, defer or combine
+	 * registration-page.js on exactly the page whose only job is a working submit
+	 * button. Measured the same day: a script that never runs leaves the button
+	 * visible, the console silent and the click without any network request.
+	 *
+	 * @return bool
+	 */
+	function wi_needs_participant_js_protection() {
+		if ( wi_is_participant_cache_bypass_request() ) {
+			return true;
+		}
+		if ( defined( 'WI_ASSET_NEEDED' ) && WI_ASSET_NEEDED ) {
+			return true;
+		}
+		// Same guard as above: this reads the query var directly, not through the helper.
+		if ( isset( $GLOBALS['wp_query'] ) && '' !== (string) get_query_var( 'webinarignition_page' ) ) {
+			return true;
+		}
+		if ( function_exists( 'wi_is_wi_page' ) && wi_is_wi_page() ) {
+			return true;
+		}
 		return false;
 	}
 }
@@ -85,6 +150,12 @@ if ( ! function_exists( 'wi_send_participant_nocache_headers' ) ) {
 
 		// Standard WP no-cache (covers Varnish, Nginx, Breeze, W3TC, Proxy layers).
 		nocache_headers();
+
+		// Native LiteSpeed / OpenLiteSpeed page cache (may run without LSCWP).
+		// Without this, LS can still emit X-LiteSpeed-Cache-Control: public and serve
+		// a previously cached room HTML for a different lid on the first wrong hit.
+		header( 'X-LiteSpeed-Cache-Control: no-cache', true );
+		header( 'Cache-Control: no-cache, no-store, must-revalidate, max-age=0, private', true );
 
 		// LiteSpeed Cache Plugin (LSCWP >= 3.x) — hook-based, no hard dependency.
 		if ( has_action( 'litespeed_control_set_nocache' ) ) {
@@ -112,6 +183,15 @@ if ( ! function_exists( 'wi_participant_cache_bypass_on_template_redirect' ) ) {
 			if ( ! defined( 'DONOTMINIFY' ) ) {
 				define( 'DONOTMINIFY', true );
 			}
+
+			// WP Fastest Cache only checks DONOTCACHEPAGE for 403/503/Divi-AJAX
+			// responses (see its inc/cache.php callback()), so a normal 200
+			// participant page can still reach its disk cache write path. Its
+			// documented public API for "never cache this request" is this
+			// function call, used the same way by WooCommerce and other plugins.
+			if ( function_exists( 'wpfc_exclude_current_page' ) ) {
+				wpfc_exclude_current_page();
+			}
 		}
 	}
 	add_action( 'template_redirect', 'wi_participant_cache_bypass_on_template_redirect', 1 );
@@ -132,7 +212,7 @@ if ( ! function_exists( 'wi_litespeed_js_excludes' ) ) {
 	 * @return array
 	 */
 	function wi_litespeed_js_excludes( $excludes ) {
-		if ( ! wi_is_participant_cache_bypass_request() ) {
+		if ( ! wi_needs_participant_js_protection() ) {
 			return $excludes;
 		}
 
@@ -142,7 +222,6 @@ if ( ! function_exists( 'wi_litespeed_js_excludes' ) ) {
 			'webinarignition_webinar_modern_js',
 			'webinarignition_frontend_js',
 			'webinarignition-frontend-js',
-			'webinarignition_countdown_js',
 			'webinarignition_after_footer_js',
 			// Video.js — must load before WI player init.
 			'video-js',
@@ -213,7 +292,7 @@ if ( ! function_exists( 'wi_rocket_js_excludes' ) ) {
 	 * @return array
 	 */
 	function wi_rocket_js_excludes( $excluded_js ) {
-		if ( ! wi_is_participant_cache_bypass_request() ) {
+		if ( ! wi_needs_participant_js_protection() ) {
 			return $excluded_js;
 		}
 
@@ -246,7 +325,7 @@ if ( ! function_exists( 'wi_autoptimize_js_excludes' ) ) {
 	 * @return string
 	 */
 	function wi_autoptimize_js_excludes( $exclude ) {
-		if ( ! wi_is_participant_cache_bypass_request() ) {
+		if ( ! wi_needs_participant_js_protection() ) {
 			return $exclude;
 		}
 
@@ -258,13 +337,443 @@ if ( ! function_exists( 'wi_autoptimize_js_excludes' ) ) {
 add_filter( 'autoptimize_filter_js_exclude', 'wi_autoptimize_js_excludes' );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 7. Breeze (Cloudways) and SG Optimizer and W3 Total Cache
+// 7. Jetpack Boost — exclude WI JS from "Defer non-essential JavaScript"
+//    (render-blocking-js). Boost moves every non-excluded <script> tag out of
+//    its original position to just before the closing tag of its own output
+//    chunk. Measured 2026-07-31 on WordPress.com Atomic staging with every
+//    Boost module active: the registration submit button (#optinBTN, bound via
+//    a delegated jQuery handler in registration-page.js) did not respond to
+//    the participant's first real click — zero network request fired — while
+//    a script-triggered click on the same loaded page worked immediately.
+//    Second and third real clicks were inconsistent. Boost ships an official
+//    exclusion filter for exactly this (see class-render-blocking-js.php,
+//    `jetpack_boost_render_blocking_js_exclude_handles`), the same mechanism
+//    already used for `wp-emoji-settings` in Boost core. Excluding WI's
+//    participant script handles here keeps their original render order and
+//    removes this failure mode without touching any other Boost feature
+//    (critical CSS, image CDN, minify, etc. all stay on).
+// ─────────────────────────────────────────────────────────────────────────────
+
+if ( ! function_exists( 'wi_jetpack_boost_js_exclude_handles' ) ) {
+	/**
+	 * Excludes WI participant script handles from Jetpack Boost's
+	 * render-blocking-js (Defer non-essential JavaScript) reordering.
+	 *
+	 * @param array $handles Existing excluded script handles.
+	 * @return array
+	 */
+	function wi_jetpack_boost_js_exclude_handles( $handles ) {
+		if ( ! wi_needs_participant_js_protection() ) {
+			return $handles;
+		}
+
+		return array_values( array_unique( array_merge( $handles, wi_participant_js_handles() ) ) );
+	}
+}
+add_filter( 'jetpack_boost_render_blocking_js_exclude_handles', 'wi_jetpack_boost_js_exclude_handles' );
+
+if ( ! function_exists( 'wi_participant_js_handles' ) ) {
+	/**
+	 * WI participant script handles that must keep their registered order.
+	 *
+	 * Shared by the Boost defer and Boost concatenate exclusions below.
+	 *
+	 * = union of two sources =
+	 * 1. A fixed floor of today's known participant handles — reliable on the
+	 *    EARLY Boost minify-option path, which reads get_option() before
+	 *    wp_enqueue_scripts and therefore sees an empty registry.
+	 * 2. Every WI-namespaced handle (webinarignition* / wi_* / wi-*) currently in
+	 *    the registry — so a newly registered WI handle is picked up on the DEFER
+	 *    path (which runs during script printing, registry populated) without ever
+	 *    touching this list again. The previous hand list said 'video-js' while the
+	 *    real handle is 'webinarignition_video_js' — that one mismatch silently
+	 *    killed the CTA video player on a customer registration page (Measured
+	 *    2026-08-14 on Campfire).
+	 *
+	 * = minus defer-safe exceptions =
+	 * Handles that leave the protected set on purpose (P236 slimming). Removing
+	 * a handle here drops data-no-defer from its <script> tag
+	 * (class-frontend-scripts.php add_data_jetpack_boost_tag) and lets
+	 * Boost/LiteSpeed defer it. Deferring moves a script to after DOM parse but
+	 * BEFORE DOMContentLoaded, so only scripts that no parse-time code
+	 * references may qualify. Verified by static analysis on 2026-08-14 +
+	 * participant smoke:
+	 *   - webinarignition_intlTelInput_js: v29 build (2026-09-07) only *defines*
+	 *     window.intlTelInput when it executes; frontend.js calls it from a
+	 *     DOMContentLoaded handler, and deferred scripts run before DOMContentLoaded,
+	 *     so deferring stays order-safe. (0.9.13 used a window.load jQuery init.)
+	 *   - webinarignition_polling_js / webinarignition_updater_js: jQuery plugins
+	 *     (.PeriodicalUpdater / .Updater) never invoked anywhere in the plugin —
+	 *     the live room uses the Node relay + fetch polling instead.
+	 *   - wi-funnel-events: analytics beacon that boots on DOMContentLoaded.
+	 * LiteSpeed/Rocket/Autoptimize keep their own substring excludes
+	 * (plugins/webinarignition-premium/) so those hosts still load every WI
+	 * script immediately — a conservative choice, since LiteSpeed's JS *delay*
+	 * module would otherwise race intlTelInput against frontend.js's load hook.
+	 *
+	 * @return array
+	 */
+	function wi_participant_js_handles() {
+		// Fixed floor (early minify path + core handles). New WI handles do NOT need
+		// to be added here — the registry scan below picks them up on the defer path.
+		$floor = array(
+			'jquery',
+			'jquery-core',
+			'jquery-migrate',
+			'moment',
+			'webinarignition_luxon_js',
+			'wi_evergreen_dates_js',
+			'webinarignition_registration_js',
+			'webinarignition_webinar_modern_js',
+			'webinarignition_frontend_js',
+			'webinarignition_after_footer_js',
+			'webinarignition_before_footer_js',
+			'webinarignition_cookie_js',
+			'webinarignition_js_utils',
+			'webinarignition_webinar_data_after_js',
+			'webinarignition_intlTelInput_js',
+			'webinarignition_polling_js',
+			'wi_registrant_tz_js',
+			'wi_event_countdown_js',
+			'webinarignition_webinar_shared_js',
+			'webinarignition_updater_js',
+			'webinarignition_webinar_cta_js',
+			'webinarignition_webinar_cta_live_frontend_js',
+			'webinarignition_backup_js',
+			'webinarignition-frontend',
+			'webinarignition-frontend-js',
+			'webinarignition-auto-register',
+			'webinarignition_video_js',
+		);
+
+		$from_registry = array();
+		if ( function_exists( 'wp_scripts' ) ) {
+			$wp_scripts = wp_scripts();
+			if ( $wp_scripts instanceof WP_Scripts && ! empty( $wp_scripts->registered ) ) {
+				foreach ( array_keys( $wp_scripts->registered ) as $handle ) {
+					$handle = (string) $handle;
+					if ( 0 === strpos( $handle, 'webinarignition' ) || 0 === strpos( $handle, 'wi_' ) || 0 === strpos( $handle, 'wi-' ) ) {
+						$from_registry[] = $handle;
+					}
+				}
+			}
+		}
+
+		$defer_safe = array(
+			'webinarignition_intlTelInput_js',
+			'webinarignition_polling_js',
+			'webinarignition_updater_js',
+			'wi-funnel-events',
+		);
+
+		return array_values( array_diff( array_unique( array_merge( $floor, $from_registry ) ), $defer_safe ) );
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7b. Jetpack Boost — the same protection for WI's inline data blocks
+//     Boost's exclusion above runs on `script_loader_tag`, so it only reaches
+//     the <script src> tag (plus its before/after inline parts). The separate
+//     block that wp_localize_script() prints — `<script id="…-js-extra">var
+//     webinarData = {…}</script>` — never passes that filter, so Boost moves it
+//     to just before </body>, behind the file that reads it.
+//     Measured 2026-08-13 on a customer thank-you page (Boost 4.x, all modules
+//     on): after-footer.js and its `-js-before` block carried
+//     data-jetpack-boost="ignore" and stayed in place, `…-js-extra` did not and
+//     was moved 3 KB down. after-footer.js reads webinarData at the top of its
+//     third IIFE, so the participant got `ReferenceError: webinarData is not
+//     defined` and every later block in that file — thank-you countdown, live
+//     join reveal, status polling — never ran. Same page with Boost off: order
+//     correct, countdown running.
+//     Boost skips any script carrying its ignore attribute, so WI marks its own
+//     inline blocks with it. The attribute is inert for every other visitor.
+// ─────────────────────────────────────────────────────────────────────────────
+
+if ( ! function_exists( 'wi_jetpack_boost_ignore_inline_attributes' ) ) {
+	/**
+	 * Marks WI inline script blocks so Jetpack Boost leaves them where WP put them.
+	 *
+	 * @param array $attributes Attributes for the inline <script> tag.
+	 * @return array
+	 */
+	function wi_jetpack_boost_ignore_inline_attributes( $attributes ) {
+		if ( ! defined( 'JETPACK_BOOST_VERSION' ) || ! wi_needs_participant_js_protection() ) {
+			return $attributes;
+		}
+
+		$id = isset( $attributes['id'] ) ? (string) $attributes['id'] : '';
+		if ( '' === $id ) {
+			return $attributes;
+		}
+
+		// WI handles only: webinarignition_*, webinarignition-*, wi_*, wi-*.
+		if ( 0 !== strpos( $id, 'webinarignition' ) && 0 !== strpos( $id, 'wi_' ) && 0 !== strpos( $id, 'wi-' ) ) {
+			return $attributes;
+		}
+
+		$ignore_attribute = apply_filters( 'jetpack_boost_render_blocking_js_ignore_attribute', 'data-jetpack-boost' );
+		if ( ! is_string( $ignore_attribute ) || '' === $ignore_attribute ) {
+			return $attributes;
+		}
+
+		$attributes[ $ignore_attribute ] = 'ignore';
+
+		return $attributes;
+	}
+}
+add_filter( 'wp_inline_script_attributes', 'wi_jetpack_boost_ignore_inline_attributes' );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7b-2. The same protection on WordPress below 6.4, where 7b cannot reach
+//     The plugin header promises `Requires at least: 6.1`. On 6.1, 6.2 and 6.3
+//     WP_Scripts does not route WI's inline data through the filter 7b hangs on,
+//     so on those versions webinarData stayed unmarked and Boost moved it behind
+//     the file that reads it — thank-you countdown, live join and status polling
+//     all dead. Read in the official wordpress-develop branches 2026-08-13:
+//
+//       WP    `-js-extra` (wp_localize_script)   `-js-before` (wp_add_inline_script)
+//       6.1   printf(), no filter                printf(), no filter
+//       6.2   printf(), no filter                printf(), no filter
+//       6.3   printf(), no filter                wp_get_inline_script_tag() → 7b works
+//       6.4   wp_print_inline_script_tag() → 7b works
+//
+//     So on 6.1–6.3 WI prints the block itself through wp_get_inline_script_tag()
+//     (core since 5.7, and it has applied `wp_inline_script_attributes` since
+//     5.7) — that is the one path which carries the attribute on every version
+//     the plugin supports. Data and `before` are emitted together in a single
+//     block so their order stays exactly as WordPress would have printed it:
+//     localized data first, then the before snippets, then the file.
+//     From 6.4 up this does nothing at all — core reaches 7b on its own.
+// ─────────────────────────────────────────────────────────────────────────────
+
+if ( ! function_exists( 'wi_boost_legacy_inline_is_wi_handle' ) ) {
+	/**
+	 * Same handle rule as wi_jetpack_boost_ignore_inline_attributes() in 7b —
+	 * kept in one place so the two never drift apart.
+	 *
+	 * @param string $handle Script handle.
+	 * @return bool
+	 */
+	function wi_boost_legacy_inline_is_wi_handle( $handle ) {
+		$handle = (string) $handle;
+
+		return 0 === strpos( $handle, 'webinarignition' ) || 0 === strpos( $handle, 'wi_' ) || 0 === strpos( $handle, 'wi-' );
+	}
+}
+
+if ( ! function_exists( 'wi_boost_legacy_inline_applies' ) ) {
+	/**
+	 * Only where the gap actually exists: Boost active, a WI participant surface,
+	 * and a WordPress older than 6.4.
+	 *
+	 * @return bool
+	 */
+	function wi_boost_legacy_inline_applies() {
+		if ( ! defined( 'JETPACK_BOOST_VERSION' ) ) {
+			return false;
+		}
+
+		if ( version_compare( get_bloginfo( 'version' ), '6.4', '>=' ) ) {
+			return false;
+		}
+
+		return wi_needs_participant_js_protection();
+	}
+}
+
+if ( ! function_exists( 'wi_boost_legacy_inline_take_over' ) ) {
+	/**
+	 * Takes WI's inline blocks out of WP_Scripts so WI can print them itself.
+	 *
+	 * Only handles with a real `src` are taken over — those are the ones whose
+	 * `script_loader_tag` is guaranteed to run, so nothing can be swallowed.
+	 *
+	 * @param array $to_do Handles WP is about to print.
+	 * @return array Unchanged.
+	 */
+	function wi_boost_legacy_inline_take_over( $to_do ) {
+		if ( ! is_array( $to_do ) || empty( $to_do ) || ! wi_boost_legacy_inline_applies() ) {
+			return $to_do;
+		}
+
+		$scripts = wp_scripts();
+
+		foreach ( $to_do as $handle ) {
+			if ( ! wi_boost_legacy_inline_is_wi_handle( $handle ) ) {
+				continue;
+			}
+
+			if ( empty( $scripts->registered[ $handle ] ) || empty( $scripts->registered[ $handle ]->src ) ) {
+				continue;
+			}
+
+			$data   = $scripts->get_data( $handle, 'data' );
+			$before = $scripts->get_data( $handle, 'before' );
+
+			$parts = array();
+			if ( is_string( $data ) && '' !== trim( $data ) ) {
+				$parts[] = $data;
+			}
+			if ( is_array( $before ) ) {
+				foreach ( $before as $snippet ) {
+					if ( is_string( $snippet ) && '' !== trim( $snippet ) ) {
+						$parts[] = $snippet;
+					}
+				}
+			}
+
+			if ( empty( $parts ) ) {
+				continue;
+			}
+
+			$GLOBALS['wi_boost_legacy_inline'][ $handle ] = implode( "\n", $parts );
+
+			$scripts->add_data( $handle, 'data', '' );
+			$scripts->add_data( $handle, 'before', array() );
+		}
+
+		return $to_do;
+	}
+}
+add_filter( 'print_scripts_array', 'wi_boost_legacy_inline_take_over' );
+
+if ( ! function_exists( 'wi_boost_legacy_inline_print' ) ) {
+	/**
+	 * Prints the taken-over block right in front of the file that reads it,
+	 * through the one core helper that carries the ignore attribute on 6.1+.
+	 *
+	 * @param string $tag    The `<script src>` tag.
+	 * @param string $handle Script handle.
+	 * @return string
+	 */
+	function wi_boost_legacy_inline_print( $tag, $handle ) {
+		if ( empty( $GLOBALS['wi_boost_legacy_inline'][ $handle ] ) ) {
+			return $tag;
+		}
+
+		$js = $GLOBALS['wi_boost_legacy_inline'][ $handle ];
+		unset( $GLOBALS['wi_boost_legacy_inline'][ $handle ] );
+
+		return wp_get_inline_script_tag( $js, array( 'id' => $handle . '-js-before' ) ) . $tag;
+	}
+}
+add_filter( 'script_loader_tag', 'wi_boost_legacy_inline_print', 10, 2 );
+
+if ( ! function_exists( 'wi_boost_legacy_inline_concat_gate' ) ) {
+	/**
+	 * Keeps WI handles out of Boost's bundles for as long as 7b-2 holds their inline data.
+	 *
+	 * 7b-2 hands the block back only through `script_loader_tag` — and Boost applies that filter
+	 * solely when a bundle contains exactly one handle (class-concatenate-js.php). Boost has its
+	 * own brake against bundling a script that carries inline content, but that brake reads
+	 * `before`, which 7b-2 has already emptied by then: `print_scripts_array` runs inside
+	 * all_deps(), ahead of Boost's do_items() loop. So WI removes the very signal Boost would
+	 * have stopped on. A WI handle in a multi-handle bundle then never sees `script_loader_tag`
+	 * and its data is never printed at all.
+	 *
+	 * Which handles this actually reaches — counted 2026-08-14, not assumed. 7c already feeds the
+	 * 30 handles of wi_participant_js_handles() into Boost's own exclude list, and Boost compares
+	 * that list against the handle before it ever bundles, so those are safe either way. But 7b-2
+	 * takes over by PREFIX (webinarignition / wi_ / wi-), which matches 52 handles. The gap is the
+	 * 22 that no list covers. Three of them carry an inline block AND a real src, so the take-over
+	 * grabs them and nothing hands them back:
+	 *   - wi-hms-live                          100ms room config, explicitly 'before'
+	 *   - webinarignition_stripe_js            Stripe.setPublishableKey() — paid webinars
+	 *   - webinarignition_auto_video_inline_js evergreen auto-video config
+	 * Not webinarignition_registration_js: that one IS on 7c's list. Anyone widening this later
+	 * should fix the prefix/list mismatch, not add names to a hand-maintained list — that drift is
+	 * what created the gap (see the #A2141 note in wi_participant_js_handles()).
+	 *
+	 * This does NOT undo #A2142. It bites only where wi_boost_legacy_inline_applies() is true —
+	 * Boost active AND WordPress below 6.4 AND a participant surface. Everywhere else WI scripts
+	 * keep being concatenated exactly as they have since #A2142.
+	 *
+	 * @param bool   $do_concat Whether the optimizer may concatenate this handle.
+	 * @param string $handle    Script handle.
+	 * @return bool
+	 */
+	function wi_boost_legacy_inline_concat_gate( $do_concat, $handle = '' ) {
+		if ( wi_boost_legacy_inline_applies() && wi_boost_legacy_inline_is_wi_handle( $handle ) ) {
+			return false;
+		}
+
+		return $do_concat;
+	}
+}
+add_filter( 'js_do_concat', 'wi_boost_legacy_inline_concat_gate', 10, 2 );
+
+if ( ! function_exists( 'wi_boost_legacy_inline_print_leftovers' ) ) {
+	/**
+	 * Safety net: print whatever 7b-2 took over and never got to hand back.
+	 *
+	 * The gate above keeps Boost from swallowing the tag, but a different optimizer may bypass
+	 * `script_loader_tag` altogether. Without this the data would be gone without a trace.
+	 * Printing it here gives up the original order — the block no longer sits in front of the
+	 * file that reads it. That is deliberate: data late beats data lost, and this is the
+	 * exception, not the normal path. Runs after _wp_footer_scripts() printed the footer queue.
+	 */
+	function wi_boost_legacy_inline_print_leftovers() {
+		if ( empty( $GLOBALS['wi_boost_legacy_inline'] ) || ! is_array( $GLOBALS['wi_boost_legacy_inline'] ) ) {
+			return;
+		}
+
+		$leftovers = $GLOBALS['wi_boost_legacy_inline'];
+		unset( $GLOBALS['wi_boost_legacy_inline'] );
+
+		foreach ( $leftovers as $handle => $js ) {
+			if ( ! is_string( $js ) || '' === trim( $js ) ) {
+				continue;
+			}
+
+			echo wp_get_inline_script_tag( $js, array( 'id' => $handle . '-js-before' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+	}
+}
+add_action( 'wp_print_footer_scripts', 'wi_boost_legacy_inline_print_leftovers', PHP_INT_MAX );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7c. Jetpack Boost — keep WI scripts out of the concatenated JS bundles
+//     Boost's "Concatenate JS" writes its bundles as <script type="module">,
+//     which the browser defers: the bundle runs after every classic <script> on
+//     the page. Measured on the same thank-you page (2026-08-13): cookie.js had
+//     been merged into a module bundle while after-footer.js stayed a classic
+//     tag, so after-footer.js ran first and died on `$.cookie is not a
+//     function`. Boost reads its exclusion list through get_option(), so the
+//     handles can be supplied in code — the host does not have to type them
+//     into the Boost settings, and a host who has already typed their own keeps
+//     them (this merges, never replaces).
+// ─────────────────────────────────────────────────────────────────────────────
+
+if ( ! function_exists( 'wi_jetpack_boost_minify_js_excludes' ) ) {
+	/**
+	 * Adds WI participant handles to Jetpack Boost's JS concatenate exclusions.
+	 *
+	 * @param mixed $excludes Stored (or default) exclude list.
+	 * @return array
+	 */
+	function wi_jetpack_boost_minify_js_excludes( $excludes ) {
+		if ( ! wi_needs_participant_js_protection() ) {
+			return $excludes;
+		}
+
+		if ( ! is_array( $excludes ) ) {
+			$excludes = array();
+		}
+
+		return array_values( array_unique( array_merge( $excludes, wi_participant_js_handles() ) ) );
+	}
+}
+add_filter( 'option_jetpack_boost_ds_minify_js_excludes', 'wi_jetpack_boost_minify_js_excludes' );
+add_filter( 'default_option_jetpack_boost_ds_minify_js_excludes', 'wi_jetpack_boost_minify_js_excludes' );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 8. Breeze (Cloudways) and SG Optimizer and W3 Total Cache
 //    All three respect nocache_headers() + DONOTCACHEPAGE — both set in section 2.
 //    No additional hooks needed.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 8. Extra cache purge hooks — extends wi-asset-version.php via its action
+// 9. Extra cache purge hooks — extends wi-asset-version.php via its action
 // ─────────────────────────────────────────────────────────────────────────────
 
 if ( ! function_exists( 'wi_cache_compat_extra_purge' ) ) {
@@ -294,10 +803,220 @@ if ( ! function_exists( 'wi_cache_compat_extra_purge' ) ) {
 			wpfc_clear_all_cache( true );
 		}
 
-		// Cache Enabler.
-		if ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+		// Cache Enabler. Its full purge walks every cached URL through url_to_postid(),
+		// which dereferences $wp_rewrite. That global only exists from 'init' on, so a purge
+		// triggered earlier (plugins_loaded) fatals the whole site — measured 2026-09-10 on
+		// befreiedeinpotential.com. Guard the precondition, not the symptom.
+		if (
+			has_action( 'cache_enabler_clear_complete_cache' )
+			&& did_action( 'init' )
+			&& isset( $GLOBALS['wp_rewrite'] )
+			&& is_object( $GLOBALS['wp_rewrite'] )
+		) {
 			do_action( 'cache_enabler_clear_complete_cache' );
 		}
 	}
 }
 add_action( 'wi_version_change_cache_purge', 'wi_cache_compat_extra_purge' );
+
+/**
+ * #A2141 — Speed plugins must not touch WI's interactive scripts.
+ *
+ * Measured on a customer site on 2026-08-13: Jetpack Boost's JS concatenation swallowed
+ * inc/lp/js/webinar-shared.js (the ONLY file carrying the Q&A/chat submit handler) and the
+ * WordPress TinyMCE stack. The result was silent: the markup rendered, the button existed, the
+ * console showed no error — clicking simply did nothing, and the CTA editor stayed blank.
+ *
+ * A per-site exclusion list does not scale; every WI customer running an optimizer hits this.
+ * So WI excludes its own scripts through each optimizer's documented hook.
+ *
+ * @since 4.18.x
+ */
+if ( ! function_exists( 'wi_asset_optimizer_protected_handles' ) ) {
+	/**
+	 * Script handles that must stay standalone: never concatenated, minified, deferred or delayed.
+	 *
+	 * @return string[]
+	 */
+	function wi_asset_optimizer_protected_handles() {
+		// Kept as short as it can honestly be. Everything on this list has a measured reason to be
+		// here; nothing is here "to be safe".
+		//
+		// TinyMCE resolves its own plugins, themes and skins by relative path while it starts up.
+		// Concatenated into a bundle under a different directory, those lookups miss and the editor
+		// never appears — measured in the live console on 2026-08-13: no wp-tinymce delivered at
+		// all, the CTA field showed its text for a blink and went blank.
+		//
+		// The jQuery UI chain is deliberately NOT here. It was only ever missing because WI's own
+		// asset guard deregistered it (#A2141); with that repaired it concatenates like any other
+		// core script.
+		$handles = array(
+			'wp-tinymce',
+			'wp-tinymce-root',
+			'editor',
+			'quicktags',
+			'wplink',
+		);
+
+		return (array) apply_filters( 'wi_asset_optimizer_protected_handles', $handles );
+	}
+}
+
+if ( ! function_exists( 'wi_asset_optimizer_is_protected_handle' ) ) {
+	/**
+	 * Every WI-owned handle is protected, plus the core handles above.
+	 *
+	 * @param string $handle Script handle.
+	 * @return bool
+	 */
+	function wi_asset_optimizer_is_protected_handle( $handle ) {
+		$handle = (string) $handle;
+		if ( '' === $handle ) {
+			return false;
+		}
+
+		// WI's own scripts are deliberately NOT protected here.
+		//
+		// Measured on a customer site on 2026-08-13 with Jetpack Boost fully on and the protection
+		// switched off: inc/lp/js/webinar-shared.js was concatenated, delivered and its click
+		// handler worked. The files end with a semicolon, use no document.write and no
+		// document.currentScript — there is nothing about them that concatenation could break.
+		//
+		// The chat only ever died because WI deleted a core dependency of its own (see
+		// inc/wi-asset-guard.php, #A2141). Excluding WI's scripts on top of that fix would trade
+		// speed for nothing. Deferring and delaying are a different story — those reorder execution
+		// and are still excluded further up in this file.
+		//
+		// Only the editor stack stays protected: TinyMCE resolves its plugins and themes by
+		// relative path at runtime, so a concatenated bundle cannot find them. Measured the same
+		// day: the console delivered no wp-tinymce at all until it was excluded.
+		if ( ! in_array( $handle, wi_asset_optimizer_protected_handles(), true ) ) {
+			return false;
+		}
+
+		$wi_surface = function_exists( 'wi_needs_participant_js_protection' ) && wi_needs_participant_js_protection();
+		if ( ! $wi_surface && function_exists( 'wi_console_is_request' ) ) {
+			$wi_surface = wi_console_is_request();
+		}
+
+		return (bool) $wi_surface;
+	}
+}
+
+if ( ! function_exists( 'wi_asset_optimizer_register_compat' ) ) {
+	/**
+	 * Hook the exclusion mechanism of each known optimizer.
+	 *
+	 * Every filter below is the plugin's own documented extension point, so a filter that never
+	 * fires simply costs nothing.
+	 */
+	function wi_asset_optimizer_register_compat() {
+		// Jetpack Boost / page-optimize / WordPress.com — per-handle concatenation gate.
+		// Boost itself uses this exact filter for its Beaver Builder compatibility.
+		add_filter(
+			'js_do_concat',
+			function ( $do_concat, $handle = '' ) {
+				return wi_asset_optimizer_is_protected_handle( $handle ) ? false : $do_concat;
+			},
+			10,
+			2
+		);
+
+		// Same gate for stylesheets. WI's CSS references its own font/ and images/ folders with
+		// relative url() paths; concatenating it into /boost-cache/static/<hash>.min.css moves the
+		// base path and can silently drop icons and fonts. Until now the only protection was a
+		// hand-typed exclusion list per site, which no customer will ever discover on their own.
+		add_filter(
+			'css_do_concat',
+			function ( $do_concat, $handle = '' ) {
+				return wi_asset_optimizer_is_protected_handle( $handle ) ? false : $do_concat;
+			},
+			10,
+			2
+		);
+
+		// Jetpack Boost "defer render-blocking JS" and Autoptimize are already hooked further up
+		// in this file (wi_jetpack_boost_js_exclude_handles / wi_autoptimize_js_excludes). Those
+		// run behind wi_needs_participant_js_protection(), which is correct for the participant
+		// surfaces but does not cover the host console — so the editor handles are added here too.
+		add_filter(
+			'jetpack_boost_render_blocking_js_exclude_handles',
+			function ( $handles ) {
+				return array_values( array_unique( array_merge( (array) $handles, wi_asset_optimizer_protected_handles() ) ) );
+			}
+		);
+
+		// Path fragments for optimizers that match on the file URL instead of the handle.
+		$wi_path_fragments = array(
+			'webinarignition-premium/inc/lp/js/',
+			'webinarignition-premium/assets/',
+			'webinar-ignition/inc/lp/js/',
+			'webinar-ignition/assets/',
+			'wp-includes/js/tinymce/',
+		);
+
+		// Deferring and delaying are excluded everywhere below, because both move execution out of
+		// the registered order — the one thing WI's scripts genuinely depend on. Minifying and
+		// combining are otherwise left alone: measured as harmless for WI's files, and excluding
+		// them would cost speed for no gain.
+		// One exception, Breeze: its exclusion list is read by ismergeable() too
+		// (breeze-minification-scripts.php:1210), so the entries above also keep WI's files out of
+		// Breeze' concatenated bundle and out of its move-to-last pass. That is conservative rather
+		// than free — but it is the same list Breeze itself uses for both jobs, not a second lever.
+
+		// WP Rocket — delay and defer only.
+		foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_defer_js' ) as $wi_rocket_filter ) {
+			add_filter(
+				$wi_rocket_filter,
+				function ( $excluded ) use ( $wi_path_fragments ) {
+					return array_values( array_unique( array_merge( (array) $excluded, $wi_path_fragments ) ) );
+				}
+			);
+		}
+
+		// LiteSpeed Cache — defer/delay exclusion by URL fragment.
+		foreach ( array( 'litespeed_optm_js_defer_exc', 'litespeed_optm_js_delay_exc' ) as $wi_ls_filter ) {
+			add_filter(
+				$wi_ls_filter,
+				function ( $excluded ) use ( $wi_path_fragments ) {
+					return array_values( array_unique( array_merge( (array) $excluded, $wi_path_fragments ) ) );
+				}
+			);
+		}
+
+		// Perfmatters — delay JS exclusion.
+		add_filter(
+			'perfmatters_delay_js_exclusions',
+			function ( $excluded ) use ( $wi_path_fragments ) {
+				return array_values( array_unique( array_merge( (array) $excluded, $wi_path_fragments ) ) );
+			}
+		);
+
+		// Breeze (Cloudways) — "never merge or move this script" list. Read from the installed
+		// Breeze on 2026-08-13 (inc/minification/breeze-minification-scripts.php): array in,
+		// array out (line 257), and every entry is matched with strpos() against the whole
+		// <script> tag (line 1210), so URL fragments are the right shape.
+		//
+		// The name used here until now, breeze_delay_js_exclude, does not exist anywhere in
+		// Breeze — the filter never fired, on the very host WI itself runs on.
+		add_filter(
+			'breeze_js_dontmove',
+			function ( $excluded ) use ( $wi_path_fragments ) {
+				return array_values( array_unique( array_merge( (array) $excluded, $wi_path_fragments ) ) );
+			}
+		);
+
+		// Breeze's own exclusion setting is a COMMA-SEPARATED STRING, not an array: right after
+		// this filter Breeze runs explode( ',', $excludeJS ) and merges the result into dontmove
+		// (lines 263-266). Handing it an array is a fatal on PHP 8, so this one merges as text.
+		add_filter(
+			'breeze_filter_js_exclude',
+			function ( $excluded ) use ( $wi_path_fragments ) {
+				$existing = array_filter( array_map( 'trim', explode( ',', (string) $excluded ) ), 'strlen' );
+
+				return implode( ',', array_values( array_unique( array_merge( $existing, $wi_path_fragments ) ) ) );
+			}
+		);
+	}
+	add_action( 'init', 'wi_asset_optimizer_register_compat', 1 );
+}

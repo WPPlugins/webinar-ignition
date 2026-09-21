@@ -41,7 +41,7 @@ if ( ! function_exists( 'wi_perf_admin_notice_maybe_show' ) ) {
 		if ( get_option( 'jetpack_boost_status_cloud-css', '0' ) ) {
 			$issues[] = sprintf(
 				/* translators: %s: link to Jetpack Boost settings */
-				__( '<strong>Jetpack Boost — Cloud CSS</strong> is enabled and adds ~1–2 synchronous HTTP calls per page load. <a href="%s">Disable Cloud CSS in Jetpack Boost settings</a> to reclaim 1–2 s per page.', 'webinar-ignition' ),
+				__( '<strong>Jetpack Boost. Cloud CSS</strong> is enabled and adds ~1–2 synchronous HTTP calls per page load. <a href="%s">Disable Cloud CSS in Jetpack Boost settings</a> to reclaim 1–2 s per page.', 'webinar-ignition' ),
 				esc_url( admin_url( 'admin.php?page=jetpack-boost' ) )
 			);
 		}
@@ -57,7 +57,7 @@ if ( ! function_exists( 'wi_perf_admin_notice_maybe_show' ) ) {
 
 		$dismiss_url = wp_nonce_url( add_query_arg( 'wi_perf_notice_dismiss', '1' ), 'wi_perf_notice_dismiss' );
 		echo '<div class="notice notice-warning is-dismissible" style="padding-bottom:8px">';
-		echo '<p><strong>' . esc_html__( 'WebinarIgnition — Performance Tip', 'webinar-ignition' ) . '</strong></p>';
+		echo '<p><strong>' . esc_html__( 'WebinarIgnition: Performance Tip', 'webinar-ignition' ) . '</strong></p>';
 		echo '<ul style="list-style:disc;padding-left:1.5em;margin:0">';
 		foreach ( $issues as $issue ) {
 			echo '<li style="margin-bottom:4px">' . wp_kses_post( $issue ) . '</li>';

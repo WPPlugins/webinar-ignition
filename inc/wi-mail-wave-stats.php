@@ -30,7 +30,11 @@ function wi_mail_wave_sanitize_error( $msg ) {
 	if ( function_exists( 'mb_substr' ) ) {
 		return mb_substr( $msg, 0, 400 );
 	}
-	return substr( $msg, 0, 400 );
+	// AR class, remaining occurrence: this no-mbstring fallback cut BYTES, so a cut landing inside
+	// ä/ö/ü/ß left invalid UTF-8 in an error snippet that is stored and later shown to the host.
+	// wi_agent_safe_cut() keeps the exact same 400-BYTE budget and never splits a character; the
+	// mbstring branch above is untouched, so nothing changes on a host that has mbstring.
+	return function_exists( 'wi_agent_safe_cut' ) ? wi_agent_safe_cut( $msg, 400 ) : substr( $msg, 0, 400 );
 }
 
 /**

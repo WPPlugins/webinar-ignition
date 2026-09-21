@@ -117,8 +117,16 @@ if ( ! function_exists( 'wi_builder_panel_get_i18n_strings' ) ) {
 					'copy'           => __( 'Copy', 'webinar-ignition' ),
 					'copySelection'  => __( 'Copy selection', 'webinar-ignition' ),
 					'copied'         => __( 'Copied', 'webinar-ignition' ),
+					/* translators: %s: next step */
+					'copiedNext'     => __( 'Copied. Next: %s', 'webinar-ignition' ),
 					'preview'        => __( 'Live preview', 'webinar-ignition' ),
-					'surfaceLockedInfo' => __( 'To change the page type, remove all shortcodes of the other type.', 'webinar-ignition' ),
+					'surfaceLockedInfo' => __( 'This page is locked to registration or thank-you for its webinar. The other type cannot be used here.', 'webinar-ignition' ),
+					'campaignLockedLabel' => __( 'Webinar (locked)', 'webinar-ignition' ),
+					'mixedChooseTitle' => __( 'This page mixes registration and thank-you shortcodes.', 'webinar-ignition' ),
+					'mixedChooseBody' => __( 'Choose one. Shortcodes of the other type will be removed from this page.', 'webinar-ignition' ),
+					'mixedChooseReg' => __( 'Keep registration', 'webinar-ignition' ),
+					'mixedChooseTy' => __( 'Keep thank-you', 'webinar-ignition' ),
+					'mixedChooseConfirm' => __( 'Remove the other shortcodes from this page?', 'webinar-ignition' ),
 					'selectWebinar'  => __( 'Webinar', 'webinar-ignition' ),
 					'previewLoading' => __( 'Loading preview…', 'webinar-ignition' ),
 					'previewError'   => __( 'Preview failed. Check the shortcode syntax.', 'webinar-ignition' ),
@@ -132,40 +140,98 @@ if ( ! function_exists( 'wi_builder_panel_get_i18n_strings' ) ) {
 					'setupPickLabel'  => __( 'Choose a page', 'webinar-ignition' ),
 					'setupPickBtn'    => __( 'Use this page', 'webinar-ignition' ),
 					'setupViewPages'  => __( 'View all pages', 'webinar-ignition' ),
+					/* translators: %1$s: current step, %2$s: total steps */
 					'setupProgress'   => __( 'Step %1$s of %2$s', 'webinar-ignition' ),
 					'setupWebinarTitle' => __( 'Step 1: Choose your webinar', 'webinar-ignition' ),
 					'setupWebinarBody'  => __( 'Select which webinar this registration page is for. Shortcodes will use this webinar ID.', 'webinar-ignition' ),
 					'setupWebinarPickBtn' => __( 'Continue with this webinar', 'webinar-ignition' ),
 					'setupWebinarSelectPlaceholder' => __( 'Select a webinar…', 'webinar-ignition' ),
+					'campaignSearchPlaceholder' => __( 'Search by webinar ID or name…', 'webinar-ignition' ),
+					'campaignSearchEmpty' => __( 'No webinars match your search.', 'webinar-ignition' ),
+					'setupWebinarLoading' => __( 'Loading your webinars…', 'webinar-ignition' ),
 					'setupWebinarEmpty' => __( 'No webinars found. Create a webinar first.', 'webinar-ignition' ),
 					'setupWebinarCreateBtn' => __( 'Create a new webinar', 'webinar-ignition' ),
 					'setupPageTitle'  => __( 'Step 2: Create your page', 'webinar-ignition' ),
 					'setupPageBody'   => __( 'Add a page title and click Save draft. You will publish after adding registration shortcodes.', 'webinar-ignition' ),
-					'setupSavedDraft' => __( 'I saved draft — continue', 'webinar-ignition' ),
+					'setupSavedDraft' => __( 'I saved draft, continue', 'webinar-ignition' ),
 					'setupStep1Title' => __( 'Step 3: Open your page builder', 'webinar-ignition' ),
-					'setupStep1Body'  => __( 'On this page, click the page builder button you already use (for example Edit with Elementor). The WI panel stays on the right — click Continue there when you are ready for shortcodes.', 'webinar-ignition' ),
+					'setupStep1Body'  => __( 'On this page, click the page builder button you already use (for example Edit with Elementor). The WI panel stays on the right. Click Continue there when you are ready for shortcodes.', 'webinar-ignition' ),
+					'setupStep1TitleBlock' => __( 'Step 3: Add shortcodes to this page', 'webinar-ignition' ),
+					'setupStep1BodyBlock'  => __( 'You are already in the WordPress editor. Copy the shortcodes below into this page.', 'webinar-ignition' ),
 					'setupStep2Body'  => __( 'When you are in your page builder, click Continue here to show shortcodes you can copy and paste.', 'webinar-ignition' ),
 					'setupBuildTitle' => __( 'Step 4: Build your registration page', 'webinar-ignition' ),
+					'setupBuildTitleTy' => __( 'Step 4: Build your thank-you page', 'webinar-ignition' ),
 					'setupBuildBody'  => __( 'Copy the shortcodes below into your page builder. Add video, registration, and footer blocks. Fill in content and style the page until it looks right.', 'webinar-ignition' ),
-					'setupBuildDoneBtn' => __( 'I finished building — continue', 'webinar-ignition' ),
+					'setupBuildBodyTy'  => __( 'Copy the shortcodes below into your page. Add headline, ticket, countdown, and footer blocks. Style the page until it looks right.', 'webinar-ignition' ),
+					'setupBuildDoneBtn' => __( 'I finished building: continue', 'webinar-ignition' ),
+					'setupBuildNeedShortcodes' => __( 'Add at least one WebinarIgnition shortcode to this page, save, then continue.', 'webinar-ignition' ),
+					'setupLandingTitle' => __( 'More conversions: distraction-free landing?', 'webinar-ignition' ),
+					'setupLandingBody'  => __( 'Hide the site header and menu so visitors focus on register or confirm. Use a minimal WebinarIgnition footer ([webinarignition_footer]).', 'webinar-ignition' ),
+					'setupLandingApplyBtn' => __( 'Use landing template', 'webinar-ignition' ),
+					'setupLandingSkipBtn' => __( 'Keep current template', 'webinar-ignition' ),
+					'setupLandingPreviewBtn' => __( 'Preview page', 'webinar-ignition' ),
+					'setupLandingCompareLeft' => __( 'With menu & footer', 'webinar-ignition' ),
+					'setupLandingCompareRight' => __( 'Header off · converting', 'webinar-ignition' ),
+					'setupLandingApplied' => __( 'Template applied. Preview, then continue to publish.', 'webinar-ignition' ),
+					'setupLandingSaveFailed' => __( 'Could not save the page template. Click Save, then try again.', 'webinar-ignition' ),
+					'landingMakeBtn'    => __( 'WI Landing Page Template', 'webinar-ignition' ),
+					'landingRestoreBtn' => __( 'Restore WP default page template', 'webinar-ignition' ),
+					'setupPbChromeTitle' => __( 'More conversions: hide the site header', 'webinar-ignition' ),
+					'setupPbChromeBody'  => __( 'On registration and thank-you pages, a clean landing layout converts better. In your page builder, choose a blank or canvas template (or turn off header and theme footer). Keep a minimal footer with the WebinarIgnition footer shortcode below.', 'webinar-ignition' ),
+					'setupPbChromeHint'  => __( 'Tip: Elementor Canvas, Thrive blank, Divi blank, Oxygen / OP landing, WPBakery full width - same idea.', 'webinar-ignition' ),
+					'setupPbChromeContinue' => __( 'I set a blank / no-header layout - continue', 'webinar-ignition' ),
+					'setupPbChromeSkip' => __( 'Keep my theme header for now', 'webinar-ignition' ),
 					'setupPublishTitle' => __( 'Step 5: Publish your registration page', 'webinar-ignition' ),
+					'setupPublishTitleTy' => __( 'Step 5: Publish your thank-you page', 'webinar-ignition' ),
 					'setupPublishBody'  => __( 'Publish this page so visitors can register. Without a published registration page your webinar cannot accept sign-ups.', 'webinar-ignition' ),
+					'setupPublishBodyTy'  => __( 'Publish this page so confirmed registrants see your thank-you screen after sign-up.', 'webinar-ignition' ),
+					'setupPublishNow'   => __( 'Publish now', 'webinar-ignition' ),
+					'setupPublishBuilderHint' => __( 'Page builders usually only Save a draft. Click "Publish now" here to make this page live for visitors.', 'webinar-ignition' ),
+					'setupPublishFailed' => __( 'Could not publish this page. Check that you can publish pages, then try again.', 'webinar-ignition' ),
 					'setupOpenNewPage'  => __( 'Add new page', 'webinar-ignition' ),
 					'setupOpenEditPage' => __( 'Open page to publish', 'webinar-ignition' ),
-					'setupRefresh'      => __( 'I published — continue', 'webinar-ignition' ),
+					'setupRefresh'      => __( 'I published: continue', 'webinar-ignition' ),
 					'setupDashboardBtn' => __( 'Open webinar dashboard', 'webinar-ignition' ),
 					'setupBackBtn'    => __( 'Back', 'webinar-ignition' ),
+					'setupGoBackBtn'  => __( 'Go back', 'webinar-ignition' ),
 					'setupContinue'   => __( 'Continue', 'webinar-ignition' ),
-					'setupSkipWizard' => __( 'Skip wizard — show shortcodes only', 'webinar-ignition' ),
+					'setupSkipWizard' => __( 'Skip wizard: show shortcodes only', 'webinar-ignition' ),
 					'setupCompleteTitle' => __( 'Your registration page is ready', 'webinar-ignition' ),
-					'setupCompleteBody'  => __( 'Preview your page, attach it to the webinar on that preview, then open webinar settings.', 'webinar-ignition' ),
+					'setupCompleteTitleTy' => __( 'Your thank-you page is ready', 'webinar-ignition' ),
+					'setupCompleteBody'  => __( 'Open your page in a new tab and link it to your webinar there. Then continue to the setup checklist.', 'webinar-ignition' ),
+					'setupCompleteBodyTy' => __( 'Open your thank-you page in a new tab and link it to your webinar there. Then continue to the setup checklist.', 'webinar-ignition' ),
 					'setupViewPage'   => __( 'View published page', 'webinar-ignition' ),
-					'setupOpenRegPage' => __( 'Check registration page', 'webinar-ignition' ),
+					'setupOpenRegPage' => __( 'Open registration page', 'webinar-ignition' ),
+					'setupOpenTyPage' => __( 'Open thank-you page', 'webinar-ignition' ),
 					'setupAttachRegPage' => __( 'Attach page to webinar', 'webinar-ignition' ),
-					'setupAttachRegPageHint' => __( 'On the preview, use the WebinarIgnition box: Link to campaign, or Link and set as default. You choose which option fits.', 'webinar-ignition' ),
+					'setupAttachTyPage' => __( 'Link thank-you page to webinar', 'webinar-ignition' ),
+					'setupLinkThisPage' => __( 'Link this page', 'webinar-ignition' ),
+					'setupLinkThisPageFailed' => __( 'Could not link this page. Try again, or use the WebinarIgnition box on the published page.', 'webinar-ignition' ),
+					'setupAttachRegPageHint' => __( 'Click "Link this page" here, or open the page and use the WebinarIgnition box: Link to campaign.', 'webinar-ignition' ),
+					'setupAttachTyPageHint' => __( 'Click "Link this page" here, or open the page and use the WebinarIgnition box: Link & set as thank-you page.', 'webinar-ignition' ),
 					'setupOpenSettings' => __( 'Open webinar settings', 'webinar-ignition' ),
-					'setupWizardClosed' => __( 'Wizard completed — nice work! Your custom registration page is ready.', 'webinar-ignition' ),
+					'setupNextChecklist' => __( 'Next: Setup checklist', 'webinar-ignition' ),
+					'setupChecklistLockedHint' => __( 'Link your page first (step 2) to unlock.', 'webinar-ignition' ),
+					'setupWizardClosed' => __( 'Wizard completed: nice work! Your custom registration page is ready.', 'webinar-ignition' ),
+					'setupWizardClosedTy' => __( 'Wizard completed: nice work! Your custom thank-you page is ready.', 'webinar-ignition' ),
 					'setupWizardClosing' => __( 'Finish the steps above to complete the wizard.', 'webinar-ignition' ),
+					'setupEditorChoiceTitle' => __( 'Step 3: Choose how you build this page', 'webinar-ignition' ),
+					'setupEditorChoiceBody'  => __( 'Stay in the WordPress block editor, or open your page builder yourself from the WordPress toolbar (for example Edit with Elementor). You can change your mind until you continue to shortcodes.', 'webinar-ignition' ),
+					'setupEditorStayBlock'   => __( 'Stay in WordPress editor', 'webinar-ignition' ),
+					'setupEditorExternalHint' => __( 'Yes, I open this page in my page builder.', 'webinar-ignition' ),
+					'setupPublishWebinar'    => __( 'Publish webinar', 'webinar-ignition' ),
+					'setupPublishWebinarHint' => __( 'Your page is linked. Publish the webinar so visitors can register.', 'webinar-ignition' ),
+					'setupPublishWebinarHintTy' => __( 'Your thank-you page is linked. Publish the webinar so registrants can complete sign-up.', 'webinar-ignition' ),
+					'rescueTitle' => __( 'WebinarIgnition · Rescue', 'webinar-ignition' ),
+					'rescueWhat' => __( 'What happened: a page builder saved over this WebinarIgnition layout.', 'webinar-ignition' ),
+					'rescueBody' => __( 'Visitors no longer see your WebinarIgnition registration or thank-you layout on this page.', 'webinar-ignition' ),
+					'rescueHint' => __( 'How to fix: Restore brings back the last good WebinarIgnition layout. Keep current editor only hides the frontend banner. Restore stays available here in WI Shortcuts.', 'webinar-ignition' ),
+					'rescueRestore' => __( 'Restore WebinarIgnition layout', 'webinar-ignition' ),
+					'rescueKeep' => __( 'Keep current editor', 'webinar-ignition' ),
+					'rescuePreview' => __( 'What visitors see', 'webinar-ignition' ),
+					'rescueWarnTitle' => __( 'Careful: page builder open', 'webinar-ignition' ),
+					'rescueWarnBody' => __( 'This page has a WebinarIgnition layout. Saving in Elementor can replace what visitors see. After that, Rescue appears here in WI Shortcuts and as a banner on the live page.', 'webinar-ignition' ),
+					'rescueBannerTitle' => __( 'Layout broken? Restore WebinarIgnition', 'webinar-ignition' ),
 				);
 			}
 		);
@@ -242,11 +308,12 @@ if ( ! function_exists( 'wi_builder_panel_build_bulk_packages' ) ) {
 				array(
 					'id'         => 'ty_global_lead',
 					'label'      => __( 'Global & lead', 'webinar-ignition' ),
-					'hint'       => __( 'After registration — lead placeholders on thank-you only', 'webinar-ignition' ),
+					'hint'       => __( 'After registration: lead placeholders and footer on thank-you only', 'webinar-ignition' ),
 					'shortcodes' => '[wi_webinar_block id="' . $id . '" block="global_webinar_title"]' . "\n"
 						. '[wi_webinar_block id="' . $id . '" block="global_host_name"]' . "\n"
 						. '[wi_webinar_block id="' . $id . '" block="global_lead_name"]' . "\n"
-						. '[wi_webinar_block id="' . $id . '" block="global_lead_email"]',
+						. '[wi_webinar_block id="' . $id . '" block="global_lead_email"]' . "\n"
+						. '[webinarignition_footer]',
 				),
 			);
 		}
@@ -261,8 +328,20 @@ if ( ! function_exists( 'wi_builder_panel_build_bulk_packages' ) ) {
 			array(
 				'id'         => 'reg_form',
 				'label'      => __( 'Registration', 'webinar-ignition' ),
-				'hint'       => __( 'Full opt-in section (form + dates)', 'webinar-ignition' ),
+				'hint'       => __( 'Full opt-in section (form + dates). Styled with the built-in wording', 'webinar-ignition' ),
 				'shortcodes' => '[wi_webinar_block id="' . $id . '" block="reg_optin_section" background_color="transparent" readonly="false"]',
+			),
+			array(
+				'id'         => 'reg_host_minimal',
+				'label'      => __( 'Host intro (minimal)', 'webinar-ignition' ),
+				'hint'       => __( 'Host name only, no styling. Add your own photo and bio text directly on the page', 'webinar-ignition' ),
+				'shortcodes' => '[wi_webinar_block id="' . $id . '" block="global_host_name"]',
+			),
+			array(
+				'id'         => 'reg_grid',
+				'label'      => __( 'Webinar grid', 'webinar-ignition' ),
+				'hint'       => __( 'Shows a picker card for each webinar ID you list. Replace the example IDs (this webinar plus a couple more) with your own campaign IDs', 'webinar-ignition' ),
+				'shortcodes' => '[wi_grid ids="' . ( $id ? $id . ',' : '' ) . '12,34"]',
 			),
 			array(
 				'id'         => 'reg_footer',
@@ -314,7 +393,12 @@ if ( ! function_exists( 'wi_builder_panel_format_campaign_label' ) ) {
 				$title = mb_substr( $title, 0, max( 1, $room - 1 ) ) . '…';
 			}
 		} elseif ( strlen( $title ) > $room ) {
-			$title = substr( $title, 0, max( 1, $room - 1 ) ) . '…';
+			// AR class, remaining occurrence: this no-mbstring fallback cut BYTES, so a cut landing
+			// inside a multibyte character left invalid UTF-8 in a label that goes straight into
+			// wp_send_json_success() (wi_ajax_panel_campaign_choices). Measured on staging against
+			// all 195 real titles: 1 of them is destroyed at this cut position, and the host then
+			// sees a replacement character where a letter belongs. Same BYTE budget as before.
+			$title = ( function_exists( 'wi_agent_safe_cut' ) ? wi_agent_safe_cut( $title, max( 1, $room - 1 ) ) : substr( $title, 0, max( 1, $room - 1 ) ) ) . '…';
 		}
 		return $prefix . $title;
 	}
@@ -409,6 +493,18 @@ if ( ! function_exists( 'wi_builder_panel_resolve_effective_setup_campaign_id' )
 	function wi_builder_panel_resolve_effective_setup_campaign_id( $campaign_id, $post_id = 0 ) {
 		$campaign_id = absint( $campaign_id );
 		$post_id     = absint( $post_id );
+		if ( $post_id > 0 ) {
+			$pending = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
+			if ( $pending > 0 ) {
+				if ( wi_builder_panel_is_fresh_registration_page_wizard( $pending, $post_id )
+					|| wi_builder_panel_is_standalone_registration_wizard_request( $post_id ) ) {
+					return $pending;
+				}
+			}
+			if ( $campaign_id > 0 && wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
+				return $campaign_id;
+			}
+		}
 		$sc_ids      = wi_builder_panel_collect_post_campaign_ids( $post_id );
 		if ( 1 === count( $sc_ids ) ) {
 			return (int) $sc_ids[0];
@@ -423,6 +519,145 @@ if ( ! function_exists( 'wi_builder_panel_resolve_effective_setup_campaign_id' )
 	}
 }
 
+if ( ! function_exists( 'wi_builder_panel_resolve_wizard_surface' ) ) {
+	/**
+	 * reg|ty for wizard copy and attach checks on the editor page.
+	 *
+	 * @param int $post_id     Editor page id.
+	 * @param int $campaign_id Campaign id.
+	 * @return string reg|ty
+	 */
+	function wi_builder_panel_resolve_wizard_surface( $post_id = 0, $campaign_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( isset( $_GET['wi_surface'] ) ) {
+			$from_q = sanitize_key( wp_unslash( $_GET['wi_surface'] ) );
+			if ( in_array( $from_q, array( 'reg', 'ty', 'registration', 'thankyou' ), true ) ) {
+				if ( 'registration' === $from_q ) {
+					$from_q = 'reg';
+				}
+				if ( 'thankyou' === $from_q ) {
+					$from_q = 'ty';
+				}
+				return $from_q;
+			}
+		}
+		$locked = wi_builder_panel_resolve_locked_context( $post_id, absint( $campaign_id ) );
+		if ( ! empty( $locked['locked'] ) && in_array( $locked['surface'], array( 'reg', 'ty' ), true ) ) {
+			return $locked['surface'];
+		}
+		$primary = $post_id > 0 ? wi_builder_panel_sync_primary_surface_lock( $post_id ) : '';
+		if ( 'ty' === $primary || 'reg' === $primary ) {
+			return $primary;
+		}
+		if ( $post_id > 0 ) {
+			if ( wi_builder_panel_content_has_surface_shortcodes( $post_id, 'ty' ) ) {
+				return 'ty';
+			}
+			if ( wi_builder_panel_content_has_surface_shortcodes( $post_id, 'reg' ) ) {
+				return 'reg';
+			}
+			if ( function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
+				return 'ty';
+			}
+			if ( '1' === (string) get_post_meta( $post_id, 'webinarignition_thank_you_page', true ) ) {
+				return 'ty';
+			}
+			$title = strtolower( (string) get_post_field( 'post_title', $post_id ) );
+			$slug  = strtolower( (string) get_post_field( 'post_name', $post_id ) );
+			if ( preg_match( '/\bty\b|thank[\s-]?you/', $title . ' ' . $slug ) ) {
+				return 'ty';
+			}
+		}
+		return 'reg';
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_resolve_locked_context' ) ) {
+	/**
+	 * Authoritative surface + campaign lock for bound Reg/TY editor pages.
+	 *
+	 * @param int $post_id     Editor page ID.
+	 * @param int $campaign_id Resolved campaign hint (may be 0).
+	 * @return array{locked:bool,surface:string,campaign_id:int,mixed:bool}
+	 */
+	function wi_builder_panel_resolve_locked_context( $post_id = 0, $campaign_id = 0 ) {
+		$post_id     = absint( $post_id );
+		$campaign_id = absint( $campaign_id );
+		$out         = array(
+			'locked'      => false,
+			'surface'     => '',
+			'campaign_id' => 0,
+			'mixed'       => false,
+		);
+		if ( $post_id < 1 ) {
+			return $out;
+		}
+		if ( function_exists( 'wi_builder_panel_is_standalone_registration_wizard_request' )
+			&& wi_builder_panel_is_standalone_registration_wizard_request( $post_id )
+			&& ! ( isset( $_GET['wi_campaign_id'] ) && absint( wp_unslash( $_GET['wi_campaign_id'] ) ) > 0 ) ) {
+			return $out;
+		}
+		$has_reg = wi_builder_panel_content_has_surface_shortcodes( $post_id, 'reg' );
+		$has_ty  = wi_builder_panel_content_has_surface_shortcodes( $post_id, 'ty' );
+		if ( $has_reg && $has_ty ) {
+			$out['mixed'] = true;
+			return $out;
+		}
+
+		$ty_cid = 0;
+		if ( function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
+			$ty_cid = (int) wi_lookup_campaign_id_for_custom_thankyou_page( $post_id );
+		}
+		$is_dedicated_ty = ( function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $post_id ) )
+			|| '1' === (string) get_post_meta( $post_id, 'webinarignition_thank_you_page', true )
+			|| 'yes' === (string) get_post_meta( $post_id, 'webinarignition_thank_you_page', true );
+
+		if ( $ty_cid > 0 || ( $is_dedicated_ty && ! $has_reg ) ) {
+			$cid = $ty_cid > 0 ? $ty_cid : $campaign_id;
+			if ( $cid < 1 ) {
+				$cid = (int) wi_builder_panel_guess_campaign_from_post( $post_id );
+			}
+			if ( $cid > 0 || $has_ty || $is_dedicated_ty ) {
+				$out['locked']      = true;
+				$out['surface']     = 'ty';
+				$out['campaign_id'] = $cid > 0 ? $cid : $campaign_id;
+				return $out;
+			}
+		}
+
+		$reg_cid = 0;
+		if ( function_exists( 'wi_lookup_campaign_id_for_registration_page' ) ) {
+			$reg_cid = (int) wi_lookup_campaign_id_for_registration_page( $post_id );
+		}
+		if ( $reg_cid < 1 && function_exists( 'wi_sc_page_linked_registration_campaign_ids' ) ) {
+			$all = wi_sc_page_linked_registration_campaign_ids( $post_id );
+			if ( 1 === count( $all ) ) {
+				$reg_cid = (int) $all[0];
+			} elseif ( count( $all ) > 1 && $campaign_id > 0 && in_array( $campaign_id, $all, true ) ) {
+				$reg_cid = $campaign_id;
+			} elseif ( count( $all ) > 1 ) {
+				$reg_cid = (int) $all[0];
+			}
+		}
+		if ( $reg_cid > 0 && ! $has_ty ) {
+			$out['locked']      = true;
+			$out['surface']     = 'reg';
+			$out['campaign_id'] = $reg_cid;
+			return $out;
+		}
+
+		$sc_ids = wi_builder_panel_collect_post_campaign_ids( $post_id );
+		if ( 1 === count( $sc_ids ) && ( $has_reg || $has_ty ) && ! ( $has_reg && $has_ty ) ) {
+			$out['locked']      = true;
+			$out['surface']     = $has_ty ? 'ty' : 'reg';
+			$out['campaign_id'] = (int) $sc_ids[0];
+			return $out;
+		}
+
+		return $out;
+	}
+}
+
 if ( ! function_exists( 'wi_builder_panel_page_attached_for_setup' ) ) {
 	/**
 	 * @param int $campaign_id Campaign id.
@@ -434,13 +669,20 @@ if ( ! function_exists( 'wi_builder_panel_page_attached_for_setup' ) ) {
 		if ( $post_id < 1 ) {
 			return false;
 		}
-		foreach ( wi_builder_panel_collect_post_campaign_ids( $post_id ) as $cid ) {
-			if ( wi_builder_panel_page_attached_to_campaign( $cid, $post_id ) ) {
-				return true;
-			}
-		}
 		$effective = wi_builder_panel_resolve_effective_setup_campaign_id( $campaign_id, $post_id );
-		return $effective > 0 && wi_builder_panel_page_attached_to_campaign( $effective, $post_id );
+		if ( $effective < 1 ) {
+			return false;
+		}
+		if ( 'ty' === wi_builder_panel_resolve_wizard_surface( $post_id, $effective ) ) {
+			if ( ! class_exists( 'WebinarignitionManager' ) ) {
+				return false;
+			}
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $effective );
+			return is_object( $webinar_data )
+				&& function_exists( 'wi_post_is_linked_thankyou_for_campaign' )
+				&& wi_post_is_linked_thankyou_for_campaign( $post_id, $webinar_data );
+		}
+		return wi_builder_panel_page_attached_to_campaign( $effective, $post_id );
 	}
 }
 
@@ -530,6 +772,11 @@ if ( ! function_exists( 'wi_builder_panel_sync_primary_surface_lock' ) ) {
 		$post_id = (int) $post_id;
 		if ( $post_id <= 0 ) {
 			return '';
+		}
+		$locked = wi_builder_panel_resolve_locked_context( $post_id, 0 );
+		if ( ! empty( $locked['locked'] ) && in_array( $locked['surface'], array( 'reg', 'ty' ), true ) ) {
+			update_post_meta( $post_id, '_wi_primary_surface', $locked['surface'] );
+			return $locked['surface'];
 		}
 		$primary = sanitize_key( (string) get_post_meta( $post_id, '_wi_primary_surface', true ) );
 		if ( ! in_array( $primary, array( 'reg', 'ty' ), true ) ) {
@@ -672,6 +919,8 @@ if ( ! function_exists( 'wi_builder_panel_prepare_preview_context' ) ) {
 		wp_register_style( 'wi-builder-panel-preview-base', false, array(), defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0' );
 		wp_enqueue_style( 'wi-builder-panel-preview-base' );
 		$preview_css = 'html{font-size:16px;} html,body{margin:0;padding:0;background:#f6f7f7;box-sizing:border-box;} .wi-builder-panel-preview-canvas{box-sizing:border-box;padding:16px;margin:0 auto;}';
+		// #A1136: fixed embed width (not min(100%)) — parent max-content otherwise collapses to 0 with absolute iframe.
+		$preview_css .= ' #wi_ctaVideo.wi-cta-video-embed{width:560px;max-width:560px;box-sizing:border-box;} .wi-builder-panel-preview-canvas:has(#wi_ctaVideo.wi-cta-video-embed){min-width:592px;}';
 		if ( 'ty' === $surface ) {
 			$preview_css .= ' body.wi-builder-panel-preview--ty .wi-builder-panel-preview-canvas{max-width:min(100%,920px);width:max-content;} body.wi-builder-panel-preview--ty .wi-builder-panel-preview-canvas .wi-ty-gb__shell{margin-left:auto;margin-right:auto;}';
 		} elseif ( wi_builder_panel_preview_uses_reg_rail( $multiline ) ) {
@@ -833,6 +1082,45 @@ if ( ! function_exists( 'wi_builder_panel_is_bound_create_flow_request' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_builder_panel_remember_wizard_campaign' ) ) {
+	/**
+	 * Durable campaign binding for the custom-page wizard across new-tab builders (Thrive/Oxygen).
+	 *
+	 * @param int $post_id     Page id.
+	 * @param int $campaign_id Campaign id.
+	 * @return void
+	 */
+	function wi_builder_panel_remember_wizard_campaign( $post_id, $campaign_id, $mark_standalone = false ) {
+		$post_id     = absint( $post_id );
+		$campaign_id = absint( $campaign_id );
+		if ( $post_id < 1 || $campaign_id < 1 ) {
+			return;
+		}
+		update_post_meta( $post_id, '_wi_page_builder_wizard_campaign', $campaign_id );
+		update_post_meta( $post_id, '_wi_pending_page_builder_campaign', $campaign_id );
+		if ( $mark_standalone ) {
+			update_post_meta( $post_id, '_wi_standalone_registration_wizard', '1' );
+		}
+		delete_post_meta( $post_id, '_wi_page_builder_wizard_skipped' );
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_clear_wizard_campaign' ) ) {
+	/**
+	 * @param int $post_id Page id.
+	 * @return void
+	 */
+	function wi_builder_panel_clear_wizard_campaign( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return;
+		}
+		delete_post_meta( $post_id, '_wi_page_builder_wizard_campaign' );
+		delete_post_meta( $post_id, '_wi_pending_page_builder_campaign' );
+		delete_post_meta( $post_id, '_wi_standalone_registration_wizard' );
+	}
+}
+
 if ( ! function_exists( 'wi_builder_panel_is_intentional_registration_flow' ) ) {
 	/**
 	 * Create webinar custom page or + New Webinar Registration (not ambient Add New Page).
@@ -849,12 +1137,20 @@ if ( ! function_exists( 'wi_builder_panel_is_intentional_registration_flow' ) ) 
 		}
 		$post_id = absint( $post_id );
 		if ( $post_id > 0 ) {
+			if ( '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_skipped', true ) ) {
+				return false;
+			}
+			if ( (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true ) > 0 ) {
+				return true;
+			}
 			if ( (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true ) > 0 ) {
 				return true;
 			}
 			if ( '1' === (string) get_post_meta( $post_id, '_wi_standalone_registration_wizard', true ) ) {
 				return true;
 			}
+			// External builder tab (Thrive/Elementor) mid-wizard: editor_choice alone is not enough
+			// without a remembered campaign, but keep intentional once campaign meta exists.
 		}
 		return false;
 	}
@@ -1043,6 +1339,9 @@ if ( ! function_exists( 'wi_builder_panel_page_shortcodes_unlocked' ) ) {
 	 */
 	function wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) {
 		$post_id = absint( $post_id );
+		if ( $post_id > 0 && '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_shortcodes_unlocked', true ) ) {
+			return true;
+		}
 		if ( $post_id > 0 && wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
 			return '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_shortcodes_unlocked', true );
 		}
@@ -1059,6 +1358,9 @@ if ( ! function_exists( 'wi_builder_panel_page_build_done' ) ) {
 	 */
 	function wi_builder_panel_page_build_done( $campaign_id, $post_id ) {
 		$post_id = absint( $post_id );
+		if ( $post_id > 0 && '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_build_done', true ) ) {
+			return true;
+		}
 		if ( $post_id > 0 && wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
 			return '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_build_done', true );
 		}
@@ -1090,6 +1392,302 @@ if ( ! function_exists( 'wi_builder_panel_mark_page_build_done' ) ) {
 		if ( $post_id > 0 ) {
 			update_post_meta( $post_id, '_wi_page_builder_wizard_build_done', '1' );
 		}
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_get_editor_choice' ) ) {
+	/**
+	 * @param int $post_id Editor page id.
+	 * @return string block|external|''
+	 */
+	function wi_builder_panel_get_editor_choice( $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return '';
+		}
+		if ( isset( $_GET['action'] ) && 'elementor' === sanitize_key( wp_unslash( $_GET['action'] ) ) ) {
+			return 'external';
+		}
+		$choice = (string) get_post_meta( $post_id, '_wi_page_builder_editor_choice', true );
+		return in_array( $choice, array( 'block', 'external' ), true ) ? $choice : '';
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_set_editor_choice' ) ) {
+	/**
+	 * @param int    $post_id Editor page id.
+	 * @param string $choice  block|external.
+	 * @return bool
+	 */
+	function wi_builder_panel_set_editor_choice( $post_id, $choice ) {
+		$post_id = absint( $post_id );
+		$choice  = sanitize_key( (string) $choice );
+		if ( $post_id < 1 || ! in_array( $choice, array( 'block', 'external' ), true ) ) {
+			return false;
+		}
+		update_post_meta( $post_id, '_wi_page_builder_editor_choice', $choice );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_needs_editor_choice' ) ) {
+	/**
+	 * @param int $campaign_id Campaign id.
+	 * @param int $post_id     Editor page id.
+	 * @return bool
+	 */
+	function wi_builder_panel_needs_editor_choice( $campaign_id, $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 || wi_builder_panel_get_editor_choice( $post_id ) ) {
+			return false;
+		}
+		if ( ! wi_builder_panel_is_block_editor_active( $post_id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_site_has_third_party_page_builder' ) || ! wi_site_has_third_party_page_builder() ) {
+			return false;
+		}
+		if ( wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) ) {
+			return false;
+		}
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_external_editor_url' ) ) {
+	/**
+	 * @param int $post_id Page post id.
+	 * @return string
+	 */
+	function wi_builder_panel_external_editor_url( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return '';
+		}
+		$url = '';
+		if ( defined( 'TVE_PLUGIN_FILE' ) || defined( 'TVE_IN_ARCHITECT' ) || class_exists( 'TCB_Editor', false ) ) {
+			$url = admin_url( 'post.php?post=' . $post_id . '&action=architect&tve=true' );
+		} elseif ( defined( 'ELEMENTOR_VERSION' ) ) {
+			$url = admin_url( 'post.php?post=' . $post_id . '&action=elementor' );
+		} else {
+			$edit = get_edit_post_link( $post_id, 'raw' );
+			$url  = $edit ? $edit : '';
+		}
+		if ( '' === $url ) {
+			return '';
+		}
+		$campaign_id = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
+		if ( $campaign_id < 1 ) {
+			$campaign_id = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
+		}
+		if ( $campaign_id > 0 ) {
+			$url = add_query_arg( 'wi_campaign_id', $campaign_id, $url );
+		}
+		return $url;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_uses_gutenberg_build_path' ) ) {
+	/**
+	 * @param int $campaign_id Campaign id.
+	 * @param int $post_id     Editor page id.
+	 * @return bool
+	 */
+	function wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$choice = wi_builder_panel_get_editor_choice( $post_id );
+		if ( 'external' === $choice ) {
+			return false;
+		}
+		if ( 'block' === $choice ) {
+			return true;
+		}
+		return wi_builder_panel_is_block_editor_active( $post_id );
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_post_has_wi_landing_template' ) ) {
+	/**
+	 * @param int $post_id Page post id.
+	 * @return bool
+	 */
+	function wi_builder_panel_post_has_wi_landing_template( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$tpl = (string) get_post_meta( $post_id, '_wp_page_template', true );
+		return function_exists( 'webinarignition_is_wi_registration_page_template_meta_value' )
+			&& webinarignition_is_wi_registration_page_template_meta_value( $tpl );
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_landing_step_done' ) ) {
+	/**
+	 * @param int $post_id Page post id.
+	 * @return bool
+	 */
+	function wi_builder_panel_landing_step_done( $post_id ) {
+		$post_id = absint( $post_id );
+		return $post_id > 0 && '1' === (string) get_post_meta( $post_id, '_wi_page_builder_landing_step_done', true );
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_mark_landing_step_done' ) ) {
+	/**
+	 * @param int $post_id Page post id.
+	 * @return void
+	 */
+	function wi_builder_panel_mark_landing_step_done( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id > 0 ) {
+			update_post_meta( $post_id, '_wi_page_builder_landing_step_done', '1' );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_store_pre_landing_template' ) ) {
+	/**
+	 * Remember theme template before switching to WI landing template.
+	 *
+	 * @param int $post_id Page post id.
+	 * @return void
+	 */
+	function wi_builder_panel_store_pre_landing_template( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 || wi_builder_panel_post_has_wi_landing_template( $post_id ) ) {
+			return;
+		}
+		$current = (string) get_post_meta( $post_id, '_wp_page_template', true );
+		if ( '' === $current ) {
+			$current = 'default';
+		}
+		update_post_meta( $post_id, '_wi_page_builder_pre_landing_template', $current );
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_restore_pre_landing_template' ) ) {
+	/**
+	 * @param int $post_id Page post id.
+	 * @return string Restored template slug.
+	 */
+	function wi_builder_panel_restore_pre_landing_template( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return 'default';
+		}
+		$restore = (string) get_post_meta( $post_id, '_wi_page_builder_pre_landing_template', true );
+		if ( '' === $restore ) {
+			$restore = 'default';
+		}
+		update_post_meta( $post_id, '_wp_page_template', $restore );
+		delete_post_meta( $post_id, '_wi_page_builder_pre_landing_template' );
+		delete_post_meta( $post_id, '_wi_landing_template_applied' );
+		clean_post_cache( $post_id );
+		return $restore;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_needs_landing_template_step' ) ) {
+	/**
+	 * Wizard: offer landing chrome impulse before publish (GB template or PB copy nudge).
+	 * Reg and thank-you surfaces. Soft skip always available.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @param int $post_id     Editor page id.
+	 * @return bool
+	 */
+	function wi_builder_panel_needs_landing_template_step( $campaign_id, $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( wi_builder_panel_landing_step_done( $post_id ) ) {
+			return false;
+		}
+		$uses_gb = wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id );
+		if ( $uses_gb
+			&& function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' )
+			&& webinarignition_page_template_offer_denied_for_active_theme() ) {
+			return false;
+		}
+		if ( function_exists( 'wi_campaign_page_builder_wizard_complete' ) ) {
+			$webinar_data = null;
+			if ( class_exists( 'WebinarignitionManager' ) && absint( $campaign_id ) > 0 ) {
+				$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( absint( $campaign_id ) );
+			}
+			if ( wi_campaign_page_builder_wizard_complete( $campaign_id, $webinar_data ) ) {
+				$linked_id = function_exists( 'wi_campaign_linked_registration_page_id' )
+					? wi_campaign_linked_registration_page_id( $campaign_id, $webinar_data )
+					: 0;
+				if ( $linked_id > 0 && $linked_id === $post_id ) {
+					return false;
+				}
+				if ( ! wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_webinar_is_published' ) ) {
+	/**
+	 * @param int $campaign_id Campaign id.
+	 * @return bool
+	 */
+	function wi_builder_panel_webinar_is_published( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return true;
+		}
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		if ( ! is_object( $webinar_data ) ) {
+			return true;
+		}
+		$status = isset( $webinar_data->webinar_status ) ? (string) $webinar_data->webinar_status : 'published';
+		return 'draft' !== $status;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_maybe_link_registration_page' ) ) {
+	/**
+	 * Link editor registration page to page_builder campaign when safe.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @param int $post_id     Page post id.
+	 * @return bool
+	 */
+	function wi_builder_panel_maybe_link_registration_page( $campaign_id, $post_id ) {
+		$campaign_id = absint( $campaign_id );
+		$post_id     = absint( $post_id );
+		if ( $campaign_id < 1 || $post_id < 1 || 'page' !== get_post_type( $post_id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_campaign_uses_page_builder_output_path' )
+			|| ! wi_campaign_uses_page_builder_output_path( $campaign_id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_link_registration_page_to_campaign' ) ) {
+			return false;
+		}
+		if ( 'ty' === wi_builder_panel_resolve_wizard_surface( $post_id, $campaign_id ) ) {
+			return false;
+		}
+		$linked = function_exists( 'wi_campaign_linked_registration_page_id' )
+			? wi_campaign_linked_registration_page_id( $campaign_id )
+			: 0;
+		if ( $linked === $post_id ) {
+			return true;
+		}
+		if ( $linked > 0 && $linked !== $post_id ) {
+			return false;
+		}
+		return wi_link_registration_page_to_campaign( $campaign_id, $post_id );
 	}
 }
 
@@ -1149,11 +1747,18 @@ if ( ! function_exists( 'wi_builder_panel_mark_wizard_skipped' ) ) {
 	 * @return void
 	 */
 	function wi_builder_panel_mark_wizard_skipped( $campaign_id, $post_id = 0 ) {
-		$post_id = absint( $post_id );
+		$post_id     = absint( $post_id );
+		$campaign_id = absint( $campaign_id );
 		if ( $post_id > 0 ) {
 			update_post_meta( $post_id, '_wi_page_builder_wizard_skipped', '1' );
+			// Keep campaign meta so Shortcodes mode still resolves id after reload (Oxygen etc.).
+			// Do not call wi_builder_panel_clear_wizard_campaign() here — that caused id="0".
+			if ( $campaign_id > 0 ) {
+				update_post_meta( $post_id, '_wi_page_builder_wizard_campaign', $campaign_id );
+				update_post_meta( $post_id, '_wi_pending_page_builder_campaign', $campaign_id );
+			}
+			wi_builder_panel_mark_page_shortcodes_unlocked( $post_id );
 		}
-		$campaign_id = absint( $campaign_id );
 		if ( $campaign_id > 0 && function_exists( 'wi_mark_page_builder_wizard_skipped' ) ) {
 			wi_mark_page_builder_wizard_skipped( $campaign_id );
 		}
@@ -1178,6 +1783,10 @@ if ( ! function_exists( 'wi_builder_panel_resolve_campaign_id_from_request' ) ) 
 			}
 		}
 		if ( $post_id > 0 ) {
+			$wizard_cid = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
+			if ( $wizard_cid > 0 ) {
+				return $wizard_cid;
+			}
 			$pending = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
 			if ( $pending > 0 ) {
 				return $pending;
@@ -1248,11 +1857,34 @@ if ( ! function_exists( 'wi_builder_panel_get_page_choices' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_builder_panel_page_has_wizard_surface_shortcodes' ) ) {
+	/**
+	 * True when the page content has shortcodes for the wizard surface (reg|ty).
+	 *
+	 * @param int $post_id     Page id.
+	 * @param int $campaign_id Campaign id.
+	 * @return bool
+	 */
+	function wi_builder_panel_page_has_wizard_surface_shortcodes( $post_id, $campaign_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$surface = function_exists( 'wi_builder_panel_resolve_wizard_surface' )
+			? wi_builder_panel_resolve_wizard_surface( $post_id, absint( $campaign_id ) )
+			: 'reg';
+		if ( ! in_array( $surface, array( 'reg', 'ty' ), true ) ) {
+			$surface = 'reg';
+		}
+		return wi_builder_panel_content_has_surface_shortcodes( $post_id, $surface );
+	}
+}
+
 if ( ! function_exists( 'wi_builder_panel_resolve_setup_phase' ) ) {
 	/**
 	 * @param int $campaign_id Campaign id.
 	 * @param int $post_id     Editor page id.
-	 * @return string page|builder|build|publish|complete
+	 * @return string page|builder|build|landing|publish|complete
 	 */
 	function wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id = 0 ) {
 		$post_id = absint( $post_id );
@@ -1274,6 +1906,14 @@ if ( ! function_exists( 'wi_builder_panel_resolve_setup_phase' ) ) {
 			if ( ! wi_builder_panel_page_build_done( $campaign_id, $post_id ) ) {
 				return 'build';
 			}
+			// #A1130: stale build_done without shortcodes in content — stay on build.
+			if ( ! wi_builder_panel_page_has_wizard_surface_shortcodes( $post_id, $campaign_id ) ) {
+				delete_post_meta( $post_id, '_wi_page_builder_wizard_build_done' );
+				return 'build';
+			}
+			if ( wi_builder_panel_needs_landing_template_step( $campaign_id, $post_id ) ) {
+				return 'landing';
+			}
 			if ( 'publish' !== get_post_status( $post_id ) ) {
 				return 'publish';
 			}
@@ -1291,6 +1931,12 @@ if ( ! function_exists( 'wi_builder_panel_resolve_setup_phase' ) ) {
 		}
 		if ( ! wi_builder_panel_page_build_done( $campaign_id, $active_id ) ) {
 			return 'build';
+		}
+		if ( ! wi_builder_panel_page_has_wizard_surface_shortcodes( $active_id, $campaign_id ) ) {
+			return 'build';
+		}
+		if ( wi_builder_panel_needs_landing_template_step( $campaign_id, $active_id ) ) {
+			return 'landing';
 		}
 		if ( 'publish' !== get_post_status( $active_id ) ) {
 			return 'publish';
@@ -1342,12 +1988,16 @@ if ( ! function_exists( 'wi_builder_panel_resolve_panel_mode' ) ) {
 		}
 		if ( function_exists( 'wi_campaign_page_builder_wizard_complete' )
 			&& wi_campaign_page_builder_wizard_complete( $campaign_id, $webinar_data ) ) {
+			$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
+			if ( 'landing' === $phase ) {
+				return 'setup';
+			}
 			return 'shortcodes';
 		}
 		$active_id = $post_id > 0 ? $post_id : $linked_id;
 		if ( wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $active_id ) ) {
 			$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
-			if ( in_array( $phase, array( 'build', 'publish', 'complete' ), true ) ) {
+			if ( in_array( $phase, array( 'build', 'landing', 'publish', 'complete' ), true ) ) {
 				return 'setup';
 			}
 			return 'shortcodes';
@@ -1426,7 +2076,7 @@ if ( ! function_exists( 'wi_builder_panel_resolve_wizard_complete_flag' ) ) {
 		if ( 'publish' !== get_post_status( $active_id ) ) {
 			return false;
 		}
-		return wi_builder_panel_page_attached_to_campaign( $campaign_id, $active_id );
+		return wi_builder_panel_page_attached_for_setup( $campaign_id, $active_id );
 	}
 }
 
@@ -1444,21 +2094,182 @@ if ( ! function_exists( 'wi_builder_panel_build_setup_refresh_payload' ) ) {
 		$linked_id   = wi_builder_panel_resolve_linked_page_id( $campaign_id, $post_id );
 		$active_id   = $post_id > 0 ? $post_id : $linked_id;
 		$wizard_complete = wi_builder_panel_resolve_wizard_complete_flag( $campaign_id, $post_id );
+		$panel_mode      = wi_builder_panel_resolve_panel_mode( $campaign_id, $post_id );
+		if ( in_array( $phase, array( 'complete', 'publish', 'landing' ), true ) ) {
+			$panel_mode = 'setup';
+		}
+		$page_published = false;
+		if ( $active_id > 0 ) {
+			$page_published = in_array( (string) get_post_status( $active_id ), array( 'publish', 'future' ), true );
+		}
 		return array(
 			'setupPhase'     => $phase,
-			'panelMode'      => wi_builder_panel_resolve_panel_mode( $campaign_id, $post_id ),
+			'panelMode'      => $panel_mode,
 			'linkedPageId'   => $linked_id,
 			'linkedEditUrl'  => $linked_id > 0 ? get_edit_post_link( $linked_id, 'raw' ) : '',
 			'needsPublish'   => ( 'publish' === $phase ) ? 1 : 0,
 			'needsBuild'     => ( 'build' === $phase ) ? 1 : 0,
+			'needsLandingTemplate' => ( 'landing' === $phase ) ? 1 : 0,
+			'hasWiLandingTemplate' => wi_builder_panel_post_has_wi_landing_template( $active_id ) ? 1 : 0,
+			'landingStepDone' => wi_builder_panel_landing_step_done( $active_id ) ? 1 : 0,
+			'pageTemplateSlug' => $active_id > 0 ? (string) get_post_meta( $active_id, '_wp_page_template', true ) : '',
+			'landingTemplateSlug' => function_exists( 'webinarignition_get_registration_template_name' )
+				? webinarignition_get_registration_template_name()
+				: 'page-webinar-registration',
 			'wizardComplete' => $wizard_complete ? 1 : 0,
 			'pageAttached'   => wi_builder_panel_page_attached_for_setup( $campaign_id, $active_id ) ? 1 : 0,
+			'pagePublished'  => $page_published ? 1 : 0,
+			'webinarPublished' => wi_builder_panel_webinar_is_published( $campaign_id ) ? 1 : 0,
+			'editorChoice'   => wi_builder_panel_get_editor_choice( $post_id ),
+			'needsEditorChoice' => wi_builder_panel_needs_editor_choice( $campaign_id, $post_id ) ? 1 : 0,
+			'externalEditorUrl' => wi_builder_panel_external_editor_url( $post_id > 0 ? $post_id : $linked_id ),
+			'usesGutenbergBuild' => wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id ) ? 1 : 0,
 			'campaignId'     => $campaign_id,
 			'dashboardUrl'   => function_exists( 'wi_dashboard_setup_checklist_url' )
 				? wi_dashboard_setup_checklist_url( $campaign_id )
 				: admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $campaign_id ),
 			'viewPageUrl'    => $active_id > 0 ? get_permalink( $active_id ) : '',
+			'regPackages'    => wi_builder_panel_bulk_packages( 'registration', $campaign_id ),
+			'tyPackages'     => wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ),
+			'wizardSurface'  => wi_builder_panel_resolve_wizard_surface( $post_id, $campaign_id ),
 		);
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_is_block_editor_active' ) ) {
+	/**
+	 * True when the current admin screen is the block editor (not Elementor).
+	 *
+	 * @param int $post_id Editor page id.
+	 * @return bool
+	 */
+	function wi_builder_panel_is_block_editor_active( $post_id = 0 ) {
+		if ( isset( $_GET['action'] ) && 'elementor' === sanitize_key( wp_unslash( $_GET['action'] ) ) ) {
+			return false;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() ) {
+			return true;
+		}
+		$post_id = absint( $post_id );
+		if ( $post_id > 0 && function_exists( 'use_block_editor_for_post' ) ) {
+			return (bool) use_block_editor_for_post( $post_id );
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_resolve_request_post_id' ) ) {
+	/**
+	 * Resolve the edited page/post ID from common builder/admin query args.
+	 *
+	 * @return int
+	 */
+	function wi_builder_panel_resolve_request_post_id() {
+		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
+		if ( $post_id < 1 && isset( $_GET['post_ID'] ) ) {
+			$post_id = absint( wp_unslash( $_GET['post_ID'] ) );
+		}
+		// WPBakery frontend/inline editor: ?vc_action=vc_inline&post_id=123.
+		if ( $post_id < 1 && isset( $_GET['post_id'] ) ) {
+			$post_id = absint( wp_unslash( $_GET['post_id'] ) );
+		}
+		// Oxygen 6 / Breakdance frontend builder: ?oxygen=builder&id=123 (or breakdance=builder).
+		if ( $post_id < 1 && isset( $_GET['id'] ) ) {
+			$post_id = absint( wp_unslash( $_GET['id'] ) );
+		}
+		return $post_id;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_is_oxygen_frontend_builder' ) ) {
+	/**
+	 * Oxygen 6 (Breakdance fork) loads on the frontend, not in wp-admin.
+	 *
+	 * @return bool
+	 */
+	function wi_builder_panel_is_oxygen_frontend_builder() {
+		if ( isset( $_GET['oxygen'] ) && 'builder' === sanitize_text_field( wp_unslash( (string) $_GET['oxygen'] ) ) ) {
+			return true;
+		}
+		if ( isset( $_GET['breakdance'] ) && 'builder' === sanitize_text_field( wp_unslash( (string) $_GET['breakdance'] ) ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_is_optimizepress_admin' ) ) {
+	/**
+	 * True when OptimizePress 3 is active and the current admin screen edits an OP page.
+	 *
+	 * OP opens via client hash `#op-builder` (not a query arg), so detection uses the OP
+	 * bootstrap class plus page meta / is_op3_page(). JS still applies `.is-op-builder` for z-index.
+	 *
+	 * @return bool
+	 */
+	function wi_builder_panel_is_optimizepress_admin() {
+		if ( ! is_admin() || ! class_exists( 'OPBuilder\Providers\BuilderBootstrap' ) ) {
+			return false;
+		}
+		$post_id = wi_builder_panel_resolve_request_post_id();
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( function_exists( 'is_op3_page' ) && is_op3_page( $post_id ) ) {
+			return true;
+		}
+		if ( get_post_meta( $post_id, 'op3_is_landing_page', true ) ) {
+			return true;
+		}
+		if ( 'yes' === (string) get_post_meta( $post_id, 'op3_page_builder', true ) ) {
+			return true;
+		}
+		if ( 'Y' === (string) get_post_meta( $post_id, '_optimizepress', true ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_builder_panel_is_third_party_builder_admin' ) ) {
+	/**
+	 * True when a full-screen third-party builder is editing the current admin page.
+	 *
+	 * These builders (Thrive Architect, Oxygen, WPBakery frontend editor, OptimizePress)
+	 * take over post.php and skip the normal admin screen/admin_footer chain, so
+	 * get_current_screen() is unreliable and the panel root would otherwise never render.
+	 * Same post ID stays; only the action/query changes (e.g. ?action=architect&tve=true).
+	 * OptimizePress uses `#op-builder` client-side; see wi_builder_panel_is_optimizepress_admin().
+	 *
+	 * @return bool
+	 */
+	function wi_builder_panel_is_third_party_builder_admin() {
+		if ( ! is_admin() ) {
+			return false;
+		}
+		// Thrive Architect: post.php?action=architect&tve=true.
+		if ( isset( $_GET['action'] ) && 'architect' === sanitize_key( wp_unslash( $_GET['action'] ) ) ) {
+			return true;
+		}
+		if ( isset( $_GET['tve'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['tve'] ) ) ) {
+			return true;
+		}
+		// Classic Oxygen: ?ct_builder=true.
+		if ( isset( $_GET['ct_builder'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['ct_builder'] ) ) ) {
+			return true;
+		}
+		// WPBakery frontend editor: ?vc_editable=true or ?vc_action=vc_inline.
+		if ( isset( $_GET['vc_editable'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['vc_editable'] ) ) ) {
+			return true;
+		}
+		if ( isset( $_GET['vc_action'] ) && 'vc_inline' === sanitize_key( wp_unslash( $_GET['vc_action'] ) ) ) {
+			return true;
+		}
+		if ( wi_builder_panel_is_optimizepress_admin() ) {
+			return true;
+		}
+		return false;
 	}
 }
 
@@ -1467,10 +2278,20 @@ if ( ! function_exists( 'wi_builder_panel_should_enqueue' ) ) {
 	 * @return bool
 	 */
 	function wi_builder_panel_should_enqueue() {
-		if ( ! is_admin() || ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return false;
+		}
+		// Oxygen 6 builder iframe/app runs on the public URL with ?oxygen=builder&id=.
+		if ( wi_builder_panel_is_oxygen_frontend_builder() ) {
+			return true;
+		}
+		if ( ! is_admin() ) {
 			return false;
 		}
 		if ( isset( $_GET['action'] ) && 'elementor' === sanitize_key( wp_unslash( $_GET['action'] ) ) ) {
+			return true;
+		}
+		if ( wi_builder_panel_is_third_party_builder_admin() ) {
 			return true;
 		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -1489,25 +2310,62 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 	 * @return void
 	 */
 	function wi_builder_panel_enqueue_assets() {
+		static $enqueued = false;
+		if ( $enqueued ) {
+			return;
+		}
 		if ( ! wi_builder_panel_should_enqueue() ) {
 			return;
 		}
-		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
-		if ( $post_id < 1 && isset( $_GET['post_ID'] ) ) {
-			$post_id = absint( wp_unslash( $_GET['post_ID'] ) );
-		}
+		$enqueued = true;
+		$post_id = wi_builder_panel_resolve_request_post_id();
 		$primary_surface = $post_id > 0 ? wi_builder_panel_sync_primary_surface_lock( $post_id ) : '';
 		$standalone_wizard = wi_builder_panel_is_standalone_registration_wizard_request( $post_id );
 		$intentional_flow  = wi_builder_panel_is_intentional_registration_flow( $post_id );
+		$campaign_id_early = wi_builder_panel_resolve_campaign_id_from_request( $post_id );
+		if ( $post_id > 0 && $campaign_id_early > 0 && ( $intentional_flow || $standalone_wizard || ( isset( $_GET['wi_campaign_id'] ) && absint( wp_unslash( $_GET['wi_campaign_id'] ) ) > 0 ) ) ) {
+			wi_builder_panel_remember_wizard_campaign(
+				$post_id,
+				$campaign_id_early,
+				$standalone_wizard || wi_builder_panel_is_standalone_registration_wizard_request( $post_id )
+			);
+			$intentional_flow  = wi_builder_panel_is_intentional_registration_flow( $post_id );
+			$standalone_wizard = wi_builder_panel_is_standalone_registration_wizard_request( $post_id );
+		}
+		if ( $post_id > 0
+			&& isset( $_GET['action'] )
+			&& in_array( sanitize_key( wp_unslash( $_GET['action'] ) ), array( 'elementor', 'architect' ), true )
+			&& '' === (string) get_post_meta( $post_id, '_wi_page_builder_editor_choice', true )
+			&& ( $intentional_flow || $standalone_wizard ) ) {
+			wi_builder_panel_set_editor_choice( $post_id, 'external' );
+		}
+		if ( $post_id > 0
+			&& wi_builder_panel_is_third_party_builder_admin()
+			&& $intentional_flow
+			&& '' === (string) get_post_meta( $post_id, '_wi_page_builder_editor_choice', true ) ) {
+			wi_builder_panel_set_editor_choice( $post_id, 'external' );
+		}
 		$start_expanded    = wi_builder_panel_should_start_expanded( $post_id );
 		$wi_editor_surface = wi_builder_panel_post_is_wi_editor_surface( $post_id );
-		$campaign_id     = wi_builder_panel_resolve_campaign_id_from_request( $post_id );
-		$campaigns       = wi_builder_panel_get_campaign_choices();
-		$page_builder_campaigns = wi_builder_panel_get_page_builder_campaign_choices();
-		if ( $intentional_flow && $campaign_id < 1 && ! $standalone_wizard && ! empty( $campaigns[0]['id'] ) ) {
-			$campaign_id = (int) $campaigns[0]['id'];
+		$campaign_id       = wi_builder_panel_resolve_campaign_id_from_request( $post_id );
+		$locked_ctx        = wi_builder_panel_resolve_locked_context( $post_id, $campaign_id );
+		if ( ! empty( $locked_ctx['locked'] ) && ! empty( $locked_ctx['campaign_id'] ) ) {
+			$campaign_id = (int) $locked_ctx['campaign_id'];
 		}
-		if ( ! $start_expanded ) {
+		if ( ! empty( $locked_ctx['locked'] ) && in_array( $locked_ctx['surface'], array( 'reg', 'ty' ), true ) ) {
+			$primary_surface = $locked_ctx['surface'];
+			update_post_meta( $post_id, '_wi_primary_surface', $primary_surface );
+		}
+		$needs_webinar_pick = wi_builder_panel_needs_webinar_pick( $campaign_id, $post_id );
+		// #A1094/#A1097: never hydrate campaign lists on editor boot; AJAX when the picker opens.
+		$panel_needs_packages = ( $start_expanded || $intentional_flow || $standalone_wizard || $needs_webinar_pick || ! empty( $locked_ctx['locked'] ) );
+		$campaigns              = array();
+		$page_builder_campaigns = array();
+		if ( $intentional_flow && $campaign_id < 1 && ! $standalone_wizard && ! $needs_webinar_pick && empty( $locked_ctx['locked'] ) ) {
+			// Keep campaign unset until the host picks one (lazy list).
+			$campaign_id = 0;
+		}
+		if ( ! $start_expanded && empty( $locked_ctx['locked'] ) ) {
 			$campaign_id = 0;
 		}
 		$panel_mode      = 'shortcodes';
@@ -1563,6 +2421,8 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 		if ( $attach_page_id > 0 ) {
 			$page_attached = wi_builder_panel_page_attached_for_setup( $campaign_id, $attach_page_id ) ? 1 : 0;
 		}
+		$active_page_id = $post_id > 0 ? $post_id : $linked_page_id;
+		$page_published = $active_page_id > 0 && in_array( (string) get_post_status( $active_page_id ), array( 'publish', 'future' ), true );
 		$suggested_page_title = '';
 		if ( $campaign_id > 0 ) {
 			$needs_title_prefill = $post_id < 1;
@@ -1588,6 +2448,7 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0',
 			true
 		);
+		$rescue_ui = function_exists( 'wi_gb_get_rescue_ui_state' ) ? wi_gb_get_rescue_ui_state( $post_id ) : array();
 		wp_localize_script(
 			'wi-builder-panel',
 			'wiBuilderPanel',
@@ -1597,10 +2458,15 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 				'postId'         => $post_id,
 				'campaignId'     => $campaign_id,
 				'primarySurface' => in_array( $primary_surface, array( 'reg', 'ty' ), true ) ? $primary_surface : '',
+				'lockedSurface'  => ( ! empty( $locked_ctx['locked'] ) && in_array( $locked_ctx['surface'], array( 'reg', 'ty' ), true ) ) ? $locked_ctx['surface'] : '',
+				'campaignLocked' => ( ! empty( $locked_ctx['locked'] ) && (int) $campaign_id > 0 ) ? 1 : 0,
+				'mixedSurface'   => ! empty( $locked_ctx['mixed'] ) ? 1 : 0,
 				'hasBuilder'     => wi_site_has_third_party_page_builder() ? 1 : 0,
+				'isBlockEditor'  => wi_builder_panel_is_block_editor_active( $post_id ) ? 1 : 0,
 				'panelMode'      => $panel_mode,
 				'setupPhase'     => $setup_phase,
-				'pageChoices'    => wi_builder_panel_get_page_choices(),
+				// #A1097: unused by panel JS; skip get_posts() on every page editor boot.
+				'pageChoices'    => array(),
 				'newPageUrl'     => $new_page_url,
 				'pagesListUrl'   => admin_url( 'edit.php?post_type=page' ),
 				'linkedPageId'   => $linked_page_id,
@@ -1614,14 +2480,33 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 				'showSkipWizard'   => ( $intentional_flow && 'shortcodes' !== $panel_mode ) ? 1 : 0,
 				'viewPageUrl'      => $view_page_url ? $view_page_url : '',
 				'pageAttached'     => $page_attached,
-				'panelStartCollapsed' => $start_expanded ? 0 : 1,
+				'pagePublished'    => $page_published ? 1 : 0,
+				'webinarPublished' => wi_builder_panel_webinar_is_published( $campaign_id ) ? 1 : 0,
+				'editorChoice'     => wi_builder_panel_get_editor_choice( $post_id ),
+				'needsEditorChoice' => wi_builder_panel_needs_editor_choice( $campaign_id, $post_id ) ? 1 : 0,
+				'externalEditorUrl' => wi_builder_panel_external_editor_url( $post_id > 0 ? $post_id : $linked_page_id ),
+				'usesGutenbergBuild' => wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id ) ? 1 : 0,
+				'needsLandingTemplate' => ( 'landing' === $setup_phase ) ? 1 : 0,
+				'hasWiLandingTemplate' => wi_builder_panel_post_has_wi_landing_template( $attach_page_id ) ? 1 : 0,
+				'landingStepDone' => wi_builder_panel_landing_step_done( $attach_page_id ) ? 1 : 0,
+				'pageTemplateSlug' => $attach_page_id > 0 ? (string) get_post_meta( $attach_page_id, '_wp_page_template', true ) : '',
+				'landingTemplateSlug' => function_exists( 'webinarignition_get_registration_template_name' )
+					? webinarignition_get_registration_template_name()
+					: 'page-webinar-registration',
+				'landingTemplateOfferAllowed' => ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' )
+					&& webinarignition_page_template_offer_denied_for_active_theme() ) ? 0 : 1,
+				'panelStartCollapsed' => ( $start_expanded || ( ! empty( $rescue_ui['showRescue'] ) || ! empty( $rescue_ui['showWarn'] ) ) ) ? 0 : 1,
 				'isWiEditorSurface' => $wi_editor_surface ? 1 : 0,
 				'needsWebinarPick' => $needs_webinar_pick ? 1 : 0,
 				'pageBuilderCampaigns' => $page_builder_campaigns,
 				'createWebinarUrl' => admin_url( 'admin.php?page=webinarignition-dashboard&create' ),
 				'campaigns'      => $campaigns,
-				'regPackages'    => wi_builder_panel_bulk_packages( 'registration', $campaign_id ),
-				'tyPackages'     => wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ),
+				'regPackages'    => $panel_needs_packages ? wi_builder_panel_bulk_packages( 'registration', $campaign_id ) : array(),
+				'tyPackages'     => $panel_needs_packages ? wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ) : array(),
+				'wizardSurface'  => ( ! empty( $locked_ctx['locked'] ) && in_array( $locked_ctx['surface'], array( 'reg', 'ty' ), true ) )
+					? $locked_ctx['surface']
+					: wi_builder_panel_resolve_wizard_surface( $post_id, $campaign_id ),
+				'rescue'         => $rescue_ui,
 				'i18n'           => wi_builder_panel_get_i18n_strings(),
 			)
 		);
@@ -1629,8 +2514,89 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 }
 add_action( 'admin_enqueue_scripts', 'wi_builder_panel_enqueue_assets' );
 add_action( 'enqueue_block_editor_assets', 'wi_builder_panel_enqueue_assets' );
+/**
+ * #A1099: Auto Gutenberg “Attempt Block Recovery” on WI shortcode pages (no blue-button spam).
+ *
+ * @return void
+ */
+function wi_gb_auto_recover_enqueue() {
+	if ( ! is_admin() ) {
+		return;
+	}
+	$ver = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0';
+	wp_enqueue_script(
+		'wi-gb-auto-recover',
+		WEBINARIGNITION_URL . 'assets/wi-gb-auto-recover.js',
+		array( 'wp-blocks', 'wp-data', 'wp-element' ),
+		$ver,
+		true
+	);
+	wp_localize_script(
+		'wi-gb-auto-recover',
+		'wiGbAutoRecover',
+		array(
+			'enabled' => 1,
+			'i18n'    => array(
+				'done' => __( 'Editor blocks recovered. Save the page when it looks right.', 'webinar-ignition' ),
+			),
+		)
+	);
+}
+add_action( 'enqueue_block_editor_assets', 'wi_gb_auto_recover_enqueue', 20 );
 add_action( 'elementor/editor/before_enqueue_scripts', 'wi_builder_panel_enqueue_assets' );
 add_action( 'elementor/editor/footer', 'wi_builder_panel_render_footer_shell' );
+// Thrive Architect main frame: it enqueues its own editor assets and skips the normal
+// admin_footer chain, so enqueue here and print the root div on Thrive's body output hook.
+add_action( 'tcb_main_frame_enqueue', 'wi_builder_panel_enqueue_assets' );
+// Do NOT print the panel shell on tcb_output_components — that hook renders into a
+// hidden Thrive components slot (0×0). Use the editor footer script pass instead.
+add_action( 'tve_editor_print_footer_scripts', 'wi_builder_panel_render_footer_shell' );
+// Oxygen 6 / Breakdance: frontend builder (?oxygen=builder&id=) — not is_admin().
+add_action( 'wp_enqueue_scripts', 'wi_builder_panel_enqueue_assets' );
+add_action( 'wp_footer', 'wi_builder_panel_render_footer_shell', 99 );
+// Oxygen 6 builder shell is a standalone HTML document (loader.php) — no wp_head/wp_footer.
+// Assets + root must print on their dedicated footer action inside that shell.
+if ( ! function_exists( 'wi_builder_panel_oxygen_loader_print' ) ) {
+	/**
+	 * @return void
+	 */
+	function wi_builder_panel_oxygen_loader_print() {
+		if ( ! wi_builder_panel_is_oxygen_frontend_builder() || ! current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+		wi_builder_panel_enqueue_assets();
+		// Shell before scripts: wi-builder-panel.js boots immediately and exits if #wi-builder-panel-root is missing.
+		wi_builder_panel_render_footer_shell();
+		if ( function_exists( 'wp_print_styles' ) ) {
+			wp_print_styles( array( 'wi-builder-panel' ) );
+		}
+		if ( function_exists( 'wp_print_scripts' ) ) {
+			wp_print_scripts( array( 'wi-builder-panel' ) );
+		}
+	}
+}
+add_action( 'unofficial_i_am_kevin_geary_master_of_all_things_css_and_html', 'wi_builder_panel_oxygen_loader_print', 5 );
+
+if ( ! function_exists( 'wi_ajax_panel_campaign_choices' ) ) {
+	/**
+	 * Lazy campaign list for the Shortcodes panel picker (#A1094).
+	 *
+	 * @return void
+	 */
+	function wi_ajax_panel_campaign_choices() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		wi_builder_panel_ajax_require_panel_access( $post_id );
+		$choices = wi_builder_panel_get_campaign_choices( 100 );
+		wp_send_json_success(
+			array(
+				'campaigns'            => array_slice( $choices, 0, 50 ),
+				'pageBuilderCampaigns' => $choices,
+			)
+		);
+	}
+}
+add_action( 'wp_ajax_wi_panel_campaign_choices', 'wi_ajax_panel_campaign_choices' );
 
 if ( ! function_exists( 'wi_ajax_panel_shortcode_catalog' ) ) {
 	/**
@@ -1708,6 +2674,22 @@ if ( ! function_exists( 'wi_ajax_panel_set_primary_surface' ) ) {
 		if ( ! in_array( $surface, array( 'reg', 'ty' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Unknown page type.', 'webinar-ignition' ) ), 400 );
 		}
+		// The check below only protects a page that already carries a lock. A WI thank-you page
+		// normally carries webinarignition_thank_you_page and no _wi_primary_surface at all, so it
+		// fell straight through and was locked to 'reg' — and because that lock is step 1 of
+		// wi_page_role(), it then outranked the thank-you meta everywhere else. Ask what the page is
+		// without the lock before writing one. Only a proven thankyou/closed page is refused.
+		if ( 'reg' === $surface
+			&& function_exists( 'wi_page_role_blocks_registration_use' )
+			&& wi_page_role_blocks_registration_use( $post_id ) ) {
+			wp_send_json_error(
+				array(
+					'message'         => __( 'This is your thank-you page. Visitors see it after they sign up, so it cannot also be the page they sign up on. Pick another page, or detach this one as the thank-you page first.', 'webinar-ignition' ),
+					'primary_surface' => 'ty',
+				),
+				409
+			);
+		}
 		$existing = sanitize_key( (string) get_post_meta( $post_id, '_wi_primary_surface', true ) );
 		if ( '' !== $existing && $existing !== $surface ) {
 			$locked_message = sprintf(
@@ -1723,6 +2705,81 @@ if ( ! function_exists( 'wi_ajax_panel_set_primary_surface' ) ) {
 }
 add_action( 'wp_ajax_wi_panel_set_primary_surface', 'wi_ajax_panel_set_primary_surface' );
 
+if ( ! function_exists( 'wi_builder_panel_strip_opposite_surface_shortcodes' ) ) {
+	/**
+	 * Remove reg_* or ty_* shortcodes from page content (mixed cleanup).
+	 *
+	 * @param string $content Post content.
+	 * @param string $keep    Surface to keep: reg|ty.
+	 * @return string
+	 */
+	function wi_builder_panel_strip_opposite_surface_shortcodes( $content, $keep ) {
+		$keep = wi_builder_panel_normalize_surface( $keep );
+		if ( ! in_array( $keep, array( 'reg', 'ty' ), true ) || ! is_string( $content ) || '' === $content ) {
+			return $content;
+		}
+		if ( 'reg' === $keep ) {
+			$content = preg_replace( '/\[webinarignition_ty_[a-z0-9_]+[^\]]*\]/i', '', $content );
+			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*block=["\']ty_[^"\']*["\'][^\]]*\]/is', '', $content );
+			$content = preg_replace(
+				'/<!--\s*wp:shortcode\s*-->\s*\[(?:webinarignition_ty_[a-z0-9_]+|wi_webinar_block\b[^\]]*block=["\']ty_)[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
+				'',
+				$content
+			);
+		} else {
+			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*block=["\']reg_[^"\']*["\'][^\]]*\]/is', '', $content );
+			$content = preg_replace(
+				'/<!--\s*wp:shortcode\s*-->\s*\[wi_webinar_block\b[^\]]*block=["\']reg_[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
+				'',
+				$content
+			);
+		}
+		return is_string( $content ) ? $content : '';
+	}
+}
+
+if ( ! function_exists( 'wi_ajax_panel_resolve_mixed_surface' ) ) {
+	/**
+	 * Host picks Reg or TY on a mixed page: strip opposite shortcodes and lock.
+	 *
+	 * @return void
+	 */
+	function wi_ajax_panel_resolve_mixed_surface() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		$surface = isset( $_POST['surface'] ) ? wi_builder_panel_normalize_surface( wp_unslash( $_POST['surface'] ) ) : '';
+		if ( $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+		if ( ! in_array( $surface, array( 'reg', 'ty' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown page type.', 'webinar-ignition' ) ), 400 );
+		}
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof WP_Post ) ) {
+			wp_send_json_error( array( 'message' => __( 'Page not found.', 'webinar-ignition' ) ), 404 );
+		}
+		$new_content = wi_builder_panel_strip_opposite_surface_shortcodes( (string) $post->post_content, $surface );
+		$updated     = wp_update_post(
+			array(
+				'ID'           => $post_id,
+				'post_content' => $new_content,
+			),
+			true
+		);
+		if ( is_wp_error( $updated ) ) {
+			wp_send_json_error( array( 'message' => $updated->get_error_message() ), 500 );
+		}
+		update_post_meta( $post_id, '_wi_primary_surface', $surface );
+		wp_send_json_success(
+			array(
+				'primary_surface' => $surface,
+				'locked_surface'  => $surface,
+				'reload'          => 1,
+			)
+		);
+	}
+}
+add_action( 'wp_ajax_wi_panel_resolve_mixed_surface', 'wi_ajax_panel_resolve_mixed_surface' );
 
 if ( ! function_exists( 'wi_builder_panel_tag_pending_campaign_on_insert' ) ) {
 	/**
@@ -1747,9 +2804,9 @@ if ( ! function_exists( 'wi_builder_panel_tag_pending_campaign_on_insert' ) ) {
 			$campaign_id = wi_builder_panel_get_standalone_wizard_pick();
 		}
 		if ( $campaign_id > 0 ) {
-			update_post_meta( $post_id, '_wi_pending_page_builder_campaign', $campaign_id );
-			if ( wi_builder_panel_is_standalone_registration_wizard_request( 0 ) ) {
-				update_post_meta( $post_id, '_wi_standalone_registration_wizard', '1' );
+			$standalone = wi_builder_panel_is_standalone_registration_wizard_request( 0 );
+			wi_builder_panel_remember_wizard_campaign( $post_id, $campaign_id, $standalone );
+			if ( $standalone ) {
 				wi_builder_panel_clear_standalone_wizard_pick();
 			}
 		}
@@ -1771,16 +2828,42 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_link_page' ) ) {
 		if ( ! current_user_can( 'edit_post', $page_id ) ) {
 			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
 		}
-		if ( function_exists( 'wi_link_registration_page_to_campaign' ) ) {
+		$page_type = 'registration';
+		if ( 'ty' === wi_builder_panel_resolve_wizard_surface( $page_id, $campaign_id ) ) {
+			$page_type = 'thankyou';
+		}
+		// Soft-append via core linker (never wipe other custom registration pages).
+		if ( function_exists( 'wi_sc_link_page_to_campaign_core' ) ) {
+			$set_default = false;
+			if ( 'registration' === $page_type ) {
+				$webinar_data = class_exists( 'WebinarignitionManager' )
+					? WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id )
+					: null;
+				$has_default  = is_object( $webinar_data ) && ! empty( $webinar_data->default_registration_page );
+				$set_default  = ! $has_default;
+			} else {
+				$set_default = true;
+			}
+			$result = wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $set_default );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+			}
+		} elseif ( function_exists( 'wi_link_registration_page_to_campaign' ) && 'registration' === $page_type ) {
 			wi_link_registration_page_to_campaign( $campaign_id, $page_id );
 		}
+		// Keep durable wizard campaign so Thrive/Elementor new tabs stay in setup mode.
 		delete_post_meta( $page_id, '_wi_pending_page_builder_campaign' );
+		if ( (int) get_post_meta( $page_id, '_wi_page_builder_wizard_campaign', true ) < 1 ) {
+			update_post_meta( $page_id, '_wi_page_builder_wizard_campaign', $campaign_id );
+		}
 		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $page_id );
 		wp_send_json_success(
 			array(
-				'setupPhase'    => $phase,
-				'linkedPageId'  => $page_id,
-				'linkedEditUrl' => get_edit_post_link( $page_id, 'raw' ),
+				'setupPhase'     => $phase,
+				'linkedPageId'   => $page_id,
+				'linkedEditUrl'  => get_edit_post_link( $page_id, 'raw' ),
+				'pageAttached'   => wi_builder_panel_page_attached_for_setup( $campaign_id, $page_id ) ? 1 : 0,
+				'wizardComplete' => wi_builder_panel_resolve_wizard_complete_flag( $campaign_id, $page_id ) ? 1 : 0,
 			)
 		);
 	}
@@ -1807,12 +2890,22 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_pick_webinar' ) ) {
 		}
 		wi_builder_panel_store_standalone_wizard_pick( $campaign_id );
 		if ( $post_id > 0 ) {
-			update_post_meta( $post_id, '_wi_pending_page_builder_campaign', $campaign_id );
-			update_post_meta( $post_id, '_wi_standalone_registration_wizard', '1' );
+			wi_builder_panel_remember_wizard_campaign( $post_id, $campaign_id, true );
+			wi_builder_panel_maybe_link_registration_page( $campaign_id, $post_id );
 		}
 		$suggested_page_title = function_exists( 'wi_builder_panel_suggested_page_title' )
 			? wi_builder_panel_suggested_page_title( $campaign_id )
 			: '';
+		$persist_only = isset( $_POST['persist_only'] ) && '1' === (string) wp_unslash( $_POST['persist_only'] );
+		if ( $persist_only ) {
+			wp_send_json_success(
+				array(
+					'campaignId'  => $campaign_id,
+					'regPackages' => wi_builder_panel_bulk_packages( 'registration', $campaign_id ),
+					'tyPackages'  => wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ),
+				)
+			);
+		}
 		wp_send_json_success(
 			array(
 				'campaignId'         => $campaign_id,
@@ -1870,14 +2963,10 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_setup_back' ) ) {
 				if ( $campaign_id < 1 ) {
 					wp_send_json_error( array( 'message' => __( 'No webinar campaign was selected yet.', 'webinar-ignition' ) ), 400 );
 				}
-				wp_send_json_success(
-					array(
-						'setupPhase'   => 'page',
-						'panelMode'    => 'setup',
-						'needsBuild'   => 0,
-						'needsPublish' => 0,
-					)
-				);
+				if ( $post_id > 0 && '' !== (string) get_post_meta( $post_id, '_wi_page_builder_editor_choice', true ) ) {
+					delete_post_meta( $post_id, '_wi_page_builder_editor_choice' );
+				}
+				wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
 				break;
 			case 'build':
 				if ( $campaign_id < 1 ) {
@@ -1895,14 +2984,51 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_setup_back' ) ) {
 					)
 				);
 				break;
+			case 'landing':
+				if ( $campaign_id < 1 ) {
+					wp_send_json_error( array( 'message' => __( 'No webinar campaign was selected yet.', 'webinar-ignition' ) ), 400 );
+				}
+				if ( $post_id > 0 && wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
+					delete_post_meta( $post_id, '_wi_page_builder_wizard_build_done' );
+					delete_post_meta( $post_id, '_wi_page_builder_landing_step_done' );
+				} elseif ( $campaign_id > 0 && function_exists( 'wi_clear_page_builder_build_done' ) ) {
+					wi_clear_page_builder_build_done( $campaign_id );
+					if ( $post_id > 0 ) {
+						delete_post_meta( $post_id, '_wi_page_builder_landing_step_done' );
+					}
+				}
+				wp_send_json_success(
+					array(
+						'setupPhase'   => 'build',
+						'panelMode'    => 'setup',
+						'needsBuild'   => 1,
+						'needsPublish' => 0,
+					)
+				);
+				break;
 			case 'publish':
 				if ( $campaign_id < 1 ) {
 					wp_send_json_error( array( 'message' => __( 'No webinar campaign was selected yet.', 'webinar-ignition' ) ), 400 );
 				}
 				if ( $post_id > 0 && wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
 					delete_post_meta( $post_id, '_wi_page_builder_wizard_build_done' );
+					delete_post_meta( $post_id, '_wi_page_builder_landing_step_done' );
 				} elseif ( $campaign_id > 0 && function_exists( 'wi_clear_page_builder_build_done' ) ) {
 					wi_clear_page_builder_build_done( $campaign_id );
+					if ( $post_id > 0 ) {
+						delete_post_meta( $post_id, '_wi_page_builder_landing_step_done' );
+					}
+				}
+				wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+				break;
+			case 'complete':
+				if ( $campaign_id < 1 ) {
+					wp_send_json_error( array( 'message' => __( 'No webinar campaign was selected yet.', 'webinar-ignition' ) ), 400 );
+				}
+				if ( $post_id > 0 && wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id ) ) {
+					delete_post_meta( $post_id, '_wi_page_builder_landing_step_done' );
+				} elseif ( $post_id > 0 ) {
+					delete_post_meta( $post_id, '_wi_page_builder_wizard_build_done' );
 				}
 				wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
 				break;
@@ -1936,18 +3062,105 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_refresh_setup' ) ) {
 		$linked_id = function_exists( 'wi_campaign_linked_registration_page_id' )
 			? wi_campaign_linked_registration_page_id( $campaign_id )
 			: 0;
+		if ( $post_id > 0 && $campaign_id > 0 && 'publish' === get_post_status( $post_id ) ) {
+			wi_builder_panel_maybe_link_registration_page( $campaign_id, $post_id );
+			$linked_id = wi_campaign_linked_registration_page_id( $campaign_id );
+		}
 		$fresh     = wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id );
 		if ( $post_id > 0 && $fresh && 'publish' === get_post_status( $post_id ) ) {
 			delete_post_meta( $post_id, '_wi_pending_page_builder_campaign' );
 		}
-		$wizard_complete = wi_builder_panel_resolve_wizard_complete_flag( $campaign_id, $post_id );
-		if ( $wizard_complete && function_exists( 'wi_mark_page_builder_setup_done' ) && ! wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) ) {
+		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
+		if ( 'complete' === $phase && function_exists( 'wi_campaign_page_builder_wizard_complete' )
+			&& wi_campaign_page_builder_wizard_complete( $campaign_id )
+			&& function_exists( 'wi_mark_page_builder_setup_done' ) ) {
 			wi_mark_page_builder_setup_done( $campaign_id );
 		}
 		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
 	}
 }
 add_action( 'wp_ajax_wi_panel_page_builder_refresh_setup', 'wi_ajax_panel_page_builder_refresh_setup' );
+
+if ( ! function_exists( 'wi_ajax_panel_page_builder_publish_page' ) ) {
+	/**
+	 * Publish the wizard page from the panel (Oxygen/Thrive/etc. often have Save only).
+	 *
+	 * @return void
+	 */
+	function wi_ajax_panel_page_builder_publish_page() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$post_id     = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		wi_builder_panel_ajax_require_panel_access( $post_id );
+		if ( $post_id < 1 ) {
+			wp_send_json_error( array( 'message' => __( 'No page to publish yet.', 'webinar-ignition' ) ), 400 );
+		}
+		$resolved = wi_builder_panel_resolve_campaign_id_from_request( $post_id );
+		if ( $resolved > 0 ) {
+			$campaign_id = $resolved;
+		}
+		if ( $campaign_id < 1 ) {
+			wp_send_json_error( array( 'message' => __( 'No webinar campaign was selected yet.', 'webinar-ignition' ) ), 400 );
+		}
+
+		$wizard_cid = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
+		$pending    = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
+		$owned      = ( $wizard_cid === $campaign_id ) || ( $pending === $campaign_id );
+		if ( ! $owned && function_exists( 'wi_builder_panel_page_attached_to_campaign' ) ) {
+			$owned = wi_builder_panel_page_attached_to_campaign( $campaign_id, $post_id );
+		}
+		if ( ! $owned ) {
+			$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
+			$owned = ( 'publish' === $phase );
+		}
+		if ( ! $owned ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || ! in_array( $post->post_type, array( 'page', 'post' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'No page to publish yet.', 'webinar-ignition' ) ), 400 );
+		}
+
+		if ( ! current_user_can( 'publish_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+
+		$status = get_post_status( $post_id );
+		if ( in_array( (string) $status, array( 'publish', 'future' ), true ) ) {
+			wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+		}
+		if ( ! in_array( (string) $status, array( 'draft', 'pending', 'auto-draft', 'private' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Could not publish this page. Check that you can publish pages, then try again.', 'webinar-ignition' ) ), 400 );
+		}
+
+		$result = wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_status' => 'publish',
+			),
+			true
+		);
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error(
+				array(
+					'message' => $result->get_error_message()
+						? $result->get_error_message()
+						: __( 'Could not publish this page. Check that you can publish pages, then try again.', 'webinar-ignition' ),
+				),
+				500
+			);
+		}
+
+		if ( $campaign_id > 0 ) {
+			update_post_meta( $post_id, '_wi_page_builder_wizard_campaign', $campaign_id );
+			update_post_meta( $post_id, '_wi_pending_page_builder_campaign', $campaign_id );
+		}
+
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+	}
+}
+add_action( 'wp_ajax_wi_panel_page_builder_publish_page', 'wi_ajax_panel_page_builder_publish_page' );
 
 if ( ! function_exists( 'wi_ajax_panel_page_builder_continue' ) ) {
 	/**
@@ -1964,38 +3177,46 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_continue' ) ) {
 			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
 		}
 		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
-		if ( 'builder' !== $phase ) {
+		if ( 'builder' !== $phase && ! ( 'build' === $phase && $post_id > 0 && ! wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'This step is not ready yet. Please finish the previous step first.', 'webinar-ignition' ), 'setupPhase' => $phase ), 409 );
 		}
-		if ( wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) && $post_id > 0 ) {
+		if ( $post_id > 0 ) {
 			wi_builder_panel_mark_page_shortcodes_unlocked( $post_id );
-		} elseif ( function_exists( 'wi_mark_page_builder_shortcodes_unlocked' ) ) {
+		}
+		if ( $campaign_id > 0 && function_exists( 'wi_mark_page_builder_shortcodes_unlocked' ) ) {
 			wi_mark_page_builder_shortcodes_unlocked( $campaign_id );
 		}
-		$wizard_complete = wi_builder_panel_resolve_wizard_complete_flag( $campaign_id, $post_id );
-		if ( wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) && $post_id > 0 ) {
-			$wizard_complete = false;
-		}
-		$phase           = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
-		wp_send_json_success(
-			array(
-				'panelMode'      => wi_builder_panel_resolve_panel_mode( $campaign_id, $post_id ),
-				'setupPhase'     => $phase,
-				'linked'         => $post_id > 0,
-				'needsPublish'   => ( 'publish' === $phase ) ? 1 : 0,
-				'needsBuild'     => ( 'build' === $phase ) ? 1 : 0,
-				'wizardComplete' => $wizard_complete ? 1 : 0,
-				'dashboardUrl'   => function_exists( 'wi_dashboard_setup_checklist_url' )
-					? wi_dashboard_setup_checklist_url( $campaign_id )
-					: admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $campaign_id ),
-				'regPackages'    => wi_builder_panel_bulk_packages( 'registration', $campaign_id ),
-				'tyPackages'     => wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ),
-				'viewPageUrl'    => $post_id > 0 ? get_permalink( $post_id ) : '',
-			)
-		);
+		wi_builder_panel_maybe_link_registration_page( $campaign_id, $post_id );
+		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
 	}
 }
 add_action( 'wp_ajax_wi_panel_page_builder_continue', 'wi_ajax_panel_page_builder_continue' );
+
+if ( ! function_exists( 'wi_ajax_panel_page_builder_set_editor_choice' ) ) {
+	/**
+	 * @return void
+	 */
+	function wi_ajax_panel_page_builder_set_editor_choice() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$post_id     = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		$choice      = isset( $_POST['editor_choice'] ) ? sanitize_key( wp_unslash( $_POST['editor_choice'] ) ) : '';
+		if ( $campaign_id < 1 || $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+		if ( ! wi_builder_panel_set_editor_choice( $post_id, $choice ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid editor choice.', 'webinar-ignition' ) ), 400 );
+		}
+		if ( 'external' === $choice ) {
+			$mark_standalone = '1' === (string) get_post_meta( $post_id, '_wi_standalone_registration_wizard', true )
+				|| wi_builder_panel_is_standalone_registration_wizard_request( $post_id );
+			wi_builder_panel_remember_wizard_campaign( $post_id, $campaign_id, $mark_standalone );
+		}
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+	}
+}
+add_action( 'wp_ajax_wi_panel_page_builder_set_editor_choice', 'wi_ajax_panel_page_builder_set_editor_choice' );
 
 if ( ! function_exists( 'wi_ajax_panel_page_builder_build_done' ) ) {
 	/**
@@ -2014,35 +3235,96 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_build_done' ) ) {
 		if ( ! wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Shortcodes have not been unlocked for this step yet.', 'webinar-ignition' ) ), 409 );
 		}
-		if ( wi_builder_panel_is_fresh_registration_page_wizard( $campaign_id, $post_id ) && $post_id > 0 ) {
+		if ( $post_id > 0 && ! wi_builder_panel_page_has_wizard_surface_shortcodes( $post_id, $campaign_id ) ) {
+			wp_send_json_error(
+				array(
+					'message'    => __( 'Add at least one WebinarIgnition shortcode to this page, save, then continue.', 'webinar-ignition' ),
+					'setupPhase' => 'build',
+				),
+				409
+			);
+		}
+		if ( $post_id > 0 ) {
 			wi_builder_panel_mark_page_build_done( $post_id );
-		} elseif ( function_exists( 'wi_mark_page_builder_build_done' ) ) {
+		}
+		if ( $campaign_id > 0 && function_exists( 'wi_mark_page_builder_build_done' ) ) {
 			wi_mark_page_builder_build_done( $campaign_id );
 		}
-		$phase           = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
-		$wizard_complete = wi_builder_panel_resolve_wizard_complete_flag( $campaign_id, $post_id );
-		if ( $wizard_complete && function_exists( 'wi_mark_page_builder_setup_done' ) ) {
+		wi_builder_panel_maybe_link_registration_page( $campaign_id, $post_id );
+		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
+		if ( 'complete' === $phase && function_exists( 'wi_campaign_page_builder_wizard_complete' )
+			&& wi_campaign_page_builder_wizard_complete( $campaign_id )
+			&& function_exists( 'wi_mark_page_builder_setup_done' ) ) {
 			wi_mark_page_builder_setup_done( $campaign_id );
 		}
-		$active_id = $post_id > 0 ? $post_id : 0;
-		wp_send_json_success(
-			array(
-				'setupPhase'     => $phase,
-				'panelMode'      => wi_builder_panel_resolve_panel_mode( $campaign_id, $post_id ),
-				'needsPublish'   => ( 'publish' === $phase ) ? 1 : 0,
-				'needsBuild'     => ( 'build' === $phase ) ? 1 : 0,
-				'wizardComplete' => $wizard_complete ? 1 : 0,
-				'pageAttached'   => wi_builder_panel_page_attached_for_setup( $campaign_id, $active_id ) ? 1 : 0,
-				'campaignId'     => wi_builder_panel_resolve_effective_setup_campaign_id( $campaign_id, $post_id ),
-				'dashboardUrl'   => function_exists( 'wi_dashboard_setup_checklist_url' )
-					? wi_dashboard_setup_checklist_url( $campaign_id )
-					: admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $campaign_id ),
-				'viewPageUrl'    => $post_id > 0 ? get_permalink( $post_id ) : '',
-			)
-		);
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
 	}
 }
 add_action( 'wp_ajax_wi_panel_page_builder_build_done', 'wi_ajax_panel_page_builder_build_done' );
+
+if ( ! function_exists( 'wi_ajax_panel_page_builder_apply_landing_template' ) ) {
+	/**
+	 * @return void
+	 */
+	function wi_ajax_panel_page_builder_apply_landing_template() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$post_id     = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		if ( $campaign_id < 1 || $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+		wi_builder_panel_store_pre_landing_template( $post_id );
+		if ( function_exists( 'webinarignition_create_registration_template' ) ) {
+			webinarignition_create_registration_template();
+		}
+		if ( function_exists( 'webinarignition_set_registration_page_template' ) ) {
+			webinarignition_set_registration_page_template( $post_id );
+		} elseif ( function_exists( 'webinarignition_get_registration_template_name' ) ) {
+			update_post_meta( $post_id, '_wp_page_template', webinarignition_get_registration_template_name() );
+		}
+		// #A1128 P4: chrome fallback if Blocksy drops the template slug after save.
+		update_post_meta( $post_id, '_wi_landing_chrome_on', '1' );
+		clean_post_cache( $post_id );
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+	}
+}
+add_action( 'wp_ajax_wi_panel_page_builder_apply_landing_template', 'wi_ajax_panel_page_builder_apply_landing_template' );
+
+if ( ! function_exists( 'wi_ajax_panel_page_builder_clear_landing_template' ) ) {
+	/**
+	 * @return void
+	 */
+	function wi_ajax_panel_page_builder_clear_landing_template() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$post_id     = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		if ( $campaign_id < 1 || $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+		wi_builder_panel_restore_pre_landing_template( $post_id );
+		delete_post_meta( $post_id, '_wi_landing_chrome_on' );
+		clean_post_cache( $post_id );
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+	}
+}
+add_action( 'wp_ajax_wi_panel_page_builder_clear_landing_template', 'wi_ajax_panel_page_builder_clear_landing_template' );
+
+if ( ! function_exists( 'wi_ajax_panel_page_builder_landing_skip' ) ) {
+	/**
+	 * @return void
+	 */
+	function wi_ajax_panel_page_builder_landing_skip() {
+		check_ajax_referer( 'wi_builder_panel', 'nonce' );
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$post_id     = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		if ( $campaign_id < 1 || $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
+		}
+		wi_builder_panel_mark_landing_step_done( $post_id );
+		wp_send_json_success( wi_builder_panel_build_setup_refresh_payload( $campaign_id, $post_id ) );
+	}
+}
+add_action( 'wp_ajax_wi_panel_page_builder_landing_skip', 'wi_ajax_panel_page_builder_landing_skip' );
 
 if ( ! function_exists( 'wi_ajax_panel_page_builder_skip_wizard' ) ) {
 	/**
@@ -2076,13 +3358,15 @@ if ( ! function_exists( 'wi_builder_panel_render_footer_shell' ) ) {
 	 * @return void
 	 */
 	function wi_builder_panel_render_footer_shell() {
+		static $printed = false;
+		if ( $printed ) {
+			return;
+		}
 		if ( ! wi_builder_panel_should_enqueue() ) {
 			return;
 		}
-		$post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
-		if ( $post_id < 1 && isset( $_GET['post_ID'] ) ) {
-			$post_id = absint( wp_unslash( $_GET['post_ID'] ) );
-		}
+		$printed = true;
+		$post_id = wi_builder_panel_resolve_request_post_id();
 		$expanded = wi_builder_panel_should_start_expanded( $post_id );
 		$wi_surface = wi_builder_panel_post_is_wi_editor_surface( $post_id );
 		$class    = 'wi-builder-panel-root ' . ( $expanded ? 'is-open' : 'is-collapsed' );
@@ -2093,3 +3377,6 @@ if ( ! function_exists( 'wi_builder_panel_render_footer_shell' ) ) {
 	}
 }
 add_action( 'admin_footer', 'wi_builder_panel_render_footer_shell' );
+// Late fallback for builders (Oxygen, WPBakery, some Thrive versions) that keep the admin
+// footer scripts pass but not admin_footer; the static guard prevents a duplicate root div.
+add_action( 'admin_print_footer_scripts', 'wi_builder_panel_render_footer_shell', 99 );

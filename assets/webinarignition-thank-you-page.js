@@ -5,6 +5,40 @@
 		// Do not rely on webinar.ty_cta_* alone — LP fallback can render #wi_ctaVideoPlayer while ty_cta_type is still "html".
 		if ( jQuery( '#wi_ctaVideoPlayer' ).length && typeof videojs !== 'undefined' ) {
 			jQuery(function() {
+				window.wiEnsureCtaVideoSrc = window.wiEnsureCtaVideoSrc || function ( el ) {
+					if ( ! el ) {
+						return;
+					}
+					var fallbacks = [ 'data-wi-cta-url', 'data-breeze', 'data-src', 'data-lazy-src', 'data-lazyload', 'data-original' ];
+					var url = '';
+					var i;
+					for ( i = 0; i < fallbacks.length; i++ ) {
+						url = el.getAttribute( fallbacks[ i ] ) || '';
+						if ( url ) {
+							break;
+						}
+					}
+					if ( url && el.getAttribute( 'src' ) !== url ) {
+						el.setAttribute( 'src', url );
+					}
+					var sourceEl = el.querySelector( 'source' );
+					if ( sourceEl ) {
+						var sourceUrl = '';
+						for ( i = 0; i < fallbacks.length; i++ ) {
+							sourceUrl = sourceEl.getAttribute( fallbacks[ i ] ) || '';
+							if ( sourceUrl ) {
+								break;
+							}
+						}
+						if ( ! sourceUrl ) {
+							sourceUrl = url;
+						}
+						if ( sourceUrl && sourceEl.getAttribute( 'src' ) !== sourceUrl ) {
+							sourceEl.setAttribute( 'src', sourceUrl );
+						}
+					}
+				};
+				window.wiEnsureCtaVideoSrc( document.getElementById( 'wi_ctaVideoPlayer' ) );
 				var wi_ctaVideoPlayer = videojs("wi_ctaVideoPlayer", {
 					fluid: true,
 					playsinline: true,

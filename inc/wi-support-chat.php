@@ -17,7 +17,9 @@ if ( ! function_exists( 'wi_is_wi_page' ) ) {
 	 * @return bool
 	 */
 	function wi_is_wi_page() {
-		if ( '' !== (string) get_query_var( 'webinarignition_page' ) ) {
+		// wi_needs_participant_js_protection() reaches this from option filters that can fire
+		// before $GLOBALS['wp_query'] exists (plugins_loaded); get_query_var() would fatal there.
+		if ( isset( $GLOBALS['wp_query'] ) && '' !== (string) get_query_var( 'webinarignition_page' ) ) {
 			return true;
 		}
 		if ( defined( 'WI_ASSET_NEEDED' ) && WI_ASSET_NEEDED ) {
@@ -37,13 +39,21 @@ if ( ! function_exists( 'wi_tawk_is_webinar_room_surface' ) ) {
 	 * @return bool
 	 */
 	function wi_tawk_is_webinar_room_surface() {
-		$page = (string) get_query_var( 'webinarignition_page' );
+		// Same guard as in wi_is_wi_page() above: no query object yet, no query var to read.
+		$page = isset( $GLOBALS['wp_query'] ) ? (string) get_query_var( 'webinarignition_page' ) : '';
 		if ( in_array( $page, array( 'webinar', 'replay_custom', 'preview-replay', 'replay_page' ), true ) ) {
 			return true;
 		}
 		if ( isset( $_GET['watch_type'] ) ) {
 			$watch = sanitize_key( wp_unslash( (string) $_GET['watch_type'] ) );
 			if ( in_array( $watch, array( 'live', 'replay' ), true ) ) {
+				return true;
+			}
+		}
+		// Clean room URLs (?wi_id=..&wi_state=live|replay&lid=..) carry no ?live/?webinar pair.
+		if ( ! empty( $_GET['wi_state'] ) ) {
+			$state = sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) );
+			if ( in_array( $state, array( 'live', 'replay' ), true ) ) {
 				return true;
 			}
 		}
@@ -225,7 +235,23 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 		echo '</div>';
 		echo '<a data-wi-tawk-fallback hidden href="' . esc_url( $support_url ) . '" target="_blank" rel="noopener" style="display:none;margin-top:6px;background:' . esc_attr( $wi_tawk_orange ) . ';border:1px solid ' . esc_attr( $wi_tawk_orange_hover ) . ';border-radius:999px;padding:6px 12px;box-shadow:0 1px 4px rgba(0,0,0,.12);color:' . esc_attr( $wi_tawk_orange_text ) . ';text-decoration:none">' . esc_html( $label_support ) . '</a>';
 		echo '</div>' . "\n";
-		echo '<style>.wi-tawk-hide-toggle:hover{background:' . esc_attr( $wi_tawk_orange_hover ) . '!important}.wi-tawk-hide-opt:hover{background:#f0f0f1!important}.wi-tawk-hide-pill{top:12px} body.admin-bar .wi-tawk-hide-pill,body.wp-admin .wi-tawk-hide-pill{top:calc(32px + 1cm)}';
+		echo '<style>.wi-tawk-hide-toggle:hover{background:' . esc_attr( $wi_tawk_orange_hover ) . '!important}.wi-tawk-hide-opt:hover{background:#f0f0f1!important}.wi-tawk-hide-pill{top:12px;max-width:min(320px,calc(100vw - 24px));box-sizing:border-box}.wi-tawk-hide-toggle,.wi-tawk-hide-pill a[data-wi-tawk-fallback]{max-width:100%;white-space:normal;text-align:left;box-sizing:border-box}@media (max-width:480px){.wi-tawk-hide-pill{left:12px;right:12px;max-width:none}} body.admin-bar .wi-tawk-hide-pill,body.wp-admin .wi-tawk-hide-pill{top:calc(var(--wp-admin--admin-bar--height,32px) + 1cm)}';
+		// In the room the pill must not cover the overlay CTA (#A1320). It therefore sits INSIDE the
+		// room header row, pinned to its top edge (top = admin-bar height, right:12): the header row
+		// (46 px) is the one band that is always above the video column, and with it the CTA panel —
+		// the panel is a child of #webinarContent and can never reach up into the header. That holds
+		// for every video integration and every viewport, with no width guessing.
+		//   - Measured 390x844: admin-bar var 57, header 57..103, floating icon cluster 88..134, CTA
+		//     panel 123..323 → pill 57..87 (toggle 30 px), clear of cluster and panel.
+		//   - Measured 1440x900: header 32..78, panel top 78 → pill 32..63, clear.
+		// The old position (y 142) lay on the cluster and on the panel. The menu and the fallback link
+		// hang out of the flow (absolute) so the pill's own footprint stays the toggle alone.
+		// Only WP administrators ever see this pill.
+		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill{top:var(--wp-admin--admin-bar--height,32px);bottom:auto;right:12px;left:auto!important;max-width:min(320px,calc(100vw - 24px))}';
+		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill .wi-tawk-hide-toggle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
+		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill [data-wi-tawk-menu],body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill a[data-wi-tawk-fallback]{position:absolute;top:100%;right:0;left:auto;margin:6px 0 0}';
+		// The old "while the teleprompter is open, dodge to the bottom-left" rule is gone: the pill no
+		// longer sits in the video band at all, so the open prompter panel cannot collide with it.
 		if ( $nudge_room_widget ) {
 			echo ' ' . wi_tawk_room_widget_nudge_css();
 		}

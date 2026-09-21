@@ -28,30 +28,48 @@ esc_html_e( 'Here you can edit & manage your webinar settings', 'webinar-ignitio
 	<div class="launchConsole">
 		
 		<a href="<?php 
-$console_link = ( !empty( $webinar_data->webinar_permalink ) ? (string) $webinar_data->webinar_permalink : webinarignition_fixPerma( $data->postID ) );
-if ( isset( $_SERVER['HTTPS'] ) && 'on' === $_SERVER['HTTPS'] ) {
-    $console_link = str_replace( 'http://', 'https://', $console_link );
-}
-echo esc_url( trailingslashit( $console_link ) );
-?>?console#/dashboard" target="_blank"><i
+echo esc_url( wi_get_console_url( $webinar_data ) );
+?>" target="_blank"><i
 					class="icon-external-link-sign"></i> <?php 
 esc_html_e( 'Live Console', 'webinar-ignition' );
 ?>
 		</a>
 		<a  href="<?php 
-echo esc_url( $webinar_preview_url );
+echo ( !empty( $webinar_preview_url ) ? esc_url( $webinar_preview_url ) : '#' );
 ?>"
-			target="_blank"
+			<?php 
+if ( empty( $webinar_preview_url ) ) {
+    ?>onclick="return false;" aria-disabled="true"<?php 
+} else {
+    ?>target="_blank"<?php 
+}
+?>
 			data-default-href="<?php 
 echo esc_url( $webinar_preview_url );
 ?>"
-			class="custom_webinar_page-webinarPreviewLinkDefaultHolder"
+			class="custom_webinar_page-webinarPreviewLinkDefaultHolder<?php 
+echo ( empty( $webinar_preview_url ) ? ' wi-preview-link--disabled' : '' );
+?>"
 		>
 			<i class="icon-external-link-sign"></i>
 			<?php 
 esc_html_e( 'Webinar Page', 'webinar-ignition' );
 ?>
 		</a>
+		<?php 
+if ( empty( $webinar_preview_url ) ) {
+    ?>
+		<span class="wi-page-missing-badge" title="<?php 
+    esc_attr_e( 'This campaign is linked to a page participants cannot open, so the webinar room has no public address. Link a published page under Registration Page.', 'webinar-ignition' );
+    ?>">
+			<i class="icon-warning-sign" aria-hidden="true"></i>
+			<?php 
+    esc_html_e( 'No public page linked. Participants cannot reach this room', 'webinar-ignition' );
+    ?>
+		</span>
+		<?php 
+}
+?>
 		<?php 
 $_wi_t2_closed_preview_url = '';
 $_wi_t2_campaign_id = 0;
@@ -95,71 +113,80 @@ $input_get = array(
 ?>
 
 <?php 
-webinarignition_display_edit_toggle(
-    'cogs',
-    esc_html__( 'Webinar Info Copy', 'webinar-ignition' ),
-    'we_edit_webinar_settings',
-    esc_html__( 'Edit the webinar information...', 'webinar-ignition' )
-);
-?>
-
-<div id="we_edit_webinar_settings" class="we_edit_area">
+// GB: the webinar room labels and background are set programmatically — hide the
+// HC accordions, gated via wi_settings_is_hidden() so the reveal control re-shows them.
+$webinar_id = absint( $input_get['id'] );
+$wi_hide_video_info_block = ( function_exists( 'wi_settings_is_hidden' ) ? wi_settings_is_hidden( $webinar_id ) : false );
+$wi_hide_video_extras = $wi_hide_video_info_block;
+if ( !$wi_hide_video_info_block ) {
+    webinarignition_display_edit_toggle(
+        'cogs',
+        esc_html__( 'Webinar Info Copy', 'webinar-ignition' ),
+        'we_edit_webinar_settings',
+        esc_html__( 'Edit the webinar information...', 'webinar-ignition' )
+    );
+    ?>
+	<div id="we_edit_webinar_settings" class="we_edit_area">
 	<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'webinar_info',
-    $webinar_data,
-    true,
-    true
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'webinar_info',
+        $webinar_data,
+        true,
+        true
+    );
+    ?>
 
 	<?php 
-webinarignition_display_option(
-    $input_get['id'],
-    $webinar_data->webinar_info_block,
-    esc_html__( 'Webinar Info Block Copy', 'webinar-ignition' ),
-    'webinar_info_block',
-    esc_html__( 'You can edit what the webinar info block says, if you want to translate it...', 'webinar-ignition' ),
-    esc_html__( 'Keep Defaults', 'webinar-ignition' ) . ' [default], ' . esc_html__( 'Translate / Edit Copy', 'webinar-ignition' ) . ' [custom]'
-);
-?>
+    webinarignition_display_option(
+        $input_get['id'],
+        $webinar_data->webinar_info_block,
+        esc_html__( 'Webinar Info Block Copy', 'webinar-ignition' ),
+        'webinar_info_block',
+        esc_html__( 'You can edit what the webinar info block says, if you want to translate it...', 'webinar-ignition' ),
+        esc_html__( 'Keep Defaults', 'webinar-ignition' ) . ' [default], ' . esc_html__( 'Translate / Edit Copy', 'webinar-ignition' ) . ' [custom]'
+    );
+    ?>
 	<div class="webinar_info_block" id="webinar_info_block_custom" style="display: none;">
 		<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->webinar_info_block_title,
-    esc_html__( 'Title Of Info Block', 'webinar-ignition' ),
-    'webinar_info_block_title',
-    esc_html__( 'This is the copy shown at the top of the info block...', 'webinar-ignition' ),
-    esc_html__( 'Ex. Webinar Information', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->webinar_info_block_host,
-    esc_html__( 'Host Title', 'webinar-ignition' ),
-    'webinar_info_block_host',
-    esc_html__( 'This is the copy that displays next to the hosts...', 'webinar-ignition' ),
-    esc_html__( 'e.g. Host:', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->webinar_info_block_eventtitle,
-    esc_html__( 'Webinar Title', 'webinar-ignition' ),
-    'webinar_info_block_eventtitle',
-    esc_html__( 'This is the copy that displays next to the webinar title...', 'webinar-ignition' ),
-    esc_html__( 'Ex. Webinar Topic:', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->webinar_info_block_desc,
-    esc_html__( 'Webinar Description', 'webinar-ignition' ),
-    'webinar_info_block_desc',
-    esc_html__( 'This is the copy that displays next to the webinar description...', 'webinar-ignition' ),
-    esc_html__( 'Ex. What You Will Learn:', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_info_block_title,
+        esc_html__( 'Title Of Info Block', 'webinar-ignition' ),
+        'webinar_info_block_title',
+        esc_html__( 'This is the copy shown at the top of the info block...', 'webinar-ignition' ),
+        esc_html__( 'Ex. Webinar Information', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_info_block_host,
+        esc_html__( 'Host Title', 'webinar-ignition' ),
+        'webinar_info_block_host',
+        esc_html__( 'This is the copy that displays next to the hosts...', 'webinar-ignition' ),
+        esc_html__( 'e.g. Host:', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_info_block_eventtitle,
+        esc_html__( 'Webinar Title', 'webinar-ignition' ),
+        'webinar_info_block_eventtitle',
+        esc_html__( 'This is the copy that displays next to the webinar title...', 'webinar-ignition' ),
+        esc_html__( 'Ex. Webinar Topic:', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_info_block_desc,
+        esc_html__( 'Webinar Description', 'webinar-ignition' ),
+        'webinar_info_block_desc',
+        esc_html__( 'This is the copy that displays next to the webinar description...', 'webinar-ignition' ),
+        esc_html__( 'Ex. What You Will Learn:', 'webinar-ignition' )
+    );
+    ?>
 	</div>
 </div>
+
+<?php 
+}
+?>
 
 <?php 
 if ( webinarignition_is_auto( $webinar_data ) ) {
@@ -197,7 +224,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         esc_html__( 'Toggle Video Source', 'webinar-ignition' ),
         'webinar_source_toggle',
         esc_html__( 'You can switch between iframe embed, or direct video source from Amazon S3, etc', 'webinar-ignition' ),
-        esc_html__( 'Default', 'webinar-ignition' ) . ' [default], ' . esc_html__( 'Iframe', 'webinar-ignition' ) . ' [iframe]'
+        esc_html__( 'Default', 'webinar-ignition' ) . ' [default], ' . esc_html__( 'YouTube', 'webinar-ignition' ) . ' [youtube], ' . esc_html__( 'Iframe', 'webinar-ignition' ) . ' [iframe]'
     );
     ?>
 		<div class="webinar_source_toggle" id="webinar_source_toggle_default">
@@ -207,17 +234,14 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 			</p>
 
-			<p style="border-bottom: 1px dotted #e4e4e4;padding: 20px;padding-top: 20px;">
-				<?php 
-    /* translators: %1$s and %2$s are HTML tags for a link to the Tuxedo Big File Uploads plugin */
-    printf( 
-        /* translators: %1$s and %2$s are HTML tags for a link to the Tuxedo Big File Uploads plugin */
-        esc_html__( 'If your host let you upload small sized videos only, install free %1$sTuxedo Big File Uploads%2$s plugin and use the "multi file upload link inside the add new media screen, to upload as big files as you like.', 'webinar-ignition' ),
-        '<a href="/wp-admin/plugin-install.php?s=Tuxedo%20Big%20File%20Uploads&tab=search&type=term" target="_blank"><strong>',
-        '</strong></a>'
-     );
+			<?php 
+    // #A: show the host his REAL server limit (web SAPI) and give an actionable guide
+    // (php.ini / .htaccess / hoster) instead of the old dead "install Tuxedo Big File
+    // Uploads" link. The chunked uploader below (#D) is the durable way around it.
+    // Function escapes every dynamic part itself.
+    echo wi_video_upload_limit_notice_html();
+    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     ?>
-			</p>
 
 			<?php 
     webinarignition_display_field_add_media(
@@ -228,6 +252,10 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
         esc_html__( 'The MP4 file that you want to play as your automated webinar... must be in .mp4 format as its uses a html5 video player...', 'webinar-ignition' ),
         esc_html__( 'Ex. http://yoursite.com/webinar-video.mp4', 'webinar-ignition' )
     );
+    // #D: chunked uploader — slices the MP4 in the browser, so a 43 MB (or 600 MB)
+    // file lands as a normal Media-library attachment even when upload_max_filesize is 20 MB.
+    echo wi_video_upload_chunker_html( 'auto_video_url' );
+    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     webinarignition_display_field_add_media(
         $input_get['id'],
         $webinar_data->auto_video_url2,
@@ -272,6 +300,26 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_info( esc_html__( 'Note: Live Embed Code', 'webinar-ignition' ), esc_html__( 'This is the embed code the live streaming service gives you, it is automatically resized to fit: 920px by 518px...', 'webinar-ignition' ) );
     ?>
 		</div>
+		<div class="webinar_source_toggle" id="webinar_source_toggle_youtube">
+			<div style="border-bottom: 1px dotted #e4e4e4;padding: 20px;padding-top: 20px;">
+				<p>
+					<?php 
+    esc_html_e( 'Paste a YouTube video link and it plays with the same responsive player used on your live webinars: autoplay, mute/unmute overlay, and blocked controls. Viewers join at the current simulated-live position, the same as your other evergreen video sources.', 'webinar-ignition' );
+    ?>
+				</p>
+			</div>
+			<?php 
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_youtube_url,
+        esc_html__( 'YouTube Video URL', 'webinar-ignition' ),
+        'webinar_youtube_url',
+        esc_html__( 'Paste the full YouTube video URL (e.g. https://www.youtube.com/watch?v=...). It seeks to the current simulated-live position automatically.', 'webinar-ignition' ),
+        esc_html__( 'https://www.youtube.com/watch?v=...', 'webinar-ignition' )
+    );
+    webinarignition_display_info( esc_html__( 'Note: YouTube ads', 'webinar-ignition' ), esc_html__( "YouTube may show ads on this video to your attendees. That depends on the video's/channel's monetization, not on WebinarIgnition, so we cannot turn ads off. You might not see ads yourself if you use an ad blocker (e.g. Brave Shields or uBlock) - test in a private/incognito window without your ad blocker to see what attendees actually experience. Your CTAs stay in sync either way: they follow the real video position, so if an ad plays, the video pauses and your CTAs simply wait - they never fire early. For a guaranteed ad-free experience, self-host an MP4 file instead.", 'webinar-ignition' ) );
+    ?>
+		</div>
 		<div class="webinar_source_toggle" id="webinar_source_toggle_iframe">
 			<div style="border-bottom: 1px dotted #e4e4e4;padding: 20px;padding-top: 20px;">
 			<p>
@@ -286,13 +334,17 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 					<li>%s</li>
 					<li>%s</li>
 					</ol>';
-    echo wp_kses_post( sprintf( __( 'If you are using Iframes: %s', 'webinar-ignition' ), sprintf(
-        $content,
-        __( 'Your visitors reload the page the video will start from the beginning.', 'webinar-ignition' ),
-        __( 'Also not redirecting after the end of video... (could be developed)', 'webinar-ignition' ),
-        __( 'Iframe maybe not fitting in screen or is not responsive.', 'webinar-ignition' ),
-        __( 'Use Iframes only if you know what you are doing.', 'webinar-ignition' )
-    ) ) );
+    echo wp_kses_post( sprintf( 
+        /* translators: %s: iframe embed URL */
+        __( 'If you are using Iframes: %s', 'webinar-ignition' ),
+        sprintf(
+            $content,
+            __( 'Your visitors reload the page the video will start from the beginning.', 'webinar-ignition' ),
+            __( 'Also not redirecting after the end of video... (could be developed)', 'webinar-ignition' ),
+            __( 'Iframe maybe not fitting in screen or is not responsive.', 'webinar-ignition' ),
+            __( 'Use Iframes only if you know what you are doing.', 'webinar-ignition' )
+        )
+     ) );
     ?> 
 			</p>
 			<p>
@@ -380,19 +432,109 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     if ( !WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar_data ) ) {
         ?></div><?php 
     }
+    // wp.org Free build: 100ms is gated to an upsell placeholder; force embedded video.
+    $wi_video_type_for_integration = ( function_exists( 'wi_resolve_webinar_video_type_toggle_for_display' ) ? wi_resolve_webinar_video_type_toggle_for_display( $webinar_data ) : (( isset( $webinar_data->webinar_video_type_toggle ) ? (string) $webinar_data->webinar_video_type_toggle : 'iframe' )) );
+    $video_integration = 'embeded_video';
+    $wi_integration_youtube_tab_active = 'youtube' === $wi_video_type_for_integration;
+    $wi_integration_embed_tab_active = !$wi_integration_youtube_tab_active;
+    ?>
+            <div class="wi_section_title">
+                <h3>
+                    <?php 
+    echo esc_html__( 'Integration', 'webinar-ignition' );
+    ?>
+                </h3>
+            </div>
+            <div class="wi_accordeon_section">
+                <div class="wi_accordeon_control">
+                    <ul class="wi_accordeon_control_items">
+                        <li
+                                data-target="wi_100_ms_integration"
+                                data-value="100_ms_integration"
+                                data-input-target="wi_video_integration"
+                        >
+                            <?php 
+    echo esc_html__( '100MS Integration', 'webinar-ignition' );
+    ?>
+                        </li>
+						<li
+                            <?php 
+    echo ( $wi_integration_embed_tab_active ? ' class="wi_accordeon_control_active"' : '' );
+    ?>
+                                data-target="wi_integration_embeded_video"
+                                data-value="embeded_video"
+                                data-video-type="iframe"
+                                data-input-target="wi_video_integration"
+                        >
+                            <?php 
+    echo esc_html__( 'Embedded video', 'webinar-ignition' );
+    ?>
+                        </li>
+						<li
+                            <?php 
+    echo ( $wi_integration_youtube_tab_active ? ' class="wi_accordeon_control_active"' : '' );
+    ?>
+                                data-target="wi_integration_youtube_video"
+                                data-value="embeded_video"
+                                data-video-type="youtube"
+                                data-input-target="wi_video_integration"
+                        >
+                            <?php 
+    echo esc_html__( 'YouTube', 'webinar-ignition' );
+    ?>
+                        </li>
+                    </ul>
+					<input name="video_integration" id="wi_video_integration" type="hidden" value="<?php 
+    echo esc_attr( $video_integration );
+    ?>" />
+					<input type="hidden" name="webinar_video_type_toggle" id="webinar_video_type_toggle" value="<?php 
+    echo esc_attr( $wi_video_type_for_integration );
+    ?>" />
+                </div>
+
+                <div class="wi_accordeon_content">
+                    <div id="wi_integration_embeded_video" class="wi_accordeon_item">
+                        <?php 
+    $wi_embed_settings_is_integration_tab = true;
     include_once WEBINARIGNITION_PATH . 'UI/app/parts/tab2-embedded_video_settings.php';
+    unset($wi_embed_settings_is_integration_tab);
+    ?>
+                    </div>
+					<div id="wi_integration_youtube_video" class="wi_accordeon_item">
+						<?php 
+    include_once WEBINARIGNITION_PATH . 'UI/app/parts/tab2-youtube_video_settings.php';
+    ?>
+					</div>
+					<div id="wi_100_ms_integration" class="wi_accordeon_item">
+                        <?php 
+    if ( function_exists( 'wi_tab2_show_100ms_free_placeholder' ) && wi_tab2_show_100ms_free_placeholder() ) {
+        include WEBINARIGNITION_PATH . 'UI/app/parts/tab2-100-ms-placeholder.php';
+    } else {
+        ?>
+							<div class="inputSection" style="padding-top:20px;padding-bottom:30px;">
+								<?php 
+        include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+        ?>
+							</div>
+							<?php 
+    }
+    ?>
+                    </div>
+                </div><!-- .wi_accordeon_content -->
+            </div><!-- .wi_accordeon_section -->
+            <?php 
 }
 //end if
 ?>
 </div>
 
 <?php 
-if ( !empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
-    WebinarignitionManager::webinarignition_set_locale( $webinar_data );
-}
-// switch_to_locale( $webinar_data->webinar_lang );
-// unload_textdomain( 'webinar-ignition' );
-// load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+// WP-Standard (THEMA-wi-wp-standard-sprache): the whole campaign editor renders in the WP
+// standard USER locale. This used to call webinarignition_set_locale( $webinar_data ) here and
+// never restore, so every tab rendered AFTER this include (tab3/4/5/6/8/9 share one DOM, see
+// UI/editapp.php) fell into the CAMPAIGN language — measured as a mixed backend (German tabs,
+// French accordion) for a non-campaign user locale. Removing the unpaired arm keeps the editor
+// uniform. Participant-facing previews inside the editor arm their own locale when they render.
 if ( webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'money',
@@ -1383,55 +1525,59 @@ webinarignition_display_info( esc_html__( 'Note: Banner Image Sizing', 'webinar-
 </div>
 	</div>
 <?php 
-webinarignition_display_edit_toggle(
-    'magic',
-    esc_html__( 'Webinar Background Settings', 'webinar-ignition' ),
-    'we_edit_webinar_bg',
-    esc_html__( 'Design settings for the background area...', 'webinar-ignition' )
-);
-?>
+if ( !$wi_hide_video_extras ) {
+    webinarignition_display_edit_toggle(
+        'magic',
+        esc_html__( 'Webinar Background Settings', 'webinar-ignition' ),
+        'we_edit_webinar_bg',
+        esc_html__( 'Design settings for the background area...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_webinar_bg" class="we_edit_area">
 	<div id="we_edit_webinar_tabs_wrapper" class="section-visible-for-webinar-classic"<?php 
-echo ( 'classic' !== $webinar_template ? ' style="display:none;"' : '' );
-?>>
+    echo ( 'classic' !== $webinar_template ? ' style="display:none;"' : '' );
+    ?>>
 	<?php 
-webinarignition_display_color(
-    $input_get['id'],
-    $webinar_data->webinar_background_color,
-    esc_html__( 'Background Color', 'webinar-ignition' ),
-    'webinar_background_color',
-    esc_html__( 'This is the color for the main section, this fills the entire webinar page area...', 'webinar-ignition' ),
-    '#DDDDDD'
-);
-webinarignition_display_field_image_upd(
-    $input_get['id'],
-    $webinar_data->webinar_background_image,
-    esc_html__( 'Repeating Background Image URL', 'webinar-ignition' ),
-    'webinar_background_image',
-    esc_html__( 'You can have a repeating image to be shown as the background to add some flare to your webinar page...', 'webinar-ignition' ),
-    esc_html__( 'http://yoursite.com/background-image.png', 'webinar-ignition' )
-);
-webinarignition_display_info( esc_html__( 'Note: Background Image', 'webinar-ignition' ), esc_html__( 'If this is left blank, no background image will be shown...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_color(
+        $input_get['id'],
+        $webinar_data->webinar_background_color,
+        esc_html__( 'Background Color', 'webinar-ignition' ),
+        'webinar_background_color',
+        esc_html__( 'This is the color for the main section, this fills the entire webinar page area...', 'webinar-ignition' ),
+        '#DDDDDD'
+    );
+    webinarignition_display_field_image_upd(
+        $input_get['id'],
+        $webinar_data->webinar_background_image,
+        esc_html__( 'Repeating Background Image URL', 'webinar-ignition' ),
+        'webinar_background_image',
+        esc_html__( 'You can have a repeating image to be shown as the background to add some flare to your webinar page...', 'webinar-ignition' ),
+        esc_html__( 'http://yoursite.com/background-image.png', 'webinar-ignition' )
+    );
+    webinarignition_display_info( esc_html__( 'Note: Background Image', 'webinar-ignition' ), esc_html__( 'If this is left blank, no background image will be shown...', 'webinar-ignition' ) );
+    ?>
 	</div>
 
 	<div id="we_edit_webinar_tabs_wrapper" class="section-visible-for-webinar-modern"<?php 
-echo ( !$wi_use_modern_webinar_admin_ui ? ' style="display:none;"' : '' );
-?>>
+    echo ( !$wi_use_modern_webinar_admin_ui ? ' style="display:none;"' : '' );
+    ?>>
 		<?php 
-$webinar_modern_background_color = ( !empty( $webinar_data->webinar_modern_background_color ) ? $webinar_data->webinar_modern_background_color : '#ced4da' );
-webinarignition_display_color(
-    $input_get['id'],
-    $webinar_modern_background_color,
-    esc_html__( 'Header / Footer Background Color', 'webinar-ignition' ),
-    'webinar_modern_background_color',
-    esc_html__( 'This is the color for the header and footer of modern webinar page template...', 'webinar-ignition' ),
-    '#DDDDDD'
-);
-?>
+    $webinar_modern_background_color = ( !empty( $webinar_data->webinar_modern_background_color ) ? $webinar_data->webinar_modern_background_color : '#ced4da' );
+    webinarignition_display_color(
+        $input_get['id'],
+        $webinar_modern_background_color,
+        esc_html__( 'Header / Footer Background Color', 'webinar-ignition' ),
+        'webinar_modern_background_color',
+        esc_html__( 'This is the color for the header and footer of modern webinar page template...', 'webinar-ignition' ),
+        '#DDDDDD'
+    );
+    ?>
 	</div>
 </div>
+<?php 
+}
+?>
 
 <?php 
 webinarignition_display_edit_toggle(
@@ -1515,10 +1661,10 @@ webinarignition_display_option(
 		<?php 
 webinarignition_display_number_field(
     $input_get['id'],
-    ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? $webinar_data->webinar_qa_chat_refresh : 2 ),
+    ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? $webinar_data->webinar_qa_chat_refresh : 10 ),
     esc_html__( 'QA Chat Refresh Period (seconds)', 'webinar-ignition' ),
     'webinar_qa_chat_refresh',
-    esc_html__( 'Fallback poll interval (seconds) when Node relay is off or the socket is unavailable. With Node connected, new answers arrive via realtime push.', 'webinar-ignition' ),
+    esc_html__( 'Poll interval (seconds) used when the Node server (relay) is not available. With the Node server active, new chat answers arrive immediately via realtime impulses; the safety poll then runs at min. 15 seconds and this value is not used.', 'webinar-ignition' ),
     esc_html__( 'Ex. 30', 'webinar-ignition' ),
     1,
     '',
@@ -1793,57 +1939,60 @@ webinarignition_display_color(
 </div>
 
 <?php 
-webinarignition_display_edit_toggle(
-    'gift',
-    esc_html__( 'Live Give Away', 'webinar-ignition' ),
-    'we_edit_webinar_giveaway',
-    esc_html__( 'Copy / Settings for the give away block... (not required)', 'webinar-ignition' )
-);
-?>
-
+if ( !$wi_hide_video_extras ) {
+    webinarignition_display_edit_toggle(
+        'gift',
+        esc_html__( 'Live Give Away', 'webinar-ignition' ),
+        'we_edit_webinar_giveaway',
+        esc_html__( 'Copy / Settings for the give away block... (not required)', 'webinar-ignition' )
+    );
+    ?>
 <div id="we_edit_webinar_giveaway" class="we_edit_area">
 	<?php 
-WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
-    'webinar_giveaway',
-    $webinar_data,
-    true,
-    true
-);
-?>
+    WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
+        'webinar_giveaway',
+        $webinar_data,
+        true,
+        true
+    );
+    ?>
 	<?php 
-webinarignition_display_option(
-    $input_get['id'],
-    $webinar_data->webinar_giveaway_toggle,
-    esc_html__( 'Toggle Webinar Giveaway', 'webinar-ignition' ),
-    'webinar_giveaway_toggle',
-    esc_html__( 'You can hide or show the free give away block on the webinar page...', 'webinar-ignition' ),
-    esc_html__( 'Show Giveaway Block', 'webinar-ignition' ) . ' [show], ' . esc_html__( 'Hide Giveaway Block', 'webinar-ignition' ) . ' [hide]'
-);
-?>
+    webinarignition_display_option(
+        $input_get['id'],
+        $webinar_data->webinar_giveaway_toggle,
+        esc_html__( 'Toggle Webinar Giveaway', 'webinar-ignition' ),
+        'webinar_giveaway_toggle',
+        esc_html__( 'You can hide or show the free give away block on the webinar page...', 'webinar-ignition' ),
+        esc_html__( 'Show Giveaway Block', 'webinar-ignition' ) . ' [show], ' . esc_html__( 'Hide Giveaway Block', 'webinar-ignition' ) . ' [hide]'
+    );
+    ?>
 	<div class="webinar_giveaway_toggle" id="webinar_giveaway_toggle_show">
 		<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->webinar_giveaway_title,
-    esc_html__( 'Give Away Block Title', 'webinar-ignition' ),
-    'webinar_giveaway_title',
-    esc_html__( 'This is the title for the give away block...', 'webinar-ignition' ),
-    esc_html__( 'Ex. Thank You Gift:', 'webinar-ignition' )
-);
-webinarignition_display_wpeditor(
-    $input_get['id'],
-    $webinar_data->webinar_giveaway,
-    esc_html__( 'Give Away Copy', 'webinar-ignition' ),
-    'webinar_giveaway',
-    esc_html__( 'Copy for the give away, can anything you want here...', 'webinar-ignition' ),
-    'content'
-);
-webinarignition_display_info( esc_html__( 'Note: Give Away', 'webinar-ignition' ), esc_html__( 'Giving people a gift for coming to the webinar is a great way to get people to join the Webinar. You can give away a report, a checklist, or something else of great value...', 'webinar-ignition' ) );
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->webinar_giveaway_title,
+        esc_html__( 'Give Away Block Title', 'webinar-ignition' ),
+        'webinar_giveaway_title',
+        esc_html__( 'This is the title for the give away block...', 'webinar-ignition' ),
+        esc_html__( 'Ex. Thank You Gift:', 'webinar-ignition' )
+    );
+    webinarignition_display_wpeditor(
+        $input_get['id'],
+        $webinar_data->webinar_giveaway,
+        esc_html__( 'Give Away Copy', 'webinar-ignition' ),
+        'webinar_giveaway',
+        esc_html__( 'Copy for the give away, can anything you want here...', 'webinar-ignition' ),
+        'content'
+    );
+    webinarignition_display_info( esc_html__( 'Note: Give Away', 'webinar-ignition' ), esc_html__( 'Giving people a gift for coming to the webinar is a great way to get people to join the Webinar. You can give away a report, a checklist, or something else of great value...', 'webinar-ignition' ) );
+    ?>
 
 	</div>
 
 </div>
+<?php 
+}
+?>
 
 <div id="we_edit_webinar_tabs_wrapper" class="section-visible-for-webinar-modern"<?php 
 echo ( !$wi_use_modern_webinar_admin_ui ? ' style="display:none;"' : '' );
@@ -1867,12 +2016,6 @@ webinarignition_display_webinar_tabs_section( $webinar_data );
 webinarignition_display_info( esc_html__( 'Note: How to hide sidebar', 'webinar-ignition' ), esc_html__( 'To hide sidebar and only show only when show CTAs, disable Q&A and Giveaway in their settings.', 'webinar-ignition' ) );
 ?>
 	</div>
-</div>
-
-<div class="bottomSaveArea">
-	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php 
-esc_html_e( 'Save & Update', 'webinar-ignition' );
-?> </a>
 </div>
 
 </div>

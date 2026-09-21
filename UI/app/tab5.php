@@ -272,8 +272,4 @@ webinarignition_display_edit_toggle(
 
 <?php endif; ?>
 
-<div class="bottomSaveArea">
-	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e( 'Save & Update', 'webinar-ignition' ); ?></a>
-</div>
-
 </div>

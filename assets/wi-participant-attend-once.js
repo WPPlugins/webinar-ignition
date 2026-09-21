@@ -2,7 +2,8 @@
  * Participant attend sentinel: fire on live-room enter (countdown or live).
  * - First attempt on DOM ready (room enter).
  * - One retry at 16s if lead_mark_attending did not succeed yet.
- * - Single POST to WordPress admin-ajax: lead_mark_attending (server syncs legacy event/replay without a second attended webhook).
+ * - Single POST to WordPress admin-ajax: lead_mark_attending (sets lead_status='attending',
+ *   does NOT fire the "attended" webhook — promotion requires ≥30s engaged via wi_funnel_event watch_ok).
  */
 (function ($, w) {
 	'use strict';

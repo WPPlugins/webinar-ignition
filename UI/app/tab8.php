@@ -44,6 +44,19 @@ global $current_user;
 	}
 	?>
 
+	<?php
+	// (i) label clarity (Tobias 2026-09-13, Option A): this tab's mails were confused with the
+	// channel "invitation texts" (a separate feature, inc/wi-invite-texts.php) — and the approval
+	// list labelled these two fields "Invitation email". Say plainly, in the host's words, what
+	// these emails are for. Rendered as the info block (question-mark icon), not as a tooltip, so
+	// it cannot be missed.
+	webinarignition_display_info(
+		/* translators: (i) mail-section clarity block (Tobias 2026-09-13) */
+		esc_html__( 'What these emails do', 'webinar-ignition' ),
+		esc_html__( 'These emails invite people to your webinar. The confirmation email goes out right after someone signs up; the reminders go out before and after the live start. Every email carries the link to your registration page — that is where the sign-up happens.', 'webinar-ignition' )
+	);
+	?>
+
 	<?php if ( ! webinarignition_is_auto( $webinar_data ) ) : ?>
 	<div id="wi-mail-notif-tab8-config" class="wi-mail-notif-tab8-config" hidden
 		data-live-date="<?php echo esc_attr( isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' ); ?>"
@@ -56,7 +69,8 @@ global $current_user;
 	<?php
 	webinarignition_display_edit_toggle(
 		'envelope',
-		esc_html__( 'Confirmation e-mail', 'webinar-ignition' ),
+		/* translators: The email a participant receives right after signing up. */
+		esc_html__( 'Confirmation email', 'webinar-ignition' ),
 		'we_edit_email_signup',
 		esc_html__( 'This is the email copy that is sent out when they first sign up...', 'webinar-ignition' ),
 		isset( $webinar_data->email_signup ) && 'off' === $webinar_data->email_signup
@@ -68,7 +82,7 @@ global $current_user;
 		webinarignition_display_option(
 			$input_get['id'],
 			$webinar_data->email_signup,
-			esc_html__( 'Confirmation e-mail', 'webinar-ignition' ),
+			esc_html__( 'Confirmation email', 'webinar-ignition' ),
 			'email_signup',
 			esc_html__( 'You can have this notification sent out or not...', 'webinar-ignition' ),
 			esc_html__( 'enabled', 'webinar-ignition' ) . ' [on], ' . esc_html__( 'disabled', 'webinar-ignition' ) . ' [off]'
@@ -82,6 +96,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$webinar_data->email_signup_sbj,
+						/* translators: The subject line of an email — the short line a recipient sees in their inbox. */
 						esc_html__( 'Subject', 'webinar-ignition' ),
 						'email_signup_sbj',
 						esc_html__( 'This is the sign up email subject line...', 'webinar-ignition' ),
@@ -90,6 +105,7 @@ global $current_user;
 					webinarignition_display_wpeditor(
 						$input_get['id'],
 						$webinar_data->email_signup_body,
+						/* translators: The message text of an email (its content) — not a body part. */
 						esc_html__( 'Body', 'webinar-ignition' ),
 						'email_signup_body',
 						esc_html__( 'This your email body copy...', 'webinar-ignition' ),
@@ -126,6 +142,7 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_signup_heading,
+						/* translators: The heading shown at the top of the email body. */
 						esc_html__( 'Heading Text', 'webinar-ignition' ),
 						'email_signup_heading',
 						esc_html__( 'This is the text shown in the email header.', 'webinar-ignition' ),
@@ -136,9 +153,10 @@ global $current_user;
 					webinarignition_display_field(
 						$input_get['id'],
 						$email_signup_preview,
+						/* translators: The short preview line some inboxes show next to the subject. */
 						esc_html__( 'Preview Text', 'webinar-ignition' ),
 						'email_signup_preview',
-						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+						esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
 					);
 
@@ -222,13 +240,21 @@ global $current_user;
 					webinarignition_display_info(
 						esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 						'{EMAIL}: ' . esc_html__( 'Lead Email, ', 'webinar-ignition' ) . ' {LINK} : ' . esc_html__( 'Webinar HTML link, ', 'webinar-ignition' ) . ' {DATE}:  ' . esc_html__( 'Date', 'webinar-ignition' ) . ' {TITLE}: - ' . esc_html__( 'Title, ', 'webinar-ignition' ) .
-						' {HOST}: -  ' . esc_html__( 'Webinar Host:', 'webinar-ignition' )
+						' {HOST}: -  ' . esc_html__( 'Webinar Host:', 'webinar-ignition' ) . ' - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 					);
 
 					if ( ! webinarignition_is_auto( $webinar_data ) ) {
 						webinarignition_display_info(
 							esc_html__( 'Live registration timing', 'webinar-ignition' ),
 							esc_html__( 'If someone registers within 5 minutes of live start, this confirmation email is skipped and only the live-start email is sent. To receive a confirmation email, registration must happen at least 6 minutes before live start.', 'webinar-ignition' )
+						);
+					}
+
+					// #A1041 Draft mail pause hint.
+					if ( function_exists( 'wi_campaign_is_draft' ) && wi_campaign_is_draft( $webinar_data ) ) {
+						webinarignition_display_info(
+							esc_html__( 'Draft mail pause', 'webinar-ignition' ),
+							esc_html__( 'This webinar is unpublished. Until you Publish, reminders and confirmations go only to the site admin email and to administrators of this site.', 'webinar-ignition' )
 						);
 					}
 
@@ -244,10 +270,10 @@ global $current_user;
 	if ( webinarignition_is_auto( $webinar_data ) && ( defined( 'WI_EG_NOTIF_RUNTIME' ) || apply_filters( 'wi_eg_notif_runtime_enabled', false ) ) ) {
 		$_wi_eg_schedule_type = isset( $webinar_data->lp_schedule_type ) ? (string) $webinar_data->lp_schedule_type : 'customized';
 		if ( 'fixed' === $_wi_eg_schedule_type ) {
-			$_wi_eg_badge_label = esc_html__( 'Campaign fixed — all leads share the same reminder date/time', 'webinar-ignition' );
+			$_wi_eg_badge_label = esc_html__( 'Campaign fixed: all leads share the same reminder date/time', 'webinar-ignition' );
 			$_wi_eg_badge_class = 'wi-eg-notif-badge wi-eg-notif-badge--fixed';
 		} else {
-			$_wi_eg_badge_label = esc_html__( 'Per lead — reminder times are calculated individually per registration', 'webinar-ignition' );
+			$_wi_eg_badge_label = esc_html__( 'Per lead: reminder times are calculated individually per registration', 'webinar-ignition' );
 			$_wi_eg_badge_class = 'wi-eg-notif-badge wi-eg-notif-badge--per-lead';
 		}
 		echo '<div class="' . esc_attr( $_wi_eg_badge_class ) . '" style="margin:0 0 16px;padding:8px 12px;border-radius:4px;font-size:13px;background:' . ( 'fixed' === $_wi_eg_schedule_type ? '#e8f4fd' : '#f0f8ee' ) . ';border-left:4px solid ' . ( 'fixed' === $_wi_eg_schedule_type ? '#2196F3' : '#4CAF50' ) . ';">';
@@ -342,7 +368,7 @@ global $current_user;
 						$email_notiff_1_preview,
 						esc_html__( 'Preview Text', 'webinar-ignition' ),
 						'email_notiff_1_preview',
-						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+						esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
 					);
 
@@ -428,7 +454,7 @@ global $current_user;
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
-				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
+				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST} - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 			);
 
 			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
@@ -523,7 +549,7 @@ global $current_user;
 						$email_notiff_2_preview,
 						esc_html__( 'Preview', 'webinar-ignition' ),
 						'email_notiff_2_preview',
-						esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+						esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 						''
 					);
 
@@ -611,7 +637,7 @@ global $current_user;
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
-				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
+				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST} - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 			);
 
 			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
@@ -653,7 +679,7 @@ global $current_user;
 			<?php if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && ! empty( $webinar_data->id ) ) : ?>
 			<div class="wi-email-timing-indicator" id="wi-email3-timing" style="margin:8px 0 16px;padding:12px 16px;background:#f0f6ff;border:1px solid #c3dafe;border-radius:6px;font-size:13px;line-height:1.5;">
 				<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-					<span id="wi-email3-icon" style="font-size:18px;">⏱️</span>
+					<span id="wi-email3-icon" style="font-size:18px;line-height:1;"><?php echo wi_icon( 'timer', array( 'color' => 'info' ) ); ?></span>
 					<strong id="wi-email3-headline"><?php esc_html_e( 'Calculating send timing...', 'webinar-ignition' ); ?></strong>
 				</div>
 				<div id="wi-email3-detail" style="color:#4a5568;"></div>
@@ -661,6 +687,19 @@ global $current_user;
 			<script>
 			(function(){
 				var wid = <?php echo (int) $webinar_data->id; ?>;
+				// Icons come from the set that ships with the plugin — no emoji characters,
+				// so nothing here is ever swapped for an image from an external CDN.
+				var wiIcons = <?php echo wp_json_encode(
+					array(
+						'dotError' => wi_status_dot( 'error' ),
+						'dotOk'    => wi_status_dot( 'ok' ),
+						'dotWarn'  => wi_status_dot( 'warn' ),
+						'check'    => wi_icon( 'check', array( 'color' => 'ok' ) ),
+						'warn'     => wi_icon( 'triangle-alert', array( 'color' => 'warn' ) ),
+						'bulb'     => wi_icon( 'lightbulb', array( 'color' => 'info' ) ),
+					),
+					JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+				); ?>;
 				var nonce = '<?php echo esc_js( wp_create_nonce( "webinarignition_ajax_nonce" ) ); ?>';
 				var ajaxUrl = typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php';
 				var hasRun = false;
@@ -691,8 +730,8 @@ global $current_user;
 						var detail = document.getElementById('wi-email3-detail');
 
 						if (rate <= 0) {
-							if (icon) icon.textContent = '🔴';
-							if (headline) headline.textContent = '<?php echo esc_js( __( 'Email sending not working — check SMTP settings', 'webinar-ignition' ) ); ?>';
+							if (icon) icon.innerHTML = wiIcons.dotError;
+							if (headline) headline.textContent = '<?php echo esc_js( __( 'Email sending not working. Check SMTP settings', 'webinar-ignition' ) ); ?>';
 							return;
 						}
 
@@ -711,7 +750,7 @@ global $current_user;
 							? Math.round(timeNeeded) + ' sec'
 							: Math.round(timeNeeded/60) + ' min ' + Math.round(timeNeeded%60) + ' sec';
 
-						if (icon) icon.textContent = mode === 'fast' ? '🟢' : '🟡';
+						if (icon) icon.innerHTML = mode === 'fast' ? wiIcons.dotOk : wiIcons.dotWarn;
 						if (headline) headline.textContent = minsBefore + ' <?php echo esc_js( __( 'min before webinar start', 'webinar-ignition' ) ); ?>';
 						if (detail) {
 							detail.innerHTML = '<div>' + participants + ' <?php echo esc_js( __( 'participants', 'webinar-ignition' ) ); ?> × '
@@ -719,10 +758,10 @@ global $current_user;
 								+ timeStr + ' <?php echo esc_js( __( 'send time', 'webinar-ignition' ) ); ?></div>'
 								+ '<div style="margin-top:4px;">'
 								+ (mode === 'fast'
-									? '✅ <?php echo esc_js( __( 'Fast enough — email goes out 5 min before start: "We are going live soon!" Read more below.', 'webinar-ignition' ) ); ?>'
-									: '⚠️ <?php echo esc_js( __( 'Needs more time — email starts 15 min early: "We are going live soon!" So all participants are in the webinar room when you start. Read more below.', 'webinar-ignition' ) ); ?>')
+									? wiIcons.check + ' <?php echo esc_js( __( 'Fast enough: email goes out 5 min before start: "We are going live soon!" Read more below.', 'webinar-ignition' ) ); ?>'
+									: wiIcons.warn + ' <?php echo esc_js( __( 'Needs more time. Email starts 15 min early: "We are going live soon!" So all participants are in the webinar room when you start. Read more below.', 'webinar-ignition' ) ); ?>')
 								+ '</div>'
-								+ (mode === 'early' ? '<div style="margin-top:4px;font-size:12px;color:#718096;">💡 <?php echo esc_js( __( 'Tip: With a faster mail service (MailHawk, Postmark, Amazon SES), you can send closer to start time.', 'webinar-ignition' ) ); ?></div>' : '');
+								+ (mode === 'early' ? '<div style="margin-top:4px;font-size:12px;color:#718096;">' + wiIcons.bulb + ' <?php echo esc_js( __( 'Tip: With a faster mail service (MailHawk, Postmark, Amazon SES), you can send closer to start time.', 'webinar-ignition' ) ); ?></div>' : '');
 						}
 					});
 				}
@@ -798,7 +837,7 @@ global $current_user;
 					$email_notiff_3_preview,
 					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_3_preview',
-					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+					esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
 				);
 
@@ -884,7 +923,7 @@ global $current_user;
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
-				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
+				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST} - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 			);
 
 			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
@@ -908,8 +947,10 @@ global $current_user;
 					}
 					if ( $_wi_send_display ) {
 						$_wi_color = $_wi_offset_min > 5 ? '#b7791f' : '#276749';
-						$_wi_icon  = $_wi_offset_min > 5 ? '⚠️' : '✅';
+						// currentColor: the icon picks up the span colour set right below.
+						$_wi_icon  = $_wi_offset_min > 5 ? wi_icon( 'triangle-alert' ) : wi_icon( 'check' );
 						$_wi_msg   = sprintf(
+							/* translators: %1$s: relative time, %2$d: minutes before start */
 							esc_html__( 'Email will be sent ~%1$s (%2$d min before start)', 'webinar-ignition' ),
 							esc_html( $_wi_send_display ),
 							$_wi_offset_min
@@ -917,7 +958,8 @@ global $current_user;
 						echo '<div class="editSection" style="margin-top:-8px;">'
 							. '<div class="inputTitle"><div class="inputTitleCopy">' . esc_html__( 'Adaptive Send Time', 'webinar-ignition' ) . '</div></div>'
 							. '<div class="inputSection" style="font-size:13px;">'
-							. '<span style="color:' . esc_attr( $_wi_color ) . ';">' . esc_html( $_wi_icon . ' ' . $_wi_msg ) . '</span>'
+							// $_wi_msg is already escaped where it is built above.
+							. '<span style="color:' . esc_attr( $_wi_color ) . ';">' . $_wi_icon . ' ' . $_wi_msg . '</span>'
 							. '</div><br clear="left"></div>';
 					}
 				}
@@ -1011,7 +1053,7 @@ global $current_user;
 					$email_notiff_4_preview,
 					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_4_preview',
-					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+					esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
 				);
 
@@ -1096,7 +1138,7 @@ global $current_user;
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
-				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
+				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST} - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 			);
 
 
@@ -1194,7 +1236,7 @@ global $current_user;
 					$email_notiff_5_preview,
 					esc_html__( 'Preview', 'webinar-ignition' ),
 					'email_notiff_5_preview',
-					esc_html__( 'This is the bit of text below or next to an emailâ€™s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
+					esc_html__( 'This is the bit of text below or next to an email\'s subject line in the inbox. Leave empty if you would like to use the header text above instead. ', 'webinar-ignition' ),
 					''
 				);
 
@@ -1278,7 +1320,7 @@ global $current_user;
 			webinarignition_display_info(
 				esc_html__( 'Supported Placeholders:', 'webinar-ignition' ),
 				esc_html__( 'Lead Email:', 'webinar-ignition' ) . ' {EMAIL} - ' . esc_html__( 'Webinar HTML link:', 'webinar-ignition' ) . ' {LINK} - ' . esc_html__( 'Date:', 'webinar-ignition' ) . ' {DATE} - ' . esc_html__( 'Title:', 'webinar-ignition' ) .
-				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST}'
+				' {TITLE} -  ' . esc_html__( 'HOST:', 'webinar-ignition' ) . ' {HOST} - {DATE_ONLY} - {TIME} - {TZ} - {CALENDAR} - {CALENDAR:Text}'
 			);
 
 			if ( function_exists( 'wi_mail_notif_render_tab8_slot_schedule_section' ) ) {
@@ -1468,7 +1510,12 @@ global $current_user;
 						'mail-body'
 					);
 
-					$default_answer_email_body = '<p>' . esc_html__( 'Hi', 'webinar-ignition' ) . ' {ATTENDEE},</p><p>' . esc_html__( 'The answer to your question:', 'webinar-ignition' ) . '</p><p>"{QUESTION}"</p><p>{ANSWER} </p><p>' . esc_html__( 'Thank you and best regards,', 'webinar-ignition' ) . '</p><p>{SUPPORTNAME}</p>';
+					$default_answer_email_body = '<p>' . esc_html__( 'Hi', 'webinar-ignition' ) . ' {ATTENDEE},</p>' . "\n\n"
+						. '<p>' . esc_html__( 'Thank you for your question:', 'webinar-ignition' ) . '</p>' . "\n\n"
+						. '<p>"{QUESTION}"</p>' . "\n\n"
+						. '<p>{ANSWER}</p>' . "\n\n"
+						. '<p>' . esc_html__( 'Best regards,', 'webinar-ignition' ) . '</p>' . "\n"
+						. '<p>{SUPPORTNAME}</p>';
 
 					$qstn_answer_email_body = ! empty( $webinar_data->qstn_answer_email_body ) ? $webinar_data->qstn_answer_email_body : $default_answer_email_body;
 
@@ -1504,7 +1551,7 @@ global $current_user;
 								. '<tbody> <tr> <td class="bg_black footer email-section" style="text-align: center; background: #000000; padding: 2.5em; padding-top: 0; color: rgba(255,255,255,.5);" valign="middle">'
 								. ' <table style="margin: 0 auto;"> <tbody> <tr> <td valign="top" width="100%"> <table role="presentation" border="0" width="100%" cellspacing="0" cellpadding="0"> '
 								. '<tbody> <tr> <td style="text-align: center; padding-right: 10px;"> '
-								. '<p style="color: rgba(255,255,255,.5);">' . esc_html__( 'Powered by', 'webinar-ignition' ) . '</p></td></tr><tr> <td style="text-align: center; padding-right: 10px;"> <div class="mLogoIMG">'
+								. '<p style="color: rgba(255,255,255,.5);">' . /* translators: Branding line above the WebinarIgnition logo in an email footer, e.g. "Powered by". */ esc_html__( 'Powered by', 'webinar-ignition' ) . '</p></td></tr><tr> <td style="text-align: center; padding-right: 10px;"> <div class="mLogoIMG">'
 								. '<a href="{AFFILIATE}" target="_blank" rel="noopener"><img class="welogo" src="' . WEBINARIGNITION_URL . 'images/wi-logo.png" alt="" width="284" border="0"/></a></div></td></tr><tr> '
 								. '<td style="color: rgba(255,255,255,.5); text-align: center; padding-right: 10px;"> <p style="color: rgba(255,255,255,.5);">WebinarIgnition | ' . esc_html__( 'The Most Powerful Webinar Platform for Live &amp; Automated Webinars', 'webinar-ignition' ) . '</p></td></tr><tr> '
 								. '<td style="color: rgba(255,255,255,.5); text-align: center; padding-right: 10px;"> <p style="color: rgba(255,255,255,.5);">Â©{YEAR}WebinarIgnition. ' . esc_html__( 'All Rights Reserved', 'webinar-ignition' ) . '</p></td></tr></tbody> </table> </td></tr></tbody> </table> </td></tr></tbody> </table>';
@@ -1892,10 +1939,6 @@ global $current_user;
 		$webinar_timezone = isset($webinar_data->webinar_timezone) ? $webinar_data->webinar_timezone : false; 
 		webinarignition_show_logs( $input_get['id'], $log_types, 1, $webinar_timezone ); 
 	?>
-	</div>
-
-	<div class="bottomSaveArea">
-		<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e( 'Save & Update', 'webinar-ignition' ); ?></a>
 	</div>
 
 </div>

@@ -113,6 +113,26 @@ if ( '' !== $readonly_param ) {
 
 $reg_page_url = add_query_arg( $auto_reg_query_args, $reg_page_url );
 
+// #A1UTMSHORT: the EVERGREEN 1-click path only PREFILLS and redirects to the registration page.
+// Carry any incoming UTM params onto that hop, otherwise the source is lost before the visitor
+// ever submits (the live/login path below stores them on the lead directly).
+$wi_ar_utm = array();
+if ( function_exists( 'wi_lead_utm_columns_from_request' ) ) {
+	$wi_ar_utm = wi_lead_utm_columns_from_request( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+}
+if ( empty( $wi_ar_utm ) && isset( $_SERVER['REQUEST_URI'] ) ) {
+	$wi_ar_qs = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY );
+	if ( '' !== $wi_ar_qs ) {
+		parse_str( $wi_ar_qs, $wi_ar_parsed );
+		if ( function_exists( 'wi_lead_utm_columns_from_request' ) ) {
+			$wi_ar_utm = wi_lead_utm_columns_from_request( $wi_ar_parsed );
+		}
+	}
+}
+if ( ! empty( $wi_ar_utm ) ) {
+	$reg_page_url = add_query_arg( $wi_ar_utm, $reg_page_url );
+}
+
 $thank_you_query_args = $auto_reg_query_args;
 $thank_you_query_args['webinar'] = '';
 $thank_you_query_args['first']   = $name;
@@ -128,6 +148,13 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 	$wi_is_auto_webinar = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
 	if ( ! $login_enabled ) {
 		if ( $wi_is_auto_webinar ) {
+			// #A1UTMSHORT: count this 1-click before the prefill hop, so an evergreen click is not
+			// lost when the visitor never submits. Either/or like the beacon: with statistics
+			// consent the landing page books the full unique, so only book anonymous without it.
+			if ( function_exists( 'wi_funnel_reg_anon_beacon' ) && is_object( $webinar_data )
+				&& ! ( function_exists( 'wp_has_consent' ) && wp_has_consent( 'statistics' ) ) ) {
+				wi_funnel_reg_anon_beacon( (int) $webinar_data->id, 0 );
+			}
 			wp_safe_redirect( $reg_page_url );
 			exit;
 		}
@@ -148,6 +175,70 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 			'optGDPR_PP'   => '',
 			'ip'           => $ip,
 		);
+		// #A1UTM: automatic UTM tracking — carry any UTM values from this page URL into the lead.
+		// Prefer the parsed request URI as source of truth: auto-register often runs in contexts
+		// where $_GET was already consumed/rewritten, while REQUEST_URI still carries the params.
+		$wi_utm_from_get = array();
+		if ( function_exists( 'wi_lead_utm_columns_from_request' ) ) {
+			$wi_utm_from_get = wi_lead_utm_columns_from_request( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		if ( empty( $wi_utm_from_get ) && isset( $_SERVER['REQUEST_URI'] ) ) {
+			$wi_qs = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY );
+			if ( is_string( $wi_qs ) && '' !== $wi_qs ) {
+				parse_str( $wi_qs, $wi_parsed );
+				if ( function_exists( 'wi_lead_utm_columns_from_request' ) ) {
+					$wi_utm_from_get = wi_lead_utm_columns_from_request( $wi_parsed );
+				} else {
+					foreach ( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ) as $wi_utm_key ) {
+						$wi_v = isset( $wi_parsed[ $wi_utm_key ] ) && is_string( $wi_parsed[ $wi_utm_key ] ) ? trim( sanitize_text_field( wp_unslash( $wi_parsed[ $wi_utm_key ] ) ) ) : '';
+						if ( '' !== $wi_v ) {
+							$wi_utm_from_get[ $wi_utm_key ] = $wi_v;
+						}
+					}
+				}
+			}
+		}
+		// Last resort: the per-campaign UTM cookie this browser got from a previous WI page
+		// view (funnel beacon). Covers hosts/edges that strip utm_* from the GET request —
+		// the cookie still carries the values for the whole 30-day attribution window.
+		if ( empty( $wi_utm_from_get ) && is_object( $webinar_data ) && function_exists( 'wi_funnel_utm_cookie_map' ) ) {
+			$wi_utm_cookie = wi_funnel_utm_cookie_map( (int) $webinar_data->id );
+			if ( ! empty( $wi_utm_cookie ) ) {
+				$wi_utm_from_get = $wi_utm_cookie;
+			}
+		}
+		// Referrer fallback: when this 1-click page is reached from a page whose own URL still
+		// carried utm_* (e.g. the host's landing/sales page), read them from HTTP_REFERER.
+		if ( empty( $wi_utm_from_get ) && isset( $_SERVER['HTTP_REFERER'] ) && function_exists( 'wi_lead_utm_columns_from_request' ) ) {
+			$wi_ref = (string) wp_unslash( $_SERVER['HTTP_REFERER'] );
+			$wi_ref_q = (string) wp_parse_url( $wi_ref, PHP_URL_QUERY );
+			if ( '' !== $wi_ref_q ) {
+				parse_str( $wi_ref_q, $wi_ref_p );
+				$wi_utm_ref = wi_lead_utm_columns_from_request( $wi_ref_p );
+				if ( ! empty( $wi_utm_ref ) ) {
+					$wi_utm_from_get = $wi_utm_ref;
+				}
+			}
+		}
+		// #A1UTMSRC: nothing carried a utm_source yet → derive one from the referrer host
+		// (facebook.com → facebook, mail.google.com → email). Never overwrites an existing
+		// source and never invents a utm_medium. DNT suppresses the derivation.
+		$wi_utm_source_derived = false;
+		if ( ! isset( $wi_utm_from_get['utm_source'] ) && isset( $_SERVER['HTTP_REFERER'] ) && function_exists( 'wi_source_from_referrer' ) && function_exists( 'wi_funnel_dnt_requested' ) && ! wi_funnel_dnt_requested() ) {
+			$wi_ref_source = wi_source_from_referrer( (string) wp_unslash( $_SERVER['HTTP_REFERER'] ) );
+			if ( '' !== $wi_ref_source ) {
+				$wi_utm_from_get['utm_source'] = $wi_ref_source;
+				$wi_utm_source_derived         = true;
+			}
+		}
+		foreach ( $wi_utm_from_get as $wi_utm_k => $wi_utm_v ) {
+			$post_input[ $wi_utm_k ] = $wi_utm_v;
+		}
+		// #A1UTMSRC: mark a referrer-derived source so wi_add_lead_auto_reg_core() never lets it
+		// overwrite an already stored utm_source on a re-registration.
+		if ( $wi_utm_source_derived ) {
+			$post_input['wi_utm_source_derived'] = true;
+		}
 		$result = wi_add_lead_auto_reg_core( $post_input );
 		if ( ! empty( $result['success'] ) && ! empty( $result['lid'] ) ) {
 			$target = function_exists( 'wi_url_thankyou_confirmed' )
@@ -162,7 +253,7 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 $login = $login_enabled ? 'true' : false;
 
 ?><!doctype html>
-<html lang="en">
+<html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
 <head>
 	<meta charset="UTF-8">
 	<title><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></title>
@@ -196,6 +287,9 @@ if ( $webinarignition_enable_honeypot_field ) {
 		<input type="text" id="full_name_pot" class="full_name_pot" name="full_name" value="" autocomplete="off" >
 	</span>
 	<?php
+}
+if ( function_exists( 'wi_turnstile_render_widget' ) ) {
+	wi_turnstile_render_widget( 'wi_turnstile_widget_ar' );
 } ?>
 <div class="informationBox">
 	<h2 style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #b3b3b3;"><?php echo esc_html( $webinar_data->webinarURLName2 ); ?></h2>
@@ -212,7 +306,7 @@ if ( $webinarignition_enable_honeypot_field ) {
 
 <!-- AR OPTIN INTEGRATION -->
 <div class="arintegration" style="display:none;">
-	<?php require WEBINARIGNITION_PATH . 'inc/lp/ar_form.php'; ?>
+	<?php if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/ar_form.php' ) ) { require WEBINARIGNITION_PATH . 'inc/lp/ar_form.php'; } ?>
 </div>
 </body>
 </html>

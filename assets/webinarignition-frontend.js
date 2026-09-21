@@ -495,9 +495,17 @@
 				}
 				var url = String(base).replace(/\/$/, "") + "/";
 				var socketToken = (WEBINARIGNITION && WEBINARIGNITION.node_socket_token) || "";
+				var licenseToken = (WEBINARIGNITION && WEBINARIGNITION.node_license_token) || "";
+				var consoleSocketAuth = {};
+				if (socketToken) {
+					consoleSocketAuth.token = socketToken;
+				}
+				if (licenseToken) {
+					consoleSocketAuth.license_token = licenseToken;
+				}
 				var socket = io(url, {
 					transports: ["websocket", "polling"],
-					auth: socketToken ? { token: socketToken } : {},
+					auth: consoleSocketAuth,
 				});
 				socket.on("connect", function () {
 					var auth = { webinar_id: wid, nonce: nonce, user_role: "admin" };
@@ -1435,7 +1443,9 @@
 			}
 
 				if ($('#onairTab').is(':visible') && typeof window.tinymce !== 'undefined') {
-					$('.color-field-picker').colorpicker();
+					// Bootstrap colorpicker 2012 entfernt (WP-Weg): Die CTA-Farbe der Live-Console
+					// ist ein natives <input type="color"> (air.php), es gibt kein
+					// .color-field-picker-Markup mehr — der Init war tote Altlast.
 					const storageKey = "airCopy_editor_content";
 
 					// Save editor content to localStorage
@@ -1795,7 +1805,7 @@
 					if (window.console && console.error) {
 						console.error("WI: CSV import failed", xhr);
 					}
-					alert("Import failed. Please try again or check the CSV format.");
+					alert(translations.import_failed_csv);
 				});
 		}
 

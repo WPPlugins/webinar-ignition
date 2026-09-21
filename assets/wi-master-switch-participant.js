@@ -47,10 +47,56 @@
 			return true;
 		}
 		try {
-			return new URLSearchParams(window.location.search).get('preview') === 'true';
+			if (new URLSearchParams(window.location.search).get('preview') === 'true') {
+				return true;
+			}
 		} catch (e) {
-			return false;
+			// ignore
 		}
+		var lids = [];
+		try {
+			lids.push(new URLSearchParams(window.location.search).get('lid'));
+		} catch (e2) {
+			// ignore
+		}
+		lids.push(c.leadId, c.lead_id, c.lid);
+		for (var i = 0; i < lids.length; i++) {
+			if (lids[i] === undefined || lids[i] === null) {
+				continue;
+			}
+			var s = String(lids[i]);
+			if (s === '11111' || s === '[lead_id]') {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	function ignoredRedirectMessage(status) {
+		switch (String(status || '').toLowerCase()) {
+			case 'countdown':
+				return 'Redirect impulse to the thank-you page. Ignored.';
+			case 'live':
+				return 'Redirect impulse to the live room. Ignored.';
+			case 'replay':
+				return 'Redirect impulse to the replay. Ignored.';
+			case 'closed':
+				return 'Redirect impulse to the closed page. Ignored.';
+			default:
+				return 'Redirect impulse ignored.';
+		}
+	}
+
+	function showPreviewToast(message) {
+		var toast = document.createElement('div');
+		toast.textContent = message;
+		toast.style.cssText = 'position:fixed;top:20px;right:20px;background:#2196f3;color:#fff;padding:12px 20px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.2);z-index:10000;font-size:14px;max-width:300px;word-wrap:break-word;';
+		document.body.appendChild(toast);
+		setTimeout(function () {
+			if (toast.parentNode) {
+				toast.parentNode.removeChild(toast);
+			}
+		}, 4000);
 	}
 
 	function isAdminLiveRoom() {
@@ -147,11 +193,15 @@
 		params.delete('countdown');
 		params.delete('confirmed');
 		params.delete('watch_type');
+		params.delete('wi_state');
 		params.set('webinar', '');
 		if (normalized === 'live') {
+			params.set('wi_state', 'live');
+			// WI_LEGACY_ROOM_QUERY: accepted until WI_LEGACY_ROOM_QUERY_UNTIL — delete after.
 			params.set('live', '');
 			params.set('watch_type', 'live');
 		} else if (normalized === 'replay') {
+			params.set('wi_state', 'replay');
 			params.set('replay', '');
 		} else if (normalized === 'countdown') {
 			params.set('countdown', '');
@@ -161,6 +211,7 @@
 
 	function redirectForStatus(status) {
 		if (isPreview()) {
+			showPreviewToast(ignoredRedirectMessage(status));
 			return;
 		}
 		var normalized = String(status || '').toLowerCase();
@@ -168,15 +219,19 @@
 			return;
 		}
 		var masterUrls = cfg().masterSwitchUrls || {};
-		var currentLive = new URLSearchParams(window.location.search).has('live');
+		var params = new URLSearchParams(window.location.search);
+		var wiState = String(params.get('wi_state') || '').toLowerCase();
+		var currentLive = params.has('live') || wiState === 'live';
+		var currentReplay = params.has('replay') || wiState === 'replay';
+		var currentCountdown = params.has('confirmed') || params.has('thankyou') || params.has('countdown');
 		if (normalized === 'live') {
 			retryAttendOnLive();
-			if (currentLive) {
-				return;
-			}
+		}
+		if ((normalized === 'live' && currentLive) || (normalized === 'replay' && currentReplay) || (normalized === 'countdown' && currentCountdown)) {
+			return;
 		}
 		var targetUrl = masterUrls[normalized] || '';
-		if ( ! targetUrl && Object.keys(masterUrls).length === 0 ) {
+		if ( ! targetUrl ) {
 			targetUrl = buildFallbackUrl(normalized);
 		}
 		if (targetUrl && targetUrl !== window.location.href) {
@@ -248,24 +303,7 @@
 		if (sk) {
 			payload.site_key = sk;
 		}
-		socket.emit('join_webinar', payload);
-	}
-
-	function emitAuthenticate() {
-		if (!socket) {
-			return;
-		}
-		var c = cfg();
-		var auth = {
-			webinar_id: webinarId(),
-			nonce: c.nonce || c.security || '',
-			user_role: 'viewer'
-		};
-		var sk = siteKey();
-		if (sk) {
-			auth.site_key = sk;
-		}
-		socket.emit('authenticate', auth);
+		socket.emit('join_ms_room', payload);
 	}
 
 	function bindSocketEvents() {
@@ -274,10 +312,6 @@
 		}
 		socket.on('connect', function () {
 			stopPolling();
-			emitAuthenticate();
-			joinWebinarRoom();
-		});
-		socket.on('authenticated', function () {
 			joinWebinarRoom();
 		});
 		socket.on('cta_updated', function (data) {
@@ -300,14 +334,22 @@
 			startPolling();
 			return;
 		}
-		var rawBase = c.nodeSocketBaseUrl || 'https://nodejs-small-wildflower-8030.fly.dev/';
+		var rawBase = c.nodeSocketBaseUrl || 'https://rt.webinarignition.com/';
 		var socketUrl = String(rawBase).endsWith('/') ? rawBase : (rawBase + '/');
 		var token = c.nodeSocketToken || '';
+		var licenseToken = c.nodeLicenseToken || '';
 		try {
+			var authPayload = {};
+			if (token) {
+				authPayload.token = token;
+			}
+			if (licenseToken) {
+				authPayload.license_token = licenseToken;
+			}
 			socket = io(socketUrl, {
 				transports: ['websocket', 'polling'],
 				reconnection: true,
-				auth: token ? { token: token } : {}
+				auth: authPayload
 			});
 			bindSocketEvents();
 		} catch (e) {

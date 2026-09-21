@@ -357,8 +357,8 @@ a img.aligncenter {display: block; margin-left: auto; margin-right: auto}
 .wi-advanced-iframe-refresh-btn {
     margin-top: 0.25em;
     padding: 6px 12px;
-    background: #6BBA40;
-    color: white;
+    background: var(--wi-fse-cta-fill, var(--wi-cta-bg, #6BBA40));
+    color: var(--wi-fse-cta-text, #ffffff);
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -373,4 +373,104 @@ a img.aligncenter {display: block; margin-left: auto; margin-right: auto}
 	display: inline-block;
 	min-width: 0.35em;
 	vertical-align: baseline;
+}
+
+/* P94: section headlines on GB registration landings use FSE button fill (calm body text stays neutral). */
+body.wi-wb-registration-landing p.wi-font-bold.has-xx-large-font-size,
+body.wi-wb-registration-landing p.wi-font-bold.has-x-large-font-size,
+body.wi-wb-registration-landing h1.wi-sm-font-20,
+body.wi-wb-registration-landing .entry-content :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-xx-large-font-size,
+body.wi-wb-registration-landing .entry-content :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-x-large-font-size,
+body.wi-wb-registration-landing .wp-block-post-content :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-xx-large-font-size,
+body.wi-wb-registration-landing .wp-block-post-content :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-x-large-font-size,
+body.wi-wb-registration-landing main :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-xx-large-font-size,
+body.wi-wb-registration-landing main :where(p, h1, h2, h3, h4, .wp-block-heading).wi-font-bold.has-x-large-font-size,
+body.wi-wb-registration-landing .entry-content h1.wi-sm-font-20,
+body.wi-wb-registration-landing main h1.wi-sm-font-20 {
+	color: var(--wi-fse-cta-fill, var(--wp--preset--color--primary, #e64f1d)) !important;
+	-webkit-text-fill-color: var(--wi-fse-cta-fill, var(--wp--preset--color--primary, #e64f1d)) !important;
+}
+
+/* P94: admin-only contrast override tip (manage_options; not for participants). */
+.wi-fse-text-override-banner {
+	position: fixed;
+	z-index: 99999;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
+	max-width: 560px;
+	margin: 0 auto;
+	padding: 12px 40px 12px 14px;
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+	font-size: 13px;
+	line-height: 1.45;
+	color: #1d2327;
+}
+.wi-fse-text-override-banner__title {
+	display: block;
+	margin: 0 0 6px;
+	font-size: 13px;
+}
+.wi-fse-text-override-banner__body,
+.wi-fse-text-override-banner__action,
+.wi-fse-text-override-banner__swatches {
+	margin: 0 0 8px;
+}
+.wi-fse-text-override-banner__action:last-child {
+	margin-bottom: 0;
+}
+.wi-fse-text-override-banner__swatches {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.wi-fse-text-override-banner__swatch {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	border-radius: 4px;
+	border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.wi-fse-text-override-banner__dismiss {
+	position: absolute;
+	top: 6px;
+	right: 8px;
+	border: 0;
+	background: transparent;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+	color: #646970;
+}
+/* #FAFREE: FA-free room surfaces (native theme, GB/SC rooms) render .autoWebinarLoader
+   as inline SVG instead of the Font Awesome <i>. FA supplied size (font-size 72px via
+   webinar_css.php — the inline width/height="1.3333em" from icon-large then scale it),
+   color (#FFF) and the icon-spin animation on HC/legacy surfaces only — mirror that here,
+   scoped to .wi-fa3-icon (the SVG branch) so FA-rendered <i> markup stays untouched. */
+.autoWebinarLoadingCopy .wi-fa3-icon.autoWebinarLoader {
+	display: inline-block;
+	font-size: 72px;
+	color: #FFF;
+	transform-origin: center;
+	-webkit-animation: wi-fa3-icon-spin 2s infinite linear;
+	animation: wi-fa3-icon-spin 2s infinite linear;
+}
+@-webkit-keyframes wi-fa3-icon-spin {
+	from {
+		-webkit-transform: rotate(0deg);
+	}
+	to {
+		-webkit-transform: rotate(359deg);
+	}
+}
+@keyframes wi-fa3-icon-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(359deg);
+	}
 }

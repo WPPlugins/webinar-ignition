@@ -24,7 +24,7 @@ $wi_upgrade = defined( 'WEBINARIGNITION_UPGRADE_LINK' ) ? (string) WEBINARIGNITI
 			<?php
 			printf(
 				/* translators: %d: approximate minutes remaining in cooldown */
-				esc_html__( 'Live and replay stay off for about %d more minutes. After that you can reload this page — your daily test allowance stays used until midnight (site time).', 'webinar-ignition' ),
+				esc_html__( 'Live and replay stay off for about %d more minutes. After that you can reload this page. Your daily test allowance stays used until midnight (site time).', 'webinar-ignition' ),
 				(int) $wi_cd_mins
 			);
 			?>

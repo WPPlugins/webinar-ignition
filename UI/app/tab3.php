@@ -25,9 +25,16 @@ esc_html_e( 'Here you can edit & manage your webinar registration page...', 'web
 		</div>
 
 		<?php 
-$registration_preview_url = add_query_arg( array(
+// #A1224: resolve the same default registration page as the setup checklist (custom_registration_page / GB pages),
+// not just the legacy postID, so the preview opens the page the host actually attached.
+// #A1386: a plain HC campaign keeps the landing page edited right here — see wi_admin_registration_preview_page_id().
+$reg_preview_page_id = ( function_exists( 'wi_admin_registration_preview_page_id' ) ? wi_admin_registration_preview_page_id( (int) $webinar_data->id, $webinar_data, (int) $data->postID ) : (int) $data->postID );
+if ( $reg_preview_page_id <= 0 ) {
+    $reg_preview_page_id = (int) $data->postID;
+}
+$registration_preview_url = wi_admin_safe_preview_url( $reg_preview_page_id, array(
     'preview' => 'true',
-), esc_url( get_the_permalink( $data->postID ) ) );
+) );
 ?>
 
 		<div class="launchConsole">
@@ -80,8 +87,9 @@ foreach ( $wi_tab3_defaults as $wi_tab3_key => $wi_tab3_default ) {
     }
 }
 // GB: registration pages are edited in WordPress — hide HC Bootstrap LP design/copy accordions.
+// Gate via wi_settings_is_hidden() so the "Show all settings" reveal control re-shows them.
 $webinar_id = absint( $input_get['id'] );
-$wi_hide_legacy_registration_settings = function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_id );
+$wi_hide_legacy_registration_settings = ( function_exists( 'wi_settings_is_hidden' ) ? wi_settings_is_hidden( $webinar_id ) : function_exists( 'wi_is_gb' ) && wi_is_gb( $webinar_id ) );
 ?>
 
 	</div>
@@ -397,14 +405,18 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
     ?>
 				<div class="delayed_timezone_type" id="delayed_timezone_type_user_specific">
 					<?php 
-    webinarignition_display_wpeditor(
-        $input_get['id'],
-        $webinar_data->auto_timezone_user_specific_name,
-        esc_html__( 'Your Timezone translation', 'webinar-ignition' ),
-        'auto_timezone_user_specific_name',
-        esc_html__( 'Translate "Your Timezone" text into your language.', 'webinar-ignition' ),
-        'content'
-    );
+    // GB: the timezone is resolved automatically from each visitor's browser —
+    // the "Your Timezone" caption text is set programmatically, no setting needed.
+    if ( !$wi_hide_legacy_registration_settings ) {
+        webinarignition_display_wpeditor(
+            $input_get['id'],
+            $webinar_data->auto_timezone_user_specific_name,
+            esc_html__( 'Your Timezone translation', 'webinar-ignition' ),
+            'auto_timezone_user_specific_name',
+            esc_html__( 'Translate "Your Timezone" text into your language.', 'webinar-ignition' ),
+            'content'
+        );
+    }
     ?>
 				</div>
 				<div class="delayed_timezone_type" id="delayed_timezone_type_fixed">
@@ -755,25 +767,39 @@ webinarignition_display_textarea(
     esc_html__( 'Webinar Description.', 'webinar-ignition' ),
     ''
 );
+webinarignition_display_textarea(
+    $input_get['id'],
+    ( isset( $webinar_data->lp_offer_description ) ? $webinar_data->lp_offer_description : '' ),
+    esc_html__( 'Your offer in one sentence', 'webinar-ignition' ),
+    'lp_offer_description',
+    esc_html__( 'The concrete offer or promise of this webinar in one sentence, shown on the registration page and in the room. Leave empty to hide it.', 'webinar-ignition' ),
+    ''
+);
 webinarignition_display_option(
     $input_get['id'],
     $webinar_data->lp_cta_type,
     esc_html__( 'CTA Type:', 'webinar-ignition' ),
     'lp_cta_type',
-    esc_html__( 'You can choose to display a video embed code or have an image to be shown here. A video will get higher results...', 'webinar-ignition' ),
-    esc_html__( 'Show Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Show Image', 'webinar-ignition' ) . ' [image]'
+    esc_html__( 'Choose what the registration CTA area shows: a video (best results), an image, or the built-in registration animation. "Show Animation" is what the AI builder sets when no real host video exists — the animated slide block is then the CTA, no video needed.', 'webinar-ignition' ),
+    esc_html__( 'Show Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Show Image', 'webinar-ignition' ) . ' [image],' . esc_html__( 'Show Animation', 'webinar-ignition' ) . ' [hero_animation]'
 );
 ?>
 		<div class="lp_cta_type" id="lp_cta_type_video">
 			<?php 
+// Same real-server-limit notice + chunked uploader as the Video tab (tab2): the
+// registration CTA video must not be bound by upload_max_filesize either.
+echo wi_video_upload_limit_notice_html();
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 webinarignition_display_field_add_media(
     $input_get['id'],
     ( isset( $webinar_data->lp_cta_video_url ) ? $webinar_data->lp_cta_video_url : '' ),
     esc_html__( 'Webinar Video URL .MP4 *', 'webinar-ignition' ),
     'lp_cta_video_url',
-    esc_html__( 'The MP4 file that you want to play as your CTA... must be in .mp4 format as its uses a html5 video player...', 'webinar-ignition' ),
+    esc_html__( 'The MP4 file that you want to play as your CTA... must be in .mp4 format as its uses a html5 video player... A YouTube link also works and autoplays muted; if both this and an embed code below are set, the MP4 plays.', 'webinar-ignition' ),
     esc_html__( 'Ex. http://yoursite.com/webinar-video.mp4', 'webinar-ignition' )
 );
+echo wi_video_upload_chunker_html( 'lp_cta_video_url' );
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description(
     'reg_video_area',
     $webinar_data,
@@ -794,7 +820,7 @@ webinarignition_display_textarea(
     $webinar_data->lp_cta_video_code,
     esc_html__( 'Video Embed Code', 'webinar-ignition' ),
     'lp_cta_video_code',
-    __( 'This is your video embed code. Your video will be auto-resized to fit the area which is <strong>500px width and 281px height</strong> <br><br>EasyVideoPlayer users must resize their video manually...', 'webinar-ignition' ),
+    __( 'This is your video embed code. Your video will be auto-resized to fit the area which is <strong>500px width and 281px height</strong> <br><br>EasyVideoPlayer users must resize their video manually... A pasted YouTube link/embed code autoplays muted with an Audio On button; add autoplay=0 to your code to keep it off.', 'webinar-ignition' ),
     esc_html__( 'e.g. Youtube embed code, Vimeo embed code, etc', 'webinar-ignition' )
 );
 ?>
@@ -821,6 +847,12 @@ webinarignition_display_field_image_upd(
 webinarignition_display_info( esc_html__( 'Note: CTA Image', 'webinar-ignition' ), esc_html__( 'For the best results, make sure your CTA image is 500 wide...', 'webinar-ignition' ) );
 ?>
 			</div>
+		</div>
+
+		<div class="lp_cta_type" id="lp_cta_type_hero_animation" style="display: none;">
+			<?php 
+webinarignition_display_info( esc_html__( 'Registration animation', 'webinar-ignition' ), esc_html__( 'No video and no image: the animated slide block on the registration page is the CTA. The AI builder inserts it automatically and sets this type when no real host video exists. A host video or a CTA image always wins over the animation.', 'webinar-ignition' ) );
+?>
 		</div>
 
 	</div>
@@ -924,7 +956,7 @@ if ( !$wi_hide_legacy_registration_settings ) {
 ?>
 
 	<?php 
-if ( !webinarignition_is_auto( $webinar_data ) ) {
+if ( !$wi_hide_legacy_registration_settings && !webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'calendar',
         esc_html__( 'Optin Webinar Date', 'webinar-ignition' ),
@@ -934,23 +966,29 @@ if ( !webinarignition_is_auto( $webinar_data ) ) {
 }
 ?>
 
+	<?php 
+if ( !$wi_hide_legacy_registration_settings ) {
+    ?>
 	<div id="we_edit_lp_optin_date" class="we_edit_area">
 		<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->lp_webinar_subheadline,
-    esc_html__( 'Webinar Date Sub Headline', 'webinar-ignition' ),
-    'lp_webinar_subheadline',
-    esc_html__( 'This is shown under the headline above, ideal for stating the time of the webinar...', 'webinar-ignition' ),
-    esc_html__( 'at 5pm Eastern, 2pm Pacific', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->lp_webinar_subheadline,
+        esc_html__( 'Webinar Date Sub Headline', 'webinar-ignition' ),
+        'lp_webinar_subheadline',
+        esc_html__( 'This is shown under the headline above, ideal for stating the time of the webinar...', 'webinar-ignition' ),
+        esc_html__( 'at 5pm Eastern, 2pm Pacific', 'webinar-ignition' )
+    );
+    ?>
 <div class="wi-banner-wrap">
 		<?php 
-webinarignition_display_info( esc_html__( 'Note: Webinar Date', 'webinar-ignition' ), esc_html__( "The date format depends on the format you have chosen in WordPress's General Settings page.", 'webinar-ignition' ) );
-?>
+    webinarignition_display_info( esc_html__( 'Note: Webinar Date', 'webinar-ignition' ), esc_html__( "The date format depends on the format you have chosen in WordPress's General Settings page.", 'webinar-ignition' ) );
+    ?>
 		</div>
 	</div>
+	<?php 
+}
+?>
 
 	<?php 
 if ( !$wi_hide_legacy_registration_settings ) {
@@ -978,14 +1016,11 @@ if ( !$wi_hide_legacy_registration_settings ) {
 		<div class="lp_webinar_host_block" id="lp_webinar_host_block_show">
 
 			<?php 
-    webinarignition_display_field_image_upd(
-        $input_get['id'],
-        $webinar_data->lp_host_image,
-        esc_html__( 'Webinar Host Photo URL', 'webinar-ignition' ),
-        'lp_host_image',
-        __( 'This is the image for the person hosting the webinar, this is shown under the optin area... <b>best results: 100px wide and  100px high</b>', 'webinar-ignition' ),
-        esc_html__( 'http://yoursite.com/webinar-host.png', 'webinar-ignition' )
-    );
+    // #HostPhoto: the host photo now lives in the Overview tab ("Webinar Host(s)")
+    // next to the name + user, where it belongs with the other host fields. It is
+    // still saved to lp_host_image, so this legacy section no longer needs its own
+    // input — keeping a second one here would submit a duplicate name and the last
+    // field in the form would silently win.
     webinarignition_display_textarea(
         $input_get['id'],
         $webinar_data->lp_host_info,
@@ -1293,6 +1328,9 @@ esc_html_e( 'Webinar Registration Time', 'webinar-ignition' );
 					<input type="hidden" class="ar_utm_source" value="<?php 
 esc_html_e( 'UTM Source', 'webinar-ignition' );
 ?>">
+					<input type="hidden" class="ar_utm" value="<?php 
+esc_html_e( 'UTM (source+medium+campaign+term+content)', 'webinar-ignition' );
+?>">
 					<input type="hidden" class="ar_webinar_date_time" value="<?php 
 esc_html_e( 'Webinar Date & Time', 'webinar-ignition' );
 ?>">
@@ -1326,6 +1364,7 @@ esc_html_e( 'Webinar Date & Time', 'webinar-ignition' );
 					<input type="hidden" class="ar_custom_18" value="lp_optin_custom_18"/>
 
 					<input type="hidden" class="ar_utm_source" value="UTM Source">
+					<input type="hidden" class="ar_utm" value="UTM (source+medium+campaign+term+content)">
 					<input type="hidden" class="ar_privacy_policy" value="lp_optin_privacy_policy"/>
 					<input type="hidden" class="ar_terms_and_conditions" value="lp_optin_terms_and_conditions"/>
 					<input type="hidden" class="ar_mailing_list" value="lp_optin_mailing_list"/>
@@ -1883,6 +1922,14 @@ esc_html_e( 'UTM Source', 'webinar-ignition' );
 ?>
 				</div>
 				<div class="wi-form-field wi-form-field-invisible">
+					<span class="wi-field-add" data-hidden="false" data-name="ar_utm"><?php 
+esc_html_e( 'add', 'webinar-ignition' );
+?></span>
+					<?php 
+esc_html_e( 'UTM (source+medium+campaign+term+content)', 'webinar-ignition' );
+?>
+				</div>
+				<div class="wi-form-field wi-form-field-invisible">
 					<span class="wi-field-add" data-hidden="false" data-name="ar_webinar_date_time"><?php 
 esc_html_e( 'add', 'webinar-ignition' );
 ?></span>
@@ -1934,16 +1981,16 @@ esc_html_e( 'Heading above the Privacy Policy checkbox on the registration form.
 
 								<div class="inputSection" style="width:100%;margin-bottom:14px;">
 									<input class="inputField elem" placeholder="<?php 
-esc_html_e( 'Ex. Please confirm that you', 'webinar-ignition' );
+esc_html_e( 'Ex. Please confirm the following', 'webinar-ignition' );
 ?>" type="text" name="gdpr_heading" id="gdpr_heading" value="<?php 
-echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm that you', 'webinar-ignition' ) );
+echo ( !empty( $webinar_data->gdpr_heading ) ? esc_html( $webinar_data->gdpr_heading ) : esc_html__( 'Please confirm the following', 'webinar-ignition' ) );
 ?>">
 								</div>
 
 								<?php 
 $wi_gvis = ( isset( $webinar_data->gdpr_field_visibility ) ? sanitize_key( (string) $webinar_data->gdpr_field_visibility ) : 'eu_only' );
 if ( !in_array( $wi_gvis, array('always', 'eu_only', 'never'), true ) ) {
-    $wi_gvis = 'always';
+    $wi_gvis = 'eu_only';
 }
 $wi_pp_ar_map = ( property_exists( $webinar_data, 'ar_privacy_policy' ) && !is_array( $webinar_data->ar_privacy_policy ) ? (string) $webinar_data->ar_privacy_policy : '' );
 ?>
@@ -2012,12 +2059,12 @@ checked( 'never' !== $wi_gvis );
 esc_html_e( 'Privacy Policy checkbox visibility', 'webinar-ignition' );
 ?></label>
 									<div class="inputTitleHelp" style="margin-bottom:8px;"><?php 
-esc_html_e( 'Controls when the Privacy Policy checkbox appears on the registration form. "EU / EEA / UK / CH only" uses the visitor\'s browser timezone as a heuristic, not legal proof. If the webinar timezone you select for this webinar is in the EU/EEA/UK/CH list, the checkbox is shown to all visitors (same list as the admin hint on the timezone field).', 'webinar-ignition' );
+esc_html_e( 'Controls when the Privacy Policy checkbox appears on the registration form. "Privacy regions (EU/EEA/UK/CH, Brazil, Canada, US)" uses the visitor\'s browser timezone as a heuristic, not legal proof. If the webinar timezone you select for this webinar is in that region list, the checkbox is shown to all visitors. Visitors without JavaScript always see the checkbox.', 'webinar-ignition' );
 ?></div>
 									<?php 
 $wi_gvis_opts = array(
     'always'  => esc_html__( 'Always', 'webinar-ignition' ),
-    'eu_only' => esc_html__( 'EU / EEA / UK / CH only', 'webinar-ignition' ),
+    'eu_only' => esc_html__( 'Privacy regions (EU/EEA/UK/CH, Brazil, Canada, US)', 'webinar-ignition' ),
     'never'   => esc_html__( 'Never', 'webinar-ignition' ),
 );
 ?>
@@ -2088,6 +2135,7 @@ $_props = array(
     'ar_webinar_registration_date',
     'ar_webinar_registration_time',
     'ar_utm_source',
+    'ar_utm',
     'ar_webinar_date_time',
     'ar_webinar_host',
     'ar_hidden',
@@ -2272,13 +2320,13 @@ esc_html_e( 'Save & Test AR Integration', 'webinar-ignition' );
 $wi_server_ago = ( $wi_server_at > 0 ? WebinarignitionManager::webinarignition_human_time_diff( $wi_server_at, time() ) : '' );
 if ( '1' === $wi_server_ok && $wi_server_at > 0 ) {
     /* translators: 1: human-readable time difference, 2: HTTP status snippet */
-    printf( esc_html__( 'Last tested: %1$s ago — %2$s', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+    printf( esc_html__( 'Last tested: %1$s ago, %2$s', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
 } elseif ( 'pending' === $wi_server_ok && $wi_server_at > 0 ) {
     /* translators: 1: human-readable time difference, 2: HTTP status snippet */
-    printf( esc_html__( 'Last tested: %1$s ago — awaiting your confirmation (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+    printf( esc_html__( 'Last tested: %1$s ago. Awaiting your confirmation (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
 } elseif ( 'fail' === $wi_server_ok && $wi_server_at > 0 ) {
     /* translators: 1: human-readable time difference, 2: failure reason */
-    printf( esc_html__( 'Last tested: %1$s ago — failed (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
+    printf( esc_html__( 'Last tested: %1$s ago. Failed (%2$s)', 'webinar-ignition' ), esc_html( $wi_server_ago ), esc_html( $wi_server_msg ) );
 } else {
     esc_html_e( 'Last tested: never', 'webinar-ignition' );
 }
@@ -2334,7 +2382,7 @@ if ( '1' === $wi_iframe_ok && $wi_iframe_at > 0 ) {
     printf( esc_html__( 'Last tested: %s ago', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
 } elseif ( 'fail' === $wi_iframe_ok && $wi_iframe_at > 0 ) {
     /* translators: %s: human-readable time difference */
-    printf( esc_html__( 'Last tested: %s ago — marked failed', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
+    printf( esc_html__( 'Last tested: %s ago. Marked failed', 'webinar-ignition' ), esc_html( $wi_iframe_ago ) );
 } else {
     esc_html_e( 'Last tested: never', 'webinar-ignition' );
 }
@@ -2406,7 +2454,7 @@ if ( $wi_fallback_on ) {
     ?></strong></p>
 				<p style="margin: 0; font-size: 13px;">
 					<?php 
-    esc_html_e( 'WebinarIgnition switched this webinar to iframe-mode because the AR server was unreachable for 5 consecutive lead deliveries. No leads were lost — iframe is active. Test the connection again to switch back to server-mode.', 'webinar-ignition' );
+    esc_html_e( 'WebinarIgnition switched this webinar to iframe-mode because the AR server was unreachable for 5 consecutive lead deliveries. No leads were lost. Iframe is active. Test the connection again to switch back to server-mode.', 'webinar-ignition' );
     ?>
 					<a href="#wi_test_ar" class="wi-jump-test-btn" style="margin-left:6px; font-weight:600;"><?php 
     esc_html_e( 'Jump to test button', 'webinar-ignition' );
@@ -2536,12 +2584,61 @@ webinarignition_display_field(
 );
 webinarignition_display_field(
     $input_get['id'],
-    $webinar_data->lp_optin_spam,
-    esc_html__( 'Optin Spam Notice', 'webinar-ignition' ),
-    'lp_optin_spam',
-    esc_html__( 'This is the spam notice that is shown under the optin area... Helps a lot for conversion rates...', 'webinar-ignition' ),
-    esc_html__( 'e.g. * Your data is safe with us *', 'webinar-ignition' )
+    ( isset( $webinar_data->lp_optin_btn_short ) ? $webinar_data->lp_optin_btn_short : '' ),
+    esc_html__( 'Short Button Copy (mobile)', 'webinar-ignition' ),
+    'lp_optin_btn_short',
+    esc_html__( 'Shown on phones — one word, max ~9 characters.', 'webinar-ignition' ),
+    esc_html__( 'e.g. Register', 'webinar-ignition' )
 );
+// Pages built from the current registration templates carry this line as an editable
+// paragraph, and the form then stays silent — so the input below would change nothing.
+// Point the host at the page instead of showing a dead field. Campaigns whose pages do
+// not carry the marker keep the field unchanged.
+$wi_spam_note_page_id = ( function_exists( 'wi_registration_privacy_note_page_id' ) ? wi_registration_privacy_note_page_id( $input_get['id'] ) : 0 );
+if ( $wi_spam_note_page_id > 0 ) {
+    $wi_spam_note_edit_url = get_edit_post_link( $wi_spam_note_page_id );
+    ?>
+			<div class="editSection">
+				<div class="inputTitle">
+					<div class="inputTitleCopy"><?php 
+    echo esc_html__( 'Optin Spam Notice', 'webinar-ignition' );
+    ?></div>
+					<div class="inputTitleHelp"><?php 
+    echo esc_html_x( 'This text now lives on your registration page. Edit it there.', 'admin_ui', 'webinar-ignition' );
+    ?></div>
+				</div>
+				<div class="inputSection">
+					<?php 
+    if ( $wi_spam_note_edit_url ) {
+        ?>
+						<a href="<?php 
+        echo esc_url( $wi_spam_note_edit_url );
+        ?>" target="_blank" rel="noopener noreferrer"><?php 
+        echo esc_html_x( 'Edit registration page', 'admin_ui', 'webinar-ignition' );
+        ?></a>
+					<?php 
+    } else {
+        ?>
+						<?php 
+        echo esc_html_x( 'Open your registration page in the block editor to change it.', 'admin_ui', 'webinar-ignition' );
+        ?>
+					<?php 
+    }
+    ?>
+				</div>
+				<br clear="left">
+			</div>
+			<?php 
+} else {
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->lp_optin_spam,
+        esc_html__( 'Optin Spam Notice', 'webinar-ignition' ),
+        'lp_optin_spam',
+        esc_html__( 'This is the spam notice that is shown under the optin area... Helps a lot for conversion rates...', 'webinar-ignition' ),
+        esc_html__( 'e.g. * Your data is safe with us *', 'webinar-ignition' )
+    );
+}
 webinarignition_display_wpeditor(
     $input_get['id'],
     $webinar_data->lp_optin_closed,
@@ -2596,12 +2693,6 @@ include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
 				<?php 
 ?>	
 		</div>
-	</div>
-
-	<div class="bottomSaveArea">
-		<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php 
-esc_html_e( 'Save & Update', 'webinar-ignition' );
-?></a>
 	</div>
 
 </div>

@@ -43,12 +43,9 @@ class WI_Emails {
 	}
 
 	public function webinarignition_replace_email_template_placeholders( $text ) {
-		$privacy_policy_link    = get_privacy_policy_url();
-		$privacy_policy         = '<a href="' . $privacy_policy_link . '" target="_blank">' . __( 'Privacy Policy', 'webinar-ignition' ) . '</a>';
-		$imprint_page           = wi_get_imprint_page();
-		$imprint_page_url       = ! empty( $imprint_page ) ? get_permalink( $imprint_page->ID ) : '';
-		$imprint_page_title     = ! empty( $imprint_page ) ? $imprint_page->post_title : __( 'Imprint', 'webinar-ignition' );
-		$imprint_page_link      = '<a href="' . $imprint_page_url . '" target="_blank">' .  $imprint_page_title . '</a>';
+		$legal_links            = wi_get_legal_footer_links( false );
+		$privacy_policy         = $legal_links['privacy_policy'];
+		$imprint_page_link      = $legal_links['imprint'];
 
 		$domain = wp_parse_url( home_url(), PHP_URL_HOST );
 

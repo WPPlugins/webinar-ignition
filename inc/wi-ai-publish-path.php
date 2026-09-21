@@ -74,10 +74,11 @@ if ( ! function_exists( 'wi_campaign_is_ai_gutenberg_standard_reference' ) ) {
 	/**
 	 * Latest-reference candidate: AI-created, GB, built-in pages, linked registration page.
 	 *
-	 * @param object $data Webinar data object.
+	 * @param object $data        Webinar data object.
+	 * @param int    $campaign_id Campaign id (falls back to $data->id when 0).
 	 * @return bool
 	 */
-	function wi_campaign_is_ai_gutenberg_standard_reference( $data ) {
+	function wi_campaign_is_ai_gutenberg_standard_reference( $data, $campaign_id = 0 ) {
 		if ( ! is_object( $data ) ) {
 			return false;
 		}
@@ -91,7 +92,11 @@ if ( ! function_exists( 'wi_campaign_is_ai_gutenberg_standard_reference' ) ) {
 		if ( 'page_builder' === $path ) {
 			return false;
 		}
-		return null !== wi_build_standard_webinar_reference( 1, $data );
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 && isset( $data->id ) ) {
+			$campaign_id = absint( $data->id );
+		}
+		return null !== wi_build_standard_webinar_reference( $campaign_id, $data );
 	}
 }
 
@@ -123,7 +128,7 @@ if ( ! function_exists( 'wi_get_host_latest_ai_gutenberg_webinar_reference' ) ) 
 			}
 
 			$data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
-			if ( ! wi_campaign_is_ai_gutenberg_standard_reference( $data ) ) {
+			if ( ! wi_campaign_is_ai_gutenberg_standard_reference( $data, $campaign_id ) ) {
 				continue;
 			}
 
@@ -217,7 +222,11 @@ if ( ! function_exists( 'wi_ai_provision_standard_registration_pages' ) ) {
 		}
 		$lang  = ! empty( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : get_locale();
 		$title = ! empty( $webinar_data->webinarURLName2 ) ? (string) $webinar_data->webinarURLName2 : __( 'Webinar', 'webinar-ignition' );
-		$created_registration_page_ids = webinarignition_create_registration_pages( $campaign_id, $lang, array() );
+		// F1 (2026-09-12): only real, positive page ids may leave here — a WP_Error in the helper
+		// result would otherwise be flattened to post ID 1 by the intval() casts below.
+		$created_registration_page_ids = function_exists( 'wi_sanitize_created_post_ids' )
+			? wi_sanitize_created_post_ids( webinarignition_create_registration_pages( $campaign_id, $lang, array() ) )
+			: webinarignition_create_registration_pages( $campaign_id, $lang, array() );
 		if ( empty( $created_registration_page_ids ) || ! is_array( $created_registration_page_ids ) ) {
 			return 0;
 		}
@@ -367,6 +376,16 @@ if ( ! function_exists( 'wi_link_registration_page_to_campaign' ) ) {
 		if ( 'page' !== get_post_type( $post_id ) ) {
 			return false;
 		}
+		// A thank-you or ended page must never be turned into a registration page here. This wrote
+		// _wi_primary_surface = 'reg' without asking what the page is, and that lock is step 1 of
+		// wi_page_role() — every later guard on the registration side would then have been told
+		// "registration" by the very write that was wrong. It also replaced custom_registration_page
+		// and default_registration_page below, so one call could hand the campaign's opt-in URL to a
+		// thank-you page. Only a proven thankyou/closed page is refused; "unknown" still links.
+		if ( function_exists( 'wi_page_role_blocks_registration_use' )
+			&& wi_page_role_blocks_registration_use( $post_id ) ) {
+			return false;
+		}
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
 		if ( ! is_object( $webinar_data ) ) {
 			return false;
@@ -376,6 +395,13 @@ if ( ! function_exists( 'wi_link_registration_page_to_campaign' ) ) {
 		update_post_meta( $post_id, 'webinarignitionx_meta_box_select', $campaign_id );
 		update_post_meta( $post_id, '_wi_page_mode', 'gb_sc_custom' );
 		update_post_meta( $post_id, '_wi_primary_surface', 'reg' );
+
+		// Custom SC reg: WI registration template (no theme header/footer shell) unless a layout builder owns the page.
+		if ( function_exists( 'webinarignition_set_registration_page_template' )
+			&& ! ( function_exists( 'webinarignition_post_built_with_layout_builder' )
+				&& webinarignition_post_built_with_layout_builder( $post_id ) ) ) {
+			webinarignition_set_registration_page_template( $post_id );
+		}
 
 		$webinar_data->custom_registration_page  = array( $post_id );
 		$webinar_data->default_registration_page = (string) $post_id;
@@ -403,6 +429,14 @@ if ( ! function_exists( 'wi_link_registration_page_to_campaign' ) ) {
 		}
 		if ( function_exists( 'wi_auto_classify_registration_pages' ) ) {
 			wi_auto_classify_registration_pages( $campaign_id );
+		}
+		if ( '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_shortcodes_unlocked', true )
+			&& function_exists( 'wi_mark_page_builder_shortcodes_unlocked' ) ) {
+			wi_mark_page_builder_shortcodes_unlocked( $campaign_id );
+		}
+		if ( '1' === (string) get_post_meta( $post_id, '_wi_page_builder_wizard_build_done', true )
+			&& function_exists( 'wi_mark_page_builder_build_done' ) ) {
+			wi_mark_page_builder_build_done( $campaign_id );
 		}
 
 		return true;
@@ -628,19 +662,59 @@ if ( ! function_exists( 'wi_page_builder_registration_wizard_admin_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_campaign_pending_page_builder_page_id' ) ) {
+	/**
+	 * Newest in-progress page_builder draft for a campaign (_wi_pending_page_builder_campaign).
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return int Page id or 0.
+	 */
+	function wi_campaign_pending_page_builder_page_id( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return 0;
+		}
+		$pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => array( 'draft', 'pending', 'private', 'publish' ),
+				'posts_per_page' => 1,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'meta_key'       => '_wi_pending_page_builder_campaign',
+				'meta_value'     => (string) $campaign_id,
+				'fields'         => 'ids',
+			)
+		);
+		return ! empty( $pages[0] ) ? absint( $pages[0] ) : 0;
+	}
+}
+
 if ( ! function_exists( 'wi_page_builder_wizard_entry_url' ) ) {
 	/**
 	 * @param int $campaign_id Campaign id.
 	 * @return string
 	 */
-	function wi_page_builder_wizard_entry_url( $campaign_id ) {
+	function wi_page_builder_wizard_entry_url( $campaign_id, $surface = 'reg' ) {
 		$campaign_id = absint( $campaign_id );
+		$surface     = sanitize_key( (string) $surface );
+		if ( in_array( $surface, array( 'thankyou', 'ty' ), true ) ) {
+			$surface = 'ty';
+		} else {
+			$surface = 'reg';
+		}
 		if ( $campaign_id < 1 ) {
 			return admin_url( 'post-new.php?post_type=page' );
+		}
+		if ( 'ty' === $surface ) {
+			return admin_url( 'post-new.php?post_type=page&wi_campaign_id=' . $campaign_id . '&wi_surface=ty' );
 		}
 		$linked_id = function_exists( 'wi_campaign_linked_registration_page_id' )
 			? wi_campaign_linked_registration_page_id( $campaign_id )
 			: 0;
+		if ( $linked_id < 1 && function_exists( 'wi_campaign_pending_page_builder_page_id' ) ) {
+			$linked_id = wi_campaign_pending_page_builder_page_id( $campaign_id );
+		}
 		if ( $linked_id > 0 ) {
 			$edit = get_edit_post_link( $linked_id, 'raw' );
 			if ( is_string( $edit ) && '' !== $edit ) {
@@ -684,36 +758,3 @@ if ( ! function_exists( 'wi_page_builder_suggested_registration_page_title' ) ) 
 	}
 }
 
-if ( ! function_exists( 'wi_maybe_redirect_page_builder_wizard' ) ) {
-	/**
-	 * Block webinar dashboard until custom registration page wizard is complete.
-	 *
-	 * @return void
-	 */
-	function wi_maybe_redirect_page_builder_wizard() {
-		if ( ! is_admin() || wp_doing_ajax() ) {
-			return;
-		}
-		if ( empty( $_GET['page'] ) || 'webinarignition-dashboard' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
-			return;
-		}
-		if ( ! empty( $_GET['create'] ) ) {
-			return;
-		}
-		$campaign_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
-		if ( $campaign_id < 1 || ! current_user_can( 'edit_posts' ) ) {
-			return;
-		}
-		if ( ! function_exists( 'wi_campaign_uses_page_builder_output_path' )
-			|| ! wi_campaign_uses_page_builder_output_path( $campaign_id ) ) {
-			return;
-		}
-		if ( function_exists( 'wi_campaign_page_builder_wizard_complete' )
-			&& wi_campaign_page_builder_wizard_complete( $campaign_id ) ) {
-			return;
-		}
-		wp_safe_redirect( wi_page_builder_wizard_entry_url( $campaign_id ) );
-		exit;
-	}
-}
-add_action( 'admin_init', 'wi_maybe_redirect_page_builder_wizard', 5 );

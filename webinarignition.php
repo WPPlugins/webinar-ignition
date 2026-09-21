@@ -3,9 +3,9 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version:           4.16.1
+ * Version: 4.20.00
  * Requires at least: 6.1
- * Tested up to: 7.0
+ * Tested up to: 7.1.1
  * Requires PHP: 7.4
  * Author: Saleswonder Team
  * License: GPLv2 or later
@@ -17,6 +17,107 @@
  */
 if ( !defined( 'ABSPATH' ) ) {
     exit;
+}
+/**
+ * Load a plugin file without ever taking the whole site down.
+ *
+ * A missing or unreadable file, and a fatal *inside* the file (undefined parent class,
+ * undefined function/class at file scope, parse error at runtime), used to kill every
+ * request. Both are written to the error log once per request and skipped; when the file
+ * is intact this behaves exactly like require_once (no double load).
+ *
+ * @param string $path Absolute path to the file.
+ * @return bool True when the file was loaded, false when it was missing, unreadable or failed.
+ */
+if ( !function_exists( 'wi_safe_require_once' ) ) {
+    function wi_safe_require_once(  $path  ) {
+        static $wi_logged = array();
+        if ( !is_readable( $path ) ) {
+            if ( !isset( $wi_logged[$path] ) ) {
+                $wi_logged[$path] = true;
+                error_log( 'WebinarIgnition: include missing or unreadable: ' . $path );
+            }
+            return false;
+        }
+        try {
+            require_once $path;
+        } catch ( \Throwable $e ) {
+            if ( !isset( $wi_logged[$path] ) ) {
+                $wi_logged[$path] = true;
+                error_log( 'WebinarIgnition: include failed: ' . $path . ' — ' . $e->getMessage() );
+            }
+            return false;
+        }
+        return true;
+    }
+
+}
+// WP Consent API: declare this plugin as consent-registered. Harmless without the API plugin.
+add_filter( 'wp_consent_api_registered_' . plugin_basename( __FILE__ ), '__return_true' );
+/**
+ * Lowest version on which the wp.org copy and the premium copy may be active at the same time.
+ * One place, one value: every side of the mechanism below compares against this constant.
+ */
+if ( !defined( 'WI_DUAL_ACTIVE_MIN_VERSION' ) ) {
+    define( 'WI_DUAL_ACTIVE_MIN_VERSION', '4.18' );
+}
+/**
+ * Whether the legacy HC (HardCoded) rendering pipeline stays enabled. Default true.
+ * Sites can override it with the constant or the `wi_enable_hc_legacy` filter
+ * (read by wi_enable_hc_legacy() in inc/wi-page-render-plan.php).
+ */
+if ( !defined( 'WI_ENABLE_HC_LEGACY' ) ) {
+    define( 'WI_ENABLE_HC_LEGACY', true );
+}
+/**
+ * The wp.org copy rides along in silence so the install keeps counting there, while the premium
+ * copy delivers every feature.
+ *
+ * WordPress sorts active_plugins (wp-admin/includes/plugin.php), so "webinar-ignition/" is always
+ * loaded before "webinarignition-premium/". Everything further down this file lives inside a
+ * function_exists( 'webinarignition_fs' ) guard, which means the copy that loads first wins and the
+ * other one contributes nothing. Without the return below the free codebase would win on every dual
+ * install and a paying site would silently lose its premium features.
+ *
+ * The free copy therefore leaves here, before it defines a single constant, function, class or hook.
+ * Both copies must be at or above WI_DUAL_ACTIVE_MIN_VERSION. Below that nothing changes: the premium
+ * copy keeps switching the free one off exactly as it always did.
+ */
+if ( false === strpos( wp_normalize_path( __FILE__ ), '/webinarignition-premium/' ) ) {
+    $wi_premium_basename = 'webinarignition-premium/webinarignition.php';
+    $wi_premium_active = in_array( $wi_premium_basename, (array) get_option( 'active_plugins', array() ), true );
+    if ( !$wi_premium_active && is_multisite() ) {
+        $wi_premium_active = array_key_exists( $wi_premium_basename, (array) get_site_option( 'active_sitewide_plugins', array() ) );
+    }
+    if ( $wi_premium_active ) {
+        $wi_premium_header = get_file_data( WP_PLUGIN_DIR . '/' . $wi_premium_basename, array(
+            'Version' => 'Version',
+        ) );
+        $wi_free_header = get_file_data( __FILE__, array(
+            'Version' => 'Version',
+        ) );
+        $wi_premium_number = ( isset( $wi_premium_header['Version'] ) ? $wi_premium_header['Version'] : '' );
+        $wi_free_number = ( isset( $wi_free_header['Version'] ) ? $wi_free_header['Version'] : '' );
+        if ( '' !== $wi_premium_number && '' !== $wi_free_number && version_compare( $wi_premium_number, WI_DUAL_ACTIVE_MIN_VERSION, '>=' ) && version_compare( $wi_free_number, WI_DUAL_ACTIVE_MIN_VERSION, '>=' ) ) {
+            return;
+        }
+        unset(
+            $wi_premium_header,
+            $wi_free_header,
+            $wi_premium_number,
+            $wi_free_number
+        );
+    }
+    unset($wi_premium_basename, $wi_premium_active);
+}
+// Opt-in only: once WI measured a real, stable server cron (Settings -> General -> Mail system),
+// the admin can stop WordPress from spawning wp-cron.php on every visitor request — the server
+// runs it on its own schedule instead. Off (WordPress default) unless the admin explicitly turned
+// it on; a watchdog on every request switches this back on the moment server cron goes stale.
+// See inc/wi-mail-cron-status.php: wi_mail_cron_visitor_trigger_eligible(), _watchdog(). Never
+// overrides an explicit DISABLE_WP_CRON already set in wp-config.php.
+if ( !defined( 'DISABLE_WP_CRON' ) && function_exists( 'get_option' ) && 'off' === get_option( 'wi_mail_cron_visitor_trigger', 'on' ) ) {
+    define( 'DISABLE_WP_CRON', true );
 }
 if ( !function_exists( 'wi_wporg_free_rollback_version_for_zip' ) ) {
     /**
@@ -122,14 +223,7 @@ if ( !function_exists( 'wi_filter_auto_update_plugin' ) ) {
         $new_minor = (int) ($new_parts[1] ?? 0);
         $allow_patch_only = $current_major === $new_major && $current_minor === $new_minor;
         // Legacy: Freemius basic/pro on premium site — keep background updates off for the wp.org slug.
-        if ( $allow_patch_only && function_exists( 'webinarignition_fs' ) && webinarignition_fs()->is__premium_only() ) {
-            if ( 'webinar-ignition' === $item->slug && class_exists( 'WebinarignitionLicense' ) ) {
-                $level = WebinarignitionLicense::webinarignition_get_license_level();
-                $sw = ( is_array( $level ) && isset( $level['switch'] ) ? $level['switch'] : '' );
-                if ( in_array( $sw, array('basic', 'pro'), true ) ) {
-                    return false;
-                }
-            }
+        if ( $allow_patch_only && function_exists( 'webinarignition_fs' ) ) {
         }
         return $allow_patch_only;
     }
@@ -168,7 +262,11 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.16.1' );
+        define( 'WEBINARIGNITION_VERSION', '4.20.00' );
+    }
+    if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
+        // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
+        define( 'WI_LEGACY_ROOM_QUERY_UNTIL', '2026-10-15' );
     }
     if ( !defined( 'WEBINARIGNITION_BRANCH' ) ) {
         define( 'WEBINARIGNITION_BRANCH', '4.07.71 https://bitbucket.org/WP-Leads-Plugins/webinarignition/commits/branch/release%2Fmain-gb-registration-pages' );
@@ -176,6 +274,39 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     // WEBINARIGNITION_URL already defined above — removed duplicate define() here.
     if ( !defined( 'WEBINARIGNITION_PATH' ) ) {
         define( 'WEBINARIGNITION_PATH', plugin_dir_path( __FILE__ ) );
+    }
+    // Gemischte Dateien (free + premium) liegen an ihren KLAREN Pfaden (inc/, UI/, admin/);
+    // Freemius strippt darin nur die Premium-Bloecke (is__premium_only). Ein premium/-Ordner
+    // gibt es bewusst NICHT mehr: @fs_premium_only auf einen gemischten Ordner haette die
+    // Free-Teile mit entfernt (Regression 4.19.539-4.19.551). wi_premium_path() bleibt als
+    // Auflöser erhalten — premium/<rel> gewinnt, sonst der Klartextpfad.
+    if ( !defined( 'WEBINARIGNITION_PREMIUM_PATH' ) ) {
+        define( 'WEBINARIGNITION_PREMIUM_PATH', WEBINARIGNITION_PATH . 'premium/' );
+    }
+    if ( !function_exists( 'wi_premium_path' ) ) {
+        /**
+         * Absolute path for a premium file. Resolution order: premium/<rel> when a (legacy)
+         * premium folder exists, otherwise the plain <rel> path — which is where every file
+         * lives today.
+         *
+         * @param string $rel Path relative to the plugin root, e.g. 'inc/callback.php'.
+         * @return string
+         */
+        function wi_premium_path(  $rel  ) {
+            $rel = ltrim( (string) $rel, '/' );
+            if ( is_readable( WEBINARIGNITION_PREMIUM_PATH . $rel ) ) {
+                return WEBINARIGNITION_PREMIUM_PATH . $rel;
+            }
+            return WEBINARIGNITION_PATH . $rel;
+        }
+
+    }
+    // IIS Non-ASCII pretty permalinks: restore REQUEST_URI before WP::parse_request.
+    if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-iis-request-uri.php' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-iis-request-uri.php' );
+    }
+    if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-iis-canonical.php' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-iis-canonical.php' );
     }
     // Action Scheduler — load bundled lib early using AS native version-negotiation guard.
     // AS itself uses function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) to skip
@@ -185,7 +316,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     if ( !function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) ) {
         $wi_as_bootstrap = WEBINARIGNITION_PATH . 'inc/lib/action-scheduler/action-scheduler.php';
         if ( is_readable( $wi_as_bootstrap ) ) {
-            require_once $wi_as_bootstrap;
+            wi_safe_require_once( $wi_as_bootstrap );
         }
         unset($wi_as_bootstrap);
     }
@@ -193,7 +324,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_FILE', __FILE__ );
     }
     if ( !defined( 'WEBINARIGNITION_DB_VERSION' ) ) {
-        define( 'WEBINARIGNITION_DB_VERSION', 20 );
+        define( 'WEBINARIGNITION_DB_VERSION', 22 );
     }
     if ( !defined( 'WEBINARIGNITION_PLUGIN_NAME' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_NAME', "webinarignition" );
@@ -201,61 +332,90 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     if ( !defined( 'WEBINARIGNITION_PLUGIN_BASENAME' ) ) {
         define( 'WEBINARIGNITION_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
     }
+    // Upgrade/trial deep-link: Freemius pricing JS only treats trial=true as trial mode
+    // (pricing_url()/checkout_url() also emit trial=true). Do NOT use trial=paid in the URL;
+    // fs_request_get_bool('trial') ignores "paid", so trial never preselects. Card-required
+    // ("Trial Paid" / ~30% convert) comes from fs_dynamic_init trial.is_require_payment below.
     if ( !defined( 'WEBINARIGNITION_UPGRADE_LINK' ) ) {
-        define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=paid' ) );
+        define( 'WEBINARIGNITION_UPGRADE_LINK', admin_url( 'admin.php?page=webinarignition-dashboard-pricing&trial=true&currency=auto' ) );
     }
     define( 'WEBINARIGNITION_DEV_MODE', false );
     // Bot defense -- blocks known AI/SEO crawlers on WI pages with a fast 410.
     // Runs before any DB query to avoid wasting render budget on bots.
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-bot-defense.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bot-defense.php' );
     }
     // Admin notice for known performance-heavy external plugins (one-time, dismissible).
     if ( defined( 'WEBINARIGNITION_PATH' ) && is_admin() ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-perf-admin-notice.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-perf-admin-notice.php' );
+    }
+    // Admin notice when WordPress cannot overwrite the WI plugin folder (blocked
+    // update): repair button for own files, honest host-reset guide for foreign owners.
+    if ( defined( 'WEBINARIGNITION_PATH' ) && is_admin() ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-update-health-notice.php' );
     }
     // Admin notice when AR-URL and webhook URL match — test setup warning.
     if ( defined( 'WEBINARIGNITION_PATH' ) && is_admin() ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-ar-webhook-test-notice.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ar-webhook-test-notice.php' );
     }
     // Webinar timing sandbox (smoke hosts): short-offset cron QA per campaign.
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-webinar-sandbox.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-webinar-sandbox.php' );
     }
     // AR connection test AJAX endpoints + lead transfer mode save (A246).
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-ar-connection-test.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ar-connection-test.php' );
     }
     // Async lead processing — AR server-post + auto-fallback to iframe (A246).
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-lead-async.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-lead-mail-async.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-mail-pulse.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-mail-throughput.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-email-domain-check.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-lead-async.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-lead-mail-async.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mail-pulse.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mail-throughput.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-email-domain-check.php' );
+    }
+    // Icons that ship with the plugin (no emoji characters, no external icon server)
+    // plus the guard that keeps WordPress from rewriting stray emoji on our screens.
+    // Must load before any UI file that renders an icon.
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-icons.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-emoji-guard.php' );
     }
     // Stable asset versions + one-time cache purge on version bump.
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-asset-version.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-asset-version.php' );
+    }
+    // WP Consent API: declare WI's cookies with the consent tooling (documentation only).
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-consent-api.php' );
     }
     // Cache compatibility layer: nocache_headers, DONOTCACHEPAGE, LiteSpeed/Rocket/Autoptimize
     // JS excludes, extra purge hooks. Must load after wi-asset-version.php (uses its action).
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-cache-compat.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-cache-compat.php' );
     }
     // Engine-group helper (wi_is_hc / wi_is_gb) — must load before all other WI files.
     if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_get_engine_group' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-engine-group.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-engine-group.php' );
     }
     if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_editor_host_prefers_lite' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-editor-profiles.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-tinymce-wpcom-fix.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-editor-host.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-editor-profiles.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-tinymce-wpcom-fix.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-editor-host.php' );
     }
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-        require_once WEBINARIGNITION_PATH . 'inc/wi-admin-zero-tech.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-usage-insights-session.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-usage-insights.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-admin-zero-tech.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-admin-notice-focus.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-usage-insights-session.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-tracking-product-owner.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-short-links.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-usage-insights.php' );
+    }
+    // Large-video upload (video tab): real server-limit notice + chunked uploader that works
+    // around a small upload_max_filesize / post_max_size. Registered on every admin request so
+    // the admin-ajax endpoint is reachable too.
+    if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_video_upload_limit_bytes' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-video-chunk-upload.php' );
     }
     // ✅ FIX #2: Register the custom 'five_minutes' cron interval BEFORE it is used
     // in wp_schedule_event(). The filter must be added prior to the scheduling call.
@@ -289,11 +449,51 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     }
 
     add_filter( 'mce_buttons', 'add_custom_editor_dropdown' );
+    if ( !function_exists( 'wi_free_copy_supports_dual_activation' ) ) {
+        /**
+         * True when both copies are new enough for side-by-side operation, meaning the wp.org copy
+         * stands down on its own (see WI_DUAL_ACTIVE_MIN_VERSION at the top of this file) and only
+         * stays active so wordpress.org keeps counting the install.
+         */
+        function wi_free_copy_supports_dual_activation() {
+            static $supported = null;
+            if ( null !== $supported ) {
+                return $supported;
+            }
+            $supported = false;
+            if ( !defined( 'WI_DUAL_ACTIVE_MIN_VERSION' ) ) {
+                return $supported;
+            }
+            // Both copies on disk are asked, never the running one: the premium copy asks this on
+            // plugins_loaded, the free copy asks it while upgrading a free-only site.
+            foreach ( array('webinar-ignition', 'webinarignition-premium') as $folder ) {
+                $file = WP_PLUGIN_DIR . '/' . $folder . '/webinarignition.php';
+                if ( !file_exists( $file ) ) {
+                    return $supported;
+                }
+                $header = get_file_data( $file, array(
+                    'Version' => 'Version',
+                ) );
+                $version = ( isset( $header['Version'] ) ? $header['Version'] : '' );
+                if ( '' === $version || version_compare( $version, WI_DUAL_ACTIVE_MIN_VERSION, '<' ) ) {
+                    return $supported;
+                }
+            }
+            $supported = true;
+            return $supported;
+        }
+
+    }
     if ( !function_exists( 'wi_prevent_dual_webinarignition_plugins' ) ) {
         /**
          * Premium build ships the full codebase; do not run wp.org free + premium together.
+         * From WI_DUAL_ACTIVE_MIN_VERSION on, the free copy returns at the top of its own file
+         * instead, so there is nothing left to switch off.
          */
         function wi_prevent_dual_webinarignition_plugins() {
+            if ( wi_free_copy_supports_dual_activation() ) {
+                return;
+            }
             if ( !function_exists( 'is_plugin_active' ) || !function_exists( 'deactivate_plugins' ) ) {
                 require_once ABSPATH . 'wp-admin/includes/plugin.php';
             }
@@ -322,19 +522,40 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         function webinarignition_fs() {
             global $webinarignition_fs;
             if ( !isset( $webinarignition_fs ) ) {
-                require_once __DIR__ . '/inc/wi-freemius-bootstrap-guard.php';
-                if ( !wi_freemius_sdk_is_complete() ) {
+                wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-bootstrap-guard.php' );
+                if ( function_exists( 'wi_freemius_sdk_is_complete' ) && !wi_freemius_sdk_is_complete() ) {
                     $webinarignition_fs = wi_freemius_sdk_stub();
                     wi_freemius_sdk_admin_notice_once();
                     return $webinarignition_fs;
                 }
-                if ( wi_freemius_should_defer_init() ) {
+                if ( function_exists( 'wi_freemius_should_defer_init' ) && wi_freemius_should_defer_init() ) {
                     $webinarignition_fs = wi_freemius_sdk_stub();
                     return $webinarignition_fs;
                 }
                 if ( !defined( 'WP_FS__PRODUCT_7606_MULTISITE' ) ) {
                     define( 'WP_FS__PRODUCT_7606_MULTISITE', true );
                 }
+                // Freemius API timeout. The old 5s total / 3s connect cut off the
+                // update check on servers with a slow TLS/DNS handshake to
+                // api.freemius.com — the release then never appeared and the site
+                // looked "up to date". 15s total / 10s connect still fails fast
+                // enough, but survives a slow host.
+                if ( !defined( 'WP_FS__API_TIMEOUT' ) ) {
+                    define( 'WP_FS__API_TIMEOUT', 15 );
+                }
+                add_filter(
+                    'http_request_args',
+                    function ( $args, $url ) {
+                        if ( strpos( $url, 'freemius.com' ) !== false && (!isset( $args['connect_timeout'] ) || $args['connect_timeout'] > 10) ) {
+                            $args['connect_timeout'] = 10;
+                        }
+                        return $args;
+                    },
+                    10,
+                    2
+                );
+                // Must register before start.php / fs_dynamic_init (filter runs during init).
+                add_filter( 'fs_playground_anonymous_mode_webinar-ignition', '__return_false' );
                 require_once __DIR__ . '/vendor/freemius/start.php';
                 $webinarignition_fs = fs_dynamic_init( array(
                     'id'               => '7606',
@@ -366,26 +587,50 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             return $webinarignition_fs;
         }
 
-        require_once __DIR__ . '/inc/wi-freemius-bootstrap-guard.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-bootstrap-guard.php' );
         add_action( 'init', function () {
-            if ( wi_freemius_should_defer_init() ) {
+            if ( function_exists( 'wi_freemius_should_defer_init' ) && wi_freemius_should_defer_init() ) {
                 return;
             }
             webinarignition_fs();
-            if ( wi_freemius_sdk_is_complete() ) {
+            // If the bootstrap guard itself is gone we cannot verify completeness; the SDK
+            // was still loaded via start.php, so the event must not silently stay off.
+            if ( !function_exists( 'wi_freemius_sdk_is_complete' ) || wi_freemius_sdk_is_complete() ) {
                 do_action( 'webinarignition_fs_loaded' );
             }
         }, 0 );
         if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-pricing-guard.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-usage-insights-permission.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-freemius-optin-resend.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-i18n-context.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-email-journey-device-resync.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-optin-ab-test.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-pricing-guard.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-url.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-usage-insights-permission.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-optin-resend.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-email-capture.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-account-sync.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-pending-ui.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-momentum.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-overlay.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-i18n-context.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-email-journey-device-resync.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-ab-test.php' );
         }
     }
     // end if ! function_exists webinarignition_fs
+    /**
+     * Freemius `after_uninstall` — replaces the former root uninstall.php.
+     *
+     * WordPress includes this file from uninstall_plugin() *after* `init` already ran, so the
+     * Freemius SDK (normally loaded on `init`) would never be reached here. Load it now so the
+     * stored Freemius uninstall callback runs and fires `after_uninstall`, where the analytics
+     * cleanup is registered. `wi_freemius_should_defer_init()` also stops stubbing during this.
+     */
+    if ( did_action( 'pre_uninstall_plugin' ) && function_exists( 'webinarignition_fs' ) ) {
+        wi_safe_require_once( __DIR__ . '/inc/wi-uninstall.php' );
+        $wi_uninstall_fs = webinarignition_fs();
+        if ( is_object( $wi_uninstall_fs ) && is_callable( array($wi_uninstall_fs, 'add_action') ) ) {
+            $wi_uninstall_fs->add_action( 'after_uninstall', 'wi_uninstall_cleanup' );
+        }
+        unset($wi_uninstall_fs);
+    }
     /**
      * Opt-in copy: one shared body (wi_build_message_body), headline only differs fresh vs update.
      * Preview (manage_options): &wi_optin_preview=fresh|update on the Freemius connect screen.
@@ -447,11 +692,11 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         return ( '' !== $preview_locale ? $preview_locale : $locale );
     }, 999 );
     function wi_build_message_body() {
-        return '<span style="display:block; margin-bottom:6px;">' . esc_html_x( 'Say yes, and you get a real person in your corner, on WordPress since 2014:', 'admin_marketing', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-left:4px; line-height:2;">' . '✅ ' . esc_html_x( 'Free weekly live sessions, bring your questions, we set it up together', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html_x( 'Short, well-timed tips, exactly what to do before your next session', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html_x( 'Your setup walked through with you, built the way you need it', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html_x( 'Security and feature updates, so nothing breaks quietly', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '✅ ' . esc_html_x( 'Real offers, only when they truly move you forward', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '</span>' . '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . esc_html_x( 'One click connects your site, so the right nudge reaches you at the right moment and WebinarIgnition keeps running smoothly. Unsubscribe anytime.', 'admin_marketing', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">' . esc_html_x( 'A little anonymous usage data, so the help fits how you actually work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' ) . '</span>';
+        return '<span style="display:block; margin-bottom:6px;">' . esc_html_x( 'Say yes, and you get a real person in your corner, on WordPress since 2014:', 'admin_marketing', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-left:4px; line-height:2;">' . wi_icon_bullet() . esc_html_x( 'Free weekly live sessions, bring your questions, we set it up together', 'admin_marketing', 'webinar-ignition' ) . '<br>' . wi_icon_bullet() . esc_html_x( 'Short, well-timed tips, exactly what to do before your next session', 'admin_marketing', 'webinar-ignition' ) . '<br>' . wi_icon_bullet() . esc_html_x( 'Your setup walked through with you, built the way you need it', 'admin_marketing', 'webinar-ignition' ) . '<br>' . wi_icon_bullet() . esc_html_x( 'Security and feature updates, so nothing breaks quietly', 'admin_marketing', 'webinar-ignition' ) . '<br>' . wi_icon_bullet() . esc_html_x( 'Real offers, only when they truly move you forward', 'admin_marketing', 'webinar-ignition' ) . '<br>' . '</span>' . '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . esc_html_x( 'One click connects your site, so the right nudge reaches you at the right moment and WebinarIgnition keeps running smoothly. Unsubscribe anytime.', 'admin_marketing', 'webinar-ignition' ) . '</span>' . '<span style="display:block; margin-top:4px; font-size:0.9em; color:#666;">' . esc_html_x( 'A little anonymous usage data, so the help fits how you actually work. Opt out anytime.', 'admin_marketing', 'webinar-ignition' ) . '</span>';
     }
 
     function wi_build_connect_message_shell(  $headline_line_1, $headline_line_2  ) {
-        return '<span style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html( $headline_line_1 ) . '<br>' . esc_html( $headline_line_2 ) . '</strong>' . wi_build_message_body() . '</span>';
+        return '<span class="wp-exclude-emoji" style="font-size:1.0em; line-height:1.8; color:#2c3338; display:block;">' . '<strong style="font-size:1.25em; display:block; margin-bottom:10px;">' . esc_html( $headline_line_1 ) . '<br>' . esc_html( $headline_line_2 ) . '</strong>' . wi_build_message_body() . '</span>';
     }
 
     function wi_build_connect_message() {
@@ -528,6 +773,12 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     add_action( 'load-toplevel_page_webinarignition-dashboard', 'wi_optin_preview_apply_install_mode', 5 );
     // ✅ Customize Freemius opt-in
     function webinarignition_customize_freemius_optin() {
+        // Freemius switches the other copy off whenever one of them is activated (class-freemius.php,
+        // _activate_plugin_event_hook). With both copies at WI_DUAL_ACTIVE_MIN_VERSION or above that is
+        // no longer wanted in either direction, and switching premium off would also clear its cron.
+        if ( wi_free_copy_supports_dual_activation() ) {
+            webinarignition_fs()->add_filter( 'deactivate_on_activation', '__return_false' );
+        }
         webinarignition_fs()->add_filter(
             'connect_message',
             function (
@@ -572,8 +823,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             }
             // 'default' variant returns empty: keep the Freemius default buttons as a true control.
         } else {
+            // The msgid keeps its historic emoji so the bundled translations still match;
+            // wi_strip_emoji() drops it on the way out (see inc/wi-emoji-guard.php).
             webinarignition_fs()->override_i18n( array(
-                'opt-in-connect' => esc_html__( '👉 Yes, I\'m in', 'webinar-ignition' ),
+                'opt-in-connect' => esc_html( wi_strip_emoji( __( '👉 Yes, I\'m in', 'webinar-ignition' ) ) ),
                 'skip'           => esc_html__( 'No thanks', 'webinar-ignition' ),
             ) );
         }
@@ -582,7 +835,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     add_action( 'init', 'webinarignition_customize_freemius_optin', 20 );
     // Include the main WebinarIgnition class.
     if ( !class_exists( 'WebinarIgnition' ) ) {
-        include_once __DIR__ . '/inc/class-webinarignition.php';
+        include_once WEBINARIGNITION_PATH . 'inc/class-webinarignition.php';
     }
     if ( !class_exists( 'WI_Install' ) ) {
         include_once __DIR__ . '/inc/class.WebinarignitionManager.php';
@@ -619,6 +872,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             }
             update_option( 'webinarignition_activated', 1 );
             update_option( 'webinarignition_branding_copy', 'Webinar powered by WebinarIgnition' );
+            if ( function_exists( 'wi_funnel_schedule_retention_cleanup' ) ) {
+                wi_funnel_schedule_retention_cleanup();
+            }
             do_action( 'webinarignition_activated' );
         }
 
@@ -631,6 +887,21 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         function webinarignition_deactivate() {
             wp_clear_scheduled_hook( 'webinarignition_cron_hook' );
             wp_clear_scheduled_hook( 'webinarignition_daily_hook' );
+            wp_clear_scheduled_hook( 'wi_funnel_retention_cleanup' );
+            // The outbound MCP poller (inc/wi-mcp-outbound.php) must not keep a live event
+            // behind when the plugin is switched off, and the stored channel (token +
+            // enabled=true) must not survive either: both UI texts promise the connection
+            // lasts "until you disable it … or deactivate the plugin". Clearing the option
+            // means reactivation requires a fresh Connect.
+            wp_clear_scheduled_hook( 'wi_mcp_outbound_cron_poll' );
+            if ( function_exists( 'wi_mcp_outbound_clear_channel' ) ) {
+                wi_mcp_outbound_clear_channel();
+            }
+            // Leave the site the way WordPress expects it: if the admin opted into "server runs
+            // cron, not visitors" (see wi-mail-cron-status.php), that only makes sense while WI
+            // is active and watching server cron health. Deactivating WI removes that watch, so
+            // switch background triggering back to the WordPress default here.
+            update_option( 'wi_mail_cron_visitor_trigger', 'on', true );
         }
 
     }
@@ -642,6 +913,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
                 }
                 $current_plugin_dir = dirname( plugin_basename( __FILE__ ) );
                 $target_dirs = array('webinarignition', 'webinar-ignition', 'webinarignition-premium');
+                if ( wi_free_copy_supports_dual_activation() ) {
+                    $target_dirs = array_diff( $target_dirs, array('webinar-ignition') );
+                }
                 $target_dirs = array_diff( $target_dirs, array($current_plugin_dir) );
                 if ( empty( $target_dirs ) ) {
                     return;
@@ -668,24 +942,9 @@ if ( function_exists( 'webinarignition_fs' ) ) {
 
         add_action( 'init', 'webinar_ignition', 1 );
     }
-    if ( !function_exists( 'wi_console_boot_on_plugins_loaded' ) ) {
-        function wi_console_route_after_wi_boot() {
-            if ( !function_exists( 'webinar_ignition' ) || !function_exists( 'wi_console_template_redirect_early' ) ) {
-                return;
-            }
-            webinar_ignition();
-            wi_console_template_redirect_early();
-        }
-
-        function wi_console_boot_on_plugins_loaded() {
-            if ( is_admin() || !isset( $_GET['console'] ) ) {
-                return;
-            }
-            add_action( 'wp_loaded', 'wi_console_route_after_wi_boot', 0 );
-        }
-
-        add_action( 'plugins_loaded', 'wi_console_boot_on_plugins_loaded', 99999 );
-    }
+    // The console used to boot here on wp_loaded, before the main query existed,
+    // so it could only ever guess the campaign from the URL path. It now has its
+    // own address and one router on template_redirect — inc/wi-console-routing.php.
     // ✅ FIX #6 (Redundancy): The third parameter (path) of load_plugin_textdomain()
     // is deprecated since WP 2.7 and ignored. wi_force_plugin_mofile() already
     // handles all three path variants (Loco global, Loco local, plugin default).
@@ -836,21 +1095,15 @@ add_shortcode( 'wi_grid', function ( $atts ) {
     if ( class_exists( 'WI_GRID' ) ) {
         return '';
     }
-    $is_admin = current_user_can( 'manage_options' );
-    ob_start();
-    if ( $is_admin ) {
-        include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
-    } else {
-        ?>
-        <div class="wi-pro-notice" style="border: 2px dashed #e64f1d; padding: 20px; text-align: center; background: #f7f7f7; margin: 20px 0; border-radius: 5px;">
-            <h3 style="color: #e64f1d; margin: 0 0 10px 0;"><?php 
-        esc_html_e( 'Webinar Grid', 'webinar-ignition' );
-        ?></h3>
-            <p style="margin: 0 0 15px 0; color: #333;"><?php 
-        esc_html_e( 'Webinar grid is currently unavailable. Contact administrator for assistance.', 'webinar-ignition' );
-        ?></p>
-        </div>
-        <?php 
+    // A visitor gets nothing at all. The orange box they used to see told them, in admin
+    // language, that something was broken and that they should "contact the administrator" —
+    // about a feature they were never meant to know exists. An empty spot is better than a
+    // notice aimed at someone else. The host still sees the upgrade note, because the host
+    // is the one who can act on it.
+    if ( !current_user_can( 'manage_options' ) ) {
+        return '';
     }
+    ob_start();
+    include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
     return ob_get_clean();
 } );

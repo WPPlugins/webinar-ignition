@@ -443,11 +443,14 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 		<?php
 
 		$pages = get_posts(array(
-			'numberposts' => -1,
-			'orderby'     => 'post_title',
-			'order'       => 'ASC',
-			'include'     => array(),
-			'post_type'   => 'page',
+			'numberposts'            => 200,
+			'orderby'                => 'post_title',
+			'order'                  => 'ASC',
+			'post_type'              => 'page',
+			'post_status'            => array( 'publish', 'future' ),
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
 		));
 
 		$pages_options = array();
@@ -459,7 +462,8 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 				if ( function_exists( 'wi_registration_page_is_selectable_in_admin' ) && ! wi_registration_page_is_selectable_in_admin( $page->ID ) ) {
 					continue;
 				}
-				$url = get_permalink($page->ID);
+				// Avoid get_permalink() here: page_link filters re-load campaign data per page (QM storm).
+				$url = home_url( '/?page_id=' . (int) $page->ID );
 				$pages_options[$page->ID] = array(
 					'label' => $page->post_title,
 					'url' 	=> $url,
@@ -539,10 +543,6 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
 		} else {
 		} //end if
 ?>
-
-<div class="bottomSaveArea">
-	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e('Save & Update', 'webinar-ignition'); ?></a>
-</div>
 
 </div>
 

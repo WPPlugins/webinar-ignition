@@ -22,8 +22,14 @@ $_wi_tz_live_reg_layout = ! empty( $_wi_tz_live_reg_layout );
 $_wi_participant_lang   = ( ! empty( $webinar_data ) && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_lang ) && class_exists( 'WebinarignitionManager' ) )
 	? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang )
 	: ( ! empty( $webinar_data ) && is_object( $webinar_data ) && ! empty( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '' );
+// Webinar timezone + event moment so the script can drop the timezone hint when the visitor
+// sits on the same UTC offset — same name or not, the clock time is identical then.
+$_wi_tz_webinar_iana = ( ! empty( $webinar_data ) && is_object( $webinar_data ) && class_exists( 'WiEventSchedule' ) )
+	? WiEventSchedule::webinar_display_tz( $webinar_data )->getName()
+	: '';
+$_wi_tz_event_ts     = ( '' !== $_wi_tz_webinar_iana ) ? (int) WiEventSchedule::participant_event_ts( $webinar_data ) : 0;
 ?>
-<div class="wi-registrant-tz-line<?php echo $_wi_tz_live_reg_layout ? ' wi-registrant-tz-line--live-reg' : ''; ?>" style="display:none" aria-live="polite"<?php if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) : ?> data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_participant_lang ); ?>"<?php endif; ?>>
+<div class="wi-registrant-tz-line<?php echo $_wi_tz_live_reg_layout ? ' wi-registrant-tz-line--live-reg' : ''; ?>" style="display:none" aria-live="polite"<?php if ( ! empty( $webinar_data ) && is_object( $webinar_data ) ) : ?> data-wi-webinar-id="<?php echo esc_attr( (string) $webinar_data->id ); ?>" data-wi-webinar-lang="<?php echo esc_attr( $_wi_participant_lang ); ?>"<?php endif; ?><?php if ( '' !== $_wi_tz_webinar_iana ) : ?> data-wi-webinar-tz="<?php echo esc_attr( $_wi_tz_webinar_iana ); ?>" data-wi-event-ts="<?php echo esc_attr( (string) $_wi_tz_event_ts ); ?>"<?php endif; ?>>
 	<?php if ( ! $_wi_tz_live_reg_layout && '' !== $_wi_tz_duration_text ) : ?>
 	<span class="wi-registrant-duration"><?php echo esc_html( $_wi_tz_duration_text ); ?></span>
 	<span class="wi-registrant-tz-sep" aria-hidden="true"> · </span>

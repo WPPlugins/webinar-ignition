@@ -202,7 +202,7 @@ jQuery.fn.extend({
 							"div#webinarTabsContent #" + cta_element_id
 						);
 						let cta_tab_parent = cta_tab.parent("li");
-						if (cta_tab_parent.is("visible") === false) {
+						if (cta_tab_parent.is(":visible") === false) {
 							if (cta_tab.hasClass("clicked") === false) {
 								cta_tab.addClass("clicked").trigger("click");
 
@@ -322,7 +322,9 @@ jQuery.fn.extend({
 			WI_CTA.syncEvergreenSidebarToggleFromVisibleTabs();
 		},
 		evergreenHasSidebarSlot: function () {
-			return $('#webinarTabs li:visible').length > 0;
+			return $('#webinarTabs li').filter(function () {
+				return $(this).css('display') !== 'none';
+			}).length > 0;
 		},
 		syncEvergreenSidebarToggleFromVisibleTabs: function () {
 			var $sidebar = $('#webinarSidebar');
@@ -386,8 +388,55 @@ jQuery.fn.extend({
 			} else if (typeof wiSyncEvergreenSidebarToggleEdge === 'function') {
 				wiSyncEvergreenSidebarToggleEdge();
 			}
+			// D3: after every state decision this function made, write the honest aria-expanded.
+			wiSyncEvergreenSidebarToggleA11y();
 		},
 	};
+
+	/**
+	 * D3 — aria-expanded (+ key operability) for the evergreen sidebar toggle.
+	 *
+	 * The rule is read from the live DOM, never from a stored flag: expanded == the sidebar carries
+	 * `wi-col-lg-3`, the toggle is not in its collapsed state `showOnVideo`, and the sidebar is
+	 * actually painted (a display:none sidebar with an empty slot has nothing to expand). Same rule
+	 * in inc/lp/js/webinar-modern-a312.js and assets/webinarignition-cta-live-frontend-a312.js —
+	 * all three read the DOM, none owns state.
+	 *
+	 * Toggles created here are real <button>s. This also normalises a toggle that is NOT a native
+	 * button (markup from an earlier render / another template): role + tabindex + Enter/Space, so
+	 * no toggle can ever be keyboard-unreachable again.
+	 */
+	function wiSyncEvergreenSidebarToggleA11y() {
+		var sidebar = document.getElementById('webinarSidebar');
+		var toggles = document.querySelectorAll('.sidebar-toggle-container');
+		if (!sidebar || !toggles.length) {
+			return;
+		}
+		for (var i = 0; i < toggles.length; i++) {
+			var toggle = toggles[i];
+			if (toggle.tagName !== 'BUTTON') {
+				toggle.setAttribute('role', 'button');
+				if (!toggle.hasAttribute('tabindex')) {
+					toggle.setAttribute('tabindex', '0');
+				}
+				if (!toggle.getAttribute('data-wi-toggle-keys')) {
+					toggle.setAttribute('data-wi-toggle-keys', '1');
+					toggle.addEventListener('keydown', function (e) {
+						if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+							e.preventDefault();
+							// `this` — never the loop variable: the listener must fire on the element
+							// it was bound to, also when several toggles exist.
+							this.click();
+						}
+					});
+				}
+			}
+			var open = sidebar.classList.contains('wi-col-lg-3')
+				&& !toggle.classList.contains('showOnVideo')
+				&& sidebar.offsetParent !== null;
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+		}
+	}
 
 	$(document).ready(function (e) {
 		WI_CTA.init();
@@ -485,6 +534,9 @@ jQuery.fn.extend({
 			var $existing = $('.sidebar-toggle-container').first();
 			if ($existing.length && $host.length && $existing.parent().is($host)) {
 				WI_CTA.syncEvergreenSidebarToggleFromVisibleTabs();
+				// D3: an existing toggle (server-rendered room button, or markup from an earlier
+				// render) gets the same honest aria + keyboard normalisation.
+				wiSyncEvergreenSidebarToggleA11y();
 				if (typeof window.wiScheduleLiveSidebarToggleEdgeSync === 'function') {
 					window.wiScheduleLiveSidebarToggleEdgeSync();
 				} else {
@@ -500,7 +552,12 @@ jQuery.fn.extend({
 				return;
 			}
 			if (!$('.sidebar-toggle-container').length) {
-				var toggleHtml = '<div class="sidebar-toggle-container wi-evergreen-sidebar-toggle"><svg id="sidebarToggleIcon" width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+				// D3 — a real <button>, exactly like the room's server-rendered toggle
+				// (inc/lp/webinar-modern.php): that is what makes it focusable and Enter/Space
+				// operable without any key handler. It used to be a <div> with no role and no
+				// aria-expanded, so screen readers saw an unlabelled box that could not be reached
+				// by keyboard.
+				var toggleHtml = '<button type="button" class="sidebar-toggle-container wi-evergreen-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="webinarSidebar"><svg id="sidebarToggleIcon" width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
 				var $host = $('#webinar-content-container-X');
 				if (!$host.length) {
 					$host = $('#webinarVideo').parent();
@@ -514,6 +571,8 @@ jQuery.fn.extend({
 			});
 			wiSyncEvergreenSidebarToggleEdge();
 			WI_CTA.syncEvergreenSidebarToggleFromVisibleTabs();
+			// D3: created (or found) toggle -> role/tabindex where needed + real aria-expanded.
+			wiSyncEvergreenSidebarToggleA11y();
 			if (!$('body').data('wiEvergreenSidebarToggleEdgeBound')) {
 				$('body').data('wiEvergreenSidebarToggleEdgeBound', 1);
 				$(window).on('resize.wiEvergreenSidebarToggleEdge orientationchange.wiEvergreenSidebarToggleEdge', function () {
@@ -629,7 +688,10 @@ jQuery.fn.extend({
 		$(document).on('click', '.wi-evergreen-sidebar-toggle', function () {
 			wiToggleEvergreenSidebar($(this));
 		});
-		$('.timedUnderAreaOverlay').css({ visibility: 'hidden', zIndex: -1, display: 'none' }).removeClass('active');
+		// Timed overlay CTAs start hidden until their scheduled wi_cta_show. An "Always Show CTA"
+		// (auto_action != 'time') has no schedule event, so it must stay visible — .wi-cta-always-show
+		// is skipped here and keeps its server-rendered 'active' class.
+		$('.timedUnderAreaOverlay').not('.wi-cta-always-show').css({ visibility: 'hidden', zIndex: -1, display: 'none' }).removeClass('active');
 		// Ensure overlay iframes have scrolling=auto so browsers don't apply overflow:clip.
 		$('.timedUnderAreaOverlay iframe').each(function() {
 			if ( ! this.getAttribute('scrolling') ) {

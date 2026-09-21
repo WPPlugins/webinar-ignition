@@ -14,8 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * @var $liveEventDateDigit
  */
 switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 
 $prefix = 'tyCountdown-';
 $uid = wp_unique_id( $prefix );
@@ -48,21 +47,23 @@ if ( ! $is_public ) {
 	if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
 		$liveWebinarUrl = $webinar_data->ty_werbinar_custom_url;
 	} else {
-
-		$liveWebinarUrl = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
-		$liveWebinarUrl = add_query_arg( 'live', '1', $liveWebinarUrl );
-		$liveWebinarUrl = add_query_arg( 'webinar', '1', $liveWebinarUrl );
-
 		if ( empty( $leadId ) && isset( $getLiveIDByEmail->id ) && ! empty( $getLiveIDByEmail->id ) ) {
 			$leadId = $getLiveIDByEmail->id;
 		}
-
-		$liveWebinarUrl = add_query_arg( 'lid', $leadId, $liveWebinarUrl );
-		if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) ) {
-			$liveWebinarUrl = add_query_arg( md5( $webinar_data->paid_code ), '', $liveWebinarUrl );
+		$liveWebinarUrl = function_exists( 'wi_ty_build_live_join_url' )
+			? wi_ty_build_live_join_url( $webinar_data, $leadId, $watch_type )
+			: '';
+		if ( empty( $liveWebinarUrl ) ) {
+			// WI_LEGACY_ROOM_QUERY: accepted until WI_LEGACY_ROOM_QUERY_UNTIL — delete after.
+			$liveWebinarUrl = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' );
+			$liveWebinarUrl = add_query_arg( 'live', '1', $liveWebinarUrl );
+			$liveWebinarUrl = add_query_arg( 'webinar', '1', $liveWebinarUrl );
+			$liveWebinarUrl = add_query_arg( 'lid', $leadId, $liveWebinarUrl );
+			if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && ! empty( $webinar_data->paid_code ) ) {
+				$liveWebinarUrl = add_query_arg( md5( $webinar_data->paid_code ), '', $liveWebinarUrl );
+			}
+			$liveWebinarUrl = add_query_arg( 'watch_type', $watch_type, $liveWebinarUrl );
 		}
-
-		$liveWebinarUrl = add_query_arg( 'watch_type', $watch_type, $liveWebinarUrl );
 	}
 	$wi_fse_native_cta  = function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets();
 	$wi_ty_cd_btn_ex    = $wi_fse_native_cta ? ' wi-fse-primary-cta' : '';
@@ -71,7 +72,13 @@ if ( ! $is_public ) {
 	?>
 	<div class="wi-ty-countdown-panel" id="wiTyCountdownPanel">
 		<div class="wi-ty-countdown-headline"><?php webinarignition_display( $webinar_data->tycd_countdown, _x('Webinar Starts In:', 'user_journey', 'webinar-ignition') ); ?></div>
-		<div id="defaultCountdown"></div>
+		<?php
+		// Classic days/hours/minutes/seconds boxes, rendered server-side and driven by
+		// the shared wi-event-countdown engine (replaces the old jquery-countdown plugin).
+		echo function_exists( 'webinarignition_render_ty_countdown_blocks' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			? webinarignition_render_ty_countdown_blocks( $webinar_data, ( isset( $lead ) ? $lead : null ), ( isset( $wi_ty_anchor ) ? $wi_ty_anchor : null ) )
+			: '<div id="defaultCountdown" class="hasCountdown"></div>';
+		?>
 	</div>
 	<a href="<?php echo esc_url( $liveWebinarUrl ); ?>"
 		class="ticketCDAreaBTN button alert radius disabled addedArrow wiButton wiButton-block wiButton-lg wi-ty-live-join-btn wi-ty-live-join-hidden wp-block-button__link wp-element-button<?php echo esc_attr( $wi_ty_cd_btn_ex ); ?>"

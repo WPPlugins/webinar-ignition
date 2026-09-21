@@ -1,5 +1,13 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly 
 ?>
+<?php
+// GB: thank-you texts are edited in WordPress/Gutenberg — hide the HC text
+// accordions (headline, URL copy, countdown labels, calendar copy) by default
+// for live AND evergreen webinars. Gated via wi_settings_is_hidden() so the
+// reveal control re-shows them.
+$webinar_id             = absint( $input_get['id'] );
+$wi_hide_ty_hc_settings = function_exists( 'wi_settings_is_hidden' ) && wi_settings_is_hidden( $webinar_id );
+?>
 <div class="tabber" id="tab4" style="display: none;">
 
 <div class="titleBar">
@@ -80,6 +88,7 @@
 
 <?php
 
+if ( ! $wi_hide_ty_hc_settings ) :
 webinarignition_display_edit_toggle(
 	'edit-sign',
 	esc_html__( 'Thank You Headline', 'webinar-ignition' ),
@@ -110,6 +119,7 @@ webinarignition_display_edit_toggle(
 	);
 	?>
 </div>
+<?php endif; ?>
 
 <?php
 
@@ -143,6 +153,10 @@ webinarignition_display_edit_toggle(
 	?>
 	<div class="ty_cta_type" id="ty_cta_type_video" style="display: none;">
 		<?php
+		// Same real-server-limit notice + chunked uploader as the Video tab (tab2): the
+		// thank-you CTA video must not be bound by upload_max_filesize either.
+		echo wi_video_upload_limit_notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
 		webinarignition_display_field_add_media(
 			$input_get['id'],
 			isset( $webinar_data->ty_cta_video_url ) ? $webinar_data->ty_cta_video_url : '',
@@ -151,6 +165,8 @@ webinarignition_display_edit_toggle(
 			esc_html__( 'The MP4 file that you want to play as your CTA... must be in .mp4 format as its uses a html5 video player...', 'webinar-ignition' ),
 			esc_html__( 'Ex. http://yoursite.com/webinar-video.mp4', 'webinar-ignition' )
 		);
+
+		echo wi_video_upload_chunker_html( 'ty_cta_video_url' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		WebinarignitionPowerupsShortcodes::webinarignition_show_shortcode_description( 'ty_message_area', $webinar_data, true, true );
 
@@ -205,6 +221,7 @@ webinarignition_display_edit_toggle(
 
 <?php
 
+if ( ! $wi_hide_ty_hc_settings ) :
 webinarignition_display_edit_toggle(
 	'link',
 	esc_html__( 'Grab Webinar URL', 'webinar-ignition' ),
@@ -261,6 +278,7 @@ webinarignition_display_edit_toggle(
 	?>
 
 </div>
+<?php endif; ?>
 
 <?php
 // webinarignition_display_edit_toggle(
@@ -329,14 +347,16 @@ webinarignition_display_edit_toggle(
 
 <?php
 
-webinarignition_display_edit_toggle(
-	'ticket',
-	esc_html__( 'Ticket / Webinar Info Block', 'webinar-ignition' ),
-	'we_edit_ty_ticket',
-	esc_html__( 'This is a block for the webinar information, quick snap shot...', 'webinar-ignition' )
-);
-
-?>
+// GB: the ticket/webinar info block titles are defined once in the webinar settings
+// and synced — hide the HC accordion, gated via wi_settings_is_hidden().
+if ( ! $wi_hide_ty_hc_settings ) :
+	webinarignition_display_edit_toggle(
+		'ticket',
+		esc_html__( 'Ticket / Webinar Info Block', 'webinar-ignition' ),
+		'we_edit_ty_ticket',
+		esc_html__( 'This is a block for the webinar information, quick snap shot...', 'webinar-ignition' )
+	);
+	?>
 
 <div id="we_edit_ty_ticket" class="we_edit_area">
 	<?php
@@ -476,7 +496,10 @@ webinarignition_display_edit_toggle(
 	</div>
 </div>
 
+<?php endif; ?>
+
 <?php
+if ( ! $wi_hide_ty_hc_settings ) :
 webinarignition_display_edit_toggle(
 	'time',
 	esc_html__( 'Mini Countdown Area', 'webinar-ignition' ),
@@ -509,6 +532,8 @@ webinarignition_display_edit_toggle(
 		);
 
 		// translation of coompact labels for countdown, used in compact mode
+		// GB: the countdown labels are set programmatically per language — no setting needed.
+		if ( ! $wi_hide_ty_hc_settings ) :
 		webinarignition_display_field(
 			$input_get['id'],
 			$webinar_data->tycd_years,
@@ -541,13 +566,15 @@ webinarignition_display_edit_toggle(
 			esc_html__( 'Label used to describe days in countdown compact mode.', 'webinar-ignition' ),
 			esc_html__( 'Default: d', 'webinar-ignition' )
 		);
+		endif;
 		?>
 	</div>
 
 </div>
+<?php endif; ?>
 
 <?php
-
+if ( ! $wi_hide_ty_hc_settings ) :
 webinarignition_display_edit_toggle(
 	'calendar',
 	esc_html__( 'Add To Calendar Block', 'webinar-ignition' ),
@@ -608,6 +635,7 @@ webinarignition_display_edit_toggle(
 
 	?>
 </div>
+<?php endif; ?>
 
 
 <?php
@@ -669,9 +697,5 @@ webinarignition_display_edit_toggle(
 		?>
 	</div>
 </div> -->
-
-<div class="bottomSaveArea">
-	<a href="#" class="blue-btn-44 btn saveBTN saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php esc_html_e( 'Save & Update', 'webinar-ignition' ); ?></a>
-</div>
 
 </div>

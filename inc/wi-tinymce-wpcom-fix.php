@@ -176,8 +176,9 @@ function wi_editor_host_should_apply_wpcom_tinymce_fix() {
 	if ( is_admin() ) {
 		return true;
 	}
-	// Live console (?console) is front-end — was missing before P39b, caused theme.js 404.
-	if ( isset( $_GET['console'] ) ) {
+	// Live console is front-end — was missing before P39b, caused theme.js 404.
+	// #A2134: canonical detector, the pretty URL /wi-console/<id>/ carries no ?console.
+	if ( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) ) {
 		return true;
 	}
 	return (bool) apply_filters( 'wi_editor_host_apply_wpcom_tinymce_fix', false );

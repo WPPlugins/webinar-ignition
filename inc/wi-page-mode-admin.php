@@ -602,6 +602,91 @@ function wi_sc_detect_on_save_post( $post_id, $post, $update ) {
 wi_register_save_surface( array( 'surfaces' => array( 'shortcode', 'reg', 'ty' ), 'priority' => 20, 'callback' => 'wi_sc_detect_on_save_post' ) );
 
 /**
+ * Campaign IDs that list this page in registration selection (custom + default).
+ *
+ * @param int $page_id Page ID.
+ * @return int[]
+ */
+function wi_sc_page_linked_registration_campaign_ids( $page_id ) {
+	$page_id = (int) $page_id;
+	if ( $page_id <= 0 ) {
+		return array();
+	}
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$rows = $wpdb->get_col(
+		"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+	);
+	$out = array();
+	foreach ( (array) $rows as $option_name ) {
+		$data = get_option( $option_name );
+		if ( is_array( $data ) ) {
+			$data = json_decode( wp_json_encode( $data ), false );
+		}
+		if ( ! is_object( $data ) ) {
+			continue;
+		}
+		$cid = isset( $data->id ) ? (int) $data->id : (int) str_replace( 'webinarignition_campaign_', '', (string) $option_name );
+		if ( $cid <= 0 ) {
+			continue;
+		}
+		$linked = isset( $data->custom_registration_page )
+			? array_values( array_filter( array_map( 'intval', (array) $data->custom_registration_page ) ) )
+			: array();
+		$default = isset( $data->default_registration_page ) ? (int) $data->default_registration_page : 0;
+		if ( in_array( $page_id, $linked, true ) || $default === $page_id ) {
+			$out[] = $cid;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
+ * Set or keep webinarignitionx_webinar_id without last-wins on shared registration pages.
+ *
+ * @param int $page_id     Page ID.
+ * @param int $campaign_id Campaign ID being linked.
+ * @return void
+ */
+function wi_sc_maybe_set_page_webinar_id_meta( $page_id, $campaign_id ) {
+	$page_id     = (int) $page_id;
+	$campaign_id = (int) $campaign_id;
+	if ( $page_id <= 0 || $campaign_id <= 0 ) {
+		return;
+	}
+	$existing = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+	if ( $existing < 1 || $existing === $campaign_id ) {
+		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaign_id );
+	}
+}
+
+/**
+ * After detach: drop or retarget webinarignitionx_webinar_id if still linked elsewhere.
+ *
+ * @param int $page_id         Page ID.
+ * @param int $detached_campaign Campaign just detached.
+ * @return void
+ */
+function wi_sc_sync_page_webinar_id_meta_after_detach( $page_id, $detached_campaign ) {
+	$page_id           = (int) $page_id;
+	$detached_campaign = (int) $detached_campaign;
+	if ( $page_id <= 0 ) {
+		return;
+	}
+	$meta = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+	$still = wi_sc_page_linked_registration_campaign_ids( $page_id );
+	if ( empty( $still ) ) {
+		if ( $meta > 0 ) {
+			delete_post_meta( $page_id, 'webinarignitionx_webinar_id' );
+		}
+		return;
+	}
+	if ( $meta === $detached_campaign || $meta < 1 || ! in_array( $meta, $still, true ) ) {
+		update_post_meta( $page_id, 'webinarignitionx_webinar_id', (int) $still[0] );
+	}
+}
+
+/**
  * Link a page to a campaign (registration or thank-you). Shared by AJAX and bulk tools.
  *
  * @param int    $page_id     Page post ID.
@@ -618,6 +703,33 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 	}
 	if ( 'page' !== get_post_type( $page_id ) ) {
 		return new WP_Error( 'wi_not_page', __( 'Not a page.', 'webinar-ignition' ) );
+	}
+	// Every "attach as registration page" button in the product ends up here — bulk attach, the
+	// frontend notice, the panel, the builder wizard. wi_sc_unlinked_link_supported_for_campaign()
+	// below only refuses a thank-you page for HC campaigns, so on GB and legacy one could be
+	// written into custom_registration_page and default_registration_page unopposed. One guard on
+	// the shared path covers all four buttons. Only a proven thankyou/closed page is refused.
+	if ( 'registration' === $page_type
+		&& function_exists( 'wi_page_role_blocks_registration_use' )
+		&& wi_page_role_blocks_registration_use( $page_id ) ) {
+		return new WP_Error(
+			'wi_not_a_registration_page',
+			__( 'This is a thank-you or ended page. Visitors see it after the webinar, so it cannot also be the page they sign up on. Pick another page.', 'webinar-ignition' )
+		);
+	}
+	// Registration-Block-Pflicht: eine Seite darf nur als Registrierungsseite gekoppelt werden,
+	// wenn sie für dieses Webinar tatsächlich eine WI-Reg-Fläche (wi_webinar_block block="reg_…")
+	// enthält. Ohne diese Prüfung konnte eine beliebige Nicht-Reg-Seite (z. B. die AI-Prompter-
+	// Frontend-Seite) an ein Webinar gekoppelt werden und den Besuchern eine leere „Registration
+	// not available"-Seite zeigen. Der Attach-Knopf im Admin prüfte das schon; diese eine Stelle
+	// deckt jetzt alle Koppel-Pfade ab (Bulk, Wizard, Frontend-Notice, Panel).
+	if ( 'registration' === $page_type
+		&& function_exists( 'wi_page_has_reg_shortcode_for_campaign' )
+		&& ! wi_page_has_reg_shortcode_for_campaign( $page_id, $campaign_id ) ) {
+		return new WP_Error(
+			'wi_not_a_registration_page',
+			__( 'This page has no registration shortcode for this webinar.', 'webinar-ignition' )
+		);
 	}
 	if ( ! wi_sc_unlinked_link_supported_for_campaign( $page_id, $campaign_id ) ) {
 		return new WP_Error(
@@ -658,7 +770,7 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 		if ( $set_default || empty( $webinar_data->default_registration_page ) ) {
 			$webinar_data->default_registration_page = $page_id;
 		}
-		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaign_id );
+		wi_sc_maybe_set_page_webinar_id_meta( $page_id, $campaign_id );
 	} elseif ( 'thankyou' === $page_type ) {
 		$webinar_data->custom_thankyou_page = $page_id;
 		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $campaign_id );
@@ -753,9 +865,7 @@ function wi_sc_detach_registration_from_campaign( $page_id, $campaign_id ) {
 		wi_sc_seed_campaign_objects_map( $campaign_id, $webinar_data );
 	}
 
-	if ( (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true ) === $campaign_id ) {
-		delete_post_meta( $page_id, 'webinarignitionx_webinar_id' );
-	}
+	wi_sc_sync_page_webinar_id_meta_after_detach( $page_id, $campaign_id );
 
 	delete_transient( 'wi_fallback_pages_no_sc' );
 	if ( function_exists( 'wi_update_unlinked_sc_pages_for_post' ) ) {
@@ -1201,6 +1311,49 @@ function wi_campaign_handle_option_updated_sanitize_dead_pages( $option, $old_va
 add_action( 'updated_option', 'wi_campaign_handle_option_updated_sanitize_dead_pages', 99, 3 );
 
 /**
+ * Publish draft webinar when a registration page is linked (page_builder / SC attach).
+ *
+ * @param int  $campaign_id   Campaign id.
+ * @param bool $publish_first Page was published as part of link.
+ * @param bool $set_default   Page set as default registration page.
+ * @return bool True when webinar_status changed to published.
+ */
+function wi_sc_maybe_publish_campaign_on_page_link( $campaign_id, $publish_first = false, $set_default = false ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id <= 0 || ( ! $publish_first && ! $set_default ) ) {
+		return false;
+	}
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		return false;
+	}
+	$option_key   = 'webinarignition_campaign_' . $campaign_id;
+	$webinar_data = get_option( $option_key );
+	if ( ! $webinar_data || ! is_object( $webinar_data ) ) {
+		return false;
+	}
+	if ( isset( $webinar_data->webinar_status ) && 'draft' !== (string) $webinar_data->webinar_status ) {
+		return false;
+	}
+	// Free language limit: block auto-publish if language does not match active free language.
+	if ( function_exists( 'wi_free_language_can_publish' ) ) {
+		$wi_lang = isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : 'en_US';
+		$wi_can  = wi_free_language_can_publish( $campaign_id, $wi_lang );
+		if ( ! $wi_can['can'] ) {
+			return false;
+		}
+	}
+	$webinar_data->webinar_status = 'published';
+	update_option( $option_key, $webinar_data );
+	if ( function_exists( 'wp_cache_delete' ) ) {
+		wp_cache_delete( $option_key, 'options' );
+	}
+	if ( function_exists( 'wi_sc_seed_campaign_objects_map' ) ) {
+		wi_sc_seed_campaign_objects_map( $campaign_id, $webinar_data );
+	}
+	return true;
+}
+
+/**
  * AJAX: link an SC Custom page to a WebinarIgnition campaign.
  * Adds the page to custom_registration_page[] (or sets custom_thankyou_page for ty pages),
  * optionally sets it as the default, and marks the page as gb_sc_custom.
@@ -1244,12 +1397,18 @@ function wi_ajax_sc_link_page_to_campaign() {
 		wp_send_json_error( array( 'message' => $result->get_error_message() ) );
 	}
 
+	$webinar_published = false;
+	if ( 'registration' === $page_type ) {
+		$webinar_published = wi_sc_maybe_publish_campaign_on_page_link( $campaign_id, $publish_first, $set_default );
+	}
+
 	wp_send_json_success(
 		array(
 			'page_id'      => $page_id,
 			'campaign_id'  => $campaign_id,
 			'page_type'    => $page_type,
 			'is_default'   => (bool) $set_default,
+			'webinar_published' => $webinar_published,
 		)
 	);
 }
@@ -1545,6 +1704,10 @@ function wi_sc_filter_still_unlinked_live_entries( array $entries, ?array $campa
 			if ( $linked && $surface_ok ) {
 				continue;
 			}
+			// Expected secondary GB TY (the non-active valid TY for the same campaign) clears from the live index too.
+			if ( $surface_ok && function_exists( 'wi_page_is_expected_secondary_thankyou_for_campaign' ) && wi_page_is_expected_secondary_thankyou_for_campaign( $pid, $cid ) ) {
+				continue;
+			}
 			if ( ! wi_sc_unlinked_link_supported_for_campaign( $pid, $cid ) ) {
 				continue;
 			}
@@ -1573,6 +1736,19 @@ function wi_sc_bulk_detect_link_page_type( $post_id, $campaign_id ) {
 	$campaign_id = (int) $campaign_id;
 	if ( $post_id <= 0 || $campaign_id <= 0 ) {
 		return 'registration';
+	}
+	// The canonical role decides first, exactly as wi_page_role() documents: a proven
+	// thank-you/closed page links as TY, a proven registration page as registration — no second
+	// guess from block markup. Only 'unknown'/'room' fall through to the shortcode scan below,
+	// which stays unchanged.
+	if ( function_exists( 'wi_page_role' ) ) {
+		$role = (string) wi_page_role( $post_id );
+		if ( 'thankyou' === $role || 'closed' === $role ) {
+			return 'thankyou';
+		}
+		if ( 'registration' === $role ) {
+			return 'registration';
+		}
 	}
 	$chunks = array();
 	if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'collect_markup_source_strings' ) ) ) {
@@ -1696,6 +1872,12 @@ function wi_ajax_bulk_sc_attach_unlinked() {
 				}
 				continue;
 			}
+			// The campaign's own main container page is never attached as a registration page:
+			// linking it would write webinarignitionx_webinar_id / _wi_primary_surface onto the
+			// title-only container (measured wp2leads.com campaign 27, page 2250).
+			if ( function_exists( 'wi_page_is_campaign_main_page' ) && wi_page_is_campaign_main_page( $pid, $cid ) ) {
+				continue;
+			}
 			$page_type = wi_sc_bulk_detect_link_page_type( $pid, $cid );
 			$res       = wi_sc_link_page_to_campaign_core( $pid, $cid, $page_type, false );
 			if ( is_wp_error( $res ) ) {
@@ -1742,34 +1924,63 @@ function wi_ajax_bulk_sc_detach_fallback_no_sc() {
 		wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
 	}
 
-	delete_transient( 'wi_fallback_pages_no_sc' );
+	if ( function_exists( 'wi_invalidate_fallback_no_sc_cache' ) ) {
+		wi_invalidate_fallback_no_sc_cache();
+	} else {
+		delete_transient( 'wi_fallback_pages_no_sc' );
+		delete_transient( 'wi_fallback_pages_no_sc_v2' );
+	}
 	$list = wi_get_fallback_pages_without_sc();
 	if ( empty( $list ) ) {
 		wp_send_json_success( array( 'detached' => 0, 'message' => __( 'Nothing to detach.', 'webinar-ignition' ) ) );
 	}
 
-	$detached = 0;
-	$errors   = array();
+	$detached      = 0;
+	$skipped_draft = 0;
+	$skipped_wi    = 0;
+	$errors        = array();
 	foreach ( $list as $row ) {
 		$pid = isset( $row['page_id'] ) ? (int) $row['page_id'] : 0;
 		$cid = isset( $row['campaign_id'] ) ? (int) $row['campaign_id'] : 0;
 		if ( $pid <= 0 || $cid <= 0 ) {
 			continue;
 		}
+		// Only registration no-shortcode rows are detachable; TY no-countdown rows (P91) are edit-only.
+		if ( isset( $row['problem'] ) && 'no_shortcode' !== $row['problem'] ) {
+			continue;
+		}
+		// Leave draft/private/pending pages alone ("draft falls weg"); trash pages are dead links
+		// and must still be detached from the registration selection.
+		$pstatus = get_post_status( $pid );
+		if ( ! in_array( $pstatus, array( 'publish', 'future', 'trash' ), true ) ) {
+			++$skipped_draft;
+			continue;
+		}
 		$res = wi_sc_detach_registration_from_campaign( $pid, $cid );
 		if ( is_wp_error( $res ) ) {
+			if ( 'wi_wizard_page' === $res->get_error_code() ) {
+				++$skipped_wi;
+				continue;
+			}
 			$errors[] = sprintf( 'Page %d / Webinar %d: %s', $pid, $cid, $res->get_error_message() );
 			continue;
 		}
 		++$detached;
 	}
 
-	delete_transient( 'wi_fallback_pages_no_sc' );
+	if ( function_exists( 'wi_invalidate_fallback_no_sc_cache' ) ) {
+		wi_invalidate_fallback_no_sc_cache();
+	} else {
+		delete_transient( 'wi_fallback_pages_no_sc' );
+		delete_transient( 'wi_fallback_pages_no_sc_v2' );
+	}
 
 	wp_send_json_success(
 		array(
-			'detached' => $detached,
-			'errors'   => $errors,
+			'detached'      => $detached,
+			'skipped_draft' => $skipped_draft,
+			'skipped_wi'    => $skipped_wi,
+			'errors'        => $errors,
 		)
 	);
 }
@@ -1954,6 +2165,10 @@ function wi_rescan_all_pages_for_unlinked_shortcodes() {
 			if ( function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $pid, array( $cid ) ) ) {
 				continue;
 			}
+			// Expected secondary GB TY (the non-active valid TY for the same campaign) is not "unlinked".
+			if ( function_exists( 'wi_page_is_expected_secondary_thankyou_for_campaign' ) && wi_page_is_expected_secondary_thankyou_for_campaign( $pid, $cid ) ) {
+				continue;
+			}
 			if ( ! wi_sc_unlinked_link_supported_for_campaign( $pid, $cid ) ) {
 				continue;
 			}
@@ -2032,6 +2247,10 @@ function wi_update_unlinked_sc_pages_for_post( $post_id ) {
 			}
 			// Linked = funnel slot on campaign, TY alias, GB Modern Room editor shell, or HSR room page.
 			if ( function_exists( 'wi_post_is_linked_wi_campaign_page' ) && wi_post_is_linked_wi_campaign_page( $post_id, array( $cid ) ) ) {
+				continue;
+			}
+			// Expected secondary GB TY (the non-active valid TY for the same campaign) is not "unlinked".
+			if ( function_exists( 'wi_page_is_expected_secondary_thankyou_for_campaign' ) && wi_page_is_expected_secondary_thankyou_for_campaign( $post_id, $cid ) ) {
 				continue;
 			}
 			if ( ! wi_sc_unlinked_link_supported_for_campaign( $post_id, $cid ) ) {
@@ -2448,37 +2667,318 @@ function wi_campaign_asset_gate_has_issues( $webinar_data ) {
 }
 
 /**
- * Admin notice: pages with [wi_webinar_block id="X"] shortcodes not yet linked to that campaign.
- * Rendered on the WebinarIgnition webinar list only (not global admin_notices).
+ * Severity rank for dashboard intel rows (higher = worse).
  *
- * @param int[] $exclude_campaign_ids Optional — hide campaigns that are health-flagged broken.
+ * @param string $severity critical|high|medium.
+ * @return int
+ */
+function wi_dashboard_intel_severity_rank( $severity ) {
+	$map = array(
+		'critical' => 3,
+		'high'     => 2,
+		'medium'   => 1,
+	);
+	$severity = is_string( $severity ) ? strtolower( $severity ) : '';
+	return isset( $map[ $severity ] ) ? (int) $map[ $severity ] : 0;
+}
+
+/**
+ * True when a campaign has a working default registration page.
+ *
+ * @param int         $campaign_id   Campaign ID.
+ * @param object|null $campaign_data Optional campaign object.
+ * @return bool
+ */
+function wi_dashboard_intel_campaign_has_valid_default_reg( $campaign_id, $campaign_data = null ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id <= 0 ) {
+		return false;
+	}
+	$data = $campaign_data;
+	if ( ! is_object( $data ) ) {
+		$map = function_exists( 'wi_sc_get_campaign_objects_map' ) ? wi_sc_get_campaign_objects_map() : array();
+		$data = isset( $map[ $campaign_id ] ) ? $map[ $campaign_id ] : null;
+	}
+	if ( ! is_object( $data ) || empty( $data->default_registration_page ) ) {
+		return false;
+	}
+	$pid = (int) $data->default_registration_page;
+	if ( $pid <= 0 ) {
+		return false;
+	}
+	if ( function_exists( 'wi_registration_fallback_page_has_working_shortcode' ) ) {
+		return (bool) wi_registration_fallback_page_has_working_shortcode( $pid, $campaign_id, $data );
+	}
+	return true;
+}
+
+/**
+ * Collect dashboard funnel-intelligence rows (Reg/TY blockers only).
+ *
+ * @param array $args {
+ *     @type int[]       $exclude_campaign_ids Omit these campaign IDs.
+ *     @type bool        $include_drafts       Include draft/private pages (default true).
+ *     @type bool        $only_drafts          Only draft/private pages.
+ *     @type string      $only_problem         Single problem filter.
+ *     @type string[]    $only_problems        Multiple problem filters.
+ * }
+ * @return array[] Rows keyed for rendering.
+ */
+function wi_dashboard_intel_collect_rows( $args = array() ) {
+	$args = is_array( $args ) ? $args : array();
+	$exclude = array();
+	if ( ! empty( $args['exclude_campaign_ids'] ) && is_array( $args['exclude_campaign_ids'] ) ) {
+		$exclude = array_fill_keys( array_map( 'intval', $args['exclude_campaign_ids'] ), true );
+	}
+	$include_drafts = ! isset( $args['include_drafts'] ) || ! empty( $args['include_drafts'] );
+	$only_drafts    = ! empty( $args['only_drafts'] );
+	$only_problems  = array();
+	if ( ! empty( $args['only_problem'] ) && is_string( $args['only_problem'] ) ) {
+		$only_problems[] = $args['only_problem'];
+	}
+	if ( ! empty( $args['only_problems'] ) && is_array( $args['only_problems'] ) ) {
+		foreach ( $args['only_problems'] as $p ) {
+			if ( is_string( $p ) && '' !== $p ) {
+				$only_problems[] = $p;
+			}
+		}
+	}
+	$only_problems = array_values( array_unique( $only_problems ) );
+
+	$by_page = array();
+
+	$merge_row = static function ( $page_id, $row_in ) use ( &$by_page ) {
+		$page_id = (int) $page_id;
+		if ( $page_id <= 0 || ! is_array( $row_in ) ) {
+			return;
+		}
+		if ( ! isset( $by_page[ $page_id ] ) ) {
+			$by_page[ $page_id ] = $row_in;
+			$by_page[ $page_id ]['page_id'] = $page_id;
+			if ( empty( $by_page[ $page_id ]['campaigns'] ) || ! is_array( $by_page[ $page_id ]['campaigns'] ) ) {
+				$by_page[ $page_id ]['campaigns'] = array();
+			}
+			return;
+		}
+		$cur = &$by_page[ $page_id ];
+		if ( wi_dashboard_intel_severity_rank( $row_in['severity'] ) > wi_dashboard_intel_severity_rank( $cur['severity'] ) ) {
+			$cur['severity'] = $row_in['severity'];
+			$cur['problem']  = $row_in['problem'];
+			$cur['surface']  = $row_in['surface'];
+			if ( isset( $row_in['is_default_reg'] ) ) {
+				$cur['is_default_reg'] = (bool) $row_in['is_default_reg'];
+			}
+		}
+		if ( ! empty( $row_in['is_draft'] ) ) {
+			$cur['is_draft'] = true;
+		}
+		if ( ! empty( $row_in['campaigns'] ) && is_array( $row_in['campaigns'] ) ) {
+			$seen = array();
+			foreach ( $cur['campaigns'] as $c ) {
+				if ( ! empty( $c['id'] ) ) {
+					$seen[ (int) $c['id'] ] = true;
+				}
+			}
+			foreach ( $row_in['campaigns'] as $c ) {
+				$cid = isset( $c['id'] ) ? (int) $c['id'] : 0;
+				if ( $cid <= 0 || isset( $seen[ $cid ] ) ) {
+					continue;
+				}
+				$cur['campaigns'][] = $c;
+				$seen[ $cid ]       = true;
+			}
+		}
+	};
+
+	// R4/R5 — unlinked shortcode pages.
+	if ( function_exists( 'wi_sc_sync_and_get_unlinked_live_entries' ) ) {
+		$live_entries = wi_sc_sync_and_get_unlinked_live_entries()['live_entries'];
+		if ( ! empty( $exclude ) && function_exists( 'wi_sc_filter_unlinked_entries_exclude_campaign_ids' ) ) {
+			$live_entries = wi_sc_filter_unlinked_entries_exclude_campaign_ids( $live_entries, array_map( 'intval', array_keys( $exclude ) ) );
+		}
+		foreach ( (array) $live_entries as $entry ) {
+			$pid = isset( $entry['page_id'] ) ? (int) $entry['page_id'] : 0;
+			if ( $pid <= 0 || empty( $entry['campaigns'] ) || ! is_array( $entry['campaigns'] ) ) {
+				continue;
+			}
+			$is_public = function_exists( 'wi_sc_unlinked_page_is_publicly_viewable_status' )
+				? wi_sc_unlinked_page_is_publicly_viewable_status( $pid )
+				: ( 'publish' === get_post_status( $pid ) );
+			$is_draft = ! $is_public;
+			$camps    = array();
+			$severity = 'medium';
+			$surface  = 'reg';
+			foreach ( $entry['campaigns'] as $camp ) {
+				$cid = isset( $camp['id'] ) ? (int) $camp['id'] : 0;
+				if ( $cid <= 0 || isset( $exclude[ $cid ] ) ) {
+					continue;
+				}
+				if ( function_exists( 'wi_sc_unlinked_link_supported_for_campaign' )
+					&& ! wi_sc_unlinked_link_supported_for_campaign( $pid, $cid ) ) {
+					continue;
+				}
+				$title = ! empty( $camp['title'] ) ? (string) $camp['title'] : '';
+				$camps[] = array( 'id' => $cid, 'title' => $title );
+				if ( ! wi_dashboard_intel_campaign_has_valid_default_reg( $cid ) ) {
+					$severity = 'high';
+				}
+				if ( function_exists( 'wi_sc_bulk_detect_link_page_type' )
+					&& 'thankyou' === wi_sc_bulk_detect_link_page_type( $pid, $cid ) ) {
+					$surface = 'ty';
+				}
+			}
+			if ( empty( $camps ) ) {
+				continue;
+			}
+			$merge_row(
+				$pid,
+				array(
+					'page_id'        => $pid,
+					'page_title'     => ! empty( $entry['page_title'] ) ? (string) $entry['page_title'] : get_the_title( $pid ),
+					'campaigns'      => $camps,
+					'surface'        => $surface,
+					'problem'        => 'not_linked',
+					'severity'       => $severity,
+					'is_draft'       => $is_draft,
+					'is_default_reg' => false,
+				)
+			);
+		}
+	}
+
+	// R1/R2/R3 — fallback no-SC + TY no-countdown.
+	if ( function_exists( 'wi_get_fallback_pages_without_sc' ) ) {
+		$list = wi_get_fallback_pages_without_sc();
+		foreach ( (array) $list as $row ) {
+			$pid = isset( $row['page_id'] ) ? (int) $row['page_id'] : 0;
+			$cid = isset( $row['campaign_id'] ) ? (int) $row['campaign_id'] : 0;
+			if ( $pid <= 0 || $cid <= 0 || isset( $exclude[ $cid ] ) ) {
+				continue;
+			}
+			$problem = isset( $row['problem'] ) ? (string) $row['problem'] : 'no_shortcode';
+			$surface = isset( $row['surface'] ) ? (string) $row['surface'] : ( 'no_countdown' === $problem ? 'ty' : 'reg' );
+			$is_default = ! empty( $row['is_default'] );
+			if ( 'no_shortcode' === $problem ) {
+				$severity = $is_default ? 'critical' : 'high';
+			} else {
+				$severity = 'high';
+			}
+			$is_public = function_exists( 'wi_sc_unlinked_page_is_publicly_viewable_status' )
+				? wi_sc_unlinked_page_is_publicly_viewable_status( $pid )
+				: ( 'publish' === get_post_status( $pid ) );
+			$merge_row(
+				$pid,
+				array(
+					'page_id'        => $pid,
+					'page_title'     => get_the_title( $pid ),
+					'campaigns'      => array(
+						array(
+							'id'    => $cid,
+							'title' => isset( $row['campaign_title'] ) ? (string) $row['campaign_title'] : '',
+						),
+					),
+					'surface'        => $surface,
+					'problem'        => $problem,
+					'severity'       => $severity,
+					'is_draft'       => ! $is_public,
+					'is_default_reg' => $is_default,
+				)
+			);
+		}
+	}
+
+	$rows = array_values( $by_page );
+	$out  = array();
+	foreach ( $rows as $row ) {
+		$is_draft = ! empty( $row['is_draft'] );
+		if ( $only_drafts && ! $is_draft ) {
+			continue;
+		}
+		if ( ! $include_drafts && $is_draft ) {
+			continue;
+		}
+		if ( ! empty( $only_problems ) && ( empty( $row['problem'] ) || ! in_array( $row['problem'], $only_problems, true ) ) ) {
+			continue;
+		}
+		if ( empty( $row['page_title'] ) ) {
+			$row['page_title'] = get_the_title( (int) $row['page_id'] );
+		}
+		$out[] = $row;
+	}
+
+	usort(
+		$out,
+		static function ( $a, $b ) {
+			$ra = wi_dashboard_intel_severity_rank( isset( $a['severity'] ) ? $a['severity'] : '' );
+			$rb = wi_dashboard_intel_severity_rank( isset( $b['severity'] ) ? $b['severity'] : '' );
+			if ( $ra !== $rb ) {
+				return $rb - $ra;
+			}
+			$sa = ( isset( $a['surface'] ) && 'reg' === $a['surface'] ) ? 0 : 1;
+			$sb = ( isset( $b['surface'] ) && 'reg' === $b['surface'] ) ? 0 : 1;
+			if ( $sa !== $sb ) {
+				return $sa - $sb;
+			}
+			return (int) $a['page_id'] - (int) $b['page_id'];
+		}
+	);
+
+	return $out;
+}
+
+/**
+ * Count dashboard intel rows (for list tabs).
+ *
+ * @param array $args Same as wi_dashboard_intel_collect_rows().
+ * @return int
+ */
+function wi_dashboard_intel_count_rows( $args = array() ) {
+	$rows = wi_dashboard_intel_collect_rows( $args );
+	return is_array( $rows ) ? count( $rows ) : 0;
+}
+
+/**
+ * Unified dashboard card: participant-flow blockers only (P91).
+ *
+ * @param array $args Passed to wi_dashboard_intel_collect_rows(); plus exclude_campaign_ids.
  * @return void
  */
-function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array() ) {
+function wi_dashboard_intel_card( $args = array() ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	$live_entries = wi_sc_sync_and_get_unlinked_live_entries()['live_entries'];
-	if ( ! empty( $exclude_campaign_ids ) ) {
-		$live_entries = wi_sc_filter_unlinked_entries_exclude_campaign_ids( $live_entries, $exclude_campaign_ids );
-	}
-	if ( empty( $live_entries ) ) {
+	$args = is_array( $args ) ? $args : array();
+	$rows = wi_dashboard_intel_collect_rows( $args );
+	if ( empty( $rows ) ) {
 		return;
 	}
 
-	$notice_pids = array();
-	foreach ( $live_entries as $entry ) {
-		if ( ! empty( $entry['page_id'] ) ) {
-			$notice_pids[ (int) $entry['page_id'] ] = true;
+	$pids = array();
+	foreach ( $rows as $row ) {
+		if ( ! empty( $row['page_id'] ) ) {
+			$pids[ (int) $row['page_id'] ] = true;
 		}
 	}
-	if ( ! empty( $notice_pids ) ) {
-		_prime_post_caches( array_map( 'intval', array_keys( $notice_pids ) ), false, true );
+	if ( ! empty( $pids ) ) {
+		_prime_post_caches( array_map( 'intval', array_keys( $pids ) ), false, true );
 	}
 
-	static $wi_sc_unlinked_notice_css_printed = false;
-	if ( ! $wi_sc_unlinked_notice_css_printed ) {
-		$wi_sc_unlinked_notice_css_printed = true;
+	$has_not_linked_single = false;
+	$has_no_sc_reg         = false;
+	foreach ( $rows as $row ) {
+		$problem = isset( $row['problem'] ) ? $row['problem'] : '';
+		$camps   = isset( $row['campaigns'] ) ? (array) $row['campaigns'] : array();
+		if ( 'not_linked' === $problem && 1 === count( $camps ) && empty( $row['is_draft'] ) ) {
+			$has_not_linked_single = true;
+		}
+		if ( 'no_shortcode' === $problem && ( empty( $row['surface'] ) || 'reg' === $row['surface'] ) ) {
+			$has_no_sc_reg = true;
+		}
+	}
+
+	static $wi_dashboard_intel_css_printed = false;
+	if ( ! $wi_dashboard_intel_css_printed ) {
+		$wi_dashboard_intel_css_printed = true;
 		?>
 		<style id="wi-sc-unlinked-notice-layout-css">
 			.wi-sc-unlinked-notice.wi-sc-unlinked-notice--layout{
@@ -2490,53 +2990,33 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-board{
 				background:#f0f0f1;border:1px solid #dcdcde;border-radius:8px;padding:10px 10px 12px;
 			}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-grid-head{
-				display:grid;grid-template-columns:minmax(160px,1.1fr) minmax(180px,1.4fr) auto;
-				gap:12px 18px;padding:4px 8px 8px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#787c82;
-			}
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-list > .wi-sc-unlinked-row{margin:0;padding:0;}
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__surface{
-				display:grid;grid-template-columns:minmax(160px,1.1fr) minmax(180px,1.4fr) auto;
-				align-items:center;gap:12px 18px;
-				padding:12px 14px 12px 16px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;border-left:3px solid #2271b1;
-				box-shadow:0 1px 2px rgba(0,0,0,.06);
-				transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+				display:grid;grid-template-columns:minmax(160px,1.2fr) minmax(160px,1.2fr) auto;
+				gap:12px 18px;align-items:center;background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:12px 14px;
 			}
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row:hover .wi-sc-unlinked-row__surface{
-				border-color:#8cc2ff;box-shadow:0 4px 16px rgba(34,113,177,.14);transform:translateY(-1px);
+				border-color:#c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.06);
 			}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__page{
-				display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;
-			}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__page-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__page-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-page-title{font-weight:600;color:#1d2327;text-decoration:none;}
 			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge{
-				display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.45;
-				color:#135e96;background:#e7f0ff;border:1px solid #b6d4fe;white-space:nowrap;
+				display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;
+				background:#e7f0fa;color:#135e96;vertical-align:middle;
 			}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--status{margin-left:4px;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--draft{color:#646970;background:#f0f0f1;border-color:#c3c4c7;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--trash{color:#8a5b2d;background:#fcf0e3;border-color:#dba617;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--private{color:#5c3a6e;background:#f5edff;border-color:#c4a8e0;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__page a.wi-sc-unlinked-page-title{font-weight:600;font-size:14px;text-decoration:none;color:#1d2327;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__page a.wi-sc-unlinked-page-title:hover{color:#2271b1;text-decoration:underline;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-page-id{font-size:12px;font-weight:500;color:#787c82;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-edit{font-size:12px;text-decoration:none;color:#787c82;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-edit:hover{color:#2271b1;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__campaign{min-width:0;padding:2px 0;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__campaign-label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;color:#787c82;margin-bottom:4px;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__campaign a{font-weight:600;font-size:13px;text-decoration:none;color:#2271b1;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__campaign a:hover{text-decoration:underline;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__actions{display:flex;justify-content:flex-end;align-items:center;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__actions .button{margin:0;white-space:nowrap;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-actions{
-				margin-top:14px;padding-top:14px;border-top:1px solid #dcdcde;display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px;
-			}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-actions__hint{flex:1;min-width:min(100%,280px);margin:0;max-width:42rem;line-height:1.5;color:#50575e;}
-			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-footer-links{margin-top:12px;padding-top:0;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--status{background:#f0f0f1;color:#50575e;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--draft{background:#fcf0e3;color:#9a6700;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--critical{background:#fcf0f1;color:#b32d2e;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--high{background:#fcf0e3;color:#9a6700;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-badge--medium{background:#e7f0fa;color:#135e96;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-page-meta{margin-top:4px;font-size:12px;color:#787c82;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-edit{margin-left:8px;color:#2271b1;text-decoration:none;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__campaign-label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#787c82;margin-bottom:2px;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-actions{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;}
+			.wi-sc-unlinked-notice--layout .wi-sc-unlinked-actions__hint{margin:0;max-width:42rem;line-height:1.45;}
+			.wi-sc-unlinked-notice--layout .wi-sc-intel-camps{display:flex;flex-direction:column;gap:2px;}
 			@media (max-width:782px){
-				.wi-sc-unlinked-notice--layout .wi-sc-unlinked-grid-head{display:none;}
 				.wi-sc-unlinked-notice--layout .wi-sc-unlinked-row__surface{
 					display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px;
 				}
@@ -2545,27 +3025,35 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 		</style>
 		<?php
 	}
+
+	$count = count( $rows );
 	?>
-	<div class="notice notice-warning inline wi-sc-unlinked-notice wi-sc-unlinked-notice--layout">
-		<h3 class="wi-sc-unlinked-notice__title"><?php esc_html_e( 'WebinarIgnition — Unlinked shortcode pages', 'webinar-ignition' ); ?></h3>
-		<p class="description wi-sc-unlinked-intro">
+	<div class="notice notice-warning inline wi-sc-unlinked-notice wi-sc-unlinked-notice--layout wi-dashboard-intel-card">
+		<h3 class="wi-sc-unlinked-notice__title">
 			<?php
-			esc_html_e(
-				'These WordPress pages contain a WI shortcode but are not linked on the campaign yet (or are still in draft). Use Connect on published pages to open the live page and link from the blue box; for drafts use Edit page. Trashed pages are ignored here — restore the page first if you want to link it. Broken campaigns are hidden here — fix them under the Broken tab first.',
-				'webinar-ignition'
+			echo esc_html(
+				sprintf(
+					/* translators: %d: number of issues */
+					_n(
+						'WebinarIgnition: Before participants arrive: %d thing to check',
+						'WebinarIgnition: Before participants arrive: %d things to check',
+						$count,
+						'webinar-ignition'
+					),
+					$count
+				)
 			);
 			?>
+		</h3>
+		<p class="description wi-sc-unlinked-intro">
+			<?php esc_html_e( 'Only issues that can block registration or the thank-you path. Open Connect on published pages to link from the blue box. Drafts stay under the Draft / Unlinked tabs.', 'webinar-ignition' ); ?>
 		</p>
 		<div class="wi-sc-unlinked-board">
-			<div class="wi-sc-unlinked-grid-head" aria-hidden="true">
-				<span><?php esc_html_e( 'Page', 'webinar-ignition' ); ?></span>
-				<span><?php esc_html_e( 'Campaign', 'webinar-ignition' ); ?></span>
-				<span></span>
-			</div>
 			<ul class="wi-sc-unlinked-list">
-		<?php foreach ( $live_entries as $entry ) :
-			$pid       = (int) $entry['page_id'];
-			$title     = ! empty( $entry['page_title'] ) ? $entry['page_title'] : get_the_title( $pid );
+		<?php
+		foreach ( $rows as $row ) :
+			$pid       = (int) $row['page_id'];
+			$title     = ! empty( $row['page_title'] ) ? $row['page_title'] : get_the_title( $pid );
 			$page_edit = (string) get_edit_post_link( $pid );
 			$pstatus   = get_post_status( $pid );
 			$public    = function_exists( 'wi_sc_unlinked_page_is_publicly_viewable_status' ) && wi_sc_unlinked_page_is_publicly_viewable_status( $pid );
@@ -2573,48 +3061,43 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 			if ( ! $public || ! is_string( $page_url ) || '' === $page_url ) {
 				$page_url = $page_edit ? $page_edit : admin_url( 'edit.php?post_type=page' );
 			}
+			$problem  = isset( $row['problem'] ) ? (string) $row['problem'] : 'not_linked';
+			$surface  = isset( $row['surface'] ) ? (string) $row['surface'] : 'reg';
+			$severity = isset( $row['severity'] ) ? (string) $row['severity'] : 'medium';
+			$problem_label = 'no_shortcode' === $problem
+				? __( 'No shortcode', 'webinar-ignition' )
+				: ( 'no_countdown' === $problem ? __( 'No countdown', 'webinar-ignition' ) : __( 'Not linked', 'webinar-ignition' ) );
+			$surface_label = 'ty' === $surface ? __( 'Thank-you', 'webinar-ignition' ) : __( 'Registration', 'webinar-ignition' );
 			$anchor = 'wi-sc-hint-' . $pid;
-			foreach ( $entry['campaigns'] as $camp ) :
-				if ( empty( $camp['id'] ) ) {
-					continue;
+			$connect_url = '';
+			$connect_label = __( 'Edit page', 'webinar-ignition' );
+			if ( 'not_linked' === $problem && $public ) {
+				$plink = get_permalink( $pid );
+				if ( is_string( $plink ) && '' !== $plink ) {
+					$connect_url   = $plink . '#' . $anchor;
+					$connect_label = __( 'Connect', 'webinar-ignition' );
 				}
-				$cid        = (int) $camp['id'];
-				// Format: "Webinar #X (Name)" — only when name differs from the default "Webinar #X" fallback.
-				$camp_name       = ! empty( $camp['title'] ) ? $camp['title'] : '';
-				$is_default_name = ( '' === $camp_name || 'Webinar #' . $cid === $camp_name );
-				$camp_label      = 'Webinar #' . $cid . ( ! $is_default_name ? ' (' . $camp_name . ')' : '' );
-				$connect_url     = '';
-				if ( $public ) {
-					$plink = get_permalink( $pid );
-					if ( is_string( $plink ) && '' !== $plink ) {
-						$connect_url = esc_url( $plink . '#' . $anchor );
-					}
-				}
-				if ( '' === $connect_url && $page_edit ) {
-					$connect_url = esc_url( $page_edit );
-				}
-				$connect_label = $public
-					? __( 'Connect', 'webinar-ignition' )
-					: __( 'Edit page', 'webinar-ignition' );
-				$status_badge_class = '';
-				$status_badge_text  = '';
-				if ( 'trash' === $pstatus ) {
-					$status_badge_class = 'wi-sc-unlinked-badge--trash';
-					$status_badge_text  = __( 'Trashed', 'webinar-ignition' );
-				} elseif ( 'draft' === $pstatus ) {
-					$status_badge_class = 'wi-sc-unlinked-badge--draft';
-					$status_badge_text  = __( 'Draft', 'webinar-ignition' );
-				} elseif ( 'private' === $pstatus ) {
-					$status_badge_class = 'wi-sc-unlinked-badge--private';
-					$status_badge_text  = __( 'Private', 'webinar-ignition' );
-				}
-				?>
+			}
+			if ( '' === $connect_url && $page_edit ) {
+				$connect_url = $page_edit;
+			}
+			$status_badge_text = '';
+			$status_badge_class = '';
+			if ( 'draft' === $pstatus ) {
+				$status_badge_class = 'wi-sc-unlinked-badge--draft';
+				$status_badge_text  = __( 'Draft', 'webinar-ignition' );
+			} elseif ( 'private' === $pstatus ) {
+				$status_badge_class = 'wi-sc-unlinked-badge--status';
+				$status_badge_text  = __( 'Private', 'webinar-ignition' );
+			}
+			?>
 		<li class="wi-sc-unlinked-row">
 			<div class="wi-sc-unlinked-row__surface">
 			<div class="wi-sc-unlinked-row__page">
 				<div class="wi-sc-unlinked-row__page-main">
 					<a class="wi-sc-unlinked-page-title" href="<?php echo esc_url( $page_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $title ); ?></a>
-					<span class="wi-sc-unlinked-badge"><?php esc_html_e( 'Shortcode on page', 'webinar-ignition' ); ?></span>
+					<span class="wi-sc-unlinked-badge"><?php echo esc_html( $surface_label ); ?></span>
+					<span class="wi-sc-unlinked-badge wi-sc-unlinked-badge--<?php echo esc_attr( $severity ); ?>"><?php echo esc_html( $problem_label ); ?></span>
 					<?php if ( '' !== $status_badge_text ) : ?>
 					<span class="wi-sc-unlinked-badge wi-sc-unlinked-badge--status <?php echo esc_attr( $status_badge_class ); ?>"><?php echo esc_html( $status_badge_text ); ?></span>
 					<?php endif; ?>
@@ -2628,7 +3111,20 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 			</div>
 			<div class="wi-sc-unlinked-row__campaign">
 				<span class="wi-sc-unlinked-row__campaign-label"><?php esc_html_e( 'Campaign', 'webinar-ignition' ); ?></span>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $cid ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $camp_label ); ?></a>
+				<div class="wi-sc-intel-camps">
+				<?php
+				foreach ( (array) $row['campaigns'] as $camp ) :
+					if ( empty( $camp['id'] ) ) {
+						continue;
+					}
+					$cid        = (int) $camp['id'];
+					$camp_name  = ! empty( $camp['title'] ) ? $camp['title'] : '';
+					$is_default_name = ( '' === $camp_name || 'Webinar #' . $cid === $camp_name );
+					$camp_label = 'Webinar #' . $cid . ( ! $is_default_name ? ' (' . $camp_name . ')' : '' );
+					?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $cid ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $camp_label ); ?></a>
+				<?php endforeach; ?>
+				</div>
 			</div>
 			<div class="wi-sc-unlinked-row__actions">
 				<?php if ( '' !== $connect_url ) : ?>
@@ -2637,22 +3133,47 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 			</div>
 			</div>
 		</li>
-				<?php
-			endforeach;
-		endforeach; ?>
+		<?php endforeach; ?>
 			</ul>
 		</div>
+		<?php if ( $has_not_linked_single || $has_no_sc_reg ) : ?>
 		<div class="wi-sc-unlinked-actions">
+			<?php if ( $has_not_linked_single ) : ?>
 			<button type="button" class="button button-primary wi-bulk-sc-attach-unlinked"
 				data-nonce="<?php echo esc_attr( wp_create_nonce( 'wi_bulk_sc_campaign_fix' ) ); ?>">
 				<?php esc_html_e( 'Attach all (single-campaign pages only)', 'webinar-ignition' ); ?>
 			</button>
+			<?php endif; ?>
+			<?php if ( $has_no_sc_reg ) : ?>
+			<button type="button" class="button wi-bulk-sc-detach-fallback"
+				data-nonce="<?php echo esc_attr( wp_create_nonce( 'wi_bulk_sc_campaign_fix' ) ); ?>">
+				<?php esc_html_e( 'Detach all listed pages (no shortcode)', 'webinar-ignition' ); ?>
+			</button>
+			<?php endif; ?>
 			<p class="description wi-sc-unlinked-actions__hint">
-				<?php esc_html_e( 'Adds the page to that campaign’s shortcode registration list when exactly one campaign is still missing. If multiple campaigns appear for one page, use Connect (published) or Edit page (draft) for each row.', 'webinar-ignition' ); ?>
+				<?php esc_html_e( 'Attach adds a published shortcode page to one campaign. Detach removes registration pages that have no shortcode. Thank-you countdown issues are edit-only.', 'webinar-ignition' ); ?>
 			</p>
 		</div>
+		<?php endif; ?>
 	</div>
 	<?php
+}
+
+/**
+ * Admin notice: pages with [wi_webinar_block id="X"] shortcodes not yet linked to that campaign.
+ * Thin wrapper → unified intel card (P91).
+ *
+ * @param int[] $exclude_campaign_ids Optional — hide campaigns that are health-flagged broken.
+ * @return void
+ */
+function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array() ) {
+	wi_dashboard_intel_card(
+		array(
+			'exclude_campaign_ids' => $exclude_campaign_ids,
+			'include_drafts'       => true,
+			'only_problem'         => 'not_linked',
+		)
+	);
 }
 
 // =============================================================================
@@ -2710,6 +3231,16 @@ function wi_registration_page_shell_exempt_from_wi_webinar_block( $post_id, $cam
 	}
 	$cids = array_values( array_unique( array_filter( array_map( 'intval', $cids ) ) ) );
 
+	// The campaign's main container page is never a "no shortcode" case: on HC it is the landing
+	// page the router renders itself, on GB it is only the container holding the campaign title
+	// (measured wp2leads.com campaign 27, page 2250 — no shortcode, _wi_page_mode='none', yet in
+	// custom_registration_page). Either way WI must not warn about it.
+	foreach ( $cids as $main_cid ) {
+		if ( function_exists( 'wi_page_is_campaign_main_page' ) && wi_page_is_campaign_main_page( $post_id, $main_cid ) ) {
+			return true;
+		}
+	}
+
 	foreach ( $cids as $cid ) {
 		if ( $cid <= 0 ) {
 			continue;
@@ -2753,6 +3284,23 @@ function wi_registration_page_shell_exempt_from_wi_webinar_block( $post_id, $cam
 			continue;
 		}
 
+		// #A1386: the renderer decides by PAGE MODE, this warning decided by CAMPAIGN TYPE — two truths
+		// for one question. wi_render_registration() (inc/lp/wi-router.php:1190ff) includes
+		// inc/lp/registration-tpl-NN.php for every page whose resolved mode is 'legacy', no matter whether
+		// the campaign is typed hc or gb; the check below only asked wi_campaign_uses_hc_bootstrap(). So a
+		// gb-typed campaign with a legacy page was reported as "no shortcode" while WI was rendering that
+		// very page itself. Measured 2026-07-30 on the customer site webinar.campfiremarketing.de (page 779
+		// / campaign 22, type gb, mode legacy): the page is flagged, yet /webinare-mit-wordpress/ serves a
+		// complete WI registration document (body id="webinarignition" class="wi_registration
+		// registration-tpl-01", 2 forms, 12 inputs). Following the offered "detach" would have deleted
+		// webinarignitionx_webinar_id and turned that working URL into a bare paragraph. Reproduced on
+		// staging: 6 of 191 campaigns share the constellation, and the resolved mode separates them
+		// exactly — 76 and 68 resolve to 'legacy' and render WI's own shell, while 85, 117 and 143 resolve
+		// to 'gutenberg' without blocks, really do show title + footer only, and must stay listed.
+		if ( 'legacy' === $mode ) {
+			return true;
+		}
+
 		if ( function_exists( 'wi_campaign_uses_hc_bootstrap' ) && wi_campaign_uses_hc_bootstrap( $cid ) ) {
 			return true;
 		}
@@ -2774,14 +3322,35 @@ function wi_registration_page_shell_exempt_from_wi_webinar_block( $post_id, $cam
  * @return array[] Entries: [ 'page_id' => int, 'campaign_id' => int, 'campaign_title' => string ]
  */
 function wi_get_fallback_pages_without_sc() {
-	$cached = get_transient( 'wi_fallback_pages_no_sc' );
-	if ( is_array( $cached ) ) {
-		return $cached;
+	// The legacy 'wi_fallback_pages_no_sc' transient is now an invalidation sentinel: every existing
+	// invalidator (campaign save, page save, detach) deletes it. The extended payload — reg no-shortcode
+	// rows plus TY no-countdown rows (P91) — lives under the v2 key so a stale old-shape cache is never
+	// served after deploy, while all existing sentinel deletes still bust it.
+	if ( false !== get_transient( 'wi_fallback_pages_no_sc' ) ) {
+		$cached = get_transient( 'wi_fallback_pages_no_sc_v2' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
 	}
 
 	$result         = array();
 	$campaign_rows  = array();
 	$campaign_by_id = function_exists( 'wi_sc_get_campaign_objects_map' ) ? wi_sc_get_campaign_objects_map() : array();
+	// Wizard-slot page IDs, derived from the same campaign map so the listing and the detach guard
+	// agree (a page in a wizard slot is WI-created and must not be listed as "no shortcode").
+	$wizard_ids = array();
+	foreach ( $campaign_by_id as $cid => $data ) {
+		if ( ! is_object( $data ) || empty( $data->custom_registration_pages ) ) {
+			continue;
+		}
+		foreach ( (array) $data->custom_registration_pages as $slot ) {
+			$slot = (array) $slot;
+			if ( ! empty( $slot['page_id'] ) ) {
+				$wizard_ids[] = (int) $slot['page_id'];
+			}
+		}
+	}
+	$wizard_ids = array_values( array_unique( $wizard_ids ) );
 	foreach ( $campaign_by_id as $cid => $data ) {
 		$cid = (int) $cid;
 		if ( $cid <= 0 || ! is_object( $data ) ) {
@@ -2823,9 +3392,10 @@ function wi_get_fallback_pages_without_sc() {
 
 		if ( ! empty( $page_ids ) ) {
 			$campaign_rows[] = array(
-				'cid'   => $cid,
-				'title' => $campaign_title,
-				'pids'  => array_values( $page_ids ),
+				'cid'     => $cid,
+				'title'   => $campaign_title,
+				'pids'    => array_values( $page_ids ),
+				'default' => isset( $data->default_registration_page ) ? (int) $data->default_registration_page : 0,
 			);
 		}
 	}
@@ -2843,15 +3413,23 @@ function wi_get_fallback_pages_without_sc() {
 	foreach ( $campaign_rows as $row ) {
 		$cid             = $row['cid'];
 		$campaign_title  = $row['title'];
+		$default_pid     = isset( $row['default'] ) ? (int) $row['default'] : 0;
 		foreach ( $row['pids'] as $pid ) {
 			if ( get_post_type( $pid ) !== 'page' ) {
 				continue;
 			}
-			// WI-created pages work without an explicit shortcode — skip them.
+			// The campaign's main container page is not a registration fallback and must never
+			// be listed as "no shortcode" (measured wp2leads.com campaign 27, page 2250).
+			if ( function_exists( 'wi_page_is_campaign_main_page' ) && wi_page_is_campaign_main_page( $pid, $cid ) ) {
+				continue;
+			}
+			// WI-created pages work without an explicit shortcode — skip them. This check is a
+			// superset of the detach guard (wi_page_is_truly_wi_created + wizard slots), so a
+			// listed row is always detachable.
 			if ( get_post_meta( $pid, 'webinarignition_page', true ) ) {
 				continue;
 			}
-			if ( get_post_meta( $pid, '_wi_created_by_wi', true ) ) {
+			if ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid, $wizard_ids ) ) {
 				continue;
 			}
 			// Page has a WI shortcode — not a problem (meta or live scan of post + builder fields).
@@ -2875,11 +3453,60 @@ function wi_get_fallback_pages_without_sc() {
 				'page_id'        => $pid,
 				'campaign_id'    => $cid,
 				'campaign_title' => $campaign_title,
+				'surface'        => 'reg',
+				'problem'        => 'no_shortcode',
+				'is_default'     => ( $default_pid > 0 && $pid === $default_pid ),
 			);
 		}
 	}
 
-	set_transient( 'wi_fallback_pages_no_sc', $result, DAY_IN_SECONDS );
+	// TY gap rows (P91 / R3): a custom thank-you page needs a working ty_countdown shortcode but has none.
+	// WI-created / dedicated TY pages render the countdown natively and are never flagged.
+	if ( function_exists( 'wi_custom_thankyou_page_needs_countdown_validation' )
+		&& function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortcode' ) ) {
+		foreach ( $campaign_by_id as $ty_cid => $ty_data ) {
+			$ty_cid = (int) $ty_cid;
+			if ( $ty_cid <= 0 || ! is_object( $ty_data ) || empty( $ty_data->custom_thankyou_page ) ) {
+				continue;
+			}
+			$ty_pid = (int) $ty_data->custom_thankyou_page;
+			if ( $ty_pid <= 0 || get_post_type( $ty_pid ) !== 'page' ) {
+				continue;
+			}
+			if ( get_post_meta( $ty_pid, 'webinarignition_page', true ) || get_post_meta( $ty_pid, '_wi_created_by_wi', true ) ) {
+				continue;
+			}
+			if ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $ty_pid )
+				&& function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $ty_pid ) ) {
+				continue;
+			}
+			if ( function_exists( 'wi_page_is_campaign_registration_slot' )
+				&& wi_page_is_campaign_registration_slot( $ty_pid, $ty_cid, $ty_data ) ) {
+				continue;
+			}
+			if ( wi_custom_thankyou_page_has_working_ty_countdown_shortcode( $ty_pid, $ty_cid, $ty_data ) ) {
+				continue;
+			}
+			$ty_title = '';
+			foreach ( array( 'webinarURLName2', 'webinar_title', 'name' ) as $f ) {
+				if ( ! empty( $ty_data->$f ) ) {
+					$ty_title = (string) $ty_data->$f;
+					break;
+				}
+			}
+			$result[] = array(
+				'page_id'        => $ty_pid,
+				'campaign_id'    => $ty_cid,
+				'campaign_title' => $ty_title,
+				'surface'        => 'ty',
+				'problem'        => 'no_countdown',
+				'is_default'     => false,
+			);
+		}
+	}
+
+	set_transient( 'wi_fallback_pages_no_sc_v2', $result, DAY_IN_SECONDS );
+	set_transient( 'wi_fallback_pages_no_sc', 1, DAY_IN_SECONDS );
 
 	return $result;
 }
@@ -2954,6 +3581,9 @@ if ( ! function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortc
 			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']ty_countdown["\'][^\]]*\bid=["\']' . $idq . '["\']/i', $blob ) ) {
 				return true;
 			}
+			if ( preg_match( '/\[\s*webinarignition_ty_countdown\b[^\]]*\b(?:id|webinar_id)=["\']' . $idq . '["\']/i', $blob ) ) {
+				return true;
+			}
 		}
 		return false;
 	}
@@ -2983,7 +3613,7 @@ function wi_admin_registration_default_sc_warn_button( $page_id, $campaign_id = 
 		esc_attr( $msg ),
 		esc_url( $edit ? $edit : '' ),
 		esc_url( get_permalink( $page_id ) ),
-		esc_attr__( 'Missing shortcode — click for details', 'webinar-ignition' )
+		esc_attr__( 'Missing shortcode: click for details', 'webinar-ignition' )
 	);
 }
 
@@ -2993,104 +3623,27 @@ function wi_admin_registration_default_sc_warn_button( $page_id, $campaign_id = 
  */
 function wi_invalidate_fallback_no_sc_cache() {
 	delete_transient( 'wi_fallback_pages_no_sc' );
+	delete_transient( 'wi_fallback_pages_no_sc_v2' );
 }
 add_action( 'webinar_saved', 'wi_invalidate_fallback_no_sc_cache' );
 
 /**
- * WP-admin backend notice: pages that are set as registration fallbacks but
- * have no WI shortcode — one row per page+campaign combination.
- * Style matches the existing "unlinked SC pages" notice but in orange.
- * Rendered on the WebinarIgnition webinar list only (not global admin_notices).
+ * WP-admin backend notice: registration fallbacks without shortcode / TY without countdown.
+ * Thin wrapper → unified intel card (P91).
  *
  * @param int[] $exclude_campaign_ids Optional — omit broken campaigns from the table.
  * @return void
  */
 function wi_fallback_no_sc_admin_notice( array $exclude_campaign_ids = array() ) {
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		return;
-	}
-
-	$list = wi_get_fallback_pages_without_sc();
-	if ( ! empty( $exclude_campaign_ids ) && ! empty( $list ) ) {
-		$ex = array_fill_keys( array_map( 'intval', $exclude_campaign_ids ), true );
-		$list = array_values(
-			array_filter(
-				$list,
-				static function ( $row ) use ( $ex ) {
-					$cid = isset( $row['campaign_id'] ) ? (int) $row['campaign_id'] : 0;
-					return $cid <= 0 || ! isset( $ex[ $cid ] );
-				}
-			)
-		);
-	}
-	if ( empty( $list ) ) {
-		return;
-	}
-
-	// Group by page_id so each page appears once even if in multiple campaigns.
-	$by_page = array();
-	foreach ( $list as $entry ) {
-		$pid = (int) $entry['page_id'];
-		if ( ! isset( $by_page[ $pid ] ) ) {
-			$by_page[ $pid ] = array( 'page_id' => $pid, 'campaigns' => array() );
-		}
-		$by_page[ $pid ]['campaigns'][] = array(
-			'id'    => (int) $entry['campaign_id'],
-			'title' => $entry['campaign_title'],
-		);
-	}
-	if ( ! empty( $by_page ) ) {
-		_prime_post_caches( array_map( 'intval', array_keys( $by_page ) ), false, true );
-	}
-	?>
-	<div class="notice notice-warning inline wi-sc-fallback-no-sc-notice" style="padding-bottom:12px;">
-		<p style="margin-bottom:4px;"><strong><?php esc_html_e( 'WebinarIgnition — The following pages are set as registration fallbacks but contain no shortcode. Visitors redirected here will see an empty page.', 'webinar-ignition' ); ?></strong></p>
-		<table style="border-collapse:collapse;margin-top:4px;">
-		<?php foreach ( $by_page as $pid => $pdata ) :
-			$pid      = (int) $pid;
-			$title    = get_the_title( $pid );
-			$page_url = get_permalink( $pid );
-			$edit_url = (string) get_edit_post_link( $pid );
-			foreach ( $pdata['campaigns'] as $camp ) :
-				$cid          = (int) $camp['id'];
-				$camp_name    = ! empty( $camp['title'] ) ? $camp['title'] : '';
-				$camp_label   = 'Webinar #' . $cid . ( $camp_name ? ' (' . $camp_name . ')' : '' );
-				$settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $cid );
-		?>
-		<tr style="line-height:2;">
-			<td style="padding:0 12px 0 0;white-space:nowrap;">
-				<a href="<?php echo esc_url( $page_url ); ?>" target="_blank" style="font-weight:500;"><?php echo esc_html( $title ); ?></a>
-				<?php if ( $edit_url ) : ?>
-				<a href="<?php echo esc_url( $edit_url ); ?>" target="_blank" style="text-decoration:none;color:#999;font-size:11px;margin-left:3px;" title="<?php esc_attr_e( 'Edit page', 'webinar-ignition' ); ?>">✎</a>
-				<?php endif; ?>
-			</td>
-			<td style="padding:0 12px 0 0;color:#666;">→</td>
-			<td style="padding:0 12px 0 0;white-space:nowrap;">
-				<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" style="color:#555;"><?php echo esc_html( $camp_label ); ?></a>
-			</td>
-			<td style="padding:0 8px 0 0;">
-				<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" class="button button-small"><?php esc_html_e( 'Settings ↗', 'webinar-ignition' ); ?></a>
-			</td>
-			<td>
-				<a href="<?php echo esc_url( $page_url ); ?>" target="_blank" class="button button-small"><?php esc_html_e( 'Open page ↗', 'webinar-ignition' ); ?></a>
-			</td>
-		</tr>
-		<?php
-			endforeach;
-		endforeach; ?>
-		</table>
-		<p style="margin-top:10px;">
-			<button type="button" class="button wi-bulk-sc-detach-fallback"
-				data-nonce="<?php echo esc_attr( wp_create_nonce( 'wi_bulk_sc_campaign_fix' ) ); ?>">
-				<?php esc_html_e( 'Detach all listed pages (no shortcode)', 'webinar-ignition' ); ?>
-			</button>
-			<span class="description" style="display:inline-block;max-width:42rem;margin-left:10px;vertical-align:middle;">
-				<?php esc_html_e( 'After you confirm, WI removes these pages from the campaign registration selection.', 'webinar-ignition' ); ?>
-			</span>
-		</p>
-	</div>
-	<?php
+	wi_dashboard_intel_card(
+		array(
+			'exclude_campaign_ids' => $exclude_campaign_ids,
+			'include_drafts'       => true,
+			'only_problems'        => array( 'no_shortcode', 'no_countdown' ),
+		)
+	);
 }
+
 
 /**
  * Footer script: confirm + AJAX for bulk SC attach / detach admin tools.
@@ -3104,10 +3657,12 @@ function wi_bulk_sc_campaign_fix_footer_script() {
 	$msg_attach_confirm = __( 'Link every page that has exactly one unlinked campaign to that campaign as a custom registration page?', 'webinar-ignition' );
 	$msg_detach_confirm = __( 'Remove all listed pages from their campaigns’ registration selection? They do not contain a WI shortcode.', 'webinar-ignition' );
 	$msg_attached       = __( 'New links created:', 'webinar-ignition' );
-	$msg_skipped        = __( 'Skipped — multiple campaigns on one page (use “Open & link” per row):', 'webinar-ignition' );
+	$msg_skipped        = __( 'Skipped: multiple campaigns on one page (use “Open & link” per row):', 'webinar-ignition' );
 	$msg_unique_pages   = __( 'Unique pages in list:', 'webinar-ignition' );
 	$msg_noop           = __( 'Already linked (stale index row; refreshed only):', 'webinar-ignition' );
 	$msg_detached       = __( 'Detached:', 'webinar-ignition' );
+	$msg_skipped_draft  = __( 'Left alone (draft or not public):', 'webinar-ignition' );
+	$msg_skipped_wi     = __( 'Left alone (created by the wizard):', 'webinar-ignition' );
 	$msg_err            = __( 'Error', 'webinar-ignition' );
 	$msg_net            = __( 'Network error', 'webinar-ignition' );
 	?>
@@ -3158,6 +3713,12 @@ function wi_bulk_sc_campaign_fix_footer_script() {
 					if ( r && r.success ) {
 						var d = r.data || {};
 						var msg = <?php echo wp_json_encode( $msg_detached ); ?> + ' ' + ( d.detached || 0 );
+						if ( d.skipped_draft ) {
+							msg += "\n" + <?php echo wp_json_encode( $msg_skipped_draft ); ?> + ' ' + d.skipped_draft;
+						}
+						if ( d.skipped_wi ) {
+							msg += "\n" + <?php echo wp_json_encode( $msg_skipped_wi ); ?> + ' ' + d.skipped_wi;
+						}
 						if ( d.errors && d.errors.length ) {
 							msg += "\n" + d.errors.join( "\n" );
 						}
@@ -3281,6 +3842,10 @@ function wi_sc_prepend_fallback_no_sc_hint( $content ) {
 	if ( is_admin() && isset( $_GET['action'] ) && in_array( (string) $_GET['action'], array( 'architect', 'elementor' ), true ) ) {
 		return $content;
 	}
+	// Modern Room (live/replay) renders on the reg permalink; no registration shortcode required.
+	if ( function_exists( 'wi_request_is_webinar_room_frontend_surface' ) && wi_request_is_webinar_room_frontend_surface() ) {
+		return $content;
+	}
 	if ( ! is_singular( 'page' ) || ! is_main_query() || ! is_user_logged_in() || ! current_user_can( 'edit_posts' ) ) {
 		return $content;
 	}
@@ -3323,9 +3888,10 @@ function wi_sc_prepend_fallback_no_sc_hint( $content ) {
 		$settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $cid );
 		$edit_url     = (string) get_edit_post_link( $post_id, 'raw' );
 
-		$headline = __( 'WebinarIgnition — Registration fallback has no shortcode', 'webinar-ignition' );
+		$headline = __( 'WebinarIgnition: Registration fallback has no shortcode', 'webinar-ignition' );
 		/* translators: %s: webinar label e.g. "Webinar #3 (Title)" */
 		$description = sprintf(
+			/* translators: %s: webinar name */
 			esc_html__( 'This page is set as the registration fallback for %s, but WI did not find a [wi_webinar_block …] shortcode in the saved page body. If you already added it, click Update in the editor. Otherwise visitors may see an empty layout until the shortcode is present.', 'webinar-ignition' ),
 			'<strong>' . $webinar_lbl . '</strong>'
 		);
@@ -3382,9 +3948,10 @@ function wi_sc_prepend_fallback_no_sc_hint( $content ) {
 					$settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $cid_linked );
 					$edit_url     = (string) get_edit_post_link( $post_id, 'raw' );
 
-					$headline = __( 'WebinarIgnition — Custom registration page has no shortcode', 'webinar-ignition' );
+					$headline = __( 'WebinarIgnition: Custom registration page has no shortcode', 'webinar-ignition' );
 					/* translators: %s: webinar label e.g. "Webinar #18 (Title)" */
 					$description = sprintf(
+						/* translators: %s: webinar name */
 						esc_html__( 'This page is linked to %s as a custom registration page, but WI did not find a [wi_webinar_block …] shortcode in the saved page body (including Classic blocks and common builder fields). If you already added it, click Update in the editor. Otherwise copy the shortcode below into your content.', 'webinar-ignition' ),
 						'<strong>' . $webinar_lbl . '</strong>'
 					);

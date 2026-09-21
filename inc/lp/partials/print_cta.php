@@ -37,6 +37,9 @@ if ( function_exists( 'wi_normalize_cta_smart_quotes' ) ) {
     $cta_content = wi_normalize_cta_smart_quotes( $cta_content );
 }
 $cta_content = stripcslashes( $cta_content );
+// Auto-detect: wrap in iframe when the content carries a generic WP shortcode
+// (e.g. [democracy …]) that has no iframe of its own, so it doesn't reload the room.
+$wi_auto_wrap_iframe = function_exists( 'webinarignition_cta_should_wrap_in_iframe' ) && webinarignition_cta_should_wrap_in_iframe( $cta_content );
 $site_url = get_site_url();
 $statusCheck = new stdClass();
 $statusCheck->switch = 'free';
@@ -80,12 +83,12 @@ $hasFreemiusAdvancedIframe = preg_match( '/\\[advanced_iframe[^>]*src=[\'"]https
 // Check if content contains the specific Freemius checkout iframe tag
 $hasFreemiusIframe = preg_match( '/<iframe[^>]*src\\s*=\\s*[\'"]https:\\/\\/checkout\\.freemius\\.com\\/[^\'"]*[\'"][^>]*>/i', $cta_content );
 if ( $hasFreemiusAdvancedIframe || $hasFreemiusIframe ) {
-    if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
+    if ( class_exists( 'advancediFrame' ) && ('yes' === $cta_iframe || $wi_auto_wrap_iframe) && false === strpos( $cta_content, '[advanced_ifram' ) ) {
         $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
         $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
     }
 } else {
-    if ( class_exists( 'advancediFrame' ) && 'yes' === $cta_iframe && false === strpos( $cta_content, '[advanced_ifram' ) ) {
+    if ( class_exists( 'advancediFrame' ) && ('yes' === $cta_iframe || $wi_auto_wrap_iframe) && false === strpos( $cta_content, '[advanced_ifram' ) ) {
         $cta_content .= webinarignition_get_cta_aiframe_sc( $webinar_id, $cta_index, $cta_iframe_sc );
         $cta_content = apply_filters( 'ai_handle_temp_pages', $cta_content );
     }

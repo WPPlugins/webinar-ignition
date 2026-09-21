@@ -106,6 +106,26 @@ $wi_default_reg_no_sc = get_transient( 'wi_notice_default_reg_no_sc_' . get_curr
 $wi_custom_ty_no_cd_sc = get_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_current_user_id() . '_' . (int) $ID );
 
 ?>
+<?php
+// Free language limit notice.
+if ( function_exists( 'wi_free_language_is_free' ) && wi_free_language_is_free() && is_object( $webinar_data ) ) {
+	$wi_active_lang  = wi_free_language_get_active();
+	$wi_webinar_lang = isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : 'en_US';
+	$wi_webinar_root = wi_free_language_primary( $wi_webinar_lang );
+	$wi_active_root  = wi_free_language_primary( $wi_active_lang );
+	if ( '' !== $wi_webinar_root && '' !== $wi_active_root && $wi_webinar_root !== $wi_active_root ) {
+		$wi_active_name = wi_free_language_get_name( $wi_active_lang );
+		echo '<div class="notice notice-warning" style="margin:12px 0;"><p><strong>' . esc_html__( 'WebinarIgnition', 'webinar-ignition' ) . ':</strong> ';
+		echo sprintf(
+			/* translators: %1$s: active language name, %2$s: webinar language */
+			esc_html__( 'Free: Deine aktive Sprache ist "%1$s". Dieses Webinar ist auf "%2$s" und kann nicht veröffentlicht werden. Wechsle die aktive Sprache in der Übersicht oder upgrade auf Plus.', 'webinar-ignition' ),
+			esc_html( $wi_active_name ),
+			esc_html( wi_free_language_get_name( $wi_webinar_lang ) )
+		);
+		echo '</p></div>';
+	}
+}
+?>
 <?php if ( ! empty( $wi_default_reg_no_sc['invalid_page_id'] ) ) : ?>
 	<div class="notice notice-warning" style="margin:12px 0;">
 		<p>
@@ -126,7 +146,7 @@ $wi_custom_ty_no_cd_sc = get_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_cu
 				echo esc_html(
 					sprintf(
 						/* translators: %d: page ID */
-						__( 'The default registration page (ID %d) has no WebinarIgnition shortcode and cannot be used as the fallback. Default was cleared — pick a page that contains the shortcode (or use a WI-created registration page).', 'webinar-ignition' ),
+						__( 'The default registration page (ID %d) has no WebinarIgnition shortcode and cannot be used as the fallback. Default was cleared. Pick a page that contains the shortcode (or use a WI-created registration page).', 'webinar-ignition' ),
 						$wi_bad
 					)
 				);
@@ -156,7 +176,8 @@ $wi_custom_ty_no_cd_sc = get_transient( 'wi_notice_custom_ty_no_cd_sc_' . get_cu
 			<?php
 			echo esc_html(
 				sprintf(
-					__( 'We switched this webinar back to the default thank-you page. Page "%1$s" (ID %2$d) cannot be used yet — it is missing the countdown shortcode for this webinar.', 'webinar-ignition' ),
+					/* translators: %1$s: thank-you page title, %2$d: page ID */
+					__( 'We switched this webinar back to the default thank-you page. Page "%1$s" (ID %2$d) cannot be used yet. It is missing the countdown shortcode for this webinar.', 'webinar-ignition' ),
 					$wi_ty_notice_page_title ? $wi_ty_notice_page_title : __( 'Untitled', 'webinar-ignition' ),
 					$wi_ty_notice_invalid_id
 				)
@@ -225,8 +246,31 @@ echo esc_html( $wi_header_title );
 
 	</div>
 
-	<div class="appactionz" style="padding-top: 12px;">
-		
+	<div class="appactionz">
+
+		<?php
+		// Live campaigns only: an evergreen webinar has no single start time here.
+		// The countdown sits in the right-aligned action row, grouped with the
+		// status toggle + Save button, mirroring the room header layout.
+		$wi_admin_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown_anchor' )
+			? webinarignition_wi_event_countdown_anchor( $webinar_data, null )
+			: null;
+		if ( ! empty( $wi_admin_countdown_anchor ) ) {
+			echo webinarignition_render_wi_event_countdown( array( //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				'target_unix'   => $wi_admin_countdown_anchor['target'],
+				'server_unix'   => $wi_admin_countdown_anchor['server'],
+				'surface'       => 'admin',
+				'variant'       => 'inline',
+				'precision'     => 'second',
+				'label'         => _x( 'Starts in', 'admin_ui', 'webinar-ignition' ),
+				'elapsed_label' => _x( 'Running for', 'admin_ui', 'webinar-ignition' ),
+				// Only count up while the broadcast is live; in countdown the counter
+				// stops (component renders nothing once the start has passed).
+				'show_elapsed'  => ( 'live' === (string)( $webinar_data->webinar_switch ?? '' ) ),
+			) );
+		}
+		?>
+
 		<label class="toggle-switchy" for="webinar_status" data-size="xl">
 				<input <?php echo ( isset( $webinar_data->webinar_status ) && $webinar_data->webinar_status === 'draft' ) ? '' : 'checked'; ?> type="checkbox" id="webinar_status">
 				<span class="toggle"><span class="switch"></span></span>
@@ -249,6 +293,11 @@ echo esc_html( $wi_header_title );
 	<div class="editItem editItemFirst editSelected" tab="tab1">
 		<i class="icon-home icon-3x"></i>
 		<?php esc_html_e( 'Overview', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Status & links', 'webinar-ignition' ); ?></span>
+	</div>
+
+	<div class="editItem" tab="tabAgent">
+		<i class="icon-comments icon-3x"></i>
+		<?php esc_html_e( 'AI Assistant', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Agent for this webinar', 'webinar-ignition' ); ?></span>
 	</div>
 
 	<div class="editItem" tab="tab9">
@@ -294,8 +343,6 @@ echo esc_html( $wi_header_title );
 		<?php esc_html_e( 'Advanced', 'webinar-ignition' ); ?><span class="wi-tab-label-sub"><?php esc_html_e( 'Extra options', 'webinar-ignition' ); ?></span>
 	</div>
 
-	<br clear="all">
-
 </div>
 <script>
 (function () {
@@ -304,17 +351,6 @@ echo esc_html( $wi_header_title );
 	}
 	window.wiEarlyTabSwitchInit = true;
 	window.wiActiveTab = window.wiActiveTab || 'tab1';
-	try {
-		var wiEarlyParams = new URLSearchParams(window.location.search);
-		var wiEarlyUrlTab = wiEarlyParams.get('wi_tab');
-		var wiEarlyNeedsEditor = wiEarlyUrlTab && /^(tab3|tab5|tab6|tab8)$/.test(wiEarlyUrlTab);
-		if (wiEarlyNeedsEditor && wiEarlyParams.get('wi_editor') !== '1' && !window.wiEditorStackReloadTriggered) {
-			window.wiEditorStackReloadTriggered = true;
-			wiEarlyParams.set('wi_editor', '1');
-			window.location.replace(window.location.pathname + '?' + wiEarlyParams.toString());
-			return;
-		}
-	} catch (wiEarlyEditorErr) {}
 	var wiEarlyPanelTimer = 0;
 	function wiEarlyMarkNav(tabId) {
 		var items = document.querySelectorAll('.editNav .editItem');
@@ -375,12 +411,13 @@ echo esc_html( $wi_header_title );
 		if (!sectionId) {
 			return false;
 		}
-		var head = document.querySelector('[editsection="' + sectionId + '"]');
+		var head = document.querySelector('.editableSectionHeading[editsection="' + sectionId + '"]')
+			|| document.querySelector('.editableSectionHeading[editSection="' + sectionId + '"]');
 		var panel = document.getElementById(sectionId);
 		if (!head || !panel) {
 			return false;
 		}
-		panel.style.display = '';
+		panel.style.display = 'block';
 		head.classList.add('editableSectionHeading_open');
 		var icon = head.querySelector('.toggleIcon');
 		if (icon) {
@@ -389,7 +426,78 @@ echo esc_html( $wi_header_title );
 		}
 		return true;
 	}
+	function wiEarlyToggleSection(head) {
+		if (!head || head.classList.contains('editableSectionHeadingDASH')) {
+			return false;
+		}
+		if (head.classList.contains('wi-edit-toggle--disabled')) {
+			return false;
+		}
+		var sectionId = head.getAttribute('editsection') || head.getAttribute('editSection') || '';
+		if (!sectionId) {
+			return false;
+		}
+		var panel = document.getElementById(sectionId);
+		if (!panel) {
+			return false;
+		}
+		var isOpen = head.classList.contains('editableSectionHeading_open');
+		var icon = head.querySelector('.toggleIcon');
+		if (isOpen) {
+			panel.style.display = 'none';
+			head.classList.remove('editableSectionHeading_open');
+			if (icon) {
+				icon.classList.remove('icon-chevron-up');
+				icon.classList.add('icon-chevron-down');
+			}
+		} else {
+			panel.style.display = 'block';
+			head.classList.add('editableSectionHeading_open');
+			if (icon) {
+				icon.classList.remove('icon-chevron-down');
+				icon.classList.add('icon-chevron-up');
+			}
+			try {
+				if (window.wiStorageUtil && typeof window.wiStorageUtil.set === 'function') {
+					window.wiStorageUtil.set('wi_lastOpenedSection', sectionId);
+				} else {
+					localStorage.setItem('wi_lastOpenedSection', JSON.stringify(sectionId));
+				}
+			} catch (wiEarlySecStoreErr) {}
+			if (panel.querySelector('textarea.wi-lazy-wpeditor') && !panel.querySelector('.wi-editor-loading-hint')) {
+				var wiEarlyHint = document.createElement('p');
+				wiEarlyHint.className = 'wi-editor-loading-hint';
+				wiEarlyHint.style.cssText = 'margin:8px 0;font-size:13px;color:#666;';
+				wiEarlyHint.textContent = 'Editor loading…';
+				panel.insertBefore(wiEarlyHint, panel.firstChild);
+			}
+			if (window.wiSharedEditor && typeof window.wiSharedEditor.initInContainer === 'function') {
+				window.setTimeout(function () { window.wiSharedEditor.initInContainer(sectionId); }, 350);
+			} else if (window.wiInitLazyEditorsIn && window.wiActiveTab) {
+				window.wiInitLazyEditorsIn(window.wiActiveTab);
+			}
+			var userSel = panel.querySelector('.optionSelector.userSelected');
+			if (userSel) {
+				var optSel = panel.querySelector('.optionSelector.optionSelectorSelected');
+				if (optSel) {
+					optSel.click();
+				}
+			}
+		}
+		return true;
+	}
+	window.wiEarlyToggleSection = wiEarlyToggleSection;
 	document.addEventListener('click', function (event) {
+		var head = event.target.closest ? event.target.closest('.editableSectionHeading:not(.editableSectionHeadingDASH)') : null;
+		if (head) {
+			if (window.wiDashboardReady) {
+				return;
+			}
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			wiEarlyToggleSection(head);
+			return;
+		}
 		var item = event.target.closest ? event.target.closest('.editNav .editItem') : null;
 		if (!item) {
 			return;
@@ -432,6 +540,15 @@ echo esc_html( $wi_header_title );
 </script>
 
 <div class="editArea wi-edit-area">
+
+	<?php
+	// P121 P1 (#A1280) — the way back. Rendered before the form and never
+	// hidden itself, so no setting can end up out of reach.
+	if ( function_exists( 'wi_settings_reveal_render_control' ) ) {
+		wi_settings_reveal_render_control( $ID );
+	}
+	?>
+
 	<form id="editApp">
 
 		<input type="text" class="inputField inputFieldNameEdit" name="webinarURLName2" id="webinarURLName2" value="<?php echo esc_attr( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname ); ?>" style="display:none;">
@@ -455,12 +572,13 @@ echo esc_html( $wi_header_title );
 		<?php
 
 
-		require 'app/tab1.php';
-		require 'app/tab2.php';
-		require 'app/tab3.php';
+		require WEBINARIGNITION_PATH . 'UI/app/tab1.php';
+		require 'app/tabAgent.php';
+		require WEBINARIGNITION_PATH . 'UI/app/tab2.php';
+		require WEBINARIGNITION_PATH . 'UI/app/tab3.php';
 		require 'app/tab4.php';
 		require 'app/tab5.php';
-		require 'app/tab6.php';
+		require WEBINARIGNITION_PATH . 'UI/app/tab6.php';
 		require 'app/tab8.php';
 		require 'app/tab9.php';
 

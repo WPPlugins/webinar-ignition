@@ -34,6 +34,9 @@
 			if (!el) {
 				return;
 			}
+			if (wi_data.watch_quota_global && !show_timer && !wi_data.show_admin_orb) {
+				return;
+			}
 			var root = document.getElementById("wi_live_admin_watch_root");
 			if (root) {
 				root.style.display = "block";
@@ -131,6 +134,40 @@
 			return Math.max(0, wiServerRemainBase - Math.floor((Date.now() - wiLastHbAtMs) / 1000));
 		}
 
+		function wiAdminOrbCaptionBucket(secs) {
+			var plan = wi_data.orb_plan || "capped40";
+			var left = parseInt(secs, 10);
+			if (isNaN(left) || left <= 0) {
+				return "zero";
+			}
+			if (left <= 60) {
+				return "last";
+			}
+			if (plan !== "essential" && left <= 300) {
+				return "warn5";
+			}
+			return "early";
+		}
+
+		function wiUpdateAdminOrbCaption(secs) {
+			if (!wi_data.needs_upgrade_style) {
+				return;
+			}
+			var captions = wi_data.orb_captions || {};
+			var ctas = wi_data.orb_ctas || {};
+			var bucket = wiAdminOrbCaptionBucket(secs);
+			var line = captions[bucket] || captions.early || "";
+			var cta = ctas[bucket] || ctas.zero || "Upgrade here";
+			var lineEl = document.getElementById("wi_live_admin_watch_upgrade_line");
+			var ctaEl = document.getElementById("wi_live_admin_watch_upgrade_cta");
+			if (lineEl) {
+				lineEl.textContent = line;
+			}
+			if (ctaEl) {
+				ctaEl.textContent = cta;
+			}
+		}
+
 		if (wi_data.live_watch_tick && wi_data.lead_id && wi_data.heartbeat_nonce && wi_data.ajax_url && webinar_type === "live") {
 			var hbSec = 20;
 			function wiLiveWatchDoHeartbeat() {
@@ -155,6 +192,7 @@
 									tl.html(wiFormatCountdownSeconds(wi_timeover_timeLeft));
 								}
 								wiTimeoverSetCircleDasharrayLive();
+								wiUpdateAdminOrbCaption(wi_timeover_timeLeft);
 							}
 						}
 						if (p && (p.blocked === true || p.blocked === 1)) {
@@ -204,6 +242,7 @@
 				if (capPar) {
 					capPar.style.display = "block";
 				}
+				wiUpdateAdminOrbCaption(wi_timeover_timeLeft);
 			}
 			jQuery(document.body).trigger("wi_start_timeout_countdown");
 			wiTimeoverSetCircleDasharrayLive();
@@ -214,6 +253,7 @@
 					return;
 				}
 				wiAutoCloseDone = true;
+				wiUpdateAdminOrbCaption(0);
 				function wiFinalizeAndReload() {
 					wiLiveWatchFinalize();
 					window.setTimeout(function () {
@@ -235,6 +275,7 @@
 					});
 					return;
 				}
+				// Fallback: finalize + reload so nobody stays in an open room after the cap.
 				wiFinalizeAndReload();
 			}
 
@@ -246,6 +287,7 @@
 				}
 				setRemainingPathColor(wi_timeover_timeLeft);
 				wiTimeoverSetCircleDasharrayLive();
+				wiUpdateAdminOrbCaption(wi_timeover_timeLeft);
 				if (wi_timeover_timeLeft <= 0) {
 					if (liveTimerInterval) {
 						clearInterval(liveTimerInterval);
@@ -258,11 +300,33 @@
 					wiMaybeAutoCloseThenFinalize();
 				}
 			}, 1000);
+		} else if (wi_data.show_admin_orb && webinar_type === "live") {
+			// Quota exhausted / cooldown: still show host orb + upgrade (no auto-close loop).
+			WI_TIME_LIMIT = parseInt(wi_data.time_limit, 10) || 0;
+			wi_timeover_timeLeft = WI_TIME_LIMIT;
+			var rootStatic = document.getElementById("wi_live_admin_watch_root");
+			var mintStatic = document.getElementById("wi_count_down_5_mint");
+			if (rootStatic) {
+				rootStatic.style.display = "block";
+			}
+			if (mintStatic) {
+				mintStatic.style.display = "block";
+			}
+			if (wi_data.needs_upgrade_style) {
+				var capStatic = document.getElementById("wi_live_admin_watch_upgrade_caption_par");
+				if (capStatic) {
+					capStatic.style.display = "block";
+				}
+				wiUpdateAdminOrbCaption(wi_timeover_timeLeft);
+			}
+			jQuery(document.body).trigger("wi_start_timeout_countdown");
+			wiTimeoverSetCircleDasharrayLive();
 		}
 
 		if (
 			(wi_data.is_preview || wi_data.webinar_live_video) &&
-			!(show_timer && webinar_type === "live")
+			!(show_timer && webinar_type === "live") &&
+			!wi_data.watch_quota_global
 		) {
 			WI_TIME_LIMIT = parseInt(wi_data.time_limit, 10) || 0;
 			wi_timeover_timeLeft = WI_TIME_LIMIT;
@@ -281,10 +345,10 @@
 					if (wi_timeover_timeLeft <= 300) {
 						var box = document.getElementById("wi_count_down_5_mint");
 						var rootBox = document.getElementById("wi_live_admin_watch_root");
-						if (rootBox) {
+						if (rootBox && (show_timer || wi_data.show_admin_orb || !wi_data.watch_quota_global)) {
 							rootBox.style.display = "block";
 						}
-						if (box) {
+						if (box && (show_timer || wi_data.show_admin_orb || !wi_data.watch_quota_global)) {
 							box.style.display = "block";
 						}
 					} else {

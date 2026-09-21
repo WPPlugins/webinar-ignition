@@ -447,61 +447,6 @@ if ( ! function_exists( 'wi_lead_identity_find_lead_by_hash_for_campaign' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_lead_identity_repair_hsc_leticia_hash_v2' ) ) {
-	/**
-	 * One-time: HSC — Leticia mail lid must resolve to her lead (app_id 5).
-	 *
-	 * @return void
-	 */
-	function wi_lead_identity_repair_hsc_leticia_hash_v2() {
-		if ( get_option( 'wi_lead_identity_repair_hsc_leticia_hash_v2' ) ) {
-			return;
-		}
-		$app_id      = 5;
-		$target_hash = '219b02e4c08febfd1e721ad6fabe2f0992f37c56';
-		$email       = 'leticiaferreira@sapo.pt';
-		$found       = wi_lead_identity_find_lead_by_email_for_campaign( $app_id, $email );
-		$leticia     = $found['row'];
-		if ( ! is_object( $leticia ) || empty( $leticia->ID ) ) {
-			return;
-		}
-		$occ_found = wi_lead_identity_find_lead_by_hash_for_campaign( $app_id, $target_hash );
-		$occupant  = $occ_found['row'];
-		$occ_eg    = $occ_found['evergreen'];
-		$let_eg    = $found['evergreen'];
-		global $wpdb;
-		if ( is_object( $occupant ) && (int) $occupant->ID === (int) $leticia->ID ) {
-			update_option( 'wi_lead_identity_repair_hsc_leticia_hash_v2', time(), false );
-			return;
-		}
-		if ( is_object( $occupant ) && (int) $occupant->ID !== (int) $leticia->ID ) {
-			$occ_table = wi_lead_identity_leads_table_name( $occ_eg );
-			$occ_email = ! empty( $occupant->email ) ? (string) $occupant->email : '';
-			$new_hash  = sha1( (string) $app_id . $occ_email . (string) $occupant->ID );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->update(
-				$occ_table,
-				array( 'hash_ID' => $new_hash ),
-				array( 'ID' => (int) $occupant->ID ),
-				array( '%s' ),
-				array( '%d' )
-			);
-		}
-		$let_table = wi_lead_identity_leads_table_name( $let_eg );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update(
-			$let_table,
-			array( 'hash_ID' => $target_hash ),
-			array( 'ID' => (int) $leticia->ID ),
-			array( '%s' ),
-			array( '%d' )
-		);
-		update_option( 'wi_lead_identity_repair_hsc_leticia_hash_v2', time(), false );
-	}
-	add_action( 'init', 'wi_lead_identity_repair_hsc_leticia_hash_v2', 2 );
-}
-
-
 if ( ! function_exists( 'wi_lead_hash_alias_upsert' ) ) {
 	/**
 	 * @param int    $app_id      Campaign id.
@@ -534,31 +479,4 @@ if ( ! function_exists( 'wi_lead_hash_alias_upsert' ) ) {
 			array( '%d', '%d', '%s', '%s' )
 		);
 	}
-}
-
-if ( ! function_exists( 'wi_lead_identity_repair_hsc_leticia_hash_v3' ) ) {
-	/**
-	 * One-time: map Leticia mail lid to her lead via hash alias (Sebastian kept hash_ID row).
-	 *
-	 * @return void
-	 */
-	function wi_lead_identity_repair_hsc_leticia_hash_v3() {
-		if ( get_option( 'wi_lead_identity_repair_hsc_leticia_hash_v3' ) ) {
-			return;
-		}
-		if ( ! function_exists( 'wi_lead_identity_find_lead_by_email_for_campaign' ) || ! function_exists( 'wi_lead_hash_alias_upsert' ) ) {
-			return;
-		}
-		$app_id      = 5;
-		$target_hash = '219b02e4c08febfd1e721ad6fabe2f0992f37c56';
-		$email       = 'leticiaferreira@sapo.pt';
-		$found       = wi_lead_identity_find_lead_by_email_for_campaign( $app_id, $email );
-		$leticia     = $found['row'];
-		if ( ! is_object( $leticia ) || empty( $leticia->ID ) ) {
-			return;
-		}
-		wi_lead_hash_alias_upsert( $app_id, (int) $leticia->ID, $target_hash, 'hsc_leticia_mail_lid' );
-		update_option( 'wi_lead_identity_repair_hsc_leticia_hash_v3', time(), false );
-	}
-	add_action( 'init', 'wi_lead_identity_repair_hsc_leticia_hash_v3', 2 );
 }

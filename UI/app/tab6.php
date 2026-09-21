@@ -38,6 +38,13 @@ $input_get = array(
 );
 ?>
     <?php 
+// GB: custom code / CSS / JS and META info are edited in WordPress, Gutenberg
+// or Loco Translate — hide the HC accordions by default (Live + Evergreen).
+// Gated via wi_settings_is_hidden() so the reveal control re-shows them.
+$wi_t6_id = absint( $input_get['id'] );
+$wi_hide_eg_extra = function_exists( 'wi_settings_is_hidden' ) && wi_settings_is_hidden( $wi_t6_id );
+?>
+    <?php 
 webinarignition_display_edit_toggle(
     'edit-sign',
     esc_html__( 'Protected access', 'webinar-ignition' ),
@@ -138,6 +145,27 @@ $date_format_new = ( isset( $webinar_data ) && property_exists( $webinar_data, '
 $date_format = ( isset( $webinar_data ) && property_exists( $webinar_data, 'date_format' ) && $webinar_data->date_format ? $webinar_data->date_format : get_option( 'date_format', 'F j, Y' ) );
 $webinar_locale = ( isset( $webinar_data->webinar_lang ) && !empty( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : determine_locale() );
 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $input_get['id'] );
+// Tobias 2026-09-07: the date/time FORMAT samples (the concrete "Einzelteile") are
+// participant-facing examples, so they render in the WEBINAR language like the preview
+// at the bottom — the surrounding labels (headings, Custom:, Kurz/Lang, Doku) stay in
+// the WP-standard user locale. Switch only around each date_i18n() and restore right
+// after; the WI textdomain is left untouched so no later label flips to the campaign
+// language. Month/weekday names come from the WP core pack (auto-installed since
+// Commit 969cb3c26/b09537520), so a missing pack no longer shows English months.
+$wi_demo_locale = '';
+if ( !empty( $webinar_data->webinar_lang ) && class_exists( 'WebinarignitionManager' ) ) {
+    $wi_demo_locale = WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang );
+}
+$wi_fmt_demo = static function ( $fmt ) use($wi_demo_locale) {
+    if ( '' !== $wi_demo_locale && function_exists( 'switch_to_locale' ) && function_exists( 'restore_previous_locale' ) && get_locale() !== $wi_demo_locale ) {
+        if ( switch_to_locale( $wi_demo_locale ) ) {
+            $wi_out = date_i18n( $fmt );
+            restore_previous_locale();
+            return $wi_out;
+        }
+    }
+    return date_i18n( $fmt );
+};
 if ( $webinar_locale === 'de_DE' ) {
     $date_formats = array(
         __( 'j. F Y', 'webinar-ignition' ),
@@ -153,26 +181,21 @@ if ( $webinar_locale === 'de_DE' ) {
         'd/m/Y'
     );
 }
-// A048: If date_format_custom_new is empty, derive base format from date_format
-// by stripping any leading day-of-week tokens ("l ", "D ", "dddd ", "ddd ").
-if ( '' === $date_format_new && '' !== $date_format ) {
-    $date_format_base = preg_replace( '/^[lD]\\s+/', '', $date_format );
-    $date_format_base = preg_replace( '/^dddd?\\s+/', '', $date_format_base );
-    if ( in_array( $date_format_base, $date_formats, true ) ) {
-        $date_format_new = $date_format_base;
-    } else {
-        // Still no match — fall back to the WP date_format stripped of day tokens.
-        $wp_base = preg_replace( '/^[lD]\\s+/', '', get_option( 'date_format', 'F j, Y' ) );
-        $date_format_new = ( in_array( $wp_base, $date_formats, true ) ? $wp_base : $date_formats[0] );
-    }
+// Radio state for the stored date_format_custom_new (Tobias 2026-09-07):
+// - stored value is one of the presets                -> that preset radio is checked;
+// - any other NON-EMPTY stored value (the __WI_CUSTOM__ sentinel OR a concrete format
+//   such as the creation default "D, j. F Y")         -> the Custom radio is checked,
+//   with the full $date_format shown in the text field and the preview.
+// A stored concrete weekday format must NEVER be forced back onto a base preset: that
+// reset made a webinar created with the short-weekday default lose the weekday again
+// on the next save (the preview still showed "D, …", but the checked radio was the
+// base preset and the save wrote that base).
+// Legacy (A048): empty radio token but a stored $date_format -> keep the stored full
+// format as Custom too (a leading weekday survives); only fall back to the first
+// preset when nothing at all was stored.
+if ( '' === $date_format_new ) {
+    $date_format_new = ( '' !== $date_format ? '__WI_CUSTOM__' : $date_formats[0] );
 }
-// Final safety net: always default to first option so a radio is always checked.
-// A066b: exclude sentinel — it is a valid non-preset value and must not be reset.
-$wi_custom_sentinel_early = '__WI_CUSTOM__';
-if ( '' === $date_format_new || $wi_custom_sentinel_early !== $date_format_new && !in_array( $date_format_new, $date_formats, true ) ) {
-    $date_format_new = $date_formats[0];
-}
-// A066: __WI_CUSTOM__ sentinel — stored in date_format_custom_new when a non-preset format is active.
 $wi_custom_sentinel = '__WI_CUSTOM__';
 $custom = $wi_custom_sentinel === $date_format_new || !in_array( $date_format_new, $date_formats, true );
 $documentation_link_str = esc_html__( 'Documentation on date and time formatting', 'webinar-ignition' );
@@ -183,7 +206,7 @@ foreach ( $date_formats as $format ) {
     if ( !$custom && $date_format_new === $format ) {
         echo " checked='checked'";
     }
-    echo ' /> <span class="date-time-text format-i18n">' . esc_html( date_i18n( $format ) ) . '</span><code>' . esc_html( $format ) . "</code></label><br/><br/>\n";
+    echo ' /> <span class="date-time-text format-i18n">' . esc_html( $wi_fmt_demo( $format ) ) . '</span> <code>' . esc_html( $format ) . "</code></label><br/><br/>\n";
 }
 // Custom radio with sentinel value — checked when saved format is not a preset.
 echo "\t<label><input type='radio' name='date_format_custom_new' id='wi_date_format_custom_radio_new' value='" . esc_attr( $wi_custom_sentinel ) . "'";
@@ -209,8 +232,8 @@ echo esc_attr( wp_timezone_string() );
 			<?php 
 // A066: Tag-Button — replaces the old wi_show_day checkbox.
 // On click, once prepends D/l to Custom string, selects Custom radio, refreshes preview.
-$day_short_label = esc_html( date_i18n( 'D' ) );
-$day_long_label = esc_html( date_i18n( 'l' ) );
+$day_short_label = esc_html( $wi_fmt_demo( 'D' ) );
+$day_long_label = esc_html( $wi_fmt_demo( 'l' ) );
 ?>
 			<div id="wi_show_day_wrap" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
 				<button type="button" id="wi_add_day_btn" class="button button-secondary" style="font-size:12px; padding:2px 10px; height:auto;">
@@ -225,7 +248,7 @@ printf(
 				<div id="wi_day_string_input" style="display:inline-flex; gap:8px;">
 					<label style="font-size:12px;">
 						<input type="radio" name="day_string" value="D" data-string="<?php 
-echo esc_attr( date_i18n( 'D' ) );
+echo esc_attr( $wi_fmt_demo( 'D' ) );
 ?>" <?php 
 checked( 'D' === $day_string, true, true );
 ?>>
@@ -235,7 +258,7 @@ esc_html_e( 'Short', 'webinar-ignition' );
 					</label>
 					<label style="font-size:12px;">
 						<input type="radio" name="day_string" value="l" data-string="<?php 
-echo esc_attr( date_i18n( 'l' ) );
+echo esc_attr( $wi_fmt_demo( 'l' ) );
 ?>" <?php 
 checked( 'l' === $day_string, true, true );
 ?>>
@@ -249,7 +272,7 @@ esc_html_e( 'Long', 'webinar-ignition' );
 			<?php 
 // Hidden legacy radio kept for backward compat with JS that reads name="date_format".
 echo '<span style="display:none;"><input type="radio" checked name="date_format" id="date_format_custom_radio" value="' . esc_attr( $date_format ) . '" /></span>';
-echo '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="date_format_preview" class="formatPreview">' . esc_html( date_i18n( $date_format ) ) . '</span>' . "<span class='spinner'></span></p>\n";
+echo '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="date_format_preview" class="formatPreview">' . esc_html( $wi_fmt_demo( $date_format ) ) . '</span>' . "<span class='spinner'></span></p>\n";
 echo "\t<p class='date-time-doc'>" . '<a href="https://wordpress.org/support/article/formatting-date-and-time/" target="_blank" title="' . esc_attr( $documentation_link_str ) . '">' . esc_attr( $documentation_link_str ) . '</a>' . "</p>\n";
 echo "\t<p class='date-time-doc'>" . '<a href="https://webinarignition.tawk.help/article/add-language-to-webinarignition" title="' . esc_attr( $add_language_link_str ) . '" target="_blank">' . esc_attr( $add_language_link_str ) . '</a>' . "</p>\n";
 ?>
@@ -280,11 +303,11 @@ foreach ( $time_formats as $format ) {
         echo " checked='checked'";
         $custom = false;
     }
-    echo ' /> <span class="date-time-text format-i18n">' . esc_html( date_i18n( $format ) ) . '</span><code>' . esc_html( $format ) . "</code></label><br/><br/>\n";
+    echo ' /> <span class="date-time-text format-i18n">' . esc_html( $wi_fmt_demo( $format ) ) . '</span> <code>' . esc_html( $format ) . "</code></label><br/><br/>\n";
 }
 echo '<label><input type="radio" name="time_format" id="time_format_custom_radio" value="' . esc_attr( $time_format ) . '"';
 checked( $custom );
-echo '/> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span><input type="text" name="time_format_custom" id="time_format_custom" value="' . esc_attr( $time_format ) . '" class="float-right small-text" /></label>' . '<br/><br/>' . '<p class="inputTitleHelp" style="padding:0 0 10px;">' . esc_html__( 'Participants will see dates and times in this format on registration, thank-you, and emails.', 'webinar-ignition' ) . '</p>' . '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="time_format_preview" class="formatPreview">' . esc_html( date_i18n( $time_format ) ) . '</span>' . "<span class='spinner'></span>\n" . '</p>';
+echo '/> <span class="date-time-text date-time-custom-text">' . esc_html__( 'Custom:', 'webinar-ignition' ) . '</span><input type="text" name="time_format_custom" id="time_format_custom" value="' . esc_attr( $time_format ) . '" class="float-right small-text" /></label>' . '<br/><br/>' . '<p class="inputTitleHelp" style="padding:0 0 10px;">' . esc_html__( 'Participants will see dates and times in this format on registration, thank-you, and emails.', 'webinar-ignition' ) . '</p>' . '<p><strong>' . esc_html__( 'Preview:', 'webinar-ignition' ) . '</strong> <span id="time_format_preview" class="formatPreview">' . esc_html( $wi_fmt_demo( $time_format ) ) . '</span>' . "<span class='spinner'></span>\n" . '</p>';
 ?>
 		</div>
 		<br clear="left">
@@ -301,7 +324,7 @@ echo esc_html__( 'Participant times use each visitor\'s local timezone on regist
 </div>
 
 <?php 
-if ( !webinarignition_is_auto( $webinar_data ) ) {
+if ( !$wi_hide_eg_extra && !webinarignition_is_auto( $webinar_data ) ) {
     webinarignition_display_edit_toggle(
         'edit-sign',
         esc_html__( 'Raw Optin Form Code -- 3rd Party Integration', 'webinar-ignition' ),
@@ -311,32 +334,35 @@ if ( !webinarignition_is_auto( $webinar_data ) ) {
 }
 ?>
 
+<?php 
+if ( !$wi_hide_eg_extra ) {
+    ?>
 <div id="we_edit_raw_optin" class="we_edit_area">
 
 	<div class="editSection">
 
 		<div class="inputTitle">
 			<div class="inputTitleCopy"><?php 
-esc_html_e( 'Raw Optin Code', 'webinar-ignition' );
-?></div>
+    esc_html_e( 'Raw Optin Code', 'webinar-ignition' );
+    ?></div>
 			<div class="inputTitleHelp"><?php 
-esc_html_e( 'Integrate this page into a 3rd party page...', 'webinar-ignition' );
-?></div>
+    esc_html_e( 'Integrate this page into a 3rd party page...', 'webinar-ignition' );
+    ?></div>
 		</div>
 
 		<div class="inputSection">
 
 			<?php 
-$raw_forms = esc_html__( 'Full Name: ', 'webinar-ignition' ) . ' <input type="text" name="name"><br>' . esc_html__( 'Best Email: ', 'webinar-ignition' ) . ' <input type="text" name="email"><br>
+    $raw_forms = esc_html__( 'Full Name: ', 'webinar-ignition' ) . ' <input type="text" name="name"><br>' . esc_html__( 'Best Email: ', 'webinar-ignition' ) . ' <input type="text" name="email"><br>
                                                      <input type="hidden" name="campaignID" value="' . $input_get['id'] . '" >
                                                      <input type="submit" value="' . esc_html__( 'Register For Webinar', 'webinar-ignition' ) . '">';
-$raw_ar_code = '<form action="' . WEBINARIGNITION_URL . 'inc/lp/posted.php" method="post">' . $raw_forms . '</form>';
-?>
+    $raw_ar_code = '<form action="' . WEBINARIGNITION_URL . 'inc/lp/posted.php" method="post">' . $raw_forms . '</form>';
+    ?>
 
 			<textarea name="raw_optin_code" id="raw_optin_code" class="inputTextarea elem">
 				<?php 
-echo wp_kses_post( $raw_ar_code );
-?>
+    echo wp_kses_post( $raw_ar_code );
+    ?>
 			</textarea>
 
 		</div>
@@ -345,185 +371,209 @@ echo wp_kses_post( $raw_ar_code );
 	</div>
 
 	<?php 
-webinarignition_display_info( esc_html__( 'Note: Raw Optin Code', 'webinar-ignition' ), __( 'This code can be used to integrate with other landing pages like OptimizePress, ListEruption, etc. <br><br>	When someone enters the form they get added to the webinar here, if you have sendgrid connected, they get an email and added to your sendgrid list. If you have an AR connected, they will also be added to the AR you setup.<br><br><b>** Note: Only <u>NAME & EMAIL</u> Are sent Over ** Your optin code must not require other fields to work properly or this may not work...</b>', 'webinar-ignition' ) );
-?>
-
+    webinarignition_display_info( esc_html__( 'Note: Raw Optin Code', 'webinar-ignition' ), __( 'This code can be used to integrate with other landing pages like OptimizePress, ListEruption, etc. <br><br>	When someone enters the form they get added to the webinar here, if you have sendgrid connected, they get an email and added to your sendgrid list. If you have an AR connected, they will also be added to the AR you setup.<br><br><b>** Note: Only <u>NAME & EMAIL</u> Are sent Over ** Your optin code must not require other fields to work properly or this may not work...</b>', 'webinar-ignition' ) );
+    ?>
 </div>
+<?php 
+}
+?>
 
 
 <?php 
-webinarignition_display_edit_toggle(
-    'cog',
-    esc_html__( 'Registration Page Settings (JS / CSS) ', 'webinar-ignition' ),
-    'we_edit_custom_lp',
-    esc_html__( 'You can add custom Javascript OR CSS For Your Landing Page...', 'webinar-ignition' )
-);
-?>
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'cog',
+        esc_html__( 'Registration Page Settings (JS / CSS) ', 'webinar-ignition' ),
+        'we_edit_custom_lp',
+        esc_html__( 'You can add custom Javascript OR CSS For Your Landing Page...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_custom_lp" class="we_edit_area">
 	<?php 
-include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
-echo '</div>';
-webinarignition_display_edit_toggle(
-    'info-sign',
-    esc_html__( 'META Info - THANK YOU PAGE', 'webinar-ignition' ),
-    'we_edit_lp_meta_info2',
-    esc_html__( 'Custom Meta Information for your thank you page (will fall back to landing page meta info)...', 'webinar-ignition' )
-);
-?>
+    include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+    echo '</div>';
+}
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'info-sign',
+        esc_html__( 'META Info - THANK YOU PAGE', 'webinar-ignition' ),
+        'we_edit_lp_meta_info2',
+        esc_html__( 'Custom Meta Information for your thank you page (will fall back to landing page meta info)...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_lp_meta_info2" class="we_edit_area">
 
 	<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->meta_site_title_ty,
-    esc_html__( 'Site Title', 'webinar-ignition' ),
-    'meta_site_title_ty',
-    esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
-    esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->meta_desc_ty,
-    esc_html__( 'Site Description', 'webinar-ignition' ),
-    'meta_desc_ty',
-    esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
-);
-?>
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->meta_site_title_ty,
+        esc_html__( 'Site Title', 'webinar-ignition' ),
+        'meta_site_title_ty',
+        esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
+        esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->meta_desc_ty,
+        esc_html__( 'Site Description', 'webinar-ignition' ),
+        'meta_desc_ty',
+        esc_html__( 'This is the META Description', 'webinar-ignition' ),
+        esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
+    );
+    ?>
 
 </div>
+<?php 
+}
+?>
 
 <?php 
-webinarignition_display_edit_toggle(
-    'cog',
-    esc_html__( 'Custom Thank You Page Settings (JS / CSS) ', 'webinar-ignition' ),
-    'we_edit_custom_ty',
-    esc_html__( 'Edit your custom Javascript OR CSS for your thank you page...', 'webinar-ignition' )
-);
-?>
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'cog',
+        esc_html__( 'Custom Thank You Page Settings (JS / CSS) ', 'webinar-ignition' ),
+        'we_edit_custom_ty',
+        esc_html__( 'Edit your custom Javascript OR CSS for your thank you page...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_custom_ty" class="we_edit_area">
 	<?php 
-include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
-echo '</div>';
-webinarignition_display_edit_toggle(
-    'info-sign',
-    esc_html__( 'META Info - WEBINAR PAGE', 'webinar-ignition' ),
-    'we_edit_lp_meta_info3',
-    esc_html__( 'Custom Meta Information for your webinar page (will fall back to landing page meta info)...', 'webinar-ignition' )
-);
-?>
+    include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+    echo '</div>';
+}
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'info-sign',
+        esc_html__( 'META Info - WEBINAR PAGE', 'webinar-ignition' ),
+        'we_edit_lp_meta_info3',
+        esc_html__( 'Custom Meta Information for your webinar page (will fall back to landing page meta info)...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_lp_meta_info3" class="we_edit_area">
 
 	<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->meta_site_title_webinar,
-    esc_html__( 'Site Title', 'webinar-ignition' ),
-    'meta_site_title_webinar',
-    esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
-    esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    $webinar_data->meta_desc_webinar,
-    esc_html__( 'Site Description', 'webinar-ignition' ),
-    'meta_desc_webinar',
-    esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
-);
-?>
-
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->meta_site_title_webinar,
+        esc_html__( 'Site Title', 'webinar-ignition' ),
+        'meta_site_title_webinar',
+        esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
+        esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        $webinar_data->meta_desc_webinar,
+        esc_html__( 'Site Description', 'webinar-ignition' ),
+        'meta_desc_webinar',
+        esc_html__( 'This is the META Description', 'webinar-ignition' ),
+        esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
+    );
+    ?>
 </div>
+<?php 
+}
+?>
 
 <?php 
-webinarignition_display_edit_toggle(
-    'cog',
-    esc_html__( 'Custom Webinar Page Settings (JS / CSS) ', 'webinar-ignition' ),
-    'we_edit_custom_webinar',
-    esc_html__( 'Edit custom Javascript OR CSS for your webinar page...', 'webinar-ignition' )
-);
-?>
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'cog',
+        esc_html__( 'Custom Webinar Page Settings (JS / CSS) ', 'webinar-ignition' ),
+        'we_edit_custom_webinar',
+        esc_html__( 'Edit custom Javascript OR CSS for your webinar page...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_custom_webinar" class="we_edit_area">
 	<?php 
-include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
-echo '</div>';
-webinarignition_display_edit_toggle(
-    'info-sign',
-    esc_html__( 'META Info - REPLAY PAGE', 'webinar-ignition' ),
-    'we_edit_lp_meta_info32',
-    esc_html__( 'Custom Meta Information for your replay page (will fall back to landing page meta info)...', 'webinar-ignition' )
-);
-?>
+    include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+    echo '</div>';
+}
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'info-sign',
+        esc_html__( 'META Info - REPLAY PAGE', 'webinar-ignition' ),
+        'we_edit_lp_meta_info32',
+        esc_html__( 'Custom Meta Information for your replay page (will fall back to landing page meta info)...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_lp_meta_info32" class="we_edit_area">
 
 	<?php 
-webinarignition_display_field(
-    $input_get['id'],
-    ( isset( $webinar_data->meta_site_title_replay ) ? $webinar_data->meta_site_title_replay : '' ),
-    esc_html__( 'Site Title', 'webinar-ignition' ),
-    'meta_site_title_replay',
-    esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
-    esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
-);
-webinarignition_display_field(
-    $input_get['id'],
-    ( isset( $webinar_data->meta_desc_replay ) ? $webinar_data->meta_desc_replay : '' ),
-    esc_html__( 'Site Description', 'webinar-ignition' ),
-    'meta_desc_replay',
-    esc_html__( 'This is the META Description', 'webinar-ignition' ),
-    esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
-);
-?>
-
+    webinarignition_display_field(
+        $input_get['id'],
+        ( isset( $webinar_data->meta_site_title_replay ) ? $webinar_data->meta_site_title_replay : '' ),
+        esc_html__( 'Site Title', 'webinar-ignition' ),
+        'meta_site_title_replay',
+        esc_html__( 'This is the META Site Title', 'webinar-ignition' ),
+        esc_html__( 'Ex: Awesome Webinar Training', 'webinar-ignition' )
+    );
+    webinarignition_display_field(
+        $input_get['id'],
+        ( isset( $webinar_data->meta_desc_replay ) ? $webinar_data->meta_desc_replay : '' ),
+        esc_html__( 'Site Description', 'webinar-ignition' ),
+        'meta_desc_replay',
+        esc_html__( 'This is the META Description', 'webinar-ignition' ),
+        esc_html__( 'e.g. Key takeaways...', 'webinar-ignition' )
+    );
+    ?>
 </div>
+<?php 
+}
+?>
 
 <?php 
-webinarignition_display_edit_toggle(
-    'cog',
-    esc_html__( 'Custom Replay Page Settings (JS / CSS) ', 'webinar-ignition' ),
-    'we_edit_custom_replay',
-    esc_html__( 'Edit your custom Javascript OR CSS for your replay page...', 'webinar-ignition' )
-);
-?>
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'cog',
+        esc_html__( 'Custom Replay Page Settings (JS / CSS) ', 'webinar-ignition' ),
+        'we_edit_custom_replay',
+        esc_html__( 'Edit your custom Javascript OR CSS for your replay page...', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_edit_custom_replay" class="we_edit_area">
 	<?php 
-include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
-echo '</div>';
-webinarignition_display_edit_toggle(
-    'cog',
-    esc_html__( 'Webinar Settings', 'webinar-ignition' ),
-    'we_footer_code',
-    esc_html__( 'Global Webinar Settings', 'webinar-ignition' )
-);
-?>
+    include WEBINARIGNITION_PATH . 'templates/notices/pro-notice.php';
+    echo '</div>';
+}
+if ( !$wi_hide_eg_extra ) {
+    webinarignition_display_edit_toggle(
+        'cog',
+        esc_html__( 'Webinar Settings', 'webinar-ignition' ),
+        'we_footer_code',
+        esc_html__( 'Global Webinar Settings', 'webinar-ignition' )
+    );
+    ?>
 
 <div id="we_footer_code" class="we_edit_area">
 	<?php 
-webinarignition_display_textarea(
-    $input_get['id'],
-    ( isset( $webinar_data->footer_code ) ? $webinar_data->footer_code : '' ),
-    esc_html__( 'Footer Code', 'webinar-ignition' ),
-    'footer_code',
-    esc_html__( 'Adds custom code at the end of the body tag.', 'webinar-ignition' ),
-    ''
-);
-webinarignition_display_textarea(
-    $input_get['id'],
-    ( isset( $webinar_data->footer_code_ty ) ? $webinar_data->footer_code_ty : '' ),
-    esc_html__( 'Footer Code on Thank You page', 'webinar-ignition' ),
-    'footer_code_ty',
-    esc_html__( 'Adds custom code at the end of the body tag only to the thank you page.', 'webinar-ignition' ),
-    ''
-);
-?>
+    webinarignition_display_textarea(
+        $input_get['id'],
+        ( isset( $webinar_data->footer_code ) ? $webinar_data->footer_code : '' ),
+        esc_html__( 'Footer Code', 'webinar-ignition' ),
+        'footer_code',
+        esc_html__( 'Adds custom code at the end of the body tag.', 'webinar-ignition' ),
+        ''
+    );
+    webinarignition_display_textarea(
+        $input_get['id'],
+        ( isset( $webinar_data->footer_code_ty ) ? $webinar_data->footer_code_ty : '' ),
+        esc_html__( 'Footer Code on Thank You page', 'webinar-ignition' ),
+        'footer_code_ty',
+        esc_html__( 'Adds custom code at the end of the body tag only to the thank you page.', 'webinar-ignition' ),
+        ''
+    );
+    ?>
 </div>
+<?php 
+}
+?>
 
 <?php 
 webinarignition_display_edit_toggle(
@@ -557,14 +607,14 @@ webinarignition_display_field(
     ( !empty( $webinar_data->asset_guard_allowed_plugins ) ? $webinar_data->asset_guard_allowed_plugins : '' ),
     esc_html__( 'Allowed Plugin Scripts in Webinar Room', 'webinar-ignition' ),
     'asset_guard_allowed_plugins',
-    esc_html__( 'Third-party scripts are always blocked in the live webinar room and replay. Enter comma-separated handle prefixes of plugins that should remain active. WI core + WordPress core are always allowed.', 'webinar-ignition' ),
-    esc_html__( 'Ex. woocommerce, elementor, custom-plugin', 'webinar-ignition' )
+    esc_html__( 'Third-party scripts are always blocked in the live webinar room and replay. Enter comma-separated plugin folder slugs or script handle prefixes to allow. The picker uses folder slugs; many plugins enqueue shorter handles (e.g. chaty for chaty-pro). WI core + WordPress core are always allowed.', 'webinar-ignition' ),
+    esc_html__( 'Ex. chaty-pro, tawkto-live-chat, woocommerce, elementor', 'webinar-ignition' )
 );
 ?>
 	<div class="editSection wi-asset-guard-plugin-picker">
 		<div class="inputTitle">
 			<div class="inputTitleCopy"><?php 
-esc_html_e( 'Active Plugins — click to allow', 'webinar-ignition' );
+esc_html_e( 'Active Plugins: click to allow', 'webinar-ignition' );
 ?></div>
 		</div>
 		<div class="inputSection">
@@ -727,11 +777,5 @@ webinarignition_display_textarea(
 );
 ?>
 	</div>
-
-<div class="bottomSaveArea">
-	<a href="#" class="blue-btn-44 btn saveIt" style="color:#FFF;"><i class="icon-save"></i> <?php 
-esc_html_e( 'Save & Update', 'webinar-ignition' );
-?></a>
-</div>
 
 </div>

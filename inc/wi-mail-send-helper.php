@@ -10,6 +10,114 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Decode HTML entities in wp_mail() subjects before SMTP plugins log the send.
+ *
+ * @param array<string,mixed> $atts wp_mail arguments.
+ * @return array<string,mixed>
+ */
+function wi_mail_wp_mail_plain_subject( $atts ) {
+	if ( ! is_array( $atts ) || empty( $atts['subject'] ) || ! function_exists( 'wi_mail_plain_mail_text' ) ) {
+		return $atts;
+	}
+	$atts['subject'] = wi_mail_plain_mail_text( $atts['subject'] );
+	return $atts;
+}
+add_filter( 'wp_mail', 'wi_mail_wp_mail_plain_subject', 1 );
+
+/**
+ * Decode subject on PHPMailer before FluentSMTP logs the send.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer instance.
+ */
+function wi_mail_phpmailer_plain_subject( $phpmailer ) {
+	if ( ! is_object( $phpmailer ) || empty( $phpmailer->Subject ) || ! function_exists( 'wi_mail_plain_mail_text' ) ) {
+		return;
+	}
+	$phpmailer->Subject = wi_mail_plain_mail_text( $phpmailer->Subject );
+}
+add_action( 'phpmailer_init', 'wi_mail_phpmailer_plain_subject', PHP_INT_MAX );
+
+/**
+ * Drop false / empty / non-file attachment paths (e.g. generate_ics_file() === false).
+ *
+ * @param mixed $attachments Paths from callers.
+ * @return string[] Existing readable file paths only.
+ */
+function wi_mail_sanitize_attachments( $attachments ) {
+	if ( empty( $attachments ) ) {
+		return array();
+	}
+	if ( ! is_array( $attachments ) ) {
+		$attachments = array( $attachments );
+	}
+	$out = array();
+	foreach ( $attachments as $path ) {
+		if ( ! is_string( $path ) || '' === $path ) {
+			continue;
+		}
+		if ( ! is_file( $path ) ) {
+			continue;
+		}
+		$out[] = $path;
+	}
+	return $out;
+}
+
+/**
+ * Ensure wp_mail never receives [false] / empty ICS paths (PHPMailer would fail the send).
+ *
+ * @param array<string,mixed> $atts wp_mail arguments.
+ * @return array<string,mixed>
+ */
+function wi_mail_wp_mail_sanitize_attachments( $atts ) {
+	if ( ! is_array( $atts ) || ! isset( $atts['attachments'] ) ) {
+		return $atts;
+	}
+	$atts['attachments'] = wi_mail_sanitize_attachments( $atts['attachments'] );
+	return $atts;
+}
+add_filter( 'wp_mail', 'wi_mail_wp_mail_sanitize_attachments', 2 );
+
+/**
+ * Send a HTML mail with native emoji glyphs (no s.w.org <img> rewrite).
+ *
+ * WordPress hangs wp_staticize_emoji_for_email on wp_mail and turns every emoji in a
+ * text/html message into an external s.w.org CDN <img> — a foreign request, a CDN
+ * dependency, a GDPR/deliverability concern. WebinarIgnition participant mails want the
+ * OS-native glyph instead. Because we must not change how other plugins' mail renders,
+ * we do NOT remove the filter site-wide — we lift it only around our own send and put
+ * it straight back.
+ *
+ * If the site owner already switched emoji images off anywhere (wi_disable_emoji_images),
+ * wi_emoji_guard_sitewide() has removed the filter already; the has_filter() guard then
+ * skips both remove and add, so this never re-adds what the opt-in took away.
+ *
+ * Plain-text mail is untouched in effect: wp_staticize_emoji_for_email only rewrites a
+ * text/html body, so for a non-HTML send this is a harmless no-op.
+ *
+ * @param string|string[] $to          Recipient(s).
+ * @param string          $subject     Subject.
+ * @param string          $message     HTML body.
+ * @param string|string[] $headers     Headers.
+ * @param string[]        $attachments Attachment paths.
+ * @return bool                        wp_mail result.
+ */
+function wi_mail_send_keep_native_emoji( $to, $subject, $message, $headers = '', $attachments = array() ) {
+	$had_filter = has_filter( 'wp_mail', 'wp_staticize_emoji_for_email' );
+	if ( $had_filter ) {
+		remove_filter( 'wp_mail', 'wp_staticize_emoji_for_email', 10 );
+	}
+
+	try {
+		return wp_mail( $to, $subject, $message, $headers, $attachments );
+	} finally {
+		if ( $had_filter ) {
+			add_filter( 'wp_mail', 'wp_staticize_emoji_for_email', 10, 1 );
+		}
+	}
+}
+
+/**
  * Send mail and update lead delivery columns when lead_id is set.
  *
  * @param int          $lead_id    Lead row ID (0 = no lead tracking).
@@ -39,7 +147,7 @@ function wi_mail_wp_send_tracked( $lead_id, $lead_table, $mail_type, $to, $subje
 		wi_mail_track_send( $lead_id, $lead_table, $mail_type );
 	}
 
-	$subject = trim( (string) $subject );
+	$subject = function_exists( 'wi_mail_plain_mail_text' ) ? wi_mail_plain_mail_text( $subject ) : trim( (string) $subject );
 	$message = (string) $message;
 	if ( '' === $subject ) {
 		$subject = ( false !== strpos( (string) $mail_type, 'notif_' ) )
@@ -51,9 +159,8 @@ function wi_mail_wp_send_tracked( $lead_id, $lead_table, $mail_type, $to, $subje
 		$message = '<p>' . esc_html__( 'You are registered for the webinar. Please keep this email for your webinar details and calendar attachment.', 'webinar-ignition' ) . '</p>' . $message;
 	}
 
-	$ok = empty( $attachments )
-		? wp_mail( $to, $subject, $message, $headers )
-		: wp_mail( $to, $subject, $message, $headers, $attachments );
+	$attachments = wi_mail_sanitize_attachments( $attachments );
+	$ok          = wi_mail_send_keep_native_emoji( $to, $subject, $message, $headers, $attachments );
 
 	if ( function_exists( 'wi_mail_health_record_send_result' ) ) {
 		wi_mail_health_record_send_result( $ok );
@@ -451,6 +558,32 @@ function wi_mail_resolve_effective_from() {
 }
 
 /**
+ * Notice data when an active mail delivery plugin forces the From identity.
+ *
+ * @return array{label:string,settings_url:string,force_name:bool,force_email:bool}|null Null when nothing forces the sender.
+ */
+function wi_mail_effective_from_override_notice() {
+	$delivery = wi_mail_read_delivery_connection_identity();
+	if ( ! is_array( $delivery ) ) {
+		return null;
+	}
+	$force_email = ! empty( $delivery['forced_email'] ) && '' !== sanitize_email( (string) ( $delivery['email'] ?? '' ) );
+	$force_name  = ! empty( $delivery['forced_name'] ) && '' !== trim( (string) ( $delivery['name'] ?? '' ) );
+	if ( ! $force_email && ! $force_name ) {
+		return null;
+	}
+	$plugin = function_exists( 'wi_preflight_detect_mail_delivery_plugin' ) ? wi_preflight_detect_mail_delivery_plugin() : array();
+	$label  = ( is_array( $plugin ) && ! empty( $plugin['label'] ) ) ? (string) $plugin['label'] : __( 'A mail plugin', 'webinar-ignition' );
+	$url    = ( is_array( $plugin ) && ! empty( $plugin['settings_url'] ) ) ? (string) $plugin['settings_url'] : '';
+	return array(
+		'label'        => $label,
+		'settings_url' => $url,
+		'force_name'   => $force_name,
+		'force_email'  => $force_email,
+	);
+}
+
+/**
  * Identity fingerprint for drift detection: effective From email only (matches "Currently sending as").
  *
  * @return string
@@ -631,6 +764,33 @@ function wi_mail_notif_tally_add( $campaign_id, $num, $ok, $error = '' ) {
 }
 
 /**
+ * Record what one send pass deliberately left out (#A1463).
+ *
+ * The send loop is the only place that knows why a registrant was passed over: bounced,
+ * unreachable, paused by the draft hold, or unsubscribed. Counting it there and carrying the
+ * number in the wave tally keeps the guard from mistaking a deliberate omission for a loss —
+ * and costs one option write per pass instead of one per recipient.
+ *
+ * @param int  $campaign_id     Campaign ID.
+ * @param int  $num             Slot 1-5.
+ * @param int  $skipped         Recipients deliberately left out in this pass.
+ * @param bool $stopped_at_live Reminder #3 stopped because the webinar had started.
+ */
+function wi_mail_notif_tally_note_pass( $campaign_id, $num, $skipped, $stopped_at_live = false ) {
+	$key = wi_mail_notif_tally_option_key( $campaign_id, $num );
+	$row = get_option( $key, array() );
+	if ( ! is_array( $row ) ) {
+		$row = array();
+	}
+	$row['skipped']  = ( isset( $row['skipped'] ) ? (int) $row['skipped'] : 0 ) + max( 0, (int) $skipped );
+	$row['measured'] = 1;
+	if ( $stopped_at_live ) {
+		$row['stopped_at_live'] = 1;
+	}
+	update_option( $key, $row, false );
+}
+
+/**
  * Canonical live schedule fingerprint for per-lead mail dedup.
  *
  * @param object $webinar_data Campaign data.
@@ -714,6 +874,131 @@ function wi_mail_lead_live_mark_sent( $campaign_id, $lead_id, $mail_key, $finger
 	update_option( wi_mail_lead_live_sent_option_key( $campaign_id, $lead_id, $mail_key ), $fingerprint, false );
 }
 
+/**
+ * Short (5-min) per-lead mail window, durable across cache flushes.
+ *
+ * #B1-R2: on a same-email re-registration the lead row is reused (stable ID) instead of being
+ * re-inserted, so the option-backed per-lead marks below survive unchanged and would permanently
+ * suppress the live signup + admin notice on every later pass. The rearm on the reuse branch
+ * clears those PERMANENT marks so the channel flow fires them again like a new lead — and this
+ * short window is what keeps a rapid double-submit from sending the mail twice in the gap.
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ * @return string
+ */
+function wi_mail_lead_live_short_key( $campaign_id, $lead_id, $mail_key ) {
+	return 'wi_lmshort_' . absint( $campaign_id ) . '_' . absint( $lead_id ) . '_' . sanitize_key( (string) $mail_key );
+}
+
+/**
+ * Whether a mail with this key was just sent (within the short window) for this lead.
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ * @return bool
+ */
+function wi_mail_lead_live_short_is_blocked( $campaign_id, $lead_id, $mail_key ) {
+	if ( ! function_exists( 'wi_durable_mark_get' ) ) {
+		return false;
+	}
+	return (bool) wi_durable_mark_get( wi_mail_lead_live_short_key( $campaign_id, $lead_id, $mail_key ) );
+}
+
+/**
+ * Open the short window (call before/at the send so a concurrent double-submit is blocked).
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ */
+function wi_mail_lead_live_short_mark( $campaign_id, $lead_id, $mail_key ) {
+	if ( ! function_exists( 'wi_durable_mark_set' ) ) {
+		return;
+	}
+	wi_durable_mark_set( wi_mail_lead_live_short_key( $campaign_id, $lead_id, $mail_key ), 1, 5 * MINUTE_IN_SECONDS );
+}
+
+/**
+ * Close the short window again (call when the send actually failed, so a retry can send).
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $lead_id     Lead ID.
+ * @param string $mail_key    Short mail key.
+ */
+function wi_mail_lead_live_short_clear( $campaign_id, $lead_id, $mail_key ) {
+	if ( ! function_exists( 'wi_durable_mark_delete' ) ) {
+		return;
+	}
+	wi_durable_mark_delete( wi_mail_lead_live_short_key( $campaign_id, $lead_id, $mail_key ) );
+}
+
+/**
+ * Re-arm the per-lead mail dedup marks for a same-email re-registration (lead reuse).
+ *
+ * The marks cleared here are exactly the permanent option rows that otherwise keep the live
+ * signup ('registration'), the admin notice ('admin_notice_live'/'admin_notice_eg') and the
+ * evergreen confirmation ('registration_eg') silent forever once the lead ID becomes stable
+ * under B1 reuse. Clearing them — only for THIS campaign + THIS lead — lets the channel flow
+ * that runs right after the reuse branch fire those mails again, as if the lead were new. The
+ * 15-min 'wi_eg_signup_sent_{lead_id}' transient (the second evergreen guard) is dropped too,
+ * so a later re-registration — even on the same slot, where the 'registration_eg' fingerprint
+ * is unchanged — gets its confirmation again. The 5-min / fingerprint guards for the running
+ * request are never removed here; the short window above and the evergreen 5-min dup lock
+ * ('wi_eg_lead_email_cb_*') keep a rapid double-click from sending twice.
+ *
+ * @param int $campaign_id Campaign ID.
+ * @param int $lead_id     Lead ID.
+ */
+function wi_mail_lead_reuse_rearm( $campaign_id, $lead_id ) {
+	$campaign_id = absint( $campaign_id );
+	$lead_id     = absint( $lead_id );
+	if ( $campaign_id < 1 || $lead_id < 1 ) {
+		return;
+	}
+	foreach ( array( 'registration', 'admin_notice_live', 'admin_notice_eg', 'registration_eg' ) as $wi_key ) {
+		delete_option( wi_mail_lead_live_sent_option_key( $campaign_id, $lead_id, $wi_key ) );
+	}
+	// #B1-R3: the 15-min 'wi_eg_signup_sent_{lead_id}' transient is keyed by lead ID only (not by
+	// slot/fingerprint), so it would suppress the evergreen confirmation even on a NEW slot within
+	// that window — and on the SAME slot the 'registration_eg' mark above needs this gone too.
+	delete_transient( 'wi_eg_signup_sent_' . $lead_id );
+}
+
+/**
+ * Recipients that carry a per-lead delivery mark for this slot and this schedule.
+ *
+ * #A1463: the wave tally lives in one option that is reset per run, so it can only ever tell
+ * what the last pass did. The per-lead marks written by wi_mail_lead_live_mark_sent() are one
+ * row per served recipient and survive every reset, which makes them the only count that is
+ * proof rather than bookkeeping. One indexed prefix lookup, memoized per request.
+ *
+ * @param int    $campaign_id Campaign ID.
+ * @param int    $num         Slot 1-5.
+ * @param string $fingerprint Schedule fingerprint of that slot.
+ * @return int
+ */
+function wi_mail_lead_live_sent_count( $campaign_id, $num, $fingerprint ) {
+	$campaign_id = absint( $campaign_id );
+	$num         = (int) $num;
+	$fingerprint = (string) $fingerprint;
+	if ( $campaign_id < 1 || $num < 1 || $num > 5 || '' === $fingerprint ) {
+		return 0;
+	}
+	static $cache = array();
+	$cache_key = $campaign_id . ':' . $num . ':' . md5( $fingerprint );
+	if ( ! array_key_exists( $cache_key, $cache ) ) {
+		global $wpdb;
+		$like = $wpdb->esc_like( 'wi_lms_' . $campaign_id . '_' ) . '%' . $wpdb->esc_like( '_notif_' . $num );
+		$cache[ $cache_key ] = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value = %s", $like, $fingerprint )
+		);
+	}
+	return $cache[ $cache_key ];
+}
+
 function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data = null ) {
 	$campaign_id = absint( $campaign_id );
 	$num         = absint( $num );
@@ -726,10 +1011,15 @@ function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data =
 	if ( ! is_array( $row ) ) {
 		$row = array();
 	}
-	$sent_ok    = isset( $row['sent_ok'] ) ? (int) $row['sent_ok'] : 0;
-	$sent_fail  = isset( $row['sent_fail'] ) ? (int) $row['sent_fail'] : 0;
-	$last_error = isset( $row['last_error'] ) ? (string) $row['last_error'] : '';
-	delete_option( $key );
+	$sent_ok         = isset( $row['sent_ok'] ) ? (int) $row['sent_ok'] : 0;
+	$sent_fail       = isset( $row['sent_fail'] ) ? (int) $row['sent_fail'] : 0;
+	$last_error      = isset( $row['last_error'] ) ? (string) $row['last_error'] : '';
+	$skipped         = isset( $row['skipped'] ) ? (int) $row['skipped'] : 0;
+	$stopped_at_live = ! empty( $row['stopped_at_live'] );
+	$measured        = ! empty( $row['measured'] );
+	if ( $sent_ok > 0 || $sent_fail > 0 ) {
+		delete_option( $key );
+	}
 
 	if ( ! is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
@@ -758,6 +1048,58 @@ function wi_mail_finalize_notification_slot( $campaign_id, $num, $webinar_data =
 
 	if ( $sent_fail > 0 && '' !== $last_error ) {
 		$webinar_data->{"email_notiff_last_error_{$num}"} = $last_error;
+	}
+
+	// #A1463 silent-loss guard, and it only speaks when it was actually watching.
+	//
+	// The standard road for live reminders is one Action Scheduler job per recipient
+	// (wi_mail_send_live_notif_single() -> webinarignition_send_email( …, $lead_id )), and that road
+	// never walks the recipient loop that counts deliberate omissions. So on a real installation
+	// $skipped would always arrive as 0 — indistinguishable from "nobody was left out". Judging a
+	// gap on that would paint healthy campaigns red: every bounced address would look like a loss.
+	//
+	// Hence the explicit mark. No mark, no snapshot, no warning, no log line. The wave is described
+	// truthfully and simply not judged. The same gate keeps single-recipient sends (the hot-but-blind
+	// follow-up, which finalises once per recipient) from overwriting a wave snapshot 200 times.
+	$is_evergreen = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
+	if ( $sent_ok > 0 && ! $is_evergreen ) {
+		global $wpdb;
+		$leads_table = $wpdb->prefix . 'webinarignition_leads';
+		// Written on every road, including the per-recipient one, because it only ever DESCRIBES:
+		// the highest lead that existed when this slot closed is what lets a later read say "two of
+		// them signed up after the reminder went out". Without it the host is left with the bare
+		// "1 of 3" that started this whole affair. It opens nothing — the verdict still hangs on
+		// the measured mark alone.
+		$webinar_data->{"email_notiff_eligible_max_id_{$num}"} = (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(ID) FROM {$leads_table} WHERE app_id = %d", $campaign_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $measured ) {
+			$registrants = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$leads_table} WHERE app_id = %d AND email_bounced = 0", $campaign_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$webinar_data->{"email_notiff_skipped_count_{$num}"}    = $skipped;
+			$webinar_data->{"email_notiff_stopped_at_live_{$num}"}  = $stopped_at_live ? 1 : 0;
+			$webinar_data->{"email_notiff_skipped_measured_{$num}"} = 1;
+			$served = $sent_ok;
+			if ( function_exists( 'wi_mail_live_notif_fingerprint' ) ) {
+				$proof_cnt = wi_mail_lead_live_sent_count( $campaign_id, $num, wi_mail_live_notif_fingerprint( $webinar_data, $num ) );
+				if ( $proof_cnt > $served ) {
+					$served = $proof_cnt;
+					$webinar_data->{"email_notiff_sent_count_{$num}"} = $proof_cnt;
+				}
+			}
+			$unaccounted = $registrants - $served - $skipped;
+			if ( $unaccounted > 0 && ! $stopped_at_live && class_exists( 'WebinarIgnition_Logs' ) ) {
+				WebinarIgnition_Logs::add(
+					sprintf(
+						/* translators: 1: reminder number, 2: recipients served, 3: registrants at that moment, 4: recipients without a delivery record. */
+						__( 'Reminder #%1$d finished: %2$d of %3$d registrants served, %4$d without a delivery record.', 'webinar-ignition' ),
+						$num,
+						$served,
+						$registrants,
+						$unaccounted
+					),
+					$campaign_id,
+					WebinarIgnition_Logs::LIVE_EMAIL
+				);
+			}
+		}
 	}
 
 	update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );

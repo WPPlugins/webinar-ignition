@@ -7037,23 +7037,96 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     xl: 1200, // Extra large screen / wide desktop
   };
 
+  /* One height source for the WP admin bar: --wp-admin--admin-bar--height drives both the body
+   * offset and the CSS body height (webinar-modern.php). The bar is position:fixed, so pushing it
+   * with a margin on <html> moved the whole root box down by the bar height: the document ended up
+   * exactly one admin-bar tall too tall (measured 932 vs 900 in a 1440x900 window) and showed the
+   * room background as a grey strip below the footer (#A1316).
+   *
+   * The bar's own box is 32px (46px on phones), but a site with many admin-bar nodes wraps its
+   * items onto a second line while the bar's box stays one line tall — on the dev site (1024x768,
+   * measured 17.09.) #wpadminbar measured 32px and its items painted down to y=64, so the first
+   * room row lost its right half under the bar. The offset therefore uses the painted bottom of the
+   * bar's items (never less than the box), so the room starts below what the host can actually see
+   * (Tobias 17.09.). */
+  function wiAdminBarRealHeightPx(wpAdminBar) {
+    var boxHeight = Math.max(0, Math.ceil(wpAdminBar.offsetHeight || 0));
+    try {
+      var barParent = wpAdminBar.parentElement;
+      var boxTop = wpAdminBar.getBoundingClientRect().top;
+      var painted = boxTop + boxHeight;
+      /* Items AND their list containers: measured 390x844 the mobile bar's right-hand group
+       * (#wp-admin-bar-top-secondary / -my-account) is 57px tall while its own <a> stays 46px — only
+       * the containers paint past the bar's box, so items alone under-measure. */
+      var nodes = wpAdminBar.querySelectorAll('li, ul, .ab-item, .ab-empty-item, .ab-icon');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        // Submenu entries live in hover popups far below the bar — they must never size the offset.
+        if (el.closest('.ab-submenu')) {
+          continue;
+        }
+        var cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') {
+          continue;
+        }
+        var r = el.getBoundingClientRect();
+        if (r.height < 1 || r.width < 1) {
+          continue;
+        }
+        // Clamp to the nearest clipping ancestor: an overflowing child must not inflate the offset.
+        var bottom = r.bottom;
+        for (var a = el.parentElement; a && a !== barParent; a = a.parentElement) {
+          var as = window.getComputedStyle(a);
+          if (as.overflow !== 'visible' || as.overflowX !== 'visible' || as.overflowY !== 'visible') {
+            bottom = Math.min(bottom, a.getBoundingClientRect().bottom);
+          }
+        }
+        painted = Math.max(painted, bottom);
+      }
+      return Math.max(boxHeight, Math.ceil(painted - boxTop));
+    } catch (e) {
+      return boxHeight;
+    }
+  }
+
   function syncAdminBarOffset() {
     var wpAdminBar = document.getElementById('wpadminbar');
     var hideAdminBarValue = $('#admin-bar-hidden').val();
     var isUserAdmin = $('#is-user-admin').val();
+    var showBar = !!wpAdminBar && (isUserAdmin === '1' || hideAdminBarValue !== '1');
+    var barHeight = showBar ? wiAdminBarRealHeightPx(wpAdminBar) : 0;
 
-    if (wpAdminBar && (isUserAdmin === '1' || hideAdminBarValue !== '1')) {
-      document.documentElement.style.setProperty('margin-top', wpAdminBar.offsetHeight + 'px', 'important');
-      document.body.style.setProperty('margin-top', '0', 'important');
-      document.body.style.setProperty('padding-top', '0', 'important');
+    document.documentElement.style.setProperty('margin-top', '0', 'important');
+    document.documentElement.style.setProperty('--wp-admin--admin-bar--height', barHeight + 'px', 'important');
+    document.body.style.setProperty('margin-top', barHeight + 'px', 'important');
+    document.body.style.setProperty('padding-top', '0', 'important');
+  }
+
+  /* Reports the host CTA bar's real height (0 while .bar-closed) as --wi-cta-bar-h on #webinarHeader.
+   * The bar is a real header row, so nobody has to compensate for it with an offset — but its height
+   * is the number every layout question about the chrome starts from (#A1312). */
+  function wiSyncCtaBarHeightVar() {
+    var header = getById('webinarHeader');
+    if (!header || !header.style) {
       return;
     }
+    var bar = getById('cta-controls-bar');
+    var closed = !bar || bar.classList.contains('bar-closed');
+    var barHeight = closed ? 0 : Math.max(0, Math.ceil(bar.getBoundingClientRect().height));
+    header.style.setProperty('--wi-cta-bar-h', barHeight + 'px');
+  }
 
-    if ((hideAdminBarValue === '1' || hideAdminBarValue === true) && isUserAdmin !== '1') {
-      document.documentElement.style.setProperty('margin-top', '0', 'important');
-      document.body.style.setProperty('margin-top', '0', 'important');
-      document.body.style.setProperty('padding-top', '0', 'important');
+  /* Room fill: #webinarVideo IS the content row, so CSS gives it height:100% (webinar-modern.css
+   * #A1314). The inline aspect height with its min/max caps kept the column shorter than the row
+   * (content background as a band above the footer) or taller (room cut off). Only the stack inside
+   * the column keeps the pixel height its layout needs. Returns true when fill mode already owns
+   * the column height. */
+  function wiApplyRoomFillVideoColumn() {
+    if (!isLiveRoomFillMode()) {
+      return false;
     }
+    $('#webinarVideo').css({ height: '', minHeight: '', maxHeight: '', paddingBottom: '0' });
+    return true;
   }
 
   function wiIsWebinarFooterFullyVisible() {
@@ -7066,8 +7139,32 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     return fr.top >= 0 && fr.bottom <= vh + 2;
   }
 
+  /**
+   * D1 — .wi-overlay-cta-content-sized is a room-fill-only override: the room-fill CSS anchors
+   * that panel to the video bottom and lets it grow with its content (>= 992px). It has exactly
+   * one setter (syncFillModeIframeHeights, fill mode only) and needs this counterpart, because
+   * leaving fill mode — most visibly when the viewport drops below the 992px breakpoint — left
+   * it behind as a dead state: on the stacked/mobile layout it kept the old copy override
+   * (flex:0 0 auto / max-height:none / overflow visible) alive, so the copy grew past the panel
+   * and the panel clipped it with nothing scrollable (measured 390x844: no touch gesture moved
+   * anything). A live fill panel is never touched here — the override is only dead when fill
+   * mode is off.
+   */
+  function wiClearOverlayCtaContentSized() {
+    if (isLiveRoomFillMode()) {
+      return;
+    }
+    document
+      .querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus.wi-overlay-cta-content-sized')
+      .forEach(function (hippo) {
+        hippo.classList.remove('wi-overlay-cta-content-sized');
+      });
+  }
+  window.wiClearOverlayCtaContentSized = wiClearOverlayCtaContentSized;
+
   function applyLiveRoomFillMode() {
     if ($('.wi-high-capacity-gb-shortcode-shell').length) {
+      wiClearOverlayCtaContentSized();
       return false;
     }
     var content = getById('webinarContent');
@@ -7077,6 +7174,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     if (!isBreakpointUp('lg')) {
       content.classList.remove('wi-room-fill');
       content.style.setProperty('--wi-room-fill', '0');
+      wiClearOverlayCtaContentSized();
       return false;
     }
     var shouldFill = wiIsWebinarFooterFullyVisible();
@@ -7086,6 +7184,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     } else {
       content.classList.remove('wi-room-fill');
       content.style.setProperty('--wi-room-fill', '0');
+      wiClearOverlayCtaContentSized();
     }
     window.requestAnimationFrame(function () {
       syncFillModeIframeHeights();
@@ -7111,8 +7210,69 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
 
   window.isLiveRoomFillMode = isLiveRoomFillMode;
 
+  /**
+   * True when a copy container holds at least one cross-origin CTA iframe. Those cannot
+   * report their own height, so they are filled to the slot; same-origin frames are not.
+   */
+  function wiHippoCopyHasCrossOriginIframe(copy) {
+    if (!copy) {
+      return false;
+    }
+    var iframes = copy.querySelectorAll('iframe');
+    for (var i = 0; i < iframes.length; i++) {
+      if (wiIsCrossOriginTabIframe(iframes[i])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Same-origin (Advanced iFrame, [democracy], [wi_grid], …) and content-only overlay
+   * CTAs: the box height must come from the content — never forced to the video slot.
+   * Advanced iFrame resizes on load/AJAX and reports its own height. (Tobias 2026-09-13)
+   */
+  function wiApplyContentSizedOverlayCopy(copy) {
+    if (!copy) {
+      return;
+    }
+    copy.style.flex = '0 0 auto';
+    copy.style.minHeight = '0';
+    copy.style.height = 'auto';
+    copy.style.maxHeight = 'none';
+    copy.style.overflow = 'visible';
+    copy.style.display = 'flex';
+    copy.style.flexDirection = 'column';
+    copy.style.alignItems = 'stretch';
+    copy.querySelectorAll(':scope > div').forEach(function (wrap) {
+      wrap.style.flex = '0 0 auto';
+      wrap.style.minHeight = '0';
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+      wrap.style.alignItems = 'stretch';
+      wrap.style.width = '100%';
+      wrap.style.height = 'auto';
+      wrap.style.maxHeight = 'none';
+    });
+    copy.querySelectorAll('iframe').forEach(function (ifr) {
+      if (wiIsCrossOriginTabIframe(ifr)) {
+        return;
+      }
+      // Leave height (style + attribute) untouched: Advanced iFrame / [democracy] report
+      // it themselves — touching it would undo their own resize.
+      ifr.style.boxSizing = 'border-box';
+      ifr.style.width = '100%';
+      ifr.style.flex = '0 0 auto';
+      ifr.style.minHeight = '0';
+      ifr.style.maxHeight = 'none';
+    });
+  }
+
   function syncFillModeIframeHeights(context) {
     if (!isLiveRoomFillMode()) {
+      // D1 — fill mode off means the class is dead state: clean it instead of returning it to
+      // the mobile CSS (belt next to applyLiveRoomFillMode, so any future caller is covered too).
+      wiClearOverlayCtaContentSized();
       return;
     }
     var ctx = context || 'all';
@@ -7168,7 +7328,31 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
             this.style.setProperty('position', 'static', 'important');
             this.style.setProperty('margin-top', '0.75rem', 'important');
           });
-        } else if (wiPaneHasCrossOriginIframe(pane) || sidebarCtaShouldFill) {
+        } else if (wiPaneHasCrossOriginIframe(pane)) {
+          /* Cross-origin CTA in the sidebar (Calendly & co.): the pane is the ONE scroller and the
+           * frames get a height floor instead of a filled slot (#A1317). The old chain pinned the
+           * whole chain — frame included — to the slot with overflow hidden, so a longer offer had
+           * nothing to scroll. */
+          pane.style.setProperty('--wi-sidebar-cta-max-h', 'none');
+          pane.style.setProperty('justify-content', 'flex-start', 'important');
+          pane.style.setProperty('height', slotMax + 'px', 'important');
+          pane.style.setProperty('max-height', slotMax + 'px', 'important');
+          pane.style.setProperty('min-height', '0', 'important');
+          pane.style.removeProperty('overflow');
+          pane.style.setProperty('overflow-y', 'auto', 'important');
+          pane.style.setProperty('overflow-x', 'hidden', 'important');
+          pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+          pane.style.setProperty('overscroll-behavior', 'contain');
+          var chainSelCross = '.timedUnderArea, .additional_autoaction_item, .orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]';
+          $pane.find(chainSelCross).each(function () {
+            this.style.setProperty('flex', '0 0 auto', 'important');
+            this.style.setProperty('min-height', '0', 'important');
+            this.style.setProperty('height', 'auto', 'important');
+            this.style.setProperty('max-height', 'none', 'important');
+            this.style.setProperty('overflow-y', 'visible', 'important');
+          });
+          wiApplySidebarCrossOriginFillChain(pane);
+        } else if (sidebarCtaShouldFill) {
           pane.style.setProperty('justify-content', 'stretch', 'important');
           pane.style.setProperty('height', slotMax + 'px', 'important');
           pane.style.setProperty('max-height', slotMax + 'px', 'important');
@@ -7215,6 +7399,25 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
     if (ctx === 'all' || ctx === 'overlay') {
       var slotPx = computeLiveOverlayCtaMaxHeightPx();
       document.querySelectorAll('.webinarVideoCtaCombined .webinarVideoCTA .timedUnderArea.test-7.hippopotemus').forEach(function (hippo) {
+        var hippoCopy = hippo.querySelector('[id^="orderBTNCopy"]');
+        if (!hippoCopy) {
+          return;
+        }
+        // Cross-origin iframes cannot report their own height — they keep the fixed slot
+        // fill (safe default). Same-origin / content-only boxes take their content height:
+        // the class lets the room-fill CSS (which forces iframe height:100%) opt out.
+        var hippoHasCrossOrigin = wiHippoCopyHasCrossOriginIframe(hippoCopy);
+        if (hippoHasCrossOrigin) {
+          hippo.classList.remove('wi-overlay-cta-content-sized');
+        } else {
+          hippo.classList.add('wi-overlay-cta-content-sized');
+        }
+        // Same-origin / content-only: height comes from the content (Advanced iFrame
+        // resizes itself, [democracy] grows on AJAX). Cross-origin keeps the slot fill.
+        if (!hippoHasCrossOrigin) {
+          wiApplyContentSizedOverlayCopy(hippoCopy);
+          return;
+        }
         if (typeof window.wiCtaOverlayUsesPixelWidth === 'function' && window.wiCtaOverlayUsesPixelWidth(hippo)) {
           var copyPx = hippo.querySelector('[id^="orderBTNCopy"]');
           if (!copyPx) {
@@ -7303,6 +7506,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
       window.wiLiveCtaManager.preserveOverlayIframesOnSidebarToggle();
     }
     syncAdminBarOffset();
+    wiSyncCtaBarHeightVar();
     responsiveClasses();
     applyLiveRoomFillMode();
     if ($('.wi-high-capacity-gb-shortcode-shell, body#webinarignition.webinar_page #webinarTabsContent').length) {
@@ -7359,7 +7563,14 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
           var showIconStale = document.querySelector('.cta-overlay-show-icon[data-cta-id="' + ctaId + '"]');
           if (orderStale) {
             orderStale.classList.remove('wi-cta-user-hidden');
+            orderStale.classList.remove('wi-overlay-cta-stashed');
             orderStale.style.display = 'flex';
+            // D2 — hidden state lifted: the panel's X icon goes back into the tab order.
+            var orderStaleIcon = orderStale.querySelector('.cta-overlay-hide-icon');
+            if (orderStaleIcon) {
+              orderStaleIcon.setAttribute('tabindex', '0');
+              orderStaleIcon.removeAttribute('aria-hidden');
+            }
           }
           if (showIconStale) {
             showIconStale.style.display = 'none';
@@ -7375,13 +7586,19 @@ return;
             window.wiLiveCtaManager.applyOverlayCtaUserHide(ctaId);
           } else {
             var copy = document.getElementById('orderBTNCopy' + ctaId);
-            if (copy) {
-              var ifr = copy.querySelector('iframe');
-              var src = ifr ? (ifr.getAttribute('src') || ifr.src || '') : '';
-              if (src && src !== 'about:blank') {
-                order.classList.add('wi-overlay-cta-stashed');
-              }
+            var ifr = copy ? copy.querySelector('iframe') : null;
+            var src = ifr ? (ifr.getAttribute('src') || ifr.src || '') : '';
+            if (src && src !== 'about:blank') {
+              order.classList.add('wi-overlay-cta-stashed');
+              order.style.removeProperty('display');
+            } else {
+              order.classList.remove('wi-overlay-cta-stashed');
+              order.style.setProperty('display', 'none', 'important');
             }
+            order.querySelectorAll('.cta-overlay-hide-icon').forEach(function (icon) {
+              icon.setAttribute('tabindex', '-1');
+              icon.setAttribute('aria-hidden', 'true');
+            });
           }
         }
         if (showIcon) {
@@ -7609,7 +7826,17 @@ return;
       $submit = $('#chatQASubmit').first();
     }
     var submitH = $submit.length && $submit.is(':visible') ? $submit.outerHeight(true) : 80;
-    var bottomEdge = pane ? Math.min(pane.getBoundingClientRect().bottom, wiGetSidebarChatVisibleBottom(el.getBoundingClientRect().top)) : wiGetSidebarChatVisibleBottom();
+    var visibleBottom = wiGetSidebarChatVisibleBottom(el.getBoundingClientRect().top);
+    var stackedLayout = (typeof wiIsStackedVideoLayout === 'function' && wiIsStackedVideoLayout());
+    var bottomEdge;
+    if (stackedLayout && pane) {
+      /* #A1043 — Fill boosted pane (slot floor), not Math.min to a short content box. */
+      bottomEdge = pane.getBoundingClientRect().bottom;
+    } else if (pane) {
+      bottomEdge = Math.min(pane.getBoundingClientRect().bottom, visibleBottom);
+    } else {
+      bottomEdge = visibleBottom;
+    }
     var reserveBottom = pane ? 8 : (getFooterHeight() + 20);
     var cap = Math.floor(bottomEdge - msgTop - submitH - reserveBottom);
     if (hcrShell && pane) {
@@ -7649,6 +7876,43 @@ return;
     return !!(el && el.id && (el.id.indexOf('wi-cta-') === 0 || el.id.indexOf('wi_cta_') === 0));
   }
 
+  /* Floor for a cross-origin CTA iframe in the sidebar (Calendly & co. via [advanced_iframe]).
+   * Such a frame cannot report a usable height, so it needs a minimum to look filled — but never a
+   * FILLED slot: the pane is the one scroller of that zone and the frame has to be allowed to grow
+   * past the slot, otherwise a long booking form has nothing to scroll (#A1317). Override per site
+   * through window.WI_CTA_SIDEBAR_IFRAME_MIN_PX. */
+  var WI_CTA_SIDEBAR_IFRAME_MIN_PX = 600;
+
+  function wiCtaSidebarIframeMinPx() {
+    var configured = (typeof window.WI_CTA_SIDEBAR_IFRAME_MIN_PX === 'number' && window.WI_CTA_SIDEBAR_IFRAME_MIN_PX > 0)
+      ? window.WI_CTA_SIDEBAR_IFRAME_MIN_PX
+      : WI_CTA_SIDEBAR_IFRAME_MIN_PX;
+    return Math.max(160, Math.round(configured));
+  }
+
+  /* Lets a cross-origin sidebar frame size itself: width only, a min-height floor, no forced
+   * height and no forced max-height. The pane scrolls. */
+  function wiApplySidebarCrossOriginIframeSize(iframeEl) {
+    if (!iframeEl) {
+      return;
+    }
+    var pane = iframeEl.closest ? iframeEl.closest('.wi-tab-pane') : null;
+    if (pane && pane.style) {
+      // #A771 caps the shell with --wi-sidebar-cta-max-h: a capped shell on a scrolling pane would
+      // cut the offer off, so the pane's own height is the only cap here (#A1317).
+      pane.style.setProperty('--wi-sidebar-cta-max-h', 'none');
+    }
+    iframeEl.removeAttribute('height');
+    iframeEl.style.setProperty('width', '100%', 'important');
+    iframeEl.style.setProperty('height', 'auto', 'important');
+    iframeEl.style.setProperty('min-height', wiCtaSidebarIframeMinPx() + 'px', 'important');
+    iframeEl.style.removeProperty('max-height');
+    if (iframeEl.id) {
+      // The Advanced Iframe plugin must not shrink the frame back to its content height.
+      window['resizeCallback' + iframeEl.id] = function () {};
+    }
+  }
+
   function getSidebarCtaSlotMax(pane) {
     if (!pane) {
       return Math.max(160, getContentHeight());
@@ -7674,27 +7938,27 @@ return;
     var maxH = slotMax || getSidebarCtaSlotMax(areaEl.closest('.wi-tab-pane') || areaEl);
     var shouldFillSidebarIframe = iframeEl && isWiCtaAdvancedIframe(iframeEl) && !!areaEl.closest('#webinarSidebar, #webinarSidebarSlot');
     if (isLiveRoomFillMode()) {
-      areaEl.style.setProperty('flex', '1 1 0', 'important');
-      areaEl.style.setProperty('height', maxH + 'px', 'important');
+      /* The pane is the ONE scroller of the sidebar zone (#A1317). Shell and copy keep their content
+       * height — capped by nothing but the pane — so the pane's scrollHeight sees the whole offer.
+       * Before, the shell and the copy were clamped to the slot with overflow-y:hidden AND the
+       * cross-origin frame was pinned to height/min/max = slot: a [advanced_iframe] whose content is
+       * taller than the slot had nothing left to scroll. */
+      areaEl.style.setProperty('flex', '0 0 auto', 'important');
+      areaEl.style.setProperty('height', 'auto', 'important');
       areaEl.style.setProperty('min-height', '0', 'important');
-      areaEl.style.setProperty('max-height', maxH + 'px', 'important');
-      areaEl.style.setProperty('overflow-y', 'hidden', 'important');
+      areaEl.style.removeProperty('max-height');
+      areaEl.style.setProperty('overflow-y', 'visible', 'important');
       var copyFill = areaEl.querySelector('.orderBTNCopy, [id^="orderBTNCopy"]');
       if (copyFill) {
-        copyFill.style.setProperty('flex', '1 1 0', 'important');
-        copyFill.style.setProperty('height', '100%', 'important');
+        copyFill.style.setProperty('flex', '0 0 auto', 'important');
+        copyFill.style.setProperty('height', 'auto', 'important');
         copyFill.style.setProperty('min-height', '0', 'important');
         copyFill.style.setProperty('max-height', 'none', 'important');
-        copyFill.style.setProperty('overflow-y', 'hidden', 'important');
+        copyFill.style.setProperty('overflow-y', 'visible', 'important');
       }
       if (iframeEl) {
         if (wiIsCrossOriginTabIframe(iframeEl)) {
-          iframeEl.style.setProperty('height', maxH + 'px', 'important');
-          iframeEl.style.setProperty('min-height', maxH + 'px', 'important');
-          iframeEl.style.setProperty('max-height', maxH + 'px', 'important');
-          if (iframeEl.id) {
-            window['resizeCallback' + iframeEl.id] = function () {};
-          }
+          wiApplySidebarCrossOriginIframeSize(iframeEl);
         } else {
           iframeEl.style.setProperty('height', '100%', 'important');
           iframeEl.style.setProperty('min-height', '0', 'important');
@@ -7739,15 +8003,9 @@ return;
     }
     var slotPx = slotMax || getSidebarCtaSlotMax(areaEl ? (areaEl.closest('.wi-tab-pane') || areaEl) : null);
     if (isLiveRoomFillMode() && wiIsCrossOriginTabIframe(iframeEl) && slotPx > 0) {
-      iframeEl.removeAttribute('height');
-      iframeEl.style.setProperty('width', '100%', 'important');
-      iframeEl.style.setProperty('height', slotPx + 'px', 'important');
-      iframeEl.style.setProperty('min-height', slotPx + 'px', 'important');
-      iframeEl.style.setProperty('max-height', slotPx + 'px', 'important');
-      iframeEl.style.setProperty('flex', '1 1 0', 'important');
-      if (iframeEl.id) {
-        window['resizeCallback' + iframeEl.id] = function () {};
-      }
+      /* Same contract as the non-fill path below: no forced height, no forced slot cap — the frame
+       * gets a floor so it looks filled, grows with its content and the pane scrolls (#A1317). */
+      wiApplySidebarCrossOriginIframeSize(iframeEl);
       if (areaEl) {
         fitWiCtaSidebarShell(areaEl, iframeEl, slotPx);
       }
@@ -7840,13 +8098,19 @@ return;
         } else if (paneFill) {
           pane.style.setProperty('display', 'flex', 'important');
           pane.style.setProperty('flex-direction', 'column', 'important');
-          pane.style.setProperty('justify-content', 'flex-end', 'important');
+          pane.style.setProperty('justify-content', 'flex-start', 'important');
           pane.style.setProperty('align-items', 'stretch', 'important');
           pane.style.setProperty('height', slotMax + 'px', 'important');
           pane.style.setProperty('max-height', slotMax + 'px', 'important');
           pane.style.setProperty('min-height', '0', 'important');
-          pane.style.setProperty('overflow', 'hidden', 'important');
-          pane.style.setProperty('overflow-y', 'hidden', 'important');
+          /* The pane is the ONE scroller of the sidebar zone (#A1317): overflow-y:auto instead of
+             hidden. With hidden, a cross-origin CTA taller than the slot could not be scrolled at
+             all — neither the pane nor the frame offered a scroller. */
+          pane.style.removeProperty('overflow');
+          pane.style.setProperty('overflow-y', 'auto', 'important');
+          pane.style.setProperty('overflow-x', 'hidden', 'important');
+          pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
+          pane.style.setProperty('overscroll-behavior', 'contain');
         } else {
           pane.style.setProperty('height', 'auto', 'important');
           pane.style.setProperty('max-height', 'none', 'important');
@@ -7857,14 +8121,16 @@ return;
         area.style.setProperty('flex', '0 0 auto', 'important');
         area.style.setProperty('height', 'auto', 'important');
         area.style.setProperty('min-height', '0', 'important');
-        area.style.setProperty('max-height', slotMax + 'px', 'important');
-        area.style.removeProperty('overflow-y');
+        /* No slot cap on the shell either: a cap that does not scroll would cut the offer off, and
+           the pane already bounds this zone (#A1317). */
+        area.style.setProperty('max-height', 'none', 'important');
+        area.style.setProperty('overflow-y', 'visible', 'important');
 
         $pane.find('.orderBTNCopy, .wi-cta-fill, [id^="orderBTNCopy"]').each(function () {
           this.style.setProperty('flex', '0 0 auto', 'important');
           this.style.setProperty('height', 'auto', 'important');
           this.style.setProperty('min-height', '0', 'important');
-          this.style.setProperty('max-height', slotMax + 'px', 'important');
+          this.style.setProperty('max-height', 'none', 'important');
           this.style.setProperty('overflow-y', 'visible', 'important');
         });
         syncWiCtaAdvancedIframeHeight(wiCtaIframe, 120, slotMax, area);
@@ -8132,6 +8398,20 @@ return;
   }
   $(window).on('resize', wiScheduleLayoutAfterResize);
   window.addEventListener('orientationchange', wiScheduleLayoutAfterResize);
+  /* The host CTA bar lives inside #webinarHeader: opening/closing it, its rows re-wrapping, or the
+   * Q&A toggle appearing all change the header height without firing a window resize. Any such
+   * change moves the room slot, so observe the chrome directly (debounced by the same handler). */
+  if (typeof ResizeObserver === 'function') {
+    var wiRoomChromeObserver = new ResizeObserver(function () {
+      wiScheduleLayoutAfterResize();
+    });
+    ['webinarHeader', 'webinarFooter'].forEach(function (chromeId) {
+      var chromeEl = getById(chromeId);
+      if (chromeEl) {
+        wiRoomChromeObserver.observe(chromeEl);
+      }
+    });
+  }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', wiScheduleLayoutAfterResize);
     window.visualViewport.addEventListener('resize', wiScheduleLiveRoomFillMode);
@@ -8267,6 +8547,12 @@ return;
       if (!iframes.length) {
         return;
       }
+      // Same-origin CTA iframes (Advanced iFrame, [democracy], …) report their own height:
+      // never force a pixel height, or the box can never take the height it needs.
+      if (!wiHippoCopyHasCrossOriginIframe(copy)) {
+        wiApplyContentSizedOverlayCopy(copy);
+        return;
+      }
       var allIframesStable = true;
       iframes.forEach(function (ifr) {
         if (!wiCtaIframeLoadedStableEl(ifr)) {
@@ -8328,6 +8614,10 @@ return;
 
   window.syncLiveOverlayCtaIframeHeights = syncLiveOverlayCtaIframeHeights;
 
+  function wiOverlayCtaUserHidden(el) {
+    return !!(el && el.classList && el.classList.contains('wi-cta-user-hidden'));
+  }
+
   function setOverlayCtaHeight() {
     var contentEl = getById('webinarContent');
     var isFill = !!(contentEl && contentEl.classList.contains('wi-room-fill'));
@@ -8337,16 +8627,26 @@ return;
     var $hippo = $(hippoSel);
 
     if (isFill) {
+      // Live room: anchored at the video bottom, box takes the height its content needs and is
+      // capped by the content zone itself (max-height:100% of the video column, #A1315) — the JS
+      // pixel slot went stale as soon as the panel's content grew, leaving the last button
+      // unreachable. It grows upward when an iframe grows via AJAX.
       $hippo.css({
-        top: '0',
+        top: 'auto',
         bottom: '0',
-        'max-height': availableHeight + 'px',
-        'min-height': availableHeight + 'px',
-        height: availableHeight + 'px',
-        overflow: 'hidden',
-        display: 'flex',
+        'max-height': '100%',
+        'min-height': '0',
+        height: 'auto',
+        'overflow-x': 'hidden',
+        'overflow-y': 'auto',
         'flex-direction': 'column',
         'align-items': 'stretch',
+        'justify-content': '',
+      });
+      $hippo.each(function () {
+        if (!wiOverlayCtaUserHidden(this)) {
+          this.style.display = 'flex';
+        }
       });
     } else if (isStacked) {
       $hippo.css({
@@ -8355,6 +8655,8 @@ return;
         'max-height': '',
         'min-height': '',
         height: '',
+        'overflow-x': '',
+        'overflow-y': '',
         overflow: '',
         display: '',
         'flex-direction': '',
@@ -8367,8 +8669,14 @@ return;
         area.style.setProperty('max-height', availableHeight + 'px', 'important');
         area.style.setProperty('min-height', '0', 'important');
         area.style.setProperty('height', availableHeight + 'px', 'important');
-        area.style.setProperty('overflow', 'hidden', 'important');
-        area.style.setProperty('display', 'flex', 'important');
+        // #A1095 — mobil ist der Copy der EINZIGE Scroller: zwei Scroll-Layer übereinander
+        // ließen iOS die Geste an den äußeren (leeren) Layer routen -> nichts scrollte.
+        area.style.setProperty('overflow-x', 'hidden', 'important');
+        area.style.setProperty('overflow-y', 'hidden', 'important');
+        area.style.setProperty('-webkit-overflow-scrolling', 'auto', 'important');
+        if (!wiOverlayCtaUserHidden(area)) {
+          area.style.setProperty('display', 'flex', 'important');
+        }
         area.style.setProperty('flex-direction', 'column', 'important');
         area.style.setProperty('align-items', 'stretch', 'important');
       });
@@ -8379,10 +8687,15 @@ return;
         'max-height': availableHeight + 'px',
         'min-height': '0',
         height: 'auto',
-        overflow: 'hidden',
-        display: 'flex',
+        'overflow-x': 'hidden',
+        'overflow-y': 'auto',
         'flex-direction': 'column',
         'align-items': 'stretch',
+      });
+      $hippo.each(function () {
+        if (!wiOverlayCtaUserHidden(this)) {
+          this.style.display = 'flex';
+        }
       });
     }
     $hippo.attr('data-wi-overlay-slot-px', String(availableHeight));
@@ -8405,7 +8718,8 @@ return;
         stackedCopy.style.minHeight = '0';
         stackedCopy.style.height = stackedCopySlotPx + 'px';
         stackedCopy.style.maxHeight = stackedCopySlotPx + 'px';
-        stackedCopy.style.overflow = 'hidden';
+        stackedCopy.style.overflowX = 'hidden';
+        stackedCopy.style.overflowY = 'auto';
         stackedCopy.style.display = 'flex';
         stackedCopy.style.flexDirection = 'column';
         stackedCopy.style.alignItems = 'stretch';
@@ -8433,7 +8747,9 @@ return;
       copy.style.alignItems = 'stretch';
 
       var iframe = copy.querySelector('iframe');
-      if (iframe && !wiCtaIframeLoadedStableEl(iframe)) {
+      // Only cross-origin frames are filled; same-origin frames size themselves
+      // (Advanced iFrame) — clearing their height here would undo that resize.
+      if (iframe && !wiCtaIframeLoadedStableEl(iframe) && wiIsCrossOriginTabIframe(iframe)) {
         iframe.removeAttribute('height');
         iframe.style.flex = '1 1 auto';
         iframe.style.minHeight = '0';
@@ -8505,6 +8821,26 @@ return;
 
   var WI_EMBEDDED_CONTROL_CHROME_PX = 52;
   var WI_STACKED_OVERLAY_INSET_PX = 20;
+  /* Stacked (mobile/portrait) room: share of the free viewport the video block may take, plus the
+   * pixels reserved below it so the tab bar and the first slice of chat/Q&A/CTA stay visible
+   * without scrolling. */
+  var WI_ROOM_STACK_SHARE = 0.72;
+  var WI_STACKED_SIDEBAR_PEEK_PX = 90;
+  /* Height below which the stacked 100ms room must NOT be shrunk for the peek: its prejoin screen
+   * (Get Started + camera preview + name field + Join Now) lives in a cross-origin iframe, so we
+   * cannot measure it. Trading height for a peek below this clipped the Join button and locked the
+   * participant out — always the worse failure. */
+  var WI_STACKED_ROOM_PEEK_MIN_PX = 560;
+
+  /* Inline height on #webinarContent is written with !important by the stacked branch; a plain
+   * style assignment cannot override that on the way back to desktop. Always go through here. */
+  function wiSetImportantStyle(el, prop, value) {
+    if (!el || !el.style) {
+      return;
+    }
+    el.style.removeProperty(prop);
+    el.style.setProperty(prop, value, 'important');
+  }
 
   function wiIsEmbeddedVidbox() {
     if (document.querySelector('#vidBox.wi-embedded-vidbox')) {
@@ -8571,7 +8907,9 @@ return;
       videoH = wiGetNativeFileStackVideoHeightPx();
     }
     var slot = Math.floor(vh - getHeaderHeight() - getFooterHeight() - videoH - tabsH - 12);
-    return Math.max(200, slot);
+    /* #A1043 — Tall video/lobby must not crush Q&A to a sliver; keep a usable chat floor. */
+    var qaFloor = Math.max(280, Math.floor(vh * 0.38));
+    return Math.max(qaFloor, Math.max(200, slot));
   }
 
   function wiGetNativeFileStackSidebarSlotPx() {
@@ -8588,6 +8926,7 @@ return;
     $('.wi-tab-content .wi-tab-pane').each(function () {
       this.style.removeProperty('height');
       this.style.removeProperty('max-height');
+      this.style.removeProperty('min-height');
       this.style.removeProperty('display');
       this.style.removeProperty('flex-direction');
       this.style.removeProperty('justify-content');
@@ -8597,10 +8936,25 @@ return;
     });
     $('.wi-tab-content .wi-tab-pane.active').each(function () {
       var pane = this;
+      var $pane = $(pane);
+      var isChatPane = $pane.find('#chatQA').length > 0 || $pane.hasClass('wi-live-qa-pane');
       pane.style.setProperty('height', sidebarSlot + 'px', 'important');
       pane.style.setProperty('max-height', sidebarSlot + 'px', 'important');
-      pane.style.setProperty('display', 'block', 'important');
-      pane.style.setProperty('overflow-y', 'auto', 'important');
+      pane.style.setProperty('min-height', sidebarSlot + 'px', 'important');
+      if (isChatPane) {
+        /* #A1043 — Flex-fill chat so #chatQAMessages can use the boosted slot. */
+        pane.style.setProperty('display', 'flex', 'important');
+        pane.style.setProperty('flex-direction', 'column', 'important');
+        pane.style.setProperty('overflow', 'hidden', 'important');
+        pane.style.setProperty('overflow-y', 'hidden', 'important');
+        pane.style.setProperty('padding', '4px 8px 0', 'important');
+        if (typeof wiApplySidebarChatPaneFill === 'function') {
+          wiApplySidebarChatPaneFill(pane);
+        }
+      } else {
+        pane.style.setProperty('display', 'block', 'important');
+        pane.style.setProperty('overflow-y', 'auto', 'important');
+      }
       pane.style.setProperty('overflow-x', 'hidden', 'important');
       pane.style.setProperty('-webkit-overflow-scrolling', 'touch');
       pane.style.setProperty('overscroll-behavior', 'contain');
@@ -8778,9 +9132,27 @@ return;
        * vertical center of a full-viewport-tall column (that look creates a large “empty” band
        * above the room UI on desktop + wide preview). */
       if (is100msRoom) {
-        var videoColumnHeight = actualHeight(webinarVideoContainer, false);
-        var contentColumnHeight = actualHeight(webinarContent, false);
-        h = Math.max(360, videoColumnHeight || contentColumnHeight || h);
+        /* Derive the room height from the free viewport slot (viewport − header incl. wp-admin bar
+         * and host CTA bar − footer), never from #webinarVideo's own height: measuring the element
+         * we resize ourselves is self-referential and never re-converges after the host CTA bar
+         * opens or closes — that left the room short and showed the chrome colour as a band below
+         * it. The joined state fills the same slot instead of a 16:9 box; 100ms letterboxes its own
+         * tiles, so an aspect-locked box only produced dead space. */
+        var roomSlotHeight = wiGetRoomSlotPx() || actualHeight(webinarContent, false);
+        var joinWrapEl = document.getElementById('wi-hms-join-wrap');
+        var hmsPrejoin = !joinWrapEl || !joinWrapEl.hasAttribute('hidden');
+        /* The measured slot is the height, not a floor: the old 440/360 px minimum made the room
+         * taller than its zone on short viewports (measured 1440x600: stack 440 vs slot 374) and the
+         * overflow was cut off by #webinarContent{overflow:hidden}. The minimums stay as a fallback
+         * for the case where the slot cannot be measured. */
+        var measuredRoomSlotPx = Math.floor(roomSlotHeight || 0);
+        if (measuredRoomSlotPx >= 180) {
+          h = measuredRoomSlotPx;
+        } else if (hmsPrejoin) {
+          h = Math.max(440, roomSlotHeight || h);
+        } else {
+          h = Math.max(360, roomSlotHeight || Math.ceil(width / defaultRatio));
+        }
         webinarVideoCtaCombinedCss = {
           'width': '100%',
           'height': h + 'px',
@@ -8791,11 +9163,15 @@ return;
           'transform': 'none',
         };
         // Pin the whole 100ms stack after mobile->desktop resizes so the iframe keeps a real basis.
-        $('#webinarVideo .webinarVideoCtaCombined.wi-100ms-layout > .webinarVideo, #vidBox.wi-100ms-vidbox, #wi-hms-root').css({ height: h + 'px', minHeight: h + 'px' });
+        $('#webinarVideo .webinarVideoCtaCombined.wi-100ms-layout > .webinarVideo, #vidBox.wi-100ms-vidbox, #wi-hms-root').css({ height: h + 'px', minHeight: h + 'px', paddingBottom: '0' });
+        if (!wiApplyRoomFillVideoColumn()) {
+          $('#webinarVideo').css({ height: h + 'px', minHeight: h + 'px', maxHeight: h + 'px', paddingBottom: '0' });
+        }
       } else if (isEmbeddedVidbox) {
-        var videoColumnHeight = actualHeight(webinarVideoContainer, false);
-        var contentColumnHeight = actualHeight(webinarContent, false);
-        h = Math.max(360, videoColumnHeight || contentColumnHeight || h);
+        /* Same slot-based basis as the 100ms room — the embed path shared the self-referential
+         * measurement and therefore the same stale-height band. */
+        var embedSlotHeight = wiGetRoomSlotPx();
+        h = Math.max(360, embedSlotHeight || actualHeight(webinarContent, false) || h);
         webinarVideoCtaCombinedCss = {
           'width': '100%',
           'height': h + 'px',
@@ -8808,8 +9184,12 @@ return;
         $('#webinarVideo .webinarVideoCtaCombined > .webinarVideo, #webinarVideo .webinarVideo .ctaArea.video, #vidBox.wi-embedded-vidbox').css({
           height: h + 'px',
           minHeight: h + 'px',
-          width: '100%'
+          width: '100%',
+          paddingBottom: '0'
         });
+        if (!wiApplyRoomFillVideoColumn()) {
+          $('#webinarVideo').css({ height: h + 'px', minHeight: h + 'px', maxHeight: h + 'px', paddingBottom: '0' });
+        }
       } else {
         webinarVideoCtaCombinedCss = {
           'width': '100%',
@@ -8819,9 +9199,15 @@ return;
           'left': '50%',
           'transform': 'translate(-50%, -50%)',
         };
-        $('#webinarVideo .webinarVideo, #vidBox, #vidBox img:not(#mobile-play-button)').css({
-            'height': h + 'px'
+        // Only the WI poster image or a direct #vidBox img (host media replacement) get forced video height —
+        // nested content images (e.g. #vidBox .ultimate-container img in the 100ms upgrade card) must not (#A1322).
+        $('#webinarVideo .webinarVideo, #vidBox, #vidBox > img.wi-video-poster, #vidBox > img:not(#mobile-play-button)').css({
+            'height': h + 'px',
+            'padding-bottom': '0'
         });
+        if (!wiApplyRoomFillVideoColumn()) {
+          $('#webinarVideo').css({ height: h + 'px', minHeight: h + 'px', maxHeight: h + 'px', paddingBottom: '0' });
+        }
       }
     } else {
       // Mobile view: calculate height based on available viewport space
@@ -8857,10 +9243,23 @@ return;
       }
       var mobileRatioHeight = Math.round(width / mobileAspect);
       var remainingViewportHeight = Math.max(220, windowHeight - topBarHeigth - footerHeight - headerHeight);
-      var stackFactor = is100msRoom ? 1 : (isEmbeddedVidbox ? 0.72 : 0.62);
+      var stackFactor = is100msRoom ? WI_ROOM_STACK_SHARE : (isEmbeddedVidbox ? 0.72 : 0.62);
       var maxStackedVideoHeight;
+      /* Stacked room must not swallow the whole viewport: the tab bar plus a first slice of
+       * chat/Q&A/CTA has to stay visible without scrolling (portrait phones especially). */
+      var stackedSidebarReserve = (asideHeight || 44) + WI_STACKED_SIDEBAR_PEEK_PX;
+      /* Target: leave the tab bar plus a first slice of chat/Q&A/CTA visible without scrolling.
+       * Only take that trade when what remains still fits the 100ms prejoin — otherwise give the
+       * room the full remaining height (see WI_STACKED_ROOM_PEEK_MIN_PX). */
+      var stackedPeekTarget = Math.min(
+        Math.round(remainingViewportHeight * WI_ROOM_STACK_SHARE),
+        remainingViewportHeight - stackedSidebarReserve
+      );
+      var stackedRoomCap = stackedPeekTarget >= WI_STACKED_ROOM_PEEK_MIN_PX
+        ? stackedPeekTarget
+        : remainingViewportHeight;
       if (is100msRoom) {
-        maxStackedVideoHeight = remainingViewportHeight;
+        maxStackedVideoHeight = Math.min(Math.round(remainingViewportHeight * stackFactor), stackedRoomCap);
       } else {
         maxStackedVideoHeight = Math.round(remainingViewportHeight * stackFactor);
       }
@@ -8870,7 +9269,9 @@ return;
       if (isNativeFileStacked) {
         h = wiGetNativeFileStackVideoHeightPx();
       } else if (is100msRoom) {
-        h = Math.max(minStackedH, maxStackedVideoHeight);
+        /* Same slot for WI's own join gate and for the mounted room: both host the 100ms prejoin
+         * at some point, and only stackedRoomCap decides whether a chat/CTA peek is affordable. */
+        h = Math.min(remainingViewportHeight, Math.max(minStackedH, stackedRoomCap));
       } else {
         h = Math.max(minStackedH, Math.min(mobileRatioHeight, maxStackedVideoHeight));
         if (isEmbeddedVidbox) {
@@ -8907,8 +9308,10 @@ return;
     }
 
     if (!isBreakpointUp('lg')) {
-        $('#webinarVideo, #webinarVideo .webinarVideo, #vidBox, #vidBox img:not(#mobile-play-button)').css({
-            'height': h + 'px'
+        // Same narrow match as the desktop branch above — keep nested content images (e.g. upgrade-card icons) out (#A1322).
+        $('#webinarVideo, #webinarVideo .webinarVideo, #vidBox, #vidBox > img.wi-video-poster, #vidBox > img:not(#mobile-play-button)').css({
+            'height': h + 'px',
+            'padding-bottom': '0'
         });
         var webinarVideoEl = document.getElementById('webinarVideo');
         if (webinarVideoEl && webinarVideoEl.style) {
@@ -8925,7 +9328,7 @@ return;
                 border: '0',
             });
             // Pin #vidBox AND #wi-hms-root so iframe (height:100%) gets a real basis on desktop too (#A734).
-            $('#vidBox.wi-100ms-vidbox').css({ overflow: 'hidden', height: h + 'px', minHeight: h + 'px' });
+            $('#vidBox.wi-100ms-vidbox').css({ overflow: 'hidden', height: h + 'px', minHeight: h + 'px', paddingBottom: '0' });
             $('#wi-hms-root').css({ height: h + 'px', minHeight: h + 'px' });
             wiNudge100msIframe(iframe);
         } else if (isEmbeddedVidbox) {
@@ -8936,7 +9339,7 @@ return;
                 border: '0',
                 width: '100%',
             });
-            $('#vidBox.wi-embedded-vidbox, #webinarVideo .webinarVideo .ctaArea.video').css({ overflow: 'hidden', height: h + 'px', minHeight: h + 'px' });
+            $('#vidBox.wi-embedded-vidbox, #webinarVideo .webinarVideo .ctaArea.video').css({ overflow: 'hidden', height: h + 'px', minHeight: h + 'px', paddingBottom: '0' });
         } else {
             iframe.css({
                 height: h,
@@ -8992,6 +9395,17 @@ return;
     webinarVideoCtaCombined.css(webinarVideoCtaCombinedCss);
     if (typeof wiApplyNativeFileStackVideoHeights === 'function' && typeof wiIsNativeFileStackLayout === 'function' && wiIsNativeFileStackLayout()) {
       wiApplyNativeFileStackVideoHeights(h);
+    }
+    if (isBreakpointUp('lg') && typeof h === 'number' && h > 0) {
+      var contentEl = getById('webinarContent');
+      var contentRow = document.getElementById('webinar-content-container-X');
+      if (contentEl && contentEl.style) {
+        contentEl.style.setProperty('min-height', '0', 'important');
+        contentEl.style.setProperty('height', 'auto', 'important');
+      }
+      if (contentRow && contentRow.style) {
+        contentRow.style.setProperty('align-items', 'flex-start', 'important');
+      }
     }
   }
 
@@ -9125,6 +9539,40 @@ return;
 
   window.wiApplySidebarCtaFillChain = wiApplySidebarCtaFillChain;
 
+  // Sidebar variant of the cross-origin fill chain (#A1317): the pane is the one scroller, so the
+  // chain around the frame keeps its content height (no pixel slot, no hidden overflow) and the frame
+  // itself gets the floor from wiApplySidebarCrossOriginIframeSize().
+  function wiApplySidebarCrossOriginFillChain(scopeEl) {
+    if (!scopeEl || !scopeEl.querySelectorAll) {
+      return;
+    }
+    scopeEl.querySelectorAll('iframe').forEach(function (ifr) {
+      if (!wiIsCrossOriginTabIframe(ifr)) {
+        return;
+      }
+      var node = ifr.parentElement;
+      while (node && node !== scopeEl) {
+        if (node.classList && node.classList.contains('wi-cta-iframe-loading')) {
+          break;
+        }
+        if (node.tagName === 'P' || node.tagName === 'DIV'
+          || (node.id && node.id.indexOf('advanced_iframe') === 0)
+          || (node.classList && (node.classList.contains('aiContainer') || node.classList.contains('ai-class')))) {
+          node.style.setProperty('flex', '0 0 auto', 'important');
+          node.style.setProperty('min-height', '0', 'important');
+          node.style.setProperty('height', 'auto', 'important');
+          node.style.setProperty('max-height', 'none', 'important');
+          node.style.setProperty('display', 'block', 'important');
+          node.style.setProperty('overflow', 'visible', 'important');
+          node.style.setProperty('width', '100%', 'important');
+          node.style.setProperty('box-sizing', 'border-box', 'important');
+        }
+        node = node.parentElement;
+      }
+      wiApplySidebarCrossOriginIframeSize(ifr);
+    });
+  }
+
   function wiResolveCrossOriginFillSlotPx(iframeEl) {
     if (!iframeEl) {
       return computeLiveOverlayCtaMaxHeightPx();
@@ -9156,6 +9604,12 @@ return;
     window.__wiAiResizeFillGuardFn = function (iframeEl, enableAuto, minHeight) {
       if (isLiveRoomFillMode() && wiIsCrossOriginTabIframe(iframeEl)) {
         var scope = iframeEl.closest('[id^="orderBTNCopy"]') || iframeEl.closest('.wi-tab-pane') || iframeEl.parentElement;
+        /* In the sidebar the pane scrolls and the frame keeps a height floor (#A1317); only the
+         * overlay copy is a filled slot. */
+        if (iframeEl.closest && (iframeEl.closest('#webinarSidebar') || iframeEl.closest('#webinarSidebarSlot'))) {
+          wiApplySidebarCrossOriginFillChain(scope);
+          return;
+        }
         var slotPx = wiResolveCrossOriginFillSlotPx(iframeEl);
         wiApplyCrossOriginFillIframeChain(scope, slotPx);
         return;
@@ -9338,12 +9792,16 @@ return;
         if (typeof wiClearNativeFileStackLayoutStyles === 'function') {
           wiClearNativeFileStackLayoutStyles();
         }
-        /* Use innerHeight-based pixel slot so total page height matches viewport (admin bar + CTA row already in getHeaderHeight()). */
-        var ch = Math.max(120, height);
+        /* Use the measured room slot so #webinarContent, the sidebar and the video column all end
+         * flush with the footer (admin bar + host CTA row already accounted for). */
+        var ch = Math.max(120, wiGetRoomSlotPx() || height);
         var isFill = !!(content && content.classList.contains('wi-room-fill'));
         if (isFill) {
-            css(content, 'height', ch + 'px');
-            css(content, 'minHeight', '0px');
+            /* Must beat the stacked branch's height:auto !important — otherwise a page that ever
+             * rendered narrow keeps a child-driven content height on desktop and the room slot
+             * silently drifts away from the viewport. */
+            wiSetImportantStyle(content, 'height', ch + 'px');
+            wiSetImportantStyle(content, 'min-height', '0px');
             css(webinarVideo, 'height', ch + 'px');
             var sidebarEl = webinarSidebar || getById('webinarSidebarSlot');
             if (sidebarEl && $(sidebarEl).is(':visible')) {
@@ -9351,8 +9809,8 @@ return;
                 css(sidebarEl, 'minHeight', ch + 'px');
             }
         } else {
-            css(content, 'height', 'auto');
-            css(content, 'minHeight', ch + 'px');
+            wiSetImportantStyle(content, 'height', 'auto');
+            wiSetImportantStyle(content, 'min-height', ch + 'px');
             css(webinarVideo, 'height', 'auto');
             var sidebarElAuto = webinarSidebar || getById('webinarSidebarSlot');
             if (sidebarElAuto) {
@@ -9470,6 +9928,26 @@ return;
     height = height - getFooterHeight();
 
     return height;
+  }
+
+  /**
+   * Free vertical slot for the room stack, measured from where #webinarContent actually starts.
+   * getContentHeight() subtracts the header box, but the content column is pulled up over the
+   * header by a negative offset, so it under-reported the slot by ~22px and left a thin band above
+   * the footer. #webinarContent's own top is independent of the height we write, unlike the footer
+   * position — using the footer top here would be self-referential again.
+   * Falls back to getContentHeight() while the page is scrolled or the element is missing.
+   */
+  function wiGetRoomSlotPx() {
+    var fallback = getContentHeight();
+    var content = getById('webinarContent');
+    if (!content || !content.getBoundingClientRect || (window.scrollY || window.pageYOffset || 0) > 0) {
+      return fallback;
+    }
+    var viewportH = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || getViewPort().height;
+    var slot = Math.round(viewportH - content.getBoundingClientRect().top - getFooterHeight());
+
+    return slot > 0 ? slot : fallback;
   }
 
   function getById(el) {
@@ -9592,6 +10070,27 @@ return;
       }
     }
   }
+  /* D3 — the sidebar toggle's aria-expanded must mirror the sidebar's REAL open state (not "the
+     campaign has aside content"). Rule: expanded == the sidebar carries `wi-col-lg-3`, the toggle
+     is not in the collapsed state `showOnVideo`, and the sidebar is actually painted (display:none
+     with an empty slot means there is nothing to expand). Read from the live DOM, never from a
+     stored flag, and written on load, after every toggle and on the existing edge-sync schedule.
+     Same rule in assets/webinarignition-cta-live-frontend-a312.js (live room) and
+     inc/lp/js/webinar-cta.js (evergreen) — all three read the DOM, none owns state. */
+  function wiSyncSidebarToggleAria() {
+    var sidebar = document.getElementById('webinarSidebar');
+    var toggles = document.querySelectorAll('.sidebar-toggle-container');
+    if (!sidebar || !toggles.length) {
+      return;
+    }
+    for (var i = 0; i < toggles.length; i++) {
+      var open = sidebar.classList.contains('wi-col-lg-3')
+        && !toggles[i].classList.contains('showOnVideo')
+        && sidebar.offsetParent !== null;
+      toggles[i].setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+  window.wiSyncSidebarToggleAria = wiSyncSidebarToggleAria;
   function wiSyncLiveSidebarToggleEdge() {
     var host = document.getElementById('webinar-content-container-X');
     var sidebar = document.getElementById('webinarSidebar');
@@ -9599,6 +10098,7 @@ return;
     if (!host || !toggle) {
       return;
     }
+    wiSyncSidebarToggleAria();
     var toggleWidth = toggle.getBoundingClientRect().width || 42;
     var sidebarOpen = sidebar && sidebar.classList.contains('wi-col-lg-3') && !toggle.classList.contains('showOnVideo');
     var sidebarWidth = 0;
@@ -9662,6 +10162,8 @@ return;
     if (window.WEBINARIGNITION) {
       window.WEBINARIGNITION.wiParticipantSidebarCollapsed = !sidebar.hasClass('wi-col-lg-3');
     }
+    // D3: one writer for the state (the helper above reads the classes this handler just flipped).
+    wiSyncSidebarToggleAria();
     window.requestAnimationFrame(wiSyncLiveSidebarToggleEdge);
     setTimeout(wiSyncLiveSidebarToggleEdge, 350);
     if (typeof window.wiScheduleLiveSidebarToggleEdgeSync === 'function') {
@@ -9700,6 +10202,10 @@ return;
             window.wiLiveCtaManager.applyOverlayCtaUserHide(ctaID);
         } else {
             $("#orderBTN" + ctaID).addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
+            // D2 — the stashed panel stays mounted off-screen; its own X icon must not stay
+            // focusable inside the aria-hidden subtree (assets/…-cta-live-frontend-a312.js does
+            // the same in applyOverlayCtaUserHide; this is the no-manager fallback path).
+            $("#orderBTN" + ctaID).find('.cta-overlay-hide-icon').attr('tabindex', '-1').attr('aria-hidden', 'true');
             var hasLoadedOverlayIframe = false;
             $('#orderBTNCopy' + ctaID + ' iframe').each(function () {
                 var src = this.getAttribute('src') || this.src || '';
@@ -9710,6 +10216,16 @@ return;
             });
             if (hasLoadedOverlayIframe) {
                 $("#orderBTN" + ctaID).addClass('wi-overlay-cta-stashed');
+                var stashedOrderBtn = document.getElementById('orderBTN' + ctaID);
+                if (stashedOrderBtn) {
+                    stashedOrderBtn.style.removeProperty('display');
+                }
+            } else {
+                $("#orderBTN" + ctaID).removeClass('wi-overlay-cta-stashed');
+                var hiddenOrderBtn = document.getElementById('orderBTN' + ctaID);
+                if (hiddenOrderBtn) {
+                    hiddenOrderBtn.style.setProperty('display', 'none', 'important');
+                }
             }
         }
         $('[data-cta-index="' + (ctaIndex - 1) + '"]').addClass('wi-cta-user-hidden').attr('aria-hidden', 'true');
@@ -9738,6 +10254,8 @@ try {
             window.wiLiveCtaManager.clearOverlayCtaUserHide(ctaID);
         } else {
             $("#orderBTN" + ctaID).removeClass('wi-cta-user-hidden wi-overlay-cta-stashed').removeAttr('aria-hidden');
+            // D2 — offer visible again: the X icon returns to the tab order (markup default).
+            $("#orderBTN" + ctaID).find('.cta-overlay-hide-icon').attr('tabindex', '0').removeAttr('aria-hidden');
         }
         $("#orderBTN" + ctaID).css('display', 'flex');
         $('[data-cta-index="' + (ctaIndexShow - 1) + '"]').removeClass('wi-cta-user-hidden').removeAttr('aria-hidden').css('display', '');
@@ -9760,6 +10278,14 @@ try {
                 }
             });
         });
+    });
+
+    $(document).on("keydown", ".cta-overlay-hide-icon, .cta-overlay-show-icon", function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.which !== 13 && e.which !== 32) {
+            return;
+        }
+        e.preventDefault();
+        $(this).trigger('click');
     });
 
     // document.ready function ends

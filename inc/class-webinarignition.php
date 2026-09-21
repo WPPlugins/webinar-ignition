@@ -5,7 +5,7 @@ if ( !defined( 'ABSPATH' ) ) {
 }
 // Exit if accessed directly
 if ( defined( 'WEBINARIGNITION_PATH' ) && is_readable( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' ) ) {
-    require_once WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php';
+    wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' );
 }
 /**
  * WebinarIgnition setup
@@ -39,6 +39,13 @@ final class WebinarIgnition {
      * @var WebinarIgnition
      */
     protected static $instance = null;
+
+    /**
+     * Whether the AI/agent stack has been loaded on this request.
+     *
+     * @var bool
+     */
+    protected static $agent_stack_loaded = false;
 
     /**
      * Main WebinarIgnition Instance.
@@ -76,6 +83,10 @@ final class WebinarIgnition {
         add_action( 'admin_init', array($this, 'webinarignition_redirect_after_installation') );
         add_action( 'init', array($this, 'webinarignition_register_textdomain'), 1 );
         add_action( 'init', array($this, 'init') );
+        // REST/MCP requests define REST_REQUEST only after init, so the AI/agent stack that
+        // registers those routes is lazy-loaded here at the start of rest_api_init (priority 1),
+        // before any route is matched. No-op when the normal gate already loaded it.
+        add_action( 'rest_api_init', array($this, 'wi_maybe_load_agent_stack_on_rest'), 1 );
         add_action( 'init', array($this, 'webinarignition_sign_in_support_staff') );
         add_filter(
             'sac_logged_username',
@@ -141,8 +152,10 @@ final class WebinarIgnition {
     }
 
     public function webinarignition_add_get_started_link( $links ) {
-        $url = admin_url( 'admin.php?page=webinarignition-dashboard' );
-        // Replace with your desired URL
+        // Der KI-Agent ist der primaere Einstieg; ist er abgeschaltet (WI_AGENT_FORCE_DISABLE
+        // oder Filter), gibt es seine Seite nicht — dann faellt der Link aufs Dashboard zurueck,
+        // statt in ein 404 zu zeigen.
+        $url = ( function_exists( 'wi_agent_is_enabled' ) && wi_agent_is_enabled() ? admin_url( 'admin.php?page=webinarignition_agent' ) : admin_url( 'admin.php?page=webinarignition-dashboard' ) );
         $get_started_link = sprintf( '<a style="font-weight:bold; color:#e64f1d;" href="%s">%s</a>', esc_url( $url ), __( 'Get Started', 'webinar-ignition' ) );
         // Insert the link at the beginning of the array
         array_unshift( $links, $get_started_link );
@@ -303,7 +316,11 @@ final class WebinarIgnition {
             // default `wp_filter_nohtml_kses` for unregistered meta. We do not
             // re-sanitize here to avoid a second, divergent code path.
             foreach ( (array) $option_value as $index => $value ) {
-                update_post_meta( $webinar_post_id, 'wi_' . $index, $value );
+                // Gleiche Slash-Symmetrie wie store_pending_texts()/load_approved_texts():
+                // update_metadata() wendet wp_unslash() auf den Wert an — ohne wp_slash() hier
+                // verlöre jeder Backslash (JSON-\n in custom_registration_pages) den Slash und
+                // würde beim Lesen zu einsamen "n"-Zeichen (Fix, Tobias 2026-08-31).
+                update_post_meta( $webinar_post_id, 'wi_' . $index, wp_slash( $value ) );
             }
         }
     }
@@ -332,7 +349,9 @@ final class WebinarIgnition {
             $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar->ID );
             foreach ( (array) $webinar_data as $data_key => $data ) {
                 $meta_key = 'wi_' . $data_key;
-                update_post_meta( $post_id, $meta_key, $data );
+                // Gleiche Slash-Symmetrie wie oben — wp_slash, damit Backslashes den
+                // get_post_meta()-Round-Trip überleben.
+                update_post_meta( $post_id, $meta_key, wp_slash( $data ) );
             }
             return $post_id;
         }
@@ -356,7 +375,7 @@ final class WebinarIgnition {
                 update_option( 'webinarignition_campaign_' . $webinar->ID, $webinar_data );
                 if ( defined( 'WI_WEBINAR_DATA_POST' ) && WI_WEBINAR_DATA_POST ) {
                     $meta_key = 'wi_webinar_permalink';
-                    update_post_meta( $post_id, $meta_key, $permalink );
+                    update_post_meta( $post_id, $meta_key, wp_slash( $permalink ) );
                 }
             }
         }
@@ -483,7 +502,7 @@ final class WebinarIgnition {
                 $bg_color = get_option( 'webinarignition_branding_background_color', false );
                 if ( $bg_color == $fg_color ) {
                     update_option( 'webinarignition_footer_text_color', '#ffffff' );
-                    update_option( 'webinarignition_branding_background_color', '#00000' );
+                    update_option( 'webinarignition_branding_background_color', '#000000' );
                 }
             }
             if ( !$statusCheck->is_registered ) {
@@ -537,16 +556,22 @@ final class WebinarIgnition {
     }
 
     public function webinarignition_sign_in_support_staff() {
-        if ( !isset( $_GET['console'] ) || empty( $_GET['_wi_host_token'] ) && empty( $_GET['_wi_support_token'] ) ) {
+        $wi_is_console = ( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) );
+        if ( !$wi_is_console || empty( $_GET['_wi_host_token'] ) && empty( $_GET['_wi_support_token'] ) ) {
             return;
         }
-        $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '' );
-        $postID = url_to_postid( $request_uri );
-        if ( empty( $postID ) ) {
-            return;
+        // The console address names the campaign, so url_to_postid() is no longer
+        // the only way in — it returns 0 for /wi-console/<id>/.
+        $webinar_id = ( function_exists( 'wi_console_resolve_request' ) ? (int) wi_console_resolve_request() : 0 );
+        if ( $webinar_id < 1 ) {
+            $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '' );
+            $postID = url_to_postid( $request_uri );
+            if ( empty( $postID ) ) {
+                return;
+            }
+            $webinar_id = absint( get_post_meta( $postID, 'webinarignitionx_meta_box_select', true ) );
+            // Check if webinar page
         }
-        $webinar_id = absint( get_post_meta( $postID, 'webinarignitionx_meta_box_select', true ) );
-        // Check if webinar page
         if ( empty( $webinar_id ) ) {
             return;
         }
@@ -583,7 +608,7 @@ final class WebinarIgnition {
         if ( empty( $users ) ) {
             return;
         }
-        $support_link = $webinar_data->webinar_permalink . '?console';
+        $support_link = ( function_exists( 'wi_get_console_url' ) ? wi_get_console_url( $webinar_data ) : $webinar_data->webinar_permalink . '?console' );
         wp_safe_redirect( $support_link );
         exit;
     }
@@ -616,6 +641,175 @@ final class WebinarIgnition {
     }
 
     /**
+     * Whether the AI/agent stack (kernel, REST/MCP surface, generator, chat, launch kit)
+     * must be loaded on this request.
+     *
+     * The participant journey (registration / room / replay / thank-you) rendered for an
+     * anonymous visitor does not use any of it — only the ~2.4 MB of includes it costs.
+     * It stays loaded for admin, AJAX, cron, WP-CLI, logged-in hosts (frontend edit agent)
+     * and — via the `rest_api_init` fallback — for REST/MCP requests, whose route matching
+     * happens after `init`, so `REST_REQUEST` is not defined yet when `includes()` runs.
+     *
+     * @return bool
+     */
+    protected static function should_load_agent_stack() {
+        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_user_logged_in() ) {
+            return true;
+        }
+        if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            return true;
+        }
+        if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+            return true;
+        }
+        // Two anonymous, non-REST surfaces the agent stack also serves, detected by path at
+        // init (their hooks fire later on parse_request / template_redirect):
+        //   - OAuth .well-known discovery (RFC 8414/9728) for MCP clients
+        //   - /llms.txt for AI crawlers
+        $uri = ( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' );
+        if ( is_string( $uri ) && '' !== $uri ) {
+            if ( false !== stripos( $uri, '.well-known/oauth-' ) ) {
+                return true;
+            }
+            $path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+            if ( preg_match( '#/llms\\.txt$#', $path ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Load the AI/agent stack once per request (idempotent).
+     */
+    protected function includes_agent_stack() {
+        if ( self::$agent_stack_loaded ) {
+            return;
+        }
+        self::$agent_stack_loaded = true;
+        // P122: checkout-link knowledge (provider table, iframe probe, prefill gate). Loaded
+        // before the kernel because the kernel's commerce CTA writer asks it what a checkout
+        // link can actually do instead of assuming it.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-checkout-links.php' );
+        // Phase 1 (Tobias 2026-08-31): die EINE Quelle fuer das Facts-Vokabular. Muss VOR
+        // wi-agent-structures.php / wi-capability-kernel.php / wi-agent-rest.php geladen sein,
+        // weil deren Allowlists und die Synonym-Map die Namen/Arg-Zuordnungen hieraus ableiten.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-facts.php' );
+        // P102 Capability Kernel (#A1118): load the kernel + inclusive tokens
+        // BEFORE the AI generator so the wizard can act as a kernel client and
+        // reserve inclusive AI tokens before any billable provider call.
+        // E-016 (2026-07-29): wi-agent-structures.php defines wi_agent_snapshot_slice() /
+        // wi_agent_structure_group_ids() + the clarify-questions helpers the kernel below and
+        // inc/wi-ai-genrator/wi-ai-generator.php already call behind function_exists() guards
+        // (see the #A1232 header comment there). The file was never require/include'd anywhere,
+        // so every guard silently fell through to "no context" / "skip". Load it right before the
+        // kernel it serves, same load-order group as the other agent includes below.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-structures.php' );
+        // #HC-Import (2026-09-17): the 301 registry the kernel tool writes and the frontend
+        // template_redirect hook serves. Loaded in BOTH the agent stack (so the kernel tool can
+        // register/clear entries) and on the frontend (so the redirect is actually served) — one
+        // source of truth (§19). Loaded before the kernel it serves.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-hc-import-redirects.php' );
+        // Edit-Lock (Ziel D): dirty-based conflict protection between wp-admin and MCP/kernel.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-edit-lock.php' );
+        // Full Gutenberg access to the registration page (read/edit blocks via chat, Tobias 2026-08-31).
+        // Loaded before the kernel so the kernel's wi_reg_page_* / wi_media_search tools can use it.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-gutenberg-access.php' );
+        // #tier2-fields (2026-09-12): the displayed Tier-2 editor fields (Replay, Q&A, opt-in
+        // button, redirect/latecomer, tracking tags, thank-you URL/lead transfer, notifications)
+        // as ONE registry + reader/writer. Loaded before the kernel, which declares the args and
+        // wires the apply/read-back.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-tier2-settings.php' );
+        // #tier3-fields (2026-09-12): the remaining DISPLAYED tab6/tab8 fields (Live Console,
+        // WP integration/asset guard, protected access, hosts/support). Same registry pattern;
+        // the access/script/member fields are confirm-gated through wi_update_advanced_settings.
+        // Loaded before the kernel, which declares the args and wires the apply/read-back.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-tier3-settings.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-capability-kernel.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-host-task-bar.php' );
+        // One shared z-index scale for all WI host overlays (hint, icons, mini agent, task strip).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-host-overlay-z.php' );
+        // P136 W3-W6: the host-only floating edit prompt on WI participant surfaces. Loaded
+        // right after wi-host-task-bar.php because it reuses the same campaign-resolution +
+        // host gate; it only enqueues and renders, the REST calls happen at request time.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-frontend-edit-agent.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-inclusive-tokens.php' );
+        // Bau-Quittung + wi_degrade(): die eine Rueckfall-Tuer. Muss VOR dem Generator
+        // und vor dem Node-Client geladen sein, weil beide sie aufrufen (P1b).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-build-receipt.php' );
+        // Anrede du/Sie aus Material + WP-Sprache ableiten (Tobias 2026-08-29).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-text-address-form.php' );
+        // Selbsttest fuer die vier Dinge, die still kaputtgingen (P10). Laedt nur
+        // Funktionen, laeuft nie von selbst: `wp eval 'echo wi_agent_selftest_report();'`.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-selftest.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-model-route.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-relay-auth.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-node-client.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-genrator/wi-ai-generator.php' );
+        // Agent REST surface + admin page (#A1119), MCP manifest (#A1121).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-rest.php' );
+        // Standalone agent rail (Dashboard-Onboarding Paket 2): quiet support column on the
+        // full-screen agent page. Nach wi-agent-rest.php, weil es dessen wi_agent_is_admin_screen()
+        // / wi_agent_is_embed() benutzt; rendert nur in admin_footer und nur standalone.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-rail.php' );
+        // Gentle-pause gate reads wi_agent_turn_log_* from wi-agent-rest.php above; load it
+        // before wi-agent-chat.php calls wi_ai_gentle_pause_check() during a chat turn.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-gentle-pause.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-chat.php' );
+        // P4 v4.0: der Stand von der oeffentlichen Einladungstexte-Seite kommt hier an.
+        // Nach wi-agent-rest.php, weil es sich an dessen Skript-Handle 'wi-agent-admin' haengt.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-handoff.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mcp-adapter.php' );
+        // P178 P1: the same kernel tools, declared to the WordPress Abilities API (Core 6.9+)
+        // so the canonical WordPress/mcp-adapter can offer them to any AI client. No-op on
+        // older cores. The wi/v1/agent/mcp route above stays exactly as it is.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-abilities.php' );
+        // P1a: this site as its own OAuth 2.1 authorization server, plus the MCP
+        // endpoint that trusts its tokens (wi-mcp/v1). Store first, then the
+        // server that reads it, then the MCP endpoint that authenticates through
+        // it. The 2024-11-05 route above is untouched and stays off by default.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-oauth-server.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mcp-server.php' );
+        // Outbound channel (2026-09-13): for sites a bot wall keeps us from reaching, the site
+        // polls us instead. Loaded after wi-mcp-server.php because it executes commands through
+        // wi_mcp_server_dispatch() — the same handler, second transport.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mcp-outbound.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-kernel-macros.php' );
+        // P6 v4.0: die Einladungsserie, das Teleprompter-Skript und die Konsole dafuer. Haengt am
+        // Haken `wi_capability_invoked`, den der Kern oben ohnehin feuert — nach dem Kern geladen,
+        // damit der Haken beim ersten Bau schon steht.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-launch-kit.php' );
+        // F1-F4 (THEMA-wi-einladungstexte-speichern-verbessern): der dauerhafte Speicherort je
+        // Webinar je Kanal fuer die abgesegneten Einladungstexte. Nach dem Launch-Kit geladen,
+        // weil es dessen Schreibmuster (wi_launch_kit_write_campaign_field) mitbenutzt.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-invite-texts.php' );
+        // #A2170: die Mailtexte einer KI-Kampagne entstehen nach dem Anlegen im Hintergrund,
+        // damit der Gastgeber seine Anmeldeseite sofort bekommt statt nach zehn Minuten einen
+        // Abbruch. Nach dem Einladungs-Kit geladen, weil es dessen Schreibmuster mitbenutzt.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-texts-async.php' );
+        // #A-async (2026-09-06): die Lang-Text-Generierung des Agenten als Action-Scheduler-Long-Job
+        // (eine LLM-Phase pro Request + Selbst-Antrieb ueber Poll-Anfragen), damit komplette
+        // KI-Builds auch auf 60-s-Hosts (Byethost) durchlaufen. Nach dem Kernel und dem Generator
+        // geladen, die es beide benutzt; die AS-Haken registriert es selbst.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-build-async.php' );
+        // P121 P1 (#A1280): the way back — per-user reveal for hidden settings.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-settings-reveal.php' );
+    }
+
+    /**
+     * Lazy-load the AI/agent stack on REST/MCP requests.
+     *
+     * `REST_REQUEST` is defined only after `init` (in `rest_api_loaded`), so the gate in
+     * `should_load_agent_stack()` cannot see it when `includes()` runs. This hook fires at the
+     * very start of `rest_api_init`, before any route is matched, so the agent REST/MCP routes
+     * are registered in time. Anonymous AJAX/admin/cron/logged-in requests already loaded the
+     * stack through the normal gate and hit the idempotency check inside includes_agent_stack().
+     */
+    public function wi_maybe_load_agent_stack_on_rest() {
+        $this->includes_agent_stack();
+    }
+
+    /**
      * Include required core files used in admin and on the frontend.
      */
     public function includes() {
@@ -631,39 +825,109 @@ final class WebinarIgnition {
                 echo '<div class="notice notice-error"><p><strong>WebinarIgnition:</strong> vendor/autoload.php missing. Composer dependencies are not loaded — re-upload the plugin ZIP.</p></div>';
             } );
         }
-        require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php';
-        require_once WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php';
-        require_once WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-asset-guard.php';
-        WI_Asset_Gate::init();
-        WI_Asset_Guard::init();
-        WI_Save_Dispatcher::init();
-        WI_Save_Scanner::init();
-        WI_Asset_Rest::init();
-        require_once WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php';
-        require_once WEBINARIGNITION_PATH . 'inc/class-assets-manager.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-builder-context.php';
-        if ( is_admin() ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-builder-panel.php';
+        // Always-loaded: strips leftover AI landing-page tokens from the_content/the_excerpt
+        // on anonymous participant pages. Lives outside the lazy AI/agent stack on purpose.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-lp-token-strip.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-asset-rest.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-asset-guard.php' );
+        if ( class_exists( 'WI_Asset_Gate' ) ) {
+            WI_Asset_Gate::init();
         }
+        if ( class_exists( 'WI_Asset_Guard' ) ) {
+            WI_Asset_Guard::init();
+        }
+        if ( class_exists( 'WI_Save_Dispatcher' ) ) {
+            WI_Save_Dispatcher::init();
+        }
+        if ( class_exists( 'WI_Save_Scanner' ) ) {
+            WI_Save_Scanner::init();
+        }
+        if ( class_exists( 'WI_Asset_Rest' ) ) {
+            WI_Asset_Rest::init();
+        }
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-assets-manager.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-builder-context.php' );
+        // One read-only resolver for "who renders this WI page" (Stufe 1: bundles existing decisions).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-page-render-plan.php' );
+        // Console address + router. Loaded in admin too: tab1/tab2 build console links.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-console-routing.php' );
+        // Admin editors + Oxygen 6 / Breakdance frontend builder shell (?oxygen=builder&id=).
+        $wi_load_builder_panel = is_admin();
+        if ( !$wi_load_builder_panel && isset( $_GET['oxygen'] ) && 'builder' === sanitize_text_field( wp_unslash( (string) $_GET['oxygen'] ) ) ) {
+            $wi_load_builder_panel = true;
+        }
+        if ( !$wi_load_builder_panel && isset( $_GET['breakdance'] ) && 'builder' === sanitize_text_field( wp_unslash( (string) $_GET['breakdance'] ) ) ) {
+            $wi_load_builder_panel = true;
+        }
+        if ( !$wi_load_builder_panel && isset( $_GET['ct_builder'] ) && 'true' === sanitize_text_field( wp_unslash( (string) $_GET['ct_builder'] ) ) ) {
+            $wi_load_builder_panel = true;
+        }
+        if ( $wi_load_builder_panel ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-builder-panel.php' );
+        }
+        // Die Plan-Tabelle zuerst — sie ist die eine Wahrheit, aus der jedes Lizenz-Tor liest.
+        wi_safe_require_once( wi_premium_path( 'inc/wi-plan-matrix.php' ) );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-plan-upgrade.php' );
         include_once WEBINARIGNITION_PATH . 'inc/class-webinar-ignition-helper.php';
+        // Wer das Webinar-Grid hat, bekommt den Code. Wer es nicht hat, bekommt stattdessen im
+        // Menue die Upgrade-Seite (inc/menu.php) — die beiden Stellen sind das Gegenstueck
+        // zueinander, nicht zwei Meinungen ueber dasselbe. Genau EINE Spalte entscheidet:
+        // wi_plan_matrix(), 'grid'. Vorher stand hier ein Ausdruck, der einen einzigen Plan
+        // beim Namen ausschloss; welche Plaene es dadurch bekamen, konnte niemand ablesen.
+        if ( function_exists( 'wi_plan_is_paid' ) && function_exists( 'wi_plan_can' ) && wi_plan_is_paid() && wi_plan_can( 'grid' ) ) {
+            include_once WEBINARIGNITION_PATH . 'vendor/webinarignitiongrid/webinarignition-grid.php';
+        }
         include_once WEBINARIGNITION_PATH . 'inc/wi-registration-content-decode.php';
-        include_once WEBINARIGNITION_PATH . 'vendor/wi-ai-genrator/wi-ai-generator.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-license-gate.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-live-watch-limits.php';
-        require_once WEBINARIGNITION_PATH . 'inc/wi-embed-language-streams.php';
-        $wi_hms_streaming_premium = WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming__premium_only.php';
+        // E-033: shared capability gate for admin-only AJAX handlers. Loaded here
+        // so every callback file can ask it; the handlers only call it at request
+        // time, long after this bootstrap.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ajax-guard.php' );
+        // AI/agent stack (~2.4 MB of includes: kernel, REST/MCP, generator, chat, launch kit).
+        // Participant pages served to anonymous visitors never use it, so it lazy-loads only
+        // on admin/AJAX/cron/WP-CLI/logged-in requests (see should_load_agent_stack()) and on
+        // REST requests via the rest_api_init fallback (wi_maybe_load_agent_stack_on_rest).
+        if ( self::should_load_agent_stack() ) {
+            $this->includes_agent_stack();
+        }
+        wi_safe_require_once( wi_premium_path( 'inc/wi-100ms-license-gate.php' ) );
+        wi_safe_require_once( wi_premium_path( 'inc/wi-live-watch-limits.php' ) );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-free-language-limit.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-embed-language-streams.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-youtube-streams.php' );
+        $wi_hms_streaming_premium = wi_premium_path( 'inc/wi-100ms-streaming__premium_only.php' );
         if ( is_readable( $wi_hms_streaming_premium ) ) {
-            require_once $wi_hms_streaming_premium;
+            wi_safe_require_once( $wi_hms_streaming_premium );
         } else {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming-stub.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-100ms-streaming-stub.php' );
+        }
+        $wi_daily_streaming_premium = wi_premium_path( 'inc/wi-daily-streaming__premium_only.php' );
+        if ( is_readable( $wi_daily_streaming_premium ) ) {
+            wi_safe_require_once( $wi_daily_streaming_premium );
+        } else {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-daily-streaming-stub.php' );
         }
         include_once WEBINARIGNITION_PATH . 'inc/wi-formatting-functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/WebinarIgnition_Logs.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-admin-functions.php';
+        // #EWEBHOOK (2026-07-30, site-down fix, out of this task's own scope but blocking every
+        // request): extra_functions.php used to load far below, AFTER class.WebinarignitionManager.php
+        // and migrations.php — both of which call webinarignition_array_to_object() (defined in
+        // extra_functions.php) during THIS SAME includes() pass. On every request that reached
+        // migrations.php before extra_functions.php had loaded, that was a fatal "Call to undefined
+        // function webinarignition_array_to_object()" — the whole site down. Moved the one
+        // definition-only include earlier so the function exists before anything calls it; the
+        // later `include_once` further down (now a no-op, PHP dedupes `include_once`) is left in
+        // place rather than removed, to keep this a one-line fix.
+        include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionManager.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionEmailManager.php';
+        // #A1136: Join/TY URL builders must exist in admin-ajax / AS mail (not frontend-only).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-participant-url-builders.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php';
         // Page-mode helpers (must load before migrations so wi_auto_classify_registration_pages is available).
         include_once WEBINARIGNITION_PATH . 'inc/wi-page-mode-admin.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-ai-publish-path.php';
@@ -671,11 +935,22 @@ final class WebinarIgnition {
         // callbacks so HTML body / preview fields survive hardened-host
         // nohtml_kses on the option->meta mirror.
         include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-meta-registration.php';
+        // Canonical schema registry (before legacy migrations).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-schema-registry.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-schema-apply.php';
         // migrations
         include_once WEBINARIGNITION_PATH . 'inc/migrations.php';
         $wi_mail_bounce = WEBINARIGNITION_PATH . 'inc/wi-mail-bounce.php';
         if ( is_readable( $wi_mail_bounce ) ) {
             include_once $wi_mail_bounce;
+        }
+        $wi_mail_suremail_bounce = WEBINARIGNITION_PATH . 'inc/wi-mail-suremail-bounce.php';
+        if ( is_readable( $wi_mail_suremail_bounce ) ) {
+            include_once $wi_mail_suremail_bounce;
+        }
+        $wi_mail_gh_bounce = WEBINARIGNITION_PATH . 'inc/wi-mail-groundhogg-bounce.php';
+        if ( is_readable( $wi_mail_gh_bounce ) ) {
+            include_once $wi_mail_gh_bounce;
         }
         $wi_mail_notif_sched = WEBINARIGNITION_PATH . 'inc/wi-mail-notification-schedule.php';
         if ( is_readable( $wi_mail_notif_sched ) ) {
@@ -684,6 +959,10 @@ final class WebinarIgnition {
         $wi_notif_registry = WEBINARIGNITION_PATH . 'inc/wi-notification-registry.php';
         if ( is_readable( $wi_notif_registry ) ) {
             include_once $wi_notif_registry;
+        }
+        $wi_draft_mail = WEBINARIGNITION_PATH . 'inc/wi-draft-mail.php';
+        if ( is_readable( $wi_draft_mail ) ) {
+            include_once $wi_draft_mail;
         }
         $wi_mail_send_helper = WEBINARIGNITION_PATH . 'inc/wi-mail-send-helper.php';
         if ( is_readable( $wi_mail_send_helper ) ) {
@@ -711,7 +990,7 @@ final class WebinarIgnition {
         // updates
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionUpdates.php';
         // Ajax
-        include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionAjax.php';
+        include_once wi_premium_path( 'inc/class.WebinarignitionAjax.php' );
         // Ajax
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionQA.php';
         // Ajax
@@ -734,37 +1013,63 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
         // Node.js relay helpers (CTA URLs, minimal Q&A tick — no PII).
         include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
+        // Node -> WP health alerts (one plain admin mail; reuses the invite mail path).
+        $wi_node_health = WEBINARIGNITION_PATH . 'inc/wi-node-health.php';
+        if ( is_readable( $wi_node_health ) ) {
+            include_once $wi_node_health;
+        }
         // Preflight check (email rate, server capacity, readiness tacho).
-        include_once WEBINARIGNITION_PATH . 'inc/wi-preflight-check.php';
+        include_once wi_premium_path( 'inc/wi-preflight-check.php' );
         $wi_reminder_health = WEBINARIGNITION_PATH . 'inc/wi-reminder-health.php';
         if ( is_readable( $wi_reminder_health ) ) {
             include_once $wi_reminder_health;
         }
+        // Hosting capacity (measured PHP+DB round trip, min/max/avg over time — works on shared hosting too).
+        $wi_preflight_hosting = WEBINARIGNITION_PATH . 'inc/wi-preflight-hosting-capacity.php';
+        if ( is_readable( $wi_preflight_hosting ) ) {
+            include_once $wi_preflight_hosting;
+        }
         // AJAX Callbacks:
-        require_once WEBINARIGNITION_PATH . 'inc/wi-auto-open-room.php';
-        include_once WEBINARIGNITION_PATH . 'inc/callback.php';
-        include_once WEBINARIGNITION_PATH . 'inc/callback2.php';
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-auto-open-room.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-auto-close-room.php' );
+        // Keep the host's login alive on the room / console (same beat as admin presence).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-session-keepalive.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-lead-insert.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-funnel-stats.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-turnstile.php' );
+        include_once wi_premium_path( 'inc/callback.php' );
+        include_once wi_premium_path( 'inc/callback2.php' );
         include_once WEBINARIGNITION_PATH . 'inc/callback3.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionGdprNotice.php';
         if ( class_exists( 'WebinarignitionGdprNotice' ) ) {
             WebinarignitionGdprNotice::init();
         }
         // Email service integration
-        include_once WEBINARIGNITION_PATH . 'inc/email_service_integration.php';
+        // Premium only: Freemius strips the lead-transfer engine from the free build, so the
+        // file is simply not there. wp.org does not allow shipping a feature behind a lock.
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/email_service_integration.php' ) ) {
+            include_once WEBINARIGNITION_PATH . 'inc/email_service_integration.php';
+        }
         include_once WEBINARIGNITION_PATH . 'inc/autowebinar_get_dates.php';
         // Image Uploader:
         include_once WEBINARIGNITION_PATH . 'inc/image.php';
         // Menu Here:
-        include_once WEBINARIGNITION_PATH . 'inc/menu.php';
+        include_once wi_premium_path( 'inc/menu.php' );
         // Dashboard:
-        include_once WEBINARIGNITION_PATH . 'UI/index.php';
+        include_once wi_premium_path( 'UI/index.php' );
         // Page Link:
         include_once WEBINARIGNITION_PATH . 'inc/page_link.php';
-        include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-templates-functions.php';
+        // Registration hero animation (block pattern + self-hide + editor hint).
+        include_once WEBINARIGNITION_PATH . 'inc/wi-reg-hero.php';
+        // Language on-demand (A, 2026-09-19): .mo files are fetched from the relay, not shipped.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-language-relay.php';
+        include_once wi_premium_path( 'inc/wi-frontend-templates-functions.php' );
         include_once WEBINARIGNITION_PATH . 'inc/wi-room-modern-only-migration.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-general-functions.php';
         // Tawk.to support chat (admin-only; WI admin + WI frontend surfaces).
         include_once WEBINARIGNITION_PATH . 'inc/wi-support-chat.php';
+        // Suppress site-wide GTranslate / cookie banners on the webinar room surface only.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-participant-distractions.php';
         // Registration / TY router (frontend render + admin notices when Gutenberg mode is active).
         include_once WEBINARIGNITION_PATH . 'inc/lp/wi-router.php';
         // Theme capability matrix (FSE / classic+GB / classic-no-GB) — before template manager + admin overrides.
@@ -774,10 +1079,12 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/wi-lead-identity-migration.php';
         // One-time repair for campaigns whose page was never created (postID=0 bug).
         include_once WEBINARIGNITION_PATH . 'inc/wi-page-repair-migration.php';
+        // Refresh stored webinar_permalink when Settings → Permalinks structure changes.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-permalink-structure-refresh.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-ty-dedupe-migration.php';
         // Live-over helpers (closed page detection) — before template manager; admin editor hooks need these.
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' );
         }
         // FSE page template meta (stylesheet//slug), body class, landing cleanup — must load on every request (not only on activation).
         include_once WEBINARIGNITION_PATH . 'inc/wi-template-manager.php';
@@ -785,15 +1092,18 @@ final class WebinarIgnition {
         // frontend builder editor iframes (Oxygen/Breakdance are not is_admin()).
         $is_builder_editor_request = function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request() || isset( $_GET['oxygen'] ) && 'builder' === sanitize_text_field( wp_unslash( $_GET['oxygen'] ) ) && !empty( $_GET['id'] ) || isset( $_GET['breakdance_iframe'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['breakdance_iframe'] ) ) && !empty( $_GET['breakdance_open_document'] );
         if ( is_admin() || $is_builder_editor_request ) {
-            include_once WEBINARIGNITION_PATH . 'inc/block-editor-theme-override.php';
+            include_once wi_premium_path( 'inc/block-editor-theme-override.php' );
             if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php' ) ) {
-                require_once WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php';
+                wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-sc-admin-notice.php' );
+            }
+            if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-theme-setup-notice.php' ) ) {
+                wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-theme-setup-notice.php' );
             }
             if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
-                require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
+                wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' );
             }
             if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' ) ) {
-                require_once WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php';
+                wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' );
             }
         }
         if ( $this->webinarignition_is_request( 'frontend' ) ) {
@@ -801,11 +1111,30 @@ final class WebinarIgnition {
         }
         include_once WEBINARIGNITION_PATH . 'inc/class-wi-emails.php';
         if ( is_admin() ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-email-template-preview.php';
-            require_once WEBINARIGNITION_PATH . 'inc/wi-email-theme-colors.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-email-template-preview.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-email-theme-colors.php' );
         }
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
-            require_once WEBINARIGNITION_PATH . 'inc/cli/wi-page-mode-cli.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/cli/wi-page-mode-cli.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/cli/wi-mail-check-cli.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/cli/wi-role-migration-cli.php' );
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/cli/wi-builder-report-cli.php' );
+        }
+        // THEMA-wi-chat-vereinheitlichung (Schritt 1, 2026-09-09): WI Prompter (Frontend-Chat,
+        // frueher eigenstaendiges Plugin) ist jetzt hier eingebettet — inc/wi-prompter/.
+        // Always-loaded, damit der Shortcode [wi_prompter] auf jeder Seite registriert ist und
+        // alle wp_ajax-/REST-Hooks stehen (der Prompter braucht den lazy Agent-Stack zur
+        // Renderzeit nicht; seine wi_agent_*-Aufrufe laufen nur in AJAX/REST, wo der Stack eh
+        // geladen ist — should_load_agent_stack() siehe oben). Doppel-Definitions-Schutz: nur
+        // laden, wenn das alte eigenstaendige wi-prompter-Plugin NICHT aktiv ist. Dieser Guard
+        // laeuft auf init P1, das Standalone definiert seine Funktionen top-level beim
+        // Plugin-Load (vor init) — existieren sie, wird der require uebersprungen, existieren
+        // sie nicht, laedt das Premium. (Pruefer-Hinweis 2026-09-09: die eingebettete Datei hat
+        // bewusst KEINEN Top-of-file-Guard — ein function_exists-Check dort wuerde wegen PHP-
+        // Funktions-Hoisting immer die eigenen, bereits registrierten Funktionen sehen und
+        // define()/add_shortcode() nie ausfuehren. Der Schutz sitzt allein hier.)
+        if ( !function_exists( 'wi_prompter_shortcode' ) ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-prompter/wi-prompter.php' );
         }
     }
 
@@ -813,33 +1142,40 @@ final class WebinarIgnition {
      * Include required frontend files.
      */
     public function frontend_includes() {
-        include_once WEBINARIGNITION_PATH . 'inc/wi-frontend-functions.php';
+        include_once WEBINARIGNITION_PATH . 'inc/wi-hc-import-redirects.php';
+        include_once wi_premium_path( 'inc/wi-frontend-functions.php' );
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-theme-setup-notice.php' ) ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-theme-setup-notice.php' );
+        }
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-access.php' ) ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-participant-access.php' );
+        }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-ty-bootstrap.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-ty-bootstrap.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ty-bootstrap.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-thankyou-routing.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-hc.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-hc.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-hc.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-gb.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-gb.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-gb.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-funnel.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-funnel.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-funnel.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' ) ) {
-            require_once WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php';
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-live-over-native.php' );
         }
     }
 

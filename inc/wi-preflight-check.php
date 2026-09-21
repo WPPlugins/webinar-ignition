@@ -28,6 +28,22 @@ if ( ! function_exists( 'wi_mail_wave_get_campaign_stats' ) && defined( 'WEBINAR
 /** Option key: site-wide mail speed benchmark (one test send, reused for all live webinars). */
 const WI_PREFLIGHT_MAIL_BENCHMARK_OPTION = 'wi_preflight_mail_benchmark';
 
+/** Option key: pending SureMail auto-verify test state. */
+const WI_SUREMAIL_VERIFY_OPTION = 'wi_suremail_verify_test';
+
+/** Seconds to wait after sending a test email before checking SureMail logs. */
+const WI_SUREMAIL_VERIFY_WAIT = 30;
+
+/**
+ * Inline info icon for preflight rows (dashicons — avoids WP emoji img conversion).
+ *
+ * @param string $hint Tooltip text.
+ * @return string
+ */
+function wi_preflight_info_tip_html( $hint ) {
+	return ' <span class="wi-preflight-info-tip dashicons dashicons-info" title="' . esc_attr( $hint ) . '" aria-hidden="true"></span>';
+}
+
 /**
  * Build a fingerprint of mail-related WordPress configuration (admin email, mail plugins, known SMTP options).
  *
@@ -245,13 +261,164 @@ function wi_preflight_detect_mail_delivery_plugin() {
 	);
 }
 
+/**
+ * Look up a test email in the SureMail log table.
+ *
+ * @param string $subject  Subject line to match (fuzzy LIKE).
+ * @param string $recipient Recipient email.
+ * @param int    $since_ts Unix timestamp — only rows after this.
+ * @return string 'sent'|'failed'|'blocked'|'not_found'
+ */
+function wi_preflight_suremail_log_lookup( $subject, $recipient, $since_ts ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'suremails_email_log';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+		return 'not_found';
+	}
+	$subject_l  = '%' . $wpdb->esc_like( $subject ) . '%';
+	$recipient  = sanitize_email( $recipient );
+	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared — table name from $wpdb->prefix.
+	$row = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT status FROM `{$table}` WHERE `subject` LIKE %s AND `email_to` = %s ORDER BY `id` DESC LIMIT 1",
+			$subject_l,
+			$recipient
+		)
+	);
+	if ( ! is_object( $row ) || empty( $row->status ) ) {
+		return 'not_found';
+	}
+	$status = strtolower( (string) $row->status );
+	if ( in_array( $status, array( 'sent', 'failed', 'blocked' ), true ) ) {
+		return $status;
+	}
+	return 'not_found';
+}
+
+/**
+ * Auto-verify mail sendability via SureMail log when 3+ recent failures are detected.
+ *
+ * Sends one test email to the admin and checks the SureMail log for delivery
+ * confirmation. Used to distinguish between invalid recipient addresses (orange)
+ * and a broken mail system (red).
+ *
+ * @return array{is_verifying:bool,status:string,message:string,action_url?:string,action_label?:string}
+ */
+function wi_preflight_suremail_verify() {
+	$admin = function_exists( 'wi_preflight_benchmark_recipient_email' )
+		? wi_preflight_benchmark_recipient_email()
+		: (string) get_option( 'admin_email' );
+	if ( '' === $admin || ! is_email( $admin ) ) {
+		return array(
+			'is_verifying' => false,
+			'status'       => 'red',
+			'message'      => __( 'No valid admin email to send a verification test.', 'webinar-ignition' ),
+		);
+	}
+
+	$pending = get_option( WI_SUREMAIL_VERIFY_OPTION, array() );
+	if ( ! is_array( $pending ) ) {
+		$pending = array();
+	}
+
+	$now   = time();
+	$test_id = ! empty( $pending['test_id'] ) ? (string) $pending['test_id'] : '';
+
+	if ( ! empty( $pending['sent_at'] ) ) {
+		$sent_at   = (int) $pending['sent_at'];
+		$elapsed   = $now - $sent_at;
+
+		if ( $elapsed < WI_SUREMAIL_VERIFY_WAIT ) {
+			$left = WI_SUREMAIL_VERIFY_WAIT - $elapsed;
+			return array(
+				'is_verifying' => true,
+				'status'       => 'yellow',
+				'message'      => sprintf(
+					/* translators: %d: seconds remaining */
+					__( 'Verifying mail delivery... checking SureMail logs in %d seconds.', 'webinar-ignition' ),
+					$left
+				),
+			);
+		}
+
+		$subject = '[WI Preflight SureMail Verify] ' . $test_id;
+		$log_status = wi_preflight_suremail_log_lookup( $subject, $admin, $sent_at );
+		delete_option( WI_SUREMAIL_VERIFY_OPTION );
+
+		if ( 'sent' === $log_status ) {
+			$logs_url = admin_url( 'options-general.php?page=suremail#/logs' );
+			return array(
+				'is_verifying' => false,
+				'status'       => 'yellow',
+				'message'      => __( 'Multiple recent SureMail send failures detected, but mail delivery is working. These were likely caused by invalid recipient addresses. Check SureMail logs for details.', 'webinar-ignition' ),
+				'action_url'   => $logs_url,
+				'action_label' => __( 'Open SureMail logs', 'webinar-ignition' ),
+			);
+		}
+
+		return array(
+			'is_verifying' => false,
+			'status'       => 'red',
+			'message'      => __( 'Multiple recent SureMail send failures detected and verification test also failed. Check your mail plugin settings and provider credentials before sending reminders.', 'webinar-ignition' ),
+		);
+	}
+
+	// No pending test — send one now.
+	$test_id   = uniqid( 'wi_sm_', true );
+	$subject   = '[WI Preflight SureMail Verify] ' . $test_id;
+	$body      = __( 'This is an automated verification email from WebinarIgnition. You can safely ignore it.', 'webinar-ignition' );
+	$headers   = function_exists( 'wi_mail_default_headers' )
+		? wi_mail_default_headers()
+		: array( 'Content-Type: text/html; charset=UTF-8' );
+
+	$sent = wp_mail( $admin, $subject, $body, $headers );
+	$sent_at = time();
+
+	if ( ! $sent ) {
+		delete_option( WI_SUREMAIL_VERIFY_OPTION );
+		return array(
+			'is_verifying' => false,
+			'status'       => 'red',
+			'message'      => __( 'Multiple recent SureMail send failures detected, and a verification test could not be sent. Check your mail plugin settings.', 'webinar-ignition' ),
+		);
+	}
+
+	update_option(
+		WI_SUREMAIL_VERIFY_OPTION,
+		array(
+			'test_id' => $test_id,
+			'sent_at' => $sent_at,
+			'to'      => $admin,
+		),
+		false
+	);
+
+	return array(
+		'is_verifying' => true,
+		'status'       => 'yellow',
+		'message'      => __( 'Test email sent. Verifying delivery...', 'webinar-ignition' ),
+	);
+}
+
 function wi_preflight_detect_bounce_management() {
 	$groundhogg_url = 'https://www.groundhogg.io/aff/487/';
 	if ( function_exists( 'Groundhogg\\get_contactdata' ) || class_exists( 'Groundhogg\\Contact' ) || wi_preflight_plugin_active_by_slug( array( 'groundhogg/groundhogg.php' ) ) ) {
+		$last_sync = get_option( 'wi_mail_groundhogg_bounce_last_sync', 0 );
+		if ( $last_sync && ( time() - (int) $last_sync ) < DAY_IN_SECONDS ) {
+			$sync_msg = sprintf(
+				/* translators: %s: time since last sync */
+				__( 'Bounce sync active — last sync: %s ago.', 'webinar-ignition' ),
+				human_time_diff( (int) $last_sync )
+			);
+		} elseif ( $last_sync ) {
+			$sync_msg = __( 'Bounce sync configured. Last sync was more than 24 hours ago.', 'webinar-ignition' );
+		} else {
+			$sync_msg = __( 'Bounce sync configured. First cron sync pending (runs within 5 minutes).', 'webinar-ignition' );
+		}
 		return array(
 			'status'       => 'green',
 			'label'        => 'Groundhogg',
-			'message'      => __( 'Bounce management detected: Groundhogg can receive provider feedback and WI can sync bounced contacts.', 'webinar-ignition' ),
+			'message'      => __( 'Bounce management: Groundhogg detected.', 'webinar-ignition' ) . ' ' . $sync_msg,
 			'action_url'   => admin_url( 'admin.php?page=gh_settings&tab=email' ),
 			'action_label' => __( 'Open Groundhogg email settings', 'webinar-ignition' ),
 		);
@@ -271,11 +438,30 @@ function wi_preflight_detect_bounce_management() {
 			return is_array( $event ) && ! empty( $event['ts'] ) && (int) $event['ts'] >= $cutoff;
 		} ) );
 		if ( count( $recent ) >= 3 ) {
-			return array(
-				'status'  => 'red',
+			$verify = wi_preflight_suremail_verify();
+			if ( $verify['is_verifying'] ) {
+				return array(
+					'status'       => 'yellow',
+					'label'        => 'SureMail',
+					'message'      => $verify['message'],
+					'is_verifying' => true,
+				);
+			}
+			$out = array(
+				'status'  => $verify['status'],
 				'label'   => 'SureMail',
-				'message' => __( 'Multiple recent SureMail send failures detected. Check provider credentials, quota, and connection health before sending reminders.', 'webinar-ignition' ),
+				'message' => $verify['message'],
 			);
+			if ( ! empty( $verify['action_url'] ) ) {
+				$out['action_url']   = $verify['action_url'];
+				$out['action_label'] = $verify['action_label'];
+			}
+			// After a successful verification, clear failure signals so the next
+			// poll does not start a new cycle — those failures were bad addresses.
+			if ( 'yellow' === $verify['status'] ) {
+				delete_option( 'wi_mail_suremail_recent_failure_signals' );
+			}
+			return $out;
 		}
 	}
 
@@ -308,12 +494,87 @@ function wi_preflight_item_bounce_management() {
 		'message' => isset( $state['message'] ) ? $state['message'] : '',
 		'value'   => isset( $state['label'] ) ? $state['label'] : '',
 	);
-	foreach ( array( 'action_url', 'action_label', 'action_url_2', 'action_label_2' ) as $key ) {
+	foreach ( array( 'action_url', 'action_label', 'action_url_2', 'action_label_2', 'is_verifying' ) as $key ) {
 		if ( ! empty( $state[ $key ] ) ) {
 			$item[ $key ] = $state[ $key ];
 		}
 	}
 	return $item;
+}
+
+/**
+ * Preflight row: evergreen lead table has GMT date columns (migration 21).
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_eg_gmt_columns() {
+	global $wpdb;
+	$table = $wpdb->prefix . 'webinarignition_leads_evergreen';
+	if ( function_exists( 'wi_eg_leads_gmt_columns_ready' ) && wi_eg_leads_gmt_columns_ready( $table ) ) {
+		return array(
+			'key'     => 'eg_gmt_columns',
+			'status'  => 'green',
+			'message' => __( 'Evergreen lead GMT date columns present.', 'webinar-ignition' ),
+		);
+	}
+	return array(
+		'key'     => 'eg_gmt_columns',
+		'status'  => 'yellow',
+		'message' => __( 'Evergreen lead table is missing GMT date columns. Evergreen registration can fail until the database updates.', 'webinar-ignition' ),
+	);
+}
+
+/**
+ * Preflight row: this webinar owns the public identity behind its registration link (E-053).
+ *
+ * @param int $webinar_id Webinar campaign id.
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_public_link_identity( $webinar_id ) {
+	$webinar_id = (int) $webinar_id;
+	$id_to_hash = get_option( 'webinarignition_map_campaign_id_to_hash', array() );
+	$hash_to_id = get_option( 'webinarignition_map_campaign_hash_to_id', array() );
+	if ( ! is_array( $id_to_hash ) ) {
+		$id_to_hash = array();
+	}
+	if ( ! is_array( $hash_to_id ) ) {
+		$hash_to_id = array();
+	}
+	$hash = ! empty( $id_to_hash[ $webinar_id ] ) ? (string) $id_to_hash[ $webinar_id ] : '';
+
+	if ( '' !== $hash ) {
+		$owner = isset( $hash_to_id[ $hash ] ) ? (int) $hash_to_id[ $hash ] : 0;
+		if ( $owner === $webinar_id ) {
+			return array(
+				'key'     => 'public_link_identity',
+				'status'  => 'green',
+				'message' => __( 'This webinar owns the public identity behind its registration link.', 'webinar-ignition' ),
+			);
+		}
+		return array(
+			'key'     => 'public_link_identity',
+			'status'  => 'red',
+			'message' => __( 'The public identity behind this registration link belongs to another webinar. Visitors can end up on the wrong registration page.', 'webinar-ignition' ),
+		);
+	}
+
+	// No entry of its own. Only a stored identity that provably belongs to another webinar can
+	// misroute visitors — a campaign that simply has none yet is merely unfinished, not broken.
+	$stored      = get_option( 'webinarignition_campaign_' . $webinar_id );
+	$stored_hash = ( is_object( $stored ) && ! empty( $stored->hash_id ) ) ? (string) $stored->hash_id : '';
+	if ( '' !== $stored_hash && isset( $hash_to_id[ $stored_hash ] ) && (int) $hash_to_id[ $stored_hash ] !== $webinar_id ) {
+		return array(
+			'key'     => 'public_link_identity',
+			'status'  => 'red',
+			'message' => __( 'This webinar carries the public identity of another webinar. Its registration link can send visitors to that other webinar.', 'webinar-ignition' ),
+		);
+	}
+
+	return array(
+		'key'     => 'public_link_identity',
+		'status'  => 'yellow',
+		'message' => __( 'This webinar has no public identity of its own yet. Save the webinar once and it gets one.', 'webinar-ignition' ),
+	);
 }
 
 /**
@@ -377,7 +638,8 @@ function wi_preflight_item_plugin_version( $force = false ) {
 	if ( ! empty( $info['update_available'] ) ) {
 		$item['status']       = 'red';
 		$item['message']      = sprintf(
-			__( 'WebinarIgnition %1$s — %2$s — update available: %3$s. Updating may fix bugs or improve deliverability.', 'webinar-ignition' ),
+			/* translators: %1$s: installed version, %2$s: status, %3$s: latest version */
+			__( 'WebinarIgnition %1$s: %2$s. Update available: %3$s. Updating may fix bugs or improve deliverability.', 'webinar-ignition' ),
 			$current,
 			$edition_str,
 			$latest
@@ -387,7 +649,8 @@ function wi_preflight_item_plugin_version( $force = false ) {
 	} elseif ( ! empty( $info['latest_unknown'] ) ) {
 		$item['status']       = 'yellow';
 		$item['message']      = sprintf(
-			__( 'WebinarIgnition %1$s — %2$s — could not verify the latest version. Open Plugins to check for updates.', 'webinar-ignition' ),
+			/* translators: %1$s: installed version, %2$s: status */
+			__( 'WebinarIgnition %1$s: %2$s. Could not verify the latest version. Open Plugins to check for updates.', 'webinar-ignition' ),
 			$current,
 			$edition_str
 		);
@@ -397,7 +660,8 @@ function wi_preflight_item_plugin_version( $force = false ) {
 		$display_latest = ( '' !== $latest ) ? $latest : $current;
 		$item['status']  = 'green';
 		$item['message'] = sprintf(
-			__( 'WebinarIgnition %1$s — %2$s — latest %3$s (you are up to date).', 'webinar-ignition' ),
+			/* translators: %1$s: installed version, %2$s: status, %3$s: latest version */
+			__( 'WebinarIgnition %1$s: %2$s. Latest %3$s (you are up to date).', 'webinar-ignition' ),
 			$current,
 			$edition_str,
 			$display_latest
@@ -405,6 +669,136 @@ function wi_preflight_item_plugin_version( $force = false ) {
 	}
 
 	return $item;
+}
+
+/**
+ * P132/P1: tell an EXPIRED license apart from "never had one". Both mean the same thing for the
+ * host — a premium copy that stopped receiving updates — but they need different wording, and
+ * guessing between them would put the wrong sentence in front of a paying customer.
+ *
+ * Reads the bundled Freemius SDK directly (FS_Plugin_License::is_expired(), see
+ * vendor/freemius/includes/entities/class-fs-plugin-license.php) instead of deriving the state
+ * from is_paying(), which is already false for half a dozen unrelated reasons.
+ *
+ * @return array{build:string,state:string,expiration:string,plan:string}
+ */
+function wi_preflight_license_update_state() {
+	$out = array(
+		'build'      => 'premium',
+		'state'      => 'unknown',
+		'expiration' => '',
+		'plan'       => '',
+	);
+	if ( ! function_exists( 'webinarignition_fs' ) ) {
+		return $out;
+	}
+	$fs = webinarignition_fs();
+	if ( ! is_object( $fs ) ) {
+		return $out;
+	}
+	if ( ! method_exists( $fs, 'is__premium_only' ) || ! $fs->is__premium_only() ) {
+		// wp.org build: it updates from WordPress.org and has no license to expire.
+		$out['build'] = 'wporg';
+		$out['state'] = 'free_build';
+		return $out;
+	}
+	if ( method_exists( $fs, 'get_plan_title' ) ) {
+		$out['plan'] = (string) $fs->get_plan_title();
+	}
+	if ( method_exists( $fs, 'is_trial' ) && $fs->is_trial() ) {
+		$out['state'] = 'trial';
+		return $out;
+	}
+	if ( method_exists( $fs, 'has_active_valid_license' ) && $fs->has_active_valid_license() ) {
+		$out['state'] = 'valid';
+		return $out;
+	}
+	$license = method_exists( $fs, '_get_license' ) ? $fs->_get_license() : null;
+	if ( is_object( $license ) ) {
+		if ( ! empty( $license->expiration ) ) {
+			$out['expiration'] = (string) $license->expiration;
+		}
+		if ( method_exists( $license, 'is_expired' ) && $license->is_expired() ) {
+			$out['state'] = 'expired';
+			return $out;
+		}
+		// A license record exists but is not usable here (site limit, cancellation, block).
+		$out['state'] = 'inactive';
+		return $out;
+	}
+	$out['state'] = 'none';
+	return $out;
+}
+
+/**
+ * P132/P2: a premium copy without a valid license never updates again — no security fixes, no
+ * WordPress compatibility. The free wp.org version keeps updating. Say both ways and let the host
+ * choose; recommending only the renewal would be the reflex this plan exists to avoid.
+ *
+ * Deliberately NOT keyed 'plugin_version': that key costs 30 readiness points
+ * (wi_preflight_readiness_score()). A license question must not tell a host his webinar is not
+ * ready to go live — it is honest information, not a gate.
+ *
+ * @return array<string,mixed> Empty array when there is nothing to say (no noise).
+ */
+function wi_preflight_item_license_updates() {
+	$state = wi_preflight_license_update_state();
+	if ( 'premium' !== $state['build'] ) {
+		return array();
+	}
+	if ( ! in_array( $state['state'], array( 'expired', 'inactive', 'none' ), true ) ) {
+		return array();
+	}
+
+	$free_url = 'https://wordpress.org/plugins/webinar-ignition/';
+	$fs       = function_exists( 'webinarignition_fs' ) ? webinarignition_fs() : null;
+	$renew    = admin_url( 'admin.php?page=webinarignition-dashboard' );
+	if ( is_object( $fs ) ) {
+		if ( 'none' === $state['state'] && method_exists( $fs, 'get_upgrade_url' ) ) {
+			$renew = (string) $fs->get_upgrade_url();
+		} elseif ( method_exists( $fs, 'get_account_url' ) ) {
+			$renew = (string) $fs->get_account_url();
+		}
+	}
+
+	if ( 'expired' === $state['state'] ) {
+		$when = '';
+		if ( '' !== $state['expiration'] ) {
+			$ts = strtotime( $state['expiration'] );
+			if ( $ts ) {
+				$when = date_i18n( get_option( 'date_format' ), $ts );
+			}
+		}
+		$message = ( '' !== $when )
+			? sprintf(
+				/* translators: %s: license expiry date */
+				__( 'Your license expired on %s. This premium copy no longer receives updates, including security fixes. Two ways, and both are better than staying: renew the license, or switch to the free version, which keeps updating. Your webinars and registrations stay where they are either way.', 'webinar-ignition' ),
+				$when
+			)
+			: __( 'Your license has expired. This premium copy no longer receives updates, including security fixes. Two ways, and both are better than staying: renew the license, or switch to the free version, which keeps updating. Your webinars and registrations stay where they are either way.', 'webinar-ignition' );
+		$label = __( 'Renew license', 'webinar-ignition' );
+	} elseif ( 'inactive' === $state['state'] ) {
+		$message = __( 'Your license is not active on this site. Until it is, this premium copy receives no updates, including security fixes. Two ways, and both are better than staying: activate the license here, or switch to the free version, which keeps updating. Your webinars and registrations stay where they are either way.', 'webinar-ignition' );
+		$label   = __( 'Check license', 'webinar-ignition' );
+	} else {
+		$message = __( 'This is the premium build, but no license is active. So it receives no updates, including security fixes. Two ways, and both are better than staying: activate a license, or switch to the free version, which keeps updating. Your webinars and registrations stay where they are either way.', 'webinar-ignition' );
+		$label   = __( 'Activate license', 'webinar-ignition' );
+	}
+
+	return array(
+		'key'            => 'plugin_license_updates',
+		'status'         => 'red',
+		'message'        => $message,
+		'value'          => array(
+			'state'      => $state['state'],
+			'expiration' => $state['expiration'],
+			'plan'       => $state['plan'],
+		),
+		'action_url'     => $renew,
+		'action_label'   => $label,
+		'action_url_2'   => $free_url,
+		'action_label_2' => __( 'Free version on WordPress.org', 'webinar-ignition' ),
+	);
 }
 
 /**
@@ -519,9 +913,10 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 		if ( is_array( $stored ) && isset( $stored['valid_score'] ) && false === $stored['valid_score'] ) {
 			$when_ts = ! empty( $stored['measured_at'] ) ? (int) $stored['measured_at'] : ( ! empty( $stored['stored_at'] ) ? (int) $stored['stored_at'] : 0 );
 			$when    = $when_ts ? WebinarignitionManager::webinarignition_human_time_diff( $when_ts, time() ) : '';
-			$msg     = __( 'Spam score: not available — the last check did not return a result.', 'webinar-ignition' );
+			$msg     = __( 'Spam score: not available. The last check did not return a result.', 'webinar-ignition' );
 			if ( $when ) {
-				$msg .= ' ' . sprintf( __( '(tried %s ago — run Check spam score below to try again)', 'webinar-ignition' ), $when );
+				/* translators: %s: time since last attempt */
+				$msg .= ' ' . sprintf( __( '(tried %s ago. Run Check spam score below to try again)', 'webinar-ignition' ), $when );
 			}
 			return array(
 				'key'     => 'spam_score',
@@ -532,7 +927,7 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 		return array(
 			'key'     => 'spam_score',
 			'status'  => 'red',
-			'message' => __( 'Spam score: not checked yet — use Check spam score below.', 'webinar-ignition' ),
+			'message' => __( 'Spam score: not checked yet. Use Check spam score below.', 'webinar-ignition' ),
 		);
 	}
 
@@ -552,18 +947,20 @@ function wi_preflight_item_spam_score( $webinar_id ) {
 	$when     = $when_ts ? WebinarignitionManager::webinarignition_human_time_diff( $when_ts, time() ) : '';
 	$view_url = function_exists( 'wi_mail_tester_stored_view_url' ) ? wi_mail_tester_stored_view_url( $stored ) : '';
 
+	/* translators: %.1f: spam score */
 	$score_label = sprintf( __( 'Spam score: %.1f/10', 'webinar-ignition' ), $score );
 	$msg         = $score_label;
 	$message_html = esc_html( $score_label );
 
 	if ( $score_stale ) {
-		$stale_note   = __( 'Sender address has changed — please run a new spam test.', 'webinar-ignition' );
+		$stale_note   = __( 'Sender address has changed. Please run a new spam test.', 'webinar-ignition' );
 		$msg          = $score_label . ' — ' . $stale_note;
 		$message_html = esc_html( $score_label ) . ' <span style="color:#c00;font-weight:600;">' . esc_html( $stale_note ) . '</span>';
 	}
 
 	$tested_label = '';
 	if ( $when ) {
+		/* translators: %s: time since test */
 		$tested_label = sprintf( __( 'tested %s ago', 'webinar-ignition' ), $when );
 		if ( $view_url ) {
 			$report_lbl = __( 'Open live report', 'webinar-ignition' );
@@ -659,6 +1056,12 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 
 	$items[] = wi_preflight_tag_item( wi_preflight_item_plugin_version( (bool) $force ) );
 
+	// P132: right under the version line, because it explains WHY the version cannot move.
+	$wi_license_item = wi_preflight_item_license_updates();
+	if ( ! empty( $wi_license_item ) ) {
+		$items[] = wi_preflight_tag_item( $wi_license_item );
+	}
+
 	$participants = wi_preflight_get_participant_count( $wid );
 	$items[] = wi_preflight_item_participants( $participants );
 
@@ -670,6 +1073,8 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 
 	$items[] = wi_preflight_tag_item( wi_preflight_item_mail_sendability() );
 	$items[] = wi_preflight_tag_item( wi_preflight_item_bounce_management() );
+	$items[] = wi_preflight_tag_item( wi_preflight_item_eg_gmt_columns() );
+	$items[] = wi_preflight_tag_item( wi_preflight_item_public_link_identity( $wid ) );
 
 	if ( function_exists( 'wi_preflight_item_mail_server_cron' ) ) {
 		$items[] = wi_preflight_item_mail_server_cron();
@@ -680,6 +1085,9 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	}
 	if ( function_exists( 'wi_preflight_item_mail_wi_scope' ) ) {
 		$items[] = wi_preflight_item_mail_wi_scope();
+	}
+	if ( function_exists( 'wi_preflight_item_mail_failed_queue' ) ) {
+		$items[] = wi_preflight_item_mail_failed_queue();
 	}
 	if ( function_exists( 'wi_preflight_item_upcoming_wi_mail_load' ) ) {
 		$items[] = wi_preflight_item_upcoming_wi_mail_load();
@@ -695,6 +1103,20 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	// Confirmation mail (email_signup) — above the reminder slots.
 	$items[] = wi_preflight_tag_item( wi_preflight_item_confirmation_mail( $wid, $webinar_data ) );
 
+	// #A1041 Draft mail pause: informational yellow row while unpublished (does not fail the gauge).
+	if ( function_exists( 'wi_preflight_item_draft_mail_pause' ) ) {
+		$wi_draft_pause_item = wi_preflight_item_draft_mail_pause( $webinar_data );
+		if ( is_array( $wi_draft_pause_item ) ) {
+			$items[] = wi_preflight_tag_item( $wi_draft_pause_item );
+		}
+	}
+
+	if ( is_object( $webinar_data ) && function_exists( 'wi_mail_notif_heal_slot_delivery_records' ) ) {
+		for ( $_wi_heal_slot = 1; $_wi_heal_slot <= 5; $_wi_heal_slot++ ) {
+			$webinar_data = wi_mail_notif_heal_slot_delivery_records( $webinar_data, $_wi_heal_slot );
+		}
+	}
+
 	// Reminder slots: wave delivery stats folded into Reminder #1 and #2 labels.
 	$_wi_wave_day  = function_exists( 'wi_preflight_item_mail_wave' )
 		? wi_preflight_item_mail_wave( $wid, $webinar_data, 1, 'day_before', '' )
@@ -705,6 +1127,7 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	for ( $_wi_notif_slot_num = 1; $_wi_notif_slot_num <= 5; $_wi_notif_slot_num++ ) {
 		$_wi_slot_label = function_exists( 'wi_mail_notif_accordion_meta' )
 			? wi_mail_notif_accordion_meta( $webinar_data, $_wi_notif_slot_num )['title']
+			/* translators: %d: reminder number */
 			: sprintf( __( 'Reminder #%d', 'webinar-ignition' ), $_wi_notif_slot_num );
 		$_wi_wave_info = '';
 		if ( 1 === $_wi_notif_slot_num && is_array( $_wi_wave_day ) && ! empty( $_wi_wave_day['message'] ) ) {
@@ -718,6 +1141,10 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 	$items[] = wi_preflight_item_node_health();
 
 	$items[] = wi_preflight_item_server_capacity( $participants );
+
+	$items[] = wi_preflight_item_server_env();
+
+	$items[] = wi_preflight_item_utm_param_flow( $wid, (bool) $force );
 
 	$items[] = wi_preflight_tag_item( wi_preflight_item_cache_scaling() );
 
@@ -829,7 +1256,7 @@ function wi_preflight_item_mail_wave( $webinar_id, $webinar_data, $num, $wave, $
 			'status'  => 'green',
 			'message' => sprintf(
 				/* translators: %s: notification label. */
-				__( '%s is disabled — no bulk send for this slot.', 'webinar-ignition' ),
+				__( '%s is disabled. No bulk send for this slot.', 'webinar-ignition' ),
 				$label
 			),
 			'value'   => 'off',
@@ -919,7 +1346,7 @@ function wi_preflight_item_mail_wave( $webinar_id, $webinar_data, $num, $wave, $
 		$msg   .= ' ' . __( 'Fix SMTP or switch to a transactional provider (SES, Postmark, MailHawk).', 'webinar-ignition' );
 	} elseif ( $stale ) {
 		$status = 'yellow';
-		$msg   .= ' ' . __( 'Last recorded send is older than 14 days — run another webinar or send a test campaign to refresh this signal.', 'webinar-ignition' );
+		$msg   .= ' ' . __( 'Last recorded send is older than 14 days. Run another webinar or send a test campaign to refresh this signal.', 'webinar-ignition' );
 	} elseif ( $ok < 1 && $fail < 1 ) {
 		$status = 'yellow';
 		$msg   .= ' ' . __( 'No successful sends logged yet for this wave.', 'webinar-ignition' );
@@ -959,6 +1386,7 @@ function wi_preflight_item_mail_wave_hour_before( $webinar_id, $webinar_data ) {
 
 function wi_preflight_item_participants( $count ) {
 	$status = 'green';
+	/* translators: %d: number of participants */
 	$msg    = sprintf( __( '%d registered participants', 'webinar-ignition' ), $count );
 	if ( $count > 600 ) {
 		$status = 'yellow';
@@ -1076,7 +1504,7 @@ function wi_preflight_item_email_rate( $rate, $participants ) {
 		return array(
 			'key'     => 'email_rate',
 			'status'  => 'red',
-			'message' => __( 'Email sending failed on the last Readiness refresh — check SMTP configuration.', 'webinar-ignition' ),
+			'message' => __( 'Email sending failed on the last Readiness refresh. Check SMTP configuration.', 'webinar-ignition' ),
 			'value'   => 0,
 		);
 	}
@@ -1084,7 +1512,8 @@ function wi_preflight_item_email_rate( $rate, $participants ) {
 	$time_for_all = $participants > 0 ? $participants / $rate : 0;
 	$status = 'green';
 	$msg = sprintf(
-		__( '%1$.1f emails/sec — all %2$d participants notified in ~%3$s', 'webinar-ignition' ),
+		/* translators: %1$.1f: emails per second, %2$d: number of participants, %3$s: time estimate */
+		__( '%1$.1f emails/sec. All %2$d participants notified in ~%3$s', 'webinar-ignition' ),
 		$rate,
 		$participants,
 		wi_preflight_format_duration( $time_for_all )
@@ -1110,7 +1539,7 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 		return array(
 			'key'     => '15min_reminder',
 			'status'  => 'green',
-			'message' => __( '15-min reminder is disabled — no timing concern', 'webinar-ignition' ),
+			'message' => __( '15-min reminder is disabled, no timing concern', 'webinar-ignition' ),
 			'value'   => 'off',
 		);
 	}
@@ -1140,7 +1569,8 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 			'key'     => '15min_reminder',
 			'status'  => 'green',
 			'message' => sprintf(
-				__( '15-min reminder: all %1$d emails sent in ~%2$s — fits within window', 'webinar-ignition' ),
+				/* translators: %1$d: email count, %2$s: time estimate */
+				__( '15-min reminder: all %1$d emails sent in ~%2$s, fits within window', 'webinar-ignition' ),
 				$participants,
 				wi_preflight_format_duration( $time_needed )
 			),
@@ -1160,6 +1590,7 @@ function wi_preflight_item_15min_reminder( $email_rate, $participants, $webinar_
 		'key'     => '15min_reminder',
 		'status'  => 'red',
 		'message' => sprintf(
+			/* translators: %1$d: email count, %2$s: time estimate */
 			__( '15-min reminder auto-disabled: sending %1$d emails would take ~%2$s (exceeds 14-min window). Use MailHawk/Postmark/SES for faster delivery.', 'webinar-ignition' ),
 			$participants,
 			wi_preflight_format_duration( $time_needed )
@@ -1183,7 +1614,7 @@ function wi_preflight_item_node_health() {
 		return array(
 			'key'     => 'node_relay',
 			'status'  => 'yellow',
-			'message' => __( 'Node relay disabled — WordPress polling only (higher server load at scale)', 'webinar-ignition' ),
+			'message' => __( 'Node relay disabled. WordPress polling only (higher server load at scale)', 'webinar-ignition' ),
 			'value'   => 'disabled',
 			'details' => __( 'Live webinars need Node for real-time chat and master switch.', 'webinar-ignition' ),
 		);
@@ -1197,6 +1628,7 @@ function wi_preflight_item_node_health() {
 		return array(
 			'key'     => 'node_relay',
 			'status'  => 'red',
+			/* translators: %s: error message */
 			'message' => sprintf( __( 'Node relay unreachable: %s', 'webinar-ignition' ), $response->get_error_message() ),
 			'value'   => 'unreachable',
 			'details' => __( 'Live webinars need Node for real-time. Check relay URL and firewall.', 'webinar-ignition' ),
@@ -1208,6 +1640,7 @@ function wi_preflight_item_node_health() {
 		return array(
 			'key'     => 'node_relay',
 			'status'  => 'red',
+			/* translators: %d: HTTP status code */
 			'message' => sprintf( __( 'Node relay returned HTTP %d', 'webinar-ignition' ), $code ),
 			'value'   => 'error',
 			'details' => __( 'Live webinars need Node for real-time. Check relay URL and firewall.', 'webinar-ignition' ),
@@ -1217,14 +1650,236 @@ function wi_preflight_item_node_health() {
 	return array(
 		'key'     => 'node_relay',
 		'status'  => 'green',
-		'message' => __( 'Node relay is healthy — real-time updates active', 'webinar-ignition' ),
+		'message' => __( 'Node relay is healthy, real-time updates active', 'webinar-ignition' ),
 		'value'   => 'ok',
 		'details' => __( 'Live infrastructure: chat, Q&A, and master switch use Node when enabled.', 'webinar-ignition' ),
 	);
 }
 
+/**
+ * Parse a PHP ini memory value ('256M', '1G', '-1' = unlimited) into bytes.
+ *
+ * Reuses the sibling hosting-capacity parser when it is loaded; the small
+ * inline parse below is only a fallback so this row never depends on file
+ * include order.
+ *
+ * @param string $val Raw ini value.
+ * @return int Bytes, or -1 for unlimited / undetermined.
+ */
+function wi_preflight_server_env_parse_bytes( $val ) {
+	if ( function_exists( 'wi_preflight_hosting_parse_bytes' ) ) {
+		return (int) wi_preflight_hosting_parse_bytes( $val );
+	}
+	$val = trim( (string) $val );
+	if ( '' === $val || '-1' === $val || '0' === $val ) {
+		return -1;
+	}
+	$last = strtolower( substr( $val, -1 ) );
+	$num  = (float) $val;
+	switch ( $last ) {
+		case 'g':
+			$num *= 1024 * 1024 * 1024;
+			break;
+		case 'm':
+			$num *= 1024 * 1024;
+			break;
+		case 'k':
+			$num *= 1024;
+			break;
+	}
+	return (int) $num;
+}
+
+/**
+ * Detect the host environment facts for the "Server environment" preflight row.
+ *
+ * Reads CPU cores and total memory from /proc (no shell_exec, silent reads),
+ * the PHP memory limit, max execution time, the measured request speed and
+ * whether WP-Cron is disabled. Defensive: never throws. Values that cannot be
+ * measured stay null/0 — we never invent a number (no fabricated "1 core", no
+ * default requests-per-second), so unknown capacity is never judged.
+ *
+ * @return array{cores:int|null,mem_total_mb:int,memory_limit_mb:int,max_exec_sec:int,rps:int|null,wp_cron_disabled:bool}
+ */
+function wi_preflight_detect_server_env() {
+	// CPU cores: known only when /proc/cpuinfo is actually readable on a
+	// non-Windows box. Windows, managed hosts, containers and open_basedir
+	// restrictions leave it null — never an invented "1 core".
+	$cores = null;
+	if ( 'Windows' !== PHP_OS_FAMILY ) {
+		$cpuinfo = @file_get_contents( '/proc/cpuinfo' );
+		if ( is_string( $cpuinfo ) && '' !== $cpuinfo ) {
+			$matches = array();
+			if ( preg_match_all( '/^processor\s*:/m', $cpuinfo, $matches ) > 0 ) {
+				$count = count( $matches[0] );
+				if ( $count >= 1 ) {
+					$cores = $count;
+				}
+			}
+		}
+	}
+
+	$mem_total_mb = 0;
+	if ( 'Windows' !== PHP_OS_FAMILY ) {
+		$meminfo = @file_get_contents( '/proc/meminfo' );
+		if ( is_string( $meminfo ) && preg_match( '/^MemTotal:\s+(\d+)\s*kB/m', $meminfo, $m ) ) {
+			$mem_total_mb = (int) round( (int) $m[1] / 1024 );
+		}
+	}
+
+	$raw_mem = (string) ini_get( 'memory_limit' );
+	if ( '' !== $raw_mem ) {
+		$mem_bytes = wi_preflight_server_env_parse_bytes( $raw_mem );
+		// -1 = unlimited, positive = MB, 0 = not determinable.
+		$memory_limit_mb = ( $mem_bytes > 0 ) ? (int) round( $mem_bytes / 1048576 ) : $mem_bytes;
+	} else {
+		$memory_limit_mb = 0;
+	}
+
+	$max_exec_sec = (int) ini_get( 'max_execution_time' );
+	if ( $max_exec_sec < 0 ) {
+		$max_exec_sec = 0;
+	}
+
+	// Requests per second: only a value measured from real benchmark history is
+	// a fact. The estimate helper falls back to a default of 5 when there is no
+	// history yet — that default is an invention, not a measurement — so with no
+	// usable history we stay at null instead.
+	$rps = null;
+	if ( function_exists( 'wi_preflight_hosting_bench_stats' ) && function_exists( 'wi_preflight_hosting_estimate_rps' ) ) {
+		$history = defined( 'WI_PREFLIGHT_HOSTING_HISTORY_OPTION' ) ? get_option( WI_PREFLIGHT_HOSTING_HISTORY_OPTION, array() ) : array();
+		$stats   = wi_preflight_hosting_bench_stats( is_array( $history ) ? $history : array() );
+		if ( is_array( $stats ) ) {
+			$rps = (int) wi_preflight_hosting_estimate_rps();
+		}
+	}
+
+	$wp_cron_disabled = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
+
+	return array(
+		'cores'            => $cores,
+		'mem_total_mb'     => $mem_total_mb,
+		'memory_limit_mb'  => $memory_limit_mb,
+		'max_exec_sec'     => $max_exec_sec,
+		'rps'              => $rps,
+		'wp_cron_disabled' => $wp_cron_disabled,
+	);
+}
+
+function wi_preflight_item_server_env() {
+	$env     = wi_preflight_detect_server_env();
+	$cores   = $env['cores'];
+	$rps     = $env['rps'];
+	$mem_lim = $env['memory_limit_mb'];
+	$mem_tot = $env['mem_total_mb'];
+
+	// Facts line: only known values. Never "unknown" as a number, never an
+	// invented core count or requests-per-second.
+	$fact_parts = array();
+	if ( null !== $cores ) {
+		/* translators: %d: number of CPU cores */
+		$fact_parts[] = sprintf( _n( '%d CPU core', '%d CPU cores', $cores, 'webinar-ignition' ), $cores );
+	}
+	if ( $mem_lim < 0 ) {
+		$fact_parts[] = __( 'unlimited PHP memory', 'webinar-ignition' );
+	} elseif ( 0 === $mem_lim ) {
+		$fact_parts[] = __( 'PHP memory unknown', 'webinar-ignition' );
+	} else {
+		/* translators: %d: PHP memory limit in megabytes */
+		$fact_parts[] = sprintf( __( '%d MB PHP memory', 'webinar-ignition' ), $mem_lim );
+	}
+	if ( null !== $rps ) {
+		/* translators: %d: requests per second */
+		$fact_parts[] = sprintf( __( 'about %d requests/second', 'webinar-ignition' ), $rps );
+	}
+
+	if ( empty( $fact_parts ) ) {
+		$facts = __( 'Could not measure your server\'s speed automatically.', 'webinar-ignition' );
+		$value = __( 'not measured', 'webinar-ignition' );
+	} else {
+		/* translators: %s: separator-joined list of known facts */
+		$facts = sprintf( __( 'Facts: %s.', 'webinar-ignition' ), implode( ' · ', $fact_parts ) );
+		$value = implode( ', ', $fact_parts );
+	}
+
+	$status  = 'green';
+	$reasons = array();
+
+	if ( $mem_lim > 0 && $mem_lim < 96 ) {
+		$status = 'red';
+		/* translators: %d: PHP memory limit in megabytes */
+		$reasons[] = sprintf( __( 'Your host allows only %d MB of memory per request — generated pages and emails can crash mid-way.', 'webinar-ignition' ), $mem_lim );
+	}
+	if ( $env['max_exec_sec'] > 0 && $env['max_exec_sec'] < 10 ) {
+		$status = 'red';
+		/* translators: %d: max execution time in seconds */
+		$reasons[] = sprintf( __( 'Your host allows only %d seconds per request — longer tasks are cut off before they finish.', 'webinar-ignition' ), $env['max_exec_sec'] );
+	}
+	if ( $env['wp_cron_disabled'] && null !== $rps && $rps < 1 ) {
+		$status    = 'red';
+		$reasons[] = __( 'Background jobs are switched off and the server is too slow to compensate.', 'webinar-ignition' );
+	}
+
+	// Colour decision on known values only. Unknown cores/rps/memory trigger
+	// nothing — no yellow recommendation from "we could not measure".
+	if ( 'green' === $status ) {
+		if ( ( null !== $cores && $cores <= 1 )
+			|| ( $mem_lim > 0 && $mem_lim <= 256 )
+			|| ( null !== $rps && $rps > 0 && $rps < 8 )
+			|| ( $mem_tot > 0 && $mem_tot < 1536 ) ) {
+			$status = 'yellow';
+		}
+	}
+
+	// Nothing measurable at all: stay green with a neutral message and tell the
+	// admin how to check himself — never a yellow recommendation from unknown.
+	$nothing_known = ( null === $cores && null === $rps && 0 === $mem_lim && 0 === $mem_tot );
+
+	if ( $nothing_known && 'green' === $status ) {
+		$message = $facts;
+		$details = $message . "\n" . __( 'If pages and the AI build feel slow, ask your host how many CPU cores and how much memory your plan has — a regular managed plan with 2+ cores and 512 MB is enough.', 'webinar-ignition' );
+	} else {
+		switch ( $status ) {
+			case 'red':
+				$message = __( 'Your server is too limited — WebinarIgnition can fail here.', 'webinar-ignition' );
+				break;
+			case 'yellow':
+				$message = __( 'Your server is entry-level — the slow moments you notice are your hosting, not WebinarIgnition.', 'webinar-ignition' );
+				break;
+			default:
+				$message = __( 'This server is solid for WebinarIgnition.', 'webinar-ignition' );
+		}
+
+		$details = $facts;
+		if ( 'red' === $status ) {
+			if ( ! empty( $reasons ) ) {
+				$details .= "\n" . implode( "\n", $reasons );
+			}
+			$details .= "\n" . __( 'Fix: raise the PHP memory limit to at least 256 MB (ask your host) or move to a managed WordPress host — WebinarIgnition itself is fine.', 'webinar-ignition' );
+		} elseif ( 'yellow' === $status ) {
+			$details .= "\n" . __( 'Where you feel it: building a webinar with AI takes minutes instead of seconds, saving pages feels slower, and scheduled reminder emails can run a little late.', 'webinar-ignition' );
+			$details .= "\n" . __( 'Your participants feel it too: the registration page loads slower, the confirmation email arrives later, and at peak moments the live room can lag.', 'webinar-ignition' );
+			$details .= "\n" . __( 'Fix: move to a regular managed WordPress host with at least 2 CPU cores and 512 MB of memory — this entry-level server is the bottleneck, not the plugin.', 'webinar-ignition' );
+			$details .= "\n" . __( 'Good news: everything still works here, it just takes longer.', 'webinar-ignition' );
+		} else {
+			$details .= "\n" . __( 'Caveat: at very high numbers of simultaneous participants every server reaches its limits — WebinarIgnition offloads the heavy live traffic to its own relay so a normal webinar runs fine here.', 'webinar-ignition' );
+		}
+	}
+
+	return array(
+		'key'     => 'server_env_speed',
+		'status'  => $status,
+		'message' => $message,
+		'details' => $details,
+		'value'   => $value,
+	);
+}
+
 function wi_preflight_item_server_capacity( $participants ) {
-	$server_rps = (int) apply_filters( 'wi_server_capacity_rps', 5 );
+	// #A-hosting-perf: default comes from this site's own measured PHP+DB round trip
+	// (wi-preflight-hosting-capacity.php) instead of a fixed guess; still overridable.
+	$measured_rps_default = function_exists( 'wi_preflight_hosting_estimate_rps' ) ? wi_preflight_hosting_estimate_rps() : 5;
+	$server_rps = (int) apply_filters( 'wi_server_capacity_rps', $measured_rps_default );
 	$needed_rps = $participants > 0 ? $participants / 30.0 : 0;
 
 	if ( function_exists( 'wi_node_third_party_enabled' ) && wi_node_third_party_enabled() ) {
@@ -1232,6 +1887,7 @@ function wi_preflight_item_server_capacity( $participants ) {
 			'key'     => 'server_capacity',
 			'status'  => 'green',
 			'message' => sprintf(
+				/* translators: %d: number of participants */
 				__( 'With Node relay active: near-zero WP polling load for %d participants', 'webinar-ignition' ),
 				$participants
 			),
@@ -1241,6 +1897,7 @@ function wi_preflight_item_server_capacity( $participants ) {
 
 	$status = 'green';
 	$msg = sprintf(
+		/* translators: %1$d: requests per second, %2$d: number of participants, %3$.1f: needed requests per second */
 		__( 'Server capacity: ~%1$d req/s, needed for %2$d participants: ~%3$.1f req/s', 'webinar-ignition' ),
 		$server_rps,
 		$participants,
@@ -1294,6 +1951,40 @@ function wi_preflight_detect_page_cache_plugin() {
 }
 
 /**
+ * Detect every active full-page cache plugin, not just the first match.
+ *
+ * Two full-page cache plugins active at the same time can fight over the
+ * shared wp-content/advanced-cache.php drop-in — deactivating one while the
+ * other is still active can delete that file and leave both plugins serving
+ * no cache at all until an admin notices and re-saves one of them. This is
+ * a distinct, more serious condition than "no cache plugin" or "one cache
+ * plugin", so it gets its own detector and its own red preflight row.
+ *
+ * @return array<int,array{label:string,slug:string}>
+ */
+function wi_preflight_detect_all_active_page_cache_plugins() {
+	$map = array(
+		'litespeed-cache/litespeed-cache.php' => 'LiteSpeed Cache',
+		'wp-rocket/wp-rocket.php'             => 'WP Rocket',
+		'w3-total-cache/w3-total-cache.php'   => 'W3 Total Cache',
+		'wp-super-cache/wp-cache.php'         => 'WP Super Cache',
+		'wp-fastest-cache/wpFastestCache.php' => 'WP Fastest Cache',
+		'cache-enabler/cache-enabler.php'     => 'Cache Enabler',
+		'breeze/breeze.php'                   => 'Breeze',
+		'sg-cachepress/sg-cachepress.php'     => 'SiteGround Optimizer',
+		'nitropack/main.php'                  => 'NitroPack',
+		'wp-optimize/wp-optimize.php'         => 'WP-Optimize',
+	);
+	$active = array();
+	foreach ( $map as $slug => $label ) {
+		if ( wi_preflight_plugin_active_by_slug( array( $slug ) ) ) {
+			$active[] = array( 'label' => $label, 'slug' => $slug );
+		}
+	}
+	return $active;
+}
+
+/**
  * Best-effort web server stack for page-cache plugin recommendations.
  *
  * LiteSpeed Cache is tuned for LiteSpeed/OpenLiteSpeed; other stacks get a
@@ -1344,11 +2035,29 @@ function wi_preflight_recommend_page_cache_plugin() {
 /**
  * Preflight row: page-cache scaling status. Positive when a cache plugin is
  * active (WebinarIgnition is cache-friendly — good for large audiences); yellow
- * advisory when none is found (does not reduce readiness score). Never blocks readiness.
+ * advisory when none is found (does not reduce readiness score); red when two
+ * or more full-page cache plugins are active at once, since they can delete
+ * each other's shared advanced-cache.php drop-in and leave the site without
+ * any cache until an admin notices.
  *
  * @return array<string,mixed>
  */
 function wi_preflight_item_cache_scaling() {
+	$active_cache_plugins = wi_preflight_detect_all_active_page_cache_plugins();
+	if ( count( $active_cache_plugins ) >= 2 ) {
+		$labels = wp_list_pluck( $active_cache_plugins, 'label' );
+		return array(
+			'key'     => 'cache_scaling',
+			'status'  => 'red',
+			'message' => sprintf(
+				/* translators: %s: comma-separated list of active page cache plugin names */
+				wi_i18n_admin_marketing( 'Two full-page cache plugins are active at the same time (%s). They can overwrite or delete each other\'s shared cache file, and the site can end up with no working cache until someone notices. Please deactivate all but one page cache plugin.' ),
+				implode( ', ', $labels )
+			),
+			'value'   => implode( ', ', $labels ),
+		);
+	}
+
 	$detected = wi_preflight_detect_page_cache_plugin();
 
 	if ( ! empty( $detected['found'] ) ) {
@@ -1430,7 +2139,7 @@ function wi_preflight_item_historical( $webinar_id, $current_participants ) {
 		return array(
 			'key'     => 'historical',
 			'status'  => 'green',
-			'message' => __( 'First webinar checked — no historical comparison yet', 'webinar-ignition' ),
+			'message' => __( 'First webinar checked: no historical comparison yet', 'webinar-ignition' ),
 			'value'   => 'first_run',
 		);
 	}
@@ -1440,6 +2149,7 @@ function wi_preflight_item_historical( $webinar_id, $current_participants ) {
 	$last_ok    = isset( $last['overall'] ) && 'green' === $last['overall'];
 
 	$msg = sprintf(
+		/* translators: %1$d: last webinar participant count, %2$s: last webinar date, %3$d: current participant count */
 		__( 'Last webinar: %1$d participants (%2$s). Current: %3$d participants.', 'webinar-ignition' ),
 		$last_count,
 		$last_ok ? __( 'all green', 'webinar-ignition' ) : __( 'had issues', 'webinar-ignition' ),
@@ -1607,15 +2317,18 @@ function wi_preflight_score( $items, $webinar_id = 0 ) {
 function wi_preflight_format_duration( $seconds ) {
 	$seconds = abs( $seconds );
 	if ( $seconds < 60 ) {
+		/* translators: %d: seconds */
 		return sprintf( __( '%d sec', 'webinar-ignition' ), (int) $seconds );
 	}
 	$minutes = floor( $seconds / 60 );
 	$secs    = (int) ( $seconds - $minutes * 60 );
 	if ( $minutes < 60 ) {
+		/* translators: %1$d: minutes, %2$d: seconds */
 		return sprintf( __( '%1$d min %2$d sec', 'webinar-ignition' ), $minutes, $secs );
 	}
 	$hours = floor( $minutes / 60 );
 	$mins  = (int) ( $minutes - $hours * 60 );
+	/* translators: %1$d: hours, %2$d: minutes */
 	return sprintf( __( '%1$d h %2$d min', 'webinar-ignition' ), $hours, $mins );
 }
 
@@ -1643,6 +2356,42 @@ function wi_ajax_preflight_check_callback() {
 	wp_send_json_success( $result );
 }
 add_action( 'wp_ajax_wi_preflight_check', 'wi_ajax_preflight_check_callback' );
+
+/**
+ * AJAX handler for Groundhogg bounce sync.
+ */
+function wi_ajax_groundhogg_bounce_sync_callback() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+	}
+	if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid security token' ), 403 );
+	}
+
+	if ( ! function_exists( 'wi_mail_groundhogg_active' ) || ! wi_mail_groundhogg_active() ) {
+		wp_send_json_error( array( 'message' => 'Groundhogg not active' ), 400 );
+	}
+
+	$start = microtime( true );
+	$count = 0;
+	try {
+		$count = (int) wi_cron_sync_groundhogg_bounces();
+	} catch ( Exception $e ) {
+		wp_send_json_error( array( 'message' => $e->getMessage() ), 500 );
+	}
+
+	$elapsed = round( microtime( true ) - $start, 2 );
+	$last_sync = get_option( 'wi_mail_groundhogg_bounce_last_sync', 0 );
+	$cursor = get_option( 'wi_mail_groundhogg_bounce_sync_cursor', 0 );
+
+	wp_send_json_success( array(
+		'last_sync'   => $last_sync ? (int) $last_sync : 0,
+		'cursor'      => (int) $cursor,
+		'elapsed'     => $elapsed,
+		'updated'     => $count,
+	) );
+}
+add_action( 'wp_ajax_wi_groundhogg_bounce_sync', 'wi_ajax_groundhogg_bounce_sync_callback' );
 
 function wi_preflight_enabled() {
 	return (bool) apply_filters( 'wi_preflight_enabled', true );
@@ -1726,9 +2475,143 @@ function wi_live_email_adaptive_offset_sec( $webinar_id ) {
 	return $timing['minutes_before'] * 60;
 }
 
+/**
+ * Public probe endpoint: echoes back a signed utm_source test token.
+ *
+ * The preflight "Server-Umgebung" check fires a loopback request WITH a utm_source token; if the
+ * hosting/edge strips utm_* query parameters before WordPress (nginx/WAF/cache rule), this endpoint
+ * never sees them — the check turns yellow and tells the host how to fix it. Only echoes the token
+ * the caller just sent, so there is nothing sensitive to leak. Requires the wi_probe=1 marker and a
+ * token shaped like wiprobe_<hex>.
+ *
+ * @return void
+ */
+function wi_preflight_utm_probe_ajax() {
+	$wi_probe = isset( $_GET['wi_probe'] ) ? sanitize_key( wp_unslash( $_GET['wi_probe'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$src      = isset( $_GET['utm_source'] ) ? sanitize_text_field( wp_unslash( $_GET['utm_source'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( '1' !== $wi_probe || ! preg_match( '/^wiprobe_[a-f0-9]{8,40}$/', $src ) ) {
+		wp_send_json_error( array( 'message' => 'bad_probe' ), 400 );
+	}
+	$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+	wp_send_json_success(
+		array(
+			'utm_source' => $src,
+			'uri'        => $uri,
+		)
+	);
+}
+add_action( 'wp_ajax_nopriv_wi_preflight_utm_probe', 'wi_preflight_utm_probe_ajax' );
+add_action( 'wp_ajax_wi_preflight_utm_probe', 'wi_preflight_utm_probe_ajax' );
+
+/**
+ * Preflight item: does this server pass utm_* query parameters through to WordPress?
+ *
+ * A hosting rule that strips utm_* before the origin silently breaks UTM tracking on the pure
+ * server-side 1-click registration path (no browser JS, no cookie, no referrer). WebinarIgnition
+ * already falls back to cookie/referrer capture, so this only matters for the cold 1-click click.
+ * The loopback probe detects the rule so the host can fix it (disable the rule / whitelist utm_*).
+ *
+ * @param int  $webinar_id Campaign id used to pick a real front page to probe.
+ * @param bool $force      Re-probe instead of serving the 6 h cached verdict.
+ * @return array<string,mixed> Preflight item (green ok / yellow rule detected / gray not measurable).
+ */
+function wi_preflight_item_utm_param_flow( $webinar_id = 0, $force = false ) {
+	$key   = 'utm_param_flow';
+	$token = 'wiprobe_' . substr( md5( uniqid( '', true ) ), 0, 12 );
+
+	// The probe is one extra self-HTTP request — cache the verdict (6 h) so routine preflight
+	// refreshes stay cheap; only a real "check now" ($force) re-probes. Preflight itself is
+	// deferred (loaded after the page), so this never slows the backend page load.
+	if ( ! $force ) {
+		$cached = get_transient( 'wi_preflight_utm_flow_v1' );
+		if ( is_array( $cached ) && ! empty( $cached['status'] ) ) {
+			return array_merge(
+				array( 'key' => $key ),
+				array(
+					'status'  => (string) $cached['status'],
+					'value'   => isset( $cached['value'] ) ? (string) $cached['value'] : '',
+					'message' => isset( $cached['message'] ) ? (string) $cached['message'] : '',
+				)
+			);
+		}
+	}
+
+	// Probe a real FRONT page of this campaign (the surface a 1-click registration link uses) —
+	// a hosting rule may strip utm_* on front pages while /wp-admin/admin-ajax.php stays untouched.
+	$webinar_id = absint( $webinar_id );
+	$target     = home_url( '/' );
+	if ( $webinar_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+		$wi_probe_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		if ( is_object( $wi_probe_webinar ) && method_exists( 'WebinarignitionManager', 'webinarignition_get_permalink' ) ) {
+			$wi_probe_cand = (string) WebinarignitionManager::webinarignition_get_permalink( $wi_probe_webinar, 'registration' );
+			if ( '' !== trim( $wi_probe_cand ) && false !== strpos( $wi_probe_cand, '://' ) ) {
+				$target = $wi_probe_cand;
+			}
+		}
+	}
+
+	$probe_url = add_query_arg(
+		array(
+			'wi_probe'   => '1',
+			'utm_source' => $token,
+			'wp_rand'    => wp_rand( 1000, 9999 ),
+		),
+		$target
+	);
+
+	$resp = wp_remote_get(
+		esc_url_raw( $probe_url ),
+		array(
+			'timeout'     => 8,
+			'redirection' => 0,
+			'sslverify'   => false,
+			'blocking'    => true,
+		)
+	);
+
+	if ( is_wp_error( $resp ) ) {
+		return array(
+			'key'     => $key,
+			'status'  => 'gray',
+			/* translators: %s: WP error message */
+			'message' => sprintf( __( 'UTM parameter check: could not reach the server (%s).', 'webinar-ignition' ), $resp->get_error_message() ),
+			'value'   => 'unmeasurable',
+		);
+	}
+
+	$code = (int) wp_remote_retrieve_response_code( $resp );
+	$body = wp_remote_retrieve_body( $resp );
+	$json = json_decode( $body, true );
+	$got  = ( is_array( $json ) && ! empty( $json['success'] ) && is_array( $json['data'] ) && isset( $json['data']['utm_source'] ) )
+		? (string) $json['data']['utm_source']
+		: '';
+
+	if ( $got === $token ) {
+		set_transient( 'wi_preflight_utm_flow_v1', array( 'status' => 'green', 'value' => 'ok', 'message' => __( 'UTM parameters reach the server: 1-click registration links keep utm_source/utm_campaign (utm_source + friends are not stripped).', 'webinar-ignition' ) ), 6 * HOUR_IN_SECONDS );
+		return array(
+			'key'     => $key,
+			'status'  => 'green',
+			'message' => __( 'UTM parameters reach the server: 1-click registration links keep utm_source/utm_campaign (utm_source + friends are not stripped).', 'webinar-ignition' ),
+			'value'   => 'ok',
+		);
+	}
+
+	// Detected: the host/edge strips utm_* query parameters before WordPress.
+	$wi_detect_message = __( 'UTM parameters are stripped before they reach WordPress (hosting/CDN/WAF or a cache rule removes utm_source etc.). A pure 1-click cold registration link loses them — cookie and referrer tracking still cover returning visitors. Ask your host to disable the rule or whitelist utm_* parameters.', 'webinar-ignition' );
+	set_transient( 'wi_preflight_utm_flow_v1', array( 'status' => 'yellow', 'value' => 'stripped (HTTP ' . $code . ')', 'message' => $wi_detect_message ), 6 * HOUR_IN_SECONDS );
+	return array(
+		'key'     => $key,
+		'status'  => 'yellow',
+		'message' => $wi_detect_message,
+		'value'   => 'stripped (HTTP ' . $code . ')',
+	);
+}
+
 function wi_preflight_item_group( $key ) {
 	$map = array(
 		'plugin_version'  => array( 'group' => 'software', 'group_order' => 0, 'group_label' => __( 'WebinarIgnition', 'webinar-ignition' ) ),
+		'plugin_license_updates' => array( 'group' => 'software', 'group_order' => 0, 'group_label' => __( 'WebinarIgnition', 'webinar-ignition' ) ),
+		'public_link_identity' => array( 'group' => 'software', 'group_order' => 0, 'group_label' => __( 'WebinarIgnition', 'webinar-ignition' ) ),
 		'participants'    => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'historical'      => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'cache_scaling'   => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
@@ -1741,6 +2624,7 @@ function wi_preflight_item_group( $key ) {
 		'mail_impulse'    => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_impulse_source' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_wi_scope'   => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
+		'mail_failed_queue' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_upcoming_load' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_throughput_tier' => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
 		'mail_cron'       => array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ) ),
@@ -1751,6 +2635,9 @@ function wi_preflight_item_group( $key ) {
 		'node_relay'      => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'node_health'     => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'server_capacity' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
+		'hosting_capacity' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
+		'utm_param_flow' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
+		'server_env_speed' => array( 'group' => 'server_env', 'group_order' => 5, 'group_label' => __( 'Server environment', 'webinar-ignition' ) ),
 	);
 	if ( 0 === strpos( (string) $key, 'notif_slot_' ) ) {
 		return array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ), 'group_collapsed_default' => true );
@@ -1803,10 +2690,12 @@ function wi_preflight_item_mail_sender() {
 		: trim( (string) get_option( 'webinarignition_email_templates_from_name', '' ) );
 
 	$reply_plain = '' !== $effective['reply_to']
+		/* translators: %s: reply-to address */
 		? sprintf( __( 'Reply-To: %s', 'webinar-ignition' ), $effective['reply_to'] )
-		: __( '✓ No Reply-To set', 'webinar-ignition' );
+		: __( 'No Reply-To set', 'webinar-ignition' );
 
 	$msg = sprintf(
+		/* translators: %1$s: sender name, %2$s: sender email */
 		__( 'Effective sender for participant emails: %1$s <%2$s>.', 'webinar-ignition' ),
 		$effective['name'],
 		$effective['email']
@@ -1814,12 +2703,14 @@ function wi_preflight_item_mail_sender() {
 	if ( '' === $wi_raw_email || '' === $wi_raw_name ) {
 		$info_note = __( 'Empty template fields use your legacy sender settings when available, then WordPress defaults. A mail delivery plugin may override only when Force From is enabled.', 'webinar-ignition' );
 	} else {
-		$info_note = __( 'Reminders and the spam score test use this sender — the same as your participants receive.', 'webinar-ignition' );
+		$info_note = __( 'Reminders and the spam score test use this sender. The same as your participants receive.', 'webinar-ignition' );
 	}
 
 	$message_html = '<div class="wi-pf-from-single">'
 		. '<strong>' . esc_html__( 'Effective sender', 'webinar-ignition' ) . '</strong>'
+		/* translators: %s: sender name */
 		. '<div>' . esc_html( sprintf( __( 'Name: %s', 'webinar-ignition' ), $effective['name'] ) ) . '</div>'
+		/* translators: %s: sender email */
 		. '<div>' . esc_html( sprintf( __( 'Email: %s', 'webinar-ignition' ), $effective['email'] ) ) . '</div>'
 		. '<div>' . esc_html( $reply_plain ) . '</div>'
 		. '<p style="margin:6px 0 0;">' . esc_html( $info_note ) . '</p>'
@@ -1836,6 +2727,33 @@ function wi_preflight_item_mail_sender() {
 		'action_url_2' => admin_url( 'options-general.php' ),
 		'action_label_2' => __( 'Open mail plugin settings', 'webinar-ignition' ),
 	);
+
+	// PARETO-PRUEFUNG (Tobias 2026-09-18): nur melden, wenn der Absender WIRKLICH nicht passt.
+	// Ziel ist die beste Oeffnungsrate. Ein Impuls, kein Blocker: gelb statt rot, denn wichtiger
+	// als die Adresse ist der Spamscore. Fehlt der Absender ganz, bleibt es beim bisherigen Bild.
+	$email_l = strtolower( trim( (string) $effective['email'] ) );
+	$at      = strpos( $email_l, '@' );
+	$local   = ( false !== $at ) ? substr( $email_l, 0, $at ) : $email_l;
+	$domain  = ( false !== $at ) ? substr( $email_l, $at + 1 ) : '';
+	$free    = array( 'gmail.com', 'googlemail.com', 'gmx.de', 'gmx.net', 'web.de', 'yahoo.com', 'yahoo.de', 'outlook.com', 'hotmail.com', 'hotmail.de', 'live.com', 'aol.com', 'icloud.com', 'me.com', 't-online.de', 'freenet.de' );
+	$generic = array( 'admin', 'info', 'noreply', 'no-reply', 'mail', 'kontakt', 'office', 'webmaster', 'support' );
+	$problems = array();
+	if ( '' !== $domain && in_array( $domain, $free, true ) ) { $problems[] = sprintf( __( 'free address (@%s)', 'webinar-ignition' ), $domain ); }
+	if ( in_array( $local, $generic, true ) ) { $problems[] = sprintf( __( 'impersonal address (%s@)', 'webinar-ignition' ), $local ); }
+	if ( '' === trim( (string) $effective['name'] ) ) { $problems[] = __( 'no sender name', 'webinar-ignition' ); }
+
+	if ( ! empty( $problems ) ) {
+		$item['status'] = 'yellow';
+		$item['value']  = 'fit_warn';
+		$item['message'] = sprintf(
+			/* translators: %s: list of sender problems */
+			__( 'The sender does not fit yet: %s. A personal address on your own domain (e.g. "Tobias @WebinarIgnition" <tobias@webinarignition.com>) earns more opens than admin@, info@ or a free mailbox. Best open rates, not a blocker — the spam score matters more.', 'webinar-ignition' ),
+			implode( ', ', $problems )
+		);
+		$item['message_html'] .= '<p style="margin:8px 0 0;padding:8px 10px;border-left:3px solid #dba617;background:#fff8e1;">'
+			. esc_html__( 'Sender check (impulse): a personal address on your own domain earns more opens. Avoid admin@, info@ and free mailboxes. If a mail plugin forces its own From, either change it there or switch Force From off so this setting applies.', 'webinar-ignition' )
+			. '</p>';
+	}
 
 	$mail_delivery = wi_preflight_detect_mail_delivery_plugin();
 	if ( is_array( $mail_delivery ) && ! empty( $mail_delivery['settings_url'] ) ) {
@@ -1859,14 +2777,47 @@ function wi_preflight_item_confirmation_mail( $webinar_id, $webinar_data ) {
 	}
 	$toggle = isset( $webinar_data->email_signup ) ? (string) $webinar_data->email_signup : 'on';
 	if ( 'off' === $toggle ) {
-		return array( 'key' => 'confirm_mail', 'status' => 'yellow', 'message' => sprintf( __( '%s: disabled — registrants will not receive a confirmation.', 'webinar-ignition' ), $label ), 'value' => 'off' );
+		/* translators: %s: email label */
+		return array( 'key' => 'confirm_mail', 'status' => 'yellow', 'message' => sprintf( __( '%s: disabled: registrants will not receive a confirmation.', 'webinar-ignition' ), $label ), 'value' => 'off' );
 	}
 	$subj = isset( $webinar_data->email_signup_sbj ) ? trim( (string) $webinar_data->email_signup_sbj ) : '';
 	$body = isset( $webinar_data->email_signup_body ) ? trim( (string) $webinar_data->email_signup_body ) : '';
 	if ( '' === $subj || '' === $body ) {
+		/* translators: %s: email label */
 		return array( 'key' => 'confirm_mail', 'status' => 'yellow', 'message' => sprintf( __( '%s: subject or body is empty.', 'webinar-ignition' ), $label ), 'value' => 'empty' );
 	}
+	/* translators: %s: email label */
 	return array( 'key' => 'confirm_mail', 'status' => 'green', 'message' => sprintf( __( '%s: enabled', 'webinar-ignition' ), $label ), 'value' => 'on' );
+}
+
+/**
+ * #A1041 Draft mail pause preflight row. Yellow (informational) while the campaign
+ * is unpublished; returns null otherwise so it is omitted for live campaigns.
+ *
+ * @param object|null $webinar_data Campaign row.
+ * @return array|null
+ */
+function wi_preflight_item_draft_mail_pause( $webinar_data ) {
+	if ( ! function_exists( 'wi_campaign_is_draft' ) || ! wi_campaign_is_draft( $webinar_data ) ) {
+		return null;
+	}
+	$admin = get_option( 'admin_email' );
+	$admin = ( is_string( $admin ) && is_email( $admin ) ) ? trim( $admin ) : '';
+	if ( '' === $admin ) {
+		return array(
+			'key'     => 'draft_mail_pause',
+			'status'  => 'yellow',
+			'message' => __( 'Draft mail pause: campaign is unpublished and the site admin email is invalid, so only administrators of this site receive mail. Publish to resume all sends.', 'webinar-ignition' ),
+			'value'   => 'draft',
+		);
+	}
+	return array(
+		'key'     => 'draft_mail_pause',
+		'status'  => 'yellow',
+		/* translators: %s: admin email */
+		'message' => sprintf( __( 'Draft mail pause: while unpublished, mail goes only to %s and to administrators of this site. Publish to resume all sends.', 'webinar-ignition' ), $admin ),
+		'value'   => 'draft',
+	);
 }
 
 function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, $label, $wave_info = '' ) {
@@ -1877,6 +2828,7 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 	$is_eg = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data );
 	if ( $is_eg ) {
 		if ( isset( $webinar_data->{"email_notiff_{$num}"} ) && 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+			/* translators: %s: feature label */
 			$msg = sprintf( __( '%s: disabled', 'webinar-ignition' ), $label );
 			return array( 'key' => 'notif_slot_' . $num, 'status' => 'yellow', 'message' => $msg, 'value' => 'off' );
 		}
@@ -1885,12 +2837,15 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 			: 0;
 		$threshold = (int) apply_filters( 'wi_eg_bulk_mail_stagger_threshold', 200, absint( $webinar_id ), $num );
 		$st = 'green';
-		$msg = sprintf( __( '%1$s: enabled — %2$d lead(s) due in 72 h', 'webinar-ignition' ), $label, $due );
+		/* translators: %1$s: feature label, %2$d: number of leads */
+		$msg = sprintf( __( '%1$s: enabled: %2$d lead(s) due in 72 h', 'webinar-ignition' ), $label, $due );
 		if ( $due >= $threshold ) {
 			$st = 'yellow';
+			/* translators: %d: threshold */
 			$msg .= ' — ' . sprintf( __( 'wave queue recommended (≥ %d)', 'webinar-ignition' ), $threshold );
 		} elseif ( 0 === $due ) {
-			$msg = sprintf( __( '%1$s: enabled — no leads due in 72 h', 'webinar-ignition' ), $label );
+			/* translators: %1$s: feature label */
+			$msg = sprintf( __( '%1$s: enabled: no leads due in 72 h', 'webinar-ignition' ), $label );
 		}
 		return array(
 			'key'     => 'notif_slot_' . $num,
@@ -1900,6 +2855,7 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 		);
 	}
 	if ( isset( $webinar_data->{"email_notiff_{$num}"} ) && 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+		/* translators: %s: feature label */
 		$_wi_slot_disabled_msg = sprintf( __( '%s: disabled', 'webinar-ignition' ), $label );
 	if ( '' !== $wave_info ) { $_wi_slot_disabled_msg .= ' — ' . $wave_info; }
 	return array( 'key' => 'notif_slot_' . $num, 'status' => 'green', 'message' => $_wi_slot_disabled_msg, 'value' => 'off' );
@@ -1920,10 +2876,18 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 	}
 	if ( function_exists( 'wi_mail_notif_admin_delivery_status' ) ) {
 		$wi_delivery = wi_mail_notif_admin_delivery_status( $webinar_data, $num );
+		/* translators: %s: status */
 		$head        = ! empty( $wi_delivery['lines'][0] ) ? $wi_delivery['lines'][0] : sprintf( __( 'Status: %s', 'webinar-ignition' ), ucfirst( $status ) );
 		$msg         = sprintf( '%s [%s] — %s', $label, $wi_delivery['mode_label'], $head );
 		if ( '' !== $wave_info ) { $msg .= ' | ' . $wave_info; }
-		if ( 'warn' === $wi_delivery['phase'] || 'failed' === $wi_delivery['phase'] ) {
+		if ( 'gap' === $wi_delivery['phase'] ) {
+			// #A1463: the wave ran and finished, but registrants it meant to reach have no
+			// delivery record. Nothing else in the panel would ever tell the host.
+			$st = 'red';
+			if ( ! empty( $wi_delivery['gap_message'] ) ) {
+				$msg .= ' — ' . $wi_delivery['gap_message'];
+			}
+		} elseif ( 'warn' === $wi_delivery['phase'] || 'failed' === $wi_delivery['phase'] ) {
 			$st = 'yellow';
 		} elseif ( 'sent' === $wi_delivery['phase'] ) {
 			$st = 'green';
@@ -1933,10 +2897,12 @@ function wi_preflight_item_notification_slot( $webinar_id, $webinar_data, $num, 
 		if ( '' !== $wave_info ) { $msg .= ' | ' . $wave_info; }
 	}
 	if ( $due > 0 ) {
+		/* translators: %d: number of leads */
 		$msg .= ' — ' . sprintf( __( '%d lead(s) due in 72 h', 'webinar-ignition' ), $due );
 		$value = 'due:' . $due;
 		if ( $due >= $threshold ) {
 			$st = 'yellow';
+			/* translators: %d: threshold */
 			$msg .= ' — ' . sprintf( __( 'wave queue recommended (≥ %d)', 'webinar-ignition' ), $threshold );
 		}
 	} elseif ( function_exists( 'wi_mail_notif_live_slot_in_lookahead' ) && wi_mail_notif_live_slot_in_lookahead( $webinar_data, $num, 72 ) && ! in_array( $status, array( 'sent', 'failed' ), true ) ) {

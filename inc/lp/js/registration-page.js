@@ -174,6 +174,12 @@
             if ($scope.length && !this.thankYouPageUrl) {
                 this.thankYouPageUrl = $scope.find('input[name="wi_webinar_ty_url"]').val() || this.thankYouPageUrl;
             }
+            if ($scope.length) {
+                var joinBase = $scope.find('input[name="wi_webinar_join_url"]').val();
+                if (joinBase) {
+                    this.liveJoinRoomBase = joinBase;
+                }
+            }
             this.ajaxUrl = this.getAjaxUrl();
         },
         buildLiveJoinUrl: function(leadId) {
@@ -264,28 +270,8 @@
         },
 
         trackVisitor: function() {
-            var cookie = $.cookie('we-trk-lp-' + this.webinarId);
-
-            if (cookie !== 'tracked') {
-                // set cookie
-                $.cookie('we-trk-lp-' + this.webinarId, "tracked", {expires: 30, path: '/'});
-                $.post(this.ajaxUrl, {
-                    action: 'webinarignition_track_view',
-                    security: window.WEBINARIGNITION.nonce,
-                    id: this.webinarId,
-                    page: 'lp'
-                }, function (results) {
-
-                });
-            }
-			
-            // Track +1 Total
-            $.post(this.ajaxUrl, {
-                action: 'webinarignition_track_view_total',
-                security: window.WEBINARIGNITION.nonce,
-                id: this.webinarId,
-                page: 'lp'
-            });
+            // P102: legacy track_view / track_view_total counters replaced by the funnel
+            // reach beacon (assets/wi-funnel-beacon.js). Kept as a no-op for BC.
         },
 
         validateEmail: function(email) {
@@ -373,7 +359,7 @@
             var localEmailCheck = wi.localEmailCheck(emailField, email);
             if (!localEmailCheck.valid) {
                 wi.showEmailError(emailField, localEmailCheck.message);
-            } else if (emailField.attr('data-wi-domain-checked') === email && emailField.attr('data-wi-domain-valid') === 'false') {
+            } else if (emailField.attr('data-wi-domain-checked') === wi.getEmailDomain(email) && emailField.attr('data-wi-domain-valid') === 'false') {
                 wi.showEmailError(emailField, emailField.attr('data-wi-domain-message') || wi.getTx('email_real_access', 'Please use a real email address for your webinar access.'));
             } else if (!emailField.hasClass('required') || email) {
                 wi.clearEmailError(emailField);
@@ -417,14 +403,29 @@
             }, 500);
         },
 
+        // The mail server only cares about what comes after the @. Two visitors
+        // typing different names at the same domain (or one visitor fixing a typo
+        // in their name) do not need a second domain lookup — only a changed
+        // domain does. Keying the "already checked" marker by domain instead of
+        // the full address is what lets checkEmailDomainOnBlur below skip the
+        // repeat AJAX call safely.
+        getEmailDomain: function(email) {
+            var parts = String(email || '').toLowerCase().split('@');
+            return parts.length > 1 ? parts.pop() : '';
+        },
+
         checkEmailDomainOnBlur: function(emailField, email) {
             if (wi.shouldSkipLocalEmailCheck(emailField) || !wi.ajaxUrl || !window.WEBINARIGNITION || !window.WEBINARIGNITION.nonce) {
                 return;
             }
-            if (emailField.attr('data-wi-domain-checking') === email || emailField.attr('data-wi-domain-checked') === email) {
+            var domain = wi.getEmailDomain(email);
+            if (!domain) {
                 return;
             }
-            emailField.attr('data-wi-domain-checking', email);
+            if (emailField.attr('data-wi-domain-checking') === domain || emailField.attr('data-wi-domain-checked') === domain) {
+                return;
+            }
+            emailField.attr('data-wi-domain-checking', domain);
             $.ajax({
                 type: 'post',
                 url: wi.ajaxUrl,
@@ -438,10 +439,10 @@
                 },
                 success: function (response) {
                     emailField.removeAttr('data-wi-domain-checking');
-                    if (String(emailField.val() || '') !== String(email || '')) {
+                    if (wi.getEmailDomain(emailField.val()) !== domain) {
                         return;
                     }
-                    emailField.attr('data-wi-domain-checked', email);
+                    emailField.attr('data-wi-domain-checked', domain);
                     if (response && response.email_valid === false) {
                         emailField.attr('data-wi-domain-valid', 'false');
                         emailField.attr('data-wi-domain-message', response.message || wi.getTx('email_real_access', 'Please use a real email address for your webinar access.'));
@@ -486,6 +487,57 @@
             }
             emailField.removeAttr('aria-describedby');
             emailField.removeAttr('aria-invalid');
+        },
+
+        // intl-tel-input v29 phone errors: same pattern as the email error above, so the
+        // visitor gets a plain-language message ("Please check your phone number"), never a
+        // library error code (§15 / §32). The #phoneError span is shared with the required
+        // check; its original text is restored by clearPhoneError.
+        showPhoneError: function(phoneField, message) {
+            phoneField.addClass("errorField");
+            phoneField.removeClass("successField");
+            var phoneError = phoneField.closest('.wiFormGroup').find('.wi-error-message').first();
+            if (phoneError.length) {
+                if (!phoneError.attr('data-wi-original-message')) {
+                    phoneError.attr('data-wi-original-message', phoneError.text());
+                }
+                wi.announceFieldError(phoneError, message);
+                if (phoneError.attr('id')) {
+                    phoneField.attr('aria-describedby', phoneError.attr('id'));
+                }
+                phoneField.attr('aria-invalid', 'true');
+            }
+        },
+
+        clearPhoneError: function(phoneField) {
+            phoneField.addClass("successField");
+            phoneField.removeClass("errorField");
+            var phoneErrorHide = phoneField.closest('.wiFormGroup').find('.wi-error-message').first();
+            if (phoneErrorHide.length) {
+                if (phoneErrorHide.attr('data-wi-original-message')) {
+                    phoneErrorHide.text(phoneErrorHide.attr('data-wi-original-message'));
+                }
+                phoneErrorHide.attr('aria-hidden', 'true');
+                phoneErrorHide.hide();
+            }
+            phoneField.removeAttr('aria-describedby');
+            phoneField.removeAttr('aria-invalid');
+        },
+
+        // Returns the intl-tel-input v29 instance for the phone field, or null when the field
+        // is not enhanced (library missing / init failed) → caller keeps the legacy behaviour.
+        getPhoneIntlTelInput: function(phoneField) {
+            if (!phoneField || !phoneField.length) {
+                return null;
+            }
+            if (typeof window.intlTelInput !== 'function') {
+                return null;
+            }
+            try {
+                return window.intlTelInput.getInstance(phoneField[0]);
+            } catch (e) {
+                return null;
+            }
         },
 
         validateRegistrationFieldOnBlur: function(field) {
@@ -615,6 +667,45 @@
                 is_form_valid = false;
             }
 
+            // intl-tel-input v29 (2026-09-07): when the field is enhanced, validate the real
+            // number and normalise it to E.164 (e.g. +491512345678) BEFORE it is stored /
+            // forwarded — that is what keeps the data clean for CRM & WhatsApp integrations.
+            // When no instance exists (no JS/lib, init failed) the legacy behaviour stays:
+            // only the required check above, raw value passes through, server-side fallback
+            // handles it.
+            var phoneIti = wi.getPhoneIntlTelInput(phoneField);
+            var phoneHasValue = (phone !== '' && phone !== undefined && phone !== null);
+            if (phoneIti && phoneHasValue) {
+                var phoneValid = false;
+                try {
+                    phoneValid = phoneIti.isValidNumber();
+                } catch (phoneValErr) {
+                    phoneValid = false;
+                }
+                if (!phoneValid) {
+                    is_form_valid = false;
+                    wi.showPhoneError(phoneField, wi.getTx('invalid_phone', 'Please check your phone number and try again.'));
+                } else {
+                    wi.clearPhoneError(phoneField);
+                    try {
+                        phone = phoneIti.getNumber(); // E.164
+                    } catch (phoneE164Err) {
+                        // getNumber() should never throw with the bundled utils build; on a
+                        // failure keep the raw value rather than blocking the participant.
+                    }
+                    // Keep every consumer consistent (payload, field value, custom-field
+                    // snapshots like getRegisterFormData): the clean E.164 is what travels.
+                    phoneField.val(phone);
+                    // Sync the hidden AR form field (iframe lead-transfer mode) — same wiring as
+                    // #ar-name / #ar-email above. Only runs when the host configured an ar_phone
+                    // mapping, so no new data leaves the site beyond what the host asked for.
+                    var arPhoneEl = $('#ar-phone');
+                    if (arPhoneEl.length) {
+                        arPhoneEl.val(phone);
+                    }
+                }
+            }
+
             if (wi.validateField(optSalutationField, "salutationError") == false) {
                 is_form_valid = false;
             }
@@ -634,7 +725,7 @@
                 if (!localEmailCheck.valid) {
                     is_form_valid = false;
                     wi.showEmailError(emailField, localEmailCheck.message);
-                } else if (emailField.attr('data-wi-domain-checked') === email && emailField.attr('data-wi-domain-valid') === 'false') {
+                } else if (emailField.attr('data-wi-domain-checked') === wi.getEmailDomain(email) && emailField.attr('data-wi-domain-valid') === 'false') {
                     is_form_valid = false;
                     wi.showEmailError(emailField, emailField.attr('data-wi-domain-message') || wi.getTx('email_real_access', 'Please use a real email address for your webinar access.'));
                 } else {
@@ -840,6 +931,67 @@
             return wi.thankYouPageUrl || '';
         },
 
+        // UTM parameters from the current page URL — always tracked when present.
+        // Only existing non-empty values are returned so a registration without UTM
+        // never clears UTM data a returning lead already carries.
+        getUtmParams: function() {
+            var out = {};
+            var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+            try {
+                var params = new URLSearchParams(window.location.search);
+                for (var i = 0; i < keys.length; i++) {
+                    var val = params.get(keys[i]);
+                    if (val && String(val).trim() !== '') {
+                        out[keys[i]] = String(val).trim();
+                    }
+                }
+            } catch (e) {}
+            // #A1UTMSRC: no utm_source on the URL → derive one from the page referrer
+            // (facebook.com → facebook, mail.google.com → email). Existing UTMs are never
+            // overwritten and utm_medium is never invented. Only with statistics consent:
+            // wi-consent.js waits out a late-loading tool and answers false while undecided,
+            // and a missing helper fails closed (no derived tracking value).
+            if (!out.utm_source) {
+                var wiStatsAllowed = (typeof window.wiConsentAllowsStatistics === 'function') ? !!window.wiConsentAllowsStatistics() : false;
+                if (wiStatsAllowed) {
+                    var refSource = wi.sourceFromReferrer();
+                    if (refSource) {
+                        out.utm_source = refSource;
+                        // Mark it as DERIVED so the server lets it fill an empty stored utm_source
+                        // but never overwrite one a first registration already set.
+                        out.wi_utm_source_derived = '1';
+                    }
+                }
+            }
+            return out;
+        },
+
+        // Derive a single utm_source from document.referrer, mirroring the server-side
+        // wi_source_from_referrer(): host-boundary match only (facebook.com.evil.com and
+        // google.evil.com never match). A referrer from this site returns '' (internal
+        // navigation is not a source); an unknown external host is returned bare.
+        sourceFromReferrer: function() {
+            var map = (typeof wiRegJS !== 'undefined' && wiRegJS.source_map && typeof wiRegJS.source_map === 'object') ? wiRegJS.source_map : {};
+            var ref = '';
+            try { ref = String(document.referrer || ''); } catch (e) {}
+            if (!ref) { return ''; }
+            var host = '';
+            try { host = String(new URL(ref, window.location.href).hostname || '').toLowerCase(); } catch (e2) {}
+            if (!host) { return ''; }
+            host = host.replace(/^www\./, '');
+            if (!host) { return ''; }
+            var here = String(window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+            if (here && host === here) { return ''; }
+            var keys = Object.keys(map);
+            for (var i = 0; i < keys.length; i++) {
+                var d = String(keys[i]).toLowerCase();
+                if (host === d || host.slice(-(d.length + 1)) === '.' + d) {
+                    return map[keys[i]];
+                }
+            }
+            return host;
+        },
+
         // Verify email from registration form.
         verifyemailsub: function(e) {
             e.preventDefault();
@@ -852,39 +1004,26 @@
             var v = wi.validateForm();
 
 
-            // Exit if form validation failed
+            // Exit if form validation failed. This already blocks the submit when the
+            // domain check that ran in the background while the visitor filled in the
+            // rest of the form already found the address invalid (see validateForm).
             if (v === false) {
                 return;
             }
-            
-            $.ajax({
-                type: 'post',
-                url: wi.ajaxUrl,
-                data: {
-                    action: 'webinarignition_check_email_is_of_non_subscriber',
-                    security: window.WEBINARIGNITION.nonce,
-                    user_allowed: 'subscriber',
-                    email: v.email,
-                    id: wi.webinarId || wi.getWebinarId(),
-                    current_locale: (wi.translations && wi.translations.current_locale) ? wi.translations.current_locale : ''
-                },
-                success: function (response) {
-                    if (response && response.email_valid === false) {
-                        var $emailField = wi.currentForm && wi.currentForm.length
-                            ? wi.currentForm.find('input[name="optEmail"]').first()
-                            : $('input[name="optEmail"]').first();
-                        wi.showEmailError($emailField, response.message || wi.getTx('email_real_access', 'Please use a real email address for your webinar access.'));
-                        return;
-                    }
-                    wi.verifyEmail(e);
-                },
-                error: function (xhr) {
-                    // 429 / 403 / 500 / timeout (WAF, rate-limit, page cache nonce):
-                    // do not block registration; continue without server email check.
-                    wi.emailVerificationEnabled = false;
-                    wi.verifyEmail(e);
-                }
-            });
+
+            // The domain check runs in the background while the visitor is still busy
+            // with the rest of the form. Submitting never waits for it: if it has not
+            // started yet for this address, kick it off now for next time, but go
+            // through immediately either way — a slow or stuck DNS lookup must never
+            // hold up registration.
+            var $emailField = wi.currentForm && wi.currentForm.length
+                ? wi.currentForm.find('input[name="optEmail"]').first()
+                : $('input[name="optEmail"]').first();
+            if ($emailField.length && $emailField.attr('data-wi-domain-checked') !== wi.getEmailDomain(v.email)) {
+                wi.checkEmailDomainOnBlur($emailField, v.email);
+            }
+
+            wi.verifyEmail(e);
         },
         verifyEmail: function(e) {
             e.preventDefault();
@@ -1078,9 +1217,17 @@
 				timezone : currentTimezone,
 				wi_registrant_timezone : currentTimezone,
 				wi_registrant_timezone_discovered : wi.detectedTimezone || (window.WiRegistrantTz ? WiRegistrantTz.detectTimezone() : '') || '',
-				optGDPR_PP : gdprPPValue
+				optGDPR_PP : gdprPPValue,
+				cf_turnstile_token : window.wiTurnstileToken || ''
 
             };
+            // #A1UTM: always track UTM parameters when they are present on the registration URL.
+            var _wiUtmParams = (typeof wi.getUtmParams === 'function') ? wi.getUtmParams() : {};
+            for (var _wiUtmKey in _wiUtmParams) {
+                if (Object.prototype.hasOwnProperty.call(_wiUtmParams, _wiUtmKey)) {
+                    data[_wiUtmKey] = _wiUtmParams[_wiUtmKey];
+                }
+            }
 
             let verifyEmailData = {
                 action: 'webinarignition_verify_user_email',
@@ -1099,8 +1246,15 @@
                 email: v.email,
                 phone: v.phone,
                 ip: wi.userIp,
-                timezone: currentTimezone
+                timezone: currentTimezone,
+                cf_turnstile_token: window.wiTurnstileToken || ''
             };
+            // #A1UTM: same UTM ride-along on the legacy payload builder.
+            for (var _wiUtmKey2 in _wiUtmParams) {
+                if (Object.prototype.hasOwnProperty.call(_wiUtmParams, _wiUtmKey2)) {
+                    eve_webinar_data[_wiUtmKey2] = _wiUtmParams[_wiUtmKey2];
+                }
+            }
 
             if (skipVerifyEmail) {
                 verifyEmailData.skipVerifyEmail = true;
@@ -1121,12 +1275,58 @@
                 }
             }
             
-            $.ajax({
+            // Reset the busy button after a failed verify call — without this the dots spin forever
+            // and the visitor gets no word at all (server 500 / WAF / expired nonce).
+            var wiResetBusyButton = function () {
+                try {
+                    var $btnReset = wi.currentForm && wi.currentForm.length
+                        ? wi.currentForm.find('#optinBTN, .wi-optin-submit').first()
+                        : $('#optinBTN, .wi-optin-submit').first();
+                    if ($btnReset && $btnReset.length) {
+                        $btnReset.find('#optinBTNLoading, .optinBTNLoading').css('display', 'none');
+                        $btnReset.find('#optinBTNText, .optinBTNText').css('display', 'inline');
+                        if (typeof active_btn_color !== 'undefined' && active_btn_color) {
+                            $btnReset.css('background-color', active_btn_color);
+                        }
+                    }
+                } catch (eReset) {}
+                wi.isSubmittingLead = false;
+                if (wi.submittingLeadTimer) { clearTimeout(wi.submittingLeadTimer); }
+            };
+
+            var verifyEmailAjaxOptions = {
                 type: 'post',
                 url: wi.ajaxUrl,
                 data: verifyEmailData,
+                error: function (xhr) {
+                    wiResetBusyButton();
+                    var msg = (wi.translations && wi.translations.generic_error)
+                        ? wi.translations.generic_error
+                        : 'Sorry, the server is temporarily unavailable. Please try again in a moment.';
+                    if (xhr && xhr.status === 429) {
+                        msg = 'The server is busy. Please try again in a few seconds.';
+                    }
+                    alert(msg);
+                },
                 success: function (response){
-                    var result = $.parseJSON(response);
+                    var result = response;
+
+                    if (typeof response === 'string') {
+                        try {
+                            result = $.parseJSON(response);
+                        } catch (err) {
+                            console.log(err);
+                            result = false;
+                        }
+                    }
+
+                    if (!result || typeof result !== 'object') {
+                        wiResetBusyButton();
+                        alert((wi.translations && wi.translations.generic_error)
+                            ? wi.translations.generic_error
+                            : 'Sorry, the server is temporarily unavailable. Please try again in a moment.');
+                        return;
+                    }
 
                     if(result['status'] == 'success'){
                         // If it is an evergreen we also need some extra values,
@@ -1182,6 +1382,18 @@
                             data['wi_registrant_timezone'] = selectedTz;
                             data['wi_registrant_timezone_discovered'] = wi.detectedTimezone || (window.WiRegistrantTz ? WiRegistrantTz.detectTimezone() : '') || '';
                             data['wi_slot_unix'] = $eventContainer.length ? ($eventContainer.data('wi-slot-unix') || 0) : 0;
+                            if (!data['wi_slot_unix'] && wi.currentForm && wi.currentForm.length) {
+                                data['wi_slot_unix'] = parseInt(wi.currentForm.find('input[name="wi_webinar_slot_unix"]').val(), 10) || 0;
+                            }
+                            data['wi_redirect_target'] = wi.currentForm && wi.currentForm.length
+                                ? (wi.currentForm.find('input[name="wi_webinar_redirect_target"]').val() || '')
+                                : '';
+                            if (wi.currentForm && wi.currentForm.length) {
+                                var joinBaseField = wi.currentForm.find('input[name="wi_webinar_join_url"]').val();
+                                if (joinBaseField) {
+                                    wi.liveJoinRoomBase = joinBaseField;
+                                }
+                            }
 
                             eve_webinar_data['action']   = 'webinarignition_add_lead_auto';
                             eve_webinar_data['date']     = selectedDate;
@@ -1270,7 +1482,7 @@
                                     ? wi.translations.generic_error
                                     : 'Sorry, the server is temporarily unavailable. Please try again in a moment.';
                                 if (xhr && xhr.status === 429) {
-                                    msg = 'The server is busy — please try again in a few seconds.';
+                                    msg = 'The server is busy. Please try again in a few seconds.';
                                 }
                                 alert(msg);
                             },
@@ -1319,9 +1531,17 @@
 
                                             var wiSlotUnix = data['wi_slot_unix'] || 0;
                                             var wiSchedType = String(wi.scheduleType || '');
+                                            var wiRedirectTarget = String(data['wi_redirect_target'] || '');
+                                            if (!wiRedirectTarget && wi.currentForm && wi.currentForm.length) {
+                                                wiRedirectTarget = String(wi.currentForm.find('input[name="wi_webinar_redirect_target"]').val() || '');
+                                            }
                                             var isInstantEvergreen = false;
                                             if (currentWebinarType === 'evergreen') {
-                                                if (wiSchedType === 'fixed' || wiSchedType === 'delayed') {
+                                                if (wiRedirectTarget === 'join') {
+                                                    isInstantEvergreen = true;
+                                                } else if (wiRedirectTarget === 'ty') {
+                                                    isInstantEvergreen = false;
+                                                } else if (wiSchedType === 'fixed' || wiSchedType === 'delayed') {
                                                     isInstantEvergreen = wi.isEvergreenImmediateJoin(wiSlotUnix, wiSchedType);
                                                 } else {
                                                     isInstantEvergreen = data['date'] === 'instant_access';
@@ -1366,9 +1586,7 @@
                                                 $('#ar_submit_iframe').data('can_load', 'true');
                                                 wi.doARSubmit(leadId);
                                                 // HTMLFormElement.prototype.submit.call($("#AR-INTEGRATION")[0]);
-                                                setTimeout(function() {
-                                                    window.location = currentThankYouUrl;
-                                                }, 1000);
+                                                wi.redirectAfterARSubmit(currentThankYouUrl);
                                             } else {
 
                                                 // For evergreen registrants we need to fetch the newly created lead data from the server.
@@ -1395,9 +1613,7 @@
                                                         wi.doARSubmit(leadId);
                                                         // HTMLFormElement.prototype.submit.call($("#AR-INTEGRATION")[0]);
 
-                                                        setTimeout(function() {
-                                                            window.location = currentThankYouUrl;
-                                                        }, 1000);
+                                                        wi.redirectAfterARSubmit(currentThankYouUrl);
                                                     }).fail(function () {
                                                         window.location.href = currentThankYouUrl;
                                                     });
@@ -1418,7 +1634,7 @@
                                             var status = xhr ? xhr.status : 0;
                                             var msg;
                                             if (status === 429) {
-                                                msg = 'The server is busy — please try again in a few seconds.';
+                                                msg = 'The server is busy. Please try again in a few seconds.';
                                             } else if (status === 403) {
                                                 msg = 'Your session expired. Please reload the page and try again.';
                                             } else {
@@ -1468,10 +1684,24 @@
                     else{
                         const wrong_code_text = wi.getTx('wrong_code_text', 'The entered code is incorrect.');
                         $('.code_note').html(wrong_code_text);
+                        // Release the busy button + multi-click guard, otherwise the corrected code
+                        // is swallowed for 30 seconds and the dots keep spinning.
+                        wiResetBusyButton();
                         return;
                     }
                 }
-            });
+            };
+
+            if (skipVerifyEmail) {
+                // Email verification is off for this webinar — the server would only ever
+                // echo back { verified: 1, status: 'success' } for this exact case (see
+                // webinarignition_verify_user_email() in class.WebinarignitionAjax.php).
+                // Call the same success handler directly instead of spending a full
+                // request/response round trip to learn something we already know.
+                verifyEmailAjaxOptions.success({ verified: 1, status: 'success' });
+            } else {
+                $.ajax(verifyEmailAjaxOptions);
+            }
         },
 
 
@@ -1723,7 +1953,22 @@
 				$container.find('.wi-instant-duration').hide();
 				var webinar_start_time = $container.find('#webinar_start_time');
 				var defaultSelected = false; // Has a default value already been selected?
-		
+
+				// #TEMPO-BEDINGT (2026-09-10): luxon is now only enqueued for campaigns with a
+				// date/time selection (see wi_registration_requires_evergreen_dates()). If it is
+				// absent — e.g. a page where the library was omitted, or a campaign without the
+				// select — the `luxon.DateTime` access below would throw and kill this whole
+				// function. Show the time box as-is and let the native select keep working.
+				if (typeof luxon === 'undefined' || !luxon || !luxon.DateTime) {
+					$container.find("#webinarTime, .webinarTime").show();
+					$container.find(".autoSep").each(function () {
+						if ($.trim($(this).html()) !== "") {
+							$(this).show();
+						}
+					});
+					return false;
+				}
+
 				// Loop through time options and select the earliest available time (also disable times in the past)
 				webinar_start_time.find('option').each(function () {
 					$(this).removeAttr('style');
@@ -1832,16 +2077,107 @@
                 window.stripe_receipt_email = stripeFormValues.stripe_receipt_email;
                 $('input[name="stripe_receipt_email"]').removeClass('errorField');
 
-                var stripeValues = {
-                    number: stripeFormValues['stripe_number'],
-                    exp_month: stripeFormValues['stripe_exp_month'],
-                    exp_year: stripeFormValues['stripe_exp_year'],
-                    cvc: stripeFormValues['stripe_cvc'],
-                };
-
-                Stripe.card.createToken(stripeValues, wi.stripeResponseHandler);
                 event.preventDefault();
+
+                // Stripe.js v3 / PaymentIntents (#Option b): card stays on the page.
+                if (wi.stripe && wi.cardElement) {
+                    wi.startStripePaymentIntent($form);
+                    return;
+                }
+
+                // Legacy fallback — only if Stripe.js v2 is somehow still present.
+                if (window.Stripe && typeof Stripe.card !== 'undefined') {
+                    var stripeValues = {
+                        number: stripeFormValues['stripe_number'],
+                        exp_month: stripeFormValues['stripe_exp_month'],
+                        exp_year: stripeFormValues['stripe_exp_year'],
+                        cvc: stripeFormValues['stripe_cvc'],
+                    };
+                    Stripe.card.createToken(stripeValues, wi.stripeResponseHandler);
+                }
             }
+        },
+
+        initStripeV3: function($form) {
+            if (!window.WI_STRIPE_PK || typeof window.Stripe !== 'function') {
+                return;
+            }
+            try {
+                wi.stripe = window.Stripe(window.WI_STRIPE_PK);
+                wi.cardElement = wi.stripe.elements().create('card', { hidePostalCode: true });
+                var $formEl = ($form && $form.length) ? $form : jQuery('#stripepayment');
+                // Hide the legacy raw card inputs (Elements replaces them), keep the e-mail row.
+                // Some templates carry a soft hyphen in the row class (`form\u00adrow`), so
+                // `.form-row` does not match — fall back to the wrapping label's parent block.
+                $formEl.find('input[name="stripe_number"], input[name="stripe_exp_month"], input[name="stripe_exp_year"], input[name="stripe_cvc"]')
+                    .each(function() {
+                        var $inp = jQuery(this);
+                        var $row = $inp.closest('.form-row');
+                        if (!$row.length) { $row = $inp.closest('label').parent(); }
+                        $row.hide();
+                    });
+                var $mount = $formEl.find('.wi-stripe-card-element');
+                if (!$mount.length) {
+                    $mount = jQuery('<div class="wi-stripe-card-element" style="padding:10px;border:1px solid #ddd;border-radius:6px;background:#fff;margin-bottom:12px;"></div>');
+                    var $cardRow = $formEl.find('input[name="stripe_number"]').closest('.form-row');
+                    if ($cardRow.length) { $cardRow.before($mount); } else { $formEl.prepend($mount); }
+                }
+                wi.cardElement.mount($mount.get(0));
+            } catch (e) {
+                // Elements unavailable — leave the legacy path untouched.
+                wi.stripe = null;
+                wi.cardElement = null;
+            }
+        },
+
+        startStripePaymentIntent: function($form) {
+            $.post(wi.ajaxUrl, {
+                action: 'webinarignition_create_stripe_payment_intent',
+                security: window.WEBINARIGNITION.nonce,
+                campaign_id: wi.getWebinarId(),
+                stripe_receipt_email: window.stripe_receipt_email,
+            }).done(function(data) {
+                var r = null;
+                if (data && typeof data === 'object') {
+                    // admin-ajax returns application/json → jQuery already parsed it.
+                    r = data;
+                } else {
+                    try { r = JSON.parse(data); } catch (e) { r = null; }
+                }
+                if (!r || r.status !== 1 || !r.client_secret) {
+                    wi.stripeShowError((r && r.error) || 'Payment could not be started.');
+                    return;
+                }
+                wi.stripe.confirmCardPayment(r.client_secret, {
+                    payment_method: {
+                        card: wi.cardElement,
+                        billing_details: { email: window.stripe_receipt_email },
+                    },
+                }).then(function(result) {
+                    if (result.error) {
+                        wi.stripeShowError(result.error.message);
+                        return;
+                    }
+                    if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
+                        $('.payment-errors').hide();
+                        $('.payment-success').show();
+                        window.location.href = wi.webinarUrl + wi.paidCode + '&payment=success&sremail=' + window.stripe_receipt_email;
+                    }
+                }).catch(function() {
+                    wi.stripeShowError('Payment could not be completed. Please try again.');
+                });
+            }).fail(function() {
+                // 403 (stale nonce), 500 or network: never leave the button hanging silently.
+                wi.stripeShowError('Payment could not be started. Please reload the page and try again.');
+            });
+        },
+
+        stripeShowError: function(message) {
+            var $form = jQuery('#stripepayment');
+            $('.payment-errors').hide().text(message).show();
+            $form.find('.submit').prop('disabled', false);
+            $('#order_button').attr('disabled', false);
+            wi.setStripeClickEvent($form);
         },
 
         stripeResponseHandler: function(status, response) {
@@ -1913,6 +2249,13 @@
                 ip      : wi.userIp,
                 source  : "FB",
             };
+            // #A1UTM: keep UTM tracking on the Facebook signup path too.
+            var _wiFbUtm = (typeof wi.getUtmParams === 'function') ? wi.getUtmParams() : {};
+            for (var _wiFbUtmKey in _wiFbUtm) {
+                if (Object.prototype.hasOwnProperty.call(_wiFbUtm, _wiFbUtmKey)) {
+                    data[_wiFbUtmKey] = _wiFbUtm[_wiFbUtmKey];
+                }
+            }
 
 
             // Store Lead - Post
@@ -2006,12 +2349,17 @@
                     wi.runEmailFieldCheck($(this));
                 })
                 .on('input.wiLocalEmailCheck', 'input[name="optEmail"]', function () {
-                    $(this).removeAttr('data-wi-domain-checked');
-                    $(this).removeAttr('data-wi-domain-valid');
-                    $(this).removeAttr('data-wi-domain-message');
-                    $(this).removeAttr('data-wi-domain-checking');
-                    $(this).attr('data-wi-last-email-value', $(this).val());
-                    wi.scheduleEmailFieldCheck($(this));
+                    // Deliberately does NOT clear data-wi-domain-checked/valid here. Typing
+                    // (correcting a typo, or a full clear-and-retype) passes through
+                    // in-between states — no @ yet, half a domain — that must not throw away
+                    // a still-good cached result just because one keystroke did not match it.
+                    // checkEmailDomainOnBlur() and runEmailFieldCheck() already compare against
+                    // the field's CURRENT domain each time they run (see getEmailDomain), so an
+                    // address that lands on a different domain still gets checked correctly;
+                    // one that keeps the same domain reuses the cached result as intended.
+                    var $field = $(this);
+                    $field.attr('data-wi-last-email-value', $field.val());
+                    wi.scheduleEmailFieldCheck($field);
                 });
 
             $(document.body)
@@ -2104,9 +2452,17 @@
                     if (show) {
                         $wrap.show();
                         $wrap.find('input[data-wi-pp-required="1"]').prop('required', true).attr('aria-required', 'true');
+                        // eu_only has no star server-side (without JS the checkbox is optional); add it
+                        // exactly when the field becomes required, so the marker never lies.
+                        if (!$wrap.find('.wi-pp-star').length) {
+                            var $starTarget = $wrap.find('.gdprConsentField label').first();
+                            if (!$starTarget.length) { $starTarget = $wrap.find('.gdprConsentField').first(); }
+                            $starTarget.append('<span class="wi-pp-star" aria-hidden="true">*</span>');
+                        }
                     } else {
                         $wrap.hide();
                         $wrap.find('input[data-wi-pp-required="1"]').prop('required', false).removeAttr('aria-required');
+                        $wrap.find('.wi-pp-star').remove();
                     }
                 } catch (e) { /* ignore */ }
             };
@@ -2295,6 +2651,7 @@
             if (wi.isPaidWebinar && wi.paymentProvider === 'stripe') {
                 $(function() {
                     var $form = jQuery('#stripepayment');
+                    wi.initStripeV3($form);
                     wi.setStripeClickEvent($form);
                 });
             }
@@ -2343,7 +2700,7 @@
 					var needsRetry = false;
 					$('.webinar_start_date').each(function () {
 						var $o = $(this).find('option:first');
-						if ($o.length && $o.val() === 'none' && /load/i.test($o.text())) {
+						if ($o.length && $o.val() === 'none') {
 							needsRetry = true;
 							return false;
 						}
@@ -2360,7 +2717,7 @@
 					var needsRetry = false;
 					$('.webinar_start_date').each(function () {
 						var $o = $(this).find('option:first');
-						if ($o.length && $o.val() === 'none' && /load/i.test($o.text())) {
+						if ($o.length && $o.val() === 'none') {
 							needsRetry = true;
 							return false;
 						}
@@ -2383,6 +2740,30 @@
                 return;
             }
             HTMLFormElement.prototype.submit.call(target_form[0]);
+        },
+
+        /**
+         * Move on to the thank-you page as soon as the AR iframe has actually finished
+         * loading the autoresponder's response, instead of always waiting a flat second
+         * regardless of whether the submit was already done. The 1000ms timer stays as a
+         * safety net for the rare case the iframe never fires "load" (blocked, offline
+         * autoresponder, cross-origin quirks) — whichever happens first wins, and the
+         * second one is a no-op.
+         */
+        redirectAfterARSubmit: function(url) {
+            var redirected = false;
+            var goNow = function () {
+                if (redirected) {
+                    return;
+                }
+                redirected = true;
+                window.location = url;
+            };
+            var $iframe = $('#ar_submit_iframe');
+            if ($iframe.length) {
+                $iframe.one('load.wiArSubmit', goNow);
+            }
+            setTimeout(goNow, 1000);
         },
 
         /**
@@ -2423,8 +2804,111 @@
             }
         }
     };
+	window.wiEnsureCtaVideoSrc = window.wiEnsureCtaVideoSrc || function (el) {
+		if (!el) {
+			return;
+		}
+		var fallbacks = ['data-wi-cta-url', 'data-breeze', 'data-src', 'data-lazy-src', 'data-lazyload', 'data-original'];
+		var url = '';
+		var i;
+		for (i = 0; i < fallbacks.length; i++) {
+			url = el.getAttribute(fallbacks[i]) || '';
+			if (url) {
+				break;
+			}
+		}
+		if (url && el.getAttribute('src') !== url) {
+			el.setAttribute('src', url);
+		}
+		if (el.classList) {
+			el.classList.remove('br-lazy');
+		}
+		var sourceEl = el.querySelector('source');
+		if (sourceEl) {
+			var sourceUrl = '';
+			for (i = 0; i < fallbacks.length; i++) {
+				sourceUrl = sourceEl.getAttribute(fallbacks[i]) || '';
+				if (sourceUrl) {
+					break;
+				}
+			}
+			if (!sourceUrl) {
+				sourceUrl = url;
+			}
+			if (sourceUrl && sourceEl.getAttribute('src') !== sourceUrl) {
+				sourceEl.setAttribute('src', sourceUrl);
+			}
+		}
+	};
+	window.wiEnsureCtaEmbedIframes = window.wiEnsureCtaEmbedIframes || function () {
+		var root = document.getElementById('wi_ctaVideo');
+		if (!root) {
+			return;
+		}
+		var frames = root.querySelectorAll('iframe');
+		var i;
+		for (i = 0; i < frames.length; i++) {
+			window.wiEnsureCtaVideoSrc(frames[i]);
+		}
+	};
+	window.wiEnsureCtaEmbedIframes();
+	// #A_youtube_autoplay P2 (Tobias 2026-07-31): pasted/extracted YouTube CTA videos autoplay muted
+	// via URL params (see wi_cta_embed_youtube_player_html() in inc/wi-frontend-templates-functions.php
+	// — the browser honors autoplay=1&mute=1 on the iframe src regardless of any JS handshake, which is
+	// why this is reliable; a resume-after-reload attempt via the official IFrame API replaced this
+	// with a JS-built player and broke autoplay outright on staging (onReady never fired, video stayed
+	// frozen at 0:00 for 25s+) — reverted, resume-after-reload is not shipped). The "Audio On" button
+	// unmutes via the YouTube postMessage command API — same on/off pair as the MP4 CTA video (see
+	// wi_videojs_do_autoplay() in inc/lp/js/backup.js), just without a play() call since the iframe
+	// already started itself. No button when autoplay is off (host's own code had autoplay=0 — native
+	// YouTube volume/controls apply, nothing of ours to unmute).
+	(function () {
+		var wiCtaRoot = document.getElementById('wi_ctaVideo');
+		if (!wiCtaRoot) {
+			return;
+		}
+		// #A_youtube_autoplay: wi-cta-video-native.js wires the same pair on pages that do not
+		// load this file (room/overlay CTAs, thank-you). Whichever wiring runs first wins —
+		// the flag prevents binding the buttons twice when both files are present.
+		if (wiCtaRoot.getAttribute('data-wi-mute-wired') === '1') {
+			return;
+		}
+		var wiYtFrame = wiCtaRoot.querySelector('iframe[data-wi-cta-youtube="1"]');
+		if (!wiYtFrame) {
+			return;
+		}
+		var wiYtCommand = function (func) {
+			try {
+				wiYtFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: '' }), '*');
+			} catch (e) {
+				// cross-origin postMessage failures are non-fatal — the button just stays visible.
+			}
+		};
+		jQuery('#wi_ctaVideo > .wi_videoPlayerMute').hide();
+		jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+		jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').on('click', function (e) {
+			e.preventDefault();
+			wiYtCommand('unMute');
+			jQuery(this).hide();
+			jQuery('#wi_ctaVideo > .wi_videoPlayerMute').show();
+		});
+		jQuery('#wi_ctaVideo > .wi_videoPlayerMute').on('click', function (e) {
+			e.preventDefault();
+			wiYtCommand('mute');
+			jQuery(this).hide();
+			jQuery('#wi_ctaVideo > .wi_videoPlayerUnmute').show();
+		});
+		wiCtaRoot.setAttribute('data-wi-mute-wired', '1');
+	})();
 	var playerElement = document.getElementById('wi_ctaVideoPlayer');
-if (playerElement) {
+// #GB-KNOPF-TOT: this runs at top level, not inside a ready handler, so it must
+// not assume the video-js library has already loaded (it is a footer script and
+// load order between two independent footer handles is not guaranteed without a
+// wp_register_script dependency). Without this guard, a missing videojs() here
+// throws and silently kills every line below it in this file, including the
+// registration submit button bindings in init() further down.
+if (playerElement && typeof videojs === 'function') {
+	window.wiEnsureCtaVideoSrc(playerElement);
     var myPlayer = videojs('wi_ctaVideoPlayer');
 } else {
 	var myPlayer = null;

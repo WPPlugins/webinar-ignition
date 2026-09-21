@@ -61,9 +61,10 @@
 	box-sizing: border-box;
 }
 
-/* Registration-only SC card rail (see PowerupsShortcodes wi-sc-form-wrap--reg-rail). */
+/* Registration-only SC card rail (see PowerupsShortcodes wi-sc-form-wrap--reg-rail). #A1071 */
 .wi-sc-form-wrap.wi-sc-form-wrap--reg-rail {
-	max-width:  min(100%, 560px);
+	--wi-reg-rail-max: 700px;
+	max-width:  min(100%, var(--wi-reg-rail-max, 700px));
 	margin:     0 auto;
 	width:      100%;
 	box-sizing: border-box;
@@ -305,6 +306,21 @@
 	display: inline-block !important;
 }
 
+/*
+ * Admin FAB stack is absolutely positioned (#A100) — it must not take the host's flow width away.
+ * In a flex parent (Kubio / block post-content container) the host otherwise has no width of its
+ * own, the inner wrapper's width:100% resolves against 0 and the whole shortcode output collapses
+ * to 0 px for logged-in editors (measured 2026-09-14 on p97-gb-reg, post=3599). The host keeps the
+ * flow width it already has on non-admin pages; the inner stack rules still cap and center it.
+ * `--wi-inline` keeps width:auto !important above and is unaffected.
+ */
+.wi-sc-hosted.wi-sc-hosted--admin-fabs {
+	width: 100%;
+	min-width: 0;
+	flex: 1 1 auto;
+	box-sizing: border-box;
+}
+
 .wi-sc-form-wrap .wi-sc-hosted.wi-sc-hosted--wi-inline {
 	display: inline !important;
 	flex-direction: unset;
@@ -320,7 +336,7 @@
 }
 
 .wi-sc-hosted .wi-sc-design-stack {
-	z-index: 1000002;
+	z-index: var( --wi-z-icons, 99910 );
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
@@ -431,8 +447,9 @@
 	outline-offset: 1px;
 }
 
-/* intl-tel-input wrapper */
+/* intl-tel-input wrapper (v29 class .iti) */
 .wi-sc-form-wrap .iti {
+	display: block;
 	width: 100%;
 }
 
@@ -458,6 +475,24 @@
 	transition:       background-color 0.15s ease;
 	margin-top:       0.75em;
 	overflow:         hidden;
+}
+
+/* Two labels on one button (Tobias 2026-09-14): desktop shows the long copy + arrow, a narrow
+   column/phone shows only the short word and drops the arrow. Base state = desktop. The ID keeps
+   this rule in charge wherever the button renders (shortcode, FSE, classic), and the mobile
+   blocks below reuse the same ID so order alone decides. */
+#optinBTN .wi-optin-label-short {
+	display: none;
+}
+
+/* The nested label spans must carry the BUTTON ink, never the page's body text token
+   (Tobias 2026-09-14, Prüfer-Blocker HOCH): a body-text rule can hit them directly, and with
+   white CTA ink on a dark fill the label would turn unreadable. #optinBTNText itself was always
+   exempt; its two children are exempted here the same way. */
+#optinBTN #optinBTNText .wi-optin-label-long,
+#optinBTN #optinBTNText .wi-optin-label-short {
+	color: inherit !important;
+	-webkit-text-fill-color: inherit !important;
 }
 
 /* Button arrow chevrons — inline SVG mask painted in the button's ink color. The legacy arrows2.png is <11% alpha (invisible on bright CTAs); mask+color renders solid chevrons on any CTA hue. */
@@ -700,11 +735,13 @@
 	display: block;
 }
 
+/* #A1132 — Equal error border on all sides. Outer box-shadow was clipped by overflow-x:clip
+ * on .wi-sc-form-wrap (#A1074), so L/R looked thin while T/B looked thick. */
 .wi-sc-form-wrap .wi-optin-form .wiFormControl.errorField,
 .wi-sc-form-wrap .wi-optin-form input.errorField,
 .wi-sc-form-wrap .wi-optin-form select.errorField {
-	border-color: #dc2626 !important;
-	box-shadow: 0 0 0 1px #dc2626;
+	border: 2px solid #dc2626 !important;
+	box-shadow: none !important;
 }
 
 .wi-sc-form-wrap .warning-text-container {
@@ -739,7 +776,9 @@
 }
 
 
-/* WI owned — GDPR PP consent row (hosted SC; checkbox right) */
+/* WI owned — GDPR PP consent row (hosted SC).
+ * #A1132 — Default: label left, checkbox right (Host expectation).
+ * Only stack on very narrow form containers; checkbox stays end-aligned. */
 .wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp.wiFormCheckbox {
 	display: grid !important;
 	grid-template-columns: 1fr minmax(22px, auto);
@@ -757,6 +796,9 @@
 	position: relative;
 	z-index: 1;
 	cursor: pointer;
+	white-space: normal;
+	overflow-wrap: break-word;
+	word-wrap: break-word;
 }
 .wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp > input#gdpr-pp {
 	grid-column: 2;
@@ -785,11 +827,195 @@
 	grid-row: 2;
 }
 
+.wi-sc-form-wrap,
+.wi-sc-hosted--wi-stack-registration,
+.wi-sc-hosted--wi-stack-thankyou {
+	container-type: inline-size;
+	container-name: wi-reg-form;
+}
+.wi-sc-form-wrap .wi-registrant-tz-line,
+.wi-sc-form-wrap .eventDate.evergreen-Registration .wi-registrant-tz-line,
+.wi-sc-form-wrap .eventDate.wi-live-dates-wrap .dateInfo .wi-registrant-tz-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.15em 0.35em;
+	white-space: normal;
+	overflow-wrap: break-word;
+	word-wrap: break-word;
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+.wi-sc-form-wrap .wi-registrant-tz-line .wi-registrant-tz-sep {
+	flex: 0 0 auto;
+}
+.wi-sc-form-wrap .wi-optin-form button#optinBTN,
+.wi-sc-form-wrap .wi-optin-form .wi-optin-submit {
+	min-width: 0;
+	max-width: 100%;
+}
+
+/* Tiny form column only: stack text above checkbox, checkbox still on the right. */
+@container wi-reg-form (max-width: 16rem) {
+	.gdprSectionWrapper .gdprConsentField.gdpr-pp.wiFormCheckbox {
+		grid-template-columns: 1fr !important;
+		row-gap: 10px;
+	}
+	.gdprSectionWrapper .gdprConsentField.gdpr-pp > label {
+		grid-column: 1;
+		grid-row: 1;
+	}
+	.gdprSectionWrapper .gdprConsentField.gdpr-pp > input#gdpr-pp {
+		grid-column: 1;
+		grid-row: 2;
+		justify-self: end;
+	}
+	.gdprSectionWrapper .gdprConsentField.gdpr-pp > #gdprPPError {
+		grid-column: 1;
+		grid-row: 3;
+	}
+}
+
+/* No container-query support: keep label | checkbox on typical viewports. */
+@supports not (container-type: inline-size) {
+	@media (max-width: 360px) {
+		.wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp.wiFormCheckbox {
+			grid-template-columns: 1fr !important;
+			row-gap: 10px;
+		}
+		.wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp > label {
+			grid-column: 1;
+			grid-row: 1;
+		}
+		.wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp > input#gdpr-pp {
+			grid-column: 1;
+			grid-row: 2;
+			justify-self: end;
+		}
+		.wi-sc-form-wrap .gdprSectionWrapper .gdprConsentField.gdpr-pp > #gdprPPError {
+			grid-column: 1;
+			grid-row: 3;
+		}
+	}
+}
+
+@media (max-width: 781px) {
+	.wi-sc-form-wrap,
+	.wi-sc-form-wrap .wi-sc-hosted,
+	.wi-sc-form-wrap .wi-sc-hosted--wi-stack-registration {
+		min-width: 0 !important;
+	}
+}
+
+/* #A1074 — Builder mobile: keep registration SC inside host column (no left/right page shift). */
+.wi-sc-form-wrap,
+.wi-sc-hosted--wi-stack-registration {
+	max-width: 100%;
+	min-width: 0;
+	overflow-x: clip;
+	box-sizing: border-box;
+}
+.wi-sc-form-wrap .optinFormArea,
+.wi-sc-form-wrap .eventDate,
+.wi-sc-form-wrap .wi-optin-form,
+.wi-sc-hosted--wi-stack-registration .optinFormArea,
+.wi-sc-hosted--wi-stack-registration .eventDate {
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+@container wi-reg-form (max-width: 22rem) {
+	/* Narrow form column: show the short label only, drop the chevron strip, give the text its
+	   room back (Tobias 2026-09-14 — the long label ran under the arrow graphic). */
+	#optinBTN #optinBTNText .wi-optin-label-long {
+		display: none;
+	}
+	#optinBTN #optinBTNText .wi-optin-label-short {
+		display: inline;
+	}
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN,
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit,
+	.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+	body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+	body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow {
+		/* Symmetric: the global FSE CTA keeps `padding: … 3.75rem !important`, so only an
+		   !important left+right pair on a matching selector centres the short label (Prüfer NIEDRIG). */
+		padding-left: 1.5rem !important;
+		padding-right: 1.5rem !important;
+	}
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN.addedArrow::after,
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit.addedArrow::after {
+		display: none;
+	}
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN.addedArrow,
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit.addedArrow {
+		background-image: none;
+	}
+	/* #A1129 / P186 — narrow host: calendar icon stays BESIDE the date (Tobias 2026-08-05).
+	   This selector outranks the row!important in webinar-modern.css, so the row lives here too. */
+	.wi-sc-form-wrap .eventDate.wi-live-dates-wrap,
+	.wi-sc-hosted--wi-stack-registration .eventDate.wi-live-dates-wrap,
+	.wi-sc-hosted--wi-stack-thankyou .eventDate.wi-live-dates-wrap {
+		flex-direction: row !important;
+		align-items: center !important;
+		gap: 0.5rem;
+	}
+	.wi-sc-form-wrap .eventDate.wi-live-dates-wrap .dateInfo,
+	.wi-sc-form-wrap .wi-live-dates-wrap .dateInfo {
+		width: auto;
+		max-width: 100%;
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		word-break: normal;
+	}
+	.wi-sc-form-wrap .eventDate.wi-live-dates-wrap .dateIcon,
+	.wi-sc-form-wrap .wi-live-dates-wrap .dateIcon {
+		width: 56px;
+		height: 56px;
+		min-width: 56px;
+		min-height: 56px;
+	}
+}
+
+/* Phones — independent of the container width (a 420px phone can still give the form column more
+   than 22rem). Same intent as the narrow-column rule above: short label only, no arrow, normal
+   right padding. The legacy `.addedArrow { background-image }` from main.css/webinar-modern.css
+   is switched off here too (the descendant chain outranks the bare `.addedArrow`). */
+@media (max-width: 640px) {
+	#optinBTN #optinBTNText .wi-optin-label-long {
+		display: none;
+	}
+	#optinBTN #optinBTNText .wi-optin-label-short {
+		display: inline;
+	}
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN,
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit,
+	.wi-sc-hosted #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+	body.wi-wb-registration-landing #optinBTN.wi-fse-primary-cta.wiButton.addedArrow,
+	body.wi_registration #optinBTN.wi-fse-primary-cta.wiButton.addedArrow {
+		/* Symmetric: the global FSE CTA keeps `padding: … 3.75rem !important`, so only an
+		   !important left+right pair on a matching selector centres the short label (Prüfer NIEDRIG). */
+		padding-left: 1.5rem !important;
+		padding-right: 1.5rem !important;
+	}
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN.addedArrow::after,
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit.addedArrow::after {
+		display: none;
+	}
+	.wi-sc-form-wrap .wi-optin-form .wi-optin-submit.addedArrow,
+	.wi-sc-form-wrap .wi-optin-form button#optinBTN.addedArrow,
+	.wi-sc-form-wrap .wi-optin-form .addedArrow {
+		background-image: none;
+	}
+}
+
 /* ─── Admin Hint box ─────────────────────────────────────────────── */
 .wi-sc-admin-hint {
 	box-sizing:  border-box;
 	position:    relative;
-	z-index:     999999; /* stay above Thrive / Elementor canvas overlays when logged in */
+	z-index:     var( --wi-z-notice, 99900 ); /* stay above Thrive / Elementor canvas overlays when logged in */
 	padding:     12px 16px;
 	margin:      0 52px 1em 0; /* right margin keeps box clear of WI's 3 floating admin icons */
 	background:  #f0f6fc;
@@ -822,10 +1048,10 @@
 .wi-sc-admin-hint .wi-sc-hint-btn {
 	display:         inline-block;
 	padding:         5px 12px;
-	border:          1px solid #0d6efd;
+	border:          1px solid var(--wi-fse-cta-fill, #0d6efd);
 	border-radius:   3px;
-	background:      #0d6efd;
-	color:           #ffffff;
+	background:      var(--wi-fse-cta-fill, #0d6efd);
+	color:           var(--wi-fse-cta-text, #ffffff);
 	font-size:       12px;
 	font-weight:     600;
 	cursor:          pointer;
@@ -834,8 +1060,8 @@
 }
 
 .wi-sc-admin-hint .wi-sc-hint-btn.secondary {
-	background: #ffffff;
-	color:      #0d6efd;
+	background: var(--wi-fse-surface-bg, #ffffff);
+	color:      var(--wi-fse-cta-fill, #0d6efd);
 }
 
 .wi-sc-admin-hint .wi-sc-hint-btn:hover {
@@ -874,6 +1100,8 @@
 
 .wi-sc-form-wrap .wi-registrant-tz-correct {
 	margin-left: 0.35em;
+	color: inherit;
+	text-decoration: underline;
 }
 /* Evergreen Custom SC: TZ-line matches "Please fill required fields" size; tight under dropdown. */
 .wi-sc-form-wrap .eventDate.evergreen-Registration .wi-registrant-tz-line {
@@ -893,4 +1121,34 @@
 	margin-bottom: 0;
 }
 
+/* Sponsor line: WI branding — quiet meta credit under privacy note, not form content (#A1126). */
+.wi-sc-form-wrap .powered_by_text_wrap {
+	text-align: center;
+	margin-top: 0.75rem;
+	padding-top: 0.5rem;
+	font-size: 0.78em !important;
+	line-height: 1.45;
+	font-family: inherit !important;
+	font-weight: 400 !important;
+	opacity: 0.7;
+	color: inherit;
+}
+.wi-sc-form-wrap .powered_by_text_wrap a {
+	color: inherit !important;
+	-webkit-text-fill-color: inherit !important;
+	text-decoration: none !important;
+	text-underline-offset: 0.12em;
+	font-size: inherit !important;
+	font-weight: inherit !important;
+}
+.wi-sc-form-wrap .powered_by_text_wrap a:hover,
+.wi-sc-form-wrap .powered_by_text_wrap a:focus-visible {
+	text-decoration: underline !important;
+}
+.wi-sc-form-wrap .powered_by_text_wrap b {
+	font-weight: 600 !important;
+	font-size: inherit !important;
+	color: inherit !important;
+	-webkit-text-fill-color: inherit !important;
+}
 

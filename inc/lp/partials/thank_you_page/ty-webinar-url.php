@@ -2,8 +2,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 /**
  * @var $webinar_data
  * @var $data
@@ -43,7 +42,7 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 	
 
 	// append paid_code to the URL
-	if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) ) {
+	if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && ! empty( $webinar_data->paid_code ) ) {
 		$webinar_page_query_args[ md5( $webinar_data->paid_code ) ] = '';
 	}
 
@@ -53,7 +52,7 @@ if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === $webinar_data->ty_we
 
 <div class="webinarURLArea">
 	<div class="webinarURLHeadline">
-		<i class="icon-bookmark" style="margin-right: 10px;"></i>
+		<?php echo wi_fa3_icon( 'bookmark', array( 'attrs' => array( 'style' => 'margin-right: 10px;' ) ) ); ?>
 		<?php
 			$url_message = _x( 'Your join link:', 'user_journey', 'webinar-ignition' );
 			webinarignition_display( $webinar_data->ty_webinar_headline, $url_message );

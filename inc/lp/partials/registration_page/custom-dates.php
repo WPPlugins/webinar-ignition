@@ -41,9 +41,17 @@ if ( ! in_array( 'wi-wb-registration-landing', get_body_class(), true ) ) {
 	$inline_style .= 'padding-left:0 !important;padding-right:0 !important;';
 }
 
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+// The surrounding surface render (block context / page prime) already arms this campaign's
+// locale. Keep a guarded self-switch only for renders that reach this partial without an armed
+// context, and pair it strictly: never pop a native switch this partial did not make (C-1/C-2 —
+// an unconditional restore_previous_locale() here popped the page's switch and dropped the
+// evergreen reg form back to the page language).
+$wi_custom_dates_switched = false;
+$wi_custom_dates_lang     = isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '';
+if ( '' !== $wi_custom_dates_lang && function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) && determine_locale() !== $wi_custom_dates_lang ) {
+	$wi_custom_dates_switched = (bool) switch_to_locale( $wi_custom_dates_lang );
+}
+WebinarignitionManager::webinarignition_load_participant_textdomain( $wi_custom_dates_lang );
 
 $auto_translate_headline1    = isset( $webinar_data->auto_translate_headline1 ) ? $webinar_data->auto_translate_headline1 : '';
 $auto_translate_subheadline1 = isset( $webinar_data->auto_translate_subheadline1 ) ? $webinar_data->auto_translate_subheadline1 : '';
@@ -174,8 +182,6 @@ $auto_translate_headline2    = isset( $webinar_data->auto_translate_headline2 ) 
 </div>
 
 <?php
-WebinarignitionManager::webinarignition_restore_locale( $webinar_data );
-
 $order_id = WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && WebinarignitionManager::webinarignition_get_paid_webinar_type( $webinar_data ) === 'woocommerce' && WebinarignitionManager::webinarignition_url_has_valid_wc_order_id();
 global $wpdb;
 
@@ -192,4 +198,6 @@ $user_id           = 0;
 if ( ! empty( $user ) && isset( $user->user_email ) && ! empty( $user->user_email ) ) {
 	$user_id = $user->ID;
 }
-restore_previous_locale();
+if ( $wi_custom_dates_switched && function_exists( 'restore_previous_locale' ) ) {
+	restore_previous_locale();
+}

@@ -30,11 +30,38 @@ if ( !function_exists( 'wi_freemius_sdk_is_complete' ) ) {
 }
 if ( !function_exists( 'wi_freemius_should_defer_init' ) ) {
     function wi_freemius_should_defer_init() {
+        // WordPress uninstall includes the plugin file from uninstall_plugin() after init ran.
+        // Never stub there — Freemius must load so its `after_uninstall` action fires.
+        if ( did_action( 'pre_uninstall_plugin' ) ) {
+            return false;
+        }
+        // On non-admin (frontend participant) requests the SDK must stay available
+        // for premium gates (can_use_premium_code / is__premium_only).
         if ( !is_admin() ) {
             return false;
         }
         global $pagenow;
-        if ( 'update.php' === $pagenow && isset( $_GET['action'] ) && 'upload-plugin' === sanitize_key( wp_unslash( $_GET['action'] ) ) ) {
+        // Update check + upgrader screens MUST use the real SDK: only it registers
+        // FS_Plugin_Updater, which writes our release into the `update_plugins`
+        // transient. Stubbed, "Plugins → Check again" answers "no update" even when a
+        // newer release exists — the update would then appear only after the next
+        // WP-Cron run, and some hosts disable WP-Cron entirely. Same for the
+        // upload-plugin activation handshake (the old code stubbed it although the
+        // comment already said the SDK is needed there).
+        $wi_sdk_pages = array(
+            'update.php',
+            'update-core.php',
+            'plugins.php',
+            'plugin-install.php'
+        );
+        if ( in_array( (string) $pagenow, $wi_sdk_pages, true ) ) {
+            return false;
+        }
+        // #PERF: On wp-admin pages that are NOT WebinarIgnition screens we never render
+        // the WI UI and do not need the full ~400 KB Freemius SDK. The lightweight stub
+        // (is__premium_only => true, can_use_premium_code => is_admin()) is enough for
+        // the menu entries, notices and permission checks that still fire there.
+        if ( function_exists( 'webinarignition_is_wi_admin_context' ) && !webinarignition_is_wi_admin_context() ) {
             return true;
         }
         return false;

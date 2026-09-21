@@ -11,13 +11,26 @@ if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
 // Exit if accessed directly
-switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+// WP-Standard (THEMA-wi-wp-standard-sprache): the host console UI (and the mini agent it hosts)
+// follows the USER locale, not the campaign language. The console is only ever reached logged-in
+// (auth_redirect in webinarignition_display_console_page); participants are never here.
+if ( is_user_logged_in() && function_exists( 'get_user_locale' ) ) {
+    $wi_console_ui_locale = (string) get_user_locale();
+    if ( '' !== $wi_console_ui_locale ) {
+        switch_to_locale( $wi_console_ui_locale );
+        if ( class_exists( 'WebinarignitionManager' ) ) {
+            WebinarignitionManager::webinarignition_load_participant_textdomain( $wi_console_ui_locale );
+        }
+    }
+}
 $wi_console_webinar_url = ( function_exists( 'wi_resolve_webinar_room_base_url' ) ? wi_resolve_webinar_room_base_url( $webinar_data ) : '' );
 $wi_order_track_url = ( function_exists( 'wi_get_order_tracking_pixel_url' ) ? wi_get_order_tracking_pixel_url( $webinar_data ) : '' );
+// Prefer the shared site funnel pixel (one product across all webinars) over the campaign wid= pixel.
+$wi_shared_pixel_url = ( function_exists( 'wi_funnel_purchase_pixel_url' ) ? wi_funnel_purchase_pixel_url( 0 ) : '' );
 $wi_order_track_snippet = '';
-if ( $wi_order_track_url ) {
+if ( $wi_shared_pixel_url ) {
+    $wi_order_track_snippet = "<img src='" . esc_url( $wi_shared_pixel_url ) . "' width='1' height='1' alt='' style='display:none;'>";
+} elseif ( $wi_order_track_url ) {
     $wi_order_track_snippet = "<img src='" . esc_url( $wi_order_track_url ) . "' width='1' height='1' style='display:none;'>";
 }
 ?><!DOCTYPE html>
@@ -38,6 +51,9 @@ wp_head();
     class="webinarignition console wi-console"
     data-webinar-id="<?php 
 echo esc_attr( $webinar_id );
+?>"
+    data-console-view="<?php 
+echo esc_attr( ( function_exists( 'wi_console_requested_view' ) ? wi_console_requested_view() : '' ) );
 ?>"
     data-webinar-type="<?php 
 echo esc_attr( ( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' ) );
@@ -89,6 +105,15 @@ if ( !$is_support && !$is_host && !current_user_can( 'manage_options' ) ) {
 }
 ?>
 
+	<?php 
+// Live-room auto-close presence (B2 R2): while the host keeps the console open, the room
+// must not auto-close after its planned end — on every install. Independent of the
+// staging-only interactive prompter gate. Enqueues only for logged-in console holders.
+if ( function_exists( 'wi_admin_presence_maybe_enqueue' ) ) {
+    wi_admin_presence_maybe_enqueue( $webinar_data );
+}
+?>
+
 	<!-- TOP AREA -->
 	<div class="topArea">
 		<div class="consoleLogo">
@@ -114,7 +139,9 @@ echo esc_url( $logo );
 
 			<div class="wi-console-main-nav">
 				<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
-					<i class="icon-cogs"></i>
+					<?php 
+echo wi_fa3_icon( 'cogs' );
+?>
 					<?php 
 esc_html_e( 'Console Dashboard', 'webinar-ignition' );
 ?>
@@ -128,17 +155,36 @@ if ( !$is_host ) {
     echo ( webinarignition_is_auto( $webinar_data ) ? ' style="display:none;"' : '' );
     ?>
 						class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
-						<i class="icon-microphone"></i> <?php 
+						<?php 
+    echo wi_fa3_icon( 'microphone' );
+    ?> <?php 
     esc_html_e( 'Live CTAs', 'webinar-ignition' );
     ?>
 					</a>
 				<?php 
 }
 ?>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><i class="icon-question-sign"></i> <?php 
+				<?php 
+if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+    ?>
+					<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="prompterTab" id="prompterTabBTN">
+						<?php 
+    echo wi_fa3_icon( 'play' );
+    ?> <?php 
+    esc_html_e( 'Prompter', 'webinar-ignition' );
+    ?>
+					</a>
+				<?php 
+}
+?>
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><?php 
+echo wi_fa3_icon( 'question-sign' );
+?> <?php 
 esc_html_e( 'Manage Questions', 'webinar-ignition' );
 ?></a>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><i class="icon-group"></i> <?php 
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><?php 
+echo wi_fa3_icon( 'group' );
+?> <?php 
 esc_html_e( 'Manage Registrants', 'webinar-ignition' );
 ?> </a>
 			</div>
@@ -152,7 +198,8 @@ if ( !$is_support && !$is_host ) {
     echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id );
     ?>" class="button small secondary lc-btn wi-console-external-link"
 						target="_blank">
-						<i class="icon-cog"></i><?php 
+						<?php 
+    echo wi_fa3_icon( 'cog' );
     esc_html_e( 'Settings', 'webinar-ignition' );
     ?>
 					</a>
@@ -169,7 +216,8 @@ if ( !$is_support && !$is_host ) {
         echo esc_url( $webinar_preview_url );
         ?>" class="button small secondary lc-btn wi-console-external-link"
 							target="_blank">
-							<i class="icon-desktop"></i><?php 
+							<?php 
+        echo wi_fa3_icon( 'desktop' );
         esc_html_e( 'Webinar', 'webinar-ignition' );
         ?>
 						</a>
@@ -184,17 +232,20 @@ if ( !$is_support && !$is_host ) {
 
 
 		<?php 
-include 'dash.php';
+include wi_premium_path( 'inc/lp/console/dash.php' );
 if ( !$is_host ) {
     include 'air.php';
 }
-require 'question.php';
+if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+    include wi_premium_path( 'inc/lp/console/prompter.php' );
+}
+require wi_premium_path( 'inc/lp/console/question.php' );
 require 'lead.php';
 ?>
 	</div>
 
 	<?php 
-require 'partials/footerArea.php';
+require wi_premium_path( 'inc/lp/console/partials/footerArea.php' );
 ?>
 
 	<div id="overlay" style="position: fixed; display: none;  width: 100%;  height: 100%;   top: 0;  left: 0;  right: 0; bottom: 0;  background-color: rgba(0,0,0,0.5);   z-index: 2;  cursor: pointer;"></div>
@@ -227,99 +278,7 @@ wp_enqueue_script(
     WEBINARIGNITION_VERSION,
     true
 );
-$wi_console_placeholder_items = array(
-    array(
-        'text'  => 'Webinar join button',
-        'value' => '{LINK}',
-    ),
-    array(
-        'text'  => 'Join button (custom label)',
-        'value' => '{LINK:Join now}',
-    ),
-    array(
-        'text'  => 'Webinar URL',
-        'value' => '{WEBINARURL}',
-    ),
-    array(
-        'text'  => 'Webinar Description',
-        'value' => '{WEBINARDESC}',
-    ),
-    array(
-        'text'  => 'Date',
-        'value' => '{DATE}',
-    ),
-    array(
-        'text'  => 'Title',
-        'value' => '{TITLE}',
-    ),
-    array(
-        'text'  => 'Host',
-        'value' => '{HOST}',
-    ),
-    array(
-        'text'  => 'Full Name',
-        'value' => '{FULLNAME}',
-    )
-);
-if ( !empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
-    foreach ( $webinar_data->ar_fields_order as $wi_console_field ) {
-        switch ( $wi_console_field ) {
-            case 'ar_name':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'First Name',
-                    'value' => '{FIRSTNAME}',
-                );
-                break;
-            case 'ar_lname':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Last Name',
-                    'value' => '{LASTNAME}',
-                );
-                break;
-            case 'ar_email':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Email Address',
-                    'value' => '{EMAIL}',
-                );
-                break;
-            case 'ar_phone':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Phone No',
-                    'value' => '{PHONENUM}',
-                );
-                break;
-            case 'ar_salutation':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Title/Salutation',
-                    'value' => '{SALUTATION}',
-                );
-                break;
-            case 'ar_reason':
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Participation Reason',
-                    'value' => '{REASON}',
-                );
-                break;
-            case 'ar_custom_1':
-            case 'ar_custom_2':
-            case 'ar_custom_3':
-            case 'ar_custom_4':
-            case 'ar_custom_5':
-            case 'ar_custom_6':
-            case 'ar_custom_7':
-            case 'ar_custom_15':
-            case 'ar_custom_16':
-            case 'ar_custom_17':
-            case 'ar_custom_18':
-                $wi_console_index = str_replace( 'ar_custom_', '', $wi_console_field );
-                $wi_console_placeholder_items[] = array(
-                    'text'  => 'Custom Field' . $wi_console_index,
-                    'value' => '{CUSTOM' . $wi_console_index . '}',
-                );
-                break;
-        }
-    }
-}
+$wi_console_placeholder_items = wi_merge_tag_dropdown_items( $webinar_data, 'cta' );
 $wi_console_can_use_multi_cta = false;
 // Merge console-specific data into the existing WEBINARIGNITION object instead of
 // overwriting it. Using wp_localize_script here would generate `var WEBINARIGNITION = {…}`
@@ -330,9 +289,10 @@ $_wi_console_extra = array(
     'ajax_nonce'            => wp_create_nonce( 'webinarignition_ajax_nonce' ),
     'node_socket_base_url'  => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : '' ),
     'node_socket_token'     => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
+    'node_license_token'    => ( function_exists( 'wi_node_license_token_get' ) ? wi_node_license_token_get() : '' ),
     'site_key'              => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
     'siteKey'               => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
-    'qa_chat_refresh'       => ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? (int) $webinar_data->webinar_qa_chat_refresh : 2 ),
+    'qa_chat_refresh'       => ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? (int) $webinar_data->webinar_qa_chat_refresh : 10 ),
     'nonce'                 => wp_create_nonce( 'webinarignition_ajax_nonce' ),
     'webinar_page'          => 'console',
     'can_delete_leads'      => !empty( $is_admin ),
@@ -352,6 +312,9 @@ $_wi_console_extra = array(
         'del_all_leads_confirmation'              => esc_html__( 'Delete all registrants? This cannot be undone.', 'webinar-ignition' ),
         'del_leads_admin_only'                    => esc_html__( 'Only a site administrator can delete registrants. You can still import leads.', 'webinar-ignition' ),
         'order_track_url_unavailable'             => esc_html__( 'Order tracking URL is not available yet. Save a registration page for this webinar first.', 'webinar-ignition' ),
+        'utm_filter_title'                        => esc_html__( 'Filter the registrant list by UTM values (source, medium, campaign, term, content).', 'webinar-ignition' ),
+        'utm_chips_label'                         => esc_html__( 'Filter by UTM:', 'webinar-ignition' ),
+        'utm_chips_hint'                          => esc_html__( 'Click one value — or several (all must match), e.g. a newsletter campaign combined with a Facebook source.', 'webinar-ignition' ),
     ),
 );
 // Deep-merge so that nested keys like `translations` are preserved from
@@ -393,10 +356,37 @@ wp_footer();
 		try {
 			initialTab = window.localStorage.getItem(storageKey) || initialTab;
 		} catch (e) {}
+		// A named address wins over the last tab you had open: /wi-console/22/questions/
+		// should land on questions, and so should the questions link in a host mail.
+		var viewMap = {
+			dashboard: 'dashboardTab',
+			questions: 'questionTab',
+			registrants: 'leadTab',
+			leads: 'leadTab',
+			ctas: 'onairTab',
+			cta: 'onairTab',
+			live: 'onairTab',
+			prompter: 'prompterTab'
+		};
+		var requestedView = ($console.data('console-view') || '').toString().toLowerCase();
+		if (!requestedView) {
+			var hashView = (window.location.hash || '').replace(/^#\/?/, '').toLowerCase();
+			if (hashView) {
+				requestedView = hashView;
+			}
+		}
+		if (requestedView && viewMap[requestedView]) {
+			initialTab = viewMap[requestedView];
+		}
 		showConsoleTab(initialTab);
 		function wiConsoleInitLeadsTable() {
 			var $table = $('#leads');
 			if (!$table.length || $table.data('wiNativeLeads')) {
+				return;
+			}
+			// If a foreign DataTables already took over this table (frontend asset / theme),
+			// leave the DOM alone — the native pager+search would double up and fight it.
+			if ($.fn.dataTable && $.fn.dataTable.isDataTable && $.fn.dataTable.isDataTable($table)) {
 				return;
 			}
 			$table.data('wiNativeLeads', true);
@@ -406,24 +396,114 @@ wp_footer();
 			var translations = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) ? window.WEBINARIGNITION.translations : {};
 			var $controls = $('<div class="wi-console-leads-controls"></div>');
 			var $search = $('<input type="search" class="wi-console-leads-search">').attr('placeholder', translations.search_your_leads || 'Search Through Your Leads Here...');
+
+			// #A1UTMC: clickable UTM chips (values found on this campaign's leads). Click one —
+			// or several (AND). Values come from the table's data-utm-all attribute.
+			var utmChipAll = [];
+			try {
+				utmChipAll = JSON.parse($table.attr('data-utm-all') || '[]') || [];
+			} catch (e) {
+				utmChipAll = [];
+			}
+			var utmChipActive = [];
+			var $utmChipsBox = $('<div class="wi-console-leads-chips"></div>');
+			var $utmChipsBar = $('<div class="wi-console-leads-utm-chips-bar"></div>')
+				.append($('<span class="wi-console-leads-utm-chips-label"></span>').text(translations.utm_chips_label || 'Filter by UTM:'))
+				.append($('<span class="wi-console-leads-utm-chips-hint"></span>').text(translations.utm_chips_hint || 'Click one value — or several (all must match).'))
+				.append($utmChipsBox);
+			function utmChipLower(s) { return String(s == null ? '' : s).toLowerCase(); }
+			function utmChipIsActive(v) {
+				var lv = utmChipLower(v);
+				for (var ci = 0; ci < utmChipActive.length; ci++) {
+					if (utmChipLower(utmChipActive[ci]) === lv) {
+						return true;
+					}
+				}
+				return false;
+			}
+			function renderUtmChips() {
+				if (!$utmChipsBox.length) {
+					return;
+				}
+				$utmChipsBox.empty();
+				if (!utmChipAll.length) {
+					$utmChipsBar.hide();
+					return;
+				}
+				$utmChipsBar.show();
+				utmChipAll.forEach(function (v) {
+					if (typeof v !== 'string' || !String(v).trim()) {
+						return;
+					}
+					var chipBtn = $('<button type="button" class="wi-console-leads-chip"></button>')
+						.text(String(v).trim())
+						.toggleClass('is-active', utmChipIsActive(v))
+						.attr('title', translations.utm_filter_title || 'Filter the registrant list by UTM values. Several chips = all must match.')
+						.on('click', function () {
+							var found = -1;
+							var lv = utmChipLower(v);
+							for (var k = 0; k < utmChipActive.length; k++) {
+								if (utmChipLower(utmChipActive[k]) === lv) {
+									found = k;
+									break;
+								}
+							}
+							if (found === -1) {
+								utmChipActive.push(String(v).trim());
+							} else {
+								utmChipActive.splice(found, 1);
+							}
+							renderUtmChips();
+							currentPage = 1;
+							render();
+						});
+					$utmChipsBox.append(chipBtn);
+				});
+			}
+			renderUtmChips();
+
 			var $info = $('<div class="wi-console-leads-info"></div>');
 			var $pager = $('<div class="wi-console-leads-pager"></div>');
 			var $prev = $('<button type="button" class="button secondary small"></button>').text(translations.paginate_previous || 'Previous');
 			var $next = $('<button type="button" class="button secondary small"></button>').text(translations.paginate_next || 'Next');
 			$pager.append($prev, $next);
 			$controls.append($search, $info, $pager);
-			$table.before($controls);
+			$table.before($controls, $utmChipsBar);
+			function chipMatchesRow(value, utmText, words) {
+				value = String(value == null ? '' : value).toLowerCase().trim();
+				if (!value) {
+					return false;
+				}
+				if (value.indexOf(' ') !== -1) {
+					// Value with spaces: phrase match on the combined UTM text.
+					return utmText.indexOf(value) !== -1;
+				}
+				// Whole-value match — "mail" must not match "email"/"gmail".
+				return words.indexOf(value) !== -1;
+			}
 			function filteredRows() {
 				var query = ($search.val() || '').toLowerCase();
-				if (!query) {
-					return $rows;
-				}
 				return $rows.filter(function () {
-					return $(this).text().toLowerCase().indexOf(query) !== -1;
+					var $row = $(this);
+					if (query && $row.text().toLowerCase().indexOf(query) === -1) {
+						return false;
+					}
+					var utmText = ($row.attr('data-wi-utm') || '').toLowerCase();
+					if (utmChipActive.length) {
+						// AND over the clicked chips (whole-value match per chip).
+						var words = utmText.split(/\s+/);
+						for (var c = 0; c < utmChipActive.length; c++) {
+							if (!utmText || !chipMatchesRow(utmChipActive[c], utmText, words)) {
+								return false;
+							}
+						}
+					}
+					return true;
 				});
 			}
 			function render() {
 				var $filtered = filteredRows();
+				updateFilterTiles($filtered);
 				var total = $filtered.length;
 				var totalPages = Math.max(1, Math.ceil(total / perPage));
 				currentPage = Math.min(currentPage, totalPages);
@@ -435,6 +515,39 @@ wp_footer();
 				$info.text(infoTemplate.replace('_START_', total ? start + 1 : 0).replace('_END_', end).replace('_TOTAL_', total));
 				$prev.prop('disabled', currentPage <= 1);
 				$next.prop('disabled', currentPage >= totalPages);
+			}
+			// #A1UTMS: recompute the stat tiles (registered / attended / purchased) for the rows
+			// that match the active chip / UTM / text filter — across all pages, not just page 1.
+			function updateFilterTiles($set) {
+				var reg = 0;
+				var att = 0;
+				var paid = 0;
+				$set.each(function () {
+					var $r = $(this);
+					if ($r.attr('data-wi-bounced') === '1') {
+						return;
+					}
+					reg++;
+					if ($r.attr('data-wi-event') === 'yes') {
+						att++;
+					}
+					if ($r.attr('data-wi-paid') === 'yes') {
+						paid++;
+					}
+				});
+				var num = function (n) {
+					try {
+						return Number(n || 0).toLocaleString();
+					} catch (e) {
+						return String(n || 0);
+					}
+				};
+				var $lt = $('#leadTotal');
+				if ($lt.length) { $lt.text(num(reg)); }
+				var $et = $('#eventTotal');
+				if ($et.length) { $et.text(num(att)); }
+				var $ot = $('#orderTotal');
+				if ($ot.length) { $ot.text(num(paid)); }
 			}
 			$search.on('input', function () {
 				currentPage = 1;
@@ -504,6 +617,48 @@ wp_footer();
 			}
 			return false;
 		});
+		function wiConsoleCsvReportTable(list, title) {
+			list = list || [];
+			if (!list.length) {
+				return '';
+			}
+			var html = '<h3 class="wi-csv-import-report__subtitle">' + title + '</h3>';
+			html += '<table class="widefat striped wi-csv-import-report__table"><thead><tr><th>Email</th><th>Reason</th></tr></thead><tbody>';
+			list.forEach(function (row) {
+				var label = row.reason_label || row.reason || '';
+				html += '<tr><td>' + $('<div>').text(row.email || '').html() + '</td><td>' + $('<div>').text(label).html() + '</td></tr>';
+			});
+			html += '</tbody></table>';
+			return html;
+		}
+		function wiConsoleShowCsvImportReport(stats, onClose) {
+			stats = stats || {};
+			var total = parseInt(stats.total_rows, 10) || 0;
+			var imported = parseInt(stats.imported, 10) || 0;
+			var blocked = parseInt(stats.blocked_email, 10) || 0;
+			var mailSkipped = parseInt(stats.imported_mail_skipped, 10) || 0;
+			var html = '<h2 class="wi-csv-import-report__title">CSV import summary</h2>';
+			html += '<p>Imported <strong>' + imported + '</strong> of <strong>' + total + '</strong> data row(s).</p>';
+			if (blocked > 0) {
+				html += '<p><strong>' + blocked + '</strong> email(s) were blocked and not imported.</p>';
+				html += wiConsoleCsvReportTable(stats.blocked_list, 'Blocked emails');
+			}
+			if (mailSkipped > 0) {
+				html += '<p><strong>' + mailSkipped + '</strong> lead(s) imported without signup email.</p>';
+				html += wiConsoleCsvReportTable(stats.mail_skipped_list, 'Signup email skipped');
+			}
+			html += '<p><button type="button" class="button button-primary wi-csv-report-close">OK, reload list</button></p>';
+			$('#wi-csv-import-report-overlay').remove();
+			var $overlay = $('<div id="wi-csv-import-report-overlay" class="wi-csv-import-report-overlay"></div>');
+			$overlay.append($('<div class="wi-csv-import-report__dialog"></div>').html(html));
+			$('body').append($overlay);
+			$overlay.on('click', '.wi-csv-report-close', function () {
+				$overlay.remove();
+				if (typeof onClose === 'function') {
+					onClose();
+				}
+			});
+		}
 		$(document).off('click.wiAddCsv').on('click.wiAddCsv', '#addCSV', function (event) {
 			event.preventDefault();
 			var csv = ($('#importCSV').val() || '').trim();
@@ -517,8 +672,14 @@ wp_footer();
 				id: $console.data('webinar-id') || window.webinarId,
 				csv: csv,
 				security: $console.data('ajax-nonce') || (window.wiRegJS && window.wiRegJS.ajax_nonce),
-			}).done(function () {
-				location.reload();
+			}).done(function (response) {
+				if (response && response.success && response.data) {
+					wiConsoleShowCsvImportReport(response.data, function () {
+						location.reload();
+					});
+				} else {
+					location.reload();
+				}
 			}).fail(function () {
 				alert('Import failed. Please try again or check the CSV format.');
 			});
@@ -533,9 +694,12 @@ restore_previous_locale();
 
 	<style>
 
-		#webinarignition_console [class^="icon-"], #webinarignition_console [class*=" icon-"], #webinarignition_console [class^="icon-"]:before, #webinarignition_console [class*=" icon-"]:before {
-			font-family: FontAwesome !important;
-		}
+		.wi-csv-import-report-overlay{position:fixed;inset:0;z-index:100100;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+		.wi-csv-import-report__dialog{max-width:640px;width:100%;max-height:85vh;overflow:auto;background:#fff;border-radius:8px;padding:20px 24px;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+		.wi-csv-import-report__title{margin:0 0 12px;font-size:18px}
+		.wi-csv-import-report__subtitle{margin:16px 0 8px;font-size:14px}
+		.wi-csv-import-report__hint{margin:14px 0 0;font-size:12px;color:#646970}
+		.wi-csv-import-report__table{margin:8px 0 12px}
 
 	</style>
 

@@ -639,3 +639,65 @@ body.wi-ty-gb-page .wi-ty-countdown-host .countdown_row .countdown_section {
 	clear: none !important;
 }
 
+/*
+ * #A1129 — Narrow TY: 4-up tiles crush labels (Days → vertical syllables).
+ * Must beat #A170 `grid-auto-flow: column !important` (same/higher specificity).
+ * Phone viewports (~375–430) often have host ~300px > 18rem — media must cover them.
+ */
+body.wi-ty-gb-page .wi-ty-countdown-host,
+body.wi-ty-gb-page .ticketCDArea,
+body.wi-ty-gb-page .tyCountdown,
+body.wi-ty-gb-page .wi-sc-hosted--wi-stack-thankyou {
+	container-type: inline-size;
+	container-name: wi-ty-cd;
+}
+
+@container wi-ty-cd (max-width: 28rem) {
+	body.wi-ty-gb-page .wi-ty-countdown-host #defaultCountdown .countdown_row,
+	body.wi-ty-gb-page .ticketCDArea .countdown_row,
+	body.wi-ty-gb-page .tyCountdown .countdown_row,
+	body.wi-ty-gb-page .wi-ty-countdown-host .countdown_row {
+		grid-auto-flow: row !important;
+		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+		grid-auto-columns: unset !important;
+		gap: 0.45rem !important;
+	}
+	body.wi-ty-gb-page .wi-ty-countdown-host #defaultCountdown .countdown_row .countdown_section,
+	body.wi-ty-gb-page .ticketCDArea .countdown_row .countdown_section,
+	body.wi-ty-gb-page .tyCountdown .countdown_row .countdown_section {
+		min-height: 0 !important;
+		padding-left: 0.4rem !important;
+		padding-right: 0.4rem !important;
+	}
+	body.wi-ty-gb-page .wi-ty-countdown-host #defaultCountdown .countdown_amount,
+	body.wi-ty-gb-page .countdown_amount {
+		font-size: clamp(1.25rem, 8cqi, 1.85rem) !important;
+	}
+	body.wi-ty-gb-page .countdown_row .countdown_section {
+		font-size: 0.78rem !important;
+		line-height: 1.15 !important;
+		overflow-wrap: normal;
+		word-break: normal;
+		hyphens: manual;
+	}
+}
+
+@media (max-width: 480px) {
+	body.wi-ty-gb-page .wi-ty-countdown-host #defaultCountdown .countdown_row,
+	body.wi-ty-gb-page .ticketCDArea .countdown_row,
+	body.wi-ty-gb-page .tyCountdown .countdown_row,
+	body.wi-ty-gb-page .wi-ty-countdown-host .countdown_row {
+		grid-auto-flow: row !important;
+		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+		grid-auto-columns: unset !important;
+		gap: 0.45rem !important;
+	}
+	body.wi-ty-gb-page .countdown_row .countdown_section {
+		font-size: 0.78rem !important;
+		line-height: 1.15 !important;
+		overflow-wrap: normal;
+		word-break: normal;
+		hyphens: manual;
+	}
+}
+

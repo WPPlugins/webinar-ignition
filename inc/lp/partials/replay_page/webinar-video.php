@@ -55,7 +55,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 				webinarignition_display(
 					do_shortcode( $webinar_data->replay_video ),
-					'<img src="' . $assets . '/images/videoplaceholder.png" />'
+					'<img class="wi-video-poster" src="' . $assets . '/images/videoplaceholder.png" />'
 				);
 				?>
 				<?php

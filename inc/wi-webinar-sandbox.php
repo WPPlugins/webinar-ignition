@@ -260,8 +260,9 @@ if ( ! function_exists( 'wi_webinar_sandbox_arm_campaign' ) ) {
 		$dtz      = WiEventSchedule::make_dtz( $tz_name );
 		$lead_min = wi_webinar_sandbox_live_lead_minutes();
 		$dur_min  = wi_webinar_sandbox_live_duration_minutes();
-		if ( 1 === (int) $dur_min && $lead_min > 3 ) {
-			$lead_min = 3;
+		// MAIL-6MIN: need >=4 min live lead so Reg is ~2 min before Slot1 (T-2m).
+		if ( 1 === (int) $dur_min ) {
+			$lead_min = max( 4, (int) $lead_min );
 		}
 		$dt_live  = ( new DateTimeImmutable( 'now', $dtz ) )->modify( '+' . $lead_min . ' minutes' );
 
@@ -272,15 +273,19 @@ if ( ! function_exists( 'wi_webinar_sandbox_arm_campaign' ) ) {
 			if ( function_exists( 'wi_mail_notif_tally_option_key' ) ) {
 				delete_option( wi_mail_notif_tally_option_key( $campaign_id, $num ) );
 			}
-			if ( function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' ) ) {
-				delete_transient( wi_lead_mail_async_live_notif_finalize_defer_key( $campaign_id, $num ) );
+			if ( function_exists( 'wi_lead_mail_async_live_notif_finalize_defer_key' )
+				&& function_exists( 'wi_lead_mail_async_finalize_defer_clear' )
+			) {
+				wi_lead_mail_async_finalize_defer_clear( wi_lead_mail_async_live_notif_finalize_defer_key( $campaign_id, $num ) );
 			}
 		}
 		global $wpdb;
+		// #A1451: escape before LIKE — an unescaped '_' is a single-character wildcard, so arming
+		// the sandbox on campaign 1 also cleared the "already sent" marks of campaigns 12 and up.
 		$wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-				'wi_lms_' . $campaign_id . '_%'
+				$wpdb->esc_like( 'wi_lms_' . absint( $campaign_id ) . '_' ) . '%'
 			)
 		);
 
@@ -300,7 +305,9 @@ if ( ! function_exists( 'wi_webinar_sandbox_arm_campaign' ) ) {
 		$webinar_data->wi_timing_sandbox_armed_gmt = gmdate( 'Y-m-d H:i:s' );
 
 		if ( ! wi_mail_notif_campaign_has_replay_video( $webinar_data ) ) {
-			$webinar_data->webinar_youtube_url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+			// QA needs a replay source the new guard recognises: on a LIVE campaign only
+			// replay_video counts, so fake that (a YouTube URL is a live stream, not a replay).
+			$webinar_data->replay_video = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 		}
 
 		$webinar_data = wi_webinar_sandbox_apply_short_offsets( $webinar_data );

@@ -7,7 +7,46 @@
 
 var playerRoot = document.getElementById( 'wi_ctaVideoPlayer' );
 
-if ( playerRoot ) {
+// #TEMPO-LADELAST 12: the guard used to test the element only, while line ~45 calls videojs()
+// directly. video.js is no longer a hard dependency of this handle (see the note at the
+// webinarignition_backup_js registration), so the library can be absent on pages that carry a
+// #wi_ctaVideoPlayer element but no CTA video source. Without the typeof test that call throws
+// and kills everything below it in this file.
+if ( playerRoot && typeof videojs === 'function' ) {
+	window.wiEnsureCtaVideoSrc = window.wiEnsureCtaVideoSrc || function ( el ) {
+		if ( ! el ) {
+			return;
+		}
+		var fallbacks = [ 'data-wi-cta-url', 'data-breeze', 'data-src', 'data-lazy-src', 'data-lazyload', 'data-original' ];
+		var url = '';
+		var i;
+		for ( i = 0; i < fallbacks.length; i++ ) {
+			url = el.getAttribute( fallbacks[ i ] ) || '';
+			if ( url ) {
+				break;
+			}
+		}
+		if ( url && el.getAttribute( 'src' ) !== url ) {
+			el.setAttribute( 'src', url );
+		}
+		var sourceEl = el.querySelector( 'source' );
+		if ( sourceEl ) {
+			var sourceUrl = '';
+			for ( i = 0; i < fallbacks.length; i++ ) {
+				sourceUrl = sourceEl.getAttribute( fallbacks[ i ] ) || '';
+				if ( sourceUrl ) {
+					break;
+				}
+			}
+			if ( ! sourceUrl ) {
+				sourceUrl = url;
+			}
+			if ( sourceUrl && sourceEl.getAttribute( 'src' ) !== sourceUrl ) {
+				sourceEl.setAttribute( 'src', sourceUrl );
+			}
+		}
+	};
+	window.wiEnsureCtaVideoSrc( playerRoot );
 	var wi_ctaVideoPlayer = videojs("wi_ctaVideoPlayer", {
 		fluid: true,
 		playsinline: true,

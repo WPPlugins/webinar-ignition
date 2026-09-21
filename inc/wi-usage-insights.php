@@ -194,7 +194,6 @@ function wi_usage_insights_send( $event, array $props = array() ) {
 	if ( ! wi_usage_insights_is_enabled() ) {
 		return;
 	}
-
 	if ( ! in_array( $event, wi_usage_insights_allowed_events(), true ) ) {
 		return;
 	}
@@ -221,7 +220,6 @@ function wi_usage_insights_send_immediate( $event, array $props = array() ) {
 	if ( ! wi_usage_insights_is_enabled() ) {
 		return;
 	}
-
 	if ( ! in_array( $event, wi_usage_insights_allowed_events(), true ) ) {
 		return;
 	}

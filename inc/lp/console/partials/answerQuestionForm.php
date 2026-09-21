@@ -56,9 +56,6 @@ if ( empty( $answer_initial ) ) {
 				if ( ! empty( $always_email ) || 'chat' !== trim($webinar_data->webinar_qa) ) {
 					$send_answer_via_email = 'on';
 				}
-				if ( 'chat' === trim( $webinar_data->webinar_qa ) ) {
-					$send_answer_via_email = 'on';
-				}
 				?>
 
 				<div<?php echo ! empty( $always_email ) ? ' style="display:none;"' : ''; ?>>

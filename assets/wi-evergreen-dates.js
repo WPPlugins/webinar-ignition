@@ -45,21 +45,68 @@
         });
     }
 
+    // PHP date() token -> Luxon token. (M is the standalone month abbreviation, hence LLL.)
+    var PHP_TO_LUXON = {
+        d: 'dd',
+        D: 'ccc',
+        j: 'd',
+        l: 'cccc',
+        N: 'c',
+        S: '',
+        F: 'LLLL',
+        m: 'MM',
+        M: 'LLL',
+        n: 'M',
+        Y: 'yyyy',
+        y: 'yy',
+        a: 'a',
+        A: 'a',
+        g: 'h',
+        G: 'H',
+        h: 'hh',
+        H: 'HH',
+        i: 'mm',
+        s: 'ss'
+    };
+
+    function luxonLiteral(ch) {
+        // Luxon reads single-quoted text literally; a quote inside is doubled.
+        return "'" + ch.replace(/'/g, "''") + "'";
+    }
+
     function phpDateFormatToLuxon(fmt) {
         if (!fmt) {
             return 'cccc, LLLL d, yyyy';
         }
-        return String(fmt)
-            .replace(/l/g, 'cccc')
-            .replace(/F/g, 'LLLL')
-            .replace(/j/g, 'd')
-            .replace(/Y/g, 'yyyy')
-            .replace(/m/g, 'MM')
-            .replace(/n/g, 'M')
-            .replace(/d/g, 'dd')
-            .replace(/M/g, 'MMM')
-            .replace(/D/g, 'MMM d')
-            .replace(/S/g, 'o');
+        // Single pass, character by character. The old chained .replace() calls let a later
+        // pass re-read text an earlier pass had written ("D" -> "MMM d" then "d" -> "dd" gave
+        // "MMM dd" = "Sep 14" instead of "Mon"), so tokens collided.
+        var input = String(fmt);
+        var out = '';
+        for (var i = 0; i < input.length; i++) {
+            var ch = input.charAt(i);
+            if (ch === '\\') {
+                i += 1;
+                if (i < input.length) {
+                    var escaped = input.charAt(i);
+                    out += /[A-Za-z]/.test(escaped) ? luxonLiteral(escaped) : escaped;
+                } else {
+                    out += '\\';
+                }
+                continue;
+            }
+            if (Object.prototype.hasOwnProperty.call(PHP_TO_LUXON, ch)) {
+                out += PHP_TO_LUXON[ch];
+                continue;
+            }
+            if (/[A-Za-z]/.test(ch)) {
+                // Unknown token: render it literally instead of letting Luxon reinterpret it.
+                out += luxonLiteral(ch);
+                continue;
+            }
+            out += ch;
+        }
+        return out;
     }
 
     function resolveEffectiveTz(config, visitorTz) {
@@ -213,7 +260,7 @@
         var selects = document.querySelectorAll('.webinar_start_date');
         Array.prototype.forEach.call(selects, function (select) {
             var first = select.options && select.options.length ? select.options[0] : null;
-            if (!first || first.value !== 'none' || !/load/i.test(first.textContent || '')) {
+            if (!first || first.value !== 'none') {
                 return;
             }
             var container = select.closest('.eventDate') || document;

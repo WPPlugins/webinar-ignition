@@ -10,8 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 
 /**
  * @var object $webinar_data
@@ -37,7 +36,7 @@ load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-i
 	<meta name="description" content="
 	<?php
 	if ( empty( $webinar_data->meta_desc_ty ) ) {
-		webinarignition_display( $webinar_data->lp_metashare_desc, _x( 'Join us live — register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
+		webinarignition_display( $webinar_data->lp_metashare_desc, _x( 'Join us live. Register in a minute and get your personal link.', 'user_journey', 'webinar-ignition' ) );
 	} else {
 		echo esc_html( $webinar_data->meta_desc_ty );
 	}

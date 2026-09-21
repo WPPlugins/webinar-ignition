@@ -1,4 +1,15 @@
 
+// #A1386: keep ?preview=true on the registration preview link when JS re-points it.
+window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
+	if (!url) { return fallback || ''; }
+	url = String(url);
+	if (/[?&]preview=/.test(url)) { return url; }
+	var hash = '';
+	var hashAt = url.indexOf('#');
+	if (hashAt > -1) { hash = url.slice(hashAt); url = url.slice(0, hashAt); }
+	return url + (url.indexOf('?') > -1 ? '&' : '?') + 'preview=true' + hash;
+};
+
 (function($) {
 
 	document.addEventListener('DOMContentLoaded', function() {
@@ -11,7 +22,8 @@
 					notification.style.display = 'none';
 					// Send AJAX request to mark notification as dismissed
 					var xhr = new XMLHttpRequest();
-					xhr.open('GET', WEBINARIGNITION.ajax_url + '?action=dismiss_old_webinars_notification');
+					// E-033: the handler now asks for the one-time key.
+					xhr.open('GET', WEBINARIGNITION.ajax_url + '?action=dismiss_old_webinars_notification&security=' + encodeURIComponent(WEBINARIGNITION.nonce || ''));
 					xhr.send();
 				}
 			});
@@ -63,7 +75,8 @@
 					// Send AJAX request to mark notification as dismissed
 					// ! TODO: convert this to a wp ajax req.
 					var xhr = new XMLHttpRequest();
-					xhr.open('GET', ajaxurl + '?action=dismiss_old_webinars_notification');
+					// E-033: the handler now asks for the one-time key.
+					xhr.open('GET', ajaxurl + '?action=dismiss_old_webinars_notification&security=' + encodeURIComponent(nonce || ''));
 					xhr.send();
 				}
 			});
@@ -84,13 +97,127 @@
 			}, 4000 );
 		});
 
-		// edit.php
-		$('#editApp').on('change', function(event){
-			if (document.readyState === 'complete'){
-				$(this).addClass("dirty")
-			}else{
+		// edit.php — floating save bar + dirty button colour
+		(function(){
+			var bar = document.querySelector('.appactionz');
+			var btn = document.getElementById('saveIt');
+			if (!bar || !btn) return;
+
+			// Floating: toggle position:fixed when scrolled past original spot
+			var origTop = 0;
+			function updateOrigTop() {
+				origTop = bar.getBoundingClientRect().top + window.scrollY;
 			}
-		});
+			updateOrigTop();
+			window.addEventListener('resize', updateOrigTop);
+
+				function onScroll(){
+				var scrollY = window.scrollY;
+				if (scrollY > 46 && scrollY > origTop) {
+					bar.style.position = 'fixed';
+					bar.style.top = '32px';
+					bar.style.zIndex = '99999';
+					bar.style.width = 'auto';
+					if (window.innerWidth < 1025) {
+						// #A21xx — The countdown + toggle + Save strip is wider than a phone viewport.
+						// Pin it between the viewport edges and let the items wrap, so both the
+						// timer (left) and the Save button (right) stay fully visible on tablet/mobile.
+						bar.style.left = '8px';
+						bar.style.right = '8px';
+						bar.style.transform = '';
+						bar.style.maxWidth = '';
+						bar.style.flexWrap = 'wrap';
+						bar.style.justifyContent = 'center';
+						bar.style.rowGap = '8px';
+						bar.style.background = 'rgba(28, 27, 30, 0.96)';
+						bar.style.borderRadius = '6px';
+						bar.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.35)';
+						bar.style.padding = '8px 14px';
+					} else {
+						bar.style.right = '18px';
+						bar.style.left = 'auto';
+						bar.style.transform = '';
+						bar.style.maxWidth = '';
+						bar.style.flexWrap = '';
+						bar.style.justifyContent = '';
+						bar.style.rowGap = '';
+						bar.style.background = '';
+						bar.style.borderRadius = '';
+						bar.style.boxShadow = '';
+						bar.style.padding = '';
+					}
+				} else {
+					bar.style.position = '';
+					bar.style.top = '';
+					bar.style.right = '';
+					bar.style.left = '';
+					bar.style.zIndex = '';
+					bar.style.transform = '';
+					bar.style.width = '';
+					bar.style.maxWidth = '';
+					bar.style.flexWrap = '';
+					bar.style.justifyContent = '';
+					bar.style.rowGap = '';
+					bar.style.background = '';
+					bar.style.borderRadius = '';
+					bar.style.boxShadow = '';
+					bar.style.padding = '';
+				}
+			}
+			window.addEventListener('scroll', onScroll, { passive: true });
+			onScroll();
+
+			// Dirty colour: detect via form.dirty class + TinyMCE direct hook
+			var f = document.getElementById('editApp');
+			function wiEditLockPost(action){
+				if (typeof wiEditLockCfg === 'undefined' || !wiEditLockCfg || !wiEditLockCfg.webinarId) return;
+				jQuery.post(wiEditLockCfg.ajaxUrl, {
+					action: 'wi_edit_lock_' + action,
+					nonce: wiEditLockCfg.nonce,
+					id: wiEditLockCfg.webinarId
+				});
+			}
+			function markDirty(){
+				if (!f || f.classList.contains('dirty')) return;
+				f.classList.add('dirty');
+				wiEditLockPost('mark_dirty');
+			}
+			function cleanDirty(){
+				if (!f) return;
+				f.classList.remove('dirty');
+				wiEditLockPost('clear');
+			}
+			function syncColor(){
+				if (!f) return;
+				btn.style.setProperty('background', f.classList.contains('dirty') ? '#e64f1d' : '#5fa426', 'important');
+			}
+			if (f) {
+				syncColor();
+				setInterval(syncColor, 500);
+				// Native change event on form catches most input changes
+				f.addEventListener('change', markDirty);
+				// TinyMCE hook: catch editor change events
+				var tinyCheck = setInterval(function(){
+					if (typeof tinyMCE === 'undefined') return;
+					try {
+						for (var i = 0; i < tinyMCE.editors.length; i++) {
+							var ed = tinyMCE.editors[i];
+							if (!ed._wiDirtyHooked) {
+								ed.on('change', markDirty);
+								ed._wiDirtyHooked = true;
+							}
+						}
+					} catch(e) {}
+				}, 1500);
+				// After save: listen for any jQuery ajax post with webinarignition_edit action
+				$(document).ajaxSuccess(function(e, xhr, opts){
+					if (opts && opts.data && typeof opts.data === 'string' && opts.data.indexOf('action=webinarignition_edit') > -1) {
+						// Delay to let areYouSure re-init complete
+						setTimeout(function(){ cleanDirty(); syncColor(); }, 200);
+					}
+				});
+			}
+		})();
 
 
 		window.onbeforeunload = function() {
@@ -242,7 +369,8 @@
 					var url = $('.wi_webinar_preview_box_' + firstSelected + ' .default_registration_page').data('page_url');
 					if (url) {
 						$('#custom_registration_page-shareUrl-1').val(decodeURI(url));
-						$('.custom_registration_page-webinarPreviewLinkDefaultHolder-1').attr('href', url);
+						var $wiPrevLink = $('.custom_registration_page-webinarPreviewLinkDefaultHolder-1');
+						$wiPrevLink.attr('href', wiRegPreviewHref(url, $wiPrevLink.attr('data-default-href')));
 					}
 				}
 			});

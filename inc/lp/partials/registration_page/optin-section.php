@@ -26,6 +26,15 @@ $wi_render_admin_draft_notice = function () use($webinar_data) {
         return;
     }
     $wi_draft_settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar_data->id ) );
+    // #A2158 Two lines, not five. The reader of this notice is signed in and holds
+    // manage_options, so his own address is the one that matters; naming the site admin_email
+    // as well sent him off to test as somebody else.
+    $wi_current_user = wp_get_current_user();
+    $wi_notice_email = ( $wi_current_user && !empty( $wi_current_user->user_email ) ? (string) $wi_current_user->user_email : '' );
+    if ( '' === $wi_notice_email ) {
+        $wi_admin_email = get_option( 'admin_email' );
+        $wi_notice_email = ( is_string( $wi_admin_email ) && is_email( $wi_admin_email ) ? trim( $wi_admin_email ) : '' );
+    }
     ?>
 	<div class="wi-webinar-admin-draft-notice" style="display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 12px;border:1px solid #c2410c;border-radius:8px;background:#fff7ed;color:#7c2d12;font-size:14px;line-height:1.4;">
 		<a href="<?php 
@@ -35,13 +44,30 @@ $wi_render_admin_draft_notice = function () use($webinar_data) {
     ?>" aria-label="<?php 
     echo esc_attr__( 'Webinar settings', 'webinar-ignition' );
     ?>"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a>
-		<div><strong><?php 
-    esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
-    ?></strong><br><a href="<?php 
-    echo esc_url( $wi_draft_settings_url );
-    ?>" target="_blank" rel="noopener noreferrer" style="color:#7c2d12;font-weight:700;text-decoration:underline;"><?php 
-    esc_html_e( 'Webinar settings', 'webinar-ignition' );
-    ?></a></div>
+		<div>
+			<strong><?php 
+    esc_html_e( 'This webinar is unpublished. Publish to allow public registration.', 'webinar-ignition' );
+    ?></strong><br>
+			<?php 
+    if ( '' !== $wi_notice_email ) {
+        ?>
+				<?php 
+        echo esc_html( sprintf( 
+            /* translators: %s: admin email */
+            __( 'Mail to participants is paused while you work, so nobody is sent into a closed webinar. Only your own address still receives everything: %s', 'webinar-ignition' ),
+            $wi_notice_email
+         ) );
+        ?>
+			<?php 
+    } else {
+        ?>
+				<?php 
+        esc_html_e( 'Mail to participants is paused while you work, so nobody is sent into a closed webinar. Admins of this site still receive everything.', 'webinar-ignition' );
+        ?>
+			<?php 
+    }
+    ?>
+		</div>
 	</div>
 	<?php 
 };
@@ -57,24 +83,17 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
     ?>
 				<p class="registration-closed-message">
 					<?php 
-    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now — contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
+    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now. Contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
     ?>
 				</p>
 			<?php 
-} elseif ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
+} elseif ( wi_draft_is_visitor_view( $webinar_data ) ) {
     ?>
-			
-			<p class="wi-webinar-unpublished" data-url-redirect="<?php 
-    echo esc_url( get_home_url() );
-    ?>"><span style="font-weight:bold;"><?php 
-    esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
-    ?></span><span class="wi-unpublished-msg-space" aria-hidden="true">&nbsp;</span><span><a target="_blank" href="https://webinarignition.tawk.help/article/this-webinar-is-unpublished-what-to-do-when-your-registration-form-wont-show"><?php 
-    esc_html_e( 'Read More...', 'webinar-ignition' );
-    ?></a></span></p>
-			
-			<!-- JS Copied wi-101 to webianrignition-auto-register.js -->
-			
-			
+
+			<?php 
+    wi_render_draft_visitor_notice( $webinar_data );
+    ?>
+
 		<?php 
 } else {
     ?>
@@ -157,7 +176,13 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
             echo esc_url( $assets . 'images/powered-by-stripe.png' );
             ?>" style="width: 165px;height: auto;float: left;">
 								<div>
-									<i class="icon-lock" style="margin-right: 10px;"></i> 
+									<?php 
+            echo wi_fa3_icon( 'lock', array(
+                'attrs' => array(
+                    'style' => 'margin-right: 10px;',
+                ),
+            ) );
+            ?> 
 									<?php 
             esc_html_e( 'Secure Credit Card Processing', 'webinar-ignition' );
             ?>
@@ -209,7 +234,9 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 	
 				<div class="arintegration" style="display:none;">
 					<?php 
-    include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+    if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/ar_form.php' ) ) {
+        include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+    }
     ?>
 				</div>
 			<?php 

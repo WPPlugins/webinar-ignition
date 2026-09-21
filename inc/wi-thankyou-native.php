@@ -511,39 +511,28 @@ if ( ! function_exists( 'wi_ty_native_echo_hide_theme_footer_css' ) ) {
 	 * @return void
 	 */
 	function wi_ty_native_echo_hide_theme_footer_css() {
-		if ( ! is_singular( 'page' ) || ! wp_is_block_theme() ) {
+		if ( ! is_singular( 'page' ) ) {
 			return;
 		}
 		$post_id = (int) get_queried_object_id();
 		if ( $post_id <= 0 || ! function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) || ! wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
 			return;
 		}
-		$cid = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
-		if ( ! $cid ) {
-			$cid = (int) get_post_meta( $post_id, 'webinarignitionx_meta_box_select', true );
-		}
-		if (
-			! $cid
-			|| ! function_exists( 'wi_ty_native_should_use_gutenberg_shell' )
-			|| ! function_exists( 'wi_ty_native_post_has_content' )
-			|| ! wi_ty_native_should_use_gutenberg_shell( $cid )
-			|| ! wi_ty_native_post_has_content( $post_id )
-		) {
-			return;
-		}
-		if ( function_exists( 'wi_theme_can_render_gb_content' ) && 'classic_no_gb' !== wi_theme_can_render_gb_content() ) {
-			return;
-		}
 		$page_tpl = (string) get_post_meta( $post_id, '_wp_page_template', true );
 		if ( '' === $page_tpl && function_exists( 'get_page_template_slug' ) ) {
 			$page_tpl = (string) get_page_template_slug( $post_id );
 		}
-		if ( '' === $page_tpl || false === strpos( $page_tpl, 'page-webinar-registration' ) ) {
+		$has_wi_landing = function_exists( 'webinarignition_is_wi_registration_page_template_meta_value' )
+			? webinarignition_is_wi_registration_page_template_meta_value( $page_tpl )
+			: ( '' !== $page_tpl && false !== strpos( $page_tpl, 'page-webinar-registration' ) );
+		if ( ! $has_wi_landing ) {
 			return;
 		}
 		echo '<style id="wi-ty-native-theme-footer-hide">';
 		echo 'body.wi-ty-native .wp-site-blocks > footer.wp-block-template-part,';
 		echo 'body.wi-ty-native .wp-site-blocks > footer{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important}';
+		echo 'body.wi-ty-native header#header,body.wi-ty-native header.ct-header,body.wi-ty-native .ct-header,';
+		echo 'body.wi-ty-native footer#footer,body.wi-ty-native footer.ct-footer,body.wi-ty-native .ct-footer{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;margin:0!important;padding:0!important;border:0!important}';
 		echo '</style>';
 	}
 }
@@ -639,9 +628,26 @@ function wi_sc_ty_countdown( $atts ) {
 		return '';
 	}
 	wi_ty_native_ensure_globals( $wd );
+	$cid     = isset( $wd->id ) ? (int) $wd->id : 0;
+	$page_id = is_singular() ? (int) get_queried_object_id() : 0;
+	$hint    = '';
+	if ( $cid > 0 && $page_id > 0 && is_singular() && current_user_can( 'edit_posts' ) && ! is_admin()
+		&& class_exists( 'WebinarignitionPowerupsShortcodes' )
+		&& is_callable( array( 'WebinarignitionPowerupsShortcodes', 'wi_render_sc_admin_link_hint' ) ) ) {
+		global $wi_sc_admin_hint_shown;
+		if ( ! is_array( $wi_sc_admin_hint_shown ) ) {
+			$wi_sc_admin_hint_shown = array();
+		}
+		if ( empty( $wi_sc_admin_hint_shown[ $cid ] ) ) {
+			$hint = WebinarignitionPowerupsShortcodes::wi_render_sc_admin_link_hint( $cid, 'thankyou', $page_id );
+			if ( $hint ) {
+				$wi_sc_admin_hint_shown[ $cid ] = true;
+			}
+		}
+	}
 	ob_start();
 	webinarignition_get_ty_countdown( $wd, true );
-	return (string) ob_get_clean();
+	return $hint . (string) ob_get_clean();
 }
 
 /**
@@ -655,6 +661,196 @@ function wi_sc_ty_webinar_url( $atts ) {
 	}
 	wi_ty_native_ensure_globals( $wd );
 	return (string) webinarignition_get_ty_webinar_url( $wd, false );
+}
+
+/**
+ * Textfree function-only variants (P: TY inline SC, same pattern as reg_date_inline / reg_optin_form_compact).
+ * No label/icon markup — just the dynamic value, so an admin can place editable text next to it in the editor.
+ */
+
+/**
+ * Join link, plain URL only (no label, no bookmark hint).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_webinar_url_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_webinar_url_inline( $wd, false );
+}
+
+/**
+ * Session/webinar title only (no icon, no "Session:" label).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_ticket_webinar_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_ticket_webinar_inline( $wd, false );
+}
+
+/**
+ * Host name only (no icon, no "Host:" label).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_ticket_host_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_ticket_host_inline( $wd, false );
+}
+
+/**
+ * Event date + time only (no icon, no date-box markup).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_date_time_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_date_time_inline( $wd, false );
+}
+
+/**
+ * Event date only.
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_date_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_date_inline( $wd, false );
+}
+
+/**
+ * Event time only.
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_time_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_time_inline( $wd, false );
+}
+
+/**
+ * Event timezone only.
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_timezone_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_timezone_inline( $wd, false );
+}
+
+/**
+ * Countdown + join button, without the surrounding ticket-section wrapper of [webinarignition_ty_countdown].
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_countdown_compact( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	ob_start();
+	webinarignition_get_ty_countdown_compact( $wd, true );
+	return (string) ob_get_clean();
+}
+
+/**
+ * Single "Add to Google Calendar" button (no headline, no Outlook/ICS button).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_calendar_google_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_calendar_reminder_google( $wd, false );
+}
+
+/**
+ * Single "Add to Outlook / iCal" button (no headline, no Google button).
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_calendar_outlook_inline( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_calendar_reminder_outlook( $wd, false );
+}
+
+/**
+ * Share/gift block, without the "Optional: share and unlock a bonus" headline wrapper.
+ * Share intro/reveal copy stays baked in (host-configured, not a fixed page text) — see task report.
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_share_gift_compact( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	return (string) webinarignition_get_ty_share_gift_compact( $wd, false );
+}
+
+/**
+ * SMS reminder form, without the "Get a text reminder" headline wrapper.
+ *
+ * @param array $atts Attributes.
+ * @return string
+ */
+function wi_sc_ty_sms_reminder_compact( $atts ) {
+	$wd = wi_ty_native_resolve_webinar_data( $atts );
+	if ( ! $wd ) {
+		return '';
+	}
+	wi_ty_native_ensure_globals( $wd );
+	ob_start();
+	webinarignition_get_ty_sms_reminder_compact( $wd, true );
+	return (string) ob_get_clean();
 }
 
 /**
@@ -812,5 +1008,19 @@ function wi_ty_native_register_shortcodes() {
 	add_shortcode( 'webinarignition_ty_share_gift', 'wi_sc_ty_share_gift' );
 	add_shortcode( 'webinarignition_ty_banner', 'wi_sc_ty_banner' );
 	add_shortcode( 'webinarignition_ty_all', 'wi_sc_ty_all' );
+
+	// Textfree inline/compact variants — same pattern as reg_optin_form_compact / reg_date_inline.
+	add_shortcode( 'webinarignition_ty_webinar_url_inline', 'wi_sc_ty_webinar_url_inline' );
+	add_shortcode( 'webinarignition_ty_ticket_webinar_inline', 'wi_sc_ty_ticket_webinar_inline' );
+	add_shortcode( 'webinarignition_ty_ticket_host_inline', 'wi_sc_ty_ticket_host_inline' );
+	add_shortcode( 'webinarignition_ty_date_time_inline', 'wi_sc_ty_date_time_inline' );
+	add_shortcode( 'webinarignition_ty_date_inline', 'wi_sc_ty_date_inline' );
+	add_shortcode( 'webinarignition_ty_time_inline', 'wi_sc_ty_time_inline' );
+	add_shortcode( 'webinarignition_ty_timezone_inline', 'wi_sc_ty_timezone_inline' );
+	add_shortcode( 'webinarignition_ty_countdown_compact', 'wi_sc_ty_countdown_compact' );
+	add_shortcode( 'webinarignition_ty_calendar_google_inline', 'wi_sc_ty_calendar_google_inline' );
+	add_shortcode( 'webinarignition_ty_calendar_outlook_inline', 'wi_sc_ty_calendar_outlook_inline' );
+	add_shortcode( 'webinarignition_ty_share_gift_compact', 'wi_sc_ty_share_gift_compact' );
+	add_shortcode( 'webinarignition_ty_sms_reminder_compact', 'wi_sc_ty_sms_reminder_compact' );
 }
 add_action( 'init', 'wi_ty_native_register_shortcodes', 6 );

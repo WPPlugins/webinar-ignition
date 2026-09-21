@@ -20,80 +20,9 @@ jQuery(document).ready(function ($) {
 	var current_time = wiConfig.current_time;
 	var autoTZ   = wiConfig.autoTZ;
 
-	function formatDateToMySQL() {
-        var date = new Date();
-        
-        var year = date.getFullYear();
-        var month = ('0' + (date.getMonth() + 1)).slice(-2); // Months are 0-based
-        var day = ('0' + date.getDate()).slice(-2);
-        var hours = ('0' + date.getHours()).slice(-2);
-        var minutes = ('0' + date.getMinutes()).slice(-2);
-        var seconds = ('0' + date.getSeconds()).slice(-2);
-
-        return year + '-' + month + '-' + day + ' ' + hours + ':' + minutes + ':' + seconds;
-    }
-
-	if (webinar_date == 'AUTO') {
-
-			var addDays = 3;
-			if (auto_replay != '') {
-					addDays = parseInt(auto_replay);
-			}
-
-			var liveDate = formatDateToMySQL(); 
-			if (date_picked_and_live && date_picked_and_live === '') {
-					liveDate = date_picked_and_live;
-			}
-			autoTZ = (autoTZ < 0 ? autoTZ : '+' + autoTZ);
-	} else {
-			var expire = replay_cd_date;
-	}
-
-	if (expire) {
-			var exDate;
-			if (expire.indexOf('-') !== -1) {
-					exDate = expire.split('-');
-			} else {
-					exDate = expire.split('/');
-			}
-	}
-
-	if (exDate && exDate.length === 3) {
-			var austDay;
-			if (webinar_date == 'AUTO') {
-					var exYear = exDate[0];
-					var exMonth = exDate[1];
-					var exDay = exDate[2];
-					austDay = jQuery.wi_countdown.UTCDate(autoTZ, exYear ? exYear : '0', exMonth ? exMonth : '0' - 1, exDay ? exDay : '0');
-			} else {
-					var exYear = exDate[2];
-					var exMonth = exDate[0];
-					var exDay = exDate[1];
-					var expire_time = webinar_data.replay_cd_time;
-					if (expire_time == '') {
-							var expire_time_hour = '00';
-							var expire_time_minute = '00';
-					} else {
-							expire_time = expire_time.split(':');
-							var expire_time_hour = expire_time[0];
-							var expire_time_minute = expire_time[1];
-					}
-					var tz = new DateTimeZone(webinar_timezone);
-					austDay = jQuery.wi_countdown.UTCDate(tz.getOffset(new DateTime()) / 3600, exYear ? exYear : '0', exMonth ? exMonth : '0' - 1, exDay ? exDay : '0', expire_time_hour, expire_time_minute, '0o0');
-			}
-	}
-
-	if (exDate && exDate.length === 3 && replay_optional && replay_optional !== 'hide') {
-			if (!webinar_data.auto_replay || webinar_data.auto_replay != 0) {
-					jQuery('#cdExpire').wi_countdown({
-							until: austDay,
-							onExpiry: webinarignition_closeWebinar,
-							alwaysExpire: true,
-							labels: ['Years', webinar_data.cd_months, webinar_data.cd_weeks, webinar_data.cd_days, webinar_data.cd_hours, webinar_data.cd_minutes, webinar_data.cd_seconds],
-							labels1: ['Year', webinar_data.cd_months, webinar_data.cd_weeks, webinar_data.cd_days, webinar_data.cd_hours, webinar_data.cd_minutes, webinar_data.cd_seconds]
-					});
-			}
-	}
+	// Replay-expiry countdown removed: the old jquery-countdown block below targeted
+	// an element (#cdExpire) no template renders, and the plugin itself is gone.
+	// webinarignition_closeWebinar() stays defined below for any surface that calls it.
 
 	var input_cookie = document.cookie;
 

@@ -16,7 +16,7 @@ if ( ! function_exists( 'wi_gutenberg_placeholder_admin_message' ) ) {
 	 * @return string
 	 */
 	function wi_gutenberg_placeholder_admin_message() {
-		return __( 'Gutenberg-Seitenmodus: mindestens ein Webinar nutzt noch Platzhalter statt fertiger Block-Templates. Das betrifft nur den Editor/Admin — Besucher sehen die Seite normal. Du kannst Seiten auf „SC Custom“ stellen oder die Vorlagen vervollständigen.', 'webinar-ignition' );
+		return __( 'Gutenberg-Seitenmodus: mindestens ein Webinar nutzt noch Platzhalter statt fertiger Block-Templates. Das betrifft nur den Editor/Admin. Besucher sehen die Seite normal. Du kannst Seiten auf „SC Custom“ stellen oder die Vorlagen vervollständigen.', 'webinar-ignition' );
 	}
 }
 
@@ -114,7 +114,12 @@ if ( ! function_exists( 'wi_get_page_mode_for_post' ) ) {
 						// would then block HC. Only a real registration block shortcode opts into native SC mode.
 						$raw                 = (string) get_post_field( 'post_content', $post_id, 'raw' );
 						$has_wi_reg_block_sc = (bool) preg_match( '/\\[\\s*wi_webinar_block\\b/i', $raw );
-						if ( $in_reg_selection && ! $builder && ! $has_wi_reg_block_sc ) {
+						// #A1224: a page attached to the reg list that already carries Gutenberg blocks (not just
+						// the shortcode) must stay GB — otherwise a host who removed the legacy HC page and only
+						// kept GB pages gets bounced back to the HC shell/preview.
+						$looks_like_gb = function_exists( 'wi_post_suggests_gutenberg_registration' )
+							&& wi_post_suggests_gutenberg_registration( $post_id );
+						if ( $in_reg_selection && ! $builder && ! $has_wi_reg_block_sc && ! $looks_like_gb ) {
 							return 'legacy';
 						}
 					}
@@ -173,6 +178,18 @@ if ( ! function_exists( 'wi_hc_lp_coerce_registration_context_mode' ) ) {
 		}
 		if ( function_exists( 'webinarignition_post_built_with_layout_builder_excluding_sc_link_meta' ) && webinarignition_post_built_with_layout_builder_excluding_sc_link_meta( $post_id ) ) {
 			return $mode;
+		}
+		// #A1224: a page with real Gutenberg blocks that is attached to this campaign's registration
+		// list is GB, even without the [wi_webinar_block] shortcode in post_content. Only extends what
+		// is clearly recognised as GB + linked — every other HC Bootstrap LP page still coerces to legacy.
+		if ( function_exists( 'wi_post_suggests_gutenberg_registration' ) && wi_post_suggests_gutenberg_registration( $post_id ) ) {
+			$wd      = get_option( 'webinarignition_campaign_' . $campaign_id );
+			$reg_ids = function_exists( 'wi_campaign_registration_linked_page_ids' )
+				? wi_campaign_registration_linked_page_ids( $wd )
+				: array();
+			if ( in_array( $post_id, $reg_ids, true ) ) {
+				return $mode;
+			}
 		}
 		return 'legacy';
 	}
@@ -292,20 +309,116 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 		if ( $campaign_id <= 0 || ! class_exists( 'WebinarignitionManager' ) ) {
 			return 0;
 		}
+		// #A1133 P0: request memo (editor permalink fan-out). Kept in $GLOBALS, not a function-local
+		// static, so wi_router_flush_default_registration_page_memo() below can clear a single
+		// campaign's entry when its option is written — a save + read of default_registration_page
+		// within the same request must see the new value, the same guarantee
+		// WebinarignitionManager::webinarignition_flush_webinar_data_cache() already gives its own cache.
+		if ( ! isset( $GLOBALS['wi_router_default_reg_page_memo'] ) ) {
+			$GLOBALS['wi_router_default_reg_page_memo'] = array();
+		}
+		$memo =& $GLOBALS['wi_router_default_reg_page_memo'];
+		if ( array_key_exists( $campaign_id, $memo ) ) {
+			return (int) $memo[ $campaign_id ];
+		}
 		$wd = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
 		if ( empty( $wd ) || ! is_object( $wd ) ) {
+			$memo[ $campaign_id ] = 0;
 			return 0;
 		}
+		// A thank-you page must never win as the default registration page — mirrors the guard
+		// wi_resolve_campaign_thankyou_page_id() already has for the opposite direction
+		// (inc/wi-thankyou-routing.php), which this resolver never had.
+		$wi_reg_role_ok = static function ( $candidate_id ) {
+			return ! ( function_exists( 'wi_page_role' ) && 'thankyou' === wi_page_role( $candidate_id ) );
+		};
+		// #A1428: a candidate a participant cannot open must not win here either. Same gate the canonical
+		// permalink resolver already applies (WebinarignitionManager::webinarignition_get_permalink) — a
+		// published post of a non-public type passes the status test and still canonical-redirects guests
+		// to the front page, which is how campaigns 157/158 handed out the home page as their opt-in URL.
+		$wi_reg_candidate_ok = static function ( $candidate_id ) use ( $wi_reg_role_ok ) {
+			$candidate_id = absint( $candidate_id );
+			if ( $candidate_id <= 0 || ! get_post( $candidate_id ) instanceof WP_Post ) {
+				return false;
+			}
+			if ( in_array( (string) get_post_status( $candidate_id ), array( 'draft', 'pending', 'trash', 'auto-draft' ), true ) ) {
+				return false;
+			}
+			if ( ! $wi_reg_role_ok( $candidate_id ) ) {
+				return false;
+			}
+			return function_exists( 'wi_room_base_url_for_page_id' )
+				? '' !== wi_room_base_url_for_page_id( $candidate_id )
+				: true;
+		};
+		// #A1428: a page id is not ownership. Imported/copied campaigns carry funnel slots that still
+		// point at the source campaign's pages (staging: 113, 150–158 all list campaign 13's / 96's
+		// pages). Handing one of those out as this campaign's registration URL sends the registrant into
+		// a foreign funnel, so only an unclaimed page or one claimed by this campaign may win here.
+		// default_registration_page and custom_registration_page stay exempt — those are explicit picks.
+		$wi_reg_owned_by_other = static function ( $candidate_id ) use ( $campaign_id ) {
+			$owner = (int) get_post_meta( (int) $candidate_id, 'webinarignitionx_webinar_id', true );
+			if ( $owner <= 0 ) {
+				$owner = (int) get_post_meta( (int) $candidate_id, 'webinarignitionx_meta_box_select', true );
+			}
+			return $owner > 0 && $owner !== $campaign_id;
+		};
 		$pid = isset( $wd->default_registration_page ) ? absint( $wd->default_registration_page ) : 0;
-		if ( $pid > 0 && get_post( $pid ) instanceof WP_Post ) {
+		if ( $pid > 0 && $wi_reg_candidate_ok( $pid ) ) {
+			$memo[ $campaign_id ] = $pid;
 			return $pid;
+		}
+		// #A1428: the host's visible pick in the registration pages panel (radio
+		// wi_registration_template_default). Only wi_sync_registration_templates_selection() mirrors it into
+		// default_registration_page, and only when the active[] array is posted — every other save path left
+		// that field empty, so the funnel-slot fallback below handed out a page the host never chose.
+		$wi_tpl_default = isset( $wd->wi_registration_template_default ) ? absint( $wd->wi_registration_template_default ) : 0;
+		if ( $wi_tpl_default > 0 && $wi_reg_candidate_ok( $wi_tpl_default ) && ! $wi_reg_owned_by_other( $wi_tpl_default ) ) {
+			$memo[ $campaign_id ] = $wi_tpl_default;
+			return $wi_tpl_default;
+		}
+		// A page the host attached themselves beats one the wizard generated. custom_registration_page
+		// holds what the registration pages panel offers as Active / Default fallback;
+		// custom_registration_pages is the wizard's Template 1-3 slot list, and the slot list used to be
+		// read first. So a campaign whose host had attached their own page still handed out Template 1 to
+		// participants while the panel showed the attached page — staging campaign 28: panel 557, grid and
+		// mail 548, which is exactly the divergence the page role guard reports as red.
+		//
+		// Only an attachment that is NOT itself one of the wizard slots counts as the host's own choice.
+		// Most campaigns carry the same Template 1-3 ids in both fields (staging campaign 176: both lists
+		// are 3838/3840/3842), and there nothing was ever attached by hand — those keep the old order,
+		// first valid slot wins, so their address does not move.
+		$_wi_slot_ids = array();
+		if ( ! empty( $wd->custom_registration_pages ) ) {
+			foreach ( (array) $wd->custom_registration_pages as $_wi_slot_probe ) {
+				$_wi_slot_probe = (array) $_wi_slot_probe;
+				if ( ! empty( $_wi_slot_probe['page_id'] ) ) {
+					$_wi_slot_ids[] = absint( $_wi_slot_probe['page_id'] );
+				}
+			}
+		}
+		$_wi_attached = isset( $wd->custom_registration_page ) ? $wd->custom_registration_page : array();
+		if ( is_object( $_wi_attached ) ) {
+			$_wi_attached = (array) $_wi_attached;
+		}
+		$_wi_attached = array_values( array_filter( array_map( 'absint', (array) $_wi_attached ) ) );
+		$_wi_own      = array_values( array_diff( $_wi_attached, $_wi_slot_ids ) );
+		if ( ! empty( $_wi_own ) ) {
+			$_wi_own_pick = function_exists( 'wi_pick_last_campaign_registration_page_id' )
+				? wi_pick_last_campaign_registration_page_id( $_wi_own, $campaign_id )
+				: (int) end( $_wi_own );
+			if ( $_wi_own_pick > 0 && $wi_reg_candidate_ok( $_wi_own_pick ) ) {
+				$memo[ $campaign_id ] = $_wi_own_pick;
+				return $_wi_own_pick;
+			}
 		}
 		// Funnel slots (HC/GB): when default is unset/trashed, use first valid page_id from custom_registration_pages.
 		if ( ! empty( $wd->custom_registration_pages ) ) {
 			foreach ( (array) $wd->custom_registration_pages as $_wi_crp_slot ) {
 				$_wi_crp_slot = is_object( $_wi_crp_slot ) ? (array) $_wi_crp_slot : (array) $_wi_crp_slot;
 				$_wi_crp_pid = isset( $_wi_crp_slot['page_id'] ) ? absint( $_wi_crp_slot['page_id'] ) : 0;
-				if ( $_wi_crp_pid > 0 && get_post( $_wi_crp_pid ) instanceof WP_Post ) {
+				if ( $_wi_crp_pid > 0 && $wi_reg_candidate_ok( $_wi_crp_pid ) && ! $wi_reg_owned_by_other( $_wi_crp_pid ) ) {
+					$memo[ $campaign_id ] = $_wi_crp_pid;
 					return $_wi_crp_pid;
 				}
 			}
@@ -316,14 +429,41 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 		}
 		$cr = array_filter( array_map( 'absint', (array) $cr ) );
 		if ( empty( $cr ) ) {
+			$memo[ $campaign_id ] = 0;
 			return 0;
 		}
 		$last_pick = function_exists( 'wi_pick_last_campaign_registration_page_id' )
 			? wi_pick_last_campaign_registration_page_id( $cr, $campaign_id )
 			: (int) end( $cr );
-		return ( $last_pick > 0 && get_post( $last_pick ) instanceof WP_Post ) ? $last_pick : 0;
+		$out = ( $last_pick > 0 && $wi_reg_candidate_ok( $last_pick ) ) ? $last_pick : 0;
+		$memo[ $campaign_id ] = $out;
+		return $out;
 	}
 }
+
+if ( ! function_exists( 'wi_router_flush_default_registration_page_memo' ) ) {
+	/**
+	 * Clear wi_get_default_registration_page_id_for_campaign()'s request memo when the matching
+	 * campaign option is written — mirrors WebinarignitionManager::webinarignition_flush_webinar_data_cache(),
+	 * which does the same for its own campaign-data cache on the same three hooks.
+	 *
+	 * @param string $option_name Option name from the triggering hook.
+	 * @return void
+	 */
+	function wi_router_flush_default_registration_page_memo( $option_name ) {
+		$option_name = (string) $option_name;
+		if ( 0 !== strpos( $option_name, 'webinarignition_campaign_' ) ) {
+			return;
+		}
+		$id = (int) substr( $option_name, strlen( 'webinarignition_campaign_' ) );
+		if ( isset( $GLOBALS['wi_router_default_reg_page_memo'][ $id ] ) ) {
+			unset( $GLOBALS['wi_router_default_reg_page_memo'][ $id ] );
+		}
+	}
+}
+add_action( 'updated_option', 'wi_router_flush_default_registration_page_memo' );
+add_action( 'added_option', 'wi_router_flush_default_registration_page_memo' );
+add_action( 'deleted_option', 'wi_router_flush_default_registration_page_memo' );
 
 if ( ! function_exists( 'wi_campaign_custom_registration_pages_empty' ) ) {
 	/**
@@ -613,16 +753,17 @@ if ( ! function_exists( 'wi_campaign_has_explicit_gb_configuration' ) ) {
 	 *
 	 * This is the primary GB indicator.
 	 *
-	 * @param int $campaign_id Campaign id.
+	 * @param int  $campaign_id Campaign id.
+	 * @param bool $persist     Pass-through to wi_get_campaign_type() (default true).
 	 * @return bool
 	 */
-	function wi_campaign_has_explicit_gb_configuration( $campaign_id ) {
+	function wi_campaign_has_explicit_gb_configuration( $campaign_id, $persist = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 ) {
 			return false;
 		}
 		if ( function_exists( 'wi_get_campaign_type' ) ) {
-			return 'gb' === wi_get_campaign_type( $campaign_id );
+			return 'gb' === wi_get_campaign_type( $campaign_id, $persist );
 		}
 		return false;
 	}
@@ -640,17 +781,18 @@ if ( ! function_exists( 'wi_campaign_treated_as_modern_gb' ) ) {
 	 * Classic multi-step registration URLs with custom_registration_pages
 	 * should still be treated as Legacy if no explicit GB config exists.
 	 *
-	 * @param int $campaign_id Campaign id.
+	 * @param int  $campaign_id Campaign id.
+	 * @param bool $persist     Pass-through to wi_get_campaign_type() (default true).
 	 * @return bool
 	 */
-	function wi_campaign_treated_as_modern_gb( $campaign_id ) {
+	function wi_campaign_treated_as_modern_gb( $campaign_id, $persist = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 ) {
 			return false;
 		}
 
 		// Only explicit GB configuration counts
-		return wi_campaign_has_explicit_gb_configuration( $campaign_id );
+		return wi_campaign_has_explicit_gb_configuration( $campaign_id, $persist );
 	}
 }
 
@@ -747,9 +889,10 @@ if ( ! function_exists( 'wi_campaign_url_corroborates_gutenberg_pages' ) ) {
 	 *
 	 * @param int   $campaign_id Campaign id.
 	 * @param int[] $reg_ids     Registration page IDs to scan first.
+	 * @param bool  $persist     Pass-through to wi_get_campaign_type() (default true).
 	 * @return bool
 	 */
-	function wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, array $reg_ids ) {
+	function wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, array $reg_ids, $persist = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 ) {
 			return false;
@@ -759,7 +902,7 @@ if ( ! function_exists( 'wi_campaign_url_corroborates_gutenberg_pages' ) ) {
 		if (
 			! wi_campaign_custom_registration_pages_empty( $campaign_id )
 			&& function_exists( 'wi_get_campaign_type' )
-			&& 'gb' === wi_get_campaign_type( $campaign_id )
+			&& 'gb' === wi_get_campaign_type( $campaign_id, $persist )
 		) {
 			return true;
 		}
@@ -798,15 +941,16 @@ if ( ! function_exists( 'wi_campaign_url_structure_suggests_legacy' ) ) {
 	/**
 	 * Classic single-base URL: one registration slug matches storage (or storage is the reg page), and nothing looks like GB blocks.
 	 *
-	 * @param int $campaign_id Campaign id.
+	 * @param int  $campaign_id Campaign id.
+	 * @param bool $persist     Pass-through to wi_campaign_treated_as_modern_gb() (default true).
 	 * @return bool
 	 */
-	function wi_campaign_url_structure_suggests_legacy( $campaign_id ) {
+	function wi_campaign_url_structure_suggests_legacy( $campaign_id, $persist = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 ) {
 			return false;
 		}
-		if ( wi_campaign_treated_as_modern_gb( $campaign_id ) ) {
+		if ( wi_campaign_treated_as_modern_gb( $campaign_id, $persist ) ) {
 			return false;
 		}
 		$reg_ids = wi_campaign_registration_page_ids_for_url_inference( $campaign_id );
@@ -836,7 +980,7 @@ if ( ! function_exists( 'wi_campaign_url_structure_suggests_legacy' ) ) {
 				}
 			}
 		}
-		if ( wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids ) ) {
+		if ( wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids, $persist ) ) {
 			return false;
 		}
 		return true;
@@ -850,10 +994,11 @@ if ( ! function_exists( 'wi_campaign_url_structure_suggests_gutenberg' ) ) {
 	 * - Multiple distinct registration paths **and** corroboration (blocks / _wi_page_mode / custom_registration_pages / linked scan).
 	 * - Or one reg path that differs from storage path **and** same corroboration (avoids “wi_webinar + shortcode LP” false positives).
 	 *
-	 * @param int $campaign_id Campaign id.
+	 * @param int  $campaign_id Campaign id.
+	 * @param bool $persist     Pass-through to wi_campaign_url_corroborates_gutenberg_pages() (default true).
 	 * @return bool
 	 */
-	function wi_campaign_url_structure_suggests_gutenberg( $campaign_id ) {
+	function wi_campaign_url_structure_suggests_gutenberg( $campaign_id, $persist = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 ) {
 			return false;
@@ -871,7 +1016,7 @@ if ( ! function_exists( 'wi_campaign_url_structure_suggests_gutenberg' ) ) {
 		}
 		$unique = array_keys( $paths );
 		if ( count( $unique ) >= 2 ) {
-			return wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids );
+			return wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids, $persist );
 		}
 		if ( count( $unique ) !== 1 ) {
 			return false;
@@ -887,7 +1032,7 @@ if ( ! function_exists( 'wi_campaign_url_structure_suggests_gutenberg' ) ) {
 		if ( $unique[0] === $storage_path ) {
 			return false;
 		}
-		return wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids );
+		return wi_campaign_url_corroborates_gutenberg_pages( $campaign_id, $reg_ids, $persist );
 	}
 }
 
@@ -897,10 +1042,12 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 	 * Reads _wi_page_mode from wi_webinar / main webinar storage, then from the default registration Page only (not arbitrary linked Pages).
 	 * Legacy when there is no linked registration WP page and no custom_registration_pages map (tab3-only / hardcoded LP).
 	 *
-	 * @param int $campaign_id WebinarIgnition campaign id (not necessarily a WP post id).
+	 * @param int  $campaign_id WebinarIgnition campaign id (not necessarily a WP post id).
+	 * @param bool $persist     Pass-through: when false, wi_get_campaign_type() reads without
+	 *                          persisting (§29) — used by the read-only export payload.
 	 * @return string 'legacy'|'gutenberg'|'gb_sc_custom'
 	 */
-	function wi_get_page_mode( $campaign_id ) {
+	function wi_get_page_mode( $campaign_id, $persist = true ) {
 		static $wi_page_mode_request_cache = array();
 
 		$campaign_id = (int) $campaign_id;
@@ -937,7 +1084,7 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 			// Runtime: HC Bootstrap campaigns can carry stale gb_sc_custom on wi_webinar / default reg page
 			// (e.g. Classic→Gutenberg migration + webinarignition_has_sc_page) — that breaks HC LP field merge
 			// and tab3 reduced-settings UI. HC campaigns must use legacy at campaign scope.
-			if ( function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $campaign_id ) ) {
+			if ( function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $campaign_id, $persist ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'legacy';
 				return 'legacy';
 			}
@@ -953,12 +1100,12 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 		if ( 'legacy' === $mode ) {
 			$reg_ids_meta = wi_campaign_registration_page_ids_for_url_inference( $campaign_id );
 			// Classic multi-step URLs + old campaigns: keep stored legacy. Recent webinars skip this (GB uses same URL pattern).
-			if ( ! wi_campaign_treated_as_modern_gb( $campaign_id ) && wi_campaign_reg_paths_look_like_classic_wi_numbered_set( $reg_ids_meta ) ) {
+			if ( ! wi_campaign_treated_as_modern_gb( $campaign_id, $persist ) && wi_campaign_reg_paths_look_like_classic_wi_numbered_set( $reg_ids_meta ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'legacy';
 				return 'legacy';
 			}
 			// Stale legacy on wi_webinar while tab3 uses distinct marketing reg slugs + GB signals — upgrade to gutenberg.
-			if ( wi_campaign_url_structure_suggests_gutenberg( $campaign_id ) ) {
+			if ( wi_campaign_url_structure_suggests_gutenberg( $campaign_id, $persist ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'gutenberg';
 				return 'gutenberg';
 			}
@@ -969,15 +1116,15 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 		// No / unknown meta: infer GB for existing campaigns (meta was added later; many GB sites never stored _wi_page_mode).
 		if ( '' === $mode || false === $mode ) {
 			$reg_ids_empty = wi_campaign_registration_page_ids_for_url_inference( $campaign_id );
-			if ( ! wi_campaign_treated_as_modern_gb( $campaign_id ) && wi_campaign_reg_paths_look_like_classic_wi_numbered_set( $reg_ids_empty ) ) {
+			if ( ! wi_campaign_treated_as_modern_gb( $campaign_id, $persist ) && wi_campaign_reg_paths_look_like_classic_wi_numbered_set( $reg_ids_empty ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'legacy';
 				return 'legacy';
 			}
-			if ( wi_campaign_url_structure_suggests_legacy( $campaign_id ) ) {
+			if ( wi_campaign_url_structure_suggests_legacy( $campaign_id, $persist ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'legacy';
 				return 'legacy';
 			}
-			if ( wi_campaign_url_structure_suggests_gutenberg( $campaign_id ) ) {
+			if ( wi_campaign_url_structure_suggests_gutenberg( $campaign_id, $persist ) ) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'gutenberg';
 				return 'gutenberg';
 			}
@@ -986,7 +1133,7 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 			if (
 				! wi_campaign_custom_registration_pages_empty( $campaign_id )
 				&& function_exists( 'wi_get_campaign_type' )
-				&& 'gb' === wi_get_campaign_type( $campaign_id )
+				&& 'gb' === wi_get_campaign_type( $campaign_id, $persist )
 			) {
 				$wi_page_mode_request_cache[ $campaign_id ] = 'gutenberg';
 				return 'gutenberg';
@@ -1162,6 +1309,11 @@ if ( ! function_exists( 'wi_render_registration' ) ) {
 		$legacy_template_number = is_string( $legacy_template_number ) ? $legacy_template_number : '01';
 
 		extract( $scope, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
+
+		// HC off for this campaign: never include the legacy registration body (tpl-01/02/03).
+		if ( function_exists( 'wi_hc_legacy_blocked' ) && wi_hc_legacy_blocked( $webinar_id ) ) {
+			return;
+		}
 
 		$_wi_render_mode = wi_get_page_mode_for_post( (int) get_the_ID(), $webinar_id );
 		if ( function_exists( 'wi_hc_lp_coerce_registration_context_mode' ) ) {

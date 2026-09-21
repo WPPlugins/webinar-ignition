@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="statsDashbord">
 		<div class="statsTitle">
 			<div class="statsTitleIcon">
-				<i class="icon-question-sign icon-2x"></i>
+				<?php echo wi_fa3_icon( 'question-sign', array( 'em' => '28px', 'attrs' => array( 'style' => 'display:block;' ) ) ); ?>
 			</div>
 
 			<div class="statsTitleCopy">
@@ -26,13 +26,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="statsQuestionsTab" style="margin-top: -108px;">
 
 				<div class="questionTabIt questionTabSelected" id="qa-active">
-					<i class="icon-question"></i> <?php esc_html_e( 'Active Questions', 'webinar-ignition' ); ?> <span
+					<?php echo wi_fa3_icon( 'question' ); ?> <?php esc_html_e( 'Active Questions', 'webinar-ignition' ); ?> <span
 							class="labelQA" id="totalQAActive"
 							style='display: none;'><?php echo esc_html( $totalQuestionsActive ); ?></span>
 				</div>
 
 				<div class="questionTabIt" id="qa-done">
-					<i class="icon-check-sign"></i> <?php esc_html_e( 'Answered Questions', 'webinar-ignition' ); ?> <span
+					<?php echo wi_fa3_icon( 'check-sign' ); ?> <?php esc_html_e( 'Answered Questions', 'webinar-ignition' ); ?> <span
 							class="labelQA" id="totalQADone"
 							style='display: none;'><?php echo esc_html( $totalQuestionsDone ); ?></span>
 				</div>
@@ -62,7 +62,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 						<div class="airSwitchLeft">
 							<span class="airSwitchTitle"><?php esc_html_e( 'Live chat status', 'webinar-ignition' ); ?></span>
-							<span class="airSwitchInfo"><?php esc_html_e( 'Read-only. Hosts control chat in the live webinar room — not from the console.', 'webinar-ignition' ); ?></span>
+							<span class="airSwitchInfo"><?php esc_html_e( 'Read-only. Hosts control chat in the live webinar room, not from the console.', 'webinar-ignition' ); ?></span>
 						</div>
 
 						<div class="airSwitchRight">
@@ -87,16 +87,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<div class="airSwitchRight">
 
 						<?php if ( ! $is_support ) : ?>
-							<button type="button" class="small button secondary wi-delete-all-questions" data-scope="active" style="margin-right: 8px;"><i class="icon-trash"></i> <?php esc_html_e( 'Delete all questions', 'webinar-ignition' ); ?></button>
+							<button type="button" class="small button secondary wi-delete-all-questions" data-scope="active" style="margin-right: 8px;"><?php echo wi_fa3_icon( 'trash' ); ?> <?php esc_html_e( 'Delete all questions', 'webinar-ignition' ); ?></button>
 						<?php endif; ?>
 
-						<a href="#" class="small disabled button secondary" style="margin-right: 0px;"><i
-									class="icon-refresh"></i> <?php esc_html_e( 'Questions Will Auto-Update', 'webinar-ignition' ); ?>
+						<a href="#" class="small disabled button secondary" style="margin-right: 0px;"><?php echo wi_fa3_icon( 'refresh' ); ?> <?php esc_html_e( 'Questions Will Auto-Update', 'webinar-ignition' ); ?>
 						</a>
 						<?php if ( ( ! $is_support ) ) : ?>
 							<a target="_blank"
 								href="<?php echo esc_url( $webinar_data->webinar_permalink ) . '?csv_key=' . esc_html( $webinar_data->csv_key ); ?>"
-								class="small button secondary" style="margin-right: 0px;"><i class="icon-file-text"></i>
+								class="small button secondary" style="margin-right: 0px;">
 								CSV</a>
 						<?php endif; ?>
 
@@ -167,8 +166,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 									<div class="questionBlockIcons qbi-remove"
 										qaID="<?php echo esc_attr( $questionsActive->ID ); ?>">
-										<i data-toggle="tooltip" data-placement="top" title="<?php esc_html_e( 'Delete question', 'webinar-ignition' ); ?>"
-											class="icon-remove icon-large"></i>
+										<?php echo wi_fa3_icon(
+											'remove',
+											array(
+												'em' => '1.3333333333333333em',
+												'attrs' => array(
+													'data-toggle' => 'tooltip',
+													'data-placement' => 'top',
+													'title' => esc_html__( 'Delete question', 'webinar-ignition' ),
+												),
+											)
+										); ?>
 									</div>
 
 								<?php endif; ?>
@@ -180,8 +188,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 											title="<?php esc_html_e( 'Respond to attendee question', 'webinar-ignition' ); ?>"
 											data-questionid="<?php echo esc_attr( $questionsActive->ID ); ?>"
 											data-attendee-name="<?php echo esc_attr( $questionsActive->name ); ?>"
-											data-attendee-email="<?php echo esc_attr( $questionsActive->email ); ?>"><i
-													class="icon-comments icon-large"></i></a>
+											data-attendee-email="<?php echo esc_attr( $questionsActive->email ); ?>">												<?php echo wi_fa3_icon(
+													'comments',
+													array(
+														'em' => '1.3333333333333333em',
+														'attrs' => array(
+															'aria-hidden' => 'true',
+														),
+													)
+												); ?></a>
 									</div>
 
 								<?php endif; ?>
@@ -212,7 +227,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 					<div class="airSwitchRight">
 						<?php if ( ! $is_support ) : ?>
-							<button type="button" class="small button secondary wi-delete-all-questions" data-scope="answered" style="margin-right: 0px;"><i class="icon-trash"></i> <?php esc_html_e( 'Delete all questions', 'webinar-ignition' ); ?></button>
+							<button type="button" class="small button secondary wi-delete-all-questions" data-scope="answered" style="margin-right: 0px;"><?php echo wi_fa3_icon( 'trash' ); ?> <?php esc_html_e( 'Delete all questions', 'webinar-ignition' ); ?></button>
 						<?php endif; ?>
 					</div>
 

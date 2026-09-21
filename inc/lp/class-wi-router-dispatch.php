@@ -48,8 +48,11 @@ if ( ! function_exists( 'wi_resolve_render_path' ) ) {
 			}
 		}
 
-		if ( $campaign_id > 0 && function_exists( 'wi_is_hc' ) && wi_is_hc( $campaign_id ) ) {
-			if ( isset( $_GET['thankyou'] ) || isset( $_GET['confirmed'] ) || isset( $_GET['live'] ) || isset( $_GET['webinar'] ) || isset( $_GET['replay'] ) ) {
+		// HC off (WI_ENABLE_HC_LEGACY=false) for an HC campaign: never report an HC path — the
+		// caller falls through to the GB/theme pipeline. GB campaigns are untouched.
+		if ( $campaign_id > 0 && function_exists( 'wi_is_hc' ) && wi_is_hc( $campaign_id )
+			&& ! ( function_exists( 'wi_hc_legacy_blocked' ) && wi_hc_legacy_blocked( $campaign_id ) ) ) {
+			if ( isset( $_GET['thankyou'] ) || isset( $_GET['confirmed'] ) || isset( $_GET['live'] ) || isset( $_GET['webinar'] ) || isset( $_GET['replay'] ) || ( ! empty( $_GET['wi_state'] ) && in_array( sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) ), array( 'live', 'replay', 'thankyou' ), true ) ) ) {
 				$cache[ $key ] = 'hc_funnel';
 				return 'hc_funnel';
 			}

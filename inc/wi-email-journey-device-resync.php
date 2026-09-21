@@ -131,11 +131,18 @@ if ( ! function_exists( 'wi_journey_write_campaign_email_preview_html' ) ) {
 		$webinar_data->footerContent = ( property_exists( $webinar_data, 'show_or_hide_local_email_signup_footer' ) && 'show' === $webinar_data->show_or_hide_local_email_signup_footer && property_exists( $webinar_data, 'local_email_signup_footer' ) ) ? $webinar_data->local_email_signup_footer : '';
 		$email                       = new WI_Emails();
 		$html                        = $email->webinarignition_build_email( $webinar_data );
+		// {CALENDAR:Label} mit beliebigem Label vorab entfernen (Pruefer 2026-09-15): die
+		// Label-Form ist kein literaler Tag, eine reine str_replace-Liste wuerde sie stehen lassen.
+		$html                        = (string) preg_replace( '/\{CALENDAR\s*:\s*[^{}]*\}/u', '', $html );
 		$html                        = str_replace(
-			array( '{FULLNAME}', '{DATE}', '{TITLE}', '{HOST}', '{LINK}' ),
+			array( '{FULLNAME}', '{DATE}', '{DATE_ONLY}', '{TIME}', '{TZ}', '{CALENDAR}', '{TITLE}', '{HOST}', '{LINK}' ),
 			array(
 				'I18n Smoke',
 				$localized_date,
+				$localized_date,
+				'',
+				'',
+				'',
 				isset( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : 'Preview',
 				isset( $webinar_data->webinar_host ) ? $webinar_data->webinar_host : '',
 				'<a href="#">Join live</a>',

@@ -6,7 +6,10 @@ if ( !defined( 'ABSPATH' ) ) {
 // Exit if accessed directly
 ?>
 <!DOCTYPE html>
-<html>
+<html <?php 
+echo WebinarignitionManager::webinarignition_get_chrome_language_attributes();
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself.
+?>>
 <head>
 
 	<!-- META INFO -->
@@ -27,7 +30,7 @@ webinarignition_display( $webinar_data->ty_share_image, '' );
 ?>"/>
 
 	<?php 
-require 'css/webinar_css.php';
+require wi_premium_path( 'inc/lp/css/webinar_css.php' );
 ?>
 
 	<!-- CUSTOM JS -->

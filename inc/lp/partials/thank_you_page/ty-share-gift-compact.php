@@ -39,7 +39,7 @@ if ( ! empty( $webinar_data->ty_share_toggle ) && 'none' !== $webinar_data->ty_s
 			<?php
 			webinarignition_display(
 				$webinar_data->ty_share_intro,
-				_x( '<h4>Know someone who would enjoy this?</h4><p>Share the session — when your host set up a bonus, you will see it here after sharing.</p>', 'user_journey', 'webinar-ignition' )
+				_x( '<h4>Know someone who would enjoy this?</h4><p>Share the session. When your host set up a bonus, you will see it here after sharing.</p>', 'user_journey', 'webinar-ignition' )
 			);
 			?>
 		</div>
@@ -47,7 +47,7 @@ if ( ! empty( $webinar_data->ty_share_toggle ) && 'none' !== $webinar_data->ty_s
 			<?php
 			webinarignition_display(
 				$webinar_data->ty_share_reveal,
-				_x( '<h4>Thank you for sharing</h4><p>Here is your bonus from your host. Enjoy — and we will see you at the session.</p>', 'user_journey', 'webinar-ignition' )
+				_x( '<h4>Thank you for sharing</h4><p>Here is your bonus from your host. Enjoy. And we will see you at the session.</p>', 'user_journey', 'webinar-ignition' )
 			);
 			?>
 		</div>

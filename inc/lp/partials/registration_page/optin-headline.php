@@ -17,10 +17,8 @@ $input_get = [
 		<?php
 		$_wi_part_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( (string) $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
 		switch_to_locale( $_wi_part_locale );
-		unload_textdomain( 'webinar-ignition' );
-		$_wi_part_mo = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_mofile_for_locale( $_wi_part_locale ) : WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $_wi_part_locale . '.mo';
-		if ( $_wi_part_mo && is_readable( $_wi_part_mo ) ) {
-			load_textdomain( 'webinar-ignition', $_wi_part_mo );
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $_wi_part_locale );
 		}
 		ob_start();
 
@@ -37,7 +35,7 @@ $input_get = [
 			?>
 			<div class="optinHeadline2 wiOptinHeadline2"><?php echo esc_html_x( 'Payment received', 'user_journey', 'webinar-ignition' ); ?></div>
 			<p>
-				<?php echo esc_html_x( 'One more step — fill in the form below to complete your registration.', 'user_journey', 'webinar-ignition' ); ?>
+				<?php echo esc_html_x( 'One more step. Fill in the form below to complete your registration.', 'user_journey', 'webinar-ignition' ); ?>
 			</p>
 			<?php
 		}

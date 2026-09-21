@@ -181,7 +181,8 @@ function wi_parse_embed_language_streams_from_post( $post_input ) {
 
 	return array(
 		'enabled' => $enabled && count( $streams ) >= $wi_embed_min,
-		'streams' => $enabled ? $streams : array(),
+		// Keep filled streams even when the live switcher checkbox is off.
+		'streams' => $streams,
 	);
 }
 
@@ -218,26 +219,18 @@ function wi_render_embed_language_live_video( $webinar_data ) {
 		);
 	}
 
-	static $wi_embed_lang_footer_registered = false;
-	if ( ! $wi_embed_lang_footer_registered ) {
-		$wi_embed_lang_footer_registered = true;
-		$config_json = wp_json_encode(
-			array(
-				'streams'       => $config,
-				'defaultSrc'    => $default['iframe_src'],
-				'defaultIndex'  => $default_index,
-				'iframeAllow'   => wi_embed_iframe_allow_permissions(),
-			)
-		);
-		add_action(
-			'wp_footer',
-			static function () use ( $config_json ) {
-				echo '<script id="wi-embed-lang-config">window.WI_EMBED_LANG=' . $config_json . ';</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				echo '<script id="wi-embed-lang-init">(function(){var cfg=window.WI_EMBED_LANG||{};var streams=Array.isArray(cfg.streams)?cfg.streams:[];if(streams.length<2){return;}var player=document.querySelector(".wi-embed-lang-player");var iframe=document.getElementById("wi-embed-lang-iframe");if(!player||!iframe){return;}var root=document.querySelector(".wi-embed-lang-switch");var activeIndex=typeof cfg.defaultIndex==="number"?cfg.defaultIndex:0;if(activeIndex<0||activeIndex>=streams.length){activeIndex=0;}function setActiveIndex(idx){activeIndex=idx;document.querySelectorAll(".wi-embed-lang-switch [data-wi-embed-lang-index]").forEach(function(btn){var i=parseInt(btn.getAttribute("data-wi-embed-lang-index"),10);var on=i===activeIndex;btn.classList.toggle("is-active",on);btn.setAttribute("aria-pressed",on?"true":"false");});}function resolveSrc(idx,btn){if(btn){var ds=btn.getAttribute("data-wi-embed-lang-src");if(ds){return ds;}}var stream=streams[idx];return stream&&stream.src?stream.src:"";}function applyIframeSrc(src){if(!src){return;}var current=document.getElementById("wi-embed-lang-iframe");if(!current){return;}if(current.src===src){return;}var next=document.createElement("iframe");next.id="wi-embed-lang-iframe";next.width="100%";next.height="100%";next.setAttribute("src",src);next.setAttribute("allow",cfg.iframeAllow||"autoplay; encrypted-media; fullscreen");next.setAttribute("referrerpolicy","strict-origin-when-cross-origin");next.setAttribute("title",current.getAttribute("title")||"Live video");current.parentNode.replaceChild(next,current);iframe=next;}function switchToIndex(idx,btn){var src=resolveSrc(idx,btn);if(!src){return;}applyIframeSrc(src);setActiveIndex(idx);if(typeof window.setVideoRatio==="function"){window.setVideoRatio();}}setActiveIndex(activeIndex);(root||document).addEventListener("click",function(ev){var btn=ev.target.closest?ev.target.closest("[data-wi-embed-lang-index]"):null;if(!btn||!root||!root.contains(btn)){return;}ev.preventDefault();var index=parseInt(btn.getAttribute("data-wi-embed-lang-index"),10);if(isNaN(index)){return;}switchToIndex(index,btn);});})();</script>' . "\n";
-			},
-			5
-		);
-	}
+	$config_json = wp_json_encode(
+		array(
+			'streams'      => $config,
+			'defaultSrc'   => $default['iframe_src'],
+			'defaultIndex' => $default_index,
+			'iframeAllow'  => wi_embed_iframe_allow_permissions(),
+			'webinarId'    => isset( $webinar_data->id ) ? (int) $webinar_data->id : 0,
+		)
+	);
+
+	// Enqueue outside video HTML buffer — inline scripts inside #vidBox get HTML-escaped on this stack.
+	wi_embed_language_streams_enqueue_scripts( $config_json );
 
 	echo '<div class="wi-embed-lang-wrap wi-embed-lang-has-overlay">';
 	echo '<div class="wi-embed-lang-player">';
@@ -258,6 +251,59 @@ function wi_render_embed_language_live_video( $webinar_data ) {
 	echo '</div>';
 
 	return true;
+}
+
+/**
+ * Enqueue WI_EMBED_LANG config + click handler once (footer via WP script API).
+ *
+ * @param string $config_json JSON for window.WI_EMBED_LANG.
+ * @return void
+ */
+function wi_embed_language_streams_enqueue_scripts( $config_json ) {
+	static $wi_embed_lang_scripts_queued = false;
+	if ( $wi_embed_lang_scripts_queued ) {
+		return;
+	}
+	$wi_embed_lang_scripts_queued = true;
+
+	// #A1213: Persist language choice in localStorage (same pattern as 100ms #A1077).
+	$js = 'window.WI_EMBED_LANG=' . $config_json . ';'
+		. '(function(){var cfg=window.WI_EMBED_LANG||{};var streams=Array.isArray(cfg.streams)?cfg.streams:[];'
+		. 'if(!(streams.length>=2)){return;}if(window.__wiEmbedLangInit){return;}window.__wiEmbedLangInit=true;'
+		. 'function storageKey(){return "wi_embed_lang_"+(cfg.webinarId||"0");}'
+		. 'function persistSelection(index){try{var s=streams[index];if(!s){return;}localStorage.setItem(storageKey(),JSON.stringify({label:s.label||"",src:s.src||"",index:index}));}catch(e){}}'
+		. 'function restoreIndex(){try{var raw=localStorage.getItem(storageKey());if(!raw){return -1;}var data=JSON.parse(raw);if(!data){return -1;}var i;for(i=0;i<streams.length;i++){if(data.src&&streams[i]&&streams[i].src===data.src){return i;}}for(i=0;i<streams.length;i++){if(data.label&&streams[i]&&streams[i].label===data.label){return i;}}if(typeof data.index==="number"&&data.index>=0&&data.index<streams.length){return data.index;}}catch(e){}return -1;}'
+		. 'var activeIndex=typeof cfg.defaultIndex==="number"?cfg.defaultIndex:0;'
+		. 'if(!(activeIndex>=0)||!(activeIndex<streams.length)){activeIndex=0;}'
+		. 'var restored=restoreIndex();if(restored>=0){activeIndex=restored;}'
+		. 'function setActiveIndex(idx){activeIndex=idx;document.querySelectorAll(".wi-embed-lang-switch [data-wi-embed-lang-index]").forEach(function(btn){var i=parseInt(btn.getAttribute("data-wi-embed-lang-index"),10);var on=i===activeIndex;btn.classList.toggle("is-active",on);btn.setAttribute("aria-pressed",on?"true":"false");});}'
+		. 'function resolveSrc(idx,btn){if(btn){var ds=btn.getAttribute("data-wi-embed-lang-src");if(ds){return ds;}}var stream=streams[idx];return stream&&stream.src?stream.src:"";}'
+		. 'function applyIframeSrc(src){if(!src){return;}var current=document.getElementById("wi-embed-lang-iframe");if(!current||!current.parentNode){return;}if(current.src===src){return;}var next=document.createElement("iframe");next.id="wi-embed-lang-iframe";next.width="100%";next.height="100%";next.setAttribute("src",src);next.setAttribute("allow",cfg.iframeAllow||"autoplay; encrypted-media; fullscreen");next.setAttribute("referrerpolicy","strict-origin-when-cross-origin");next.setAttribute("title",current.getAttribute("title")||"Live video");current.parentNode.replaceChild(next,current);}'
+		. 'function switchToIndex(idx,btn){var src=resolveSrc(idx,btn);if(!src){return;}applyIframeSrc(src);setActiveIndex(idx);persistSelection(idx);if(typeof window.setVideoRatio==="function"){window.setVideoRatio();}}'
+		. 'setActiveIndex(activeIndex);'
+		. 'var initSrc=resolveSrc(activeIndex,null);if(initSrc){applyIframeSrc(initSrc);}'
+		. 'document.addEventListener("click",function(ev){var btn=ev.target&&ev.target.closest?ev.target.closest("[data-wi-embed-lang-index]"):null;if(!btn){return;}var root=document.querySelector(".wi-embed-lang-switch");if(!root||!root.contains(btn)){return;}ev.preventDefault();var index=parseInt(btn.getAttribute("data-wi-embed-lang-index"),10);if(isNaN(index)){return;}switchToIndex(index,btn);});'
+		// #A1219: idle-fade CSS pauses on :hover/:focus-within; touch briefly forces full opacity then lets it fade again.
+		. 'document.addEventListener("touchstart",function(ev){var sw=ev.target&&ev.target.closest?ev.target.closest(".wi-embed-lang-switch"):null;if(!sw){return;}sw.classList.add("wi-lang-switch-touch-active");clearTimeout(sw.__wiLangFadeTimer);sw.__wiLangFadeTimer=setTimeout(function(){sw.classList.remove("wi-lang-switch-touch-active");},3000);},{passive:true});'
+		. '})();';
+
+	$ver = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : null;
+
+	if ( did_action( 'wp_print_footer_scripts' ) || did_action( 'wp_footer' ) ) {
+		// Too late for enqueue; print on shutdown so we are outside the video HTML buffer.
+		add_action(
+			'shutdown',
+			static function () use ( $js ) {
+				echo '<script id="wi-embed-lang-init">' . $js . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			},
+			0
+		);
+		return;
+	}
+
+	wp_register_script( 'wi-embed-lang', false, array(), $ver, true );
+	wp_enqueue_script( 'wi-embed-lang' );
+	wp_add_inline_script( 'wi-embed-lang', $js );
 }
 
 /**

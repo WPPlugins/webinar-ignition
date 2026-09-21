@@ -121,6 +121,12 @@ class WI_Bot_Defense {
 			return;
 		}
 		self::$blocked = true;
+		if ( function_exists( 'batcache_cancel' ) ) {
+			batcache_cancel();
+		}
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 			$ua  = isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( (string) $_SERVER['HTTP_USER_AGENT'], 0, 150 ) : '';
 			$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';

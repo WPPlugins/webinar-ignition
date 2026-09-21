@@ -2,8 +2,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 switch_to_locale( $webinar_data->webinar_lang );
-unload_textdomain( 'webinar-ignition' );
-load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 /**
  * @var $webinar_data
  * @var $assets
@@ -120,8 +119,7 @@ style="text-align: center;">
 	if ( 'video' === $webinar_data->ty_cta_type || ! empty( $video_source ) ) {
 		if ( ! empty( $video_source ) ) {
 			$is_preview = WebinarignitionManager::webinarignition_url_is_preview_page();
-			wp_enqueue_style( 'webinarignition_video_css' );
-			wp_enqueue_script( 'webinarignition_video_js' );
+			wp_enqueue_script( 'wi-cta-video-native', WEBINARIGNITION_URL . 'assets/wi-cta-video-native.js', array(), wi_asset_version( 'assets/wi-cta-video-native.js' ), true );
 			?>
 			<style>
 				#wi_ctaVideo {
@@ -204,10 +202,8 @@ style="text-align: center;">
 			<div id="wi_ctaVideo">
 				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerUnmute"><?php echo esc_html( apply_filters( 'wi_cta_video_unmute_text', _x('Audio On', 'user_journey', 'webinar-ignition') ) ); ?></button>
 				<button type="button" class="<?php echo esc_attr( $wi_ty_vid_btn_class ); ?> wi_videoPlayerReplay" style="display:none;"><?php echo esc_html( _x('Play again', 'user_journey', 'webinar-ignition') ); ?></button>
-				<button class="wi_videoPlayerMute"><img src="<?php echo esc_url( $assets . 'images/mute.svg' ); ?>" /></button>
-				<video id="wi_ctaVideoPlayer" class="video-js vjs-default-skin wi_videoPlayer" disablePictureInPicture oncontextmenu="return false;">
-					<source src="<?php echo esc_url( $video_source ); ?>" type='video/mp4'/>
-				</video>
+				<button class="wi_videoPlayerMute"><img src="<?php echo esc_url( $assets . 'images/mute.svg' ); ?>" data-no-lazy="1" class="skip-lazy no-lazy" loading="eager" alt="" /></button>
+				<video id="wi_ctaVideoPlayer" class="wi_videoPlayer skip-lazy no-lazy" autoplay muted playsinline preload="auto" disablePictureInPicture oncontextmenu="return false;" data-wi-cta-url="<?php echo esc_url( $video_source ); ?>" data-no-lazy="1" loading="eager" src="<?php echo esc_url( $video_source ); ?>" type="video/mp4"></video>
 			</div>
 			<?php
 		} else {
@@ -221,10 +217,17 @@ style="text-align: center;">
 			) {
 				$wi_ty_embed = (string) $webinar_data->lp_cta_video_code;
 			}
-			webinarignition_display(
-				do_shortcode( $wi_ty_embed ),
-				'<img src="' . $assets . 'images/novideo.png" />'
-			);
+			if ( function_exists( 'webinarignition_print_cta_embed_html' ) ) {
+				webinarignition_print_cta_embed_html(
+					do_shortcode( $wi_ty_embed ),
+					$assets . 'images/novideo.png'
+				);
+			} else {
+				webinarignition_display(
+					do_shortcode( $wi_ty_embed ),
+					'<img src="' . $assets . 'images/novideo.png" />'
+				);
+			}
 		}//end if
 		?>
 		<div class="wi_ty_cta_message_below">

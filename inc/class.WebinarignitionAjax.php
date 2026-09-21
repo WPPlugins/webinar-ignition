@@ -40,7 +40,18 @@ class WebinarignitionAjax {
         if ( !empty( $secure_access_webinar_blacklisted ) ) {
             foreach ( $secure_access_webinar_blacklisted as $blacklisted ) {
                 $blacklisted = trim( $blacklisted );
-                if ( false !== strpos( $email, $blacklisted ) ) {
+                // #case-insensitive (2026-09-13): an email address is the same address no
+                // matter how it is cased. The host writes "John@Example.com", the
+                // participant types "john@example.com" — with a case-sensitive strpos the
+                // blacklist missed it. Compare case-insensitively (stripos); the stored
+                // original value is never changed by this.
+                // An empty entry (a stray comma in the list) is skipped: strpos/stripos on
+                // an empty needle matches EVERY address and would otherwise lock out (or
+                // wrongly admit) everyone.
+                if ( '' === $blacklisted ) {
+                    continue;
+                }
+                if ( false !== stripos( $email, $blacklisted ) ) {
                     self::error_response( array(
                         'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'You are not authorized to register for the event.', 'webinar-ignition' ),
                     ) );
@@ -55,7 +66,13 @@ class WebinarignitionAjax {
         if ( !empty( $secure_access_webinar_whitelisted ) ) {
             foreach ( $secure_access_webinar_whitelisted as $whitelisted ) {
                 $whitelisted = trim( $whitelisted );
-                if ( false !== strpos( $email, $whitelisted ) ) {
+                // Same case-insensitive rule as the blacklist above. An empty entry is
+                // skipped for the same reason: it would match every address and silently
+                // turn the whitelist into "everyone is allowed".
+                if ( '' === $whitelisted ) {
+                    continue;
+                }
+                if ( false !== stripos( $email, $whitelisted ) ) {
                     $is_whitelisted = true;
                     break;
                 }
@@ -803,7 +820,8 @@ class WebinarignitionAjax {
             if ( class_exists( 'WebinarignitionManager' ) ) {
                 $mo_file = WebinarignitionManager::webinarignition_get_mofile_for_locale( determine_locale() );
                 if ( '' !== $mo_file ) {
-                    unload_textdomain( 'webinar-ignition', true );
+                    // Unreloadable on purpose — see WebinarignitionManager::webinarignition_set_locale().
+                    unload_textdomain( 'webinar-ignition' );
                     load_textdomain( 'webinar-ignition', $mo_file );
                 }
             }
@@ -982,7 +1000,6 @@ add_action( 'wp_ajax_webinarignition_track_is_live', array('WebinarignitionAjax'
 add_action( 'wp_ajax_nopriv_webinarignition_tracking_tags', array('WebinarignitionAjax', 'webinarignition_tracking_tags') );
 add_action( 'wp_ajax_webinarignition_tracking_tags', array('WebinarignitionAjax', 'webinarignition_tracking_tags') );
 add_action( 'wp_ajax_nopriv_webinarignition_save_reg_date', array('WebinarignitionAjax', 'webinarignition_save_reg_date') );
-add_action( 'wp_ajax_webinarignition_webinarignition_save_reg_date', array('WebinarignitionAjax', 'save_reg_date') );
 add_action( 'wp_ajax_wi_track_self_hosted_videos_time', array('WebinarignitionAjax', 'webinarignition_track_video_time') );
 add_action( 'wp_ajax_nopriv_wi_track_self_hosted_videos_time', array('WebinarignitionAjax', 'webinarignition_track_video_time') );
 add_action( 'wp_ajax_wi_track_embeded_videos_time', array('WebinarignitionAjax', 'webinarignition_track_video_time_iframe') );

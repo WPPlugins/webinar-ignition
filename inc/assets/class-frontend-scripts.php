@@ -39,24 +39,23 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 10,
                 2
             );
+            add_filter(
+                'script_loader_tag',
+                array(self::$instance, 'add_data_cfasync_tag'),
+                10,
+                2
+            );
             // add_filter('tiny_mce_before_init', array( self::$instance, 'tiny_mce_before_init_frontend' ) );
             return self::$instance;
         }
 
         function add_data_jetpack_boost_tag( $src, $handle ) {
-            if ( function_exists( 'wi_is_wi_participant_page' ) && wi_is_wi_participant_page() ) {
-                $no_optimize_handles = array(
-                    'jquery',
-                    'jquery-core',
-                    'moment',
-                    'webinarignition_luxon_js',
-                    'wi_evergreen_dates_js',
-                    'webinarignition_registration_js',
-                    'webinarignition_frontend_js',
-                    'webinarignition_after_footer_js',
-                    'webinarignition_countdown_js',
-                    'webinarignition-frontend'
-                );
+            if ( function_exists( 'wi_needs_participant_js_protection' ) && wi_needs_participant_js_protection() ) {
+                // All WI participant handles keep their load order + timing. data-no-optimize /
+                // data-no-defer is honored by WP Rocket, LiteSpeed, Autoptimize, Perfmatters,
+                // FlyingPress. The list is the same registry-derived union that feeds the Jetpack
+                // Boost exclusions in wi-cache-compat.php — no handle can be forgotten again.
+                $no_optimize_handles = ( function_exists( 'wi_participant_js_handles' ) ? wi_participant_js_handles() : array() );
                 if ( in_array( $handle, $no_optimize_handles, true ) && false === strpos( $src, ' data-no-optimize=' ) ) {
                     return str_replace( ' src', ' data-no-optimize="1" data-no-defer="1" src', $src );
                 }
@@ -74,6 +73,25 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 return $src;
             }
             return str_replace( ' src', ' data-jetpack-boost="ignore" src', $src );
+        }
+
+        /**
+         * Mark every WI-namespaced script with data-cfasync="false" so Cloudflare
+         * Rocket Loader never reorders/defer it. Generic prefix rule — no hand list.
+         *
+         * @param string $tag    The full <script> tag.
+         * @param string $handle The script handle.
+         * @return string
+         */
+        function add_data_cfasync_tag( $tag, $handle ) {
+            $handle = (string) $handle;
+            if ( 0 !== strpos( $handle, 'webinarignition' ) && 0 !== strpos( $handle, 'wi_' ) && 0 !== strpos( $handle, 'wi-' ) ) {
+                return $tag;
+            }
+            if ( false !== strpos( $tag, ' data-cfasync=' ) ) {
+                return $tag;
+            }
+            return str_replace( ' src', ' data-cfasync="false" src', $tag );
         }
 
         public function scripts() {
@@ -157,6 +175,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'live_room_chat_toggle'                => esc_html__( 'Room chat', 'webinar-ignition' ),
                     'live_room_chat_on'                    => esc_html__( 'Chat: on', 'webinar-ignition' ),
                     'live_room_chat_off'                   => esc_html__( 'Chat: off', 'webinar-ignition' ),
+                    'hide_offer'                           => esc_html__( 'Hide offer', 'webinar-ignition' ),
+                    'show_offer'                           => esc_html__( 'Show offer', 'webinar-ignition' ),
                     'master_switch_status_saved'           => esc_html__( 'Status updated and saved', 'webinar-ignition' ),
                     'webinar_status'                       => esc_html__( 'Webinar status', 'webinar-ignition' ),
                     'statusCountdown'                      => esc_html__( 'Countdown', 'webinar-ignition' ),
@@ -181,7 +201,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'relay_last_questions'                 => esc_html__( 'Last Q&A tick sent to Node (this site)', 'webinar-ignition' ),
                     'relay_last_cta'                       => esc_html__( 'Last CTA notify sent to Node (this site)', 'webinar-ignition' ),
                     'relay_last_inbound'                   => esc_html__( 'Last push received in this tab', 'webinar-ignition' ),
-                    'relay_third_party_off'                => esc_html__( 'Third-party relay disabled — WordPress polling only.', 'webinar-ignition' ),
+                    'relay_third_party_off'                => esc_html__( 'Third-party relay disabled: WordPress polling only.', 'webinar-ignition' ),
                     'relay_socket_active'                  => esc_html__( 'Socket active', 'webinar-ignition' ),
                     'relay_polling'                        => esc_html__( 'Polling (no socket)', 'webinar-ignition' ),
                     'relay_disconnected'                   => esc_html__( 'Disconnected', 'webinar-ignition' ),
@@ -192,6 +212,19 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'relay_state_ok'                       => esc_html__( 'Node relay active', 'webinar-ignition' ),
                     'relay_state_bad'                      => esc_html__( 'Node relay problem', 'webinar-ignition' ),
                     'tz_label'                             => esc_html__( 'TZ:', 'webinar-ignition' ),
+                    'error_saving_ctas'                    => esc_html__( 'Error saving CTAs', 'webinar-ignition' ),
+                    'delete_cta_confirm'                   => esc_html__( 'Are you sure you want to delete this CTA?', 'webinar-ignition' ),
+                    'import_failed_csv'                    => esc_html__( 'Import failed. Please try again or check the CSV format.', 'webinar-ignition' ),
+                    'csv_map_skip'                         => esc_html_x( '— do not import —', 'admin_ui', 'webinar-ignition' ),
+                    'csv_map_preview'                      => esc_html_x( 'Values from your file', 'admin_ui', 'webinar-ignition' ),
+                    'csv_map_required'                     => esc_html_x( 'required', 'admin_ui', 'webinar-ignition' ),
+                    'csv_tz_headline'                      => esc_html_x( 'Your file does not bring a timezone for everyone.', 'admin_marketing', 'webinar-ignition' ),
+                    'csv_tz_detail'                        => esc_html_x( '%1$d contacts would get %2$s, the timezone of this webinar.', 'admin_marketing', 'webinar-ignition' ),
+                    'csv_tz_mismatch'                      => esc_html_x( 'You run this webinar in %1$s, so your audience is most likely in %2$s — %3$d hours away. Leave it as it is and every reminder mail tells them the wrong time.', 'admin_marketing', 'webinar-ignition' ),
+                    'csv_tz_recommended'                   => esc_html_x( 'recommended', 'admin_marketing', 'webinar-ignition' ),
+                    'csv_tz_opt_language'                  => esc_html_x( 'matches the webinar language', 'admin_marketing', 'webinar-ignition' ),
+                    'csv_tz_opt_webinar'                   => esc_html_x( 'timezone of this webinar', 'admin_ui', 'webinar-ignition' ),
+                    'csv_tz_opt_other'                     => esc_html_x( 'Choose another timezone', 'admin_ui', 'webinar-ignition' ),
                 ),
                 'assets'       => array(
                     'watermark' => esc_url( WEBINARIGNITION_URL . 'images/watermark-webinar.png' ),
@@ -201,9 +234,24 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             );
             $show_advance_iframe_message = true;
             $localizeable_data['show_advance_iframe_message'] = $show_advance_iframe_message;
-            $needs_wp_editor_stack = !$this->wi_minimal_sc_bundle && isset( $_GET['console'] );
+            // Host-only control strings (chat toggle, master switch, 100ms room switcher) in the
+            // WP user locale; the participant strings above stay in the campaign language (§35).
+            if ( is_user_logged_in() && function_exists( 'wi_get_room_host_control_translations' ) ) {
+                $localizeable_data['hostTranslations'] = wi_get_room_host_control_translations();
+            }
+            // #A2134: the console has its own address now (/wi-console/<id>/); ?console only exists
+            // on the legacy URL. wi_console_is_request() knows both, so every console gate in this
+            // method reads this one variable instead of the raw query parameter.
+            $wi_is_console = ( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) );
+            $needs_wp_editor_stack = !$this->wi_minimal_sc_bundle && $wi_is_console;
             $should_load_live_cta_frontend = false;
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
+            // #A2134: the pretty console URL carries wi_console_id, not webinar_id, and it is no
+            // singular page — without this the console localised an empty campaign and the CSV
+            // mapping table rendered without any fields to map.
+            if ( $webinar_id < 1 && $wi_is_console && function_exists( 'wi_console_resolve_request' ) ) {
+                $webinar_id = (int) wi_console_resolve_request();
+            }
             if ( $webinar_id < 1 && is_singular( 'page' ) && function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ) {
                 $webinar_id = (int) wi_ty_resolve_campaign_id_for_post( (int) get_queried_object_id() );
             }
@@ -310,8 +358,10 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['webinar_map_fields'] = $export_map_fields;
             if ( $webinar ) {
                 $webinar_record = WebinarignitionManager::webinarignition_get_webinar_record_by_id( $webinar_id );
-                $localizeable_data['webinar_record'] = $webinar_record;
-                $localizeable_data['webinar'] = $webinar;
+                // #AS: this record goes into window.WEBINARIGNITION on every public page — the
+                // host's agent conversation and the provider secrets must not travel with it.
+                $localizeable_data['webinar_record'] = ( function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar_record ) : $webinar_record );
+                $localizeable_data['webinar'] = ( function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar ) : $webinar );
                 $localizeable_data['webinar_type'] = ( webinarignition_is_auto( $webinar ) ? 'evergreen' : 'live' );
                 $localizeable_data['lid'] = webinarignition_getLid( $webinar_id );
                 // Leads to order id.
@@ -356,7 +406,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             // 		WEBINARIGNITION_VERSION
             // 	);
             // }
-            if ( $webinar && property_exists( $webinar, 'webinar_date' ) && !webinarignition_is_auto( $webinar ) && isset( $webinar->paid_status ) && 'paid' === $webinar->paid_status ) {
+            if ( $webinar && property_exists( $webinar, 'webinar_date' ) && !webinarignition_is_auto( $webinar ) && isset( $webinar->paid_status ) && 'paid' === $webinar->paid_status && !empty( $webinar->paid_code ) ) {
                 $localizeable_data['paid_code'] = array(
                     'code' => $webinar->paid_code,
                 );
@@ -371,9 +421,11 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $is_user_registered = $webinar && Webinar_Ignition_Helper::webinarignition_is_user_registered_on_this_webinar( $webinar->id, $lead_id ) || is_user_logged_in();
             $is_webinar_page = get_query_var( 'webinarignition_page' ) === 'webinar';
             $is_alt_webinar_page = isset( $webinarignition_page ) && 'webinar' === $webinarignition_page;
-            $is_console_url = isset( $_GET['console'] );
-            $is_live_watch_url = (isset( $_GET['webinar'] ) || isset( $_GET['live'] )) && isset( $_GET['lid'] );
-            $should_load_live_cta_frontend = $is_live_watch_url && !($is_webinar_page || $is_alt_webinar_page) && (isset( $_GET['preview'] ) || isset( $_GET['watch_type'] ));
+            $is_console_url = $wi_is_console;
+            $_wi_state_room = function_exists( 'wi_request_surface_state_from_query' ) && in_array( wi_request_surface_state_from_query(), array('live', 'replay'), true );
+            $is_live_watch_url = $_wi_state_room || (isset( $_GET['webinar'] ) || isset( $_GET['live'] )) && isset( $_GET['lid'] );
+            // WI_LEGACY_ROOM_QUERY
+            $should_load_live_cta_frontend = $is_live_watch_url && !($is_webinar_page || $is_alt_webinar_page) && (isset( $_GET['preview'] ) || isset( $_GET['watch_type'] ) || $_wi_state_room);
             if ( function_exists( 'wi_is_ty_wait_on_live_deep_link' ) && wi_is_ty_wait_on_live_deep_link( $webinar ) ) {
                 $should_load_live_cta_frontend = false;
             }
@@ -387,18 +439,21 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $localizeable_data['is_webinar_page'] = $is_webinar_page;
             $localizeable_data['is_alt_webinar_page'] = $is_alt_webinar_page;
             if ( $should_load_live_cta_frontend && $webinar && !empty( $webinar->id ) ) {
+                if ( function_exists( 'webinarignition_master_switch_realtime_data' ) ) {
+                    $localizeable_data = array_merge( $localizeable_data, webinarignition_master_switch_realtime_data( $webinar, $lead_id, 'webinar' ) );
+                }
+                if ( function_exists( 'wi_room_replay_has_video' ) ) {
+                    $localizeable_data['replay_available'] = ( wi_room_replay_has_video( $webinar ) ? 1 : 0 );
+                }
                 if ( function_exists( 'wi_get_live_cta_inline_seed_for_lead' ) ) {
                     $localizeable_data = array_merge( $localizeable_data, wi_get_live_cta_inline_seed_for_lead( $webinar, $lead_id, null ) );
                 }
                 if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_published_pages' ) ) {
                     $fabs = array();
-                    if ( current_user_can( 'edit_theme_options' ) && class_exists( 'WebinarIgnition_Theme_Manager' ) ) {
-                        $fabs['styles_url'] = WebinarIgnition_Theme_Manager::get_wi_site_editor_styles_url();
-                        $fabs['styles_label'] = __( 'Edit colours (Site Editor → Styles)', 'webinar-ignition' );
-                    }
-                    if ( current_user_can( 'manage_options' ) ) {
-                        $fabs['settings_url'] = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar->id ) );
-                        $fabs['settings_label'] = __( 'Webinar settings', 'webinar-ignition' );
+                    // One source for the FAB row — this block used to rebuild
+                    // wi_get_live_admin_fab_localize() inline and drifted from it.
+                    if ( function_exists( 'wi_get_live_admin_fab_localize' ) ) {
+                        $fabs = wi_get_live_admin_fab_localize( $webinar );
                     }
                     if ( !empty( $fabs ) ) {
                         $localizeable_data['wi_live_admin_fabs'] = $fabs;
@@ -417,11 +472,13 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( $needs_wp_editor_stack ) {
                 wp_enqueue_editor();
             }
-            if ( !$this->wi_minimal_sc_bundle && isset( $_GET['console'] ) ) {
+            if ( !$this->wi_minimal_sc_bundle && $is_console_url ) {
                 wp_enqueue_script(
                     'webinarignition-admin-dashboard',
                     WEBINARIGNITION_URL . 'assets/webinarignition-admin-dashboard.js',
-                    array('jquery', 'webinarignition_tz_js'),
+                    // #WP-WAY: webinarignition_tz_js (jstimezonedetect) entfernt — das Dashboard
+                    // ermittelt die Zeitzone über Intl.DateTimeFormat (kein jstz-Global mehr).
+                    array('jquery'),
                     WEBINARIGNITION_VERSION,
                     array(
                         'in_footer' => true,
@@ -444,6 +501,15 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'webinarignition-frontend',
                 WEBINARIGNITION_URL . 'assets/webinarignition-frontend.js',
                 $frontend_dependencies,
+                WEBINARIGNITION_VERSION,
+                true
+            );
+            // 2026-09-19: contrast guard for builder/theme surfaces the server role system cannot
+            // reach (late JS paint). Vanilla, no jQuery dep, only rewrites below-AA text colours.
+            wp_register_script(
+                'wi-contrast-guard',
+                WEBINARIGNITION_URL . 'assets/wi-contrast-guard.js',
+                array(),
                 WEBINARIGNITION_VERSION,
                 true
             );
@@ -478,174 +544,30 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             // Add custom dropdown items for live CTA manager
             $custom_dropdown_items = array();
             // Check if we're in console mode and have webinar data
-            if ( isset( $_GET['console'] ) ) {
+            if ( $wi_is_console ) {
                 $webinar_id = absint( get_query_var( 'webinar_id' ) );
+                // #A2134: same reason as above — the pretty console URL carries wi_console_id.
+                if ( $webinar_id < 1 && function_exists( 'wi_console_resolve_request' ) ) {
+                    $webinar_id = (int) wi_console_resolve_request();
+                }
                 $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
                 if ( $webinar && isset( $webinar->ar_fields_order ) ) {
-                    $custom_dropdown_items = array(
-                        array(
-                            'text'  => 'Webinar join button',
-                            'value' => '{LINK}',
-                        ),
-                        array(
-                            'text'  => 'Join button (custom label)',
-                            'value' => '{LINK:Join now}',
-                        ),
-                        array(
-                            'text'  => 'Webinar URL',
-                            'value' => '{WEBINARURL}',
-                        ),
-                        array(
-                            'text'  => 'Webinar Description',
-                            'value' => '{WEBINARDESC}',
-                        ),
-                        array(
-                            'text'  => 'Date',
-                            'value' => '{DATE}',
-                        ),
-                        array(
-                            'text'  => 'Title',
-                            'value' => '{TITLE}',
-                        ),
-                        array(
-                            'text'  => 'Host',
-                            'value' => '{HOST}',
-                        ),
-                        array(
-                            'text'  => 'Full Name',
-                            'value' => '{FULLNAME}',
-                        )
-                    );
-                    foreach ( $webinar->ar_fields_order as $_field ) {
-                        switch ( $_field ) {
-                            case 'ar_name':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'First Name',
-                                    'value' => '{FIRSTNAME}',
-                                );
-                                break;
-                            case 'ar_lname':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Last Name',
-                                    'value' => '{LASTNAME}',
-                                );
-                                break;
-                            case 'ar_email':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Email Address',
-                                    'value' => '{EMAIL}',
-                                );
-                                break;
-                            case 'ar_phone':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Phone No',
-                                    'value' => '{PHONENUM}',
-                                );
-                                break;
-                            case 'ar_salutation':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Title/Salutation',
-                                    'value' => '{SALUTATION}',
-                                );
-                                break;
-                            case 'ar_reason':
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Participation Reason',
-                                    'value' => '{REASON}',
-                                );
-                                break;
-                            case 'ar_custom_1':
-                            case 'ar_custom_2':
-                            case 'ar_custom_3':
-                            case 'ar_custom_4':
-                            case 'ar_custom_5':
-                            case 'ar_custom_6':
-                            case 'ar_custom_7':
-                            case 'ar_custom_15':
-                            case 'ar_custom_16':
-                            case 'ar_custom_17':
-                            case 'ar_custom_18':
-                                $index = str_replace( 'ar_custom_', '', $_field );
-                                $custom_dropdown_items[] = array(
-                                    'text'  => 'Custom Field' . $index,
-                                    'value' => '{CUSTOM' . $index . '}',
-                                );
-                                break;
-                            default:
-                                break;
-                        }
-                    }
+                    $custom_dropdown_items = wi_merge_tag_dropdown_items( $webinar, 'cta' );
                 }
             }
             // Fallback to default items if no webinar-specific data
             if ( empty( $custom_dropdown_items ) ) {
-                $custom_dropdown_items = array(
-                    array(
-                        'text'  => 'Email Address',
-                        'value' => '{EMAIL}',
-                    ),
-                    array(
-                        'text'  => 'Participation Reason',
-                        'value' => '{REASON}',
-                    ),
-                    array(
-                        'text'  => 'Title/Salutation',
-                        'value' => '{SALUTATION}',
-                    ),
-                    array(
-                        'text'  => 'Webinar join button',
-                        'value' => '{LINK}',
-                    ),
-                    array(
-                        'text'  => 'Webinar URL',
-                        'value' => '{WEBINARURL}',
-                    ),
-                    array(
-                        'text'  => 'Webinar Description',
-                        'value' => '{WEBINARDESC}',
-                    ),
-                    array(
-                        'text'  => 'Date',
-                        'value' => '{DATE}',
-                    ),
-                    array(
-                        'text'  => 'Title',
-                        'value' => '{TITLE}',
-                    ),
-                    array(
-                        'text'  => 'Host',
-                        'value' => '{HOST}',
-                    ),
-                    array(
-                        'text'  => 'Full Name',
-                        'value' => '{FULLNAME}',
-                    ),
-                    array(
-                        'text'  => 'First Name',
-                        'value' => '{FIRSTNAME}',
-                    ),
-                    array(
-                        'text'  => 'Last Name',
-                        'value' => '{LASTNAME}',
-                    ),
-                    array(
-                        'text'  => 'Phone No',
-                        'value' => '{PHONENUM}',
-                    )
-                );
-                // Add custom fields
-                for ($i = 1; $i <= 18; $i++) {
-                    $custom_dropdown_items[] = array(
-                        'text'  => 'Custom Field' . $i,
-                        'value' => '{CUSTOM' . $i . '}',
-                    );
-                }
+                $custom_dropdown_items = wi_merge_tag_dropdown_items( null, 'cta' );
             }
             $localizeable_data['custom_dropdown_items'] = $custom_dropdown_items;
             if ( $needs_wp_editor_stack ) {
                 wp_localize_script( 'webinarignition-live-cta-manager', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             }
-            wp_localize_script( 'webinarignition_registration_js', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
+            // The WEBINARIGNITION payload is localized once on `webinarignition-frontend`
+            // (which every frontend page enqueues); registration-page.js and the other
+            // consumer scripts read window.WEBINARIGNITION, so a second copy here only
+            // doubled the ~123 KB inline JSON per page. `webinarignition_registration_js`
+            // declares `webinarignition-frontend` as a dependency to keep the print order.
             wp_localize_script( 'webinarignition-webinar-inline', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             wp_localize_script( 'webinarignition-webinar-cta-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             global $post;
@@ -661,6 +583,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 wp_localize_script( 'webinarignition-auto-register', 'WEBINARIGNITION', apply_filters( 'webinarignition_auto_reg_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
             }
             wp_enqueue_script( 'webinarignition-frontend' );
+            wp_enqueue_script( 'wi-contrast-guard' );
             if ( $needs_wp_editor_stack ) {
                 wp_enqueue_script( 'webinarignition-live-cta-manager' );
             }
@@ -698,11 +621,24 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
 
         public function webinarignition_load_registration_page_scripts( $webinar_data, $template_number, $dynamically_generated_css ) {
             // <head> css
-            wp_enqueue_style( 'webinarignition_bootstrap' );
-            wp_enqueue_style( 'webinarignition_foundation' );
-            wp_enqueue_style( 'webinarignition_intlTelInput' );
+            // A1110/P1: GB/native registration rendering (placeholder + native-theme paths) must not
+            // load the HC Bootstrap/Foundation stack — HC (legacy / hc_sc_custom) still needs it here.
+            $wi_reg_campaign_id = ( isset( $webinar_data->id ) ? absint( $webinar_data->id ) : absint( get_query_var( 'webinar_id' ) ) );
+            $wi_reg_page_mode = ( function_exists( 'wi_get_page_mode' ) ? (string) wi_get_page_mode( $wi_reg_campaign_id ) : '' );
+            $wi_reg_is_gb_native = function_exists( 'wi_is_gb' ) && wi_is_gb( $wi_reg_campaign_id ) || function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets() || 'gutenberg' === $wi_reg_page_mode || 0 === strpos( $wi_reg_page_mode, 'gb_' );
+            if ( !$wi_reg_is_gb_native ) {
+                wp_enqueue_style( 'webinarignition_bootstrap' );
+                wp_enqueue_style( 'webinarignition_foundation' );
+                // #FAFREE: Font Awesome stays with the HC/legacy registration stack; GB/native pages render inline SVG.
+                wp_enqueue_style( 'webinarignition_font-awesome' );
+            }
+            // #TEMPO-BEDINGT (2026-09-10): intl-tel-input's CSS (18.9 KB) is only needed when
+            // this registration form actually renders the `.wi_phone_number` field — same
+            // trigger as the conditional JS further down.
+            if ( function_exists( 'wi_registration_requires_phone_field' ) && wi_registration_requires_phone_field( $webinar_data ) ) {
+                wp_enqueue_style( 'webinarignition_intlTelInput' );
+            }
             wp_enqueue_style( 'webinarignition_main' );
-            wp_enqueue_style( 'webinarignition_font-awesome' );
             wp_enqueue_style( 'webinarignition_css_utils' );
             wp_enqueue_style( 'webinarignition_ss' );
             if ( '02' === $template_number || '03' === $template_number ) {
@@ -712,17 +648,26 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 wp_enqueue_style( 'webinarignition_video_css' );
             }
             // <head> js
-            wp_enqueue_script( 'moment' );
+            // #TEMPO-LADELAST 10: moment.js was forced here too; nothing in the registration JS
+            // stack calls moment() (luxon + Intl handle date/timezone work) — see the matching
+            // note at wi-frontend-functions.php webinarignition_js_utils registration.
             wp_enqueue_script( 'webinarignition_js_utils' );
             wp_enqueue_script( 'webinarignition_cookie_js' );
             // footer scripts
             if ( (empty( $webinar_data->lp_cta_type ) || $webinar_data->lp_cta_type == 'video') && !empty( $webinar_data->lp_cta_video_url ) ) {
                 wp_enqueue_script( 'webinarignition_video_js' );
             }
-            wp_enqueue_script( 'webinarignition_intlTelInput_js' );
+            // #TEMPO-BEDINGT (2026-09-10): intl-tel-input / luxon only when this campaign
+            // actually needs them — same trigger helpers as the shortcode path (see
+            // inc/Functions/extra_functions.php). A live campaign with a fixed slot and no
+            // phone field loads neither; the JS stack degrades cleanly without them.
+            if ( function_exists( 'wi_registration_requires_phone_field' ) && wi_registration_requires_phone_field( $webinar_data ) ) {
+                wp_enqueue_script( 'webinarignition_intlTelInput_js' );
+            }
             wp_enqueue_script( 'webinarignition_frontend_js' );
-            wp_enqueue_script( 'webinarignition_tz_js' );
-            wp_enqueue_script( 'webinarignition_luxon_js' );
+            if ( function_exists( 'wi_registration_requires_evergreen_dates' ) && wi_registration_requires_evergreen_dates( $webinar_data ) ) {
+                wp_enqueue_script( 'webinarignition_luxon_js' );
+            }
             if ( !empty( $dynamically_generated_css ) ) {
                 wp_add_inline_style( 'webinarignition_main', esc_html( $dynamically_generated_css ) );
             }
@@ -734,13 +679,11 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             }
             if ( !empty( $webinar_data->stripe_publishable_key ) ) {
                 wp_enqueue_script( 'webinarignition_stripe_js' );
-                $setPublishableKey = 'Stripe.setPublishableKey("' . $webinar_data->stripe_publishable_key . '")';
-                wp_add_inline_script( 'webinarignition_stripe_js', $setPublishableKey );
+                // Stripe.js v3 (PaymentIntents): the key is read by the page script as window.WI_STRIPE_PK.
+                wp_add_inline_script( 'webinarignition_stripe_js', 'window.WI_STRIPE_PK=' . wp_json_encode( $webinar_data->stripe_publishable_key ) . ';' );
             }
-            if ( !empty( $webinar_data->paid_status ) && $webinar_data->paid_status == 'paid' ) {
-                $paid_js_code = "var paid_code = {code: {$webinar_data->paid_code}}";
-                wp_add_inline_script( 'wi_js_utils', $paid_js_code );
-            }
+            // JS-1: see class.WebinarignitionPowerupsShortcodes.php — same dead `var paid_code`
+            // inline script removed here, same reasons.
             $wi_parsed = webinarignition_parse_registration_page_data( get_query_var( 'webinar_id' ), $webinar_data );
             $isSigningUpWithFB = false;
             $fbUserData = array();
@@ -764,17 +707,29 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $window_webinarignition .= 'window.webinarignition = ' . $wi_json . ';';
             wp_enqueue_script( 'webinarignition_registration_js' );
             wp_add_inline_script( 'webinarignition_registration_js', $window_webinarignition, 'before' );
+            // #A1UTMSRC: registration-page.js reads wiRegJS.source_map to derive a utm_source
+            // from document.referrer when the URL carries none. The standard registration path
+            // must localize it too (the shortcode path localizes the same map), so one mapping
+            // serves both — otherwise facebook.com would arrive as the bare host here.
+            wp_localize_script( 'webinarignition_registration_js', 'wiRegJS', array(
+                'ajax_nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+                'source_map' => ( function_exists( 'wi_source_referrer_map' ) ? wi_source_referrer_map() : array() ),
+            ) );
+            // P102 funnel: reg-page reach beacon (unique deduped server-side, exactly once per
+            // request across the HC and GB registration paths).
+            if ( function_exists( 'wi_funnel_enqueue_beacon' ) ) {
+                wi_funnel_enqueue_beacon( $wi_campaign_id );
+            }
             // A050: auto-inject EU GDPR script removed  -  use admin contextual hints + optional form setting.
         }
 
         public function webinarignition_load_webinar_closed_page_header_scripts( $webinar_data ) {
-            wp_register_script(
-                'webinarignition-webinar-closed',
-                WEBINARIGNITION_URL . 'assets/webinarignition-webinar-closed.js',
-                array('jquery'),
-                WEBINARIGNITION_VERSION,
-                true
-            );
+            // #A1348 (2026-07-29): assets/webinarignition-webinar-closed.js was registered and
+            // enqueued here but has never existed — not in the repository history, not on any
+            // server (measured: the file 404s, the stylesheet next to it serves 200). So every
+            // participant who reached the "webinar has ended" page fired one dead request. The
+            // stylesheet below is real and stays; nothing depends on the script handle (checked
+            // repo-wide: no dependency array, no wp_localize_script, no wp_add_inline_script).
             wp_register_style(
                 'webinarignition-webinar-closed',
                 WEBINARIGNITION_URL . 'assets/webinarignition-webinar-closed.css',
@@ -783,7 +738,6 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'all'
             );
             wp_enqueue_style( 'webinarignition-webinar-closed' );
-            wp_enqueue_script( 'webinarignition-webinar-closed' );
         }
 
         public function webinarignition_load_thank_you_page_inline_scripts() {
@@ -859,11 +813,13 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 return;
             }
             // Thank-you URLs often include empty `webinar=` / `watch_type=`; isset() is still true; require non-empty values
-            // for those keys. Live join URLs use `?live` / `?live=1` (presence of `live` is enough).
+            // for those keys. Live join URLs use `?live` / `?live=1` or wi_state=live|replay.
             $live_flag = isset( $_GET['live'] );
+            // WI_LEGACY_ROOM_QUERY
             $webinar_param = ( isset( $_GET['webinar'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['webinar'] ) ) : '' );
             $watch_type = ( isset( $_GET['watch_type'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['watch_type'] ) ) : '' );
-            $watch = $live_flag || '' !== $webinar_param || '' !== $watch_type;
+            $_wi_state_room = function_exists( 'wi_request_surface_state_from_query' ) && in_array( wi_request_surface_state_from_query(), array('live', 'replay'), true );
+            $watch = $_wi_state_room || $live_flag || '' !== $webinar_param || '' !== $watch_type;
             if ( !$watch ) {
                 return;
             }
@@ -872,12 +828,22 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 return;
             }
             $webinar_id = absint( get_query_var( 'webinar_id' ) );
-            global $post;
-            if ( $webinar_id < 1 && $post instanceof WP_Post ) {
-                $webinar_id = absint( get_post_meta( $post->ID, '_wi_high_capacity_gb_campaign_id', true ) );
-            }
             if ( $webinar_id < 1 ) {
-                $webinar_id = absint( get_post_meta( (int) get_queried_object_id(), '_wi_high_capacity_gb_campaign_id', true ) );
+                $webinar_id = absint( get_query_var( 'wi_webinar_id' ) );
+            }
+            global $post;
+            $post_id_for_meta = ( $post instanceof WP_Post ? (int) $post->ID : (int) get_queried_object_id() );
+            // #A1206: HC pages use webinarignitionx_*; GB may use _wi_high_capacity_gb_campaign_id.
+            if ( $webinar_id < 1 && $post_id_for_meta > 0 ) {
+                foreach ( array('webinarignitionx_webinar_id', 'webinarignitionx_meta_box_select', '_wi_high_capacity_gb_campaign_id') as $wi_meta_key ) {
+                    $webinar_id = absint( get_post_meta( $post_id_for_meta, $wi_meta_key, true ) );
+                    if ( $webinar_id > 0 ) {
+                        break;
+                    }
+                }
+            }
+            if ( $webinar_id < 1 && !empty( $GLOBALS['webinar_id'] ) ) {
+                $webinar_id = absint( $GLOBALS['webinar_id'] );
             }
             if ( $webinar_id < 1 || !class_exists( 'WebinarignitionManager' ) ) {
                 return;
@@ -890,7 +856,9 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 return;
             }
             $block = 0;
-            if ( isset( $_GET['console'] ) || isset( $_GET['preview'] ) || isset( $_GET['preview-webinar'] ) ) {
+            // #A2134: console detection via the canonical helper — the pretty URL has no ?console.
+            $wi_is_console = ( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) );
+            if ( $wi_is_console || isset( $_GET['preview'] ) || isset( $_GET['preview-webinar'] ) ) {
                 $block = 1;
             }
             wp_register_script(
@@ -953,7 +921,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( in_array( (string) $webinar_page, array('webinar', 'console', 'replay'), true ) ) {
                 return false;
             }
-            if ( isset( $_GET['console'] ) || isset( $_GET['live'] ) ) {
+            // #A2134: console detection via the canonical helper — the pretty URL has no ?console.
+            if ( (( function_exists( 'wi_console_is_request' ) ? wi_console_is_request() : isset( $_GET['console'] ) )) || isset( $_GET['live'] ) ) {
                 return false;
             }
             $post_id = (int) get_queried_object_id();

@@ -26,31 +26,25 @@
 
         // Fallback (only used if nothing valid found)
         if (!dynamicValues || dynamicValues.length === 0) {
+            // 'Date & time' is intentionally absent from this emergency list: those merge tags are
+            // mail-only (Tobias 2026-09-15) and this fallback must never offer them on a CTA screen.
+            // Mail keeps the group via the server/shared-editor path (wi_merge_tag_dropdown_items).
             dynamicValues = [
-                { text: 'Email Adress', value: '{EMAIL}' },
-                { text: 'Participation Reason', value: '{REASON}' },
-                { text: 'Title/Salutation', value: '{SALUTATION}' },
-                { text: 'Webinar URL', value: '{WEBINARURL}' },
-                { text: 'Webinar Description', value: '{WEBINARDESC}' },
-                { text: 'Webinar HTML link', value: '{LINK}' },
-                { text: 'Date', value: '{DATE}' },
-                { text: 'Title', value: '{TITLE}' },
-                { text: 'Host', value: '{HOST}' },
-                { text: 'Full Name', value: '{FULLNAME}' },
-                { text: 'First Name', value: '{FIRSTNAME}' },
-                { text: 'Last Name', value: '{LASTNAME}' },
-                { text: 'Phone No', value: '{PHONENUM}' },
-                { text: 'Custom Field1', value: '{CUSTOM1}' },
-                { text: 'Custom Field2', value: '{CUSTOM2}' },
-                { text: 'Custom Field3', value: '{CUSTOM3}' },
-                { text: 'Custom Field4', value: '{CUSTOM4}' },
-                { text: 'Custom Field5', value: '{CUSTOM5}' },
-                { text: 'Custom Field6', value: '{CUSTOM6}' },
-                { text: 'Custom Field7', value: '{CUSTOM7}' },
-                { text: 'Custom Field15', value: '{CUSTOM15}' },
-                { text: 'Custom Field16', value: '{CUSTOM16}' },
-                { text: 'Custom Field17', value: '{CUSTOM17}' },
-                { text: 'Custom Field18', value: '{CUSTOM18}' }
+                { text: 'Join & links', menu: [
+                    { text: 'Webinar HTML link', value: '{LINK}' },
+                    { text: 'Join button (custom label)', value: '{LINK:Join now}' },
+                    { text: 'Webinar URL', value: '{WEBINARURL}' },
+                    { text: 'Webinar Description', value: '{WEBINARDESC}' }
+                ] },
+                { text: 'Webinar', menu: [
+                    { text: 'Title', value: '{TITLE}' },
+                    { text: 'Host', value: '{HOST}' }
+                ] },
+                { text: 'Participant', menu: [
+                    { text: 'Full Name', value: '{FULLNAME}' },
+                    { text: 'First Name', value: '{FIRSTNAME}' },
+                    { text: 'Email Address', value: '{EMAIL}' }
+                ] }
             ];
         }
 
@@ -59,7 +53,10 @@
             text: 'Insert Placeholder',
             icon: false,
             onselect: function() {
-                editor.insertContent(this.value());
+                // Group items have no value — only insert real leaf tokens.
+                if (typeof this.value() === 'string' && this.value() !== '') {
+                    editor.insertContent(this.value());
+                }
                 this.value(null); // reset after selection
             },
             values: dynamicValues

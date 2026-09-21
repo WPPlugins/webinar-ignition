@@ -17,7 +17,33 @@ function wi_arm_admin_webinar_dashboard_locale() {
 	}
 }
 
-add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts' );
+add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts', 5 );
+
+/**
+ * Strip comments + whitespace from a JS file for inline embedding.
+ * The source file (inc/js/wi-luxon-locale-patch.js) is the canonical single
+ * source of truth; the build preflight (scripts/wi-syntax-check.sh) verifies
+ * that the minified output of this function matches a known hash.
+ */
+if ( ! function_exists( 'webinarignition_minify_js' ) ) {
+	function webinarignition_minify_js( $path ) {
+		if ( ! is_readable( $path ) ) {
+			return '';
+		}
+		$src = file_get_contents( $path );
+		// Strip // line comments. The (?<!:) keeps "https://…" inside a string intact —
+		// without it the URL is cut at the slashes and the string literal is left unterminated.
+		$src = preg_replace( '#(?<!:)//.*$#m', '', $src );
+		// Collapse runs of whitespace (tabs, newlines, spaces) into a single space.
+		$src = preg_replace( '/\s+/', ' ', $src );
+		// Trim leading/trailing whitespace around brackets and parens. The slash inside the
+		// class MUST stay escaped: unescaped it closes the pattern, preg_replace returns null,
+		// and this function silently hands back an empty script.
+		$src = preg_replace( '/\s*([{}();,!=+\-*\/])\s*/', '$1', $src );
+		return trim( $src );
+	}
+}
+
 function webinarignition_enqueue_admin_scripts( $hook ) {
 	// Stand down on non-WI admin screens + third-party editors (Thrive Architect, Elementor, Divi…).
 	// Prevents WI notice CSS/JS from leaking into every wp-admin page.
@@ -53,11 +79,12 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 	endif;
 
 	$wi_use_lite_editor = function_exists( 'wi_editor_host_prefers_lite' ) && wi_editor_host_prefers_lite();
+	$wi_dashboard_has_id = ( 'toplevel_page_webinarignition-dashboard' === $current_screen->base && ! empty( $_GET['id'] ) );
 	$wi_dashboard_without_editor_stack = (
 		'toplevel_page_webinarignition-dashboard' === $current_screen->base
 		&& ( $wi_use_lite_editor || ( ! isset( $_GET['wi_editor'] ) || '1' !== sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) ) )
 	);
-	if ( ! $wi_dashboard_without_editor_stack || $wi_use_lite_editor ) {
+	if ( ! $wi_dashboard_without_editor_stack || $wi_use_lite_editor || $wi_dashboard_has_id || isset( $_GET['create'] ) ) {
 		wp_enqueue_media();
 	}
 
@@ -70,14 +97,18 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 
 	if ( $current_screen->base === 'toplevel_page_webinarignition-dashboard' ) :
 		// <head> css
-		// #A302 perf: load the Google font non-render-blocking (media=print + onload swap, see
-		// webinarignition_async_google_font) and add display=swap so admin text paints immediately
-		// with the system fallback instead of waiting ~1.5s for the font round-trip.
-		wp_enqueue_style( 'google-font', 'https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,600&display=swap', array(), WEBINARIGNITION_VERSION );
-		wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), wi_asset_version( 'css/webinarignition-admin.css' ) );
+		// #A302 perf: keep the font non-render-blocking (media=print + onload swap, see
+		// webinarignition_async_wi_font) with font-display:swap, so admin text paints immediately
+		// with the system fallback instead of waiting for the font.
+		// Source Sans Pro now ships with the plugin (font/source-sans-pro/) instead of coming from
+		// fonts.googleapis.com — no third-party request from the admin, and the font still arrives
+		// when the CDN is blocked or the site is offline.
+		wp_enqueue_style( 'wi-fonts', WEBINARIGNITION_URL . 'css/wi-fonts.css', array(), wi_fingerprint_asset_version( 'css/wi-fonts.css' ) );
+		wp_enqueue_style( 'webinarignition-admin', WEBINARIGNITION_URL . 'css/webinarignition-admin.css', array(), wi_fingerprint_asset_version( 'css/webinarignition-admin.css' ) );
 		$wi_tab = isset( $_GET['wi_tab'] ) ? sanitize_key( wp_unslash( $_GET['wi_tab'] ) ) : '';
 		$wi_needs_color_picker = (
 			isset( $_GET['create'] )
+			|| $wi_dashboard_has_id
 			|| in_array( $wi_tab, array( 'tab2', 'tab6' ), true )
 			|| ( isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) )
 		);
@@ -93,10 +124,20 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 				wi_enqueue_shared_editor();
 			}
 		}
-		// Enqueueing Moment.js for date and time management
-		wp_enqueue_script( 'webinarignition_moment', WEBINARIGNITION_URL . 'inc/js/moment/moment-with-locales.min.js', array(), WEBINARIGNITION_VERSION, true );
-		// Enqueueing Moment-Timezone.js for time zone management
-		wp_enqueue_script( 'webinarignition_moment_tz', WEBINARIGNITION_URL . 'inc/js/moment/moment-timezone-with-data-10-year-range.min.js', array( 'webinarignition_moment' ), WEBINARIGNITION_VERSION, true );
+		// #PERF: replace Moment.js (401 KB) with Luxon (70 KB) for date/time formatting.
+		// Luxon is already bundled for the frontend at inc/lp/js/luxon.min.js.
+		// A lightweight compat shim (inc/js/wi-moment-compat.js) wraps luxon.DateTime
+		// to provide the subset of moment() API used by the admin dashboard JS.
+		wp_enqueue_script( 'webinarignition_luxon_js', WEBINARIGNITION_URL . 'inc/lp/js/luxon.min.js', array(), WEBINARIGNITION_VERSION, true );
+		// Inline patch: normalize WordPress locale (en_US, de_DE) to BCP 47 (en-US, de-DE)
+		// right after luxon loads and before any script uses it. Catches ALL callers,
+		// including code that bypasses the moment compat shim.
+		// Source of truth: inc/js/wi-luxon-locale-patch.js — the build preflight verifies
+		// that the minified content below matches that file (scripts/wi-syntax-check.sh).
+		wp_add_inline_script( 'webinarignition_luxon_js',
+			webinarignition_minify_js( __DIR__ . '/../inc/js/wi-luxon-locale-patch.js' )
+		);
+		wp_enqueue_script( 'wi-moment-compat', WEBINARIGNITION_URL . 'inc/js/wi-moment-compat.js', array( 'webinarignition_luxon_js' ), WEBINARIGNITION_VERSION, true );
 		// Enqueueing custom JavaScript for admin functionality
 
 		$privacy_policy_link    = get_privacy_policy_url();
@@ -111,17 +152,135 @@ function webinarignition_enqueue_admin_scripts( $hook ) {
 	}
 }
 
-// #A302 perf: make the WI admin Google font non-render-blocking. Loading it as media="print" and
-// swapping to media="all" on load keeps the font off the critical rendering path so it no longer
-// delays first paint of the dashboard editor.
-if ( ! function_exists( 'webinarignition_async_google_font' ) ) {
-	function webinarignition_async_google_font( $tag, $handle, $href, $media ) {
-		if ( 'google-font' !== $handle ) {
+// #A302 perf: make the WI admin font + admin CSS non-render-blocking. Loading it as media="print" and
+// swapping to media="all" on load keeps the font & CSS off the critical rendering path so they no longer
+// delay first paint of the dashboard editor. The skeleton layout is inlined via admin_head instead.
+if ( ! function_exists( 'webinarignition_async_wi_font' ) ) {
+	function webinarignition_async_wi_font( $tag, $handle, $href, $media ) {
+		// 'google-font' stays in the list for third parties that still enqueue under the old
+		// handle; WebinarIgnition itself now ships the font locally as 'wi-fonts'.
+		if ( ! in_array( $handle, array( 'wi-fonts', 'google-font', 'webinarignition-admin' ), true ) ) {
 			return $tag;
 		}
 		return str_replace( "media='all'", "media='print' onload=\"this.media='all'\"", $tag );
 	}
-	add_filter( 'style_loader_tag', 'webinarignition_async_google_font', 10, 4 );
+	add_filter( 'style_loader_tag', 'webinarignition_async_wi_font', 10, 4 );
+}
+
+if ( ! function_exists( 'webinarignition_async_google_font' ) ) {
+	/**
+	 * Kept so anything that still calls the old name keeps working.
+	 *
+	 * @deprecated Use webinarignition_async_wi_font().
+	 *
+	 * @param string $tag    Stylesheet tag.
+	 * @param string $handle Style handle.
+	 * @param string $href   Stylesheet URL.
+	 * @param string $media  Media attribute.
+	 * @return string
+	 */
+	function webinarignition_async_google_font( $tag, $handle, $href, $media ) {
+		return webinarignition_async_wi_font( $tag, $handle, $href, $media );
+	}
+}
+
+// #PERF: add defer to all WI admin footer scripts since they all gate DOM behind
+// DOMContentLoaded/ready. Inline localize scripts remain synchronous and execute
+// before the deferred external script, so localizations are available when it runs.
+add_filter( 'script_loader_tag', 'webinarignition_defer_scripts', 10, 3 );
+if ( ! function_exists( 'webinarignition_defer_scripts' ) ) {
+	function webinarignition_defer_scripts( $tag, $handle, $src ) {
+		if ( is_admin() && ( strpos( $handle, 'webinarignition' ) === 0 || strpos( $handle, 'wi-moment' ) === 0 || strpos( $handle, 'wi-rich' ) === 0 ) ) {
+			if ( strpos( $tag, ' defer' ) === false && strpos( $tag, ' async' ) === false ) {
+				$tag = str_replace( ' src=', ' defer src=', $tag );
+			}
+		}
+		return $tag;
+	}
+}
+
+// #PERF: On the dashboard page, replace the 636 KB webinarignition-admin-two with a tiny
+// lazy-loader that fetches it after first paint (requestIdleCallback) or on first non-tab1 click.
+// Tab1 (Overview) is mostly static — it does not need the heavy JS until the user switches tabs.
+add_action( 'admin_enqueue_scripts', 'webinarignition_maybe_lazy_admin_two', 999 );
+if ( ! function_exists( 'webinarignition_maybe_lazy_admin_two' ) ) {
+	function webinarignition_maybe_lazy_admin_two() {
+		$screen = get_current_screen();
+		if ( ! $screen instanceof WP_Screen || 'toplevel_page_webinarignition-dashboard' !== $screen->base ) {
+			return;
+		}
+		if ( ! wp_script_is( 'webinarignition-admin-two', 'enqueued' ) ) {
+			return;
+		}
+		$base_url   = defined( 'WEBINARIGNITION_URL' ) ? WEBINARIGNITION_URL : plugin_dir_url( __FILE__ );
+		$src_two    = $base_url . 'inc/js/webinarignition-admin.js';
+		$src_custom = $base_url . 'inc/js/webinarignition-admin-custom.js';
+		wp_dequeue_script( 'webinarignition-admin-two' );
+		wp_dequeue_script( 'webinarignition-admin-custom-js' );
+		add_action(
+			'admin_footer',
+			function () use ( $src_two, $src_custom ) {
+				?>
+<script id="wi-lazy-two-boot">
+(function(){if(window.wiAdminTwoLoaded)return;
+var srcTwo=<?php echo wp_json_encode( $src_two ); ?>;
+var srcCus=<?php echo wp_json_encode( $src_custom ); ?>;
+ function loadTwo(){if(window.wiAdminTwoLoaded)return;window.wiAdminTwoLoaded=1;
+ var s=document.createElement("script");s.defer=!0;s.src=srcTwo;s.async=!1;
+ s.onload=function(){if(!srcCus)return;var c=document.createElement("script");c.defer=!0;c.src=srcCus;c.async=!1;document.body.appendChild(c)};
+ document.body.appendChild(s)}
+window.requestIdleCallback?requestIdleCallback(loadTwo,{timeout:2000}):setTimeout(loadTwo,2000);
+document.addEventListener("click",function(e){
+var item=e.target.closest?e.target.closest(".editNav .editItem"):null;
+if(item&&item.getAttribute("tab")&&"tab1"!==item.getAttribute("tab"))loadTwo()
+},!0)})();
+</script>
+				<?php
+			},
+			999
+		);
+	}
+}
+
+// Inline critical-path CSS for the dashboard skeleton so the page renders immediately
+// while the full 332 KB admin CSS loads asynchronously. #A302 perf.
+add_action( 'admin_head', 'webinarignition_inline_critical_dashboard_css' );
+if ( ! function_exists( 'webinarignition_inline_critical_dashboard_css' ) ) {
+	function webinarignition_inline_critical_dashboard_css() {
+		$screen = get_current_screen();
+		if ( ! $screen instanceof WP_Screen || 'toplevel_page_webinarignition-dashboard' !== $screen->base ) {
+			return;
+		}
+		?>
+		<style id="wi-critical-inline">
+		:root {
+			--box-radius: 4px; --box-radius-md: 6px; --box-radius-xl: 10px; --box-radius-2xl: 15px;
+			--wi-color-primary: #e64f1d; --wi-color-white: #fff; --wi-color-black: #000;
+			--wi-bg-color: #f6f5fa; --wi-color-border-basic: #edecf2; --wi-color-black-light: #333;
+			--wi-color-bone-white: #F9F6EE; --wi-color-off-white: #FAF9F6; --wi-color-light-black-bg: #363538;
+			--wi-color-link: #0F52BA; --wi-color-input-gray-bg: #f0f0f1; --wi-color-input-border: #dfdfdf;
+			--wi-input-shadow: 0 2px 3px rgba(0,0,0,0.05);
+			--wi-filter-drop-shadow: drop-shadow(0px 1px 1px rgba(182,185,191,0.3));
+			--wi-admin-box-shadow: 0 1px 2px 0 rgba(190,190,215,0.2);
+			--wi-heading-font: "Roboto";
+		}
+		#mWrapper{font-family:"Source Sans Pro",sans-serif,"Helvectica Neue";max-width:1560px;width:99%;margin:20px 0 0;font-smooth:always;-webkit-font-smoothing:antialiased}
+		#mLogo{width:100%;background-color:#1e1e1e;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>),url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/logobg.png' ); ?>);background-repeat:repeat,no-repeat;background-position:top top,left bottom;border-top-left-radius:5px;border-top-right-radius:5px;border-bottom:3px solid rgba(0,0,0,.2);position:relative;display:flex;align-items:center;justify-content:space-between}
+		.webinar_logo_license_cont{display:flex;gap:10px;align-items:center}
+		.editTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;position:relative;padding:9px 0;color:#fff}
+		.editTop .appinfo{flex:0 0 auto}
+		.editTop .appactionz{margin-left:auto}
+		.editArea{background-color:var(--wi-bg-color);border-bottom-right-radius:5px;border-bottom-left-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,.26)}
+		.editNav{background-color:#202020;text-decoration:none;font-size:14px;border-top-left-radius:5px;border-top-right-radius:5px;font-weight:700;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);overflow:hidden}
+		.editItem{float:left;cursor:pointer;padding:10px 19px;font-size:12px;margin:0;text-align:center;border-right:1px dashed #3a3938;color:var(--wi-color-white)}
+		.editItem:hover{background-color:#e94f1c;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);color:#f3e4de;border-right:1px dashed #e94f1c}
+		.editSelected{background-color:#e94f1c;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);color:#f3e4de}
+		.appactionz{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+		.webinarStatus{background-color:#3a383c;color:#fff;font-size:16px;text-decoration:none;font-weight:700;padding:10px 20px;float:left;text-shadow:1px 1px 0 rgba(0,0,0,.2)}.webinarStatusSelected{background-color:#e44d1b;color:#fff}.webinarStatus:hover{background-color:#e44d1b;color:#fff}.webinarStatusFirst{border-top-left-radius:5px;border-bottom-left-radius:5px}.webinarStatusEnd{border-top-right-radius:5px;border-bottom-right-radius:5px}
+		.infoSection{margin-top:20px;background-color:#f6f6f6;border:1px dashed #ddd;border-bottom:3px solid #d3d3d3;padding:15px 20px 0;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/watermarklogo.png' ); ?>),url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);background-repeat:no-repeat,repeat;background-position:right -20px,top;border-radius:5px;text-shadow:1px 1px 0 #fff;flex-direction:column;gap:10px}
+		</style>
+		<?php
+	}
 }
 
 add_action( 'admin_enqueue_scripts', 'webinarignition_dequeue_dashboard_block_ui_stack', 1000 );
@@ -155,6 +314,48 @@ function webinarignition_dequeue_dashboard_advanced_iframe_stack() {
 
 	wp_dequeue_script( 'ai-js' );
 	wp_dequeue_script( 'ai-external-js' );
+}
+
+// #A1130 P4: drop Blocksy / foreign theme admin assets on WI list (not editor).
+add_action( 'admin_enqueue_scripts', 'webinarignition_dequeue_dashboard_foreign_theme_assets', 1002 );
+function webinarignition_dequeue_dashboard_foreign_theme_assets() {
+	$current_screen = get_current_screen();
+	if (
+		! $current_screen instanceof WP_Screen
+		|| 'toplevel_page_webinarignition-dashboard' !== $current_screen->base
+		|| ( isset( $_GET['id'] ) && absint( $_GET['id'] ) > 0 ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		|| ( isset( $_GET['wi_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['wi_editor'] ) ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		|| isset( $_GET['create'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	) {
+		return;
+	}
+
+	$patterns = array( 'blocksy', 'ct-', 'ct_dynamic', 'ext-.' );
+	global $wp_scripts, $wp_styles;
+	if ( $wp_scripts instanceof WP_Scripts ) {
+		foreach ( array_keys( $wp_scripts->registered ) as $handle ) {
+			$h = (string) $handle;
+			foreach ( $patterns as $p ) {
+				if ( false !== stripos( $h, $p ) ) {
+					wp_dequeue_script( $handle );
+					wp_deregister_script( $handle );
+					break;
+				}
+			}
+		}
+	}
+	if ( $wp_styles instanceof WP_Styles ) {
+		foreach ( array_keys( $wp_styles->registered ) as $handle ) {
+			$h = (string) $handle;
+			foreach ( $patterns as $p ) {
+				if ( false !== stripos( $h, $p ) ) {
+					wp_dequeue_style( $handle );
+					wp_deregister_style( $handle );
+					break;
+				}
+			}
+		}
+	}
 }
 
 

@@ -40,6 +40,18 @@
 		return [];
 	}
 
+	// Tobias 2026-09-15: date tags are mail-only ("im webinar macht es keinen sinn") — drop
+	// the mail_only group from the item list. Used by the CTA fallback below and by init()
+	// for every CTA editor, no matter which caller passed the shared dashboard payload.
+	function stripMailOnly(items) {
+		if (!Array.isArray(items)) {
+			return items;
+		}
+		return items.filter(function (it) {
+			return !(it && it.mail_only);
+		});
+	}
+
 	function getFooterPlaceholderItems() {
 		return [
 			{ text: 'Site title', value: '{site_title}' },
@@ -56,13 +68,17 @@
 			: null;
 		var items = parsePlaceholderItems(setting);
 		if (items.length) {
-			return items;
+			// Tobias 2026-09-15: date tags are mail-only ("im webinar macht es keinen sinn") —
+			// drop the mail_only group from the shared dashboard payload for CTA editors.
+			return stripMailOnly(items);
 		}
 		return [
-			{ text: 'Email', value: '{EMAIL}' },
-			{ text: 'First Name', value: '{FIRSTNAME}' },
-			{ text: 'Last Name', value: '{LASTNAME}' },
-			{ text: 'Full Name', value: '{FULLNAME}' }
+			{ text: 'Participant', menu: [
+				{ text: 'Email', value: '{EMAIL}' },
+				{ text: 'First Name', value: '{FIRSTNAME}' },
+				{ text: 'Last Name', value: '{LASTNAME}' },
+				{ text: 'Full Name', value: '{FULLNAME}' }
+			] }
 		];
 	}
 
@@ -81,17 +97,30 @@
 			return items;
 		}
 		return [
-			{ text: 'Webinar HTML link', value: '{LINK}' },
-			{ text: 'Webinar URL', value: '{WEBINARURL}' },
-			{ text: 'Webinar Description', value: '{WEBINARDESC}' },
-			{ text: 'Date', value: '{DATE}' },
-			{ text: 'Title', value: '{TITLE}' },
-			{ text: 'Host', value: '{HOST}' },
-			{ text: 'Full Name', value: '{FULLNAME}' },
-			{ text: 'First Name', value: '{FIRSTNAME}' },
-			{ text: 'Last Name', value: '{LASTNAME}' },
-			{ text: 'Email Address', value: '{EMAIL}' },
-			{ text: 'Phone No', value: '{PHONENUM}' }
+			{ text: 'Date & time', menu: [
+				{ text: 'Date (full)', value: '{DATE}' },
+				{ text: 'Date only', value: '{DATE_ONLY}' },
+				{ text: 'Time', value: '{TIME}' },
+				{ text: 'Time zone', value: '{TZ}' },
+				{ text: 'Calendar link', value: '{CALENDAR}' },
+				{ text: 'Calendar link (custom label)', value: '{CALENDAR:Add to calendar}' }
+			] },
+			{ text: 'Join & links', menu: [
+				{ text: 'Webinar HTML link', value: '{LINK}' },
+				{ text: 'Webinar URL', value: '{WEBINARURL}' },
+				{ text: 'Webinar Description', value: '{WEBINARDESC}' }
+			] },
+			{ text: 'Webinar', menu: [
+				{ text: 'Title', value: '{TITLE}' },
+				{ text: 'Host', value: '{HOST}' }
+			] },
+			{ text: 'Participant', menu: [
+				{ text: 'Full Name', value: '{FULLNAME}' },
+				{ text: 'First Name', value: '{FIRSTNAME}' },
+				{ text: 'Last Name', value: '{LASTNAME}' },
+				{ text: 'Email Address', value: '{EMAIL}' },
+				{ text: 'Phone No', value: '{PHONENUM}' }
+			] }
 		];
 	}
 
@@ -127,7 +156,26 @@
 		defaultOpt.textContent = 'Choose…';
 		sel.appendChild(defaultOpt);
 		items.forEach(function (item) {
-			if (!item || !item.value) {
+			if (!item) {
+				return;
+			}
+			// Group item → <optgroup label>, leaf item → <option>.
+			if (item.menu && Array.isArray(item.menu)) {
+				var group = document.createElement('optgroup');
+				group.label = item.text || '';
+				item.menu.forEach(function (sub) {
+					if (!sub || !sub.value) {
+						return;
+					}
+					var opt = document.createElement('option');
+					opt.value = sub.value;
+					opt.textContent = sub.text || sub.value;
+					group.appendChild(opt);
+				});
+				sel.appendChild(group);
+				return;
+			}
+			if (!item.value) {
 				return;
 			}
 			var opt = document.createElement('option');
@@ -162,6 +210,13 @@
 		var items = parsePlaceholderItems(options.placeholderItems);
 		if (!items.length && showPlaceholders) {
 			items = getPlaceholderItemsFromGlobal(profile);
+		}
+		// Tobias 2026-09-15: the caller (wiInitLiteEditorsIn) hands the shared, unfiltered
+		// dashboard payload to every editor, so a CTA editor bypasses the profile fallback
+		// above. Strip the mail_only group here, reader-side, for every CTA editor. Mail
+		// profiles (content, mail-body, footer, …) and plain are never filtered.
+		if (profile === 'cta') {
+			items = stripMailOnly(items);
 		}
 
 		var wrap = document.createElement('div');

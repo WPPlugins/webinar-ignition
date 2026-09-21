@@ -53,7 +53,7 @@ $wi_global_type_label  = function_exists( 'wi_streaming_type_label' ) ? wi_strea
 ?>
 <div class="editSection infoSection">
 	<ul style="margin:0 0 0 18px; list-style:disc;">
-		<li><?php esc_html_e( 'Global uses this site\'s default YouTube, embedded video, or 100ms setup.', 'webinar-ignition' ); ?></li>
+		<li><?php esc_html_e( 'Global uses this site\'s default YouTube, embedded video, 100ms or Daily.co setup.', 'webinar-ignition' ); ?></li>
 		<li><?php esc_html_e( 'Current webinar keeps its own streaming details and will not be overwritten by Global.', 'webinar-ignition' ); ?></li>
 		<li><?php esc_html_e( '100ms can use the global management token to load templates; each webinar can still keep its own template and room.', 'webinar-ignition' ); ?></li>
 	</ul>

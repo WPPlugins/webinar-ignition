@@ -14,17 +14,63 @@ if ( !defined( 'ABSPATH' ) ) {
 ?>
 
 <?php 
-if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webinar_switch ) {
-    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now — contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
-} elseif ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && !current_user_can( 'edit_posts' ) ) {
+// #A1415 (One World): the OTHER renderer of this same surface (optin-section.php) tells the host
+// that a draft webinar takes no registrations and that mail goes only to the admin address. This
+// renderer never did. Measured on staging: on a draft campaign the logged-in host got a complete,
+// working opt-in form here while every logged-out visitor got "This Webinar Is Unpublished" and no
+// form at all — two different truths on one page, and 30 of the 60 newest campaigns are drafts.
+// Host-only (manage_options), additive, same strings as there, so no new translation work.
+if ( isset( $webinar_data->webinar_status ) && 'draft' === $webinar_data->webinar_status && current_user_can( 'manage_options' ) && empty( $GLOBALS['wi_reg_draft_notice_done'][absint( $webinar_data->id )] ) ) {
+    $GLOBALS['wi_reg_draft_notice_done'][absint( $webinar_data->id )] = true;
+    $wi_draft_settings_url = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . absint( $webinar_data->id ) );
+    // #A2158 Same two lines as the other renderer: the reader is signed in, so name his address.
+    $wi_draft_user = wp_get_current_user();
+    $wi_draft_admin_email = ( $wi_draft_user && !empty( $wi_draft_user->user_email ) ? (string) $wi_draft_user->user_email : '' );
+    if ( '' === $wi_draft_admin_email ) {
+        $wi_draft_site_email = get_option( 'admin_email' );
+        $wi_draft_admin_email = ( is_string( $wi_draft_site_email ) && is_email( $wi_draft_site_email ) ? trim( $wi_draft_site_email ) : '' );
+    }
     ?>
-			
-			<p class="wi-webinar-unpublished"><span style="font-weight:bold;"><?php 
-    esc_html_e( 'This Webinar Is Unpublished. Publish It To Show', 'webinar-ignition' );
-    ?></span><span class="wi-unpublished-msg-space" aria-hidden="true">&nbsp;</span><span><a target="_blank" href="https://webinarignition.tawk.help/article/this-webinar-is-unpublished-what-to-do-when-your-registration-form-wont-show"><?php 
-    esc_html_e( 'Read More...', 'webinar-ignition' );
-    ?></a></span></p>
-	
+	<div class="wi-webinar-admin-draft-notice" style="margin:0 0 16px;padding:10px 12px;border:1px solid #c2410c;border-radius:8px;background:#fff7ed;color:#7c2d12;font-size:14px;line-height:1.4;">
+		<strong><?php 
+    esc_html_e( 'This webinar is unpublished. Publish to allow public registration.', 'webinar-ignition' );
+    ?></strong><br>
+		<?php 
+    if ( '' !== $wi_draft_admin_email ) {
+        ?>
+			<?php 
+        echo esc_html( sprintf( 
+            /* translators: %s: admin email */
+            __( 'Mail to participants is paused while you work, so nobody is sent into a closed webinar. Only your own address still receives everything: %s', 'webinar-ignition' ),
+            $wi_draft_admin_email
+         ) );
+        ?><br>
+		<?php 
+    } else {
+        ?>
+			<?php 
+        esc_html_e( 'Mail to participants is paused while you work, so nobody is sent into a closed webinar. Admins of this site still receive everything.', 'webinar-ignition' );
+        ?><br>
+		<?php 
+    }
+    ?>
+		<a href="<?php 
+    echo esc_url( $wi_draft_settings_url );
+    ?>" target="_blank" rel="noopener noreferrer" style="color:#7c2d12;font-weight:700;text-decoration:underline;"><?php 
+    esc_html_e( 'Webinar settings', 'webinar-ignition' );
+    ?></a>
+	</div>
+	<?php 
+}
+if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webinar_switch ) {
+    echo ( $webinar_data->lp_optin_closed ? esc_html( $webinar_data->lp_optin_closed ) : esc_html_x( 'Registration is closed right now. Contact the host if you need help.', 'user_journey', 'webinar-ignition' ) );
+} elseif ( wi_draft_is_visitor_view( $webinar_data ) ) {
+    ?>
+
+			<?php 
+    wi_render_draft_visitor_notice( $webinar_data );
+    ?>
+
 		<?php 
 } else {
     ?>
@@ -99,7 +145,13 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 					<div class="ccCards" style="margin-top: 10px; font-size: 12px; background-color: #F9F9F9; padding: 10px; color: #878787; padding-right: 20px;padding-left: 0px; padding-bottom: 20px;border-radius: 6px; text-align: right;">
 						<img src="<?php 
             echo esc_url( $assets . 'images/powered-by-stripe.png' );
-            ?>" style="margin-top: -5px; width: 22%;height: auto;float: left;"><i class="icon-lock" style="margin-right: 10px;"></i> <?php 
+            ?>" style="margin-top: -5px; width: 22%;height: auto;float: left;"><?php 
+            echo wi_fa3_icon( 'lock', array(
+                'attrs' => array(
+                    'style' => 'margin-right: 10px;',
+                ),
+            ) );
+            ?> <?php 
             esc_html_e( 'Secure Credit Card Processing', 'webinar-ignition' );
             ?>
 					</div>
@@ -149,7 +201,9 @@ if ( !empty( $webinar_data->webinar_switch ) && 'closed' === $webinar_data->webi
 	
 				<div class="arintegration" style="display:none;">
 					<?php 
-    include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+    if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/ar_form.php' ) ) {
+        include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+    }
     ?>
 				</div>
 	

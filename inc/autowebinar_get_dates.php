@@ -95,6 +95,13 @@ add_action( 'wp_ajax_webinarignition_auto_lp_get_dates', 'webinarignition_auto_l
 add_action( 'wp_ajax_dismiss_old_webinars_notification', 'webinarignition_dismiss_old_webinars_notification_callback' );
 
 function webinarignition_dismiss_old_webinars_notification_callback() {
+	// E-033: writes a site option. Had neither a rights check nor a one-time key.
+	webinarignition_ajax_require_manage();
+
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid security token' ), 403 );
+	}
+
 	/**
 	 * Update the value of wi_has_old_webinars
 	 * so user will not see the notification again.
@@ -318,8 +325,7 @@ function webinarignition_auto_lp_get_dates_callback() {
 
 	if ( ! empty( $webinar_data->webinar_lang ) ) {
 		switch_to_locale( $webinar_data->webinar_lang );
-		unload_textdomain( 'webinar-ignition' );
-		load_textdomain( 'webinar-ignition', WEBINARIGNITION_PATH . 'languages/webinar-ignition-' . $webinar_data->webinar_lang . '.mo' );
+		WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_data->webinar_lang );
 	}
 
 	$response_data = wi_compute_evergreen_registration_dates( $webinar_data, $tz );

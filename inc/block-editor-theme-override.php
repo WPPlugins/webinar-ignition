@@ -47,10 +47,12 @@ class WebinarIgnition_Theme_Manager {
         add_action( 'setup_theme',    [ __CLASS__,   'maybe_override_theme' ],     1 );
         add_action( 'plugins_loaded', [ __CLASS__,   'early_detection' ],          1 );
         add_action( 'wp',             [ self::class, 'late_frontend_detection' ],  -9999 );
+        add_filter( 'get_post_metadata', [ self::class, 'revision_inherit_page_template_meta' ], 9, 4 );
         add_filter( 'get_post_metadata', [ self::class, 'builder_editor_template_meta_stand_down' ], 10, 4 );
 
         // Template-based detection — catches legacy PHP templates before wp_head fires
         add_filter( 'template_include', [ self::class, 'detect_from_template_include' ], -9999 );
+        add_filter( 'template_include', [ self::class, 'ensure_fse_block_template_canvas' ], 1 );
 
         // Block Template injection
         add_filter( 'get_block_templates',       [ __CLASS__, 'inject_registration_template' ], 10, 3 );
@@ -62,7 +64,8 @@ class WebinarIgnition_Theme_Manager {
         add_action( 'init',        [ self::class, 'backfill_sc_page_flags' ] );
         wi_register_save_surface( array( 'surface' => 'any', 'priority' => 5, 'callback' => array( self::class, 'scan_post_for_wi_shortcodes' ) ) );
         wi_register_save_surface( array( 'surface' => 'any', 'priority' => 10, 'callback' => array( self::class, 'update_webinar_paths_cache' ) ) );
-        add_action( 'delete_post', [ self::class, 'purge_webinar_paths_cache' ] );
+        add_action( 'delete_post',   [ self::class, 'purge_webinar_paths_cache' ] );
+        add_action( 'wp_trash_post', [ self::class, 'purge_webinar_paths_cache' ] );
         add_action( 'admin_init',  [ self::class, 'ensure_template_in_db' ] );
 
         // Rebuild cache when WI settings are saved
@@ -96,6 +99,9 @@ class WebinarIgnition_Theme_Manager {
         add_action( 'save_post_wp_global_styles', [ self::class, 'bust_tt25_color_bridge_cache_on_save' ], 10, 3 );
         add_action( 'after_switch_theme', [ self::class, 'bust_fse_active_color_cache' ] );
         add_action( 'after_switch_theme', [ self::class, 'reclassify_gutenberg_pages_on_theme_switch' ] );
+
+        // P94: admin-only banner when Site Editor Text was repaired for low contrast.
+        add_action( 'wp_footer', [ self::class, 'maybe_render_text_override_admin_banner' ], 20 );
 
         // Universal class autoloader — last resort for missing companion classes
         self::register_class_autoloader();
@@ -461,6 +467,47 @@ class WebinarIgnition_Theme_Manager {
     }
 
     /**
+     * Block themes must render .html block templates through template-canvas.php.
+     * Some stacks resolve templates/page-*.html as a raw include path, which prints
+     * only block markup comments and looks like a blank white page in the browser.
+     *
+     * @param string $template Resolved template path from core.
+     * @return string
+     */
+    public static function ensure_fse_block_template_canvas( $template ) {
+        if ( ! is_string( $template ) || '' === $template ) {
+            return $template;
+        }
+        if ( ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() ) {
+            return $template;
+        }
+        $path = wp_normalize_path( $template );
+        if ( substr( $path, -5 ) !== '.html' || ! is_file( $path ) ) {
+            return $template;
+        }
+        $canvas = wp_normalize_path( ABSPATH . WPINC . '/template-canvas.php' );
+        if ( ! is_file( $canvas ) ) {
+            return $template;
+        }
+        global $_wp_current_template_content, $_wp_current_template_id;
+        if ( empty( $_wp_current_template_content ) ) {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+            $content = file_get_contents( $path );
+            if ( is_string( $content ) && '' !== $content ) {
+                $_wp_current_template_content = $content;
+            }
+        }
+        if ( empty( $_wp_current_template_id ) ) {
+            $theme_slug = get_stylesheet();
+            $slug       = basename( $path, '.html' );
+            if ( is_string( $theme_slug ) && '' !== $theme_slug && is_string( $slug ) && '' !== $slug ) {
+                $_wp_current_template_id = $theme_slug . '//' . $slug;
+            }
+        }
+        return $canvas;
+    }
+
+    /**
      * Builder editors (Oxygen/Breakdance canvas) must not inherit WI registration
      * page-template meta; the builder owns the canvas for this request only.
      *
@@ -470,6 +517,36 @@ class WebinarIgnition_Theme_Manager {
      * @param bool   $single  Whether single meta was requested.
      * @return mixed
      */
+    /**
+     * Preview/autosave revisions do not copy _wp_page_template — inherit from parent so
+     * Gutenberg "View page" and ?preview=true resolve the WI landing template.
+     *
+     * @param mixed  $value    Metadata value or null.
+     * @param int    $post_id  Post ID.
+     * @param string $meta_key Meta key.
+     * @param bool   $single   Whether single meta was requested.
+     * @return mixed
+     */
+    public static function revision_inherit_page_template_meta( $value, $post_id, $meta_key, $single ) {
+        if ( '_wp_page_template' !== $meta_key || null !== $value ) {
+            return $value;
+        }
+        $post_id = (int) $post_id;
+        if ( $post_id < 1 || ( ! wp_is_post_revision( $post_id ) && ! wp_is_post_autosave( $post_id ) ) ) {
+            return $value;
+        }
+        $parent_id = (int) wp_get_post_parent_id( $post_id );
+        if ( $parent_id < 1 || ! self::is_wi_managed_including_revision_parent( $parent_id ) ) {
+            return $value;
+        }
+        $parent_tpl = get_post_meta( $parent_id, '_wp_page_template', true );
+        if ( '' === (string) $parent_tpl ) {
+            return $value;
+        }
+
+        return $single ? $parent_tpl : array( $parent_tpl );
+    }
+
     public static function builder_editor_template_meta_stand_down( $value, $post_id, $meta_key, $single ) {
         unset( $single );
         if ( '_wp_page_template' !== $meta_key || ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
@@ -532,6 +609,14 @@ class WebinarIgnition_Theme_Manager {
         if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
             return;
         }
+        // A088: only classic_no_gb may run the TT25 frontend mitigation. FSE + classic+GB storefronts
+        // (Blocksy et al.) render WI content natively, so leave their companion live — no stubs, no swap.
+        if ( function_exists( 'wi_theme_can_render_gb_content' ) && 'classic_no_gb' !== wi_theme_can_render_gb_content() ) {
+            return;
+        }
+        if ( self::active_theme_is_fse() ) {
+            return;
+        }
 
         $path = rtrim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
         $wi_q = self::get_wi_page_id_from_public_query_vars();
@@ -591,6 +676,16 @@ class WebinarIgnition_Theme_Manager {
     }
 
     public static function disable_companion_plugins() {
+        // A088: only the classic_no_gb TT25 swap replaces the theme, so only it may filter the
+        // companion out of active_plugins. FSE + classic+GB storefronts keep their companion live —
+        // matches early_frontend_detection / should_override gates and never breaks a live Blocksy.
+        if ( function_exists( 'wi_theme_can_render_gb_content' ) && 'classic_no_gb' !== wi_theme_can_render_gb_content() ) {
+            return;
+        }
+        if ( self::active_theme_is_fse() ) {
+            return;
+        }
+
         $should = self::should_override();
 
         if ( ! $should && ! is_admin() ) {
@@ -686,8 +781,24 @@ class WebinarIgnition_Theme_Manager {
     }
 
     private static function extract_theme_from_companion( $plugin_slug, $plugin_data ) {
-        // Method 1: Direct slug matching (blocksy-companion -> blocksy)
-        if ( strpos( $plugin_slug, '-' ) !== false ) {
+        // Method 0: generic companion→theme alias table (shared with wi-builder-context). Closes the
+        // measured NULL gaps spectra→astra, generateblocks→generatepress, gp-premium→generatepress,
+        // ocean-extra→oceanwp without per-plugin special cases.
+        if ( function_exists( 'webinarignition_companion_theme_alias' ) ) {
+            $aliased = webinarignition_companion_theme_alias( $plugin_slug );
+            if ( '' !== $aliased && self::theme_exists( $aliased ) ) {
+                return $aliased;
+            }
+        }
+
+        // Method 1: Direct slug matching (blocksy-companion -> blocksy). A starter-template/demo
+        // plugin is never a companion, even when its slug would reduce to an active theme — the
+        // suffix guard is shared with wi-builder-context via one helper (Restpunkt 2), so `astra-sites`
+        // never resolves to `astra` here either.
+        $is_starter = function_exists( 'webinarignition_plugin_is_starter_template' )
+            ? webinarignition_plugin_is_starter_template( $plugin_slug )
+            : false;
+        if ( ! $is_starter && strpos( $plugin_slug, '-' ) !== false ) {
             $parts           = explode( '-', $plugin_slug );
             array_pop( $parts );
             $potential_theme = implode( '-', $parts );
@@ -938,18 +1049,11 @@ class WebinarIgnition_Theme_Manager {
      * Blocksy/CT companion was filtered out of active_plugins — load stubs even if TT25 override is off.
      */
     private static function need_companion_stubs(): bool {
-        if ( self::$is_overridden || ! empty( self::$disabled_plugins ) || self::$wi_frontend_mitigation_active ) {
-            return true;
-        }
-        if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
-            return false;
-        }
-        $path = rtrim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' );
-        if ( '' === $path ) {
-            return self::get_wi_page_id_from_public_query_vars() > 0;
-        }
-        $cached = get_option( 'webinarignition_frontend_paths', array() );
-        return ! empty( $cached ) && in_array( $path, (array) $cached, true );
+        // Stubs only when WI actually removed the companion from THIS request: the TT25 frontend
+        // override ($is_overridden) or the classic_no_gb active_plugins filter ($disabled_plugins).
+        // While Blocksy stays live (FSE / classic+GB) neither is set, so its real functions/classes win —
+        // no path/REST/frontend_paths fallback that would shadow a live companion.
+        return self::$is_overridden || ! empty( self::$disabled_plugins );
     }
 
     /**
@@ -1324,18 +1428,38 @@ class WebinarIgnition_Theme_Manager {
         self::build_frontend_paths_cache();
     }
 
+    /**
+     * The path this post occupies in the frontend cache.
+     *
+     * get_permalink() has no pretty path once a page leaves 'publish' — it returns ?page_id=N —
+     * so removing an unpublished page by its current permalink silently removes nothing. The slug
+     * it was published under survives in post_name, and get_page_uri() still resolves it.
+     */
+    private static function frontend_path_for_post( $post_id ) {
+        $path = rtrim( (string) wp_parse_url( (string) get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+        if ( '' !== $path ) {
+            return $path;
+        }
+        $uri = (string) get_page_uri( $post_id );
+        return '' === $uri ? '' : '/' . trim( $uri, '/' );
+    }
+
     public static function update_webinar_paths_cache( $post_id ) {
         if ( wp_is_post_revision( $post_id ) ) return;
 
         $paths = get_option( 'webinarignition_frontend_paths', [] );
-        $path  = rtrim( wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+        $path  = self::frontend_path_for_post( $post_id );
 
-        if ( self::is_wi_managed_page( $post_id ) ) {
+        if ( '' === $path ) return;
+
+        // 'publish' mirrors build_frontend_paths_cache(). Without it a WI page that goes back to
+        // draft stays listed, and visitors hitting that now-404 URL still get the theme override.
+        if ( self::is_wi_managed_page( $post_id ) && 'publish' === get_post_status( $post_id ) ) {
             if ( ! in_array( $path, $paths, true ) ) {
                 $paths[] = $path;
                 update_option( 'webinarignition_frontend_paths', $paths );
             }
-        } else {
+        } elseif ( in_array( $path, $paths, true ) ) {
             $paths = array_filter( $paths, fn( $p ) => $p !== $path );
             update_option( 'webinarignition_frontend_paths', array_values( $paths ) );
         }
@@ -1343,7 +1467,10 @@ class WebinarIgnition_Theme_Manager {
 
     public static function purge_webinar_paths_cache( $post_id ) {
         $paths = get_option( 'webinarignition_frontend_paths', [] );
-        $path  = rtrim( wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ), '/' );
+        $path  = self::frontend_path_for_post( $post_id );
+        if ( '' === $path || ! in_array( $path, $paths, true ) ) {
+            return;
+        }
         $paths = array_filter( $paths, fn( $p ) => $p !== $path );
         update_option( 'webinarignition_frontend_paths', array_values( $paths ) );
     }
@@ -1761,7 +1888,7 @@ class WebinarIgnition_Theme_Manager {
                 'post_type'    => 'wp_template',
                 'post_status'  => 'publish',
                 'post_name'    => $slug,
-                'post_title'   => 'WebinarIgnition',
+                'post_title'   => 'Landing Page & Webinar',
                 'post_content' => $content,
                 'meta_input'   => [ 'wp_theme' => $theme ],
             ] );
@@ -1776,7 +1903,7 @@ class WebinarIgnition_Theme_Manager {
     }
 
     /**
-     * Rename any "Webinar Registration" templates to "WebinarIgnition" and remove duplicates (keep newest).
+     * Rename any "Webinar Registration" / legacy "WebinarIgnition" templates to "Landing Page & Webinar" and remove duplicates (keep newest).
      * Both registration and thank-you pages share the single page-webinar-registration template.
      */
     private static function consolidate_wi_templates_in_db( string $theme, string $slug ): void {
@@ -1801,10 +1928,10 @@ class WebinarIgnition_Theme_Manager {
 
         // Keep the newest (highest ID), rename it, delete the rest.
         $keep = $all[0];
-        if ( $keep->post_title !== 'WebinarIgnition' ) {
+        if ( $keep->post_title !== 'Landing Page & Webinar' ) {
             wp_update_post( [
                 'ID'         => $keep->ID,
-                'post_title' => 'WebinarIgnition',
+                'post_title' => 'Landing Page & Webinar',
             ] );
         }
 
@@ -1974,11 +2101,16 @@ class WebinarIgnition_Theme_Manager {
      * without block markup; still need the FSE palette bridge on #webinarignition for .wi-fse-primary-cta.
      */
     private static function current_page_is_wi_webinar_watch_context(): bool {
-        if ( ! isset( $_GET['webinar'] ) ) {
-            return false;
-        }
-        if ( ! isset( $_GET['live'] ) && ! isset( $_GET['replay'] ) && empty( $_GET['watch_type'] ) ) {
-            return false;
+        // Clean room URLs (?wi_id=..&wi_state=live|replay&lid=..) carry neither ?webinar nor ?live.
+        $wi_state    = isset( $_GET['wi_state'] ) ? sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) ) : '';
+        $clean_watch = in_array( $wi_state, array( 'live', 'replay' ), true );
+        if ( ! $clean_watch ) {
+            if ( ! isset( $_GET['webinar'] ) ) {
+                return false;
+            }
+            if ( ! isset( $_GET['live'] ) && ! isset( $_GET['replay'] ) && empty( $_GET['watch_type'] ) ) {
+                return false;
+            }
         }
         $post_id = self::resolve_frontend_context_post_id();
 
@@ -2063,6 +2195,23 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             }
         }
 
+        // P94: GB registration landings (template / page mode) need the bridge for --wi-fse-cta-fill
+        // headline accents even when post_content has no [wi_*] shortcode.
+        $pid = self::resolve_frontend_context_post_id();
+        if ( $pid > 0 ) {
+            $tpl = (string) get_page_template_slug( $pid );
+            if ( $tpl !== '' && (
+                false !== strpos( $tpl, 'webinar-registration' )
+                || false !== strpos( $tpl, 'page-webinar' )
+            ) ) {
+                return true;
+            }
+            $mode = (string) get_post_meta( $pid, '_wi_page_mode', true );
+            if ( in_array( $mode, [ 'gutenberg', 'gb_sc_custom' ], true ) ) {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -2118,14 +2267,37 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         if ( $done ) {
             return;
         }
-        $compact_css = self::get_compact_color_vars_css( '.wi-sc-form-wrap,.wi_grid_container,.wi-ty-countdown-host' );
+        // Include registration landing body so --wi-fse-* and headline accents apply outside .wi-sc-form-wrap.
+        // P97: include .wi-sc-hosted so Elementor/builder hosts inherit surface/text vars (flat form-wrap stays transparent on purpose).
+        $compact_css = self::get_compact_color_vars_css( '.wi-sc-hosted,.wi-sc-form-wrap,.wi_grid_container,.wi-ty-countdown-host,body.wi-wb-registration-landing,body.wi-ty-gb-page,body.page-thankyou_cp' );
         if ( $compact_css === '' ) {
             return;
         }
+        $compact_css .= self::get_registration_headline_accent_css();
         $done = true;
         wp_register_style( 'wi-gb-sc-compact-footer', false, [], WEBINARIGNITION_VERSION );
         wp_enqueue_style( 'wi-gb-sc-compact-footer' );
         wp_add_inline_style( 'wi-gb-sc-compact-footer', $compact_css );
+    }
+
+    /**
+     * P94: section titles on GB registration landings use button fill (not body text).
+     */
+    private static function get_registration_headline_accent_css(): string {
+        return "body.wi-wb-registration-landing p.wi-font-bold.has-xx-large-font-size,"
+            . "body.wi-wb-registration-landing p.wi-font-bold.has-x-large-font-size,"
+            . "body.wi-wb-registration-landing h1.wi-sm-font-20,"
+            . "body.wi-wb-registration-landing .entry-content :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-xx-large-font-size,"
+            . "body.wi-wb-registration-landing .entry-content :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-x-large-font-size,"
+            . "body.wi-wb-registration-landing .wp-block-post-content :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-xx-large-font-size,"
+            . "body.wi-wb-registration-landing .wp-block-post-content :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-x-large-font-size,"
+            . "body.wi-wb-registration-landing main :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-xx-large-font-size,"
+            . "body.wi-wb-registration-landing main :where(p,h1,h2,h3,h4,.wp-block-heading).wi-font-bold.has-x-large-font-size,"
+            . "body.wi-wb-registration-landing .entry-content h1.wi-sm-font-20,"
+            . "body.wi-wb-registration-landing main h1.wi-sm-font-20{"
+            . "color:var(--wi-fse-headline-accent,var(--wi-fse-cta-fill,var(--wp--preset--color--primary,#e64f1d)))!important;"
+            . "-webkit-text-fill-color:var(--wi-fse-headline-accent,var(--wi-fse-cta-fill,var(--wp--preset--color--primary,#e64f1d)))!important;"
+            . "}";
     }
 
     /**
@@ -2406,6 +2578,363 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
     }
 
     /**
+     * P94: apply the neutral (body-text) contrast floor and report any low-contrast override.
+     *
+     * Explicit Site Editor "Text" is honoured down to AA-large (3.0); a derived/empty neutral is
+     * repaired at full AA (4.5). Shared by the full bridge (compose) and the compact/compute paths
+     * so every render picks the SAME repaired colour from one palette.
+     *
+     * @param array<string, string> $slug_to_hex
+     * @return array{0:string,1:?array<string,mixed>}  [ used_hex, diagnostics|null ].
+     */
+    private static function resolve_neutral_with_floor(
+        string $neutral_hex,
+        string $surface_hex,
+        array $slug_to_hex,
+        bool $neutral_explicit
+    ): array {
+        if ( $surface_hex === '' ) {
+            foreach ( [ 'base', 'background', 'white' ] as $try_slug ) {
+                if ( ! empty( $slug_to_hex[ $try_slug ] ) ) {
+                    $surface_hex = $slug_to_hex[ $try_slug ];
+                    break;
+                }
+            }
+        }
+        if ( $surface_hex === '' ) {
+            $surface_hex = '#ffffff';
+        }
+
+        $requested = $neutral_hex;
+        if ( $neutral_hex === '' ) {
+            $neutral_hex = self::best_contrasting_palette_color(
+                $surface_hex,
+                $slug_to_hex,
+                [ 'foreground', 'contrast', 'secondary', 'primary' ],
+                4.5
+            );
+        }
+
+        $floor = $neutral_explicit ? 3.0 : 4.5;
+        $diag  = null;
+        if ( $surface_hex !== '' && $neutral_hex !== '' ) {
+            $ratio = self::contrast_ratio( $surface_hex, $neutral_hex );
+            if ( $ratio < $floor ) {
+                $fixed = self::best_contrasting_palette_color(
+                    $surface_hex,
+                    $slug_to_hex,
+                    [ 'foreground', 'contrast', 'secondary', 'primary' ],
+                    4.5
+                );
+                $used = ( $fixed !== '' ) ? $fixed : '#1d2327';
+                if ( $requested !== '' && strtolower( $used ) !== strtolower( $requested ) ) {
+                    $diag = [
+                        'text_requested'       => $requested,
+                        'text_used'            => $used,
+                        'text_contrast_ratio'  => round( $ratio, 2 ),
+                        'text_override_reason' => 'low_contrast',
+                    ];
+                }
+                $neutral_hex = $used;
+            }
+        }
+        if ( $neutral_hex === '' ) {
+            $neutral_hex = '#1d2327';
+        }
+
+        return [ $neutral_hex, $diag ];
+    }
+
+    private static function min_contrast_for_surfaces( string $ink, array $surfaces ): float {
+        if ( '' === $ink || ! preg_match( '/^#[0-9a-f]{3,8}$/i', $ink ) ) {
+            return 0.0;
+        }
+        $min = null;
+        foreach ( $surfaces as $surface ) {
+            $surface = (string) $surface;
+            if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $surface ) ) {
+                continue;
+            }
+            $ratio = self::contrast_ratio( $ink, $surface );
+            if ( null === $min || $ratio < $min ) {
+                $min = $ratio;
+            }
+        }
+        return ( null === $min ) ? 0.0 : (float) $min;
+    }
+
+    private static function best_ink_for_surfaces( array $surfaces, array $slug_to_hex, array $preferred, float $min_ratio ): string {
+        $candidates = [];
+        foreach ( $preferred as $slug ) {
+            if ( ! empty( $slug_to_hex[ $slug ] ) ) {
+                $candidates[] = (string) $slug_to_hex[ $slug ];
+            }
+        }
+        foreach ( $slug_to_hex as $hex ) {
+            $candidates[] = (string) $hex;
+        }
+        $candidates[] = '#000000';
+        $candidates[] = '#ffffff';
+        $best     = '';
+        $best_min = -1.0;
+        $seen     = [];
+        foreach ( $candidates as $hex ) {
+            if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $hex ) ) {
+                continue;
+            }
+            $key = strtolower( $hex );
+            if ( isset( $seen[ $key ] ) ) {
+                continue;
+            }
+            $seen[ $key ] = true;
+            $min          = self::min_contrast_for_surfaces( $hex, $surfaces );
+            if ( $min > $best_min ) {
+                $best_min = $min;
+                $best     = $hex;
+            }
+        }
+        unset( $min_ratio );
+        return $best;
+    }
+
+    private static function resolve_semantic_ink( string $candidate, string $page_surface, string $cta_fill, string $cta_text, bool $explicit ): array {
+        if ( ! function_exists( 'wi_fse_resolve_semantic_color_roles' ) ) {
+            return array( $candidate, array() );
+        }
+        $roles = array(
+            'background'  => $page_surface,
+            'text'        => $candidate,
+            'button_fill' => $cta_fill,
+            'button_text' => $cta_text,
+        );
+        $semantic = wi_fse_resolve_semantic_color_roles( $roles );
+        $floor    = $explicit ? 3.0 : 4.5;
+        $ink      = $candidate;
+        for ( $i = 0; $i < 3; $i++ ) {
+            $surfaces = array();
+            foreach ( array( (string) ( $semantic['surface'] ?? '' ), (string) ( $semantic['surface_alt'] ?? '' ) ) as $surface ) {
+                if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $surface ) ) {
+                    $surfaces[] = $surface;
+                }
+            }
+            if ( empty( $surfaces ) ) {
+                break;
+            }
+            if ( '' !== $ink && self::min_contrast_for_surfaces( $ink, $surfaces ) >= $floor ) {
+                break;
+            }
+            $ink     = self::best_ink_for_surfaces( $surfaces, array(), array(), $floor );
+            $roles['text'] = $ink;
+            $semantic = wi_fse_resolve_semantic_color_roles( $roles );
+        }
+        return array( $ink, $semantic );
+    }
+
+    private static function attach_semantic_color_roles( array $vars ): array {
+        if ( ! function_exists( 'wi_fse_resolve_semantic_color_roles' ) ) {
+            return $vars;
+        }
+        $vars['semantic'] = wi_fse_resolve_semantic_color_roles(
+            array(
+                'background'  => (string) ( $vars['surface'] ?? '' ),
+                'text'        => (string) ( $vars['neutral'] ?? '' ),
+                'button_fill' => (string) ( $vars['cta_fill'] ?? '' ),
+                'button_text' => (string) ( $vars['cta_text'] ?? '' ),
+            )
+        );
+        return $vars;
+    }
+
+    private static function get_color_role_declarations( array $semantic ): string {
+        if ( empty( $semantic ) ) {
+            return '';
+        }
+        $map   = array(
+            'wi-surface'     => (string) ( $semantic['surface'] ?? '' ),
+            'wi-surface-alt' => (string) ( $semantic['surface_alt'] ?? '' ),
+            'wi-ink-muted'   => (string) ( $semantic['ink_muted'] ?? '' ),
+            'wi-heading'     => (string) ( $semantic['heading'] ?? '' ),
+        );
+        $decls = '';
+        foreach ( $map as $slug => $hex ) {
+            if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $hex ) ) {
+                $decls .= "\t--wp--preset--color--{$slug}: {$hex};\n";
+            }
+        }
+        if ( '' === $decls ) {
+            return '';
+        }
+        $extra = array(
+            '--wi-fse-card-bg'       => (string) ( $semantic['surface'] ?? '' ),
+            '--wi-fse-surface-alt-bg' => (string) ( $semantic['surface_alt'] ?? '' ),
+            '--wi-fse-ink-muted'     => (string) ( $semantic['ink_muted'] ?? '' ),
+            '--wi-fse-heading'       => (string) ( $semantic['heading'] ?? '' ),
+            '--wi-fse-card-ink'      => (string) ( $semantic['contrast'] ?? '' ),
+            '--wi-fse-page-ink'      => (string) ( $semantic['page_ink'] ?? '' ),
+        );
+        foreach ( $extra as $var => $hex ) {
+            if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $hex ) ) {
+                $decls .= "\t{$var}: {$hex};\n";
+            }
+        }
+        $surface_hex = (string) ( $semantic['surface'] ?? '' );
+        if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $surface_hex ) ) {
+            $decls .= "\tcolor-scheme: " . ( self::hex_to_luminance( $surface_hex ) >= 0.5 ? 'light' : 'dark' ) . ";\n";
+        }
+        return $decls;
+    }
+
+    private static function get_body_scope_color_declarations( array $semantic ): string {
+        if ( empty( $semantic ) ) {
+            return '';
+        }
+        $ink     = (string) ( $semantic['contrast'] ?? '' );
+        $heading = (string) ( $semantic['heading'] ?? '' );
+        if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $ink ) ) {
+            return '';
+        }
+        $decls = "\t--wp--preset--color--accent-4: {$ink};\n";
+        if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $heading ) ) {
+            $decls .= "\t--wp--preset--color--accent-3: {$heading};\n";
+        }
+        $page_ink = (string) ( $semantic['page_ink'] ?? '' );
+        if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $page_ink ) ) {
+            $page_ink = $ink;
+        }
+        $decls .= "\tcolor: var(--wi-fse-page-ink, {$page_ink});\n";
+        $scope = 'body.wi-wb-registration-landing, body.wi-ty-gb-page, body.page-thankyou_cp';
+        $css   = $scope . '{' . $decls . "}\n";
+        $page_ink_selectors = array(
+            ' .wi-webinarignition-footer',
+            ' .wi-webinarignition-footer *',
+            ' .bottomArea',
+            ' .bottomArea *',
+            ' .wi-footer-branding',
+            ' .wi-footer-branding *',
+        );
+        $page_ink_parts = array();
+        foreach ( explode( ',', $scope ) as $body_selector ) {
+            $body_selector = trim( $body_selector );
+            foreach ( $page_ink_selectors as $suffix ) {
+                $page_ink_parts[] = $body_selector . $suffix;
+            }
+        }
+        $css .= implode( ',', $page_ink_parts ) . '{color:var(--wi-fse-page-ink,' . $page_ink . ')!important;}' . "\n";
+        return $css;
+    }
+
+    /**
+     * 2026-09-19: bind legacy hard-coded surfaces (thank-you ticket/cards) to the resolved semantic
+     * roles. These elements paint `background:#fff!important` themselves and carry no WI preset slug,
+     * so the role system never reached them. Countdown tiles stay transparent on purpose.
+     *
+     * @param array<string, string> $semantic Resolved roles from wi_fse_resolve_semantic_color_roles().
+     */
+    private static function get_legacy_surface_guard_css( array $semantic ): string {
+        $surface = (string) ( $semantic['surface'] ?? '' );
+        $ink     = (string) ( $semantic['contrast'] ?? '' );
+        $heading = (string) ( $semantic['heading'] ?? '' );
+        if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $surface ) || ! preg_match( '/^#[0-9a-f]{3,8}$/i', $ink ) ) {
+            return '';
+        }
+        if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $heading ) ) {
+            $heading = $ink;
+        }
+        $css = '';
+        // 2026-09-19: thank-you ticket + hosted card stack were `#fff!important` in
+        // ty-gutenberg.css / cpres_ty.css. The card face now follows the resolved surface so the
+        // ink stays readable. Note: .tyTicketWebinar also carries `ticketSection`, and the WI
+        // stylesheets force `.ticketSection{background:transparent!important}` for the countdown
+        // tiles. We therefore paint the CARD face on the specific card/headline selectors (higher
+        // specificity than the generic tile rule) and keep only the true countdown tiles transparent.
+        $card_selectors = array(
+            '.wi-ty-native .tyTicketWebinar',
+            '.page-thankyou_cp .tyTicketWebinar',
+            '.wi-ty-native .tyTicketHost',
+            '.page-thankyou_cp .tyTicketHost',
+            '.cpTyTwoCol .cpLeftSide',
+        );
+        $css .= implode( ',', $card_selectors ) . '{'
+            . 'background-color:' . $surface . '!important;'
+            . 'background-image:none!important;'
+            . 'color:' . $ink . '!important;'
+            . '}';
+        // Body copy inside the cards follows ink, but links/buttons keep their brand tone.
+        // Text elements mirror both the real markup (<b>, <span class="tyTicketInfoNewHeadline">)
+        // and the common block wrappers, so the guard is not defeated by element-level theme rules.
+        $ink_leaf_selectors = array();
+        foreach ( $card_selectors as $card_selector ) {
+            foreach ( array( 'p', 'span', 'b', 'li', 'strong', 'em', 'small', 'td', 'th', 'dd', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) as $leaf ) {
+                $ink_leaf_selectors[] = $card_selector . ' ' . $leaf;
+            }
+        }
+        // The ticket headline/label carry their own class in the real markup.
+        $ink_leaf_selectors[] = '.wi-ty-native .tyTicketWebinar .tyTicketInfoNewHeadline';
+        $ink_leaf_selectors[] = '.page-thankyou_cp .tyTicketWebinar .tyTicketInfoNewHeadline';
+        $css .= implode( ',', $ink_leaf_selectors ) . '{'
+            . 'color:' . $ink . '!important;'
+            . '}';
+        // Headings inside the ticket keep the heading tone.
+        $css .= '.wi-ty-native .tyTicketWebinar h1,.wi-ty-native .tyTicketWebinar h2,.wi-ty-native .tyTicketWebinar h3'
+            . ',.page-thankyou_cp .tyTicketWebinar h1,.page-thankyou_cp .tyTicketWebinar h2,.page-thankyou_cp .tyTicketWebinar h3'
+            . '{color:' . $heading . '!important;}';
+        // Countdown TILES stay transparent — never paint them. Scoped to the tile classes only
+        // (NOT the generic .ticketSection, which the ticket card also carries).
+        $css .= '.wi-ty-native .wi-ty-countdown-host,.page-thankyou_cp .wi-ty-countdown-host'
+            . ',.wi-ty-native .wi-ty-countdown-host .ticketSectionNew,.page-thankyou_cp .wi-ty-countdown-host .ticketSectionNew'
+            . ',.wi-ty-native .ticketCDArea,.page-thankyou_cp .ticketCDArea'
+            . '{background-color:transparent!important;}';
+        // HC thank-you (classic CP): the card face is `.cpWrapper{background:#fff!important}` and
+        // the left column text is pinned `#1d2327!important` in webinar-modern.css (~11208/11325).
+        // On a dark palette that is dark-on-white inside a dark page. Paint the card surface and
+        // lift the pinned text with equal-or-higher specificity.
+        $hcp = '.page-thankyou_cp .cpWrapper';
+        $css .= $hcp . '{background:' . $surface . '!important;background-color:' . $surface . '!important;background-image:none!important;}';
+        $css .= $hcp . ' .cpTyTwoCol .cpLeftSide .tyTicketWebinar .tyTicketInfoCopy > b,'
+            . $hcp . ' .cpTyTwoCol .cpLeftSide .tyTicketHost .tyTicketInfoCopy > b,'
+            . $hcp . ' .cpTyTwoCol .cpLeftSide .tyTicketWebinar .tyTicketInfoNewHeadline,'
+            . $hcp . ' .cpTyTwoCol .cpLeftSide .tyTicketHost .tyTicketInfoNewHeadline,'
+            . $hcp . ' .cpTyTwoCol .cpLeftSide .dateHeadline,'
+            . $hcp . ' .cpTyTwoCol .cpLeftSide .dateSubHeadline'
+            . '{color:' . $ink . '!important;-webkit-text-fill-color:' . $ink . '!important;}';
+        $css .= $hcp . ' .cpTyTwoCol .cpLeftSide .dateHeadline,' . $hcp . ' .cpTyTwoCol .cpLeftSide .dateSubHeadline'
+            . '{color:' . $heading . '!important;-webkit-text-fill-color:' . $heading . '!important;}';
+        return $css;
+    }
+
+    private static function get_color_role_utility_css( string $scope, array $semantic ): string {
+        $scope = trim( $scope );
+        if ( empty( $semantic ) || '' === $scope ) {
+            return '';
+        }
+        $map = array(
+            array( '.has-wi-surface-background-color:not(.thankyou-page-container)', 'background-color', 'wi-surface', 'surface' ),
+            array( '.has-wi-surface-alt-background-color:not(.thankyou-page-container)', 'background-color', 'wi-surface-alt', 'surface_alt' ),
+            array( '.has-wi-ink-muted-color', 'color', 'wi-ink-muted', 'ink_muted' ),
+            array( '.has-wi-heading-color', 'color', 'wi-heading', 'heading' ),
+        );
+        $prefix = ':is(' . $scope . ') ';
+        $css    = '';
+        foreach ( $map as $spec ) {
+            $hex = (string) ( $semantic[ $spec[3] ] ?? '' );
+            if ( ! preg_match( '/^#[0-9a-f]{3,8}$/i', $hex ) ) {
+                continue;
+            }
+            $var  = 'var(--wp--preset--color--' . $spec[2] . ')';
+            $css .= $prefix . $spec[0] . '{' . $spec[1] . ':' . $var . '!important;';
+            if ( 'color' === $spec[1] ) {
+                $css .= '-webkit-text-fill-color:' . $var . '!important;';
+            } else {
+                $css .= 'background-image:none!important;';
+            }
+            $css .= '}';
+        }
+        $css .= $prefix . 'input[type=checkbox],' . $prefix . 'input[type=radio]{accent-color:var(--wi-fse-cta-fill,#32373c);}';
+        $css .= $prefix . '.has-wi-surface-background-color:not(.thankyou-page-container),' . $prefix . '.has-wi-surface-alt-background-color:not(.thankyou-page-container){color:var(--wi-fse-card-ink,inherit);}';
+        return $css;
+    }
+
+    /**
      * @param array<string, string> $slug_to_hex
      */
     private static function compose_wi_scoped_color_bridge_css(
@@ -2415,7 +2944,8 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         string $neutral_hex,
         string $surface_hex,
         string $heading_hex = '',
-        bool $cta_text_explicit = false
+        bool $cta_text_explicit = false,
+        bool $neutral_explicit = false
     ): string {
         if ( $cta_fill_hex === '' ) {
             foreach ( [ 'primary', 'contrast', 'accent' ] as $try_slug ) {
@@ -2479,29 +3009,18 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         }
 
         // Neutral text: best contrast against surface (body text, labels).
-        if ( $neutral_hex === '' ) {
-            $neutral_hex = self::best_contrasting_palette_color(
-                $surface_hex,
-                $slug_to_hex,
-                [ 'foreground', 'contrast', 'secondary', 'primary' ],
-                4.5
-            );
-        }
-        // Validate contrast even if neutral_hex was preset.
-        if ( $surface_hex !== '' && $neutral_hex !== '' && self::contrast_ratio( $surface_hex, $neutral_hex ) < 4.5 ) {
-            $neutral_hex = self::best_contrasting_palette_color(
-                $surface_hex,
-                $slug_to_hex,
-                [ 'foreground', 'contrast', 'secondary', 'primary' ],
-                4.5
-            );
-        }
-        if ( $neutral_hex === '' ) {
-            $neutral_hex = '#1d2327';
-        }
+        // P94: an explicit Site Editor "Text" colour is honoured down to AA-large (3.0) so calmer
+        // low-contrast picks survive; derived/empty neutral is still repaired at full AA (4.5).
+        list( $neutral_hex, $ink_semantic ) = self::resolve_semantic_ink( $neutral_hex, $surface_hex, $cta_fill_hex, $cta_text_hex, $neutral_explicit );
 
         // Grid card titles (h2): prefer Site Editor "Headings" colour when it contrasts on the card surface.
-        $heading_out = ( $heading_hex !== '' && $surface_hex !== '' && self::contrast_ratio( $surface_hex, $heading_hex ) >= 3.0 )
+        $card_surfaces = array();
+        foreach ( array( (string) ( $ink_semantic['surface'] ?? '' ), (string) ( $ink_semantic['surface_alt'] ?? '' ) ) as $card_surface ) {
+            if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $card_surface ) ) {
+                $card_surfaces[] = $card_surface;
+            }
+        }
+        $heading_out = ( $heading_hex !== '' && ! empty( $card_surfaces ) && self::min_contrast_for_surfaces( $heading_hex, $card_surfaces ) >= 3.0 )
             ? $heading_hex
             : $neutral_hex;
 
@@ -2584,10 +3103,55 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $css .= "\t--wp--preset--color--contrast: {$neutral_hex};\n";
         $css .= "\t--wp--preset--color--base: {$surface_hex};\n";
         $css .= "\t--wp--preset--color--background: {$surface_hex};\n";
-        if ( ! empty( $slug_to_hex['foreground'] ) ) {
-            $css .= "\t--wp--preset--color--foreground: {$slug_to_hex['foreground']};\n";
+        $css .= "\t--wp--preset--color--foreground: {$neutral_hex};\n";
+        $semantic = function_exists( 'wi_fse_resolve_semantic_color_roles' ) ? wi_fse_resolve_semantic_color_roles(
+            array(
+                'background'  => $surface_hex,
+                'text'        => $neutral_hex,
+                'button_fill' => $cta_fill_hex,
+                'button_text' => $cta_text_hex,
+            )
+        ) : array();
+        $css .= self::get_color_role_declarations( $semantic );
+        if ( ! empty( $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $cta_fill_hex ) && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $surface_hex ) && self::contrast_ratio( $surface_hex, $cta_fill_hex ) < 3.0 ) {
+            $css .= "\t--wi-fse-headline-accent: {$semantic['heading']};\n";
         }
         $css .= "}\n";
+        $css .= self::get_body_scope_color_declarations( $semantic );
+
+        // P97: builder content wrappers that nest WI hosts (Elementor / OptimizePress / Divi).
+        // Re-declare WI consumption vars only (never --wp--preset--*, which the theme owns) so
+        // shortcode output inheriting from a builder wrapper still resolves WI colours even when
+        // no .wi-sc-hosted / .wi_grid_container element sits directly around it.
+        // Elementor shortcode widget uses .elementor-shortcode / .elementor-widget (not always .elementor-widget-container).
+        $css .= ".elementor-widget-container, .elementor-widget-text-editor, .elementor-shortcode, .elementor-widget, .elementor-section, .op3-content, .op-content, .et_pb_text_inner {\n";
+        $css .= "\t--wi-surface-bg: {$surface_hex};\n";
+        $css .= "\t--wi-text-color: {$neutral_hex};\n";
+        $css .= "\t--wi-heading-color: {$heading_out};\n";
+        $css .= "\t--wi-cta-bg: {$cta_fill_hex};\n";
+        $css .= "\t--wi-cta-color: {$cta_text_hex};\n";
+        $css .= "\t--wi-fse-cta-fill: {$cta_fill_hex};\n";
+        $css .= "\t--wi-fse-cta-text: {$cta_text_hex};\n";
+        $css .= "\t--wi-brand-color: {$cta_fill_hex};\n";
+        $css .= "\t--wi-brand-contrast-color: {$cta_text_hex};\n";
+        $css .= "}\n";
+
+        // P97/#A1108/#A1109: text colour on hosts + grid. Never force a surface paint on the outer
+        // host — one bg too many cannot be removed in the editor. Theme shows through; admins who
+        // want a panel wrap the shortcode in a builder box. Cards keep their own colours.
+        $css .= ":where(.wi-sc-hosted, .wi_grid_container) {\n";
+        $css .= "\tcolor: var(--wi-text-color, #1d2327);\n";
+        $css .= "\tbackground-color: transparent;\n";
+        $css .= "}\n";
+
+        // P94: big registration section titles use button fill; body/grid keep neutral text.
+        $css .= self::get_registration_headline_accent_css();
+        // 2026-09-19: hard-coded legacy surfaces (TY cards/ticket, admin hint box) that carry
+        // their own `background:#fff!important` and NO WI preset slug. They are outside the role
+        // system, so bind them to the already-resolved semantic roles here instead of editing each
+        // stylesheet. Countdown tiles stay transparent on purpose — only the ticket/card chrome is painted.
+        $css .= self::get_legacy_surface_guard_css( $semantic );
+        $css .= self::get_color_role_utility_css( '.wi-registration-wrapper, .wi_grid_container, .wi-sc-hosted, #webinarignition, body.wi-wb-registration-landing, body.wi-ty-gb-page, body.page-thankyou_cp', $semantic );
 
         return $css;
     }
@@ -2705,9 +3269,12 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
 
         // Merge all palette sources so user-added custom palette colours (slugs like
         // "custom-cf2e2e") are resolved alongside the theme's preset palette.
-        // Priority order: theme overwrites custom overwrites default.
+        // Priority order: custom (user / Site Editor / wi_update_colors writes) wins over
+        // theme wins over default — exactly like WP core resolves palette colours. The old
+        // order (theme last) let a theme preset override the very custom value wi_update_colors
+        // writes, so the agent's read-back and the colour bridge never showed the new colour.
         $slug_to_raw = [];
-        foreach ( [ 'default', 'custom', 'theme' ] as $_origin ) {
+        foreach ( [ 'default', 'theme', 'custom' ] as $_origin ) {
             $pal = $settings['color']['palette'][ $_origin ] ?? [];
             foreach ( $pal as $_item ) {
                 if ( isset( $_item['slug'], $_item['color'] ) ) {
@@ -2748,14 +3315,19 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             $cta_fill = (string) reset( $slug_to_hex );
         }
 
-        $neutral      = self::resolve_fse_body_text_color_hex( $slug_to_hex );
-        $heading_text = self::resolve_fse_heading_text_color_hex( $slug_to_hex );
+        $neutral          = self::resolve_fse_body_text_color_hex( $slug_to_hex );
+        $neutral_explicit = ( $neutral !== '' );
+        $heading_text     = self::resolve_fse_heading_text_color_hex( $slug_to_hex );
 
         $surface    = $slug_to_hex['base'] ?? $slug_to_hex['background'] ?? '';
         $primary    = $slug_to_hex['primary'] ?? $cta_fill;
         $foreground = $slug_to_hex['foreground'] ?? $neutral;
 
-        return compact( 'cta_fill', 'cta_text', 'cta_text_explicit', 'neutral', 'surface', 'primary', 'foreground', 'slug_to_hex', 'heading_text' );
+        // P94: record whether the explicit Site Editor "Text" colour had to be repaired for contrast.
+        // Keep $neutral as the requested value; consumers apply the floor at render time.
+        list( , $text_override ) = self::resolve_neutral_with_floor( $neutral, $surface, $slug_to_hex, $neutral_explicit );
+
+        return compact( 'cta_fill', 'cta_text', 'cta_text_explicit', 'neutral', 'neutral_explicit', 'text_override', 'surface', 'primary', 'foreground', 'slug_to_hex', 'heading_text' );
     }
 
     /**
@@ -2780,11 +3352,11 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             ? (string) get_post_field( 'post_modified_gmt', $gs_posts[0] )
             : 'none';
         // Bump the salt when the compose logic changes to force a rebuild.
-        $ver = $stylesheet . '|' . $gs_modified . '|wi-color-vars:5';
+        $ver = $stylesheet . '|' . $gs_modified . '|wi-color-vars:12';
 
         $cached = get_option( 'wi_fse_active_color_vars_v1' );
         if ( is_array( $cached ) && isset( $cached['ver'], $cached['cta_fill'] ) && $cached['ver'] === $ver ) {
-            return $cached;
+            return self::attach_semantic_color_roles( function_exists( 'wi_fse_apply_confirmed_color_overrides' ) ? wi_fse_apply_confirmed_color_overrides( $cached ) : $cached );
         }
 
         $vals = self::compute_active_fse_color_values();
@@ -2796,7 +3368,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
                 $cached_sheet = (string) ( explode( '|', $cached['ver'], 2 )[0] ?? '' );
             }
             if ( is_array( $cached ) && ! empty( $cached['cta_fill'] ) && $cached_sheet !== '' && $cached_sheet === $stylesheet ) {
-                return $cached;
+                return self::attach_semantic_color_roles( function_exists( 'wi_fse_apply_confirmed_color_overrides' ) ? wi_fse_apply_confirmed_color_overrides( $cached ) : $cached );
             }
             return [];
         }
@@ -2807,6 +3379,8 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             'cta_text'            => $vals['cta_text'],
             'cta_text_explicit'   => (bool) ( $vals['cta_text_explicit'] ?? false ),
             'neutral'             => $vals['neutral'],
+            'neutral_explicit'    => (bool) ( $vals['neutral_explicit'] ?? false ),
+            'text_override'       => is_array( $vals['text_override'] ?? null ) ? $vals['text_override'] : null,
             'heading_text'      => (string) ( $vals['heading_text'] ?? '' ),
             'surface'             => $vals['surface'],
             'primary'             => $vals['primary'],
@@ -2814,7 +3388,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         ];
         update_option( 'wi_fse_active_color_vars_v1', $entry, false );
 
-        return $entry;
+        return self::attach_semantic_color_roles( function_exists( 'wi_fse_apply_confirmed_color_overrides' ) ? wi_fse_apply_confirmed_color_overrides( $entry ) : $entry );
     }
 
     /**
@@ -2854,11 +3428,43 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
 
         $cta_fill   = esc_attr( $cta_fill_raw );
         $cta_text   = esc_attr( $cta_text_raw );
-        $neutral    = esc_attr( ! empty( $v['neutral'] ) ? $v['neutral'] : '#1d2327' );
+
+        /* P94 neutral (body-text) contrast floor — parity with compose_wi_scoped_color_bridge_css():
+         * explicit Site Editor "Text" is honoured down to AA-large (3.0), derived/empty repairs at AA (4.5).
+         * No palette here, so a repair prefers the compute-stored (palette-matched) text_used, else black/white. */
+        $neutral_raw      = ! empty( $v['neutral'] ) ? (string) $v['neutral'] : '#1d2327';
+        $surface_raw      = ! empty( $v['surface'] ) ? (string) $v['surface'] : '#ffffff';
+        $neutral_explicit = (bool) ( $v['neutral_explicit'] ?? false );
+        $semantic         = ( isset( $v['semantic'] ) && is_array( $v['semantic'] ) ) ? $v['semantic'] : array();
+        $card_surfaces    = array();
+        foreach ( array( (string) ( $semantic['surface'] ?? '' ), (string) ( $semantic['surface_alt'] ?? '' ) ) as $card_surface ) {
+            if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $card_surface ) ) {
+                $card_surfaces[] = $card_surface;
+            }
+        }
+        if ( ! empty( $card_surfaces ) ) {
+            $n_floor = $neutral_explicit ? 3.0 : 4.5;
+            if ( self::min_contrast_for_surfaces( $neutral_raw, $card_surfaces ) < $n_floor ) {
+                list( $neutral_raw, $semantic ) = self::resolve_semantic_ink( $neutral_raw, $surface_raw, $cta_fill_raw, $cta_text_raw, $neutral_explicit );
+            }
+        }
+
+        $neutral    = esc_attr( $neutral_raw );
         $heading    = esc_attr( ! empty( $v['heading_text'] ) ? $v['heading_text'] : $neutral );
         $surface    = esc_attr( ! empty( $v['surface'] ) ? $v['surface'] : '#ffffff' );
         $primary    = esc_attr( ! empty( $v['primary'] ) ? $v['primary'] : $cta_fill );
-        $foreground = esc_attr( ! empty( $v['foreground'] ) ? $v['foreground'] : $neutral );
+        $foreground = $neutral;
+        if ( ! empty( $card_surfaces ) && '' !== (string) ( $v['heading_text'] ?? '' ) && self::min_contrast_for_surfaces( (string) $v['heading_text'], $card_surfaces ) < 3.0 ) {
+            $heading = esc_attr( $neutral );
+        }
+        $semantic['contrast'] = $neutral_raw;
+        if ( ! empty( $semantic['heading'] ) && ! empty( $card_surfaces ) && self::min_contrast_for_surfaces( (string) $semantic['heading'], $card_surfaces ) < 3.0 ) {
+            $semantic['heading'] = $neutral_raw;
+        }
+        $role_decls = self::get_color_role_declarations( $semantic );
+        if ( ! empty( $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $cta_fill_raw ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $surface_raw ) && self::contrast_ratio( $surface_raw, $cta_fill_raw ) < 3.0 ) {
+            $role_decls .= '--wi-fse-headline-accent:' . $semantic['heading'] . ';';
+        }
 
         return "{$scope}{"
             . "--wi-fse-cta-fill:{$cta_fill};"
@@ -2881,7 +3487,29 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             . "--wp--preset--color--contrast:{$neutral};"
             . "--wp--preset--color--base:{$surface};"
             . "--wp--preset--color--background:{$surface};"
-            . "}";
+            . $role_decls
+            . "}"
+            // P97: builder wrappers that nest WI hosts (Elementor / OptimizePress / Divi) carry WI
+            // consumption vars only, so nested shortcode output still resolves WI colours.
+            . ".elementor-widget-container,.elementor-widget-text-editor,.elementor-shortcode,.elementor-widget,.elementor-section,.op3-content,.op-content,.et_pb_text_inner{"
+            . "--wi-surface-bg:{$surface};"
+            . "--wi-text-color:{$neutral};"
+            . "--wi-heading-color:{$heading};"
+            . "--wi-cta-bg:{$cta_fill};"
+            . "--wi-cta-color:{$cta_text};"
+            . "--wi-fse-cta-fill:{$cta_fill};"
+            . "--wi-fse-cta-text:{$cta_text};"
+            . "--wi-brand-color:{$cta_fill};"
+            . "--wi-brand-contrast-color:{$cta_text};"
+            . "}"
+            // P97/#A1108/#A1109: text on host+grid; outer host never paints a forced surface.
+            . ":where(.wi-sc-hosted,.wi_grid_container){"
+            . "color:var(--wi-text-color,#1d2327);"
+            . "background-color:transparent;"
+            . "}"
+            . self::get_body_scope_color_declarations( $semantic )
+            . self::get_color_role_utility_css( $scope, $semantic )
+            . self::get_legacy_surface_guard_css( $semantic );
     }
 
     /**
@@ -2947,22 +3575,98 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             return;
         }
 
-        // Re-use the already-computed values to build the full scoped bridge CSS.
-        $vals = self::compute_active_fse_color_values();
-        if ( $vals === null ) {
+        // Compose from the cached (confirmed-override-aware) colour vars so the full bridge matches the
+        // compact bridge. slug_to_hex is not persisted, so pull the palette from a fresh compute only.
+        $vals        = self::compute_active_fse_color_values();
+        $slug_to_hex = ( is_array( $vals ) && isset( $vals['slug_to_hex'] ) ) ? $vals['slug_to_hex'] : [];
+
+        $css = self::compose_wi_scoped_color_bridge_css(
+            $slug_to_hex,
+            (string) ( $v['cta_fill'] ?? '' ),
+            (string) ( $v['cta_text'] ?? '' ),
+            (string) ( $v['neutral'] ?? '' ),
+            (string) ( $v['surface'] ?? '' ),
+            (string) ( $v['heading_text'] ?? '' ),
+            (bool) ( $v['cta_text_explicit'] ?? false ),
+            (bool) ( $v['neutral_explicit'] ?? false )
+        );
+        self::enqueue_wi_scoped_color_bridge_css( $css );
+    }
+
+    /**
+     * P94: dismissible admin-only tip when WI replaced Site Editor Text for low contrast.
+     * Participants never see this (manage_options + logged-in only).
+     */
+    public static function maybe_render_text_override_admin_banner(): void {
+        if ( is_admin() || ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        if ( ! function_exists( 'wi_fse_get_text_override_diagnostics' ) ) {
+            return;
+        }
+        $diag = wi_fse_get_text_override_diagnostics();
+        if ( ! is_array( $diag ) || ( $diag['text_override_reason'] ?? '' ) !== 'low_contrast' ) {
             return;
         }
 
-        $css = self::compose_wi_scoped_color_bridge_css(
-            $vals['slug_to_hex'],
-            $vals['cta_fill'],
-            $vals['cta_text'],
-            $vals['neutral'],
-            $vals['surface'],
-            (string) ( $vals['heading_text'] ?? '' ),
-            (bool) ( $vals['cta_text_explicit'] ?? false )
+        $show = false;
+        if ( function_exists( 'get_body_class' ) ) {
+            $classes = get_body_class();
+            foreach ( [ 'wi-wb-registration-landing', 'wi-ty-gb-page', 'page-thankyou_cp' ] as $need ) {
+                if ( in_array( $need, $classes, true ) ) {
+                    $show = true;
+                    break;
+                }
+            }
+        }
+        if ( ! $show && is_singular() ) {
+            $content = (string) get_post_field( 'post_content', get_queried_object_id() );
+            if ( $content !== '' && ( stripos( $content, 'wi_grid' ) !== false || stripos( $content, 'wi_webinar_block' ) !== false ) ) {
+                $show = true;
+            }
+        }
+        if ( ! $show ) {
+            return;
+        }
+
+        $banner_css = '.wi-fse-text-override-banner{position:fixed;z-index:var(--wi-z-notice,99900);left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;padding:12px 40px 12px 14px;background:#fcf9e8;border:1px solid #dba617;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:13px;line-height:1.45;color:#1d2327}.wi-fse-text-override-banner__title{display:block;margin:0 0 6px;font-size:13px}.wi-fse-text-override-banner__body,.wi-fse-text-override-banner__action,.wi-fse-text-override-banner__swatches{margin:0 0 8px}.wi-fse-text-override-banner__swatches{display:flex;align-items:center;gap:8px}.wi-fse-text-override-banner__swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}.wi-fse-text-override-banner__dismiss{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646970}';
+        wp_register_style( 'wi-fse-text-override-banner', false, [], WEBINARIGNITION_VERSION );
+        wp_enqueue_style( 'wi-fse-text-override-banner' );
+        wp_add_inline_style( 'wi-fse-text-override-banner', $banner_css );
+
+        $ratio     = isset( $diag['text_contrast_ratio'] ) ? (float) $diag['text_contrast_ratio'] : 0.0;
+        $requested = isset( $diag['text_requested'] ) ? (string) $diag['text_requested'] : '';
+        $used      = isset( $diag['text_used'] ) ? (string) $diag['text_used'] : '#1d2327';
+        $styles    = esc_url( self::get_wi_site_editor_styles_url() );
+        $ratio_txt = $ratio > 0 ? number_format_i18n( $ratio, 1 ) : '—';
+
+        echo '<div id="wi-fse-text-override-banner" class="wi-fse-text-override-banner" role="status" data-wi-fse-text-override="1">';
+        echo '<strong class="wi-fse-text-override-banner__title">' . esc_html__( 'Text color adjusted for readability', 'webinar-ignition' ) . '</strong>';
+        echo '<p class="wi-fse-text-override-banner__body">';
+        echo esc_html(
+            sprintf(
+                /* translators: %s: contrast ratio number, e.g. 3.2 */
+                __( 'Your Site Editor text color does not contrast enough with the page background (about %s:1). WebinarIgnition uses black for body and grid text so labels stay readable. Buttons and section highlights still use your button color.', 'webinar-ignition' ),
+                $ratio_txt
+            )
         );
-        self::enqueue_wi_scoped_color_bridge_css( $css );
+        echo '</p>';
+        if ( $requested !== '' && $used !== '' ) {
+            echo '<p class="wi-fse-text-override-banner__swatches" aria-hidden="true">';
+            echo '<span class="wi-fse-text-override-banner__swatch" style="background:' . esc_attr( $requested ) . '" title="' . esc_attr__( 'Requested', 'webinar-ignition' ) . '"></span>';
+            echo '<span class="wi-fse-text-override-banner__arrow">→</span>';
+            echo '<span class="wi-fse-text-override-banner__swatch" style="background:' . esc_attr( $used ) . '" title="' . esc_attr__( 'Used', 'webinar-ignition' ) . '"></span>';
+            echo '</p>';
+        }
+        echo '<p class="wi-fse-text-override-banner__action">';
+        echo esc_html__( 'To keep your color for body text: choose a darker shade in Styles → Colors → Text. Or keep black for body text and use the button color for headlines (recommended).', 'webinar-ignition' );
+        if ( $styles !== '' ) {
+            echo ' <a href="' . $styles . '">' . esc_html__( 'Open Site Editor → Styles', 'webinar-ignition' ) . '</a>';
+        }
+        echo '</p>';
+        echo '<button type="button" class="wi-fse-text-override-banner__dismiss" aria-label="' . esc_attr__( 'Dismiss', 'webinar-ignition' ) . '">&times;</button>';
+        echo '</div>';
+        echo '<script>(function(){try{var k="wi_fse_text_override_dismiss";if(sessionStorage.getItem(k)==="1"){var e=document.getElementById("wi-fse-text-override-banner");if(e)e.style.display="none";return;}var b=document.querySelector("#wi-fse-text-override-banner .wi-fse-text-override-banner__dismiss");if(b){b.addEventListener("click",function(){var e=document.getElementById("wi-fse-text-override-banner");if(e)e.style.display="none";try{sessionStorage.setItem(k,"1");}catch(x){}});}}catch(e){}})();</script>';
     }
 
     /**
@@ -3010,7 +3714,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $ver = ! empty( $posts[0] ) ? (string) $posts[0]->post_modified_gmt : 'none';
         $ver .= '|' . (string) $tt->get( 'Version' );
         // Invalidate cached CSS when PHP composition logic changes (not only when TT25 global styles post edits).
-        $ver .= '|wi-bridge-compose:11';
+        $ver .= '|wi-bridge-compose:19';
 
         // Option key v3: v2 could hold stale CSS after deploy without TT25 post save.
         $cached = get_option( 'wi_tt25_fse_bridge_cache_v3' );
@@ -3026,8 +3730,9 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $settings = $merged->get_settings();
 
         // Merge all palette sources so user-added custom palette colours are also resolved.
+        // Custom (user / Site Editor / wi_update_colors) wins over theme, matching WP core.
         $slug_to_raw = [];
-        foreach ( [ 'default', 'custom', 'theme' ] as $_origin ) {
+        foreach ( [ 'default', 'theme', 'custom' ] as $_origin ) {
             $pal = $settings['color']['palette'][ $_origin ] ?? [];
             foreach ( $pal as $_item ) {
                 if ( isset( $_item['slug'], $_item['color'] ) ) {
@@ -3078,8 +3783,9 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
 
         $surface             = $slug_to_hex['base'] ?? $slug_to_hex['background'] ?? '';
         $cta_text_explicit   = ! empty( $btn_color['text'] );
+        $neutral_explicit    = ( $neutral !== '' );
 
-        $css = self::compose_wi_scoped_color_bridge_css( $slug_to_hex, $cta_fill, $cta_text, $neutral, $surface, $heading_text, $cta_text_explicit );
+        $css = self::compose_wi_scoped_color_bridge_css( $slug_to_hex, $cta_fill, $cta_text, $neutral, $surface, $heading_text, $cta_text_explicit, $neutral_explicit );
 
         update_option(
             'wi_tt25_fse_bridge_cache_v3',
@@ -3574,8 +4280,9 @@ JS;
         if ( $show_icons ) {
             // Absolute position inline so the FABs work even when webinar-modern.css is stripped
             // (e.g. on gb_sc_custom / SC-Only pages where asset minimisation removes the CSS file).
-            // z-index must exceed .wi-sc-admin-hint (999999) so the icons float above the hint box.
-            $stack_style = 'position:absolute;top:8px;right:8px;z-index:1000001;'
+            // Shared host-overlay scale (inc/wi-host-overlay-z.php): just above the admin hint
+            // box, still below the WP admin bar.
+            $stack_style = 'position:absolute;top:8px;right:8px;z-index:var(--wi-z-icons,99910);'
                 . 'display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
             $stack_el  = $is_inline_host ? 'span' : 'div';
             $icon_col  = '<' . $stack_el . ' class="wi-sc-design-stack" style="' . $stack_style . '">' . $stack_parts . '</' . $stack_el . '>';
@@ -3609,7 +4316,7 @@ JS;
 
         // Frontend without preview: inject only for wp_template + WI page (otherwise default theme page.html shows full footer).
         if ( ! is_admin() && ! $is_rest ) {
-            $in_preview = isset( $_GET['preview'] ) && (string) $_GET['preview'] !== '';
+            $in_preview = isset( $_GET['preview'] ) && is_scalar( $_GET['preview'] ) && (string) $_GET['preview'] !== '';
             if ( ! $in_preview && ! ( function_exists( 'is_preview' ) && is_preview() ) ) {
                 if ( 'wp_template' !== $template_type || ! $wi_id ) {
                     return $templates;
@@ -3644,6 +4351,22 @@ JS;
             }
         }
 
+        // Frontend: never inject page-webinar-registration when the page uses another explicit template
+        // (e.g. page-high-capacity-wi-room). WP core usort() expects every returned template slug to exist
+        // in the page hierarchy — an extra slug triggers "Undefined array key" in block-template.php.
+        if ( ! $is_rest ) {
+            $post_id = is_numeric( $wi_id ) ? (int) $wi_id : 0;
+            if ( $post_id > 0 ) {
+                $page_template = (string) get_post_meta( $post_id, '_wp_page_template', true );
+                if ( '' !== $page_template && 'default' !== $page_template && ! self::is_wi_registration_template_slug( $page_template ) ) {
+                    return $templates;
+                }
+                if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
+                    return $templates;
+                }
+            }
+        }
+
         // A088: pure FSE block themes resolve WI registration markup via theme/DB (ensure_template_in_db, theme files).
         // Classic+GB (e.g. Blocksy) is NOT block_theme() but still uses the block template API — it needs this virtual
         // wp_template so an explicit "WebinarIgnition" / page-webinar-registration admin choice renders on the frontend.
@@ -3669,8 +4392,8 @@ JS;
         $template->slug            = $slug;
         $template->id              = $theme . '//' . $slug;
         $template->type            = 'wp_template';
-        $template->title           = 'WebinarIgnition';
-        $template->description     = 'WebinarIgnition template — Registration, Thank You and webinar pages (no header/footer).';
+        $template->title           = 'Landing Page & Webinar';
+        $template->description     = 'Landing Page & Webinar — Registration, Thank You and webinar pages (no header/footer).';
         $template->source          = 'plugin';
         $template->status          = 'publish';
         $template->has_theme_file  = false;

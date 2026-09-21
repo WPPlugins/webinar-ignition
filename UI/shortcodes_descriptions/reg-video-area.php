@@ -4,7 +4,6 @@ if (! defined('ABSPATH')) exit; // Exit if accessed directly
  * @var $webinar_data
  * @var $is_list
  */
-return;
 $webinarId = $webinar_data->id;
 ?>
 <div class="wi-code-example-wrap">

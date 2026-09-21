@@ -39,6 +39,12 @@ if ( function_exists( 'wi_100ms_try_create_room_for_editor_preview' ) ) {
 }
 if ( isset( $webinar_data->webinar_video_type_toggle ) && $webinar_data->webinar_video_type_toggle === 'youtube' ) {
     $youtube_url = $webinar_data->webinar_youtube_url;
+    if ( function_exists( 'wi_youtube_streams_default_url' ) ) {
+        $wi_yt_stream_default = wi_youtube_streams_default_url( $webinar_data );
+        if ( '' !== $wi_yt_stream_default ) {
+            $youtube_url = $wi_yt_stream_default;
+        }
+    }
     $embed_url = '';
     $gdpr_enabled = true;
     // Always use youtube-nocookie.com (privacy-enhanced, Firefox-compatible)
@@ -89,11 +95,17 @@ if ( isset( $webinar_data->webinar_video_type_toggle ) && $webinar_data->webinar
                     </div>
                 </div>
             ';
+        // #A1214 P118: swap the live YouTube player between rooms when >= 2 streams are configured.
+        if ( function_exists( 'wi_youtube_streams_inject_live_switcher' ) ) {
+            $webinar_data->webinar_live_video = wi_youtube_streams_inject_live_switcher( $webinar_data, $webinar_data->webinar_live_video );
+        }
     }
 }
-$wi_embed_lang_html = ( function_exists( 'wi_get_embed_language_live_video_html' ) ? wi_get_embed_language_live_video_html( $webinar_data ) : '' );
+// YouTube mode must not be overridden by leftover embed language streams.
+$wi_is_youtube_mode = isset( $webinar_data->webinar_video_type_toggle ) && 'youtube' === (string) $webinar_data->webinar_video_type_toggle;
+$wi_embed_lang_html = ( !$wi_is_youtube_mode && function_exists( 'wi_get_embed_language_live_video_html' ) ? wi_get_embed_language_live_video_html( $webinar_data ) : '' );
 if ( '' !== $wi_embed_lang_html ) {
-    webinarignition_display( $wi_embed_lang_html, '<img class="img-fluid" style="width: 85%;max-width: 100%;height: auto;" src="' . $assets . '/images/videoplaceholder.png" />' );
+    webinarignition_display( $wi_embed_lang_html, '<img class="img-fluid wi-video-poster" style="width: 85%;max-width: 100%;height: auto;" src="' . $assets . '/images/videoplaceholder.png" />' );
 } else {
-    webinarignition_display( do_shortcode( $webinar_data->webinar_live_video ), '<img class="img-fluid" style="width: 85%;max-width: 100%;height: auto;" src="' . $assets . '/images/videoplaceholder.png" />' );
+    webinarignition_display( do_shortcode( $webinar_data->webinar_live_video ), '<img class="img-fluid wi-video-poster" style="width: 85%;max-width: 100%;height: auto;" src="' . $assets . '/images/videoplaceholder.png" />' );
 }

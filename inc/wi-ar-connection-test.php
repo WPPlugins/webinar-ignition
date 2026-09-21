@@ -299,7 +299,7 @@ if ( ! function_exists( 'wi_ar_connection_test_admin_message' ) ) {
 		if ( 'server_ok' === $kind ) {
 			return sprintf(
 				/* translators: 1: latency ms, 2: HTTP status */
-				__( 'HTTP %2$d in %1$dms — server POST looks OK. Did the test contact appear in your list? If yes, also run the iframe test as a fallback.', 'webinar-ignition' ),
+				__( 'HTTP %2$d in %1$dms. Server POST looks OK. Did the test contact appear in your list? If yes, also run the iframe test as a fallback.', 'webinar-ignition' ),
 				(int) $latency_ms,
 				(int) $status
 			);
@@ -307,19 +307,19 @@ if ( ! function_exists( 'wi_ar_connection_test_admin_message' ) ) {
 		if ( 'iframe_recommended' === $kind ) {
 			$hint = __( 'Response looks like a form page, not a subscription.', 'webinar-ignition' );
 			if ( 'redirect_error' === $reason ) {
-				$hint = __( 'Provider redirected to an error page — check field mapping or use iframe mode.', 'webinar-ignition' );
+				$hint = __( 'Provider redirected to an error page. Check field mapping or use iframe mode.', 'webinar-ignition' );
 			} elseif ( 'redirect_consent' === $reason ) {
-				$hint = __( 'Provider requires a browser consent step — iframe mode recommended.', 'webinar-ignition' );
+				$hint = __( 'Provider requires a browser consent step, iframe mode recommended.', 'webinar-ignition' );
 			} elseif ( 'anti_bot' === $reason ) {
 				$hint = __( 'Provider returned anti-bot checks (browser submit likely required).', 'webinar-ignition' );
 			} elseif ( 'form_returned' === $reason ) {
-				$hint = __( 'HTTP 200 but the signup form was returned — iframe mode is usually required.', 'webinar-ignition' );
+				$hint = __( 'HTTP 200 but the signup form was returned. Iframe mode is usually required.', 'webinar-ignition' );
 			} elseif ( 'form_errors' === $reason ) {
-				$hint = __( 'Provider returned form errors — confirm in your list or use iframe mode.', 'webinar-ignition' );
+				$hint = __( 'Provider returned form errors. Confirm in your list or use iframe mode.', 'webinar-ignition' );
 			}
 			return sprintf(
 				/* translators: 1: latency ms, 2: HTTP status, 3: hint */
-				__( 'HTTP %2$d in %1$dms — %3$s Check your list, then confirm below.', 'webinar-ignition' ),
+				__( 'HTTP %2$d in %1$dms. %3$s Check your list, then confirm below.', 'webinar-ignition' ),
 				(int) $latency_ms,
 				(int) $status,
 				$hint
@@ -327,7 +327,7 @@ if ( ! function_exists( 'wi_ar_connection_test_admin_message' ) ) {
 		}
 		return sprintf(
 			/* translators: 1: latency ms, 2: HTTP status */
-			__( 'HTTP %2$d in %1$dms — inconclusive. Did the test contact appear in your list?', 'webinar-ignition' ),
+			__( 'HTTP %2$d in %1$dms. Inconclusive. Did the test contact appear in your list?', 'webinar-ignition' ),
 			(int) $latency_ms,
 			(int) $status
 		);
@@ -352,13 +352,36 @@ if ( ! function_exists( 'wi_ajax_test_ar_connection' ) ) {
 		check_ajax_referer( 'wi_test_ar_connection', '_wpnonce' );
 
 		$webinar_id = isset( $_POST['webinar_id'] ) ? absint( wp_unslash( $_POST['webinar_id'] ) ) : 0;
+
+		$result = wi_ar_test_connection( $webinar_id );
+
+		if ( ! empty( $result['__error'] ) ) {
+			wp_send_json_error( array( 'message' => $result['__error'] ), $result['__status'] );
+		}
+
+		unset( $result['__error'], $result['__status'] );
+		wp_send_json_success( $result );
+	}
+
+	/**
+	 * POST a synthetic lead to the campaign's autoresponder URL and report HTTP status + latency.
+	 *
+	 * Shared by the wp-admin "Test connection" button (wi_ajax_test_ar_connection) and the capability
+	 * kernel tool wi_test_autoresponder. Returns the full probe result; on a validation failure it
+	 * carries the synthetic keys __error / __status so the AJAX wrapper turns them into a JSON error.
+	 *
+	 * @param int $webinar_id Campaign id.
+	 * @return array<string,mixed>
+	 */
+	function wi_ar_test_connection( $webinar_id ) {
+		$webinar_id = absint( $webinar_id );
 		if ( $webinar_id <= 0 ) {
-			wp_send_json_error( array( 'message' => 'invalid webinar_id' ), 400 );
+			return array( '__error' => 'invalid webinar_id', '__status' => 400 );
 		}
 
 		$webinar = get_option( 'webinarignition_campaign_' . $webinar_id );
 		if ( ! is_object( $webinar ) || empty( $webinar->ar_url ) ) {
-			wp_send_json_error( array( 'message' => 'no AR-URL configured' ), 200 );
+			return array( '__error' => 'no AR-URL configured', '__status' => 200 );
 		}
 
 		$ar_url   = (string) $webinar->ar_url;
@@ -408,20 +431,18 @@ if ( ! function_exists( 'wi_ajax_test_ar_connection' ) ) {
 			$webinar->server_test_ok      = 'fail';
 			$webinar->server_test_message = 'error: ' . substr( (string) $err_msg, 0, 200 );
 			update_option( 'webinarignition_campaign_' . $webinar_id, $webinar );
-			wp_send_json_success(
-				array(
-					'ok'           => false,
-					'http_status'  => 0,
-					'latency_ms'   => $latency_ms,
-					'recommend'    => 'iframe',
-					'classify'     => 'probe_failed',
-					'class_reason' => $err_code,
-					'body_snippet' => substr( (string) $err_msg, 0, 250 ),
-					'esp_host'     => $esp_host,
-					'site_pref'    => $site_pref,
-					'needs_confirm'=> false,
-					'message'      => __( 'Server probe failed — iframe mode recommended.', 'webinar-ignition' ),
-				)
+			return array(
+				'ok'           => false,
+				'http_status'  => 0,
+				'latency_ms'   => $latency_ms,
+				'recommend'    => 'iframe',
+				'classify'     => 'probe_failed',
+				'class_reason' => $err_code,
+				'body_snippet' => substr( (string) $err_msg, 0, 250 ),
+				'esp_host'     => $esp_host,
+				'site_pref'    => $site_pref,
+				'needs_confirm'=> false,
+				'message'      => __( 'Server probe failed, iframe mode recommended.', 'webinar-ignition' ),
 			);
 		}
 
@@ -445,21 +466,19 @@ if ( ! function_exists( 'wi_ajax_test_ar_connection' ) ) {
 
 		update_option( 'webinarignition_campaign_' . $webinar_id, $webinar );
 
-		wp_send_json_success(
-			array(
-				'ok'            => $probe_ok,
-				'http_status'   => $status,
-				'latency_ms'    => $latency_ms,
-				'recommend'     => $recommend,
-				'classify'      => $class_kind,
-				'class_reason'  => isset( $classify['reason'] ) ? (string) $classify['reason'] : '',
-				'body_snippet'  => $snippet,
-				'redirect_location' => $location ? substr( (string) $location, 0, 200 ) : '',
-				'esp_host'      => $esp_host,
-				'site_pref'     => $site_pref,
-				'needs_confirm' => $probe_ok,
-				'message'       => $message,
-			)
+		return array(
+			'ok'            => $probe_ok,
+			'http_status'   => $status,
+			'latency_ms'    => $latency_ms,
+			'recommend'     => $recommend,
+			'classify'      => $class_kind,
+			'class_reason'  => isset( $classify['reason'] ) ? (string) $classify['reason'] : '',
+			'body_snippet'  => $snippet,
+			'redirect_location' => $location ? substr( (string) $location, 0, 200 ) : '',
+			'esp_host'      => $esp_host,
+			'site_pref'     => $site_pref,
+			'needs_confirm' => $probe_ok,
+			'message'       => $message,
 		);
 	}
 }
@@ -507,11 +526,11 @@ if ( ! function_exists( 'wi_ajax_save_lead_transfer_mode' ) ) {
 				$webinar->lead_transfer_mode = 'server';
 				$webinar->ar_fallback_activated = 0;
 				$webinar->server_test_ok = '1';
-				$webinar->server_test_message = __( 'Confirmed by you — contact reached your list.', 'webinar-ignition' );
+				$webinar->server_test_message = __( 'Confirmed by you: contact reached your list.', 'webinar-ignition' );
 			} else {
 				$webinar->lead_transfer_mode = 'iframe';
 				$webinar->server_test_ok = 'fail';
-				$webinar->server_test_message = __( 'Marked failed by you — use iframe mode.', 'webinar-ignition' );
+				$webinar->server_test_message = __( 'Marked failed by you. Use iframe mode.', 'webinar-ignition' );
 			}
 			$webinar->server_test_confirmed_at = time();
 			if ( ! empty( $webinar->ar_url ) ) {
@@ -529,6 +548,13 @@ if ( ! function_exists( 'wi_ajax_save_lead_transfer_mode' ) ) {
 			$webinar->iframe_test_confirmed_at = time();
 			if ( ! empty( $webinar->ar_url ) && 'success' === $iframe_result ) {
 				wi_ar_set_esp_site_pref( (string) $webinar->ar_url, 'iframe' );
+				// B — The host confirmed the iframe test delivered to the list: stamp the
+				// "Last send" so Tab 3 immediately shows the date/time a lead went out,
+				// instead of "never" (the ?artest iframe probe bypasses wp_webinarignition_leads
+				// so the webinarignition_lead_added stamp would never fire for it).
+				if ( function_exists( 'wi_lead_async_stamp_last_send' ) ) {
+					wi_lead_async_stamp_last_send( $webinar_id, 0, array() );
+				}
 			}
 		}
 

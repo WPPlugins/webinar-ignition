@@ -41,7 +41,7 @@ webinarignition_add_lead_callback(); ?>
 
 <!DOCTYPE HTML>
 
-<html>
+<html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
 
 <head>
 	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
@@ -53,9 +53,12 @@ webinarignition_add_lead_callback(); ?>
 			text-align: center
 		}
 
-		@import url("//fonts.googleapis.com/css?family=Lato:100,300,700");
+		/* The Google Fonts @import that used to sit here was placed after a style rule, which
+		   makes it invalid CSS — browsers dropped it, so Lato never actually loaded on this
+		   interstitial. Removed rather than fixed: no external request from a page a
+		   participant sees. The system sans-serif below is what has been rendering all along. */
 		h1 {
-			font-family: Lato;
+			font-family: "Lato", sans-serif;
 			color: #000;
 			text-transform: uppercase;
 			display: inline-block;
@@ -254,7 +257,9 @@ if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
 		<?php
 		if ( ! empty( $results->ar_url ) ) {
 			$webinar_data = $results;
-			include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+			if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/ar_form.php' ) ) {
+				include WEBINARIGNITION_PATH . 'inc/lp/ar_form.php';
+			}
 		}
 		?>
 
