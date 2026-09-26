@@ -1,3 +1,7 @@
+= 4.20.01 — 21 September 2026 =
+
+**Fixed: activating or updating the plugin stays light.** On sites with many pages, an activation or update could start a repeated background page scan and keep the server busy. The scan now runs once, quietly, in small steps. No settings changes required.
+
 = 4.20.00 — 21 September 2026 =
 
 **Since 4.19.560** — The assistant now writes your thank-you and closed-replay copy. Your colours follow onto the site and into mail, and every page stays readable. The package ships lean and updates cleanly.

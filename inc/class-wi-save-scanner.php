@@ -25,10 +25,15 @@ final class WI_Save_Scanner {
 		add_action( 'deactivated_plugin', array( __CLASS__, 'on_theme_or_plugin_change' ), 20 );
 		add_action( 'update_option_sidebars_widgets', array( __CLASS__, 'on_widgets_changed' ), 20, 2 );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_build_initial_index' ), 5 );
+		add_action( 'wi_asset_index_rebuild_chunk', array( __CLASS__, 'rebuild_chunk_handler' ), 10, 1 );
 	}
 
 	/**
-	 * First admin request after upgrade: scan all pages that carry WI meta and mark index ready.
+	 * First admin request after upgrade: schedule the index rebuild in the background.
+	 *
+	 * This must NOT do heavy work inline: a synchronous full scan inside an admin/admin-ajax
+	 * request got killed (499) before it could set `wi_asset_index_built`, so every request
+	 * re-started it → permanent CPU load. We only plan one background chain here and return.
 	 *
 	 * @return void
 	 */
@@ -39,13 +44,112 @@ final class WI_Save_Scanner {
 		if ( get_option( 'wi_asset_index_built', false ) ) {
 			return;
 		}
-		if ( get_transient( 'wi_asset_index_building' ) ) {
+		self::schedule_index_rebuild();
+	}
+
+	/**
+	 * Plan the background rebuild chain exactly once (deduped) and return immediately.
+	 *
+	 * @return void
+	 */
+	public static function schedule_index_rebuild() {
+		if ( get_option( 'wi_asset_index_built', false ) ) {
 			return;
 		}
-		set_transient( 'wi_asset_index_building', 1, 120 );
+		if ( get_transient( 'wi_asset_index_rebuild_scheduled' ) ) {
+			return;
+		}
+		// An already pending chunk (any offset) means the chain is alive — do not plan a second one.
+		if ( self::rebuild_chunk_is_scheduled() ) {
+			return;
+		}
+		set_transient( 'wi_asset_index_rebuild_scheduled', 1, 10 * MINUTE_IN_SECONDS );
+		$offset = (int) get_option( 'wi_asset_index_rebuild_offset', 0 );
+		if ( $offset < 0 ) {
+			$offset = 0;
+		}
+		self::schedule_rebuild_chunk( $offset );
+	}
 
+	/**
+	 * Whether any chunk of the rebuild chain is already queued.
+	 *
+	 * @return bool
+	 */
+	private static function rebuild_chunk_is_scheduled() {
+		$hook = 'wi_asset_index_rebuild_chunk';
+		if ( function_exists( 'as_has_scheduled_action' ) ) {
+			$group = defined( 'WI_MAIL_BATCH_GROUP' ) ? WI_MAIL_BATCH_GROUP : 'webinarignition';
+			if ( as_has_scheduled_action( $hook, null, $group ) ) {
+				return true;
+			}
+		}
+		if ( function_exists( 'wp_next_scheduled' ) ) {
+			return (bool) wp_next_scheduled( $hook );
+		}
+		return false;
+	}
+
+	/**
+	 * Queue one rebuild chunk through the shared scheduler wrapper (AS, else WP-Cron).
+	 *
+	 * @param int $offset Number of already-scanned posts in the ordered id list.
+	 * @return void
+	 */
+	public static function schedule_rebuild_chunk( $offset ) {
+		$offset = max( 0, (int) $offset );
+		$hook   = 'wi_asset_index_rebuild_chunk';
+		$args   = array( 'offset' => $offset );
+		$when   = time() + 5;
+
+		if ( function_exists( 'wi_mail_batch_schedule' ) ) {
+			wi_mail_batch_schedule( $hook, $args, $when );
+			return;
+		}
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			$group = defined( 'WI_MAIL_BATCH_GROUP' ) ? WI_MAIL_BATCH_GROUP : 'webinarignition';
+			if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( $hook, $args, $group ) ) {
+				return;
+			}
+			as_schedule_single_action( $when, $hook, $args, $group );
+			return;
+		}
+		if ( function_exists( 'wp_schedule_single_event' ) ) {
+			wp_schedule_single_event( $when, $hook, array( $args ) );
+		}
+	}
+
+	/**
+	 * How many posts one rebuild chunk scans.
+	 *
+	 * @return int
+	 */
+	public static function rebuild_chunk_size() {
+		return max( 1, (int) apply_filters( 'wi_asset_index_rebuild_chunk_size', 100 ) );
+	}
+
+	/**
+	 * Ordered, unique list of every post that participates in the asset index.
+	 *
+	 * Same sources as {@see rescan_all_asset_pages()} (index keys + WI meta), ORDER BY post_id.
+	 *
+	 * @return int[]
+	 */
+	public static function asset_index_post_ids() {
 		global $wpdb;
-		$ids = $wpdb->get_col(
+
+		$ids = array();
+		$index = get_option( 'wi_asset_page_index', array() );
+		if ( is_array( $index ) ) {
+			foreach ( array_keys( $index ) as $k ) {
+				$p = (int) $k;
+				if ( $p > 0 ) {
+					$ids[] = $p;
+				}
+			}
+		}
+
+		$sql_ids = $wpdb->get_col(
 			"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
 			WHERE meta_key IN (
 				'webinarignitionx_webinar_id',
@@ -53,20 +157,66 @@ final class WI_Save_Scanner {
 				'webinarignition_thank_you_page',
 				'_wi_page_mode',
 				'webinarignition_has_sc_page',
+				'webinarignition_registration_page_number',
+				'_wi_page_shortcodes',
 				'ct_builder_shortcodes',
 				'ct_builder_json',
 				'ct_other_template'
 			)
-			LIMIT 500"
+			ORDER BY post_id ASC"
 		);
-		foreach ( (array) $ids as $pid ) {
-			$pid = (int) $pid;
-			if ( $pid > 0 ) {
-				self::scan_post( $pid );
-			}
+		foreach ( (array) $sql_ids as $pid ) {
+			$ids[] = (int) $pid;
 		}
+
+		$ids = array_values( array_unique( array_filter( $ids ) ) );
+		sort( $ids, SORT_NUMERIC );
+
+		return $ids;
+	}
+
+	/**
+	 * Process one background chunk of the rebuild chain, then queue the next one.
+	 *
+	 * Stops at once when the index flag is already set. At the end of the chain it refreshes
+	 * the global bundle, sets the flag and busts the gate cache.
+	 *
+	 * @param array<string,mixed>|int $args Action args (`offset`).
+	 * @return void
+	 */
+	public static function rebuild_chunk_handler( $args ) {
+		if ( ! is_array( $args ) ) {
+			$args = array();
+		}
+		if ( get_option( 'wi_asset_index_built', false ) ) {
+			delete_option( 'wi_asset_index_rebuild_offset' );
+			delete_transient( 'wi_asset_index_rebuild_scheduled' );
+			return;
+		}
+
+		$offset = isset( $args['offset'] ) ? (int) $args['offset'] : (int) get_option( 'wi_asset_index_rebuild_offset', 0 );
+		if ( $offset < 0 ) {
+			$offset = 0;
+		}
+
+		$ids   = self::asset_index_post_ids();
+		$total = count( $ids );
+		$chunk = array_slice( $ids, $offset, self::rebuild_chunk_size() );
+		foreach ( $chunk as $pid ) {
+			self::scan_post( (int) $pid, array( 'batch' => true ) );
+		}
+
+		$next = $offset + count( $chunk );
+		if ( ! empty( $chunk ) && $next < $total ) {
+			update_option( 'wi_asset_index_rebuild_offset', $next, false );
+			self::schedule_rebuild_chunk( $next );
+			return;
+		}
+
+		// Chain finished (or nothing to scan).
+		delete_option( 'wi_asset_index_rebuild_offset' );
+		delete_transient( 'wi_asset_index_rebuild_scheduled' );
 		self::refresh_global_bundle();
-		delete_transient( 'wi_asset_index_building' );
 		update_option( 'wi_asset_index_built', true, false );
 		if ( class_exists( 'WI_Asset_Gate' ) ) {
 			WI_Asset_Gate::bust_cache();
@@ -174,56 +324,22 @@ final class WI_Save_Scanner {
 	}
 
 	/**
-	 * Re-scan every post that participates in the asset index (meta + existing index keys) and rebuild the global bundle.
-	 * Heavy — call from admin tools only.
+	 * Rebuild the asset index for every participating post in the BACKGROUND.
 	 *
-	 * @return int Number of posts scanned.
+	 * The heavy scan no longer runs inline (it killed admin/admin-ajax requests). This clears the
+	 * readiness flag and plans one chunked background chain — the same chain admin_init uses after
+	 * a plugin/theme change — then returns the number of posts that will be scanned.
+	 *
+	 * @return int Number of posts queued for the background rebuild.
 	 */
 	public static function rescan_all_asset_pages() {
-		global $wpdb;
+		$count = count( self::asset_index_post_ids() );
 
-		$ids = array();
-		$index = get_option( 'wi_asset_page_index', array() );
-		if ( is_array( $index ) ) {
-			foreach ( array_keys( $index ) as $k ) {
-				$p = (int) $k;
-				if ( $p > 0 ) {
-					$ids[] = $p;
-				}
-			}
-		}
+		delete_option( 'wi_asset_index_rebuild_offset' );
+		delete_transient( 'wi_asset_index_rebuild_scheduled' );
+		delete_option( 'wi_asset_index_built' );
 
-		$sql_ids = $wpdb->get_col(
-			"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
-			WHERE meta_key IN (
-				'webinarignitionx_webinar_id',
-				'webinarignitionx_meta_box_select',
-				'webinarignition_thank_you_page',
-				'_wi_page_mode',
-				'webinarignition_has_sc_page',
-				'webinarignition_registration_page_number',
-				'_wi_page_shortcodes',
-				'ct_builder_shortcodes',
-				'ct_builder_json',
-				'ct_other_template'
-			)"
-		);
-		foreach ( (array) $sql_ids as $pid ) {
-			$ids[] = (int) $pid;
-		}
-
-		$ids = array_values( array_unique( array_filter( $ids ) ) );
-		$count = 0;
-		foreach ( $ids as $pid ) {
-			self::scan_post( $pid, array( 'batch' => true ) );
-			++$count;
-		}
-
-		self::refresh_global_bundle();
-		if ( class_exists( 'WI_Asset_Gate' ) ) {
-			WI_Asset_Gate::bust_cache();
-		}
-		update_option( 'wi_asset_index_built', true, false );
+		self::schedule_index_rebuild();
 
 		return $count;
 	}
