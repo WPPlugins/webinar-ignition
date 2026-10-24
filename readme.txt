@@ -211,25 +211,23 @@ Optional:
 
 == SCREENSHOTS ==
 
-1. Mini agent on the page -- say a change, the assistant edits it and confirms
-2. AI assistant -- describe your webinar and get invitation texts, a registration page and reminder emails
-3. AI connection (MCP) -- connect your own AI assistant to your WordPress site
-4. Registration to thank-you -- sign up and land on the confirmation page with calendar add
-5. Webinar dashboard -- create and manage unlimited live, automated and evergreen events
-6. Funnel analytics -- registrations and attendance over time, in your WordPress dashboard
-7. Traffic sources (UTM) -- see which channel brings your sign-ups
-8. Registration page -- Gutenberg template with AI content and your theme colours
-9. Live webinar room -- video, chat and offers in one place
-10. In-webinar offer -- products and checkout inside the room, no redirect (Plus)
-11. Reminder emails -- confirmation through post-webinar follow-up
-12. Lead management -- individual details, bulk CSV import/export (paid plans)
-13. Multilingual -- three sign-up forms side by side (English, Chinese, German)
-14. Webinar grid -- every webinar in its own language
-15. Settings -- connect your CRM and automate the funnel
-16. Replay -- let people watch on demand
-17. Live room on a phone -- the same room, made for thumbs
-18. Before and after -- one instruction, one result
-19. Webhooks -- send registration and attendance data to your CRM
+1. WebinarIgnition inside ChatGPT -- the app entry with ready-made prompts that start a webinar plan.
+2. Registration page on your own WordPress site -- date, time and sign-up form, built with WebinarIgnition.
+3. The numbers from the chat -- registrants, attendance and purchases for one webinar, read from the host's own site.
+4. Mini agent on the page -- say a change, the assistant edits it and confirms.
+5. AI assistant -- describe your webinar and get invitation texts, a registration page and reminder emails.
+6. Registration to thank-you -- sign up and land on the confirmation page with calendar add.
+7. Webinar dashboard -- create and manage unlimited live, automated and evergreen events.
+8. Funnel analytics -- registrations and attendance over time, in your WordPress dashboard.
+9. Traffic sources (UTM) -- see which channel brings your sign-ups.
+10. Live webinar room -- video, chat and offers in one place.
+11. In-webinar offer -- products and checkout inside the room, no redirect (Plus).
+12. Reminder emails -- confirmation through post-webinar follow-up.
+13. Lead management -- individual details, bulk CSV import/export (paid plans).
+14. Multilingual -- three sign-up forms side by side (English, Chinese, German).
+15. Replay -- let people watch on demand.
+16. Live room on a phone -- the same room, made for thumbs.
+17. Webhooks -- send registration and attendance data to your CRM.
 
 == FREQUENTLY ASKED QUESTIONS ==
 

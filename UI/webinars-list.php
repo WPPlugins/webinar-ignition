@@ -605,8 +605,20 @@ $wi_list_locked = function_exists( 'wi_free_language_decision_pending' ) && wi_f
 			</button>
 		</div>
 		<div class="wi-onboarding-hero__mcp" id="wi-onboarding-hero-mcp" hidden>
-			<?php esc_html_e( 'You can also connect WebinarIgnition to your own AI chat over MCP: your site stays on WordPress, and the assistant builds and edits the webinar for you from your chat. Note on ChatGPT: MCP works only on paid plans, and write access there is not clearly available — Claude is the clean path.', 'webinar-ignition' ); ?>
-			<a href="https://mcp.webinarignition.com/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'See mcp.webinarignition.com for details', 'webinar-ignition' ); ?></a>
+			<p style="margin:0 0 8px;">
+				<?php esc_html_e( 'Two ways, both fine. In your own AI chat you describe the webinar in one sentence and the assistant writes the invitation, the registration page and the room with you. In the plugin you build it step by step. Nothing is created until you confirm.', 'webinar-ignition' ); ?>
+			</p>
+			<p style="margin:0 0 4px;"><strong><?php esc_html_e( 'In ChatGPT', 'webinar-ignition' ); ?></strong></p>
+			<p style="margin:0 0 10px;">
+				<a class="button" href="https://chatgpt.com/plugins/plugin_asdk_app_6ad54476e09c8191b4efbf5b9e0ff96c" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open WebinarIgnition in ChatGPT', 'webinar-ignition' ); ?></a>
+			</p>
+			<p style="margin:0 0 4px;"><strong><?php esc_html_e( 'In Claude or any other assistant', 'webinar-ignition' ); ?></strong></p>
+			<p style="margin:0 0 10px;">
+				<a href="https://mcp.webinarignition.com/?src=plugin-hero" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open mcp.webinarignition.com and add the connector', 'webinar-ignition' ); ?></a>
+			</p>
+			<p style="margin:0;">
+				<a href="https://wordpress.org/plugins/webinar-ignition/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Plugin on WordPress.org', 'webinar-ignition' ); ?></a>
+			</p>
 		</div>
 		<script>
 		(function () {

@@ -1,3 +1,9 @@
+= 4.24.1 =
+
+* **The readme now answers the questions people actually ask.** Pricing, selling with any checkout inside the room, evergreen without Zoom, and where to start when you want leads. No code change in this version.
+* **Sharper tags and a WordPress-first short description.** So the plugin is found by the words people search for, not only by tool keywords.
+* **The first screen offers both ways.** In ChatGPT you describe the webinar in one sentence, the entry opens with one click; in the plugin you build it step by step. The old note that advised against ChatGPT is gone.
+
 = 4.24.0 =
 
 * **Changing a date no longer re-writes your texts.** Telling the agent "move it to the 15th" used to run the full copy writer behind the scenes, so your approved wording could be overwritten even though you only touched the date. The date, the time and the time zone are now written on their own — your registration page, your e-mails and the room follow immediately, and every text stays exactly as you wrote it.
